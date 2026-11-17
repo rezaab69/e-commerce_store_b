@@ -1,0 +1,116 @@
+/*
+ * The design system's stylesheet (UX §9): design tokens as CSS variables, the Tailwind theme
+ * generated from them, and base styles. An app imports it right after Tailwind:
+ *
+ *   @import 'tailwindcss';
+ *   @import '@sb/ui/styles.css';
+ *
+ * Colors are semantic, and each one used for text or controls has an accessible pair
+ * (`accent` with `on-accent`, ...). Every value comes from light-dark(): the dark theme is the
+ * second value of the same tokens, active under [data-theme='dark'].
+ */
+
+/* The components of this package use utilities that the apps' own sources may not. */
+@source './';
+
+/* Only tokens exist as colors: utilities such as bg-red-500 are not generated. */
+@theme {
+  --color-*: initial;
+}
+
+@theme inline {
+  --color-surface: var(--sb-color-surface);
+  --color-surface-raised: var(--sb-color-surface-raised);
+  --color-surface-sunken: var(--sb-color-surface-sunken);
+  --color-fg: var(--sb-color-fg);
+  --color-fg-muted: var(--sb-color-fg-muted);
+  --color-border: var(--sb-color-border);
+  --color-border-strong: var(--sb-color-border-strong);
+  --color-accent: var(--sb-color-accent);
+  --color-accent-hover: var(--sb-color-accent-hover);
+  --color-on-accent: var(--sb-color-on-accent);
+  --color-success: var(--sb-color-success);
+  --color-on-success: var(--sb-color-on-success);
+  --color-warning: var(--sb-color-warning);
+  --color-on-warning: var(--sb-color-on-warning);
+  --color-danger: var(--sb-color-danger);
+  --color-danger-hover: var(--sb-color-danger-hover);
+  --color-on-danger: var(--sb-color-on-danger);
+  --color-focus: var(--sb-color-focus);
+  --color-overlay: var(--sb-color-overlay);
+
+  --radius-sm: var(--sb-radius-sm);
+  --radius-md: var(--sb-radius-md);
+  --radius-lg: var(--sb-radius-lg);
+
+  --shadow-sm: var(--sb-shadow-sm);
+  --shadow-md: var(--sb-shadow-md);
+  --shadow-lg: var(--sb-shadow-lg);
+}
+
+:root {
+  color-scheme: light;
+
+  /* Light value first, dark value second. Text pairs meet 4.5:1, borders of controls 3:1. */
+  --sb-color-surface: light-dark(#ffffff, #1c1917);
+  --sb-color-surface-raised: light-dark(#ffffff, #292524);
+  --sb-color-surface-sunken: light-dark(#f5f5f4, #0c0a09);
+  --sb-color-fg: light-dark(#1c1917, #fafaf9);
+  --sb-color-fg-muted: light-dark(#57534e, #a8a29e);
+  --sb-color-border: light-dark(#d6d3d1, #44403c);
+  --sb-color-border-strong: light-dark(#78716c, #a8a29e);
+  --sb-color-accent: light-dark(#1d4ed8, #60a5fa);
+  --sb-color-accent-hover: light-dark(#1e40af, #93c5fd);
+  --sb-color-on-accent: light-dark(#ffffff, #172554);
+  --sb-color-success: light-dark(#15803d, #4ade80);
+  --sb-color-on-success: light-dark(#ffffff, #052e16);
+  --sb-color-warning: light-dark(#a16207, #facc15);
+  --sb-color-on-warning: light-dark(#ffffff, #422006);
+  --sb-color-danger: light-dark(#b91c1c, #f87171);
+  --sb-color-danger-hover: light-dark(#991b1b, #fca5a5);
+  --sb-color-on-danger: light-dark(#ffffff, #450a0a);
+  --sb-color-focus: light-dark(#2563eb, #93c5fd);
+  --sb-color-overlay: light-dark(rgb(28 25 23 / 0.5), rgb(0 0 0 / 0.7));
+
+  --sb-radius-sm: 0.25rem;
+  --sb-radius-md: 0.375rem;
+  --sb-radius-lg: 0.5rem;
+
+  --sb-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
+  --sb-shadow-md: 0 4px 12px rgb(0 0 0 / 0.1);
+  --sb-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.16);
+
+  --sb-duration-fast: 120ms;
+  --sb-duration-normal: 200ms;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-surface);
+    color: var(--color-fg);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

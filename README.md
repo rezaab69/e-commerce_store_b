@@ -2,7 +2,7 @@
 
 A multi-tenant platform for building and running professional online stores: merchants choose a theme, customize it visually, add products, connect payments and shipping, attach a domain, and sell. "StoreBuilder" is a working title.
 
-**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton) and P0-WP4 (database foundation) are complete (2026-11-17). Next step: work package **P0-WP5**.
+**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton), P0-WP4 (database foundation) and P0-WP5 (front-end skeletons) are complete (2026-11-17). Next step: work package **P0-WP6**.
 
 ## Documentation
 
@@ -40,8 +40,19 @@ pnpm test               # unit tests
 pnpm infra:up           # local services: start, wait until healthy, bootstrap
 pnpm db:migrate         # apply the database migrations
 pnpm test:integration   # tests against PostgreSQL and Valkey containers (needs Docker)
-pnpm dev                # the API and the worker, restarted on change
+pnpm dev                # the API, the worker, the admin and the storefront, reloaded on change
+pnpm --filter @sb/e2e install-browsers   # once: Chromium for the end-to-end tests
+pnpm test:e2e           # end-to-end smoke tests with accessibility checks
 ```
+
+### The front ends
+
+| App | Address in `pnpm dev` | Notes |
+| --- | --- | --- |
+| Admin | `http://localhost:5173` | Calls the API at `/api`, which its server forwards to `http://127.0.0.1:4000`. In development, the header has a switch to the pseudo-locales `en-XA` (longer text) and `ar-XB` (right to left). See [`apps/admin/README.md`](apps/admin/README.md) |
+| Storefront | `http://<handle>.stores.localhost:3000` | Any subdomain of `localhost` reaches this machine in current browsers. No store exists yet, so every store address shows "This store does not exist". See [`apps/storefront/README.md`](apps/storefront/README.md) |
+
+Shared front-end code: [`@sb/ui`](packages/ui/README.md) (design tokens and components), [`@sb/i18n`](packages/i18n/README.md) (message catalogs and formatters) and [`@sb/api-client`](packages/api-client/README.md) (the typed client).
 
 ### The API
 

@@ -8,6 +8,11 @@ coverage/
 .vitest/
 *.tsbuildinfo
 .eslintcache
+.next/
+next-env.d.ts
+test-results/
+playwright-report/
+blob-report/
 
 # Environment files: only examples are committed
 .env

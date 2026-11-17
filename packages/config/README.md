@@ -7,7 +7,7 @@ Shared configuration for every workspace package: TypeScript compiler presets, t
 | Tool | In a package | Notes |
 | --- | --- | --- |
 | TypeScript | `"extends": "@sb/config/tsconfig/library.json"` in `tsconfig.json` | `base.json` holds the strictness and module settings every preset shares |
-| ESLint | `export default createConfig({ tsconfigRootDir: import.meta.dirname });` in `eslint.config.js`, with `createConfig` imported from `@sb/config/eslint` | Type-aware rules through the TypeScript project service |
+| ESLint | `export default createConfig({ tsconfigRootDir: import.meta.dirname });` in `eslint.config.js`, with `createConfig` imported from `@sb/config/eslint`; packages with React code use `createReactConfig` instead | Type-aware rules through the TypeScript project service |
 | Prettier | Nothing: the root `prettier.config.js` applies to the whole repository | Markdown is excluded; markdownlint checks it |
 | Environment | `import { validateEnv } from '@sb/config/env';` in the process's `env.ts` | See below |
 
@@ -46,8 +46,19 @@ The helpers are platform-neutral: the caller passes `process.env`, a parsed `.en
 | --- | --- | --- |
 | `tsconfig/library.json` | Platform-neutral libraries such as `core`, `contracts` and `pricing` | `noEmit`, `allowImportingTsExtensions`, `erasableSyntaxOnly` |
 | `tsconfig/nest-app.json` | `apps/api`, compiled by `tsc` because its decorators are not erasable | Node.js types, `experimentalDecorators` and `emitDecoratorMetadata` for dependency injection, `rewriteRelativeImportExtensions` so `./x.ts` imports compile to `./x.js`, source maps, `src/` to `dist/` |
+| `tsconfig/react.json` | Code a bundler compiles: `packages/ui`, `apps/admin`, `apps/storefront` | The DOM library, `jsx: react-jsx`, `moduleResolution: bundler`, `noEmit`, `allowImportingTsExtensions`, `erasableSyntaxOnly` |
 
-The `nest-app.json` build emits only the app's own files: the workspace packages it imports stay TypeScript source, which Node.js runs through type stripping. Vitest compiles the decorators itself (Vite's Oxc transformer emits their metadata when the tsconfig enables it). A preset for the React front ends is added with them (P0-WP5).
+The `nest-app.json` build emits only the app's own files: the workspace packages it imports stay TypeScript source, which Node.js runs through type stripping. Vitest compiles the decorators itself (Vite's Oxc transformer emits their metadata when the tsconfig enables it).
+
+## React code
+
+`createReactConfig` is `createConfig` plus:
+
+- ESLint React's type-checked recommended rules, including the React Compiler and hooks rules, all as errors (the preset makes some of them warnings, which would not fail `pnpm lint`);
+- no literal text in JSX or in user-facing attributes (`aria-label`, `title`, `alt`, `placeholder`, ...): text comes from `@sb/i18n` (engineering standards §7.3, NFR-I18N-01);
+- no physical layout utilities (`ml-`, `pr-`, `left-`, `text-right`, `border-l`, `rounded-r`, ...) and no physical properties in `style`: the logical ones mirror in right-to-left locales (UX §10).
+
+Tests and tool configuration may contain literal text.
 
 ## Conventions these presets establish
 

@@ -2,7 +2,7 @@
 
 Multi-tenant online store builder platform (working title "StoreBuilder", package scope `@sb/`).
 
-**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas) P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`) and P0-WP4 (database: `@sb/db`, `@sb/testing`) are complete. Next work package: **P0-WP5**. Update this line when a phase completes.
+**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas), P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`), P0-WP4 (database: `@sb/db`, `@sb/testing`) and P0-WP5 (front ends: `apps/admin`, `apps/storefront`, `@sb/ui`, `@sb/i18n`, `@sb/api-client`, `e2e`) are complete. Next work package: **P0-WP6**. Update this line when a phase completes.
 
 ## Source of truth
 
@@ -49,7 +49,9 @@ Run from the repository root; every command works on Windows, macOS and Linux.
 | `pnpm db:migrate` · `db:seed` · `db:check` · `db:generate` | Apply migrations to the local database; seed it; drizzle-kit check and the migration lint; write a migration from schema changes (review it, see `packages/db/README.md`) |
 | `pnpm format` | Formats with Prettier (Markdown excluded) |
 | `pnpm --filter @sb/core test` | Runs one package's task |
-| `pnpm dev` | Runs the API and the worker in watch mode (`http://127.0.0.1:4000`); the front ends join in P0-WP5 |
+| `pnpm dev` | Runs the API and the worker (`http://127.0.0.1:4000`), the admin (`http://localhost:5173`) and the storefront (`http://<handle>.stores.localhost:3000`) in watch mode |
+| `pnpm test:e2e` | Playwright smoke tests with axe, on desktop and mobile; needs `pnpm infra:up` and, once, `pnpm --filter @sb/e2e install-browsers`; reuses the servers of `pnpm dev` |
+| `pnpm build` | Builds the API, the admin (`dist/`) and the storefront (`.next/`) |
 | `pnpm openapi` | Writes the OpenAPI 3.1 documents generated from the contracts to `apps/api/dist/openapi/` |
 | `pnpm gen:module <name>` | Scaffolds a backend module; the name must be placed in `apps/api/module-tiers.json` first |
 | `pnpm infra:up` | Starts the local services in Docker, waits until healthy, runs the idempotent bootstrap, reports status |

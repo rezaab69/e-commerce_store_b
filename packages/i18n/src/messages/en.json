@@ -1,0 +1,43 @@
+{
+  "admin": {
+    "shell": {
+      "productName": "StoreBuilder",
+      "skipToContent": "Skip to main content",
+      "mainNavigation": "Main",
+      "home": "Home"
+    },
+    "home": {
+      "title": "Home",
+      "apiHeading": "API",
+      "apiVersion": "Version {version}",
+      "apiUnavailable": "The API did not answer. Make sure it is running, then try again.",
+      "retry": "Try again"
+    },
+    "devTools": {
+      "language": "Language and direction"
+    },
+    "errors": {
+      "unexpectedTitle": "Something went wrong",
+      "unexpectedDescription": "This page could not be shown. Try again, or reload the page.",
+      "retry": "Try again",
+      "notFoundTitle": "Page not found",
+      "notFoundDescription": "There is nothing at this address.",
+      "goHome": "Go to Home"
+    }
+  },
+  "storefront": {
+    "storeNotFound": {
+      "title": "This store does not exist",
+      "description": "Check the address for typing mistakes. If you followed a link, the store may have moved or closed."
+    }
+  },
+  "ui": {
+    "dialog": {
+      "close": "Close"
+    },
+    "toast": {
+      "close": "Dismiss notification",
+      "region": "Notifications ({hotkey})"
+    }
+  }
+}

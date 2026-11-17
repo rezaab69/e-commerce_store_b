@@ -64,7 +64,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Storefront framework | Next.js, App Router | 16.x | Server rendering, streaming, tag-based caching ([ADR-006](../adr/0001-foundational-decisions.md)) |
 | Styling | Tailwind CSS | 4.x | Logical-property utilities for right-to-left |
 | Components | shadcn/ui on accessible headless primitives | — | Source lives in `packages/ui` |
-| Internationalization | `use-intl` (admin), `next-intl` (storefront) | 4.x | Same ICU message catalogs in both |
+| Internationalization | `use-intl` (admin), `next-intl` (storefront) | 4.x | Same ICU message catalogs in both; next-intl from P3 (§3.9) |
 | Icons and charts | lucide-react, Recharts | 1.x / 3.x | — |
 
 ### Quality and delivery
@@ -170,6 +170,22 @@ Pinned: NestJS 12.5.0 (12.5.1 was less than a day old), Fastify 5.12.8 (the vers
 | BullMQ's `msgpackr` has an optional native accelerator with an install script | `allowBuilds` declines it (`msgpackr-extract: false`); prebuilt binaries arrive as optional dependencies, and msgpackr works without any |
 | pino 10 replaced `fast-redact` with `@pinojs/redact` | The redaction list covers each key at the top level and under up to four levels of objects; a test logs every key and checks that no value appears |
 | Scalar's Fastify plugin serves its own browser bundle | The reference UI loads nothing from third-party hosts |
+
+### 3.9 Findings when the front ends were built (P0-WP5, 2026-11-17)
+
+Pinned: React 19.3.1, Next.js 16.4.6, Vite plugin for React 6.3.0, TanStack Router 1.170.46 with its plugin 1.169.0, TanStack Query 5.107.1 (5.107.2 was less than a day old), Tailwind CSS 4.3.5, `radix-ui` 1.8.1, use-intl 4.15.1, lucide-react 1.73.0 (1.74.0 was less than a day old), Playwright 1.65.1 with `@axe-core/playwright` 4.14.0, Testing Library 16.3.3 and jsdom 31.0.1.
+
+| Finding | Consequence |
+| --- | --- |
+| next-intl 4.15 depends on `@swc/core`, `@parcel/watcher` and a message extractor, which bring native binaries and install scripts | The storefront's only translated page in P0 uses `createTranslator` from use-intl, the core of next-intl, with the same catalogs. next-intl itself joins with the store pages of P3, whose request-scoped locale it serves; its install scripts get their `allowBuilds` decisions then |
+| `eslint-plugin-jsx-a11y` was last released in 2024 and does not declare ESLint 10 support | Not used. React code is linted with ESLint React (`@eslint-react/eslint-plugin` 5, which includes the React Compiler and hooks rules) and custom rules against literal text and physical layout utilities (`createReactConfig` in `@sb/config`). Accessibility is checked with axe on every screen in the end-to-end tests |
+| Radix ships one package, `radix-ui`, with every primitive as a namespace (`Dialog`, `Select`, `Toast`) | `packages/ui` depends on it alone; the toast is Radix's, so no separate toast library is needed |
+| Tailwind CSS 4 is configured in CSS: a shared theme is a stylesheet with `@theme`, and `@source` in an imported stylesheet resolves against that stylesheet | `@sb/ui/styles.css` is the preset: tokens as CSS variables (`light-dark()` for the dark theme), the theme mapped from them, and `@source` for its own components. Default colors are removed, so only tokens exist |
+| Next.js 16.4 keeps a proxy rewrite inside the server only when the rewrite's origin equals the hostname the server was started with, but gives the proxy a URL with the hostname `localhost` | The storefront starts without `--hostname` (or with `0.0.0.0` in a container, which Next.js treats as `localhost`). With `127.0.0.1` every rewrite fails with 500, whether built from `request.url` or `request.nextUrl` |
+| `next build` no longer lints, `next lint` is gone, and `next typegen` writes route types and `next-env.d.ts` | The storefront's `typecheck` is `next typegen && tsc --noEmit`; `next-env.d.ts` and `.next/` are not committed |
+| The TanStack Router plugin generates `src/routeTree.gen.ts` on every `vite` and `vite build` | It is committed, so that type checks run without a build, and excluded from ESLint and Prettier |
+| The admin's production bundle is 168 KB gzip of JavaScript; Vite warns about chunks above 500 KB before compression | Within the 300 KB budget of NFR-PERF-05; routes are split per file (`autoCodeSplitting`). The budget becomes a CI gate with P0-WP6 |
+| Playwright's request API resolves names through the operating system, which may not resolve subdomains of `localhost`; browsers resolve them themselves | Pages are opened at `http://<handle>.stores.localhost:3000`; requests without a browser send the store host in the `Host` header |
 
 ## 4. Developer machine prerequisites
 

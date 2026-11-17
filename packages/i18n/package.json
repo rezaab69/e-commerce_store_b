@@ -1,0 +1,30 @@
+{
+  "name": "@sb/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "ICU message catalogs, the shared formatters for money, numbers and dates, and locale and direction utilities.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./pseudo": "./src/pseudo.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@formatjs/icu-messageformat-parser": "catalog:",
+    "@sb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "use-intl": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

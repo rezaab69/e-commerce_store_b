@@ -20,7 +20,7 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 4 | In progress |
+| P0 | Foundations | 8 | 5 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **4** | |
+| | **Total** | **82** | **5** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -128,13 +128,38 @@ Notes: Completed 2026-11-17 on Windows 10 with Docker Desktop. CI does not exist
 
 **Depends on:** P0-WP3 · **Spec:** [Standards §7][std] · [UX §9–10][ux]
 
-- [ ] P0.5.1 — `packages/ui`: Tailwind preset, design tokens as CSS variables, base components (button, input, select, dialog, toast, table, skeleton)
-- [ ] P0.5.2 — `packages/i18n`: ICU catalogs; money, date and number formatters; locale and direction utilities
-- [ ] P0.5.3 — `packages/api-client`: typed client derived from contracts, without code generation
-- [ ] P0.5.4 — `apps/admin`: Vite, React, TanStack Router and Query; placeholder shell; error boundary; a development switch for language and direction; typed configuration (`env.ts`, `.env.example`)
-- [ ] P0.5.5 — `apps/storefront`: Next.js App Router; host-resolution stub; "store not found" page; health route; typed configuration (`env.ts`, `.env.example`)
-- [ ] P0.5.6 — `e2e`: Playwright project with smoke tests for admin and storefront, including an automated accessibility check
-- [ ] Verify — `pnpm dev` starts api, worker, admin and storefront; the admin shows the API version through the typed client; smoke tests pass; the admin renders correctly in a right-to-left locale
+- [x] P0.5.1 — `packages/ui`: Tailwind preset, design tokens as CSS variables, base components (button, input, select, dialog, toast, table, skeleton)
+- [x] P0.5.2 — `packages/i18n`: ICU catalogs; money, date and number formatters; locale and direction utilities
+- [x] P0.5.3 — `packages/api-client`: typed client derived from contracts, without code generation
+- [x] P0.5.4 — `apps/admin`: Vite, React, TanStack Router and Query; placeholder shell; error boundary; a development switch for language and direction; typed configuration (`env.ts`, `.env.example`)
+- [x] P0.5.5 — `apps/storefront`: Next.js App Router; host-resolution stub; "store not found" page; health route; typed configuration (`env.ts`, `.env.example`)
+- [x] P0.5.6 — `e2e`: Playwright project with smoke tests for admin and storefront, including an automated accessibility check
+- [x] Verify — `pnpm dev` starts api, worker, admin and storefront; the admin shows the API version through the typed client; smoke tests pass; the admin renders correctly in a right-to-left locale
+
+Notes: Completed 2026-11-17 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up`; not run on Linux, which this Verify step does not require. Verify:
+
+- `pnpm dev` started the API, the worker, the admin (`localhost:5173`) and the storefront (port 3000). Through the admin's `/api` proxy, `GET /version` answered 200; a store host that does not exist got the platform 404 on every path; `/healthz` answered on any host.
+- `pnpm test:e2e`: 12 Playwright tests pass on a desktop and a mobile viewport. The admin shows the API version read through the typed client. In the `ar-XB` pseudo-locale, `<html>` is `dir="rtl"`, the navigation sits at the inline start (the right) and nothing overflows; in `en-XA` the text is 40% longer without overflow. The storefront answers an unknown store with 404 and serves its health route on any host. axe finds no WCAG 2.2 AA violation on any of these screens. The full-page right-to-left screenshots were reviewed by eye.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (588 unit and component tests in 13 packages; i18n 100%, api-client 94% and ui 89% branch coverage), `pnpm test:integration` (41) and `pnpm build` pass. A probe file with literal text, a literal `aria-label` and physical utilities (`ml-2`, `text-left`) failed ESLint with three errors, and was then deleted.
+
+Decisions and findings (tech stack §3.9):
+
+- Two pseudo-locales, generated from the English catalog, stand in for translations in development builds and tests: `en-XA` (accented, 40% longer) and `ar-XB` (right to left). The admin ships in English (product vision D1).
+- `createReactConfig` in `@sb/config` adds ESLint React and rules against literal text and physical layout utilities; `eslint-plugin-jsx-a11y` does not support ESLint 10.
+- In P0 the storefront uses use-intl's `createTranslator`; next-intl joins in P3.
+- The API client resolves to the success body, validated by its contract, and rejects with an `ApiError` carrying the problem details.
+- The admin reaches the API through its server's `/api` proxy.
+- The storefront starts without `--hostname`: Next.js 16.4 breaks proxy rewrites when it is started with `127.0.0.1`. The storefront development server therefore listens on every interface, unlike the local services.
+- New dependency rules: the front ends never import `db` or `testing`; `ui` depends on nothing in the workspace, `i18n` only on `core`, and `api-client` only on `contracts` and `core`.
+- A `tools/infra` test that starts a Node.js process took more than Vitest's 5-second default while every package's tests ran at once; its timeout is now 30 seconds.
+
+Follow-ups:
+
+- P0.6.1: the end-to-end job needs the local services and `pnpm --filter @sb/e2e install-browsers`. It may run against production builds (`vite preview`, `next start`) instead of the development servers, but the admin's language switch exists only in development builds.
+- P0.6.6: the storefront image must start Next.js without `--hostname` or with `0.0.0.0`.
+- P0.8.3 and P1.6.2: deployed admin builds call `api.<PLATFORM_DOMAIN>` across origins, which needs the cross-origin allow-list and the admin's run-time configuration.
+- P1.8: the shell's store switcher, full navigation and narrow-screen drawer, and the shared composites, including form fields bound to contract schemas.
+- P3: next-intl and the `allowBuilds` decisions for its install scripts. P3.4.1 replaces the stub lookup of `apps/storefront/src/stores/host.ts`.
 
 ### P0-WP6 — Continuous integration and quality gates
 

@@ -1,0 +1,21 @@
+{
+  "name": "@sb/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end journeys across the admin, the API and the storefront, with Playwright and axe.",
+  "type": "module",
+  "scripts": {
+    "install-browsers": "playwright install chromium",
+    "lint": "eslint .",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "catalog:",
+    "@playwright/test": "catalog:",
+    "@sb/config": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

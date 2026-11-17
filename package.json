@@ -31,6 +31,7 @@
     "openapi": "turbo run openapi",
     "prepare": "lefthook install",
     "test": "turbo run test",
+    "test:e2e": "pnpm --filter @sb/e2e test:e2e",
     "test:integration": "turbo run test:integration",
     "typecheck": "turbo run typecheck"
   },

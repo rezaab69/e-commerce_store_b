@@ -1,0 +1,7 @@
+{
+  "extends": "@sb/config/tsconfig/library.json",
+  "compilerOptions": {
+    "lib": ["es2025", "dom"]
+  },
+  "include": ["src", "vitest.config.ts"]
+}

@@ -134,10 +134,12 @@ export default {
     },
     {
       name: 'not-to-dev-dependency',
-      comment: 'Production code must not import development dependencies.',
+      comment:
+        'Production code must not import development dependencies. A peer dependency, such as ' +
+        "React in packages/ui, is also a development dependency for the package's own tests.",
       severity: 'error',
       from: { path: PRODUCTION_SOURCE, pathNot: TEST_FILE },
-      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
+      to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only', 'npm-peer'] },
     },
     {
       name: 'no-relative-imports-across-packages',
@@ -193,6 +195,38 @@ export default {
       to: { path: WORKSPACE, pathNot: '^packages/(pricing|contracts|core)/' },
     },
     {
+      name: 'front-ends-use-only-the-public-api',
+      comment:
+        'The admin and the storefront reach data only through the API and its contracts, never ' +
+        'through the database or the test harness (CLAUDE.md, rules never broken).',
+      severity: 'error',
+      from: { path: '^apps/(admin|storefront)/' },
+      to: { path: '^packages/(db|testing)/' },
+    },
+    {
+      name: 'api-client-depends-only-on-contracts-and-core',
+      comment: 'The typed client is derived from the contracts and nothing else in the workspace.',
+      severity: 'error',
+      from: { path: '^packages/api-client/src/' },
+      to: { path: WORKSPACE, pathNot: '^packages/(api-client|contracts|core)/' },
+    },
+    {
+      name: 'i18n-depends-only-on-core',
+      comment: 'Catalogs and formatters need only the money and currency types of core.',
+      severity: 'error',
+      from: { path: '^packages/i18n/src/' },
+      to: { path: WORKSPACE, pathNot: '^packages/(i18n|core)/' },
+    },
+    {
+      name: 'ui-depends-on-nothing-in-the-workspace',
+      comment:
+        'Components receive their text and data as props, so the design system stays free of ' +
+        'catalogs, contracts and clients.',
+      severity: 'error',
+      from: { path: '^packages/ui/src/' },
+      to: { path: WORKSPACE, pathNot: '^packages/ui/' },
+    },
+    {
       name: 'themes-use-only-the-theme-sdk',
       comment: 'From the workspace, a theme imports only @sb/theme-sdk and its own files.',
       severity: 'error',
@@ -212,7 +246,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },
-    exclude: { path: ['(^|/)(dist|coverage|\\.turbo|\\.vitest)/'] },
+    exclude: { path: ['(^|/)(dist|coverage|\\.turbo|\\.vitest|\\.next|test-results)/'] },
     tsPreCompilationDeps: true,
     skipAnalysisNotInRules: true,
     enhancedResolveOptions: {

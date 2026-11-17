@@ -9,7 +9,8 @@ function infra(args: readonly string[], env: Record<string, string> = {}) {
   return runProcess(process.execPath, [cli, ...args], { env, capture: true });
 }
 
-describe('pnpm infra:<command>', () => {
+// Each test starts a Node.js process, which takes seconds when every package's tests run at once.
+describe('pnpm infra:<command>', { timeout: 30_000 }, () => {
   it('prints the usage', async () => {
     const result = await infra(['help']);
     expect(result.code).toBe(0);

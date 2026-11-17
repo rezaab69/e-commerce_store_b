@@ -1,0 +1,36 @@
+// Configuration of the storefront process, and the only module here that reads the environment
+// (engineering standards §4.2). Next.js loads apps/storefront/.env into the environment; the
+// shell takes precedence. Development and test have defaults; staging and production do not.
+import { type EnvSource, validateEnv } from '@sb/config/env';
+import { z } from 'zod';
+
+const APP_ENVIRONMENTS = ['development', 'test', 'staging', 'production'] as const;
+
+const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set(['development', 'test']);
+
+const HOSTNAME =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+const storefrontEnvSchema = z.object({
+  APP_ENV: z.enum(APP_ENVIRONMENTS).default('development'),
+  /** Every store's default address is `<handle>.<STORES_DOMAIN>` (infrastructure §5). */
+  STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
+});
+
+export type StorefrontEnv = Readonly<z.output<typeof storefrontEnvSchema>>;
+
+const LOCAL_DEFAULTS = Object.freeze({ STORES_DOMAIN: 'stores.localhost' });
+
+/**
+ * @throws {EnvValidationError} listing every missing or invalid variable; the server must stop.
+ */
+export function loadStorefrontEnv(source: EnvSource): StorefrontEnv {
+  const given: Record<string, string> = {};
+  for (const [name, value] of Object.entries(source)) {
+    if (value !== undefined && value !== '') given[name] = value;
+  }
+  const local = LOCAL_ENVIRONMENTS.has(given.APP_ENV ?? 'development');
+  return validateEnv(storefrontEnvSchema, local ? { ...LOCAL_DEFAULTS, ...given } : given);
+}
+
+export const env: StorefrontEnv = loadStorefrontEnv(process.env);

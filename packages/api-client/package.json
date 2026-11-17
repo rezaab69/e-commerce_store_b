@@ -1,0 +1,29 @@
+{
+  "name": "@sb/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed API client whose methods and types are derived from the route contracts, without code generation.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/contracts": "workspace:*",
+    "@sb/core": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

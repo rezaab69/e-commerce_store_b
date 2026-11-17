@@ -1,0 +1,134 @@
+import { render, screen } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  Button,
+  Input,
+  Label,
+  Skeleton,
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../index.ts';
+
+describe('Button', () => {
+  it('is a button that submits no form unless told to', () => {
+    render(
+      <form>
+        <Button>Save product</Button>
+        <Button type="submit">Submit</Button>
+      </form>,
+    );
+    expect(screen.getByRole('button', { name: 'Save product' }).getAttribute('type')).toBe(
+      'button',
+    );
+    expect(screen.getByRole('button', { name: 'Submit' }).getAttribute('type')).toBe('submit');
+  });
+
+  it('styles each variant from tokens', () => {
+    render(<Button variant="danger">Delete product</Button>);
+    const { className } = screen.getByRole('button');
+    expect(className).toContain('bg-danger');
+    expect(className).toContain('text-on-danger');
+    expect(className).toContain('pointer-coarse:h-11');
+  });
+
+  it('lets a later class override the variant', () => {
+    render(<Button className="px-8">Save product</Button>);
+    const { className } = screen.getByRole('button');
+    expect(className).toContain('px-8');
+    expect(className).not.toContain('px-4');
+  });
+
+  it('styles its child instead with asChild', () => {
+    render(
+      <Button asChild variant="secondary">
+        <a href="/products">Products</a>
+      </Button>,
+    );
+    const link = screen.getByRole('link', { name: 'Products' });
+    expect(link.className).toContain('border-border-strong');
+    expect(link.getAttribute('data-slot')).toBe('button');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('reports clicks, and none while disabled', async () => {
+    const user = userEvent.setup();
+    const onClick = vi.fn();
+    const { rerender } = render(<Button onClick={onClick}>Save product</Button>);
+    await user.click(screen.getByRole('button'));
+    rerender(
+      <Button onClick={onClick} disabled>
+        Save product
+      </Button>,
+    );
+    await user.click(screen.getByRole('button'));
+    expect(onClick).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Input and Label', () => {
+  it('are associated through the id', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Label htmlFor="title">Title</Label>
+        <Input id="title" aria-invalid placeholder="Lamp" />
+      </>,
+    );
+    const input = screen.getByLabelText('Title');
+    expect(input).toBe(screen.getByRole('textbox'));
+    expect(input.className).toContain('aria-invalid:border-danger');
+    await user.type(input, 'Desk lamp');
+    expect((input as HTMLInputElement).value).toBe('Desk lamp');
+  });
+
+  it('keeps an explicit type', () => {
+    render(<Input aria-label="Email" type="email" />);
+    expect(screen.getByRole('textbox', { name: 'Email' }).getAttribute('type')).toBe('email');
+  });
+});
+
+describe('Table', () => {
+  it('is a semantic table', () => {
+    render(
+      <Table>
+        <TableCaption>Products</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Title</TableHead>
+            <TableHead>Status</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow>
+            <TableCell>Lamp</TableCell>
+            <TableCell>Active</TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    expect(screen.getByRole('table', { name: 'Products' })).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Title',
+      'Status',
+    ]);
+    expect(screen.getByRole('cell', { name: 'Lamp' }).className).toContain('px-3');
+    expect(screen.getAllByRole('columnheader')[0]!.className).toContain('text-start');
+  });
+});
+
+describe('Skeleton', () => {
+  it('is hidden from assistive technology', () => {
+    const { container } = render(<Skeleton className="h-4 w-32" />);
+    const skeleton = container.firstElementChild!;
+    expect(skeleton.getAttribute('aria-hidden')).toBe('true');
+    expect(skeleton.className).toContain('motion-safe:animate-pulse');
+    expect(skeleton.className).toContain('w-32');
+  });
+});

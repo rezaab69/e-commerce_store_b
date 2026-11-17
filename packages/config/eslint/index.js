@@ -1,4 +1,5 @@
 // @ts-check
+import eslintReact from '@eslint-react/eslint-plugin';
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
@@ -7,6 +8,51 @@ const CLOCK = 'Inject a Clock instead of reading the system time (engineering st
 const RANDOM = 'Inject an IdGenerator or a random source instead (engineering standards §3).';
 const ENV =
   'Read configuration from the validated environment schema in env.ts (engineering standards §4.2).';
+const TEXT =
+  'User-facing text comes from the ICU message catalogs in @sb/i18n (engineering standards §7.3).';
+const LOGICAL =
+  'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s, rounded-s) ' +
+  'so the layout mirrors in right-to-left locales (UX §10).';
+
+/** The syntax every package forbids (engineering standards §3). */
+const BASE_RESTRICTED_SYNTAX = [
+  {
+    selector: 'TSEnumDeclaration',
+    message: 'Use a string-literal union with an `as const` object instead of an enum.',
+  },
+  { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: CLOCK },
+  {
+    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+    message: CLOCK,
+  },
+  {
+    selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
+    message: RANDOM,
+  },
+  { selector: 'CallExpression[callee.property.name=/^randomUUID/]', message: RANDOM },
+];
+
+// Physical Tailwind utilities: margins, paddings, insets and scroll offsets on the left or right,
+// one-sided borders and corners, and left or right alignment, floats and clears.
+const PHYSICAL_UTILITY =
+  '/(^|[\\s:!])(-?(m[lr]|p[lr]|left|right|scroll-[mp][lr])-|(border|rounded)-([lr]|[tb][lr])(-|\\s|$)|(text|float|clear)-(left|right)(\\s|$))/';
+
+/** What user-interface code must not contain: literal text and physical layout. */
+const UI_RESTRICTED_SYNTAX = [
+  { selector: 'JSXText[value=/[A-Za-z]/]', message: TEXT },
+  {
+    selector:
+      'JSXAttribute[name.name=/^(alt|aria-description|aria-label|aria-placeholder|aria-roledescription|aria-valuetext|label|placeholder|title)$/] > Literal[value=/[A-Za-z]/]',
+    message: TEXT,
+  },
+  { selector: `Literal[value=${PHYSICAL_UTILITY}]`, message: LOGICAL },
+  { selector: `TemplateElement[value.raw=${PHYSICAL_UTILITY}]`, message: LOGICAL },
+  {
+    selector:
+      "JSXAttribute[name.name='style'] Property[key.name=/^((margin|padding|border)(Left|Right)|left|right)$/]",
+    message: LOGICAL,
+  },
+];
 
 /**
  * The ESLint flat configuration of one workspace package: the recommended JavaScript rules,
@@ -71,23 +117,7 @@ export function createConfig({ tsconfigRootDir }) {
             },
           },
         ],
-        'no-restricted-syntax': [
-          'error',
-          {
-            selector: 'TSEnumDeclaration',
-            message: 'Use a string-literal union with an `as const` object instead of an enum.',
-          },
-          { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: CLOCK },
-          {
-            selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-            message: CLOCK,
-          },
-          {
-            selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']",
-            message: RANDOM,
-          },
-          { selector: 'CallExpression[callee.property.name=/^randomUUID/]', message: RANDOM },
-        ],
+        'no-restricted-syntax': ['error', ...BASE_RESTRICTED_SYNTAX],
       },
     },
     {
@@ -114,9 +144,46 @@ export function createConfig({ tsconfigRootDir }) {
       },
     },
     {
-      files: ['**/*.test.ts'],
+      files: ['**/*.test.{ts,tsx}'],
       rules: {
         '@typescript-eslint/no-non-null-assertion': 'off',
+      },
+    },
+  );
+}
+
+/**
+ * The configuration of a package with React code: everything of `createConfig`, ESLint React's
+ * type-checked recommended rules (including its React Compiler and hooks rules) as errors, and
+ * the user-interface rules of engineering standards §7.3: no literal text in JSX or in its
+ * user-facing attributes, and no physical (left or right) layout utilities. Tests may use
+ * literal text.
+ *
+ * @param {{ tsconfigRootDir: string }} options See `createConfig`.
+ */
+export function createReactConfig({ tsconfigRootDir }) {
+  return defineConfig(
+    createConfig({ tsconfigRootDir }),
+    {
+      files: ['**/*.{ts,tsx}'],
+      extends: [eslintReact.configs['recommended-type-checked']],
+      rules: {
+        // The preset warns for these; a warning does not fail `pnpm lint`.
+        '@eslint-react/dom-no-dangerously-set-innerhtml': 'error',
+        '@eslint-react/exhaustive-deps': 'error',
+        '@eslint-react/purity': 'error',
+        '@eslint-react/set-state-in-effect': 'error',
+        // React Compiler rules the preset leaves off.
+        '@eslint-react/globals': 'error',
+        '@eslint-react/immutability': 'error',
+        '@eslint-react/refs': 'error',
+        'no-restricted-syntax': ['error', ...BASE_RESTRICTED_SYNTAX, ...UI_RESTRICTED_SYNTAX],
+      },
+    },
+    {
+      files: ['**/*.test.{ts,tsx}', '**/*.config.{ts,mts}'],
+      rules: {
+        'no-restricted-syntax': ['error', ...BASE_RESTRICTED_SYNTAX],
       },
     },
   );
