@@ -21,7 +21,7 @@ import { AppModule } from '../../app.module.ts';
 import { loadApiEnv, LOCAL_DEFAULTS } from '../../env.ts';
 import { type DependencyCheck, ReadinessService } from '../health/readiness.ts';
 import { createLogger } from '../logging/logger.ts';
-import { DATABASE_POOL, LOGGER, READINESS_CHECKS, VALKEY } from '../tokens.ts';
+import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, VALKEY } from '../tokens.ts';
 import { ContractInput, Endpoint } from './endpoint.ts';
 import {
   BODY_LIMIT_BYTES,
@@ -190,8 +190,8 @@ async function start(options: StartOptions = {}): Promise<Harness> {
   const moduleRef = await Test.createTestingModule({
     imports: [AppModule.forRoot(env, logger), ...(options.modules ?? [FixtureModule])],
   })
-    .overrideProvider(DATABASE_POOL)
-    .useValue({ end: () => Promise.resolve() })
+    .overrideProvider(DATABASE_CONNECTION)
+    .useValue({ db: {}, pool: {}, close: () => Promise.resolve() })
     .overrideProvider(VALKEY)
     .useValue({ connect: () => Promise.resolve(), quit: () => Promise.resolve(), status: 'ready' })
     .overrideProvider(READINESS_CHECKS)

@@ -2,7 +2,7 @@
 
 A multi-tenant platform for building and running professional online stores: merchants choose a theme, customize it visually, add products, connect payments and shipping, attach a domain, and sell. "StoreBuilder" is a working title.
 
-**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure) and P0-WP3 (API skeleton) are complete (2026-11-17). Next step: work package **P0-WP4**.
+**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton) and P0-WP4 (database foundation) are complete (2026-11-17). Next step: work package **P0-WP5**.
 
 ## Documentation
 
@@ -38,7 +38,8 @@ pnpm lint               # ESLint, formatting, dependency rules, unused code
 pnpm typecheck
 pnpm test               # unit tests
 pnpm infra:up           # local services: start, wait until healthy, bootstrap
-pnpm test:integration   # tests against the local services
+pnpm db:migrate         # apply the database migrations
+pnpm test:integration   # tests against PostgreSQL and Valkey containers (needs Docker)
 pnpm dev                # the API and the worker, restarted on change
 ```
 

@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { Job, Queue, QueueEvents } from 'bullmq';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { loadApiEnv } from '../../env.ts';
 import { WorkerModule } from '../../worker.module.ts';
@@ -14,7 +14,9 @@ import { createLogger } from '../logging/logger.ts';
 import { enqueueJob, QUEUE_PREFIX, queueConnection } from './job.ts';
 import { sampleEchoJob } from './sample.ts';
 
-const env = loadApiEnv({ overrides: { APP_ENV: 'test' } });
+const env = loadApiEnv({
+  overrides: { APP_ENV: 'test', VALKEY_URL: inject('testServices').valkeyUrl },
+});
 const logger = createLogger({
   service: 'worker',
   level: 'silent',

@@ -136,7 +136,8 @@ erDiagram
 | `audit_logs` | `organization_id`, `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `request_id` | Organization-, account- and platform-level events. Partitioned monthly |
 | `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `occurred_at`, `published_at` | Partial index on unpublished rows. Partitioned monthly |
 | `processed_events` | `consumer`, `event_id`, `processed_at` | Primary key `(consumer, event_id)` |
-| `idempotency_keys` | `scope`, `key`, `request_hash`, `status`, `response_status`, `response_body jsonb`, `expires_at` | Unique `(scope, key)`. Rows expire after 24 h |
+| `idempotency_keys` | `scope`, `key`, `request_hash`, `status` (`in_progress`, `completed`), `response_status`, `response_body jsonb`, `created_at`, `expires_at` | Unique `(scope, key)`. Rows expire after 24 h |
+| `schema_migrations` | `tag`, `hash`, `applied_at` | Written by the migration runner of `packages/db`: one row per applied migration, with the file's SHA-256 |
 
 ## 4. Catalog and inventory (`tenant` schema)
 

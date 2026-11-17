@@ -91,6 +91,16 @@ export default {
       to: { path: `${API_MODULES}$1/interface/` },
     },
     {
+      name: 'db-system-data-source-restricted',
+      comment:
+        'The system data source bypasses row-level security: only designated system code imports ' +
+        'it, namely apps/api/src/system/, tools/ and the database and testing packages ' +
+        '(data model §1.1, engineering standards §1).',
+      severity: 'error',
+      from: { pathNot: ['^packages/(db|testing)/', '^tools/', '^apps/api/src/system/'] },
+      to: { path: '^packages/db/src/system\\.ts$' },
+    },
+    {
       name: 'api-runtime-not-to-modules',
       comment:
         'The runtime (HTTP pipeline, logging, connections, queues) sits below the business ' +

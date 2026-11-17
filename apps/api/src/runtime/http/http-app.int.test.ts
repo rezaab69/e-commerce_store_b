@@ -5,12 +5,16 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import type { Readiness } from '@sb/contracts';
 import { createUuidV7Generator } from '@sb/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, inject, it } from 'vitest';
 
 import { AppModule } from '../../app.module.ts';
 import { loadApiEnv } from '../../env.ts';
 import { createLogger } from '../logging/logger.ts';
 import { createHttpApp } from './http-app.ts';
+
+const { database, valkeyUrl } = inject('testServices');
+/** The containers of the test run, as the runtime role. */
+const SERVICES = { APP_ENV: 'test', DATABASE_URL: database.runtime, VALKEY_URL: valkeyUrl };
 
 const running: NestFastifyApplication[] = [];
 
@@ -20,7 +24,7 @@ afterEach(async () => {
 
 /** Starts the API on a free loopback port, configured as in development with `overrides`. */
 async function startApi(overrides: Record<string, string> = {}): Promise<string> {
-  const env = loadApiEnv({ overrides: { APP_ENV: 'test', ...overrides } });
+  const env = loadApiEnv({ overrides: { ...SERVICES, ...overrides } });
   const logger = createLogger({
     service: 'api',
     level: 'silent',
@@ -104,7 +108,7 @@ describe('the API with its services', () => {
   });
 
   it('is not ready with credentials the database refuses', async () => {
-    const { host } = new URL(loadApiEnv({ overrides: { APP_ENV: 'test' } }).DATABASE_URL);
+    const { host } = new URL(SERVICES.DATABASE_URL);
     const url = await startApi({
       DATABASE_URL: `postgres://sb_runtime:wrong-password@${host}/storebuilder`,
     });

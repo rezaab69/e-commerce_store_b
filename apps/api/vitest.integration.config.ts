@@ -1,14 +1,15 @@
 import { defineConfig } from 'vitest/config';
 
-// Integration tests run against the local services of `pnpm infra:up`; the connection settings
-// come from apps/api/.env and the shell, as for the API itself. The files share those services,
-// so they run one after another.
+// Integration tests run against PostgreSQL and Valkey in Docker, started and migrated once for
+// the run (test/global-setup.ts), so they depend neither on `pnpm infra:up` nor on apps/api/.env.
+// The files share those services, so they run one after another.
 export default defineConfig({
   test: {
     include: ['src/**/*.int.test.ts'],
+    globalSetup: ['test/global-setup.ts'],
     setupFiles: ['reflect-metadata'],
     fileParallelism: false,
     testTimeout: 30_000,
-    hookTimeout: 30_000,
+    hookTimeout: 180_000,
   },
 });

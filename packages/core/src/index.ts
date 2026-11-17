@@ -44,6 +44,7 @@ export {
   unwrap,
   unwrapOr,
 } from './result.ts';
+export { createSeededRandom } from './seeded-random.ts';
 export {
   decodeTypeId,
   encodeTypeId,

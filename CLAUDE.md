@@ -2,7 +2,7 @@
 
 Multi-tenant online store builder platform (working title "StoreBuilder", package scope `@sb/`).
 
-**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas) and P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`) are complete. Next work package: **P0-WP4**. Update this line when a phase completes.
+**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas) P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`) and P0-WP4 (database: `@sb/db`, `@sb/testing`) are complete. Next work package: **P0-WP5**. Update this line when a phase completes.
 
 ## Source of truth
 
@@ -45,7 +45,8 @@ Run from the repository root; every command works on Windows, macOS and Linux.
 | `pnpm lint` | ESLint in every package, Prettier check, dependency rules (dependency-cruiser), unused code (knip) |
 | `pnpm typecheck` | Type-checks every package |
 | `pnpm test` | Unit and property tests with coverage floors |
-| `pnpm test:integration` | Integration tests against the local services (`pnpm infra:up` first) |
+| `pnpm test:integration` | Integration tests against PostgreSQL and Valkey containers (needs Docker, not `pnpm infra:up`) |
+| `pnpm db:migrate` · `db:seed` · `db:check` · `db:generate` | Apply migrations to the local database; seed it; drizzle-kit check and the migration lint; write a migration from schema changes (review it, see `packages/db/README.md`) |
 | `pnpm format` | Formats with Prettier (Markdown excluded) |
 | `pnpm --filter @sb/core test` | Runs one package's task |
 | `pnpm dev` | Runs the API and the worker in watch mode (`http://127.0.0.1:4000`); the front ends join in P0-WP5 |
@@ -54,4 +55,4 @@ Run from the repository root; every command works on Windows, macOS and Linux.
 | `pnpm infra:up` | Starts the local services in Docker, waits until healthy, runs the idempotent bootstrap, reports status |
 | `pnpm infra:status` · `infra:logs` · `infra:bootstrap` · `infra:down` · `infra:reset` | Health report; follow logs; re-run the bootstrap; stop (data kept); delete all local data and start fresh |
 
-Local settings and their defaults are in `.env.example` (overrides in `.env`) for the services and in `apps/api/.env.example` (overrides in `apps/api/.env`) for the API; the local setup guide is in `README.md`. `pnpm db:*` arrives with P0-WP4.
+Local settings and their defaults are in `.env.example` (overrides in `.env`) for the services and in `apps/api/.env.example` (overrides in `apps/api/.env`) for the API; the local setup guide is in `README.md`.

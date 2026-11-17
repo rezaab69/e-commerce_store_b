@@ -20,7 +20,7 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 3 | In progress |
+| P0 | Foundations | 8 | 4 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **3** | |
+| | **Total** | **82** | **4** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -113,14 +113,16 @@ Follow-ups:
 
 **Depends on:** P0-WP3 · **Spec:** [Data model §1][data] · [Standards §6][std] · [Architecture §7.3][arch]
 
-- [ ] P0.4.1 — `packages/db`: Drizzle setup with one schema folder per module; `db:generate`, `db:migrate`, `db:check`, `db:seed`
-- [ ] P0.4.2 — `tenant.current_store_id()` and a `tenantTable` helper adding `store_id`, `unique (store_id, id)`, forced row-level security and the standard policy
-- [ ] P0.4.3 — `withStore(storeId, fn)` transaction helper; request-scoped unit of work for NestJS; a separate system data source that lint restricts to designated folders
-- [ ] P0.4.4 — Infrastructure tables `outbox_events`, `processed_events`, `idempotency_keys`, partitioned where specified
-- [ ] P0.4.5 — Migration lint: tenant-table rules, lock timeout, concurrent index creation
-- [ ] P0.4.6 — Integration-test harness in `packages/testing`: PostgreSQL and Valkey containers, migrations applied once, isolation per test
-- [ ] P0.4.7 — Seed framework with deterministic data, extended by later phases
-- [ ] Verify — migrations apply to an empty database in CI; a smoke test proves a tenant row is invisible without the store setting and with the wrong one
+- [x] P0.4.1 — `packages/db`: Drizzle setup with one schema folder per module; `db:generate`, `db:migrate`, `db:check`, `db:seed`
+- [x] P0.4.2 — `tenant.current_store_id()` and a `tenantTable` helper adding `store_id`, `unique (store_id, id)`, forced row-level security and the standard policy
+- [x] P0.4.3 — `withStore(storeId, fn)` transaction helper; request-scoped unit of work for NestJS; a separate system data source that lint restricts to designated folders
+- [x] P0.4.4 — Infrastructure tables `outbox_events`, `processed_events`, `idempotency_keys`, partitioned where specified
+- [x] P0.4.5 — Migration lint: tenant-table rules, lock timeout, concurrent index creation
+- [x] P0.4.6 — Integration-test harness in `packages/testing`: PostgreSQL and Valkey containers, migrations applied once, isolation per test
+- [x] P0.4.7 — Seed framework with deterministic data, extended by later phases
+- [x] Verify — migrations apply to an empty database in CI; a smoke test proves a tenant row is invisible without the store setting and with the wrong one
+
+Notes: Completed 2026-11-17 on Windows 10 with Docker Desktop. CI does not exist until P0-WP6, so "in CI" was met by its equivalent: every integration run starts an empty PostgreSQL 18 container, applies the bootstrap and the migrations, and `@sb/db`'s tests check the history, the outbox partitions and the runtime role's grants. Results: `pnpm lint` (now with `drizzle-kit check` and the migration lint), `pnpm typecheck`, `pnpm test` (all packages) and `pnpm test:integration` (41 tests in containers: harness 5, database 24, API 12) pass. The smoke test (`tenant-isolation.int.test.ts`) shows a tenant row invisible without the store setting and with another store, unwritable for another store, and the setting ending with its transaction. `pnpm db:migrate` applied both migrations to the local database and then nothing; `pnpm db:seed` runs (no steps yet). A deliberate import of `@sb/db/system` from `apps/api/src/runtime/` failed `pnpm lint:deps`. Deviations and findings: migrations run with an in-house runner, because drizzle-kit's runs every migration in one transaction, which rules out `CREATE INDEX CONCURRENTLY`; drizzle-kit cannot write `FORCE ROW LEVEL SECURITY`, so the review adds it and the lint enforces it; `idempotency_keys` gained `id` and `created_at` (data model §1.2, §1.4); the API's integration tests moved from the local services to the containers; 17 new files were formatted with `prettier --write`. Follow-ups: P1-WP5 schedules `platform.create_monthly_partitions` (the migration created twelve months); P1.5.1 decides how a partitioned tenant table meets `UNIQUE (store_id, id)`, which PostgreSQL allows only with the partition key.
 
 ### P0-WP5 — Front-end skeletons
 

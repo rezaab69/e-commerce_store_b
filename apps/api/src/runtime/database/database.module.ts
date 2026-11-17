@@ -1,27 +1,13 @@
-// The PostgreSQL pool of the runtime role (data model §1.1). P0-WP4 builds the tenant transaction
-// helper `withStore` and the unit of work on top of it.
+// The runtime role's data source (data model §1.1) and the unit of work built on it.
 import { Global, Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { Pool } from 'pg';
+import { type Connection, createDatabase, type RuntimeDatabase } from '@sb/db';
+import type { Pool } from 'pg';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
 import type { DependencyCheck } from '../health/readiness.ts';
-import { API_ENV, DATABASE_POOL, LOGGER } from '../tokens.ts';
-
-function createDatabasePool(env: ApiEnv, logger: Logger): Pool {
-  const pool = new Pool({
-    connectionString: env.DATABASE_URL,
-    max: env.DATABASE_POOL_MAX,
-    connectionTimeoutMillis: 5_000,
-    idleTimeoutMillis: 30_000,
-    application_name: 'sb-api',
-  });
-  // An idle client that loses its connection reports it here; unheard, it would crash the process.
-  pool.on('error', (error) => {
-    logger.error({ event: 'database.client_error', err: error }, 'An idle database client failed');
-  });
-  return pool;
-}
+import { API_ENV, DATABASE, DATABASE_CONNECTION, DATABASE_POOL, LOGGER } from '../tokens.ts';
+import { UnitOfWork } from './unit-of-work.ts';
 
 /** The database is critical: without it the API cannot answer. */
 export function databaseCheck(pool: Pool): DependencyCheck {
@@ -35,25 +21,51 @@ export function databaseCheck(pool: Pool): DependencyCheck {
 }
 
 @Injectable()
-class DatabasePoolCloser implements OnApplicationShutdown {
-  readonly #pool: Pool;
+class DatabaseCloser implements OnApplicationShutdown {
+  readonly #connection: Connection<RuntimeDatabase>;
 
-  constructor(@Inject(DATABASE_POOL) pool: Pool) {
-    this.#pool = pool;
+  constructor(@Inject(DATABASE_CONNECTION) connection: Connection<RuntimeDatabase>) {
+    this.#connection = connection;
   }
 
-  // NestJS calls this after the HTTP server has stopped, so requests still in flight keep the pool.
+  // NestJS calls this after the HTTP server has stopped, so requests in flight keep the pool.
   async onApplicationShutdown(): Promise<void> {
-    await this.#pool.end();
+    await this.#connection.close();
   }
 }
 
 @Global()
 @Module({
   providers: [
-    { provide: DATABASE_POOL, inject: [API_ENV, LOGGER], useFactory: createDatabasePool },
-    DatabasePoolCloser,
+    {
+      provide: DATABASE_CONNECTION,
+      inject: [API_ENV, LOGGER],
+      useFactory: (env: ApiEnv, logger: Logger): Connection<RuntimeDatabase> =>
+        createDatabase({
+          url: env.DATABASE_URL,
+          applicationName: 'sb-api',
+          maxConnections: env.DATABASE_POOL_MAX,
+          onIdleError: (error) => {
+            logger.error(
+              { event: 'database.client_error', err: error },
+              'An idle database client failed',
+            );
+          },
+        }),
+    },
+    {
+      provide: DATABASE,
+      inject: [DATABASE_CONNECTION],
+      useFactory: (connection: Connection<RuntimeDatabase>): RuntimeDatabase => connection.db,
+    },
+    {
+      provide: DATABASE_POOL,
+      inject: [DATABASE_CONNECTION],
+      useFactory: (connection: Connection<RuntimeDatabase>): Pool => connection.pool,
+    },
+    DatabaseCloser,
+    UnitOfWork,
   ],
-  exports: [DATABASE_POOL],
+  exports: [DATABASE, DATABASE_POOL, UnitOfWork],
 })
 export class DatabaseModule {}

@@ -13,6 +13,7 @@ describe('the public interface of @sb/core', () => {
       'andThen',
       'appError',
       'assertNever',
+      'createSeededRandom',
       'createUuidV7Generator',
       'currencyExponent',
       'decodeTypeId',

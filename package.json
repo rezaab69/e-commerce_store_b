@@ -10,6 +10,10 @@
   },
   "scripts": {
     "build": "turbo run build",
+    "db:check": "pnpm --filter @sb/db check",
+    "db:generate": "pnpm --filter @sb/db generate",
+    "db:migrate": "node packages/db/src/cli.ts migrate",
+    "db:seed": "node packages/db/src/cli.ts seed",
     "dev": "turbo run dev",
     "format": "prettier --write .",
     "gen:module": "node tools/generators/src/cli.ts module",

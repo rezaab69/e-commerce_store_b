@@ -17,6 +17,14 @@ allowBuilds:
   # BullMQ's msgpackr accelerator. The script compiles a native module only when no prebuilt
   # binary fits; prebuilt binaries come as optional dependencies, and msgpackr works without any.
   msgpackr-extract: false
+  # Checks the platform binary, which comes as an optional dependency anyway (drizzle-kit, Vite).
+  esbuild: false
+  # Testcontainers -> dockerode -> ssh2, used only for remote Docker hosts over SSH. Both scripts
+  # compile optional native accelerators; the packages fall back to JavaScript.
+  ssh2: false
+  cpu-features: false
+  # Its post-install script prints a version notice; nothing is built.
+  protobufjs: false
 
 catalog:
   '@aws-sdk/client-s3': 3.1169.0
@@ -33,6 +41,8 @@ catalog:
   '@vitest/coverage-v8': 5.1.0
   bullmq: 6.7.6
   dependency-cruiser: 18.7.2
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
   eslint: 10.15.0
   fast-check: 4.10.2
   fastify: 5.12.8
@@ -44,6 +54,7 @@ catalog:
   prettier: 3.10.1
   reflect-metadata: 0.2.2
   rxjs: 7.8.2
+  testcontainers: 12.2.1
   turbo: 2.11.11
   typescript: 6.0.3
   typescript-eslint: 8.72.2

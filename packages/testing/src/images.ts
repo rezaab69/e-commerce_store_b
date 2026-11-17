@@ -1,0 +1,6 @@
+// The images of `pnpm infra:up` (infra/docker/compose.yaml), so integration tests run against the
+// same versions as development. images.test.ts keeps the two in step.
+
+export const POSTGRES_IMAGE = 'postgres:18.7-trixie';
+
+export const VALKEY_IMAGE = 'valkey/valkey:9.1.3-trixie';

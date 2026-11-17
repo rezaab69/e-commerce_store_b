@@ -22,8 +22,10 @@
     "@sb/config": "workspace:*",
     "@sb/contracts": "workspace:*",
     "@sb/core": "workspace:*",
+    "@sb/db": "workspace:*",
     "@scalar/fastify-api-reference": "catalog:",
     "bullmq": "catalog:",
+    "drizzle-orm": "catalog:",
     "fastify": "catalog:",
     "ioredis": "catalog:",
     "pg": "catalog:",
@@ -34,6 +36,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "catalog:",
+    "@sb/testing": "workspace:*",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@vitest/coverage-v8": "catalog:",
