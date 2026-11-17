@@ -1,0 +1,384 @@
+# System Architecture
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [Tech stack](02-tech-stack.md) · [Data model](03-data-model.md) · [API design](04-api-design.md) · [Decision records](../adr/0001-foundational-decisions.md)
+
+## 1. Purpose
+
+This document describes the structure of the system: its deployable parts, the modules inside the backend, how tenants are isolated, how data flows, and how the design is expected to evolve. Detailed designs for specific areas live in their own documents: the [data model](03-data-model.md), the [API](04-api-design.md), the [storefront and theme engine](05-storefront-and-theme-engine.md), [commerce flows](06-commerce-flows.md), [security](07-security-and-compliance.md) and [infrastructure](08-infrastructure-and-operations.md).
+
+## 2. Architectural drivers
+
+The requirements that shape the architecture most, and what each one forces.
+
+| Driver | Source | Consequence |
+| --- | --- | --- |
+| Thousands of small tenants on shared infrastructure | NFR-SCAL-01, TEN-004 | Shared database and schema with a tenant key on every row, enforced by row-level security; no per-tenant infrastructure |
+| A tenant must never see or slow another | NFR-SEC-02, NFR-SCAL-04 | Two isolation layers; per-store rate limits and job concurrency caps; cache keys always include the store |
+| Storefronts must be fast everywhere | NFR-PERF-01, NFR-PERF-02 | Server rendering, visitor-agnostic HTML cached at the edge, event-driven invalidation, enforced theme budgets |
+| Orders and money must be exact | NFR-DATA-01, NFR-DATA-02 | Integer money, one authoritative totals engine, idempotent operations, transactional outbox |
+| Merchants customize without code, safely | THM-002, THM-014 | Schema-driven themes: JSON templates validated against typed section schemas |
+| Markets differ in payments, shipping, tax, language | D1, D2 in the vision | Every external capability sits behind a port with replaceable adapters; locale is data |
+| Everything the UI does, an API does | API-001, API-002 | First-party apps are ordinary clients of the public API surfaces |
+| A small team must move fast for years | NFR-MAIN-01 | One language, one repository, a modular monolith with enforced boundaries |
+
+## 3. Principles
+
+1. **Modular monolith first.** One backend codebase, deployed as an HTTP process and a worker process. Modules have hard boundaries so that any module can become a service later without a rewrite.
+2. **The database is the source of truth; everything else is derived.** Search indexes, caches and analytics can always be rebuilt from PostgreSQL.
+3. **State changes and their events commit together.** Events are written to an outbox in the same transaction as the change.
+4. **Ports and adapters at every external boundary.** The core never imports a provider SDK.
+5. **Stateless services.** Any instance can serve any request; state lives in PostgreSQL, Valkey and object storage.
+6. **Fail closed on isolation, fail soft on features.** A missing tenant context is an error; a failing search engine degrades one feature.
+7. **Contracts are code.** Request, response and event shapes are Zod schemas shared by server and clients.
+
+## 4. System context
+
+```mermaid
+flowchart LR
+    M["Merchant and staff"] -->|manage the store| ADM["Admin and visual editor"]
+    S["Shopper"] -->|browse and buy| SF["Storefronts on store domains"]
+    D["Developer or partner"] -->|integrate| API["Public APIs"]
+    O["Platform staff"] -->|operate| PC["Platform console"]
+
+    subgraph SB["StoreBuilder platform"]
+        ADM
+        SF
+        API
+        PC
+    end
+
+    SB --> PSP["Payment providers"]
+    SB --> EML["Email and messaging providers"]
+    SB --> EDGE["DNS, CDN and TLS edge"]
+    SB --> BILL["Subscription billing provider"]
+    SB --> EXT["Tax, shipping and other services"]
+```
+
+## 5. Containers
+
+```mermaid
+flowchart TB
+    SH["Shopper browser"] --> EDGE
+    MB["Merchant browser"] --> EDGE
+    EDGE["Edge: DNS, CDN, WAF, custom hostnames and TLS"]
+
+    EDGE --> STOREFRONT["storefront: Next.js server rendering"]
+    EDGE --> ADMIN["admin: static single-page app"]
+    EDGE --> APIP["api: NestJS HTTP process"]
+    EDGE --> IMG["imgproxy: image transforms"]
+
+    STOREFRONT -->|Storefront API| APIP
+    ADMIN -->|Admin API| APIP
+
+    APIP --> PG[("PostgreSQL")]
+    APIP --> VK[("Valkey: cache, rate limits, queues")]
+    APIP --> OBJ[("Object storage")]
+    APIP --> SE[("Meilisearch")]
+
+    WORKER["worker: same codebase, job processors"] --> PG
+    WORKER --> VK
+    WORKER --> SE
+    WORKER --> OBJ
+    STOREFRONT --> VK
+    IMG --> OBJ
+
+    APIP --> PROV["External providers"]
+    WORKER --> PROV
+```
+
+| Container | Technology | Responsibility | Scales by |
+| --- | --- | --- | --- |
+| **api** | NestJS on Fastify | All HTTP APIs (auth, admin, storefront, platform), inbound provider webhooks | Replicas behind a load balancer |
+| **worker** | Same codebase, BullMQ processors | Outbox relay, event subscribers, email, indexing, imports, scheduled jobs | Replicas; per-queue concurrency |
+| **storefront** | Next.js | Renders every store's storefront, checkout and account pages by host | Replicas; CDN in front |
+| **admin** | Vite + React, static files | Merchant dashboard and visual editor | CDN |
+| **platform-admin** (P7) | Vite + React, static files, separate origin | Internal console | CDN, access-restricted |
+| **web** (P7) | Next.js | Marketing site and sign-up entry | CDN |
+| **PostgreSQL** | Managed PostgreSQL 18 | System of record | Vertical, read replicas, partitioning, then cells |
+| **Valkey** | Managed Redis-protocol store | Queues, cache, rate limits, shared storefront cache | Vertical, then separate instances per use |
+| **Meilisearch** | Search engine | Storefront search and faceted filtering | Vertical, then per-cell instances |
+| **Object storage** | S3-compatible | Media originals, imports and exports | Managed |
+| **imgproxy** | Image transformer | On-the-fly resize and format conversion, signed URLs | Replicas behind the CDN |
+| **Edge** | CDN, WAF, DNS, custom hostnames | TLS for every store domain, caching, protection | Managed |
+
+## 6. Backend: modular monolith
+
+### 6.1 Module map
+
+Each module owns its tables, exposes a public interface, and publishes events. **Control-plane** modules hold platform-wide data; **data-plane** modules hold per-store data.
+
+| Module | Plane | Responsibility | Publishes |
+| --- | --- | --- | --- |
+| `identity` | Control | Users, credentials, sessions, MFA; shopper sign-in primitives | `user.registered` |
+| `tenancy` | Control | Organizations, memberships, roles, invitations, store registry, lifecycle, provisioning | `store.created`, `store.status_changed` |
+| `domains` | Control | Hostnames, verification, TLS state, host-to-store map | `domain.verified`, `domain.removed` |
+| `billing` | Control | Plans, entitlements, subscriptions, dunning | `subscription.changed` |
+| `platform` | Control | Feature flags, platform staff, impersonation, console operations | — |
+| `audit` | Both | Append-only audit log | — |
+| `themes` | Both | Theme catalog and versions (control); theme instances, templates, revisions (data) | `theme.published` |
+| `media` | Data | Uploads, media records, image URLs | — |
+| `catalog` | Data | Products, options, variants, collections | `product.*`, `collection.*` |
+| `inventory` | Data | Locations, levels, movements, reservations | `inventory.level_changed` |
+| `customers` | Data | Customers, addresses, shopper sessions, consent, segments | `customer.*` |
+| `discounts` | Data | Discount definitions, eligibility, redemptions | — |
+| `shipping` | Data | Zones, rates, rate resolution | — |
+| `tax` | Data | Tax settings, rates, tax calculation port | — |
+| `payments` | Data | Provider configurations, payment sessions, transactions, provider webhooks | `payment.*` |
+| `cart` | Data | Carts, lines, totals (using the pricing library) | `checkout.started`, `checkout.abandoned` |
+| `checkout` | Data | Orchestrates cart completion into an order | — |
+| `orders` | Data | Orders, lines, timeline, fulfillments, refunds | `order.*`, `fulfillment.*` |
+| `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.updated` |
+| `notifications` | Data | Templates, rendering, sending, delivery log | — |
+| `search` | Data | Index documents, query interface | — |
+| `analytics` | Data | Event ingestion, rollups, reports | — |
+| `bulk` | Data | Background import and export jobs | `bulk_job.finished` |
+| `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
+
+A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
+
+Shared code that is not a module: `packages/core` (money, identifiers, results, errors) and `packages/contracts` (API and event schemas).
+
+### 6.2 Inside a module
+
+```text
+modules/catalog/
+  domain/          entities, value objects, domain services, domain events — no framework, no I/O
+  application/     use cases (commands and queries), ports the module needs
+  infrastructure/  repositories (Drizzle), adapters for ports
+  interface/       HTTP controllers bound to contracts, job processors, event subscribers
+  index.ts         the module's public interface — the only file other modules may import
+```
+
+### 6.3 Rules between modules
+
+1. **Tables are private.** A module never reads or writes another module's tables.
+2. **Synchronous calls use the public interface** exported from `index.ts`, and take the caller's unit of work so they join the same transaction when needed.
+3. **Reactions use domain events.** If module B must do something *after* A changes state, B subscribes to A's event.
+4. **Dependencies point one way.** Allowed directions, from top (depends on) to bottom:
+
+   ```text
+   notifications · search · analytics · webhooks · bulk    react to events, read through public interfaces
+   checkout → orders                                   orchestration
+   cart                                                uses catalog, inventory, discounts, shipping, tax, customers
+   catalog · inventory · customers · discounts · shipping · tax · payments · content · themes · media
+   identity · tenancy · domains · billing · platform · audit
+   core · contracts                                    shared kernel
+   ```
+
+5. **Boundaries are enforced by tooling** (dependency-cruiser in CI), not by convention. The directions above are encoded as tiers in `apps/api/module-tiers.json`, lowest first, with `orders` below `checkout`; `pnpm lint` fails on an import into another module's internals or into a higher tier, and `pnpm gen:module` creates only modules placed there. `apps` (P8) is placed when it is designed.
+
+## 7. Multi-tenancy
+
+### 7.1 Model
+
+- The **store** is the tenant. Every data-plane table has a non-null `store_id`.
+- All stores share one PostgreSQL database and schema ([ADR-002](../adr/0001-foundational-decisions.md)).
+- The application connects with a role that **cannot bypass row-level security**. Every data-plane table has a forced policy that only exposes rows whose `store_id` equals the transaction's tenant setting.
+- Cross-store work (scheduled jobs, the platform console) uses a separate system role through a separate, explicitly injected data source that application modules cannot import.
+
+### 7.2 How the tenant is determined
+
+| Surface | Store identified by | Verified by |
+| --- | --- | --- |
+| Admin API | `{storeId}` in the URL path | Session user is a member of that store; permission check per route |
+| First-party storefront | `Host` header → `domains` table | Hostname maps to an active store; the storefront server calls the API with a signed service token carrying the resolved store |
+| Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
+| Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
+| Background jobs | `storeId` in the job envelope | Written by a producer already inside a tenant context; validated by schema |
+| Platform console | Explicit store ID | Platform permission; system role; every access audited |
+
+### 7.3 Context propagation
+
+1. An interceptor resolves the tenant and builds a `StoreContext` (store, actor, permissions, entitlements).
+2. The request runs inside one database transaction opened by `withStore(storeId, …)`, which first executes `select set_config('app.store_id', $1, true)` — a transaction-local setting.
+3. Repositories receive that transaction. There is no way to obtain a data-plane repository without a `StoreContext`.
+4. Events written to the outbox and jobs enqueued during the request carry the same `storeId`.
+5. Logs, traces and metrics are tagged with the store ID.
+
+### 7.4 Isolation layers
+
+| Layer | Mechanism | Catches |
+| --- | --- | --- |
+| 1. Routing | Membership and permission check before any handler runs | A user addressing a store they do not belong to |
+| 2. Application | Repositories are constructed from the tenant transaction and always filter by store | Ordinary programming mistakes |
+| 3. Database | Forced row-level security on every data-plane table; composite foreign keys that include `store_id` | A forgotten filter, a crafted identifier from another store |
+| 4. Caches and search | Store ID is part of every cache key and a mandatory server-side search filter | Cross-store cache or search results |
+| 5. Verification | An automated suite attempts cross-store access on every tenant endpoint, on every build | Regressions in any of the above |
+
+### 7.5 Fairness between tenants
+
+- Rate limits per store and per client on every API surface.
+- Per-store concurrency caps on background work (imports, exports, bulk edits, webhook deliveries).
+- Query timeouts and result limits; no unbounded list endpoints.
+- Per-store metrics (requests, queue time, database time) so a noisy store is visible.
+
+### 7.6 Cell-ready rules
+
+The v1 deployment is one cell. These rules keep the option of many cells open at no cost today:
+
+1. Data-plane rows reference the control plane only through `store_id`; control-plane rows never reference data-plane rows.
+2. Identifiers are globally unique (UUIDv7) and never encode a location.
+3. No request path queries across stores.
+4. Events and jobs carry `store_id`; consumers never assume co-location of two stores.
+5. The store registry has a `cell_id` column from day one.
+
+## 8. Key flows
+
+### 8.1 Storefront page view
+
+```mermaid
+sequenceDiagram
+    participant B as Browser
+    participant E as Edge CDN
+    participant SF as Storefront
+    participant A as API
+    participant DB as PostgreSQL
+    B->>E: GET product page on the store domain
+    alt Cached for this host and path
+        E-->>B: 200 from cache
+    else Cache miss
+        E->>SF: Forward request with Host header
+        SF->>A: Resolve host to store (cached)
+        A-->>SF: Store profile and published theme
+        SF->>A: Template, product and section data in parallel (tagged, cached)
+        A->>DB: Tenant-scoped queries under row-level security
+        DB-->>A: Rows
+        A-->>SF: JSON with cache tags
+        SF-->>E: Streamed HTML with cache headers
+        E-->>B: 200
+    end
+```
+
+The HTML is identical for every visitor. Cart count and signed-in state are filled in by the browser after load, so cookies never fragment the cache.
+
+### 8.2 Admin write with events
+
+```mermaid
+sequenceDiagram
+    participant U as Admin app
+    participant A as API
+    participant DB as PostgreSQL
+    participant W as Worker
+    participant X as Subscribers
+    U->>A: PATCH product with If-Match version
+    A->>A: Authenticate, check membership and permission
+    A->>DB: BEGIN, set tenant, update product, insert outbox event, COMMIT
+    A-->>U: 200 updated product
+    W->>DB: Poll outbox with SKIP LOCKED
+    W->>X: Publish product.updated to subscriber queues
+    X->>X: Reindex search, invalidate storefront cache, deliver webhooks
+```
+
+The checkout flow has its own document: [Commerce flows §4](06-commerce-flows.md#4-checkout-and-order-creation).
+
+## 9. Caching
+
+| Layer | Holds | Key includes | Freshness |
+| --- | --- | --- | --- |
+| **CDN** | Public storefront HTML, static assets, transformed images | Host, path, normalized query | `s-maxage` with `stale-while-revalidate`; purged by tag when events arrive |
+| **Storefront data cache** (shared, in Valkey) | Storefront API responses and rendered segments | Cache tags: store, theme, product, collection, menu, page | Tag revalidation driven by events |
+| **API read cache** | Hot Storefront API reads: store profile, theme, menus, product by handle | Store, resource, version | Event invalidation plus a short TTL as a safety net |
+| **Host map** | Hostname → store | Hostname | 60 s in process, backed by Valkey; invalidated on domain changes; negative results cached briefly |
+| **Entitlements and flags** | Per-store plan data | Store | 60 s plus invalidation on change |
+| **Browser** | Fingerprinted static assets | URL | Immutable, one year |
+
+Rules: a cache key always includes the store or host; responses that set cookies are never cached; private routes (`/cart`, `/checkout`, `/account`) send `no-store`; the 5-second propagation target (NFR-PERF-10) is met by event-driven invalidation, with TTLs only as a backstop.
+
+## 10. Asynchronous processing
+
+### 10.1 Transactional outbox
+
+1. A use case changes state and inserts its domain events into `outbox_events` in the same transaction.
+2. The outbox relay (in the worker) reads unpublished events with `FOR UPDATE SKIP LOCKED`, publishes each to the queues of its subscribers, and marks it published.
+3. Subscribers are idempotent: each records processed event IDs and ignores repeats.
+
+This gives at-least-once delivery with effectively-once processing, no events for rolled-back transactions, and no lost events when a process crashes.
+
+### 10.2 Queues
+
+| Queue | Work | Notes |
+| --- | --- | --- |
+| `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate |
+| `email` | Rendering and sending | Rate-limited per provider |
+| `search-index` | Index updates, batched | Rebuildable from the database |
+| `payments` | Provider webhook processing, reconciliation | Serialized per payment |
+| `media` | File inspection, cleanup | — |
+| `bulk` | Imports, exports, bulk edits | Per-store concurrency cap; resumable |
+| `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | Single-runner lock |
+| `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
+
+### 10.3 Job rules
+
+Jobs are idempotent, carry `storeId` and a small payload of identifiers (never large blobs), validate their payload against a schema, have a bounded runtime, retry with exponential backoff, and move to a dead-letter queue with an alert when retries are exhausted.
+
+## 11. Search
+
+- Storefront search and collection filtering are served by the search engine; admin list screens query PostgreSQL directly, where strong consistency matters.
+- One shared index per document type, with `store_id` as a filterable attribute. Every query has the store filter injected on the server; clients never query the engine directly.
+- The indexer subscribes to product, inventory and collection events, batches updates, and can rebuild any store's documents from the database with a zero-downtime index swap.
+- If the engine is unavailable, collection pages fall back to a database-backed listing without facets, and search shows a temporary notice.
+
+## 12. Media
+
+1. The client asks the API for an upload slot and receives a pre-signed URL.
+2. The browser uploads directly to object storage.
+3. The client confirms; the API inspects the file (real type, dimensions; SVG sanitized) and marks the media ready.
+4. Images are served through the CDN from imgproxy, which resizes and converts on demand using signed URLs; originals are never public.
+
+Storage layout: `stores/{store_id}/media/{media_id}/original`. Per-store usage is counted for plan limits.
+
+## 13. Integration ports
+
+Every external capability is an interface owned by a module, with one or more adapters. Adding a provider never changes core code.
+
+| Port | Owner | First adapter | Later adapters |
+| --- | --- | --- | --- |
+| `PaymentProvider` | `payments` | Stripe (reference), manual methods | Market-specific gateways, PayPal |
+| `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
+| `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
+| `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
+| `EmailProvider` | `notifications` | SMTP (development), one transactional provider | Others |
+| `SmsProvider` | `notifications` | — (P9) | Market-specific |
+| `SearchEngine` | `search` | Meilisearch | OpenSearch |
+| `ObjectStorage` | `media` | S3-compatible | Any S3-compatible service |
+| `ImageTransformer` | `media` | imgproxy | CDN image services |
+| `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
+| `CdnProvider` | `themes`, `catalog` | Edge purge API | Others |
+| `KeyManagement` | `payments`, `identity` | Cloud key service; local key in development | Others |
+| `BotChallenge` | `identity` | Edge challenge widget; no-op in development | Others |
+| `BreachedPasswordChecker` | `identity` | k-anonymity range API | Offline list |
+| `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
+| `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |
+| `PdfRenderer` | `orders` | Headless rendering service (P6) | — |
+
+## 14. Configuration, flags and entitlements
+
+- **Configuration** comes from environment variables, validated at start-up against a schema; a process with invalid configuration refuses to start. Secrets come from the secret manager, never from the repository.
+- **Feature flags** control rollout (per store, percentage, staff-only) and act as kill switches. They are temporary and removed once a feature is fully released.
+- **Entitlements** express what a plan allows. They are permanent business rules, checked through `EntitlementsService` at the point of use.
+
+## 15. Failure behavior
+
+| Failure | Shopper and merchant impact | System behavior |
+| --- | --- | --- |
+| API unavailable | Cached storefront pages keep working; cart, checkout and admin do not | CDN serves stale content; dynamic actions show a clear retry message |
+| Search engine unavailable | Search and filters degraded | Database fallback for collection listing; notice on search |
+| Valkey unavailable | Background work pauses | Events accumulate safely in the outbox; rate limiting falls back to conservative in-process limits; sessions validated from PostgreSQL |
+| Payment provider unavailable | That payment method is unavailable | Circuit breaker hides the method; other methods remain; alert |
+| Email provider unavailable | Emails are late | Queue retries; orders unaffected |
+| Worker unavailable | Emails, indexing and cache invalidation are late | Durable outbox and queues; alert on lag; TTL backstop on caches |
+| Database failover | Brief write unavailability | Bounded retries; recovery within NFR-AVAIL-02 |
+
+## 16. Evolution path
+
+Nothing below is built until its trigger is observed.
+
+| Trigger | Change |
+| --- | --- |
+| Checkout latency or release risk is dominated by unrelated modules | Deploy `cart`, `checkout`, `payments` and `orders` as a separate process from the same repository |
+| Search index or relevance needs outgrow one node | Move to a clustered engine behind the `SearchEngine` port |
+| Analytics events exceed about 50 million rows per month, or dashboards miss their latency target | Move the `AnalyticsStore` to a columnar database |
+| Primary database sustained above 60% CPU after replicas and indexing, or stores approach the cell capacity | Introduce cells |
+| Event throughput or replay needs exceed queues | Introduce a log-based broker behind the event bus interface |
+| Origin rendering cost becomes material | Regional storefront deployments or edge rendering |
+| Third-party themes and apps (P8) | Decide the isolated execution model by ADR before opening the platform |

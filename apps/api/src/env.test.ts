@@ -1,0 +1,143 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { EnvValidationError } from '@sb/config/env';
+import { afterAll, describe, expect, it } from 'vitest';
+
+import { LOCAL_DEFAULTS, loadApiEnv } from './env.ts';
+
+const directory = mkdtempSync(join(tmpdir(), 'sb-api-env-'));
+const missingFile = join(directory, 'missing.env');
+
+afterAll(() => {
+  rmSync(directory, { recursive: true, force: true });
+});
+
+let files = 0;
+
+function envFile(contents: string): string {
+  files += 1;
+  const path = join(directory, `${String(files)}.env`);
+  writeFileSync(path, contents);
+  return path;
+}
+
+function issuesOf(run: () => unknown): readonly { variable: string; message: string }[] {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof EnvValidationError) return error.issues;
+    throw error;
+  }
+  throw new Error('expected an EnvValidationError');
+}
+
+const production = {
+  APP_ENV: 'production',
+  HOST: '0.0.0.0',
+  PLATFORM_DOMAIN: 'example.com',
+  DATABASE_URL: 'postgres://sb_runtime:secret@db.internal:5432/storebuilder',
+  VALKEY_URL: 'rediss://cache.internal:6380',
+};
+
+describe('loadApiEnv', () => {
+  it('runs on a development machine without any setting, using the local services', () => {
+    const env = loadApiEnv({ envFile: missingFile, source: {} });
+
+    expect(env).toMatchObject({
+      APP_ENV: 'development',
+      HOST: '127.0.0.1',
+      PORT: 4000,
+      PLATFORM_DOMAIN: 'storebuilder.localhost',
+      DATABASE_URL: LOCAL_DEFAULTS.DATABASE_URL,
+      DATABASE_POOL_MAX: 10,
+      VALKEY_URL: 'redis://127.0.0.1:6379',
+      LOG_LEVEL: 'info',
+      WORKER_CONCURRENCY: 5,
+      SHUTDOWN_DELAY_MS: 0,
+      SHUTDOWN_TIMEOUT_MS: 25_000,
+    });
+    expect(env.RELEASE_COMMIT).toBeUndefined();
+    expect(Object.isFrozen(env)).toBe(true);
+  });
+
+  it('takes the shell over the .env file over the local defaults', () => {
+    const file = envFile(
+      'PORT=4100\nLOG_LEVEL=debug\nDATABASE_URL=postgres://a@localhost:15432/x\n',
+    );
+
+    const env = loadApiEnv({ envFile: file, source: { PORT: '4200' } });
+
+    expect(env.PORT).toBe(4200);
+    expect(env.LOG_LEVEL).toBe('debug');
+    expect(env.DATABASE_URL).toBe('postgres://a@localhost:15432/x');
+  });
+
+  it('applies overrides over the shell', () => {
+    const env = loadApiEnv({
+      envFile: missingFile,
+      source: { PORT: '4200' },
+      overrides: { PORT: '4300' },
+    });
+
+    expect(env.PORT).toBe(4300);
+  });
+
+  it('treats an empty value as unset, so the next source still applies', () => {
+    const file = envFile('PORT=4100\nHOST=\n');
+
+    const env = loadApiEnv({ envFile: file, source: { PORT: '' } });
+
+    expect(env.PORT).toBe(4100);
+    expect(env.HOST).toBe('127.0.0.1');
+  });
+
+  it('applies no local default in staging and production', () => {
+    for (const APP_ENV of ['staging', 'production']) {
+      expect(issuesOf(() => loadApiEnv({ envFile: missingFile, source: { APP_ENV } }))).toEqual([
+        { variable: 'DATABASE_URL', message: 'is required' },
+        { variable: 'HOST', message: 'is required' },
+        { variable: 'PLATFORM_DOMAIN', message: 'is required' },
+        { variable: 'VALKEY_URL', message: 'is required' },
+      ]);
+    }
+  });
+
+  it('accepts a complete production configuration', () => {
+    const env = loadApiEnv({
+      envFile: missingFile,
+      source: { ...production, RELEASE_COMMIT: '0a1b2c3d4e5f' },
+    });
+
+    expect(env.APP_ENV).toBe('production');
+    expect(env.RELEASE_COMMIT).toBe('0a1b2c3d4e5f');
+  });
+
+  it('lists every invalid value at once, naming variables but never values', () => {
+    const issues = issuesOf(() =>
+      loadApiEnv({
+        envFile: missingFile,
+        source: {
+          ...production,
+          APP_ENV: 'prod',
+          PLATFORM_DOMAIN: 'https://example.com',
+          DATABASE_URL: 'mysql://secret-host/db',
+          DATABASE_POOL_MAX: '0',
+          LOG_LEVEL: 'loud',
+          RELEASE_COMMIT: 'main',
+        },
+      }),
+    );
+
+    expect(issues.map(({ variable }) => variable)).toEqual([
+      'APP_ENV',
+      'DATABASE_POOL_MAX',
+      'DATABASE_URL',
+      'LOG_LEVEL',
+      'PLATFORM_DOMAIN',
+      'RELEASE_COMMIT',
+    ]);
+    expect(JSON.stringify(issues)).not.toContain('secret-host');
+  });
+});

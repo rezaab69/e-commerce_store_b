@@ -1,0 +1,45 @@
+{
+  "name": "@sb/api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The API process (HTTP) and the worker process (jobs): NestJS on Fastify.",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "node scripts/dev.ts",
+    "lint": "eslint .",
+    "openapi": "node scripts/openapi.ts",
+    "start": "node --enable-source-maps dist/main.js",
+    "start:worker": "node --enable-source-maps dist/worker.js",
+    "test": "vitest run --coverage",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@nestjs/common": "catalog:",
+    "@nestjs/core": "catalog:",
+    "@nestjs/platform-fastify": "catalog:",
+    "@sb/config": "workspace:*",
+    "@sb/contracts": "workspace:*",
+    "@sb/core": "workspace:*",
+    "@scalar/fastify-api-reference": "catalog:",
+    "bullmq": "catalog:",
+    "fastify": "catalog:",
+    "ioredis": "catalog:",
+    "pg": "catalog:",
+    "pino": "catalog:",
+    "reflect-metadata": "catalog:",
+    "rxjs": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,254 @@
+// OpenAPI 3.1 documents generated from the route contracts (API design §12), one per surface.
+// Schemas come from Zod's JSON Schema output (draft 2020-12, the dialect of OpenAPI 3.1).
+import { invariant } from '@sb/core';
+import { z } from 'zod';
+
+import { Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
+import type { HttpStatus, RouteContract } from './route.ts';
+import { API_SURFACE_NAMES, API_SURFACES, type ApiSurface } from './surfaces.ts';
+
+/** A JSON value of the document: plain objects, arrays and primitives. */
+type JsonObject = Record<string, unknown>;
+
+export type OpenApiDocument = Readonly<JsonObject>;
+
+export interface OpenApiOptions {
+  /** The document's `info.version`. */
+  readonly version: string;
+}
+
+const OPENAPI_VERSION = '3.1.1';
+const JSON_CONTENT_TYPE = 'application/json';
+const PRODUCT_NAME = 'StoreBuilder';
+
+const STATUS_TEXT: Readonly<Record<HttpStatus, string>> = {
+  200: 'OK',
+  201: 'Created',
+  202: 'Accepted',
+  204: 'No Content',
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  402: 'Payment Required',
+  403: 'Forbidden',
+  404: 'Not Found',
+  409: 'Conflict',
+  412: 'Precondition Failed',
+  413: 'Content Too Large',
+  415: 'Unsupported Media Type',
+  422: 'Unprocessable Content',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  503: 'Service Unavailable',
+};
+
+/**
+ * The OpenAPI document of one surface: its routes, with every schema that has an `id` (set with
+ * `.meta({ id })`) as a named component.
+ *
+ * @throws {InvariantError} when two routes share an operation ID or a method and path, or two
+ *   different schemas claim the same id.
+ * @throws {Error} from Zod when a schema cannot be represented in JSON, such as `z.date()`.
+ */
+export function buildOpenApiDocument(
+  surface: ApiSurface,
+  routes: readonly RouteContract[],
+  { version }: OpenApiOptions,
+): OpenApiDocument {
+  const schemas = new SchemaCollector();
+  const paths: Record<string, JsonObject> = {};
+  const operationIds = new Set<string>();
+  const tags = new Set<string>();
+
+  for (const route of routes.filter((candidate) => candidate.surface === surface)) {
+    invariant(
+      !operationIds.has(route.operationId),
+      `operationId ${route.operationId} is used twice`,
+    );
+    operationIds.add(route.operationId);
+    const item = (paths[route.path] ??= {});
+    const method = route.method.toLowerCase();
+    invariant(item[method] === undefined, `${route.method} ${route.path} is defined twice`);
+    const operationTags = route.tags ?? [API_SURFACES[surface].title];
+    for (const tag of operationTags) tags.add(tag);
+    item[method] = operation(route, operationTags, schemas);
+  }
+
+  const { title, description } = API_SURFACES[surface];
+  return {
+    openapi: OPENAPI_VERSION,
+    info: { title: `${PRODUCT_NAME} ${title}`, version, description },
+    tags: [...tags].map((name) => ({ name })),
+    paths,
+    components: { schemas: schemas.finish() },
+  };
+}
+
+/** One document for each surface that has at least one route, in the order of API design §1. */
+export function buildOpenApiDocuments(
+  routes: readonly RouteContract[],
+  options: OpenApiOptions,
+): Partial<Record<ApiSurface, OpenApiDocument>> {
+  const documents: Partial<Record<ApiSurface, OpenApiDocument>> = {};
+  for (const surface of API_SURFACE_NAMES) {
+    if (routes.some((route) => route.surface === surface)) {
+      documents[surface] = buildOpenApiDocument(surface, routes, options);
+    }
+  }
+  return documents;
+}
+
+function operation(
+  route: RouteContract,
+  tags: readonly string[],
+  schemas: SchemaCollector,
+): JsonObject {
+  const parameters = [
+    ...parametersOf(route.params, 'path', schemas),
+    ...parametersOf(route.query, 'query', schemas),
+  ];
+  const responses: JsonObject = {};
+  for (const [key, schema] of Object.entries(route.responses)) {
+    const description = STATUS_TEXT[Number(key) as HttpStatus];
+    responses[key] =
+      schema === null
+        ? { description }
+        : {
+            description,
+            content: { [contentTypeOf(schema)]: { schema: schemas.add(schema, 'output') } },
+          };
+  }
+  responses.default = {
+    description: 'Problem details',
+    content: { [PROBLEM_CONTENT_TYPE]: { schema: schemas.add(Problem, 'output') } },
+  };
+
+  return {
+    operationId: route.operationId,
+    summary: route.summary,
+    ...(route.description === undefined ? {} : { description: route.description }),
+    tags,
+    ...(parameters.length === 0 ? {} : { parameters }),
+    ...(route.body === undefined
+      ? {}
+      : {
+          requestBody: {
+            required: !route.body.safeParse(undefined).success,
+            content: { [JSON_CONTENT_TYPE]: { schema: schemas.add(route.body, 'input') } },
+          },
+        }),
+    responses,
+  };
+}
+
+function parametersOf(
+  schema: z.ZodObject | undefined,
+  location: 'path' | 'query',
+  schemas: SchemaCollector,
+): JsonObject[] {
+  if (schema === undefined) return [];
+  return Object.entries(schema.shape).map(([name, field]: [string, z.ZodType]) => ({
+    name,
+    in: location,
+    required: location === 'path' || !field.safeParse(undefined).success,
+    schema: schemas.add(field, 'input'),
+  }));
+}
+
+function contentTypeOf(schema: z.ZodType): string {
+  return schema === Problem ? PROBLEM_CONTENT_TYPE : JSON_CONTENT_TYPE;
+}
+
+type Io = 'input' | 'output';
+
+interface Definition {
+  readonly id: string;
+  readonly io: Io;
+  readonly text: string;
+  readonly schema: JsonObject;
+}
+
+const LOCAL_REF = '#/$defs/';
+const COMPONENT_REF = '#/components/schemas/';
+
+/**
+ * Converts schemas and collects their named parts as components. Zod puts every schema with an
+ * `id` into the local `$defs` of each conversion; the collector lifts them into
+ * `components.schemas` and points the references there. The input form of a schema (request
+ * bodies, parameters) can differ from its output form (responses), for example in `required` when
+ * a field has a default: the input form is then named `<id>Input`.
+ */
+class SchemaCollector {
+  readonly #definitions = new Map<string, Definition>();
+  readonly #trees: { readonly io: Io; readonly tree: JsonObject }[] = [];
+
+  add(schema: z.ZodType, io: Io): JsonObject {
+    // Verified boundary: Zod returns a JSON Schema object for every representable schema.
+    const { $defs, ...root } = z.toJSONSchema(schema, {
+      target: 'draft-2020-12',
+      io,
+      unrepresentable: 'throw',
+    }) as JsonObject;
+    // The dialect is the document's (OpenAPI 3.1), not each schema's.
+    delete root.$schema;
+    for (const [id, definition] of Object.entries(($defs ?? {}) as Record<string, JsonObject>)) {
+      this.#define(id, io, definition);
+    }
+    this.#trees.push({ io, tree: root });
+    return root;
+  }
+
+  #define(id: string, io: Io, schema: JsonObject): void {
+    const key = `${io}:${id}`;
+    const text = JSON.stringify(schema);
+    const existing = this.#definitions.get(key);
+    if (existing === undefined) {
+      this.#definitions.set(key, { id, io, text, schema });
+      this.#trees.push({ io, tree: schema });
+    } else {
+      invariant(existing.text === text, `Two different schemas use the id "${id}"`);
+    }
+  }
+
+  /** The components, named; every reference in the converted schemas now points at them. */
+  finish(): Record<string, JsonObject> {
+    const names = new Map<string, string>();
+    const components: Record<string, JsonObject> = {};
+    for (const definition of this.#definitions.values()) {
+      const output = this.#definitions.get(`output:${definition.id}`);
+      const name =
+        definition.io === 'input' && output !== undefined && output.text !== definition.text
+          ? `${definition.id}Input`
+          : definition.id;
+      names.set(`${definition.io}:${definition.id}`, name);
+      const existing = components[name];
+      if (existing === undefined) components[name] = definition.schema;
+      else {
+        // Same text: the input and output forms agree and share the component.
+        invariant(
+          JSON.stringify(existing) === definition.text,
+          `Two different schemas are named "${name}"`,
+        );
+      }
+    }
+    for (const { io, tree } of this.#trees) rewriteRefs(tree, io, names);
+    return components;
+  }
+}
+
+function rewriteRefs(value: unknown, io: Io, names: ReadonlyMap<string, string>): void {
+  if (Array.isArray(value)) {
+    for (const item of value) rewriteRefs(item, io, names);
+    return;
+  }
+  if (typeof value !== 'object' || value === null) return;
+  const object = value as JsonObject;
+  for (const [key, child] of Object.entries(object)) {
+    if (key === '$ref' && typeof child === 'string' && child.startsWith(LOCAL_REF)) {
+      const name = names.get(`${io}:${child.slice(LOCAL_REF.length)}`);
+      invariant(name !== undefined, `Unknown schema reference ${child}`);
+      object[key] = `${COMPONENT_REF}${name}`;
+    } else {
+      rewriteRefs(child, io, names);
+    }
+  }
+}

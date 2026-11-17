@@ -1,0 +1,332 @@
+# Storefront & Theme Engine
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [UX & information architecture](../product/04-ux-and-information-architecture.md) · [ADR-006, ADR-018](../adr/0001-foundational-decisions.md)
+
+This is the part of the platform that makes it a *store builder*: how a store's look is described as data, how that data becomes a fast page, and how merchants edit it visually without being able to break it.
+
+## 1. Goals and constraints
+
+| Goal | Consequence |
+| --- | --- |
+| A non-technical merchant can redesign pages safely (THM-005 to THM-007) | Pages are data — JSON templates of sections and blocks — validated against schemas; editing never touches code |
+| Storefronts meet Core Web Vitals without merchant effort (NFR-PERF-01) | Server rendering, cacheable HTML, performance rules enforced on themes in CI |
+| The preview is the truth (THM-006) | The editor previews the real storefront runtime in draft mode, not a simulation |
+| One runtime serves every store (NFR-SCAL-01) | A multi-tenant storefront app resolves the store from the host and renders its published theme instance |
+| Checkout integrity (NFR-SEC-04, NFR-SEC-09) | Checkout, order status and customer-account pages are first-party code that themes and custom code cannot alter |
+| Themes can evolve without breaking stores (THM-015) | Versioned theme packages, additive schema changes, explicit migrations for breaking ones |
+
+## 2. Concepts
+
+```text
+Theme (code package, versioned)
+ └─ Theme manifest (generated: setting schemas, section and block schemas, presets, limits)
+
+Theme instance (a store's configuration of a theme)        ← one is published per store
+ ├─ Global settings            colors, typography, layout, logo …
+ ├─ Section groups             group.header, group.footer   (shared by all pages)
+ └─ Templates                  index, product, collection, page, …   (+ alternates such as product.sale)
+     └─ Sections (ordered)     each: type, settings, blocks (ordered), disabled flag
+         └─ Blocks             each: type, settings
+```
+
+- A **theme** is code: React components plus schemas. It defines *what can be configured*.
+- A **theme instance** is data: the merchant's choices. It defines *what is configured*.
+- The **runtime** combines the two for each request.
+
+## 3. Theme packages
+
+```text
+themes/base/
+  theme.ts                 defineTheme(): name, version, global setting schema, style presets, section registry
+  sections/                one file per section: schema + optional loader + component
+  blocks/                  reusable block definitions
+  components/              shared presentational components (product card, price, …)
+  templates/               default template documents installed with the theme
+  locales/                 ICU message catalogs for theme text, one file per language
+  styles/                  design tokens as CSS variables driven by global settings
+```
+
+Themes may import only `@sb/theme-sdk`, React, and their own files. This is enforced by lint and is what keeps the option of third-party themes open (§17).
+
+### 3.1 Defining a section
+
+```tsx
+// themes/base/sections/featured-collection.tsx — illustrative; the final API is fixed in P3-WP1
+import { defineSection, s } from '@sb/theme-sdk';
+import { ProductCard } from '../components/product-card';
+
+export default defineSection({
+  type: 'featured-collection',
+  name: 'sections.featuredCollection.name', // translation key
+  maxPerTemplate: 5,
+
+  settings: {
+    heading:    s.text({ label: 'Heading', default: 'Featured products' }),
+    collection: s.collection({ label: 'Collection' }),
+    count:      s.range({ label: 'Products to show', min: 2, max: 12, step: 1, default: 4 }),
+    columns:    s.select({ label: 'Columns on desktop', options: ['2', '3', '4'], default: '4' }),
+  },
+
+  presets: [{ name: 'Featured collection' }],
+
+  // Runs on the server. Declares the data the section needs; calls are cached and tagged.
+  async loader({ settings, storefront }) {
+    if (!settings.collection) return { products: [] };
+    return {
+      products: await storefront.collections.products(settings.collection, { limit: settings.count }),
+    };
+  },
+
+  // A server component by default. Settings and data are fully typed from the schema and loader.
+  Component({ settings, data }) {
+    return (
+      <section aria-labelledby="featured-heading">
+        <h2 id="featured-heading">{settings.heading}</h2>
+        <ul className="product-grid" data-columns={settings.columns}>
+          {data.products.map((product) => (
+            <li key={product.id}><ProductCard product={product} /></li>
+          ))}
+        </ul>
+      </section>
+    );
+  },
+});
+```
+
+### 3.2 What the SDK provides
+
+| Part | Purpose |
+| --- | --- |
+| `defineTheme`, `defineSection`, `defineBlock` | Declare schemas with inferred TypeScript types |
+| Setting builders (`s.text`, `s.image`, …) | The catalog in §4 |
+| Template schema and validator | Validates documents against a manifest; resolves defaults; migrates between schema versions |
+| Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`, `Form` | Correct by construction: responsive images, locale-aware money, preview-aware links, sanitized rich text |
+| Commerce hooks: `useCart`, `AddToCartButton`, `useCustomer` | The only way themes touch dynamic shopper state |
+| `storefront` data client | Typed, cached, tagged access to the Storefront API for loaders |
+| Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them |
+
+## 4. Setting types
+
+| Type | Stored value | Editor input | Instant preview |
+| --- | --- | --- | --- |
+| `text`, `textarea` | String | Text field | Yes |
+| `richtext` | Sanitized HTML from a restricted tag set | Inline rich-text editor | Yes |
+| `number`, `range` | Number within bounds | Field, slider | Depends on use |
+| `checkbox` | Boolean | Switch | No |
+| `select`, `segmented` | One of the declared options | Dropdown, segmented control | No |
+| `color` | Color value, or a reference to a scheme color | Picker with contrast warning | Yes |
+| `color_scheme` | Scheme identifier | Scheme picker | Yes |
+| `font` | Identifier from the curated font catalog | Font picker | Yes |
+| `alignment`, `spacing` | Token from a scale | Segmented control, slider | Yes |
+| `image` | Media reference with alt text and focal point | Media picker | No |
+| `video_url` | URL from allow-listed hosts | URL field | No |
+| `link` | Typed link: resource reference or URL | Link picker | No |
+| `product`, `collection`, `page`, `blog`, `menu` | Resource identifier | Resource picker | No |
+| `product_list`, `collection_list` | Ordered identifiers | Multi-select picker | No |
+| `html` | Markup rendered in a sandbox (§15) | Code field | No |
+
+"Instant preview" settings are applied in the browser immediately (text nodes and CSS variables); all others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
+
+## 5. Template documents
+
+```json
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "product-main",
+      "settings": { "galleryLayout": "thumbnails", "showVendor": true },
+      "blocks": {
+        "title":    { "type": "title" },
+        "price":    { "type": "price" },
+        "variants": { "type": "variant-picker", "settings": { "style": "pills" } },
+        "buy":      { "type": "buy-buttons", "settings": { "showQuantity": true } },
+        "details":  { "type": "description" }
+      },
+      "blockOrder": ["title", "price", "variants", "buy", "details"]
+    },
+    "related": {
+      "type": "product-recommendations",
+      "settings": { "heading": "You may also like", "count": 4 }
+    }
+  },
+  "order": ["main", "related"]
+}
+```
+
+Rules:
+
+1. **Only overrides are stored.** A missing setting takes the schema default at render time, so new settings in a theme update apply automatically.
+2. **Stable instance keys.** Sections and blocks are keyed by generated identifiers; order is a separate array, so reordering is a small, mergeable change.
+3. **References are identifiers, not handles.** A dangling reference renders the section's empty state; it never fails the page.
+4. **Unknown types are skipped** at render and flagged in the editor.
+5. **Validation on every write** against the theme manifest: types, value ranges, allowed blocks, and the limits in NFR-SCAL-06. An invalid document cannot be saved as published (THM-014).
+6. **Section groups** (`group.header`, `group.footer`) use the same document shape and are rendered around every template.
+
+## 6. Rendering pipeline
+
+1. **Resolve the store.** The storefront's request-interception layer (`proxy.ts` in Next.js 16) normalizes the host and looks it up in the cached host map. Unknown hosts get a platform 404. Non-primary hosts redirect to the primary domain.
+2. **Apply store state.** Password-protected stores show the password page; suspended and closed stores show an unavailable page with the correct status code.
+3. **Resolve redirects.** A path with no route match is checked against the store's redirects before returning 404.
+4. **Pick the template.** Route → template key (see [UX §8](../product/04-ux-and-information-architecture.md#8-storefront-page-inventory)), using the resource's alternate template when one is assigned.
+5. **Load configuration.** Published theme settings, the template and both section groups — cached and tagged.
+6. **Run loaders in parallel**, each with a timeout. All data comes from the Storefront API through the tagged data client.
+7. **Stream the page.** Layout (CSS variables from settings, fonts, `lang`, `dir`) → header group → sections → footer group. Each section sits in its own error boundary: a failing section renders nothing for shoppers, a visible placeholder in draft mode, and reports the error.
+8. **Emit metadata.** Title, description, canonical URL, Open Graph and JSON-LD are produced by the platform from the page's data — themes do not own SEO correctness.
+9. **Set cache headers** according to the route's cache class.
+
+The sequence diagram is in [System architecture §8.1](01-system-architecture.md#81-storefront-page-view).
+
+## 7. Data rules for themes
+
+- Sections get data **only** through their loader and the SDK hooks. No direct network calls from theme code.
+- Loaders are pure functions of settings and route context; they never read cookies or headers, which keeps public pages visitor-agnostic and cacheable.
+- Every API call made through the data client is tagged automatically with the resources it returns.
+- Loaders have a time budget; on timeout the section renders its empty state and the page still ships.
+- Prices and availability shown on public pages come from cached data and are refreshed by events. The authoritative check happens when adding to the cart and at checkout (CRT-003).
+
+## 8. Caching and invalidation
+
+| Tag | Attached to | Invalidated by |
+| --- | --- | --- |
+| `store:{id}` | Everything rendered for a store | Store settings or status change |
+| `theme:{instanceId}` | Settings, templates and groups of the published instance | `theme.published` |
+| `product:{id}` | The product page and any section showing the product | `product.updated`, `product.deleted`, `inventory.level_changed` |
+| `collection:{id}` | The collection page and sections listing it | `collection.updated`, `collection.deleted` |
+| `menu:{id}` | Header and footer | `menu.updated` |
+| `page:{id}`, `article:{id}` | Content pages | `page.updated`, `page.deleted`, and the equivalent article events added in P5 |
+
+| Cache class | Routes | Policy |
+| --- | --- | --- |
+| **Public** | Home, product, collection, page, blog, policy, 404 | Cached at the CDN and in the shared data cache; tag invalidation; `stale-while-revalidate` |
+| **Public, short-lived** | Search, filtered collection views | Short TTL only |
+| **Private** | Cart, checkout, order status, account | `no-store` |
+| **Draft** | Anything in preview | `no-store`, `noindex` |
+
+An invalidation worker subscribes to domain events, revalidates the affected tags in the shared cache, and asks the CDN to purge them. All storefront instances share one cache backend, so an invalidation reaches every instance. The target is NFR-PERF-10: visible within five seconds.
+
+## 9. Dynamic shopper state
+
+Public HTML contains nothing specific to a visitor. Cart count, cart drawer contents and signed-in state are **client islands**: small components that fetch from same-origin routes on the store's domain after the page loads. Those routes are handled by the storefront server, which reads the shopper's first-party cookies and calls the Storefront API on their behalf. This keeps pages cacheable, keeps cookies first-party on custom domains, and means store domains never need cross-origin access to the API.
+
+## 10. First-party pages
+
+Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`/account`) are part of the storefront app but **not** part of any theme ([ADR-018](../adr/0001-foundational-decisions.md)).
+
+- They take branding from the published theme's global settings: logo, colors, fonts, button style.
+- They never render theme sections, custom CSS, custom HTML, or third-party scripts other than the payment provider's hosted fields.
+- They ship with a strict content-security policy.
+
+## 11. Draft mode and preview
+
+- The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user.
+- The storefront accepts the token as a URL parameter. In draft mode it renders that instance instead of the published one, bypasses all caches, sends `noindex`, and allows framing only by the admin origin.
+- The token travels in the URL, not in a cookie, because the preview runs inside a cross-site frame where cookies are unreliable. The SDK's `Link` primitive carries the token across navigations automatically.
+- **Shareable preview links** (THM-011) use the same mechanism with a longer-lived, revocable token.
+
+## 12. Visual editor
+
+### 12.1 Parts
+
+| Part | Where | Responsibility |
+| --- | --- | --- |
+| Editor shell | Admin | Layout, top bar, device switcher, publish controls |
+| Document store | Admin | Normalized working copy of settings and templates, selection, dirty state, history |
+| Structure tree | Admin | Sections and blocks; add, remove, duplicate, hide, reorder |
+| Inspector | Admin | Schema-driven form for the selected element; the same form generator as the theme settings screen from P3 |
+| Preview frame | Admin | Hosts the storefront in draft mode; owns the bridge |
+| Bridge runtime | Storefront, draft mode only | Selection outlines, click-to-select, applying instant patches, refreshing |
+
+### 12.2 Bridge protocol
+
+Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin on both sides.
+
+| Direction | Message | Purpose |
+| --- | --- | --- |
+| Preview → editor | `ready` | Handshake after each load: protocol version, current path and template |
+| Editor → preview | `select` | Outline a section or block and scroll it into view |
+| Preview → editor | `selected` | An element was clicked in the preview |
+| Editor → preview | `patch` | Apply an instant-preview setting change in the browser |
+| Editor → preview | `set-theme-vars` | Apply global style changes as CSS variables |
+| Editor → preview | `refresh` | Re-render from the server after the draft was saved |
+| Editor → preview | `navigate` | Show another page |
+| Preview → editor | `navigated` | The preview moved to another page; the editor switches template context |
+| Preview → editor | `section-error` | A section failed to render in draft mode |
+
+### 12.3 How a change becomes visible
+
+1. The merchant changes a setting. The document store applies it as a patch and records the inverse patch for undo.
+2. If the setting supports instant preview, the editor sends `patch` (or `set-theme-vars`) at once — the preview updates within the NFR-PERF-08 budget of 150 ms.
+3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version.
+4. If the change needs server rendering, the editor sends `refresh` after the save succeeds; the preview re-renders the affected content with the new draft and keeps scroll position and selection.
+5. Structural changes (add, remove, reorder) always follow the save-then-refresh path.
+
+### 12.4 Working copies, publishing and revisions
+
+- Editing never touches what shoppers see. Opening the published theme in the editor edits its **working copy** — a draft theme instance linked to the published one, created on first edit.
+- **Autosave** persists every change to the working copy. **Discard** deletes the working copy.
+- **Publish** copies the working copy over the published instance in one database transaction, records a revision, emits `theme.published`, and removes the working copy. Publishing a different theme from the library swaps the `published` role in one transaction.
+- **Revisions** are snapshots taken at each publish (and on demand). Restoring a revision loads it into the working copy for review; it goes live only when published.
+- **Undo and redo** operate on the session's patch history (bounded) and flow through the same save and preview path.
+
+### 12.5 Concurrency and permissions
+
+- Settings and each template carry a version. A save with a stale version is rejected; the editor reloads that part and re-applies local changes where they do not conflict, otherwise it shows the conflict.
+- A presence indicator warns when another staff member has the same theme open.
+- Editing requires `themes:write`; publishing requires `themes:publish`.
+
+### 12.6 Guardrails
+
+- The "add section" catalog only offers what the schema allows at that position; limits are enforced in the UI and on the server.
+- Color pairs below WCAG AA contrast show a warning in the picker.
+- Publishing is blocked while any template is invalid; the editor lists the problems and links to them.
+- Every editor operation has a keyboard path (NFR-A11Y-02).
+
+## 13. Theme versions and updates
+
+| Change | Version bump | Rollout |
+| --- | --- | --- |
+| Bug fix, visual refinement, new optional setting, new section or block | Patch or minor | Automatic for every instance on deploy. A CI manifest-diff check proves the change is additive |
+| Removing or retyping a setting, removing a section or block, tightening a limit | Major | Opt-in. Both majors are bundled; an instance pins its major. A migration function converts settings and templates; the merchant receives the migrated theme as a draft to review and publish (THM-015, P8) |
+
+First-party themes are compiled into the storefront build. A registry maps theme and major version to lazily loaded section modules, so a page loads only the code of the sections it uses.
+
+## 14. Rules every theme must pass
+
+Enforced in CI for first-party themes and, from P8, by the theme-check tool for partner themes.
+
+| Area | Rules |
+| --- | --- |
+| **Performance** | Images only through the SDK `Image` (dimensions, responsive sources, modern formats, lazy loading; the largest above-the-fold image prioritized). Server components by default; client components only for interaction. JavaScript budget per template (NFR-PERF-06). Fonts only from the curated self-hosted catalog. No third-party scripts in theme code |
+| **Accessibility** | Landmarks and heading order; visible focus; full keyboard operation; presets meet AA contrast; reduced-motion respected; alt text taken from media (NFR-A11Y-01) |
+| **Localization** | No hard-coded text; logical CSS properties; no text baked into images; money, dates and numbers through SDK components (NFR-I18N-01, NFR-I18N-02) |
+| **SEO** | One `h1` per page; semantic markup; no overriding of platform-generated metadata |
+| **Resilience** | Every section renders an empty state when its data or references are missing |
+| **Testing** | Each section has presets rendered in the theme playground for visual-regression, accessibility and right-to-left checks |
+
+## 15. Custom code
+
+| Capability | Limits |
+| --- | --- |
+| **Custom CSS** per theme instance (THM-012) | Size-limited; sanitized (no imports, no script-capable constructs); injected after theme styles; never applied to first-party pages |
+| **Custom HTML block** (THM-012) | Rendered inside a sandboxed frame with an opaque origin: no access to the page, cookies, storage or shopper data. Height adapts by message |
+| **Tracking pixels** (SFR-012) | Only through the consent-aware tracking manager (P6), never through theme code or custom HTML |
+| **Arbitrary scripts in the page** | Not available in v1. App scripts arrive in P8 behind consent categories |
+
+## 16. Local development
+
+- `pnpm dev` serves seeded stores at `http://<handle>.stores.localhost:3000`, with hot reload for theme code.
+- A **theme playground** route renders every section with each of its presets, in both text directions — the basis for visual-regression and accessibility tests.
+- Template documents for the seeded stores live in `themes/<theme>/templates` and are installed by the seed script.
+
+## 17. Third-party themes (P8, open decision)
+
+Running partner-written React code on platform servers is a security and stability question that does not need answering before P8. The candidates, to be decided by ADR at the start of P8-WP4:
+
+| Option | Trade-off |
+| --- | --- |
+| **Reviewed themes merged into the platform build** | Simplest and safest; review is a bottleneck; partners depend on platform release cadence |
+| **Separately built bundles executed in an isolated runtime** | Independent releases; significant engineering for isolation and performance |
+| **One deployment per theme, routed by the edge** | Strong isolation and independent scaling; heavier operations |
+
+Whatever is chosen, the constraint already in force — themes import only the SDK — makes each option possible.

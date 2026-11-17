@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build, cache and test output
+dist/
+coverage/
+.turbo/
+.vitest/
+*.tsbuildinfo
+.eslintcache
+
+# Environment files: only examples are committed
+.env
+.env.*
+!.env.example
+
+# Logs and crash dumps
+*.log
+*.stackdump
+
+# Operating-system and personal editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

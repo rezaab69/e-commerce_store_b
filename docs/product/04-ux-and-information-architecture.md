@@ -1,0 +1,239 @@
+# UX & Information Architecture
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [Functional requirements](02-functional-requirements.md) · [Storefront & theme engine](../architecture/05-storefront-and-theme-engine.md)
+
+This document fixes the structure of the user experience: which surfaces exist, how the admin is organized, which screens each phase delivers, the interaction patterns every screen shares, and the journeys the product is judged by. Visual design (final colors, typography, illustration) is produced during implementation inside these rules.
+
+## 1. Experience principles
+
+1. **One obvious next step.** Every screen has a single primary action; empty states say what to do first.
+2. **Fast feels trustworthy.** Optimistic updates where safe, skeletons instead of spinners, no blocking on background work.
+3. **Safe by default.** Destructive actions are confirmed; unsaved changes are never lost silently; drafts are the default for anything shoppers can see.
+4. **Consistent patterns.** A merchant who has learned one list page and one edit page has learned them all.
+5. **Plain language.** Commerce terms a first-time merchant understands; no internal jargon; errors say what happened and what to do.
+6. **Works everywhere.** Keyboard-complete, screen-reader friendly, usable on a tablet, correct in right-to-left.
+
+## 2. Surfaces
+
+| Surface | Users | Device priority | Application |
+| --- | --- | --- | --- |
+| **Admin** | Merchants and staff | Desktop first; tablet complete; phone for orders and products | `apps/admin` at `admin.<PLATFORM_DOMAIN>` |
+| **Visual editor** | Merchants, designers | Desktop and large tablet | Full-screen mode of `apps/admin` |
+| **Storefront** | Shoppers | Mobile first | `apps/storefront` on store domains |
+| **Checkout & order status** | Shoppers | Mobile first | First-party pages in `apps/storefront` (not theme-controlled) |
+| **Transactional email** | Shoppers, staff | Mobile mail clients first | `packages/email` templates |
+| **Platform console** (P7) | Platform staff | Desktop | `apps/platform-admin` on a separate origin |
+| **Marketing site** (P7) | Prospects | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
+
+## 3. Admin information architecture
+
+The left navigation is permission- and entitlement-aware: a staff member sees only what their role allows. The phase in which each entry first appears is shown in brackets.
+
+```text
+Home                                  [P1]  setup guide [P5], key metrics [P6]
+Orders                                [P4]
+  ├─ All orders                       [P4]
+  ├─ Drafts                           [P6]
+  └─ Abandoned checkouts              [P6]
+Products                              [P2]
+  ├─ All products                     [P2]
+  ├─ Collections                      [P2]
+  ├─ Inventory                        [P2]
+  └─ Reviews                          [P6]
+Customers                             [P4]
+  ├─ All customers                    [P4]
+  └─ Segments                         [P6]
+Discounts                             [P4]
+Content
+  ├─ Pages                            [P5]
+  ├─ Blog                             [P5]
+  ├─ Menus                            [P3]
+  ├─ Media library                    [P2]
+  └─ Redirects                        [P5]
+Online store
+  ├─ Themes → Customize (editor)      [P3 settings form, P5 visual editor]
+  ├─ Domains                          [P5]
+  └─ Preferences                      [P5]  SEO defaults, social image, password protection
+Analytics
+  ├─ Dashboard                        [P6]
+  └─ Reports                          [P6]
+Apps                                  [P8]
+─────────────
+Settings
+  ├─ General                          [P1]
+  ├─ Staff & permissions              [P1]
+  ├─ Locations                        [P2]
+  ├─ Payments                         [P4]
+  ├─ Checkout                         [P4]
+  ├─ Customer accounts                [P4]
+  ├─ Shipping & delivery              [P4]
+  ├─ Taxes                            [P4]
+  ├─ Policies                         [P4]
+  ├─ Notifications                    [P4 list, P6 editing]
+  ├─ Tracking & consent               [P6]
+  ├─ Custom data                      [P6]
+  ├─ Plan & billing                   [P7]
+  ├─ Security                         [P7]  MFA, sessions, sign-in history
+  ├─ Audit log                        [P7]
+  └─ API & webhooks                   [P8]
+```
+
+## 4. Screen inventory
+
+| Area | Screens | Phase |
+| --- | --- | --- |
+| **Authentication** | Sign up · verify email · sign in · forgot / reset password · accept invitation · MFA challenge (P7) | P1 |
+| **Onboarding** | Create-store wizard (name → handle → country, currency, language) · setup guide on Home (P5) · theme picker (P5) | P1 |
+| **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard · export dialog · bulk-job list | P2 |
+| **Media** | Media library · media picker (dialog used by every image field) | P2 |
+| **Online store** | Theme library · theme settings form · menu editor · visual editor (P5) · domains (P5) · preferences (P5) | P3 |
+| **Orders** | Order list · order detail (items, totals, payments, timeline) · fulfill dialog · refund dialog · cancel dialog · draft-order editor (P6) · abandoned checkouts (P6) | P4 |
+| **Customers** | Customer list · customer detail · customer editor · segment builder (P6) | P4 |
+| **Discounts** | Discount list · discount editor | P4 |
+| **Settings** | One screen per entry in §3 | P1–P8 |
+| **Content** | Page list and editor · blog and article editor · redirect list | P5 |
+| **Analytics** | Dashboard · report viewer | P6 |
+| **Billing** | Plan comparison · subscribe / change plan · invoices · payment method | P7 |
+
+## 5. Shared interaction patterns
+
+Every screen is built from these patterns. They are implemented once in `packages/ui` and reused.
+
+| Pattern | Rules |
+| --- | --- |
+| **List page** | Title and primary action top right. Search box, filter chips and sort above the table. Filters, sort and page are stored in the URL so views can be bookmarked and shared. Row click opens the detail page. Checkbox selection reveals a bulk-action bar. Cursor pagination with "previous / next". Empty state explains the feature and offers the primary action. |
+| **Detail / edit page** | Two-column layout on desktop (main content, side summary), single column on mobile. Editing any field reveals a sticky **save bar** with "Discard" and "Save". Navigating away with unsaved changes asks for confirmation. |
+| **Save conflicts** | If someone else changed the record since it was loaded, saving shows what changed and offers "reload" or "overwrite" — never a silent overwrite. |
+| **Destructive actions** | Confirmation dialog naming the object and the consequence. Irreversible actions on important objects require typing the name. Where possible, offer undo in a toast instead of a dialog. |
+| **Pickers** | Product, collection, page, customer and media pickers are searchable dialogs with multi-select where relevant; all share one component. |
+| **Long-running work** | Imports, exports and bulk edits run as background jobs: the UI shows progress, can be left and revisited, and ends with a result or downloadable error report. |
+| **Feedback** | Toast for success; inline message next to the field for validation errors; page-level banner for errors that block the whole screen. Every error says what to do next. |
+| **Loading** | Skeletons that match the final layout. Previously loaded data stays visible while refreshing. |
+| **Permissions** | Actions the user may not perform are hidden; screens they may not open show a clear "no access" page with who to ask. |
+| **Plan limits** | Features outside the plan are visible but marked, with an explanation and an upgrade path at the point of use. Approaching a limit shows a warning before the limit blocks. |
+| **Help** | Field-level help text for anything non-obvious; a "learn more" link to the help center from each screen (P7). |
+
+## 6. Layouts
+
+### 6.1 Admin shell
+
+```text
+┌────────────────────────────────────────────────────────────────────────────┐
+│ [≡] Store switcher ▾        Search / command palette          Help   User ▾│
+├──────────────┬─────────────────────────────────────────────────────────────┤
+│ Home         │  Page title                          [Secondary] [ Primary ]│
+│ Orders       │  ───────────────────────────────────────────────────────────│
+│ Products     │  Search · Filters · Sort                                    │
+│ Customers    │  ┌─────────────────────────────────────────────────────────┐│
+│ Discounts    │  │                                                         ││
+│ Content      │  │   Table, cards or form sections                         ││
+│ Online store │  │                                                         ││
+│ Analytics    │  └─────────────────────────────────────────────────────────┘│
+│ Apps         │                                                             │
+│ ──────────── │                                                             │
+│ Settings     │  ┌ Unsaved changes ───────────────── [ Discard ] [ Save ] ┐ │
+└──────────────┴─────────────────────────────────────────────────────────────┘
+```
+
+On narrow screens the navigation collapses into a drawer and the save bar stays pinned to the bottom.
+
+### 6.2 Visual editor
+
+```text
+┌────────────────────────────────────────────────────────────────────────────────────┐
+│ ← Exit   Theme name · Draft      Template: Home ▾     Desktop | Tablet | Mobile     │
+│                                         Undo  Redo    Saved ✓   [Preview] [Publish] │
+├─────────────────────┬─────────────────────────────────────────┬────────────────────┤
+│ STRUCTURE           │                                         │ INSPECTOR          │
+│ Header group        │                                         │ Hero               │
+│  ├ Announcement bar │                                         │  Heading   [_____] │
+│  └ Header           │        Live preview                     │  Text      [_____] │
+│ Template            │        (the real storefront,            │  Image     [Pick ] │
+│  ├ Hero         ⋮   │         in draft mode, in an iframe)    │  Height    ◯──●──◯ │
+│  ├ Featured…    ⋮   │                                         │  Button    [Link ] │
+│  ├ Rich text    ⋮   │        Hover outlines the section;      │                    │
+│  └ + Add section    │        click selects it.                │ BLOCKS             │
+│ Footer group        │                                         │  Slide 1       ⋮   │
+│  └ Footer           │                                         │  Slide 2       ⋮   │
+│ ─────────────────── │                                         │  + Add block       │
+│ Theme settings      │                                         │                    │
+└─────────────────────┴─────────────────────────────────────────┴────────────────────┘
+```
+
+Rules: the structure tree is the source of truth for order; the inspector always shows the selected section or block (or theme settings when nothing is selected); the preview is never edited directly beyond selection. On tablets the inspector becomes a sheet over the preview.
+
+### 6.3 Checkout
+
+```text
+┌─────────────────────────────────────────────┬──────────────────────────────┐
+│ [Store logo]                                │ Order summary                │
+│                                             │  ▢ Item name × 2      00.00  │
+│ 1  Contact          email [_____________]   │  ▢ Item name × 1      00.00  │
+│                     □ Email me offers       │  Discount [_______] [Apply]  │
+│ 2  Delivery         country ▾, address form │  ──────────────────────────  │
+│ 3  Shipping method  ◉ Standard      00.00   │  Subtotal             00.00  │
+│                     ○ Express       00.00   │  Shipping             00.00  │
+│ 4  Payment          [provider-hosted fields]│  Tax                  00.00  │
+│                     [        Pay now      ] │  Total                00.00  │
+│ Refund policy · Privacy · Terms             │                              │
+└─────────────────────────────────────────────┴──────────────────────────────┘
+```
+
+On phones the order summary collapses into an expandable bar at the top showing the total. Completed steps collapse to a one-line summary with "Change". The pay button states the amount. No header navigation, no distractions.
+
+## 7. Key journeys
+
+Each journey has an owner metric. A phase is not complete until its journeys pass end-to-end tests ([Testing strategy](../engineering/02-testing-strategy.md)).
+
+| # | Journey | Steps | Success measure | Phase |
+| --- | --- | --- | --- | --- |
+| J1 | **Sign up → live store** | Sign up → verify email → create store → setup guide → add product → choose and customize theme → connect payments → set shipping → launch | Median ≤ 30 min in usability tests; activation rate | P1–P5 |
+| J2 | **Add a product with variants** | Products → Add → title, description, images → options → variant prices and stock → save as active | ≤ 5 min for a 3 × 4 variant product with five images | P2 |
+| J3 | **Customize the home page** | Online store → Customize → add section from catalog → edit text and image → reorder → preview on mobile → publish | Completed without help by ≥ 4 of 5 first-time users | P5 |
+| J4 | **Shopper purchase on mobile** | Product page → choose variant → add to cart → cart → checkout (contact, address, shipping, payment) → confirmation → email | Checkout completion ≥ 50%; order placed ≤ 3 s p95 | P3–P4 |
+| J5 | **Fulfill an order** | New-order email → order page → fulfill items → add tracking → shopper notified | ≤ 1 min per order | P4 |
+| J6 | **Refund** | Order → Refund → choose items and amount → restock choice → confirm → shopper notified | Refund amount can never exceed the amount paid | P4 |
+| J7 | **Invite staff** | Settings → Staff → invite with role → invitee accepts → sees only permitted areas | Restricted navigation verified | P1 |
+| J8 | **Connect a custom domain** | Online store → Domains → add → follow DNS instructions → automatic verification → TLS active → set primary | Self-served without a support ticket | P5 |
+| J9 | **Choose a plan** | Trial banner → compare plans → subscribe → invoice available | No store downtime during plan changes | P7 |
+| J10 | **Support a merchant** | Platform console → find store → impersonate with reason → diagnose → end session | Every action in the audit log; merchant can see the access record | P7 |
+
+## 8. Storefront page inventory
+
+Themes decide the look; the platform fixes the routes, the data each page receives and the cache class. Details are in [Storefront & theme engine](../architecture/05-storefront-and-theme-engine.md).
+
+| Route | Template | Typical sections | Cache class |
+| --- | --- | --- | --- |
+| `/` | `index` | Hero, featured collection, collection list, rich text | Public |
+| `/products/{handle}` | `product` | Product main (gallery, price, variants, buy buttons), recommendations | Public |
+| `/collections` | `list-collections` | Collection grid | Public |
+| `/collections/{handle}` | `collection` | Banner, filters, product grid, pagination | Public |
+| `/search` | `search` | Search form, results, filters | Public, short-lived |
+| `/pages/{handle}` | `page` | Page content, contact form | Public |
+| `/blogs/{blog}` · `/blogs/{blog}/{article}` | `blog` · `article` | Article list, article body | Public |
+| `/policies/{type}` | `policy` | Policy text | Public |
+| `/cart` | `cart` | Cart items, totals, checkout button | Private, never cached |
+| `/checkout/*` · `/orders/{token}` | First-party pages | Checkout steps, order status | Private, never cached |
+| `/account/*` | First-party pages | Sign in, orders, addresses, profile | Private, never cached |
+| `/password` | `password` | Coming-soon message, password form | Public |
+| any unknown path | `404` | Not-found message, search, featured products | Public |
+
+## 9. Design system
+
+One design system for the admin, the editor chrome, checkout and email; themes have their own tokens driven by merchant settings.
+
+| Layer | Content |
+| --- | --- |
+| **Tokens** | Color (semantic: surface, text, border, accent, success, warning, danger — each with accessible pairs), type scale, spacing scale (4 px base), radii, shadows, motion durations. Defined as CSS variables; a dark theme is a second set of values for the same tokens. |
+| **Primitives** | Button, link, input, textarea, select, combobox, checkbox, radio, switch, slider, date picker, color picker, tag, badge, tooltip, popover, dialog, drawer, toast, tabs, accordion, skeleton, progress. Built on accessible headless primitives. |
+| **Composites** | Page header, data table (sorting, selection, column visibility), filter bar, save bar, empty state, resource picker, media picker, rich-text editor, money input, address form, timeline, stat card, chart. |
+| **Icons** | One outline icon set, used at 16 / 20 / 24 px. Icons that convey direction mirror in right-to-left. |
+| **Content style** | Sentence case for all headings and buttons. Buttons name the action ("Save product", not "OK"). Numbers, money and dates always through formatters, never string-built. |
+
+## 10. Rules for every UI change
+
+- **Accessibility:** semantic HTML first; visible focus; all functionality by keyboard; labels on every control; color is never the only signal; contrast ≥ 4.5:1 for text; drag-and-drop always has a keyboard and menu alternative; dialogs trap and restore focus.
+- **Localization:** no hard-coded strings; no concatenated sentences; layouts tolerate text 40% longer than English; logical CSS properties only (`margin-inline-start`, not `margin-left`); numerals, dates and money through `Intl`.
+- **Responsiveness:** design for 360 px first, then enhance; touch targets ≥ 44 px.
+- **Performance:** no layout shift when data arrives; lists longer than 100 rows are paginated or virtualized; images always have dimensions.
+- **Testing:** each new screen ships with an end-to-end happy path, an automated accessibility check, and a right-to-left visual check.

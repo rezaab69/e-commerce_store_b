@@ -1,0 +1,180 @@
+# Testing Strategy
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [Engineering standards](01-engineering-standards.md) · [Non-functional requirements](../product/03-non-functional-requirements.md) · [Commerce flows](../architecture/06-commerce-flows.md)
+
+## 1. Goals
+
+1. **Catch what would hurt most, first:** cross-tenant access, wrong money, lost or duplicated orders, oversold stock.
+2. **Fast feedback:** most defects are caught by tests that run in seconds on every change.
+3. **Tests describe behavior,** not implementation, so refactoring does not break them.
+4. **Deterministic:** no dependence on wall-clock time, random values, execution order or shared state.
+5. **Every requirement with a target has an automated check** wherever automation is possible.
+
+## 2. Test levels
+
+| Level | Verifies | Tools | Runs |
+| --- | --- | --- | --- |
+| **Unit** | Domain logic, pure functions, use cases with in-memory ports | Vitest, fast-check | Every change; seconds |
+| **Integration** | A module through its real boundaries: HTTP, PostgreSQL with row-level security, Valkey, queues | Vitest, Testcontainers | Every change; a few minutes |
+| **Contract** | Responses match the contracts; no breaking API change | Generated OpenAPI diff; schema assertions in integration tests | Every change |
+| **Component** | UI components and screens with mocked API | Vitest with a browser-like environment, MSW | Every change |
+| **End-to-end** | Journeys across admin, API, worker and storefront | Playwright | Smoke set on every change; full set on `main` and nightly |
+| **Accessibility** | WCAG rules on real pages | axe via Playwright; manual audit before GA | With end-to-end tests |
+| **Visual regression** | Theme sections and key screens, left-to-right and right-to-left | Playwright screenshots | On `main` and for theme changes |
+| **Performance budgets** | Bundle size, Lighthouse scores | Lighthouse CI, bundle analysis | Every change touching front ends |
+| **Load, soak, fault** | Capacity, stability over time, behavior under failure | k6, fault injection | Before each milestone; on demand |
+| **Security** | Dependencies, secrets, code patterns, running application | Scanners in CI; dynamic scan; penetration test | Every change; before milestones; before GA |
+
+## 3. What is tested where
+
+| Subject | Unit | Integration | End-to-end |
+| --- | --- | --- | --- |
+| Money, totals, tax, discounts | Exhaustive examples and properties | Cart and order totals through the API | One purchase per pricing scenario family |
+| Inventory | Invariants as properties | Concurrency against real PostgreSQL | Last-unit purchase |
+| Authentication and sessions | Token and policy logic | Full flows, abuse cases | Sign-up to sign-in journey |
+| Authorization | Permission resolution | Role × endpoint matrix | Restricted staff navigation |
+| Tenant isolation | — | The isolation suite (§5.1) | Two-store smoke check |
+| Repositories and SQL | — | Against real PostgreSQL with row-level security active | — |
+| Events and jobs | Handler logic | Outbox to consumer, including crash and retry | Email arrives after an order |
+| Payment adapters | Mapping logic | Conformance suite against sandbox and fake provider | Card, 3-D Secure, decline, manual methods |
+| Theme SDK and templates | Schema inference, validation, defaults, migration | — | Theme playground visual and accessibility checks |
+| Admin screens | Component behavior and validation | — | Key journeys only |
+| Storefront rendering | Section components | — | Page render, cache invalidation, right-to-left |
+
+Guideline: push a test to the lowest level that can prove the behavior. End-to-end tests cover journeys, not rules.
+
+## 4. Coverage targets
+
+| Code | Target |
+| --- | --- |
+| `packages/pricing`, money in `packages/core`, inventory and discount domain logic | ≥ 95% branch coverage |
+| Other backend domain and application code | ≥ 80% line coverage |
+| `packages/theme-sdk`, `packages/contracts` | ≥ 90% line coverage |
+| Front-end logic (hooks, state, validation) | ≥ 70% line coverage; presentation is covered by end-to-end and visual tests |
+
+Coverage is a floor that CI enforces per package, not a goal in itself. A change that lowers coverage below its floor does not merge.
+
+## 5. Mandatory suites
+
+These suites protect the properties the business cannot afford to lose. They are created in the phase shown and run on every change from then on. Removing or weakening one requires an ADR.
+
+### 5.1 Tenant isolation — from P1
+
+- **Fixture:** two stores in different organizations, each with a full set of resources and staff.
+- **Generated cases:** for every route under `/admin/v1/stores/{storeId}` and every Storefront API route, discovered from the contracts, an actor of store B attempts to read, list, update and delete store A's resources — by path, by identifier in the body, and by filter. Expected: `403` or `404`, and no data from A in any response.
+- **Database-layer proof:** a test removes the application-level store filter from a repository and shows that row-level security still returns nothing.
+- **Other channels:** cache keys, search queries, background jobs, exports and emails are each tested for cross-store leakage.
+- **Completeness gate:** the build fails if a tenant route exists that the suite did not exercise, or if a tenant table lacks its policy.
+
+### 5.2 Money and totals — from P4 (types from P0)
+
+- Golden vectors: documented scenarios with hand-verified results, including the worked example in [Commerce flows §2.3](../architecture/06-commerce-flows.md#23-worked-example).
+- Properties: allocations sum exactly; totals equal the sum of parts; no negative amounts; determinism; inclusive and exclusive tax agree within one minor unit per tax line.
+- Currencies with zero, two and three decimal places.
+- Order totals always equal the totals engine's output for the completed cart.
+
+### 5.3 Inventory — from P2, extended in P4
+
+- Parallel adjustments, reservations, commitments and releases never violate the invariants.
+- The last-unit race: many simultaneous buyers, exactly as many successes as stock.
+- The movement ledger always sums to the level after any random sequence of operations.
+
+### 5.4 Checkout and payments — from P4
+
+- Simultaneous client return and provider notification create exactly one order.
+- Duplicate, delayed and out-of-order notifications change nothing after the first effect.
+- A crash at each step of completion leaves a consistent state and a successful retry.
+- Amount mismatch creates no order and triggers reversal.
+- Discount usage limits hold under concurrent redemption.
+- Refunds never exceed the captured amount.
+- **Provider conformance suite:** one scenario set — success, authentication required, decline, cancel, partial and full refund, duplicate notification — that every payment adapter must pass, against the provider's sandbox and against a fake.
+
+### 5.5 Authorization — from P1
+
+- A matrix of every system role and staff preset against representative endpoints of every permission.
+- A build check that every admin route declares a permission.
+- Entitlement gates: a feature outside the plan is refused with the documented error.
+
+### 5.6 Security corpora — from P2
+
+- Cross-site-scripting payloads through every rich-text and text field: stored content never executes in admin or storefront.
+- Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images.
+- Request-forgery corpus for the outbound fetcher: private, loopback, link-local and metadata addresses; redirects into them; DNS that changes between resolution and connection.
+- Log redaction: secrets and personal data never appear in emitted logs.
+
+### 5.7 Themes — from P3
+
+- Every section and preset renders in the theme playground without errors, in both text directions.
+- Automated accessibility checks pass on every template.
+- Visual regression against approved baselines.
+- Performance budgets (NFR-PERF-06) per template.
+- Template validation corpus: valid documents pass; each class of invalid document is rejected with a path-level error.
+- Manifest-diff check: a patch or minor theme release is additive.
+
+### 5.8 Migrations — from P0
+
+- Migrations apply to an empty database and to a copy of the previous release's schema.
+- Migration lint: tenant-table rules, lock timeouts, concurrent index creation.
+- The previous application version runs its integration tests against the new schema (compatibility).
+
+## 6. End-to-end journeys
+
+Journey numbers refer to [UX §7](../product/04-ux-and-information-architecture.md#7-key-journeys).
+
+| Journey | Covered scenario | From |
+| --- | --- | --- |
+| J1 | Sign up → verify email → create store → reach the admin home | P1 |
+| J7 | Invite staff with a restricted role → the invitee sees only permitted areas | P1 |
+| J2 | Create a product with options, variants and images → visible in the list | P2 |
+| — | Import a product CSV → products exist → re-import creates no duplicates | P2 |
+| — | Storefront by host: two stores render their own themes and catalogs; unknown host shows 404 | P3 |
+| — | Collection filter, sort and search; product variant selection updates price and URL | P3 |
+| — | Product price change in admin is visible on the storefront within the propagation target | P3 |
+| J4 | Guest purchase by card on a mobile viewport → confirmation page → confirmation email | P4 |
+| J4 | Purchase requiring authentication; declined card; cash on delivery; discount code; last unit | P4 |
+| J5, J6 | Fulfill with tracking → shopper email; partial refund with restock | P4 |
+| — | Shopper signs in with an email code → sees order history | P4 |
+| J3 | Editor: add, edit and reorder sections → preview on mobile → publish → storefront updated | P5 |
+| — | Editor by keyboard only | P5 |
+| J8 | Connect a custom domain against the fake provider; on staging against a real test domain | P5 |
+| — | Abandoned checkout → recovery email → restored cart | P6 |
+| — | Analytics dashboard matches orders for a seeded period | P6 |
+| J9 | Trial → subscribe → upgrade → failed payment → grace → suspension → reactivation | P7 |
+| J10 | Platform staff impersonation with reason → merchant sees the audit entry | P7 |
+
+End-to-end tests use stable, role-based selectors, never timing-based waits. Each journey runs on desktop and mobile viewports; storefront journeys also run in a right-to-left locale.
+
+## 7. Test data
+
+- **Factories** in `packages/testing` build valid entities with sensible defaults and explicit overrides. Tests state only what matters to them.
+- **Isolation between tests:** each integration test runs in its own store, or in a transaction rolled back at the end. No test depends on another's data.
+- **Deterministic inputs:** injected clock and identifier generator; seeded random data; property tests print the seed needed to reproduce a failure.
+- **Seed data** (`pnpm db:seed`) creates demo stores for development and for end-to-end tests, including a **large store** (10,000 products) used for query plans and performance checks.
+- **No production data** in any test environment, ever.
+- **External providers:** unit and integration tests use fakes implementing the port; conformance and nightly runs use provider sandboxes.
+
+## 8. Non-functional testing
+
+| Type | What | When |
+| --- | --- | --- |
+| **Load** | Storefront rendering, cached and uncached; Storefront API; checkout throughput at the NFR-SCAL-01 design capacity | Baseline in P3 and P4; full run in P7 |
+| **Flash sale** | One store at 500 checkouts per minute while others are measured (NFR-SCAL-02) | P4, P7 |
+| **Soak** | Sustained realistic load for several hours; memory, connections, queue depth stay flat | P7 |
+| **Fault injection** | Loss of Valkey, search, worker, a provider, a database failover | P4 for payment paths; P7 for all |
+| **Restore drill** | Point-in-time restore meets recovery objectives | Before M2; quarterly after |
+| **Security** | Dynamic scan before each milestone; independent penetration test | Milestones; before GA |
+| **Accessibility audit** | Manual audit with assistive technology | Before GA |
+| **Usability** | Moderated sessions with first-time merchants (n ≥ 5) on J1 and J3 | End of P5; before GA |
+
+## 9. Unreliable tests
+
+A test that fails without a code defect is a defect itself. It is quarantined within one working day with a tracking note, fixed or deleted within a week, and never "fixed" by adding retries or sleeps. The quarantine list is reviewed at every phase gate and must be empty to pass it.
+
+## 10. Gates
+
+| When | Must pass |
+| --- | --- |
+| **Every pull request** | Lint, type check, unit, integration, contract diff, component tests, end-to-end smoke set, mandatory suites, coverage floors, security scans, budgets for changed front ends |
+| **Every merge to `main`** | Everything above, plus the full end-to-end set, visual regression, and a synthetic purchase on staging |
+| **Nightly** | Full end-to-end across browsers, provider-sandbox conformance, dependency audit, consistency checks on staging |
+| **Each milestone** | Load and fault tests for that milestone's scope, dynamic security scan, the milestone's NFR demonstrations ([Roadmap §4](../delivery/01-roadmap.md#4-milestones-and-gates)) |

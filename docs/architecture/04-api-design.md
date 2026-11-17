@@ -1,0 +1,348 @@
+# API Design
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Data model](03-data-model.md) · [Security & compliance](07-security-and-compliance.md)
+
+The APIs are the product's primary interface: the admin and the storefront are ordinary clients of the same surfaces offered to third parties ([ADR-005](../adr/0001-foundational-decisions.md)). This document fixes the conventions all endpoints follow and catalogs the endpoints of the v1 scope. The generated OpenAPI document is authoritative for field-level detail once it exists.
+
+## 1. API surfaces
+
+| Surface | Base path | Consumers | Authentication | First ships |
+| --- | --- | --- | --- | --- |
+| **Auth API** | `/auth/v1` | Admin app | None, then session cookie | P1 |
+| **Admin API** | `/admin/v1` | Admin app; third-party apps and tokens (P8) | Session cookie; API token or OAuth (P8) | P1 |
+| **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
+| **Platform API** | `/platform/v1` | Platform console | Staff session with mandatory MFA | P7 |
+| **Inbound webhooks** | `/webhooks/{kind}/{provider}` | Payment, billing, email and domain providers | Provider signature | P4 |
+| **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 |
+
+All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browsers on store domains never call it directly: the storefront server acts as their backend-for-frontend, so shopper cookies stay first-party on the store's own domain.
+
+## 2. Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Style | REST over HTTPS; JSON request and response bodies only (other bodies answer `415`), at most 1 MiB; UTF-8 |
+| Resources | Plural nouns; nesting only for true ownership (`/orders/{id}/refunds`); actions that are not CRUD are sub-resources named by verb (`/orders/{id}/cancel`) |
+| Methods | `GET` read · `POST` create or act · `PATCH` partial update · `PUT` full replacement of a document (templates, settings) · `DELETE` remove |
+| Field names | `camelCase` in JSON (database columns are `snake_case`) |
+| Identifiers | TypeIDs as strings: `prod_01jcz7m3k8e4rt5v6w7x8y9zab` |
+| Timestamps | ISO 8601 in UTC with milliseconds: `2026-11-15T10:24:31.123Z` |
+| Money | Object with integer minor units and currency: `{ "amount": 12900, "currency": "USD" }` |
+| Absent values | Optional fields are `null` in responses, never omitted; in `PATCH`, an omitted field is unchanged and `null` clears it |
+| Enumerations | Lower `snake_case` strings; clients must tolerate unknown values |
+| Status codes | `200` read or update · `201` created · `202` accepted for background work · `204` no content · `4xx` client problem · `5xx` server problem |
+| Tenant | Admin routes carry the store in the path: `/admin/v1/stores/{storeId}/…`. Storefront routes resolve the store from the credential |
+| Request identifier | Every response carries `X-Request-Id: req_<TypeID>`, also in problem details and on every log line of the request. The API always creates it; a client cannot set it |
+| Tracing | A W3C `traceparent` header is continued; without one the API starts a trace |
+| Caching | Responses send `Cache-Control: no-store` unless the route sets its own policy |
+
+## 3. Contracts
+
+Every route is defined once, as a contract in `packages/contracts`. The server binds a handler to it (which applies validation, the permission check and documentation); first-party clients infer request and response types from it; the OpenAPI document is generated from it.
+
+```ts
+// packages/contracts/src/admin/products.ts — illustrative
+export const createProduct = defineRoute({
+  operationId: 'createProduct',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/products',
+  summary: 'Create a product',
+  permission: 'products:write',
+  idempotent: true,
+  params: z.object({ storeId: StoreId }),
+  body: ProductCreate,
+  responses: { 201: Product, 409: Problem, 422: Problem },
+});
+```
+
+A build check fails if a controller route has no contract, a contract has no handler, or a route declares no permission. The first two are checked when the API starts, so every test that starts it and every deployment fails on a mismatch; the permission check comes with the permission catalog (P1-WP4). The handler receives the validated input; its result is serialized through the response schema, so fields the contract does not declare are never sent. `packages/contracts/README.md` describes how to define a route.
+
+## 4. Authentication
+
+| Client | Mechanism |
+| --- | --- |
+| **Admin app** | Opaque session token in a `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Sessions are stored server-side, hashed, and revocable. State-changing requests must carry an allowed `Origin` and a custom header, which together defeat cross-site request forgery |
+| **First-party storefront server** | Short-lived signed service token plus the store resolved from the request host. Forwards the shopper's cart token and customer session token as headers |
+| **Headless storefront** | Publishable key identifying the store (safe to expose in a browser), plus cart and customer tokens returned by the API |
+| **Shopper** | Customer session token issued after one-time email code verification; valid for one store only |
+| **API token** (P8) | `Authorization: Bearer` token, store-scoped, limited to chosen permissions |
+| **App** (P8) | OAuth 2.0 authorization code with PKCE; access tokens carry granted scopes |
+| **Platform staff** (P7) | Separate session realm on a separate origin; single sign-on and MFA mandatory |
+| **Provider webhooks** | Signature verification with the secret of the matching provider configuration; raw body preserved for verification |
+
+## 5. Authorization
+
+- Permissions are `resource:action` strings defined in contracts, for example `products:write`, `orders:refund`, `themes:publish`.
+- Every admin route declares exactly one required permission. The default is deny.
+- A request is allowed when the caller is a member of the store **and** their role (or token scope) includes the permission **and** the store's plan includes the feature.
+- `GET /admin/v1/me` returns the caller's stores with effective permissions and entitlements, so the admin can shape its navigation.
+
+| Resource | Actions |
+| --- | --- |
+| `store` | `read`, `manage` |
+| `staff` | `manage` |
+| `billing` | `manage` |
+| `products`, `collections` | `read`, `write`, `delete` |
+| `inventory` | `read`, `write` |
+| `media` | `read`, `write` |
+| `orders` | `read`, `write`, `fulfill`, `refund`, `export` |
+| `customers` | `read`, `write`, `export`, `erase` |
+| `discounts` | `read`, `write` |
+| `content` | `read`, `write` |
+| `themes` | `read`, `write`, `publish` |
+| `domains` | `manage` |
+| `settings` | `read`, `write` |
+| `payments` | `manage` |
+| `analytics` | `read` |
+| `audit` | `read` |
+| `apps` (P8) | `manage` |
+
+System roles: **Owner** (everything, including ownership transfer and store closure), **Admin** (everything except those two). Staff presets: *Catalog manager*, *Order fulfiller*, *Marketer*, *Designer*, *Analyst (read-only)*.
+
+## 6. Requests
+
+### 6.1 Lists
+
+```http
+GET /admin/v1/stores/{storeId}/products?status=active&tag=sale&q=shirt&sort=-updatedAt&limit=25&cursor=eyJ1…
+```
+
+| Feature | Rule |
+| --- | --- |
+| Pagination | Cursor-based. `limit` defaults to 25, maximum 100. The response carries `page.nextCursor`. Cursors are opaque and stable under concurrent writes |
+| Filtering | Explicit, documented query parameters per endpoint. Ranges use brackets: `createdAt[gte]=2026-01-01` |
+| Search | `q` for free-text search where supported |
+| Sorting | `sort=field` ascending, `sort=-field` descending; only documented fields |
+| Expansion | `expand=variants,media` includes related resources that are otherwise returned as references |
+
+```json
+{
+  "data": [ { "id": "prod_01jcz7m3k8e4rt5v6w7x8y9zab", "title": "Linen shirt" } ],
+  "page": { "nextCursor": "eyJ1…", "hasMore": true }
+}
+```
+
+### 6.2 Concurrency, idempotency and background work
+
+| Mechanism | Rule |
+| --- | --- |
+| **Optimistic concurrency** | Versioned resources return an `ETag`. Updates must send `If-Match`; a stale version returns `412` with the current state so the client can show the conflict |
+| **Idempotency** | `Idempotency-Key` header on `POST`. Required for payment sessions, cart completion, refunds, order actions and bulk jobs; optional elsewhere. The first response is stored for 24 hours and replayed for the same key and payload; the same key with a different payload returns `409` |
+| **Background work** | Imports, exports and bulk edits return `202` with a `bulkJob` resource to poll (`GET /bulk-jobs/{id}`) |
+| **File uploads** | Never through the API process. The client requests an upload slot, uploads directly to object storage, then confirms |
+
+## 7. Errors
+
+Errors use RFC 9457 problem details (`application/problem+json`) with a stable machine-readable `code`.
+
+```json
+{
+  "type": "https://docs.<PLATFORM_DOMAIN>/errors/validation_error",
+  "title": "Validation failed",
+  "status": 422,
+  "code": "validation_error",
+  "detail": "One or more fields are invalid.",
+  "requestId": "req_01jd2k9v5xq3m8y2b7c4d6f0gh",
+  "errors": [
+    { "path": "variants[0].price.amount", "code": "too_small", "message": "Must be zero or greater." }
+  ],
+  "meta": {}
+}
+```
+
+`errors` lists every invalid field at once; it is empty for other problems. `meta` holds non-sensitive facts about the failure, such as the `entitlement` behind `plan_limit_exceeded`; it is empty when there are none.
+
+| Status | `code` | Meaning |
+| --- | --- | --- |
+| 400 | `bad_request` | Malformed request, such as a body that is not valid JSON |
+| 401 | `unauthenticated` | Missing or invalid credentials |
+| 403 | `forbidden` | Authenticated but not permitted |
+| 403 | `plan_limit_exceeded` | The store's plan does not allow this; response names the entitlement |
+| 404 | `not_found` | Resource does not exist **or belongs to another store** — indistinguishable by design. Also an unknown route, and a path parameter no resource can have (a malformed identifier) |
+| 409 | `conflict` | Uniqueness or state conflict (for example a duplicate handle) |
+| 409 | `idempotency_conflict` | Idempotency key reused with a different payload |
+| 409 | `insufficient_stock` · `cart_locked` | Commerce state conflicts |
+| 412 | `version_conflict` | `If-Match` does not match the current version |
+| 413 | `payload_too_large` | The request body exceeds 1 MiB; files go straight to object storage (§6.2) |
+| 415 | `unsupported_media_type` | The request body is not JSON |
+| 422 | `validation_error` · `discount_not_applicable` | Semantically invalid input: invalid query parameters or body fields |
+| 429 | `rate_limited` | Too many requests; see `Retry-After` |
+| 402 | `payment_failed` | The payment provider declined; response carries a shopper-safe reason |
+| 500 | `internal_error` | Unexpected failure; `requestId` identifies it in logs |
+| 503 | `provider_unavailable` | A required external provider is unavailable |
+
+Error messages never include secrets, stack traces, SQL, or information about other stores. Each code maps to exactly one status. Problems are built in one place, the API's exception filter: expected failures keep their code and message; any other exception is a defect, logged with its stack and answered as `internal_error` with a generic message.
+
+## 8. Rate limiting
+
+Token-bucket limits in Valkey, per store and per client, with standard headers on every response: `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and `Retry-After` on `429`.
+
+| Surface | Initial limit (tuned from production data) |
+| --- | --- |
+| Auth API | 5 attempts per minute per IP and per account; progressive delay |
+| Admin API | 20 requests/s per store per client, burst 40 |
+| Storefront API — headless | 50 requests/s per store per IP, burst 100 |
+| Storefront API — first-party server | Protected at the edge per IP; service calls are not counted against the store |
+| Cart mutations | 10 requests/s per cart |
+| Bulk jobs | 2 concurrent per store |
+
+## 9. Versioning and deprecation
+
+- The major version is in the path (`/v1`). Within a major version changes are additive only: new endpoints, new optional request fields, new response fields, new enumeration values.
+- A breaking change means a new major version of that surface, running in parallel with the old one.
+- From P8, deprecated behavior is announced in the changelog, flagged with `Deprecation` and `Sunset` response headers, and kept for at least 12 months (NFR-MAIN-03).
+- Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference.
+
+## 10. Endpoint catalog
+
+Paths are relative to the surface's base path. The phase is where each group first ships.
+
+### 10.1 Auth API — `/auth/v1`
+
+| Endpoints | Purpose | Phase |
+| --- | --- | --- |
+| `POST /signup` · `POST /verify-email` · `POST /verify-email/resend` | Registration and email verification | P1 |
+| `POST /login` · `POST /logout` | Session lifecycle | P1 |
+| `POST /password/forgot` · `POST /password/reset` | Password reset | P1 |
+| `GET /sessions` · `DELETE /sessions/{id}` · `DELETE /sessions` | List and revoke sessions | P1 |
+| `GET /invitations/{token}` · `POST /invitations/{token}/accept` | Staff invitation acceptance | P1 |
+| `POST /mfa/enroll` · `POST /mfa/verify` · `POST /mfa/challenge` · `POST /mfa/recovery-codes` | Multi-factor authentication | P7 |
+
+### 10.2 Admin API — `/admin/v1`
+
+Account level:
+
+| Endpoints | Purpose | Phase |
+| --- | --- | --- |
+| `GET /me` | Current user, memberships, effective permissions, entitlements | P1 |
+| `GET /organizations` · `GET, PATCH /organizations/{orgId}` · `GET /organizations/{orgId}/members` | Organizations | P1 |
+| `GET /stores` · `POST /organizations/{orgId}/stores` | List my stores; create a store | P1 |
+
+Store level — all under `/stores/{storeId}`:
+
+| Endpoints | Purpose | Phase |
+| --- | --- | --- |
+| `GET, PATCH /` · `GET, PATCH /settings/{group}` | Store profile and settings groups (`general`, `checkout`, `customer-accounts`, `taxes`, `seo`, `tracking`) | P1–P6 |
+| `GET, POST /members` · `PATCH, DELETE /members/{id}` · `GET, POST /invitations` · `DELETE /invitations/{id}` · `GET /roles` | Staff and roles | P1 |
+| `POST /media/uploads` · `POST /media/{id}/complete` · `GET /media` · `GET, PATCH, DELETE /media/{id}` | Media library | P2 |
+| `GET, POST /products` · `GET, PATCH, DELETE /products/{id}` · `POST /products/{id}/duplicate` · `POST /products/bulk` | Products with nested options, variants and media | P2 |
+| `GET, POST /collections` · `GET, PATCH, DELETE /collections/{id}` · `GET, PUT /collections/{id}/products` | Collections and membership | P2 |
+| `GET /locations` · `GET /inventory/levels` · `POST /inventory/adjustments` · `GET /inventory/movements` | Inventory | P2 |
+| `GET, POST /bulk-jobs` · `GET /bulk-jobs/{id}` · `POST /bulk-jobs/{id}/cancel` | Imports, exports, bulk edits | P2 |
+| `GET /themes/catalog` · `GET, POST /themes` · `GET, PATCH, DELETE /themes/{id}` · `GET, PUT /themes/{id}/settings` · `GET /themes/{id}/templates` · `GET, PUT, DELETE /themes/{id}/templates/{key}` · `POST /themes/{id}/publish` | Theme instances, settings, templates, publishing | P3 |
+| `POST /themes/{id}/duplicate` · `GET /themes/{id}/revisions` · `POST /themes/{id}/revisions/{revisionId}/restore` · `GET, POST /themes/{id}/preview-links` · `DELETE /themes/{id}/preview-links/{linkId}` · `POST /themes/{id}/preview-session` | Editor lifecycle | P5 |
+| `GET, POST /menus` · `GET, PUT, DELETE /menus/{id}` | Navigation | P3 |
+| `GET, POST /customers` · `GET, PATCH /customers/{id}` · `GET, POST /customers/{id}/addresses` | Customers | P4 |
+| `GET /orders` · `GET, PATCH /orders/{id}` · `POST /orders/{id}/cancel` · `POST /orders/{id}/archive` · `POST /orders/{id}/mark-paid` · `GET, POST /orders/{id}/events` | Orders | P4 |
+| `GET, POST /orders/{id}/fulfillments` · `PATCH /orders/{id}/fulfillments/{fulfillmentId}` | Fulfillment | P4 |
+| `POST /orders/{id}/refunds/calculate` · `GET, POST /orders/{id}/refunds` | Refund preview and execution | P4 |
+| `GET, POST /discounts` · `GET, PATCH, DELETE /discounts/{id}` | Discounts | P4 |
+| `GET, POST /shipping/zones` · `GET, PATCH, DELETE /shipping/zones/{id}` · `GET, POST /shipping/zones/{id}/rates` · `PATCH, DELETE /shipping/rates/{id}` | Shipping | P4 |
+| `GET, POST /taxes/rates` · `PATCH, DELETE /taxes/rates/{id}` | Tax rates | P4 |
+| `GET, POST /payments/providers` · `GET, PATCH, DELETE /payments/providers/{id}` | Payment provider configurations (credentials are write-only) | P4 |
+| `GET, PUT /policies/{type}` | Policies | P4 |
+| `GET /notifications/templates` · `GET /notifications/messages` · `POST /notifications/templates/{type}/test` | Notifications | P4 |
+| `GET /launch-readiness` · `POST /launch` | Readiness checks and launch | P4–P5 |
+| `GET, POST /pages` · `GET, PATCH, DELETE /pages/{id}` · the same for `/blogs` and `/blogs/{id}/articles` · `GET, POST, DELETE /redirects` | Content | P5 |
+| `GET, POST /domains` · `GET, DELETE /domains/{id}` · `POST /domains/{id}/verify` · `POST /domains/{id}/primary` | Domains | P5 |
+| `GET /analytics/overview` · `GET /analytics/reports/{report}` | Analytics | P6 |
+| `GET /abandoned-checkouts` · `GET, POST /draft-orders` · `GET, POST /segments` · `GET, PUT /notifications/templates/{type}` | Growth tools | P6 |
+| `GET /billing/subscription` · `POST /billing/subscription` · `GET /billing/invoices` · `POST /billing/portal-session` | Plan and billing | P7 |
+| `GET /audit-logs` · `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
+| `/api-tokens` · `/webhooks` · `/apps` | Extensibility | P8 |
+
+### 10.3 Storefront API — `/storefront/v1`
+
+| Endpoints | Purpose | Phase |
+| --- | --- | --- |
+| `GET /store` | Public store profile: name, locale, currency, status, published theme reference | P3 |
+| `GET /theme` · `GET /theme/templates/{key}` | Published theme settings and templates; draft versions with a preview token | P3 |
+| `GET /menus/{handle}` | Navigation | P3 |
+| `GET /products` · `GET /products/{handle}` · `GET /products/{handle}/recommendations` | Catalog — active products only | P3 |
+| `GET /collections` · `GET /collections/{handle}` · `GET /collections/{handle}/products` | Collections with filters, facets and sorting | P3 |
+| `GET /search` · `GET /search/suggest` | Search and predictive search | P3 |
+| `GET /pages/{handle}` · `GET /blogs/{handle}` · `GET /blogs/{handle}/articles/{articleHandle}` · `GET /policies/{type}` · `GET /redirects/resolve` | Content | P3–P5 |
+| `POST /carts` · `GET, PATCH /carts/{id}` · `POST /carts/{id}/lines` · `PATCH, DELETE /carts/{id}/lines/{lineId}` | Cart | P4 |
+| `POST /carts/{id}/discount-codes` · `DELETE /carts/{id}/discount-codes/{code}` | Discount codes | P4 |
+| `GET /carts/{id}/shipping-rates` · `PUT /carts/{id}/shipping-rate` · `GET /carts/{id}/payment-methods` | Checkout options | P4 |
+| `POST /carts/{id}/payment-sessions` · `POST /carts/{id}/complete` | Payment and order creation (idempotent) | P4 |
+| `GET /orders/{token}` | Order status page data | P4 |
+| `POST /customers/auth/code` · `POST /customers/auth/verify` · `POST /customers/auth/logout` | Shopper sign-in | P4 |
+| `GET, PATCH /customers/me` · `GET /customers/me/orders` · `GET, POST /customers/me/addresses` · `PATCH, DELETE /customers/me/addresses/{id}` | Shopper account | P4 |
+| `POST /forms/contact` · `POST /subscribers` | Contact form; newsletter sign-up | P5 |
+| `POST /events` | First-party analytics events | P6 |
+
+### 10.4 Platform API and inbound webhooks
+
+| Endpoints | Purpose | Phase |
+| --- | --- | --- |
+| `/platform/v1/organizations` · `/stores` · `/users` · `/stores/{id}/actions/*` · `/plans` · `/flags` · `/themes` · `/impersonations` · `/abuse-reports` · `/metrics` | Platform console back end | P7 |
+| `POST /webhooks/payments/{provider}/{configId}` | Payment provider notifications | P4 |
+| `POST /webhooks/billing/{provider}` · `/webhooks/email/{provider}` · `/webhooks/domains/{provider}` | Subscription, email-delivery and domain notifications | P4–P7 |
+| `GET /healthz` · `GET /readyz` · `GET /version` | Liveness; readiness (`503` when the database is down or the process is draining; Valkey down only degrades it, because the API keeps serving without it, system architecture §15); version and Git commit | P0 |
+
+## 11. Events and outbound webhooks
+
+### 11.1 Event envelope
+
+Domain events are the internal integration mechanism from P1 and become the outbound webhook payloads in P8. They are versioned contracts in `packages/contracts/events`.
+
+```json
+{
+  "id": "evt_01jd2m4q7r8s9t0v1w2x3y4z5a",
+  "type": "order.placed",
+  "version": 1,
+  "storeId": "store_01jcz7k2n4p6q8r0s2t4v6w8xy",
+  "occurredAt": "2026-11-15T10:24:31.123Z",
+  "actor": { "type": "shopper", "id": "cus_01jd2m3n5p7q9r1s3t5v7w9xyz" },
+  "data": { "orderId": "ord_01jd2m4p6q8r0s2t4v6w8x0yza", "number": 1042, "total": { "amount": 12900, "currency": "USD" } }
+}
+```
+
+Names are `<aggregate>.<past-tense verb>`. Payloads carry identifiers and the few fields consumers almost always need; consumers fetch the rest.
+
+### 11.2 Event catalog (v1)
+
+| Event | Emitted when | Internal consumers |
+| --- | --- | --- |
+| `user.registered` | A merchant account is created | Onboarding emails (P7), platform metrics |
+| `store.created` · `store.status_changed` | Store provisioned; lifecycle transition | Provisioning steps, cache, billing |
+| `domain.verified` · `domain.removed` | Domain state changes | Host map, CDN |
+| `product.created` · `product.updated` · `product.deleted` | Catalog changes | Search indexer, automated collections, storefront cache |
+| `collection.created` · `collection.updated` · `collection.deleted` | Collection or membership changes | Search indexer, storefront cache |
+| `inventory.level_changed` | Any change to on-hand, committed or reserved stock | Search indexer, automated collections, low-stock alerts |
+| `theme.published` | A theme instance is published | Storefront cache, CDN purge |
+| `menu.updated` · `page.updated` · `page.deleted` | Content changes | Storefront cache |
+| `checkout.started` · `checkout.abandoned` | Email captured; no order after the threshold | Analytics, recovery emails |
+| `payment.authorized` · `payment.captured` · `payment.failed` | Payment session transitions | Checkout completion, alerts |
+| `order.placed` · `order.paid` · `order.cancelled` | Order lifecycle | Notifications, customer aggregates, analytics |
+| `order.fulfilled` · `fulfillment.updated` | Fulfillment created or tracking changed | Notifications |
+| `order.refunded` | Refund recorded | Notifications, analytics |
+| `customer.created` · `customer.updated` | Customer changes | Segments, analytics |
+| `subscription.changed` | Plan or billing status changes | Entitlements cache, store lifecycle |
+| `bulk_job.finished` | Import or export completes | Notifications |
+
+### 11.3 Outbound webhook delivery (P8)
+
+- Headers: `SB-Topic`, `SB-Event-Id`, `SB-Store-Id`, and `SB-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>" with the subscription secret>`.
+- Receivers verify the signature, reject timestamps older than five minutes, and deduplicate on `SB-Event-Id`.
+- A delivery succeeds on any `2xx` within ten seconds. Failures retry with exponential backoff for up to 48 hours; an endpoint failing continuously for seven days is disabled and the merchant is notified.
+- Destinations must be public HTTPS addresses; private and link-local ranges are refused (see [Security §6](07-security-and-compliance.md#6-application-security-controls)).
+
+## 12. OpenAPI and SDKs
+
+- An OpenAPI 3.1 document per surface is generated from contracts at build time and published as a build artifact; a human-readable reference is served in non-production environments. `pnpm openapi` writes them to `apps/api/dist/openapi/<surface>.json`; the reference is at `/reference/` (Scalar). Schemas named with `.meta({ id })` become components.
+- First-party clients (`packages/api-client`) derive types directly from contracts.
+- From P8, public TypeScript SDKs for the Admin and Storefront APIs are generated from OpenAPI and versioned with semantic versioning.
+
+## 13. Checklist for any API change
+
+1. Contract added or changed in `packages/contracts`, with a permission and documented errors.
+2. Change is additive, or a new major version is justified by an ADR.
+3. Tenant-isolation test covers the endpoint (automatic for routes under `/stores/{storeId}`).
+4. List endpoints are paginated, bounded and indexed.
+5. Mutations that can be retried by clients accept an idempotency key.
+6. Versioned resources honor `If-Match`.
+7. Sensitive fields are write-only or redacted; errors leak nothing.
+8. Contract tests and the OpenAPI diff pass; the changelog is updated from P8 onward.

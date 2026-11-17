@@ -1,0 +1,10 @@
+import type { Type } from '@nestjs/common';
+
+// The business modules of the API (system architecture §6.1), registered with the HTTP
+// application. `pnpm gen:module <name>` adds an import after the first marker and an entry after
+// the second; keep both markers.
+// gen:module imports
+
+export const BUSINESS_MODULES: readonly Type[] = [
+  // gen:module entries
+];

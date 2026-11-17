@@ -1,0 +1,53 @@
+/**
+ * The prefix of each entity's public identifier (data model §2). A prefix is presentation only;
+ * the database stores the plain UUID. Once published, a prefix is never changed or reused, and a
+ * new one is added to the data model in the same change.
+ */
+export const ID_PREFIXES = Object.freeze({
+  user: 'usr',
+  organization: 'org',
+  store: 'store',
+  domain: 'dom',
+  role: 'role',
+  invitation: 'inv',
+  plan: 'plan',
+  subscription: 'sub',
+  product: 'prod',
+  variant: 'var',
+  collection: 'col',
+  media: 'med',
+  location: 'loc',
+  customer: 'cus',
+  customerAddress: 'addr',
+  cart: 'cart',
+  cartLine: 'cl',
+  paymentSession: 'ps',
+  order: 'ord',
+  orderLine: 'ol',
+  transaction: 'txn',
+  fulfillment: 'ful',
+  refund: 'rfnd',
+  discount: 'disc',
+  theme: 'theme',
+  themeInstance: 'thi',
+  template: 'tpl',
+  page: 'page',
+  blog: 'blog',
+  article: 'art',
+  menu: 'menu',
+  menuItem: 'mi',
+  bulkJob: 'job',
+  event: 'evt',
+  shippingZone: 'sz',
+  shippingRate: 'sr',
+  taxRate: 'tax',
+  apiToken: 'tok',
+  webhook: 'wh',
+  app: 'app',
+  /** An API request: not stored, but returned in `X-Request-Id` and in problem details. */
+  request: 'req',
+} as const);
+
+export type IdEntity = keyof typeof ID_PREFIXES;
+
+export type IdPrefix = (typeof ID_PREFIXES)[IdEntity];

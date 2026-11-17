@@ -1,0 +1,215 @@
+# Tech Stack
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Decision records](../adr/0001-foundational-decisions.md) · [Engineering standards](../engineering/01-engineering-standards.md)
+
+## 1. Selection criteria
+
+1. **One language end to end.** TypeScript for the backend, both front ends, themes, contracts and tooling, so types and validation are shared rather than duplicated.
+2. **Proven for money and data.** PostgreSQL as the only system of record; mature, widely deployed libraries on the payment and identity paths.
+3. **Replaceable at the edges.** Anything provider-specific sits behind a port ([architecture §13](01-system-architecture.md#13-integration-ports)).
+4. **Operable by a small team.** Managed services where they exist; few moving parts; everything runs locally in containers.
+5. **Actively maintained and compatible today.** Versions below were checked against the package registry on the date of this document, including their declared compatibility with each other.
+
+## 2. The stack
+
+Versions are the latest stable releases observed on **2026-11-15**. Exact versions are pinned in the lockfile created in P0-WP1.
+
+### Platform and language
+
+| Concern | Choice | Version line | Notes |
+| --- | --- | --- | --- |
+| Runtime | Node.js | 26 LTS | Active LTS since October 2026 |
+| Language | TypeScript, strict | **6.0.x** | Deliberately not 7.x — see §3.1 |
+| Package manager | pnpm workspaces | 12.x | The `packageManager` field pins the exact version; the catalog declares every dependency version once |
+| Task runner | Turborepo | 2.x | Cached `build`, `lint`, `typecheck`, `test` |
+
+### Backend
+
+| Concern | Choice | Version line | Notes |
+| --- | --- | --- | --- |
+| Framework | NestJS on the Fastify adapter | 12.x / Fastify 5.x | Dependency injection and module system suit a modular monolith |
+| Validation and contracts | Zod | 4.x | Route and event contracts in `packages/contracts`; OpenAPI derived from them — see §3.2 |
+| Database access | Drizzle ORM + drizzle-kit, `pg` driver | 0.45.x / 0.31.x | SQL-first, typed, migrations as reviewable SQL — see §3.3 |
+| Queues | BullMQ | 6.x | On Valkey |
+| Valkey client | ioredis | 6.x | BullMQ's client; also the API's, for readiness, caches and rate limits |
+| Logging | pino | 10.x | Structured JSON with redaction |
+| Password hashing | `@node-rs/argon2` | 2.x | Argon2id |
+| MFA and passkeys | `otplib` (P7), `@simplewebauthn/server` (P8) | 13.x / 14.x | Small audited primitives, not an auth framework ([ADR-007](../adr/0001-foundational-decisions.md)) |
+| Email templates | React Email | 6.x | Rendered in the worker |
+| Feature flags | OpenFeature server SDK | 1.x | Database-backed provider first |
+| Object storage client | AWS SDK v3 S3 client | 3.x | Works with any S3-compatible store |
+| Payments (reference adapter) | Stripe SDK | 23.x | Behind `PaymentProvider` and `BillingProvider` |
+
+### Data and infrastructure services
+
+| Concern | Choice | Version line | Notes |
+| --- | --- | --- | --- |
+| System of record | PostgreSQL | 18 | Row-level security, native `uuidv7()`, partitioning |
+| Cache, rate limits, queues | Valkey | 9.x | Redis-protocol compatible and permissively licensed; Redis 8.x is an acceptable substitute |
+| Search | Meilisearch | 1.5x | Typo tolerance, facets, simple operations |
+| Object storage | S3-compatible | — | Managed in production; RustFS 1.x locally — see §3.7 |
+| Image transforms | imgproxy | 4.x | Signed URLs, AVIF and WebP |
+| Local email capture | Mailpit | 1.x | Development only |
+
+### Front ends
+
+| Concern | Choice | Version line | Notes |
+| --- | --- | --- | --- |
+| UI library | React | 19.x | Shared by admin and storefront |
+| Admin build and routing | Vite + TanStack Router | 8.x / 1.x | Static single-page app; type-safe routes and URL state ([ADR-012](../adr/0001-foundational-decisions.md)) |
+| Admin server state | TanStack Query | 5.x | With the typed API client |
+| Admin tables and forms | TanStack Table, React Hook Form | 9.x / 7.x | Forms validated with the same Zod contracts as the API |
+| Editor state and rich text | Zustand, Tiptap | 5.x / 3.x | Patch-based history for undo and redo |
+| Drag and drop | Decided in P5-WP2 | — | See §3.4 |
+| Storefront framework | Next.js, App Router | 16.x | Server rendering, streaming, tag-based caching ([ADR-006](../adr/0001-foundational-decisions.md)) |
+| Styling | Tailwind CSS | 4.x | Logical-property utilities for right-to-left |
+| Components | shadcn/ui on accessible headless primitives | — | Source lives in `packages/ui` |
+| Internationalization | `use-intl` (admin), `next-intl` (storefront) | 4.x | Same ICU message catalogs in both |
+| Icons and charts | lucide-react, Recharts | 1.x / 3.x | — |
+
+### Quality and delivery
+
+| Concern | Choice | Version line | Notes |
+| --- | --- | --- | --- |
+| Unit and integration tests | Vitest, Testcontainers | 5.x / 12.x | Real PostgreSQL and Valkey in integration tests |
+| Property-based tests | fast-check | 4.x | Money, tax, discounts, inventory |
+| End-to-end tests | Playwright, `@axe-core/playwright` | 1.6x / 4.x | Journeys, accessibility, visual regression |
+| API mocking in UI tests | MSW | 3.x | — |
+| Load tests | Grafana k6 | — | Standalone binary |
+| Linting and formatting | ESLint + typescript-eslint, Prettier | 10.x + 8.x / 3.x | Type-aware rules |
+| Architecture rules | dependency-cruiser, knip | 18.x / 6.x | Module boundaries; unused code |
+| Git hooks and commits | lefthook, commitlint | 2.x / 21.x | Conventional Commits |
+| Observability | OpenTelemetry SDK, Sentry-compatible error tracking | — | Vendor-neutral export |
+| API reference UI | Scalar | 1.x | Rendered from generated OpenAPI |
+| External SDK types | openapi-typescript | 7.x | For published SDKs (P8) |
+| CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7 |
+| Reference hosting | AWS managed services + Cloudflare edge | — | Portable by design ([ADR-015](../adr/0001-foundational-decisions.md)) |
+
+## 3. Compatibility constraints found on 2026-11-15
+
+These were read from published package metadata. They are the reason for several choices above and must be re-checked before the related upgrade.
+
+### 3.1 TypeScript stays on 6.0.x
+
+The registry's `latest` TypeScript is 7.0.2, but the toolchain this stack depends on has not adopted it:
+
+| Package | Declared TypeScript requirement |
+| --- | --- |
+| `@nestjs/cli` 12.0.13 | depends on `typescript ~6.0.2` |
+| `@nestjs/swagger` 12.1.2 | peer `^5.5.0 \|\| ^6.0.0` |
+| `typescript-eslint` 8.72.2 | peer `>=4.8.4 <6.1.0` |
+
+**Decision:** pin `typescript ~6.0.3` for the whole workspace. **Revisit** when typescript-eslint and the NestJS tooling declare TypeScript 7 support; the upgrade is then a tooling change with no code impact.
+
+### 3.2 The contract layer is in-house
+
+The usual bridges between Zod and NestJS do not support the current major versions:
+
+| Package | Declared support |
+| --- | --- |
+| `nestjs-zod` 5.6.0 | NestJS `^10 \|\| ^11` — not 12 |
+| `@ts-rest/nest` 3.52.1 | NestJS up to 11, Zod 3; last published June 2025 |
+
+**Decision:** a small in-house layer in `packages/contracts` and `apps/api`: a route contract is a plain object (method, path, Zod schemas for parameters, query, body and responses, required permission); one decorator binds a controller method to a contract and applies validation; an OpenAPI 3.1 document is generated from the contracts using Zod's JSON Schema output. First-party clients infer their types from the same contracts, so there is no code generation step and no drift. This removes a third-party dependency from the most central seam of the system.
+
+### 3.3 Drizzle is pre-1.0
+
+`drizzle-orm` `latest` is 0.45.4 (actively released); 1.0 is in beta (`1.0.0-beta.22`).
+
+**Decision:** use the 0.45 line. All ORM usage is confined to `packages/db` and each module's `infrastructure/` folder, so the eventual move to 1.0 is contained. Migrations are plain SQL files, which no ORM change can invalidate.
+
+### 3.4 Drag and drop is undecided on purpose
+
+`@dnd-kit/core` (6.3.1) is no longer updated, its successor `@dnd-kit/react` is still 0.x, and `@atlaskit/pragmatic-drag-and-drop` is at 4.0. The editor needs nested sortable lists with full keyboard and screen-reader support (NFR-A11Y-02). **Decision:** choose in P5-WP2 after a short spike against those requirements.
+
+### 3.5 Runtime requirements are satisfied
+
+Vitest 5 requires Node `^22.12 || ^24 || >=26`; ESLint 10 requires `^20.19 || ^22.13 || >=24`; NestJS 12 requires `>= 20`; Next.js 16 requires `>= 20.9`. Node 26 LTS satisfies all of them.
+
+### 3.6 Findings when the stack was pinned (P0-WP1, 2026-11-16)
+
+P0-WP1 installs the tooling at the exact versions in the catalog of `pnpm-workspace.yaml`; every other package is added to the catalog by the work package that first uses it. The complete table in §2 was also resolved together in a scratch project: every version line resolves, and the findings are these.
+
+| Finding | Consequence |
+| --- | --- |
+| Node.js 25 and later no longer bundle Corepack | pnpm reads the `packageManager` field and downloads that version itself (its `pmOnFail` setting defaults to `download`) |
+| pnpm 12 fails an install when a dependency has a build script that was not reviewed (`strictDepBuilds`), and installs no version published less than a day ago (`minimumReleaseAge`) | Every dependency with a build script gets an explicit decision in `allowBuilds`; a new release becomes installable after 24 hours |
+| Vitest 5 requires `vite` as a peer dependency | `vite` is in the catalog from P0-WP1, before the admin app needs it |
+| `openapi-typescript` 7.13 declares a peer of `typescript ^5` | Not used before P8; re-check then for a release that supports TypeScript 6, or run it in isolation |
+| `@react-email/components` 1.0 depends on per-component packages that are deprecated | Check React Email's recommended component package when `packages/email` is created |
+| `drizzle-kit` 0.31 depends on the deprecated `@esbuild-kit` loaders | No action: a development-time dependency, expected to change with Drizzle 1.0 (§3.3) |
+
+### 3.7 Findings when the local services were pinned (P0-WP2, 2026-11-16)
+
+The container images are pinned to exact versions in `infra/docker/compose.yaml`: PostgreSQL 18.7, Valkey 9.1.3, Meilisearch 1.56.2, RustFS 1.0.5, imgproxy 4.0.24 and Mailpit 1.33.1.
+
+| Finding | Consequence |
+| --- | --- |
+| MinIO's community edition is no longer maintained: it stopped publishing images in 2025 and its repository was archived in 2026 | The local object storage is RustFS 1.0 (Apache 2.0, S3-compatible). Before it was chosen, a scripted check passed against it: bucket creation, bucket CORS, a browser-style pre-signed upload and its preflight, rejection of a tampered signature and of a different content type, refusal of anonymous reads, and imgproxy reading and converting an original |
+| RustFS serves path-style requests only, unless `RUSTFS_SERVER_DOMAINS` is set | Local S3 clients set `forcePathStyle: true` |
+| The AWS SDK's pre-signer signs only the `host` header by default | Upload slots (P2) pass `signableHeaders: new Set(['content-type'])`, so an upload cannot use a different content type than the one checked when the slot was issued |
+| Recent AWS SDK versions add checksum headers to every request by default | Clients of S3-compatible stores set `requestChecksumCalculation` and `responseChecksumValidation` to `WHEN_REQUIRED` |
+| PostgreSQL 18 images keep their data in a version-specific directory | The volume is mounted at `/var/lib/postgresql`, not at `/var/lib/postgresql/data` |
+| imgproxy 4 removed deprecated settings but kept the S3 ones, and added `IMGPROXY_S3_ALLOWED_BUCKETS` | Local imgproxy reads only from the media bucket |
+| Images follow the 24-hour rule of npm packages (§5) | Meilisearch is pinned to 1.56.2: 1.57.0 was released the same day |
+
+### 3.8 Findings when the API skeleton was built (P0-WP3, 2026-11-17)
+
+Pinned: NestJS 12.5.0 (12.5.1 was less than a day old), Fastify 5.12.8 (the version NestJS's adapter pins), pino 10.4.0, BullMQ 6.7.6 with ioredis 6.0.0, pg 8.23.1 and Scalar's Fastify plugin 1.78.1.
+
+| Finding | Consequence |
+| --- | --- |
+| NestJS 12 ships its core packages as ES modules and validates Standard Schema (such as Zod) per parameter with `StandardSchemaValidationPipe` | The contract layer of §3.2 stays: one decorator validates the whole request against its contract and maps failures to problem details; the per-parameter pipe would scatter a contract over several decorators |
+| NestJS's dependency injection needs legacy decorators with emitted metadata, which Node.js type stripping cannot run | `apps/api` is compiled by `tsc` (preset `nest-app.json`) with `rewriteRelativeImportExtensions`. The workspace packages it imports are not emitted and stay TypeScript, which Node.js runs. Vitest needs no plugin: Vite 8's Oxc transformer emits decorator metadata when the tsconfig enables it |
+| NestJS always applies a route's fixed status (`@HttpCode` or the method's default), but sends a returned Web `Response` with that response's own status | `reply(contract, status, body)` returns a `Response` for a declared status other than the success status, such as the `503` of `/readyz` |
+| Fastify parses `text/plain` by default and NestJS adds form bodies, which browsers can send across sites | NestJS is created with `bodyParser: false` and the text parser is removed: JSON only; other bodies answer 415 |
+| Fastify 5.12 deprecates `disableRequestLogging` | Fastify's own logger is off (`logger: false`); the request pipeline logs one line per request instead |
+| On close, Fastify closes idle connections, but a keep-alive connection whose request was in flight stays open until its idle timeout (72 s) | While closing, responses carry `Connection: close`; otherwise every graceful shutdown would end in the forced exit |
+| BullMQ 6 made its backend pluggable (Redis or PostgreSQL): ioredis is an optional peer now, and legacy repeatable jobs are gone | `ioredis` is a direct dependency; recurring work (P2 and later) uses Job Schedulers. ioredis 6 keeps v5 reply shapes by default (`replyMapping: 'legacy'`) |
+| `@nestjs/bullmq` 12 supports BullMQ 6, but the job rules of system architecture §10.3 (a payload schema checked by producer and worker; tenant context from P1.3.3) sit between producer, queue and processor | A thin in-house layer instead: `defineJob`, `enqueueJob`, and a worker host that dispatches by job name |
+| BullMQ's `msgpackr` has an optional native accelerator with an install script | `allowBuilds` declines it (`msgpackr-extract: false`); prebuilt binaries arrive as optional dependencies, and msgpackr works without any |
+| pino 10 replaced `fast-redact` with `@pinojs/redact` | The redaction list covers each key at the top level and under up to four levels of objects; a test logs every key and checks that no value appears |
+| Scalar's Fastify plugin serves its own browser bundle | The reference UI loads nothing from third-party hosts |
+
+## 4. Developer machine prerequisites
+
+| Tool | Requirement | Purpose |
+| --- | --- | --- |
+| Node.js | 26 LTS (pinned in `.nvmrc`) | Runtime |
+| pnpm | 12.x; pnpm downloads and uses the version in the `packageManager` field itself (Corepack is no longer bundled with Node.js) | Package manager |
+| Git | 2.40 or later | Source control; `core.longpaths` enabled on Windows |
+| Docker | Docker Desktop with the WSL 2 backend on Windows, or Docker Engine with the Compose plugin | Local PostgreSQL, Valkey, Meilisearch, object storage, Mailpit, imgproxy (`pnpm infra:up`) |
+| k6 | Latest | Load tests (only when running them) |
+
+The repository must work on Windows, macOS and Linux: no shell-specific scripts in `package.json`, line endings normalized to LF, and paths built with Node APIs.
+
+## 5. Version and upgrade policy
+
+- **Pinning:** exact versions in the lockfile and in the pnpm catalog, which declares every dependency version once (`catalogMode: strict` in `pnpm-workspace.yaml`).
+- **Supply chain:** pnpm installs no version published less than 24 hours ago (`minimumReleaseAge`, its default) and runs no dependency build script that has not been reviewed in `allowBuilds`. Container images follow the same 24-hour rule and are pinned to exact version tags.
+- **Routine updates:** automated pull requests, grouped, weekly — patch and minor updates merge when CI is green.
+- **Major updates:** planned, one at a time, each with a short note in the pull request on breaking changes; an ADR when the upgrade changes an architectural decision.
+- **Security updates:** within the vulnerability response times of NFR-SEC-08.
+- **Runtimes:** adopt a new Node.js LTS within three months of it becoming Active LTS; adopt a new PostgreSQL major after its second minor release.
+- **New dependencies:** justified in the pull request (need, maintenance health, license, size). Prefer the platform and existing dependencies.
+
+## 6. Rule for implementation sessions
+
+This stack uses very recent major versions. **Before first using a library in a work package, read its current documentation and changelog** rather than relying on remembered APIs or older tutorials. This applies in particular to NestJS 12, Next.js 16 (caching and request-interception APIs), Tailwind CSS 4 (CSS-first configuration), Zod 4, Vite 8, Vitest 5, TanStack Table 9 and Tiptap 3. Record anything surprising in the pull request and, if it affects a decision, in an ADR.
+
+## 7. Alternatives considered
+
+| Area | Chosen | Considered | Why not |
+| --- | --- | --- | --- |
+| Backend shape | Modular monolith | Microservices from the start | Operational cost and distributed-transaction complexity without a scaling need ([ADR-001](../adr/0001-foundational-decisions.md)) |
+| Commerce core | Built in-house | Adopting Medusa, Saleor or Vendure | None is designed for shared-schema multi-tenancy, which is this product's core ([ADR-003](../adr/0001-foundational-decisions.md)) |
+| Backend language | TypeScript | Go, Java, C#, Elixir | A second language forfeits shared contracts and theme tooling |
+| Backend framework | NestJS | Fastify or Hono alone | Less structure for a large, long-lived codebase |
+| Database access | Drizzle | Prisma, Kysely | Prisma gives less control over the advanced SQL this design relies on; Kysely is a sound fallback with hand-written migrations |
+| API style | REST + OpenAPI | GraphQL | Simpler caching, tooling and webhook parity; GraphQL can be added later over the same use cases ([ADR-005](../adr/0001-foundational-decisions.md)) |
+| Storefront | Next.js rendering React themes | A Liquid-style template language | Far more to build, weaker developer experience ([ADR-006](../adr/0001-foundational-decisions.md)) |
+| Admin | Vite single-page app | Next.js | No SEO or server-rendering need; a static app is simpler and forces API completeness |
+| Queues | BullMQ on Valkey | Kafka, cloud queues, PostgreSQL-based queues | Sufficient for v1 with the outbox providing durability ([ADR-009](../adr/0001-foundational-decisions.md)) |
+| Search | Meilisearch | PostgreSQL full-text only, OpenSearch | Typo tolerance and facets out of the box; OpenSearch is the scale path |
+| Identity | In-house on audited primitives | Hosted identity providers, an auth framework | Two realms with per-store shopper accounts, cost at scale, data ownership ([ADR-007](../adr/0001-foundational-decisions.md)) |
+| Linting | ESLint + Prettier | Biome | Type-aware rule coverage and boundary plug-ins today; revisit with TypeScript 7 |

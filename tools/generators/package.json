@@ -1,0 +1,24 @@
+{
+  "name": "@sb/generators",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Code generators: pnpm gen:module scaffolds a backend module of the API.",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

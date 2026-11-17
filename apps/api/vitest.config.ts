@@ -1,0 +1,30 @@
+import { configDefaults, defineConfig } from 'vitest/config';
+
+// Unit tests: no backing service is needed. Vite's Oxc transformer compiles the decorators and
+// emits their metadata, which dependency injection needs, because tsconfig.json enables it.
+export default defineConfig({
+  test: {
+    include: ['src/**/*.test.ts'],
+    exclude: [...configDefaults.exclude, 'src/**/*.int.test.ts'],
+    setupFiles: ['reflect-metadata'],
+    coverage: {
+      provider: 'v8',
+      include: ['src'],
+      exclude: [
+        'src/**/*.test.ts',
+        // Entry points: they wire real connections and signals; the integration tests and
+        // `pnpm dev` run them.
+        'src/main.ts',
+        'src/worker.ts',
+        'src/runtime/lifecycle/startup.ts',
+        // Adapters of real connections, covered by the integration tests.
+        'src/runtime/database/**',
+        'src/runtime/valkey/**',
+      ],
+      reportsDirectory: 'coverage',
+      reporter: ['text', 'json-summary'],
+      // Testing strategy §4: at least 80% line coverage outside the money and domain code.
+      thresholds: { branches: 80, functions: 80, lines: 80, statements: 80 },
+    },
+  },
+});

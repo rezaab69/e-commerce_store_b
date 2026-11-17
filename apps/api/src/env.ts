@@ -1,0 +1,94 @@
+// Configuration of the API and worker processes, and the only module here that reads the process
+// environment (engineering standards §4.2). Precedence: the shell, then apps/api/.env, then, in
+// development and test only, the local defaults below, which match `pnpm infra:up`. Staging and
+// production have no defaults for addresses and credentials: a missing one stops the process.
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
+
+import { type EnvSource, envInteger, envPort, envUrl, validateEnv } from '@sb/config/env';
+import { z } from 'zod';
+
+const APP_ENVIRONMENTS = ['development', 'test', 'staging', 'production'] as const;
+
+type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
+
+export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+
+const HOSTNAME =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+const apiEnvSchema = z.object({
+  APP_ENV: z.enum(APP_ENVIRONMENTS).default('development'),
+  /** The address the HTTP server binds: `0.0.0.0` in a container, loopback on a laptop. */
+  HOST: z.string().min(1),
+  PORT: envPort().default(4000),
+  /** The platform's own domain: the API is `api.<domain>`, error types `docs.<domain>/errors`. */
+  PLATFORM_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
+  /** Connects as `sb_runtime`, the role that cannot bypass row-level security (data model §1.1). */
+  DATABASE_URL: envUrl({ protocols: ['postgres', 'postgresql'] }),
+  DATABASE_POOL_MAX: envInteger({ min: 1, max: 100 }).default(10),
+  VALKEY_URL: envUrl({ protocols: ['redis', 'rediss'] }),
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+  /** Jobs each worker process runs at once, per queue. */
+  WORKER_CONCURRENCY: envInteger({ min: 1, max: 100 }).default(5),
+  /** How long a stopping API keeps answering, failing readiness, before it closes. */
+  SHUTDOWN_DELAY_MS: envInteger({ min: 0, max: 60_000 }).default(0),
+  /** How long a stopping process may take to drain before it is forced to exit. */
+  SHUTDOWN_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(25_000),
+  /** The Git commit of the build, set by the delivery pipeline; reported by `GET /version`. */
+  RELEASE_COMMIT: z
+    .string()
+    .regex(/^[0-9a-f]{7,40}$/, { error: 'must be a Git commit hash' })
+    .optional(),
+});
+
+export type ApiEnv = Readonly<z.output<typeof apiEnvSchema>>;
+
+/** Development and test defaults: the services of `pnpm infra:up` and their local credentials. */
+export const LOCAL_DEFAULTS = Object.freeze({
+  HOST: '127.0.0.1',
+  PLATFORM_DOMAIN: 'storebuilder.localhost',
+  DATABASE_URL: 'postgres://sb_runtime:sb-runtime-local-only@127.0.0.1:5432/storebuilder',
+  VALKEY_URL: 'redis://127.0.0.1:6379',
+});
+
+const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set<AppEnvironment>(['development', 'test']);
+
+export interface LoadApiEnvOptions {
+  /** A dotenv file; ignored when it does not exist. Defaults to apps/api/.env. */
+  readonly envFile?: string;
+  /** Defaults to the process environment. */
+  readonly source?: EnvSource;
+  /** Applied over every other source, for example by tests: `{ APP_ENV: 'test' }`. */
+  readonly overrides?: EnvSource;
+}
+
+/**
+ * The validated configuration of the process.
+ *
+ * @throws {EnvValidationError} listing every missing or invalid variable; the process must stop.
+ */
+export function loadApiEnv(options: LoadApiEnvOptions = {}): ApiEnv {
+  const envFile = options.envFile ?? fileURLToPath(new URL('../.env', import.meta.url));
+  const given = {
+    ...withoutEmpty(readEnvFile(envFile)),
+    ...withoutEmpty(options.source ?? process.env),
+    ...withoutEmpty(options.overrides ?? {}),
+  };
+  const local = LOCAL_ENVIRONMENTS.has(given.APP_ENV ?? 'development');
+  return validateEnv(apiEnvSchema, local ? { ...LOCAL_DEFAULTS, ...given } : given);
+}
+
+function readEnvFile(path: string): EnvSource {
+  return existsSync(path) ? parseEnv(readFileSync(path, 'utf8')) : {};
+}
+
+/** An empty value means unset (a `NAME=` line), so it must not hide the next source. */
+function withoutEmpty(source: EnvSource): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [name, value] of Object.entries(source)) {
+    if (value !== undefined && value !== '') result[name] = value;
+  }
+  return result;
+}

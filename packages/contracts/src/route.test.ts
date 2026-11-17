@@ -1,0 +1,169 @@
+import { InvariantError } from '@sb/core';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import { z } from 'zod';
+
+import {
+  defineRoute,
+  type RouteDefinition,
+  type RouteInput,
+  type RouteReplyBody,
+  type RouteResponseBody,
+} from './route.ts';
+
+const Product = z.object({ id: z.string(), title: z.string() });
+const Problem = z.object({ code: z.string() });
+
+const getProduct = {
+  operationId: 'getProduct',
+  surface: 'admin',
+  method: 'GET',
+  path: '/admin/v1/stores/{storeId}/products/{productId}',
+  summary: 'Get a product',
+  params: z.object({ storeId: z.string(), productId: z.string() }),
+  responses: { 200: Product, 404: Problem },
+} as const satisfies RouteDefinition;
+
+/** Defines `getProduct` with some fields replaced, for the cases the types cannot rule out. */
+function variant(changes: Partial<RouteDefinition>): () => unknown {
+  return () => defineRoute({ ...getProduct, ...changes });
+}
+
+describe('defineRoute', () => {
+  it('returns a frozen contract that knows its success status', () => {
+    const route = defineRoute(getProduct);
+
+    expect(route.successStatus).toBe(200);
+    expect(route.path).toBe(getProduct.path);
+    expect(Object.isFrozen(route)).toBe(true);
+  });
+
+  it('accepts a route without a response body', () => {
+    const route = defineRoute({
+      operationId: 'deleteProduct',
+      surface: 'admin',
+      method: 'DELETE',
+      path: '/admin/v1/stores/{storeId}/products/{productId}',
+      summary: 'Delete a product',
+      params: getProduct.params,
+      responses: { 204: null, 404: Problem },
+    });
+
+    expect(route.successStatus).toBe(204);
+  });
+
+  it('accepts system routes outside every surface base path, and webhook routes', () => {
+    expect(
+      defineRoute({
+        operationId: 'getHealth',
+        surface: 'system',
+        method: 'GET',
+        path: '/healthz',
+        summary: 'Liveness',
+        responses: { 200: Product },
+      }).surface,
+    ).toBe('system');
+    expect(
+      defineRoute({
+        operationId: 'receivePaymentNotification',
+        surface: 'webhooks',
+        method: 'POST',
+        path: '/webhooks/payments/{provider}/{configId}',
+        summary: 'Payment notification',
+        params: z.object({ provider: z.string(), configId: z.string() }),
+        body: z.unknown(),
+        responses: { 202: null },
+      }).successStatus,
+    ).toBe(202);
+  });
+
+  it.each<[string, Partial<RouteDefinition>, RegExp]>([
+    ['an operation ID that is not camelCase', { operationId: 'get-product' }, /camelCase/],
+    ['an empty summary', { summary: '  ' }, /summary/],
+    ['a trailing slash', { path: '/admin/v1/stores/{storeId}/products/{productId}/' }, /segment/],
+    [
+      'an upper-case segment',
+      { path: '/admin/v1/Stores/{storeId}/products/{productId}' },
+      /segment/,
+    ],
+    ['a placeholder that is not camelCase', { path: '/admin/v1/stores/{store_id}' }, /segment/],
+    ['a placeholder used twice', { path: '/admin/v1/stores/{storeId}/{storeId}' }, /twice/],
+    ['a path outside its surface', { path: '/storefront/v1/products/{productId}' }, /surface/],
+    [
+      'a system route inside another surface',
+      { surface: 'system', path: '/admin/v1/stores/{storeId}/products/{productId}' },
+      /surface/,
+    ],
+    [
+      'a placeholder without a parameter schema',
+      { params: z.object({ storeId: z.string() }) },
+      /productId/,
+    ],
+    [
+      'a parameter schema without a placeholder',
+      { params: z.object({ storeId: z.string(), productId: z.string(), extra: z.string() }) },
+      /extra/,
+    ],
+    ['no success response', { responses: { 404: Problem } }, /exactly one success/],
+    ['two success responses', { responses: { 200: Product, 201: Product } }, /exactly one success/],
+    ['a 204 response with a body', { responses: { 204: Product } }, /204/],
+    ['a missing body on a status other than 204', { responses: { 200: null } }, /null/],
+    ['a body on a GET route', { body: Product }, /body/],
+  ])('rejects %s', (_, changes, message) => {
+    expect(variant(changes)).toThrow(InvariantError);
+    expect(variant(changes)).toThrow(message);
+  });
+
+  it('rejects placeholders without any parameter schema', () => {
+    expect(() =>
+      defineRoute({
+        operationId: 'getProduct',
+        surface: 'admin',
+        method: 'GET',
+        path: getProduct.path,
+        summary: getProduct.summary,
+        responses: getProduct.responses,
+      }),
+    ).toThrow(/storeId/);
+  });
+
+  it('infers the input and the response types from the schemas', () => {
+    const route = defineRoute({
+      ...getProduct,
+      method: 'PATCH',
+      query: z.object({ expand: z.string().optional() }),
+      body: z.object({ title: z.string().trim() }),
+    });
+
+    expect(route.method).toBe('PATCH');
+    expectTypeOf<RouteInput<typeof route>['params']>().toEqualTypeOf<{
+      storeId: string;
+      productId: string;
+    }>();
+    expectTypeOf<RouteInput<typeof route>['query']>().toEqualTypeOf<{
+      expand?: string | undefined;
+    }>();
+    expectTypeOf<RouteInput<typeof route>['body']>().toEqualTypeOf<{ title: string }>();
+    expectTypeOf<RouteReplyBody<typeof route, 200>>().toEqualTypeOf<{
+      id: string;
+      title: string;
+    }>();
+    expectTypeOf<RouteResponseBody<typeof route, 404>>().toEqualTypeOf<{ code: string }>();
+  });
+
+  it('types a route without parameters, query or body as empty input', () => {
+    const route = defineRoute({
+      operationId: 'getHealth',
+      surface: 'system',
+      method: 'GET',
+      path: '/healthz',
+      summary: 'Liveness',
+      responses: { 200: Product },
+    });
+
+    expect(route.successStatus).toBe(200);
+    expectTypeOf<RouteInput<typeof route>['params']>().toEqualTypeOf<
+      Readonly<Record<string, never>>
+    >();
+    expectTypeOf<RouteInput<typeof route>['body']>().toEqualTypeOf<undefined>();
+  });
+});

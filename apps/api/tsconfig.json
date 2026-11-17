@@ -1,0 +1,8 @@
+{
+  "extends": "@sb/config/tsconfig/nest-app.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "."
+  },
+  "include": ["src", "scripts", "vitest.config.ts", "vitest.integration.config.ts"]
+}

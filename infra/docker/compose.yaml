@@ -1,0 +1,125 @@
+# Local backing services (P0-WP2; infrastructure §3). Application processes run on the host.
+#
+# Use the pnpm commands rather than `docker compose` directly: infra:up, infra:down, infra:reset,
+# infra:logs, infra:bootstrap and infra:status. They validate the settings (tools/infra/src/env.ts;
+# overrides go in .env, see .env.example) and supply every ${SB_*} variable used below.
+#
+# Every port is published on 127.0.0.1 only. Images are pinned to exact versions: upgrade them one
+# at a time and record the change in docs/architecture/02-tech-stack.md.
+
+name: storebuilder
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 90s
+  start_interval: 1s
+
+services:
+  postgres:
+    image: postgres:18.7-trixie
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${SB_POSTGRES_PASSWORD:?use the pnpm infra commands}
+      POSTGRES_DB: ${SB_POSTGRES_DB:?use the pnpm infra commands}
+    ports:
+      - 127.0.0.1:${SB_POSTGRES_PORT:?use the pnpm infra commands}:5432
+    volumes:
+      # PostgreSQL 18 images keep their data in a version-specific directory below this path.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      <<: *healthcheck
+      # Over TCP: while the image initializes a new cluster, the server listens on its socket only.
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=postgres]
+
+  valkey:
+    image: valkey/valkey:9.1.3-trixie
+    ports:
+      - 127.0.0.1:${SB_VALKEY_PORT:?use the pnpm infra commands}:6379
+    volumes:
+      - valkey-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD-SHELL, valkey-cli ping | grep -q PONG]
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.56.2
+    environment:
+      MEILI_ENV: development
+      MEILI_MASTER_KEY: ${SB_MEILISEARCH_MASTER_KEY:?use the pnpm infra commands}
+      MEILI_NO_ANALYTICS: 'true'
+    ports:
+      - 127.0.0.1:${SB_MEILISEARCH_PORT:?use the pnpm infra commands}:7700
+    volumes:
+      - meilisearch-data:/meili_data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, --fail, --silent, http://localhost:7700/health]
+
+  storage:
+    # RustFS, an S3-compatible server under the Apache 2.0 licence (MinIO's community edition is
+    # no longer maintained). It supports path-style addressing only.
+    image: rustfs/rustfs:1.0.5
+    environment:
+      RUSTFS_ACCESS_KEY: ${SB_STORAGE_ACCESS_KEY:?use the pnpm infra commands}
+      RUSTFS_SECRET_KEY: ${SB_STORAGE_SECRET_KEY:?use the pnpm infra commands}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ':9000'
+      RUSTFS_CONSOLE_ENABLE: 'true'
+      RUSTFS_CONSOLE_ADDRESS: ':9001'
+    ports:
+      - 127.0.0.1:${SB_STORAGE_PORT:?use the pnpm infra commands}:9000
+      - 127.0.0.1:${SB_STORAGE_CONSOLE_PORT:?use the pnpm infra commands}:9001
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, --fail, --silent, http://localhost:9000/health/ready]
+
+  imgproxy:
+    image: darthsim/imgproxy:v4.0.24
+    environment:
+      IMGPROXY_KEY: ${SB_IMGPROXY_KEY:?use the pnpm infra commands}
+      IMGPROXY_SALT: ${SB_IMGPROXY_SALT:?use the pnpm infra commands}
+      IMGPROXY_USE_S3: 'true'
+      IMGPROXY_S3_ENDPOINT: http://storage:9000
+      IMGPROXY_S3_ENDPOINT_USE_PATH_STYLE: 'true'
+      # Originals come from the media bucket only, never from arbitrary URLs.
+      IMGPROXY_S3_ALLOWED_BUCKETS: ${SB_STORAGE_BUCKET:?use the pnpm infra commands}
+      IMGPROXY_ALLOWED_SOURCES: s3://${SB_STORAGE_BUCKET:?use the pnpm infra commands}/
+      AWS_ACCESS_KEY_ID: ${SB_STORAGE_ACCESS_KEY:?use the pnpm infra commands}
+      AWS_SECRET_ACCESS_KEY: ${SB_STORAGE_SECRET_KEY:?use the pnpm infra commands}
+      AWS_REGION: us-east-1
+    ports:
+      - 127.0.0.1:${SB_IMGPROXY_PORT:?use the pnpm infra commands}:8080
+    depends_on:
+      storage:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, imgproxy, health]
+
+  mailpit:
+    image: axllent/mailpit:v1.33.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: '5000'
+      # Any SMTP credentials are accepted, so applications are configured as for a real provider.
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+    ports:
+      - 127.0.0.1:${SB_MAILPIT_SMTP_PORT:?use the pnpm infra commands}:1025
+      - 127.0.0.1:${SB_MAILPIT_UI_PORT:?use the pnpm infra commands}:8025
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, /mailpit, readyz]
+
+volumes:
+  postgres-data:
+  valkey-data:
+  meilisearch-data:
+  storage-data:
+  mailpit-data:

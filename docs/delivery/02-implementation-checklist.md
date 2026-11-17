@@ -1,0 +1,1109 @@
+# Implementation Checklist
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [Roadmap][roadmap] · [Engineering standards][std] · [Functional requirements][fr]
+
+This is the working document of the project: every work package of phases P0–P8, task by task, each with a verification step. It is updated continuously — ticking a box here is part of finishing the work.
+
+## How to work this checklist
+
+1. **Pick.** Take the first unchecked work package whose dependencies are complete, unless a specific one is requested. The order within a phase is the recommended order.
+2. **Prepare.** Read the work package, the specification sections under **Spec**, and any ADR they cite. Read the current documentation of any library about to be used for the first time ([Tech stack §6][stack]).
+3. **Plan briefly.** State the steps. If the specification is unclear or seems wrong, resolve that first — update the document or write an ADR — before writing code.
+4. **Build.** Tests first for domain logic. Small, reviewable changes. Follow the [engineering standards][std].
+5. **Verify.** Run the work package's **Verify** step and the [Definition of Done][std]. Report what actually happened, including failures.
+6. **Record.** Tick the tasks, update the progress table, and write deviations or follow-ups in a `Notes:` line under the work package. Update specifications in the same change if behavior differs from them.
+7. **Stop at the boundary.** Summarize what was done and name the next work package.
+
+**Conventions.** `- [ ]` open · `- [x]` done. A task marked *(optional)* may be skipped with a note. **Covers** lists the functional requirements the work package delivers. **Needs decision** refers to the open decisions in [Product vision §11][vision].
+
+## Progress
+
+| Phase | Name | Work packages | Done | Status |
+| --- | --- | --- | --- | --- |
+| P0 | Foundations | 8 | 3 | In progress |
+| P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
+| P2 | Catalog, media and inventory | 7 | 0 | Not started |
+| P3 | Storefront and theme engine | 10 | 0 | Not started |
+| P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
+| P5 | Visual builder, content and domains | 9 | 0 | Not started |
+| P6 | Customers, marketing and analytics | 10 | 0 | Not started |
+| P7 | Billing, platform operations and launch | 10 | 0 | Not started |
+| P8 | Extensibility and ecosystem | 7 | 0 | Not started |
+| | **Total** | **82** | **3** | |
+
+Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
+
+---
+
+## Phase 0 — Foundations
+
+Goal: a running skeleton where quality, tenant isolation and observability are enforced before the first feature. Gate: **M0**.
+
+### P0-WP1 — Repository and tooling
+
+**Depends on:** — · **Spec:** [Standards §1–3][std] · [Tech stack §2–5][stack]
+
+- [x] P0.1.1 — Initialize the git repository (`main`) with `.gitignore`, `.gitattributes` (LF line endings), `.editorconfig`, `.nvmrc`, and a root `package.json` declaring `engines` and `packageManager`
+- [x] P0.1.2 — pnpm workspace (`apps/*`, `packages/*`, `themes/*`, `tools/*`, `e2e`) with a version catalog; Turborepo tasks `build`, `dev`, `lint`, `typecheck`, `test`, `test:integration`
+- [x] P0.1.3 — `packages/config`: strict TypeScript bases, ESLint flat configuration with type-aware rules, Prettier
+- [x] P0.1.4 — Git hooks with lefthook: format and lint staged files; Conventional Commits check
+- [x] P0.1.5 — Pin the stack: install the versions in the tech-stack document, confirm they resolve and build together, and record any deviation in that document
+- [x] P0.1.6 — `packages/core`: `Result`, typed errors, TypeID encoding with a prefix registry, `Money` value type with currency exponents, injectable clock and identifier generator — all unit-tested
+- [x] P0.1.7 — dependency-cruiser rules for workspace dependency directions; knip configuration
+- [x] Verify — on a fresh clone, `pnpm install`, `pnpm lint`, `pnpm typecheck` and `pnpm test` pass on Windows and on Linux
+
+Notes: Completed 2026-11-16. Nothing is committed yet, so Verify ran on clean copies of the files Git tracks instead of a clone: on Windows 10 and on Ubuntu 24.04 under WSL 2, each with Node 26.7.0 and pnpm 12.21.0, a frozen-lockfile install, lint, typecheck and test all pass; `@sb/core` has 143 unit and property tests at 100% coverage. The ESLint rules and the dependency rules were also run against deliberate violations, and every one was reported. Library packages export their TypeScript source and have no build step ([Standards §3][std]). Stack findings (pnpm without Corepack, pnpm 12's supply-chain defaults, the `vite` peer of Vitest 5, `openapi-typescript` for P8) are in [Tech stack §3.6][stack]. The ISO 4217 exponent table was created here; P4.1.1 builds the money operations on it. Follow-up for P0.6.6: the root `prepare` script runs `lefthook install`, which fails where there is no `.git` directory, so container builds must install with `--ignore-scripts`.
+
+### P0-WP2 — Local infrastructure
+
+**Depends on:** P0-WP1 · **Spec:** [Infrastructure §3][infra] · [Data model §1.1][data]
+
+- [x] P0.2.1 — Prerequisite: Docker is available on the development machine (Docker Desktop with the WSL 2 backend on Windows)
+- [x] P0.2.2 — `infra/docker/compose.yaml`: PostgreSQL 18, Valkey, Meilisearch, an S3-compatible storage emulator, imgproxy, Mailpit — pinned versions, health checks, named volumes
+- [x] P0.2.3 — Cross-platform scripts `infra:up`, `infra:down`, `infra:reset`, `infra:logs`
+- [x] P0.2.4 — Idempotent bootstrap: database roles (`sb_migrator`, `sb_runtime`, `sb_system`), schemas, extensions, storage bucket, search key
+- [x] P0.2.5 — Typed configuration: one Zod environment schema per app, `.env.example` files, refusal to start on invalid configuration
+- [x] P0.2.6 — Local setup guide in the root `README.md`: prerequisites, ports, troubleshooting
+- [x] Verify — `pnpm infra:up` reports every service healthy; the bootstrap runs twice without error
+
+Notes: Completed 2026-11-16 on Windows 10 with Docker Desktop (Engine 29.9.3, Compose 5.7.0); not run on Linux, which this Verify step does not require. `pnpm infra:up` brought all six services to healthy and ran the bootstrap; `pnpm infra:bootstrap` twice and `infra:up` again on the running stack exited 0 and changed nothing; `infra:reset` rebuilt everything from empty volumes. Checks run independently of the tool's own report also passed: `sb_runtime` has DML in `tenant`, no access to `platform` tables, no DDL and no row-level-security bypass, and `sb_system` has DML in `platform`; passwords are required for connections from outside the container (inside it, the image trusts loopback, which the bootstrap uses); the search key cannot manage keys; the bucket refuses anonymous reads and admits browser uploads only from the admin origin; imgproxy refuses unsigned URLs and sources outside the bucket; Mailpit receives SMTP. The local object storage is RustFS, because MinIO's community edition is no longer maintained; that choice and the other findings are in [Tech stack §3.7][stack]. P0.2.5: no app exists yet, so the helpers are in `@sb/config/env`, with a lint rule that confines `process.env` to modules named `env.ts`; the first schema is that of the infra commands (`tools/infra`), and each app adds its own `env.ts` and `.env.example` when it is created (P0.3.1, P0.5.4, P0.5.5). On this machine a locally installed PostgreSQL holds port 5432, so the git-ignored `.env` sets `SB_POSTGRES_PORT=15432`; the README's troubleshooting covers the case.
+
+### P0-WP3 — API skeleton
+
+**Depends on:** P0-WP2 · **Spec:** [Architecture §6][arch] · [API design §2–3, §7][api] · [Standards §4][std]
+
+- [x] P0.3.1 — `apps/api`: NestJS on Fastify, typed configuration (`env.ts` built on `@sb/config/env`, `.env.example`), graceful shutdown, entry points `main.ts` (HTTP) and `worker.ts` (jobs)
+- [x] P0.3.2 — Request pipeline: request identifier, W3C trace context, structured logging with a redaction list, global mapping of errors to problem details
+- [x] P0.3.3 — Contract layer: `defineRoute` in `packages/contracts`; a binding decorator that applies Zod validation; a build check that routes and contracts match one to one
+- [x] P0.3.4 — OpenAPI 3.1 generation from contracts (`pnpm openapi`); reference UI in non-production environments
+- [x] P0.3.5 — `/healthz`, `/readyz` (database and Valkey checks), and a version endpoint
+- [x] P0.3.6 — Module template and `pnpm gen:module`; dependency-cruiser rules for module boundaries inside `apps/api`
+- [x] P0.3.7 — Worker: BullMQ connection, one sample queue and processor, graceful drain
+- [x] Verify — health endpoints respond; OpenAPI is generated; a deliberate cross-module import fails `pnpm lint`; example unit and integration tests pass
+
+Notes: Completed 2026-11-17 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up`; not run on Linux, which this Verify step does not require. Verify:
+
+- `/healthz`, `/readyz` and `/version` answered 200 from the compiled API (`node dist/main.js`) and from the integration tests. Those tests also cover readiness with the database unreachable (503), with Valkey unreachable (200, `degraded`) and with refused credentials (503).
+- `pnpm openapi` wrote `apps/api/dist/openapi/system.json` (OpenAPI 3.1.1). No separate OpenAPI validator was run; P1.6.6 brings the contract tooling.
+- Two modules made by `pnpm gen:module` were given three forbidden imports: one into another module's internals, one of a higher tier, and a framework import in `domain/`. `pnpm lint` failed with four dependency-cruiser errors, while a downward import through `index.ts` passed. The modules were then removed.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (429 unit tests; `@sb/api` 105 at 91% line coverage) and `pnpm test:integration` (8 tests) pass.
+- `pnpm dev` starts the API and the worker; the front ends join with P0-WP5.
+
+Decisions and library findings are in [Tech stack §3.8][stack]:
+
+- a `tsc` build;
+- a thin job layer on BullMQ instead of `@nestjs/bullmq`;
+- readiness treats Valkey as non-critical, as system architecture §15 requires;
+- JSON-only bodies;
+- `Connection: close` while draining.
+
+Specification changes:
+
+- API design §2, §3, §7 (codes `payload_too_large` and `unsupported_media_type`; `meta` in problem details; a malformed path parameter answers 404), §10.4 (`GET /version`) and §12;
+- data model §2 (`req`);
+- system architecture §6.3 (`bulk` placed; the tier table `apps/api/module-tiers.json`).
+
+Follow-ups:
+
+- P0.6.6: the API image must set `APP_ENV=production`, and should not ship the ESLint packages that `@sb/config` brings along with the environment helpers (split the helpers out or prune at build).
+- P0.7.1: OpenTelemetry replaces the in-house `traceparent` handling.
+- P4: provider webhooks need the raw request body, which the JSON parser does not keep.
+
+### P0-WP4 — Database foundation
+
+**Depends on:** P0-WP3 · **Spec:** [Data model §1][data] · [Standards §6][std] · [Architecture §7.3][arch]
+
+- [ ] P0.4.1 — `packages/db`: Drizzle setup with one schema folder per module; `db:generate`, `db:migrate`, `db:check`, `db:seed`
+- [ ] P0.4.2 — `tenant.current_store_id()` and a `tenantTable` helper adding `store_id`, `unique (store_id, id)`, forced row-level security and the standard policy
+- [ ] P0.4.3 — `withStore(storeId, fn)` transaction helper; request-scoped unit of work for NestJS; a separate system data source that lint restricts to designated folders
+- [ ] P0.4.4 — Infrastructure tables `outbox_events`, `processed_events`, `idempotency_keys`, partitioned where specified
+- [ ] P0.4.5 — Migration lint: tenant-table rules, lock timeout, concurrent index creation
+- [ ] P0.4.6 — Integration-test harness in `packages/testing`: PostgreSQL and Valkey containers, migrations applied once, isolation per test
+- [ ] P0.4.7 — Seed framework with deterministic data, extended by later phases
+- [ ] Verify — migrations apply to an empty database in CI; a smoke test proves a tenant row is invisible without the store setting and with the wrong one
+
+### P0-WP5 — Front-end skeletons
+
+**Depends on:** P0-WP3 · **Spec:** [Standards §7][std] · [UX §9–10][ux]
+
+- [ ] P0.5.1 — `packages/ui`: Tailwind preset, design tokens as CSS variables, base components (button, input, select, dialog, toast, table, skeleton)
+- [ ] P0.5.2 — `packages/i18n`: ICU catalogs; money, date and number formatters; locale and direction utilities
+- [ ] P0.5.3 — `packages/api-client`: typed client derived from contracts, without code generation
+- [ ] P0.5.4 — `apps/admin`: Vite, React, TanStack Router and Query; placeholder shell; error boundary; a development switch for language and direction; typed configuration (`env.ts`, `.env.example`)
+- [ ] P0.5.5 — `apps/storefront`: Next.js App Router; host-resolution stub; "store not found" page; health route; typed configuration (`env.ts`, `.env.example`)
+- [ ] P0.5.6 — `e2e`: Playwright project with smoke tests for admin and storefront, including an automated accessibility check
+- [ ] Verify — `pnpm dev` starts api, worker, admin and storefront; the admin shows the API version through the typed client; smoke tests pass; the admin renders correctly in a right-to-left locale
+
+### P0-WP6 — Continuous integration and quality gates
+
+**Depends on:** P0-WP4, P0-WP5 · **Needs decision:** D7 · **Spec:** [Infrastructure §6.1][infra] · [Testing §10][test]
+
+- [ ] P0.6.1 — Pull-request workflow: cached install, lint, type check, unit, integration, build, end-to-end smoke; superseded runs cancelled
+- [ ] P0.6.2 — Security gates: static analysis, dependency audit, secret scanning, license check
+- [ ] P0.6.3 — Coverage reporting with a floor per package
+- [ ] P0.6.4 — Automated, grouped dependency updates
+- [ ] P0.6.5 — Pull-request template containing the Definition of Done; code owners for sensitive paths; documented branch protection
+- [ ] P0.6.6 — Container images for `api`, `worker` and `storefront`: multi-stage, non-root, with a software bill of materials
+- [ ] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
+
+### P0-WP7 — Observability baseline
+
+**Depends on:** P0-WP5 · **Spec:** [Infrastructure §8][infra]
+
+- [ ] P0.7.1 — OpenTelemetry in api, worker and storefront: traces and metrics; automatic instrumentation for HTTP, PostgreSQL, Valkey and queues; OTLP export
+- [ ] P0.7.2 — Log correlation: trace, request, store and actor identifiers on every line; a test proving that secrets and personal data are redacted
+- [ ] P0.7.3 — Error tracking with release and environment tags and source maps
+- [ ] P0.7.4 — Rate, error and duration metrics per route; depth, age and failure metrics per queue
+- [ ] P0.7.5 — *(optional)* Local profile with a collector and a trace viewer
+- [ ] Verify — one request produces a single trace from storefront through API to the database
+
+### P0-WP8 — Staging environment and delivery pipeline
+
+**Depends on:** P0-WP6 · **Needs decision:** D3, D4 · **Spec:** [Infrastructure §2, §4–7][infra]
+*May be scheduled later, but must be complete before the M1 gate.*
+
+- [ ] P0.8.1 — Infrastructure as code for staging: network, PostgreSQL, Valkey, object storage, search, container services, secrets, DNS for the staging platform and stores domains
+- [ ] P0.8.2 — Deployment workflow: build and push images, pre-deploy migrations, rolling update, smoke tests, automatic rollback on failure
+- [ ] P0.8.3 — Admin deployed as static files behind the CDN, with runtime configuration
+- [ ] P0.8.4 — Secrets from the secret manager; none in the repository or in pipeline logs
+- [ ] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
+- [ ] Verify — a merge to `main` reaches staging without manual steps; `/readyz` is green; one rollback has been rehearsed
+
+---
+
+## Phase 1 — Identity, tenancy and admin shell
+
+Goal: merchants sign up, create stores and invite staff; isolation between stores is proven by tests.
+
+### P1-WP1 — Identity core
+
+**Covers:** IDN-001, IDN-002, IDN-003, IDN-006 · **Depends on:** P0 · **Spec:** [Security §5][sec] · [API design §10.1][api]
+
+- [ ] P1.1.1 — Schema: `users`, `sessions`, `auth_tokens`
+- [ ] P1.1.2 — Sign-up with email verification; sign-in and sign-out; `__Host-` session cookie; rotation and timeouts as specified
+- [ ] P1.1.3 — Password policy, Argon2id hashing, and a breached-password check behind a port
+- [ ] P1.1.4 — Password reset; list and revoke sessions; revoke all sessions on reset
+- [ ] P1.1.5 — Abuse controls: rate limits per IP and per account, progressive delay, bot-challenge port (no-op adapter locally), uniform responses
+- [ ] P1.1.6 — `EmailProvider` port with an SMTP adapter (Mailpit locally); base email layout; verification and reset emails
+- [ ] P1.1.7 — Tests: token and session logic, complete flows, and enumeration, replay and fixation cases
+- [ ] Verify — end to end: sign up, verify, sign in, reset the password; the rate limit triggers at its threshold
+
+### P1-WP2 — Organizations and stores
+
+**Covers:** TEN-001, TEN-002, TEN-003, TEN-006, DOM-001 · **Depends on:** P1-WP1 · **Spec:** [Data model §3][data] · [Architecture §7][arch]
+
+- [ ] P1.2.1 — Schema: `organizations`, `organization_members`, `stores`, `store_members`, `roles`, `domains`, `tenant.store_settings`, `tenant.store_counters`
+- [ ] P1.2.2 — Sign-up creates the organization and the owner membership in the same transaction
+- [ ] P1.2.3 — Create store: handle validation (format, length, reserved words, uniqueness), country, currency, time zone, language; status `trial`; platform domain row
+- [ ] P1.2.4 — Provisioning pipeline: idempotent and step-based, extended by later phases (settings row, counters); emits `store.created`
+- [ ] P1.2.5 — Store lifecycle state machine with guarded transitions and `store.status_changed`
+- [ ] P1.2.6 — Admin API: organizations; list and create stores; read and update a store
+- [ ] Verify — integration tests cover creation, handle collisions, reserved handles, provisioning idempotency and every lifecycle transition
+
+### P1-WP3 — Tenant context and isolation
+
+**Covers:** TEN-004 · **Depends on:** P1-WP2 · **Spec:** [Architecture §7][arch] · [Data model §1.3][data] · [Testing §5.1][test]
+
+- [ ] P1.3.1 — Tenant interceptor: resolve `{storeId}`, check membership, build `StoreContext`, run the request inside `withStore`
+- [ ] P1.3.2 — Repository base that can only be constructed from the tenant transaction
+- [ ] P1.3.3 — Tenant context for jobs: `storeId` in the job envelope, restored by a worker base class
+- [ ] P1.3.4 — Isolation harness: two-store fixture; cases generated from contracts for every tenant route; completeness gate
+- [ ] P1.3.5 — Database-layer proof: with the application filter removed, row-level security still blocks access
+- [ ] P1.3.6 — Resources of another store answer `404`, never a detailed `403`
+- [ ] Verify — the isolation suite passes, and fails the build when a new tenant route is not covered
+
+### P1-WP4 — Roles, permissions and staff
+
+**Covers:** IDN-004, IDN-005 · **Depends on:** P1-WP3 · **Spec:** [API design §5][api] · [Testing §5.5][test]
+
+- [ ] P1.4.1 — Permission catalog in contracts; system roles and staff presets seeded
+- [ ] P1.4.2 — A permission declared on every admin route through its contract; build check for missing permissions (default deny)
+- [ ] P1.4.3 — Invitations: create, resend, revoke, accept (new and existing users), expiry
+- [ ] P1.4.4 — Members: list, change role, remove; the last owner cannot be removed
+- [ ] P1.4.5 — `GET /admin/v1/me` with memberships and effective permissions
+- [ ] Verify — the role × endpoint matrix test passes
+
+### P1-WP5 — Audit log and event infrastructure
+
+**Covers:** IDN-007 · **Depends on:** P1-WP3 · **Spec:** [Architecture §10][arch] · [Security §12][sec] · [API design §11][api]
+
+- [ ] P1.5.1 — `tenant.audit_logs` and `platform.audit_logs`: monthly partitions; insert and read only for the runtime role; audit service and route annotation
+- [ ] P1.5.2 — Event contracts: envelope and versioned payload schemas in `packages/contracts/events`
+- [ ] P1.5.3 — Outbox relay: `SKIP LOCKED` polling, publication to subscriber queues, ordering per aggregate, lag metric
+- [ ] P1.5.4 — Subscriber registration; idempotent consumers through `processed_events`; retry, backoff and dead-letter queue; an inspection command
+- [ ] Verify — crash and retry tests: an event is processed exactly once per consumer for a committed change, and never for a rolled-back one
+
+### P1-WP6 — API platform concerns
+
+**Covers:** API-001, API-003 · **Depends on:** P1-WP3 · **Spec:** [API design §6–9][api] · [Security §6][sec]
+
+- [ ] P1.6.1 — Rate limiting in Valkey per IP, session and store, with `RateLimit-*` and `Retry-After` headers
+- [ ] P1.6.2 — Security headers; cross-origin allow-list; request-forgery protection (origin check plus custom header)
+- [ ] P1.6.3 — `Idempotency-Key` handling: stored result, replay, conflict on payload mismatch
+- [ ] P1.6.4 — List helpers: cursor pagination, filters, sorting, expansion, and the standard envelope
+- [ ] P1.6.5 — Optimistic-concurrency helper: `ETag`, `If-Match`, `412` with the current state
+- [ ] P1.6.6 — Contract tests: responses validated against contracts; OpenAPI breaking-change diff in CI
+- [ ] Verify — contract tests pass; a simulated breaking change fails the diff
+
+### P1-WP7 — Entitlements and feature flags
+
+**Covers:** PLT-005, BIL-001 · **Depends on:** P1-WP2 · **Spec:** [Product vision §9][vision] · [Architecture §14][arch]
+
+- [ ] P1.7.1 — Schema: `plans` (development plans seeded), `subscriptions` (every store trialing), `entitlement_overrides`
+- [ ] P1.7.2 — Typed entitlement keys in contracts; `EntitlementsService` with `has`, `limit` and `assertWithinLimit`; cached with invalidation
+- [ ] P1.7.3 — Feature flags through the OpenFeature API with a database-backed provider: per store, percentage, staff-only
+- [ ] P1.7.4 — Entitlements and flags included in `GET /me`
+- [ ] Verify — limit checks are unit-tested; a flag changes behavior without a deployment
+
+### P1-WP8 — Admin shell and onboarding
+
+**Covers:** I18N-001, TEN-005 · **Depends on:** P1-WP4, P1-WP6 · **Spec:** [UX §3–6][ux]
+
+- [ ] P1.8.1 — Authentication screens: sign up, verify email, sign in, forgot and reset password, accept invitation
+- [ ] P1.8.2 — Create-store wizard
+- [ ] P1.8.3 — App shell: navigation aware of permissions and entitlements, top bar, store switcher, user menu; responsive
+- [ ] P1.8.4 — Shared patterns in `packages/ui`: page header, save bar, confirmation dialog, toasts, empty, loading and error states, form fields bound to contract schemas
+- [ ] P1.8.5 — Settings → General; Settings → Staff & permissions
+- [ ] P1.8.6 — Session-expiry handling; global API error handling; "no access" and "not found" pages
+- [ ] P1.8.7 — All strings externalized; right-to-left verified; accessibility check on every screen
+- [ ] Verify — journeys J1 (to the admin home) and J7 pass end to end on desktop and mobile viewports
+
+### P1-WP9 — Platform operations CLI
+
+**Depends on:** P1-WP5 · **Spec:** [Security §13][sec]
+
+- [ ] P1.9.1 — `tools/platform-cli`: find organizations and stores, show a store, change a store's status, create platform staff — through the system data source, every action audited
+- [ ] P1.9.2 — Seed: a demo organization, two demo stores, and a user for each role
+- [ ] Verify — the commands are covered by integration tests and described in a runbook
+
+---
+
+## Phase 2 — Catalog, media and inventory
+
+Goal: merchants build a real catalog and keep stock that is correct under concurrency.
+
+### P2-WP1 — Media service
+
+**Covers:** MED-001, MED-002, MED-003 · **Depends on:** P1 · **Spec:** [Architecture §12][arch] · [Security §6.4][sec]
+
+- [ ] P2.1.1 — Schema `media`; `ObjectStorage` port with an S3 adapter
+- [ ] P2.1.2 — Upload flow: request a slot (declared type and size validated) → direct upload → complete (type sniffed, dimensions read, SVG sanitized)
+- [ ] P2.1.3 — `ImageTransformer` port with an imgproxy adapter: signed URLs for resize, format and focal-point crop
+- [ ] P2.1.4 — Media API: list, search, update alt text and focal point, delete with a usage check
+- [ ] P2.1.5 — Cleanup job for abandoned uploads and deleted media; storage-usage counter per store
+- [ ] P2.1.6 — Upload security corpus in tests
+- [ ] Verify — valid images upload and render in several sizes; a scripted SVG and a type-spoofed file are rejected or sanitized
+
+### P2-WP2 — Product core
+
+**Covers:** CAT-001, CAT-002, CAT-003, CAT-009 · **Depends on:** P2-WP1 · **Spec:** [Data model §4][data] · [API design §10.2][api]
+
+- [ ] P2.2.1 — Schema: `products`, `product_options`, `product_variants`, `product_media`
+- [ ] P2.2.2 — Contracts and validation: handle rules, at most three options, variant limit, option and variant consistency, non-negative prices
+- [ ] P2.2.3 — Use cases: create, update with optimistic concurrency, change status, duplicate, soft-delete; default variant for products without options
+- [ ] P2.2.4 — Variant matrix generation from options, preserving existing variants when options change
+- [ ] P2.2.5 — Rich-text sanitization on write; cross-site-scripting corpus in tests
+- [ ] P2.2.6 — Admin API with list filters, search, sorting and cursor pagination; indexes checked against the large seeded store
+- [ ] P2.2.7 — Events `product.created`, `product.updated`, `product.deleted`
+- [ ] Verify — contract, isolation and property tests (matrix generation) pass; list queries meet NFR-PERF-04 on 10,000 products
+
+### P2-WP3 — Inventory
+
+**Covers:** INV-001, INV-002, INV-003 · **Depends on:** P2-WP2 · **Spec:** [Commerce flows §6][flows] · [Testing §5.3][test]
+
+- [ ] P2.3.1 — Schema: `locations` (a default created at provisioning), `inventory_levels`, `inventory_movements`, `inventory_reservations`
+- [ ] P2.3.2 — Atomic operations `adjust` and `set`, each writing its ledger row in the same transaction
+- [ ] P2.3.3 — Tracking flag and out-of-stock policy per variant; computed availability
+- [ ] P2.3.4 — Admin API: levels, single and bulk adjustments, movement history
+- [ ] P2.3.5 — Event `inventory.level_changed`
+- [ ] P2.3.6 — Concurrency and property tests for the invariants
+- [ ] Verify — of 100 concurrent decrements against 10 units of a "stop selling" variant, exactly 10 succeed; the ledger sums to the level
+
+### P2-WP4 — Collections
+
+**Covers:** CAT-004, CAT-005 · **Depends on:** P2-WP2 · **Spec:** [Data model §4][data]
+
+- [ ] P2.4.1 — Schema: `collections`, `collection_products`
+- [ ] P2.4.2 — Manual collections: add, remove, reorder; sort orders
+- [ ] P2.4.3 — Automated collections: rule schema, evaluator, membership job triggered by product and inventory events, full-rebuild command
+- [ ] P2.4.4 — Admin API; events `collection.created`, `collection.updated`, `collection.deleted`
+- [ ] Verify — rule-evaluator unit tests pass; membership reflects a product change within five seconds
+
+### P2-WP5 — Search indexing
+
+**Depends on:** P2-WP3, P2-WP4 · **Spec:** [Architecture §11][arch]
+
+- [ ] P2.5.1 — `SearchEngine` port and Meilisearch adapter; index settings as code
+- [ ] P2.5.2 — Product search document and builder: titles, options, prices, availability, collections, image
+- [ ] P2.5.3 — Indexer subscribed to product, inventory and collection events, with batching and retry; store filter injected into every query
+- [ ] P2.5.4 — Reindex command for one store and for all, with a zero-downtime swap
+- [ ] P2.5.5 — Consistency job comparing database and index counts, with a metric
+- [ ] Verify — changes appear in the index within five seconds; a cross-store search returns nothing
+
+### P2-WP6 — Admin catalog screens
+
+**Covers:** CAT-006, CAT-007, MED-003 · **Depends on:** P2-WP2, P2-WP3, P2-WP4 · **Spec:** [UX §4–5][ux]
+
+- [ ] P2.6.1 — Product list: search, filters, sort, pagination, bulk actions, state in the URL
+- [ ] P2.6.2 — Product editor: details, rich text, media manager, pricing, inventory, shipping, options and variants, SEO preview, status, conflict handling
+- [ ] P2.6.3 — Collections: list; editor with product picker and ordering, or rule builder with a live match count
+- [ ] P2.6.4 — Inventory table with inline editing, adjustment reasons and history
+- [ ] P2.6.5 — Media library and reusable media picker; Settings → Locations
+- [ ] P2.6.6 — Accessibility and right-to-left checks on every screen
+- [ ] Verify — journey J2 passes end to end; in a walkthrough, a 3 × 4 variant product with five images is created in under five minutes
+
+### P2-WP7 — Import and export
+
+**Covers:** CAT-008, INV-006 · **Depends on:** P2-WP6 · **Spec:** [API design §6.2][api] · [Security §6.5][sec]
+
+- [ ] P2.7.1 — Bulk-job framework: `bulk_jobs`, progress, cancellation, result and error files, retention, concurrency cap per store
+- [ ] P2.7.2 — Product CSV format with a documented template; streaming parser; row validation; dry run
+- [ ] P2.7.3 — Importer: upsert by handle and SKU; images by URL through the hardened outbound fetcher; partial-failure report
+- [ ] P2.7.4 — Product export with filters; inventory export and import
+- [ ] P2.7.5 — Admin: import wizard, export dialog, job list
+- [ ] P2.7.6 — Request-forgery corpus for the fetcher
+- [ ] Verify — 1,000 products with 3,000 variants import in under two minutes locally; re-importing creates no duplicates; private addresses are refused
+
+---
+
+## Phase 3 — Storefront and theme engine
+
+Goal: every store has a fast, themed, searchable storefront at its own address.
+
+### P3-WP1 — Theme SDK and document model
+
+**Covers:** THM-002, THM-014 · **Depends on:** P2 · **Spec:** [Storefront §3–5][theme]
+
+- [ ] P3.1.1 — `packages/theme-sdk`: `defineTheme`, `defineSection`, `defineBlock`, and setting builders with inferred types
+- [ ] P3.1.2 — Template document schema; validation against a manifest; default resolution; limits
+- [ ] P3.1.3 — Manifest extraction at build time
+- [ ] P3.1.4 — Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`; section and block wrappers carrying editor attributes
+- [ ] P3.1.5 — Loader contract and the tagged `storefront` data-client interface
+- [ ] P3.1.6 — Document migration hooks; lint rule restricting theme imports to the SDK
+- [ ] Verify — type-level tests for setting inference pass; a corpus of valid and invalid documents is accepted and rejected as expected
+
+### P3-WP2 — Theme persistence and provisioning
+
+**Covers:** THM-001, THM-003 · **Depends on:** P3-WP1 · **Spec:** [Data model §8][data]
+
+- [ ] P3.2.1 — Schema: `themes`, `theme_versions`, `theme_instances`, `theme_templates`, `theme_revisions`
+- [ ] P3.2.2 — Theme registry synchronization on deploy: versions and manifests
+- [ ] P3.2.3 — Provisioning step: install the default theme with its templates and section groups; backfill command
+- [ ] P3.2.4 — Admin API: catalog, instances, settings and templates (validated and versioned), publish
+- [ ] P3.2.5 — Event `theme.published`
+- [ ] Verify — an invalid template is rejected with path-level errors; publishing is atomic under concurrent requests
+
+### P3-WP3 — Storefront API: reading
+
+**Covers:** API-002 · **Depends on:** P3-WP2, P2-WP5 · **Spec:** [API design §10.3][api]
+
+- [ ] P3.3.1 — Store resolution by host and by publishable key; public store profile
+- [ ] P3.3.2 — Catalog endpoints: products, product by handle, recommendations, collections, collection products with filters, facets and sorting
+- [ ] P3.3.3 — Theme endpoints: published settings and templates; drafts with a preview token
+- [ ] P3.3.4 — Authentication: service tokens for the first-party storefront; publishable keys; rate limits
+- [ ] P3.3.5 — Cache semantics: `ETag`, cache headers, cache tags in responses
+- [ ] P3.3.6 — Visibility rules: only active products and published content; tests proving drafts never leak
+- [ ] Verify — contract and isolation tests pass; latency meets NFR-PERF-03 on the large seeded store
+
+### P3-WP4 — Storefront runtime
+
+**Covers:** SFR-001, SFR-002 · **Depends on:** P3-WP3 · **Spec:** [Storefront §6, §11][theme]
+
+- [ ] P3.4.1 — Host resolution with a cached host map and negative caching; redirect to the primary domain
+- [ ] P3.4.2 — Route table to template keys, with the data context of each route
+- [ ] P3.4.3 — Template renderer: theme registry with lazily loaded section modules, parallel loaders with timeouts, streaming, an error boundary per section
+- [ ] P3.4.4 — Layout: section groups, CSS variables from settings, fonts, `lang` and `dir`
+- [ ] P3.4.5 — Store states: unknown host, suspended and closed pages
+- [ ] P3.4.6 — Draft mode with preview tokens: no caching, `noindex`, framing restricted to the admin origin
+- [ ] P3.4.7 — A test enforcing that public routes do not read cookies or headers on the server
+- [ ] Verify — two seeded stores render differently by host; an unknown host returns the platform 404; a failing section does not break its page
+
+### P3-WP5 — Reference theme
+
+**Covers:** SFR-003, SFR-006, SFR-010, THM-003, I18N-002 · **Depends on:** P3-WP4 · **Spec:** [Storefront §14][theme] · [UX §8][ux]
+
+- [ ] P3.5.1 — `themes/base`: theme definition, global settings, two style presets, design tokens
+- [ ] P3.5.2 — Layout sections: announcement bar, header (logo, menu, search, cart), footer
+- [ ] P3.5.3 — Home sections: hero, featured collection, collection list, image with text, rich text, multi-column
+- [ ] P3.5.4 — Product template: gallery, price, availability-aware variant picker with URL synchronization, quantity, buy buttons (connected in P4), description, recommendations
+- [ ] P3.5.5 — Collection, collection list, search, page, policy and 404 templates
+- [ ] P3.5.6 — Theme translations; locale-aware money, date and number formatting; right-to-left verified
+- [ ] P3.5.7 — Theme playground route rendering every section and preset
+- [ ] Verify — accessibility checks pass on every template; visual baselines are recorded for desktop and mobile in both text directions
+
+### P3-WP6 — Navigation and theme settings in the admin
+
+**Covers:** CNT-001, THM-004 · **Depends on:** P3-WP2 · **Spec:** [UX §3–4][ux] · [Storefront §4][theme]
+
+- [ ] P3.6.1 — Schema `menus`, `menu_items`; Admin API; default menus created at provisioning
+- [ ] P3.6.2 — Menu editor: nested items, reordering, link picker
+- [ ] P3.6.3 — Schema-driven form generator for every setting type (reused by the editor in P5)
+- [ ] P3.6.4 — Online store → Themes: current theme, theme settings form, publish, view store
+- [ ] Verify — a color or menu change is visible on the storefront within five seconds of publishing
+
+### P3-WP7 — Storefront search and filtering
+
+**Covers:** SFR-004, SFR-005 · **Depends on:** P3-WP5 · **Spec:** [Architecture §11][arch]
+
+- [ ] P3.7.1 — Storefront API search and suggestion endpoints
+- [ ] P3.7.2 — Collection page: facets, sorting, pagination, filter state in the URL, database fallback when search is unavailable
+- [ ] P3.7.3 — Search page and a keyboard-accessible predictive-search component
+- [ ] P3.7.4 — Canonical and `noindex` rules for filtered and paginated views
+- [ ] Verify — filter, sort and search pass end to end on the seeded catalog; NFR-PERF-07 is met
+
+### P3-WP8 — SEO and media performance
+
+**Covers:** SFR-008 · **Depends on:** P3-WP5 · **Spec:** [Storefront §6, §14][theme]
+
+- [ ] P3.8.1 — Metadata: titles and descriptions with store defaults, canonical URLs, Open Graph
+- [ ] P3.8.2 — Structured data: organization, website with search action, product with offers, breadcrumbs
+- [ ] P3.8.3 — `sitemap.xml` (index and chunked maps) and `robots.txt` reflecting the store's state
+- [ ] P3.8.4 — Image delivery: responsive sources, modern formats, lazy loading, prioritized largest image, placeholders
+- [ ] P3.8.5 — Font strategy: curated self-hosted fonts with subsets per script
+- [ ] Verify — structured data validates; Lighthouse SEO is at least 95 on the reference theme
+
+### P3-WP9 — Caching and invalidation
+
+**Depends on:** P3-WP4 · **Needs decision:** D4 (for P3.9.6) · **Spec:** [Storefront §8][theme] · [Architecture §9][arch]
+
+- [ ] P3.9.1 — Shared cache backend for the storefront, common to all instances
+- [ ] P3.9.2 — Tagging in the data client for every resource type
+- [ ] P3.9.3 — Invalidation worker: events to tag revalidation; `CdnProvider` port with purge
+- [ ] P3.9.4 — CDN cache policy per cache class; host in the cache key; no caching of responses that set cookies
+- [ ] P3.9.5 — Stampede protection; hit-ratio metric per store
+- [ ] P3.9.6 — Submit `STORES_DOMAIN` to the Public Suffix List
+- [ ] Verify — a price change is visible within five seconds (NFR-PERF-10); two hosts with the same path never share a cache entry
+
+### P3-WP10 — Storefront quality gates
+
+**Covers:** SFR-007 · **Depends on:** P3-WP7, P3-WP8, P3-WP9 · **Spec:** [Testing §5.7][test] · [NFR §1][nfr]
+
+- [ ] P3.10.1 — Lighthouse CI budgets for home, product and collection pages
+- [ ] P3.10.2 — JavaScript budget per template (NFR-PERF-06)
+- [ ] P3.10.3 — Visual-regression suite and a keyboard-only journey for the reference theme
+- [ ] P3.10.4 — Load baseline with k6 for cached and uncached rendering
+- [ ] P3.10.5 — Sampled real-user Core Web Vitals collection
+- [ ] Verify — budgets are enforced in CI; the baseline report is stored
+
+---
+
+## Phase 4 — Cart, checkout, payments and orders
+
+Goal: a shopper can buy; a merchant can fulfill and refund — with exact money, no duplicate orders and no overselling. Gate: **M1 Alpha**.
+
+### P4-WP1 — Money and totals engine
+
+**Covers:** CRT-002, CHK-005 · **Depends on:** P3 · **Spec:** [Commerce flows §2][flows] · [Testing §5.2][test]
+
+- [ ] P4.1.1 — `Money` operations: add, multiply, allocate by largest remainder; currency exponent table; formatting
+- [ ] P4.1.2 — `packages/pricing`: the totals pipeline as pure functions returning the full breakdown, stamped with `calculation_version`
+- [ ] P4.1.3 — Golden vectors, including the documented worked example
+- [ ] P4.1.4 — Property tests for the invariants; currencies with zero, two and three decimal places
+- [ ] P4.1.5 — Lint rule forbidding arithmetic on amount fields outside the money and pricing packages
+- [ ] Verify — branch coverage of the pricing package is at least 95%
+
+### P4-WP2 — Cart
+
+**Covers:** CRT-001, CRT-003, CRT-005 · **Depends on:** P4-WP1 · **Spec:** [Commerce flows §3][flows] · [Storefront §9][theme]
+
+- [ ] P4.2.1 — Schema: `carts`, `cart_lines`; hashed tokens; expiry and cleanup job
+- [ ] P4.2.2 — Storefront API: create, read, add, update and remove lines; note, attributes, line properties — responses carry totals and availability per line
+- [ ] P4.2.3 — Validation: purchasable variant, stock according to policy, quantity and line limits
+- [ ] P4.2.4 — Storefront: cart cookie on the store domain, same-origin cart routes, `useCart` with optimistic updates, cart drawer and cart page, cart-count island
+- [ ] P4.2.5 — Recalculation on read; notices when a price or availability changed
+- [ ] Verify — add, update and remove pass end to end; the cart survives a reload; concurrent updates to one cart stay consistent
+
+### P4-WP3 — Customers and shopper accounts
+
+**Covers:** CUS-001, CUS-002, CUS-003, IDN-013, SFR-009, CRT-004 · **Depends on:** P4-WP2 · **Spec:** [Security §5.2][sec] · [Storefront §10][theme] · [Data model §5][data]
+
+- [ ] P4.3.1 — Schema: `customers`, `customer_addresses`, `customer_auth_codes`, `customer_sessions`
+- [ ] P4.3.2 — Customer matching by store and email; guest and registered states; marketing consent with time and source; withdrawal
+- [ ] P4.3.3 — Shopper sign-in with a one-time email code; session cookie valid for one store
+- [ ] P4.3.4 — First-party account pages: orders, addresses, profile, sign-out
+- [ ] P4.3.5 — Cart merge on sign-in
+- [ ] P4.3.6 — Admin: customer list, detail, create and edit; Settings → Customer accounts
+- [ ] Verify — the same email in two stores yields two independent customers; a session is not valid on another store
+
+### P4-WP4 — Shipping and tax configuration
+
+**Covers:** FUL-001, FUL-003, TAX-001, TAX-002, CHK-003 · **Depends on:** P4-WP1 · **Spec:** [Commerce flows §10–11][flows] · [Data model §7][data]
+
+- [ ] P4.4.1 — Address model and country dataset: formats, required fields, regions, postal-code patterns; shared validation
+- [ ] P4.4.2 — Schema: `shipping_zones`, `shipping_rates`; rate types flat, price-based and weight-based
+- [ ] P4.4.3 — Rate resolution for an address and a cart; carts without shippable lines skip shipping
+- [ ] P4.4.4 — Schema `tax_rates`; store tax settings; `TaxProvider` port with the rate-table adapter
+- [ ] P4.4.5 — Admin: Settings → Shipping & delivery; Settings → Taxes
+- [ ] Verify — a matrix of addresses and carts produces the expected rates and tax amounts
+
+### P4-WP5 — Discount codes
+
+**Covers:** DSC-001, DSC-002, CHK-004 · **Depends on:** P4-WP2 · **Spec:** [Commerce flows §9][flows]
+
+- [ ] P4.5.1 — Schema: `discounts`, `discount_targets`, `discount_redemptions`
+- [ ] P4.5.2 — Types: percentage, fixed amount, free shipping; targets: order, products, collections
+- [ ] P4.5.3 — Conditions: minimums, dates, status, total and per-customer limits with atomic claiming and release
+- [ ] P4.5.4 — Apply and remove a code on the cart, with specific error codes
+- [ ] P4.5.5 — Admin: discount list and editor with usage counts
+- [ ] Verify — concurrent redemptions never exceed a usage limit
+
+### P4-WP6 — Payments core
+
+**Covers:** PAY-001, PAY-002, PAY-003, PAY-005, PAY-006, PAY-007, CHK-009 · **Depends on:** P4-WP2 · **Needs decision:** D2 · **Spec:** [Commerce flows §5][flows] · [Security §8][sec]
+
+- [ ] P4.6.1 — `PaymentProvider` port with capability flags; a fake provider for tests
+- [ ] P4.6.2 — `payment_provider_configs` with envelope encryption through a `KeyManagement` port (local key adapter); test and live modes
+- [ ] P4.6.3 — Reference card adapter: hosted fields, strong customer authentication, wallets, idempotency keys
+- [ ] P4.6.4 — Manual methods: cash on delivery and bank transfer
+- [ ] P4.6.5 — `payment_sessions` and `transactions` with their state machines
+- [ ] P4.6.6 — Inbound notifications: raw storage, signature verification, deduplication, asynchronous processing serialized per payment
+- [ ] P4.6.7 — Admin: Settings → Payments (connect, enable, test-mode banner); credentials are write-only
+- [ ] P4.6.8 — Provider conformance suite
+- [ ] Verify — the conformance suite passes against the provider sandbox and against the fake; a test proves credentials never appear in logs or responses
+
+### P4-WP7 — Checkout
+
+**Covers:** CHK-001, CHK-002, CHK-003, CHK-006, CHK-007, CHK-008, CHK-011, INV-004 · **Depends on:** P4-WP3, P4-WP4, P4-WP5, P4-WP6 · **Spec:** [Commerce flows §4, §6, §12][flows] · [UX §6.3][ux]
+
+- [ ] P4.7.1 — Checkout API: contact and addresses, shipping rates, rate selection, payment methods, payment session (locks the cart, reserves stock, claims the discount), completion
+- [ ] P4.7.2 — `CompleteCheckout`: provider verification, idempotency by cart, order creation, conversion of reservations, outbox events
+- [ ] P4.7.3 — Both triggers — client return and provider notification — call the same use case
+- [ ] P4.7.4 — Reservation reaper; editing the cart cancels an open payment session
+- [ ] P4.7.5 — Checkout pages: contact, localized address form, shipping method, payment, summary, discount code; inline validation; mobile first; theme branding; strict content-security policy
+- [ ] P4.7.6 — Order status page reachable by an unguessable token
+- [ ] P4.7.7 — Settings → Checkout: field requirements, order notes, marketing opt-in, terms acknowledgement
+- [ ] P4.7.8 — Failure paths: decline, abandoned authentication, expiry, lost stock, provider outage
+- [ ] Verify — journey J4 passes end to end in all its variants; a simultaneous client return and notification create exactly one order
+
+### P4-WP8 — Orders
+
+**Covers:** ORD-001, ORD-002, ORD-003, ORD-004, ORD-005, TAX-003 · **Depends on:** P4-WP7 · **Spec:** [Commerce flows §7][flows] · [Data model §6][data]
+
+- [ ] P4.8.1 — Schema: `orders`, `order_lines`, `order_tax_lines`, `order_discount_lines`, `order_shipping_lines`, `order_events`
+- [ ] P4.8.2 — Order snapshot from the totals breakdown; numbering per store with prefix and suffix
+- [ ] P4.8.3 — Status model with guarded transitions; a timeline event for every change
+- [ ] P4.8.4 — Admin API: list with filters and search, detail, cancel, archive, notes, tags, mark as paid
+- [ ] P4.8.5 — Admin: order list and order detail
+- [ ] P4.8.6 — Customer aggregates maintained from order events
+- [ ] Verify — order totals equal the engine's output for the completed cart; cancelling releases stock correctly
+
+### P4-WP9 — Fulfillment and refunds
+
+**Covers:** FUL-002, PAY-004 · **Depends on:** P4-WP8 · **Spec:** [Commerce flows §8][flows]
+
+- [ ] P4.9.1 — Schema: `fulfillments`, `fulfillment_lines`, `refunds`, `refund_lines`
+- [ ] P4.9.2 — Fulfill in full or in part, with tracking; stock movements; status recalculation
+- [ ] P4.9.3 — Refund calculation and execution with the provider (idempotent); restock option; failure handling
+- [ ] P4.9.4 — Admin: fulfill dialog, tracking updates, refund dialog with an amount preview
+- [ ] P4.9.5 — Events `order.fulfilled`, `fulfillment.updated`, `order.refunded`
+- [ ] Verify — a property test proves refunds never exceed the captured amount; journeys J5 and J6 pass end to end
+
+### P4-WP10 — Notifications
+
+**Covers:** NTF-001 · **Depends on:** P4-WP8 · **Needs decision:** D8 · **Spec:** [Commerce flows §13][flows]
+
+- [ ] P4.10.1 — Notification service: event → template → render → `EmailProvider`; store branding, language and sender name
+- [ ] P4.10.2 — Templates: order confirmation, shipping confirmation and update, cancellation, refund, sign-in code, new order for staff
+- [ ] P4.10.3 — `email_messages` log; deduplication per event and recipient; retries
+- [ ] P4.10.4 — Production email adapter; bounce and complaint notifications
+- [ ] P4.10.5 — Admin: Settings → Notifications with preview and test send
+- [ ] Verify — each event sends exactly one email; rendering snapshots pass in both text directions
+
+### P4-WP11 — Policies and launch readiness
+
+**Covers:** CNT-005 · **Depends on:** P4-WP7 · **Spec:** [Data model §8][data]
+
+- [ ] P4.11.1 — `policies` with starter templates; storefront policy pages; links in the footer and the checkout
+- [ ] P4.11.2 — Test-mode and live-mode indicators; test orders flagged
+- [ ] P4.11.3 — Launch-readiness endpoint: a payment method is enabled, shipping covers the store's country, policies are set, active products exist
+- [ ] Verify — checkout shows the policy links; readiness reflects configuration changes
+
+### P4-WP12 — Commerce hardening and the Alpha gate
+
+**Depends on:** P4-WP1 to P4-WP11, P0-WP8 · **Spec:** [Testing §5.4, §8][test] · [Roadmap §4][roadmap]
+
+- [ ] P4.12.1 — Load tests: last-unit race, single-store flash sale, platform checkout throughput
+- [ ] P4.12.2 — Fault injection: duplicate, delayed and reordered notifications; provider timeouts; a crash at each completion step; Valkey outage
+- [ ] P4.12.3 — Reconciliation job for payments without orders and for stale pending transactions
+- [ ] P4.12.4 — Business metrics and alerts: checkout success, payment failures by provider, order-creation latency, orphan payments
+- [ ] P4.12.5 — Security review of checkout and payment paths against the threat model
+- [ ] P4.12.6 — Dogfooding: an internal store on staging completes test-mode purchases; defects triaged
+- [ ] Verify — every M1 gate criterion in the roadmap is met and recorded
+
+---
+
+## Phase 5 — Visual builder, content and domains
+
+Goal: merchants design their store visually, publish content, and use their own domain.
+
+### P5-WP1 — Editor foundation
+
+**Covers:** THM-006 · **Depends on:** P3 · **Spec:** [Storefront §11–12][theme] · [UX §6.2][ux]
+
+- [ ] P5.1.1 — Full-screen editor route with the three-pane layout
+- [ ] P5.1.2 — Working copies: created on first edit; draft API with JSON Patch and versions
+- [ ] P5.1.3 — Preview sessions; preview frame in draft mode
+- [ ] P5.1.4 — Bridge protocol v1 in admin and storefront — handshake, select, selected, navigate, navigated, refresh — with origin checks
+- [ ] P5.1.5 — Document store: normalized working copy, selection, dirty state, patch history
+- [ ] P5.1.6 — Device widths and zoom
+- [ ] Verify — selecting in the tree outlines the element in the preview, and clicking in the preview selects it in the tree
+
+### P5-WP2 — Structure editing
+
+**Covers:** THM-005 · **Depends on:** P5-WP1 · **Spec:** [Storefront §12][theme] · [Tech stack §3.4][stack]
+
+- [ ] P5.2.1 — Drag-and-drop library chosen by a spike against NFR-A11Y-02 and recorded in the tech-stack document
+- [ ] P5.2.2 — Structure tree: header group, template sections, footer group, nested blocks
+- [ ] P5.2.3 — Operations: add from the catalog with presets, remove, duplicate, hide, rename, reorder — by pointer and by keyboard
+- [ ] P5.2.4 — Schema constraints applied in the interface and on the server
+- [ ] P5.2.5 — Template switcher with a preview-resource picker
+- [ ] Verify — end to end, a home page is built from an empty template using only the keyboard
+
+### P5-WP3 — Inspector and inputs
+
+**Covers:** THM-006 · **Depends on:** P5-WP2 · **Spec:** [Storefront §4, §12.3][theme]
+
+- [ ] P5.3.1 — Inspector on the shared form generator: groups, help text, conditional visibility, reset to default
+- [ ] P5.3.2 — Inputs for every setting type, including rich text, color with contrast warning, font, media, link and resource pickers
+- [ ] P5.3.3 — Instant preview through `patch` and `set-theme-vars`; debounced save followed by `refresh` for everything else
+- [ ] P5.3.4 — Validation with inline errors
+- [ ] Verify — measured timings meet NFR-PERF-08
+
+### P5-WP4 — Editing lifecycle
+
+**Covers:** THM-007, THM-008, THM-009, THM-011 · **Depends on:** P5-WP3 · **Spec:** [Storefront §12.4–12.6][theme]
+
+- [ ] P5.4.1 — Undo and redo; autosave; unsaved indicator; discard
+- [ ] P5.4.2 — Publish in one transaction with a change summary; blocked while any template is invalid
+- [ ] P5.4.3 — Revisions: snapshot on publish, history, restore into the working copy
+- [ ] P5.4.4 — Theme library: add from the catalog, duplicate, rename, delete, publish another instance
+- [ ] P5.4.5 — Shareable preview links: create, expire, revoke
+- [ ] P5.4.6 — Presence indicator and version-conflict handling
+- [ ] Verify — journey J3 passes end to end; restoring a revision and publishing updates the storefront within five seconds
+
+### P5-WP5 — Global styles, presets and custom code
+
+**Covers:** THM-004, THM-012, THM-013 · **Depends on:** P5-WP3 · **Spec:** [Storefront §15][theme]
+
+- [ ] P5.5.1 — Theme settings panel: color schemes, typography, layout, buttons, logo, favicon, social image
+- [ ] P5.5.2 — Style presets; section-preset library in the add-section catalog
+- [ ] P5.5.3 — Settings to CSS variables with instant preview
+- [ ] P5.5.4 — Custom CSS: size limit, sanitization, excluded from first-party pages
+- [ ] P5.5.5 — Custom HTML block in a sandboxed frame
+- [ ] Verify — inaccessible color pairs raise a warning; a test proves custom HTML cannot read cookies or the parent page
+
+### P5-WP6 — Content management
+
+**Covers:** CNT-002, CNT-003, CNT-004, CNT-006, THM-010 · **Depends on:** P5-WP1 · **Spec:** [Data model §8][data] · [UX §8][ux]
+
+- [ ] P5.6.1 — Pages: schema, API, editor, storefront route
+- [ ] P5.6.2 — Blog: blogs and articles, admin screens, storefront templates and sections, article structured data, RSS
+- [ ] P5.6.3 — Alternate templates: create, and assign to products, collections and pages
+- [ ] P5.6.4 — Redirects: automatic on handle change; manual management with CSV import; cached runtime lookup
+- [ ] P5.6.5 — Contact-form section (emails the merchant) and newsletter sign-up (creates a customer with consent), both protected against spam
+- [ ] Verify — changing a product's handle permanently redirects the old address
+
+### P5-WP7 — Custom domains
+
+**Covers:** DOM-002, DOM-003, DOM-004 · **Depends on:** P3-WP9 · **Needs decision:** D4 · **Spec:** [Infrastructure §5][infra] · [Security §4][sec]
+
+- [ ] P5.7.1 — `DomainProvider` port: production adapter and local fake
+- [ ] P5.7.2 — Connect flow: ownership record, routing record, background verification, certificate status
+- [ ] P5.7.3 — Primary domain; permanent redirects from other hostnames; HSTS; canonical addresses
+- [ ] P5.7.4 — Safeguards: blocklist, one store per hostname, release on removal, periodic re-verification
+- [ ] P5.7.5 — Host-map invalidation on domain changes
+- [ ] P5.7.6 — Admin: Online store → Domains, with status and troubleshooting
+- [ ] Verify — on staging, a real test domain is connected, receives a certificate and serves the store (J8); a hostname verified by another store is refused
+
+### P5-WP8 — Theme and section library
+
+**Covers:** THM-001, THM-013 · **Depends on:** P5-WP5 · **Spec:** [Storefront §14][theme] · [Testing §5.7][test]
+
+- [ ] P5.8.1 — Further sections: testimonials, FAQ, video, gallery, logo list, countdown, featured product, blog posts, contact form, map, custom HTML
+- [ ] P5.8.2 — Two further first-party themes with their own presets
+- [ ] P5.8.3 — Theme quality matrix in CI for every theme: visual, accessibility, right-to-left, budgets
+- [ ] P5.8.4 — Theme catalog screen with live demos
+- [ ] Verify — all three themes pass the quality matrix
+
+### P5-WP9 — Onboarding and launch
+
+**Covers:** TEN-007, TEN-008 · **Depends on:** P5-WP4, P4-WP11 · **Spec:** [UX §7][ux]
+
+- [ ] P5.9.1 — Setup guide on the admin home, driven by launch readiness
+- [ ] P5.9.2 — Theme picker in onboarding; optional sample data with one-click removal
+- [ ] P5.9.3 — Storefront password and coming-soon page; Online store → Preferences
+- [ ] P5.9.4 — Launch action gated by readiness and a verified email
+- [ ] P5.9.5 — Usability sessions with at least five first-time merchants; findings fixed or scheduled
+- [ ] Verify — the median time to a published store is 30 minutes or less (NFR-USAB-01)
+
+---
+
+## Phase 6 — Customers, marketing and analytics
+
+Goal: merchants grow their business and see how it is doing. Gate: **M2 Private beta**.
+
+### P6-WP1 — Customers and segments
+
+**Covers:** CUS-004, CUS-005, MKT-003 · **Depends on:** P4 · **Spec:** [Data model §5][data]
+
+- [ ] P6.1.1 — Customer notes, tags and timeline; search by name, email and phone
+- [ ] P6.1.2 — Segments: filter model, saved segments, cached counts
+- [ ] P6.1.3 — Customer CSV import and export, preserving consent
+- [ ] P6.1.4 — Subscriber view, unsubscribe link and preference page, export
+- [ ] Verify — segment results match fixtures; unsubscribed customers are excluded from marketing sends
+
+### P6-WP2 — Discounts, second iteration
+
+**Covers:** DSC-003, DSC-004, DSC-005, DSC-006 · **Depends on:** P4-WP5 · **Spec:** [Commerce flows §2, §9][flows]
+
+- [ ] P6.2.1 — Automatic discounts with priority
+- [ ] P6.2.2 — "Buy X, get Y"
+- [ ] P6.2.3 — Combination rules; eligibility by segment or by customer
+- [ ] P6.2.4 — Usage report
+- [ ] Verify — golden vectors are extended; the totals engine remains deterministic and at its coverage floor
+
+### P6-WP3 — Abandoned checkout recovery
+
+**Covers:** CHK-010 · **Depends on:** P4-WP10 · **Spec:** [Commerce flows §3, §13][flows]
+
+- [ ] P6.3.1 — Detection job and `checkout.abandoned`
+- [ ] P6.3.2 — Recovery emails with configurable delay, optional discount, and a signed restore link
+- [ ] P6.3.3 — Admin: abandoned checkouts with recovery status and attribution
+- [ ] P6.3.4 — Consent and legal classification of recovery emails confirmed for the launch market
+- [ ] Verify — the restore link reproduces the cart; recovered orders are attributed
+
+### P6-WP4 — Analytics
+
+**Covers:** ANL-001, ANL-002, ANL-003 · **Depends on:** P4 · **Spec:** [Data model §9][data] · [Security §10][sec]
+
+- [ ] P6.4.1 — First-party event collection: consent-aware, bot-filtered, pseudonymous
+- [ ] P6.4.2 — `AnalyticsStore` port on PostgreSQL: partitioned events, sessions, daily rollups in the store's time zone
+- [ ] P6.4.3 — Dashboard: sales, orders, average order value, sessions, funnel, top products and referrers, period comparison
+- [ ] P6.4.4 — Reports with CSV export
+- [ ] P6.4.5 — Reconciliation test against the order ledger
+- [ ] Verify — figures equal the order ledger for any range; dashboard queries stay under 500 ms p95 on a seeded year
+
+### P6-WP5 — Tracking, consent and channels
+
+**Covers:** SFR-011, SFR-012, MKT-001, MKT-002 · **Depends on:** P6-WP4 · **Spec:** [Security §10][sec] · [Storefront §15][theme]
+
+- [ ] P6.5.1 — Consent manager: region-aware banner, categories, consent records
+- [ ] P6.5.2 — Pixels configured without code, with standard commerce events, gated by consent
+- [ ] P6.5.3 — Attribution: referrer and campaign parameters carried from session to order
+- [ ] P6.5.4 — Product feeds for shopping and social catalogs, regenerated on a schedule
+- [ ] P6.5.5 — Settings → Tracking & consent
+- [ ] Verify — in an opt-in region, no non-essential request fires before consent (automated test)
+
+### P6-WP6 — Notification customization
+
+**Covers:** NTF-002, NTF-004 · **Depends on:** P4-WP10 · **Spec:** [Security §6.1][sec]
+
+- [ ] P6.6.1 — Template editor per type and language: variables only, preview, test send, restore default
+- [ ] P6.6.2 — Email branding settings
+- [ ] P6.6.3 — Staff notification preferences
+- [ ] Verify — template-injection attempts cannot execute code or alter headers
+
+### P6-WP7 — Order operations
+
+**Covers:** ORD-006, ORD-007, ORD-008, FUL-004, PAY-009 · **Depends on:** P4-WP9 · **Spec:** [Commerce flows §5.4, §8][flows]
+
+- [ ] P6.7.1 — Invoices and packing slips: `PdfRenderer` port, localized templates, separate invoice numbering where required
+- [ ] P6.7.2 — Order export as a background job
+- [ ] P6.7.3 — Draft orders with custom items and a payment link
+- [ ] P6.7.4 — Local pickup and local delivery methods
+- [ ] P6.7.5 — Manual capture: authorize, then capture or void; expiry reminders
+- [ ] Verify — end to end: draft order → payment link → paid order
+
+### P6-WP8 — Catalog enrichment
+
+**Covers:** CAT-010, CAT-011, CAT-012, INV-005 · **Depends on:** P2, P5 · **Spec:** [Data model §9][data]
+
+- [ ] P6.8.1 — Metafields: definitions, typed values, Storefront API exposure, use as dynamic sources in theme settings; Settings → Custom data
+- [ ] P6.8.2 — Reviews: post-purchase request, verified submission, moderation, storefront section, rating structured data
+- [ ] P6.8.3 — Low-stock thresholds and a digest notification
+- [ ] P6.8.4 — Scheduled publishing
+- [ ] Verify — metafield type-validation tests pass; review spam controls are tested
+
+### P6-WP9 — Second payment provider and adapter kit
+
+**Covers:** PAY-008 · **Depends on:** P4-WP6 · **Needs decision:** D1, D2 · **Spec:** [Commerce flows §5][flows]
+
+- [ ] P6.9.1 — Provider chosen for the launch market and recorded as an ADR
+- [ ] P6.9.2 — Redirect-based payment flow supported in checkout
+- [ ] P6.9.3 — Adapter implemented behind the port
+- [ ] P6.9.4 — Adapter guide and conformance kit documented for further providers
+- [ ] Verify — both providers pass the conformance suite and are offered at checkout
+
+### P6-WP10 — Migration tooling
+
+**Covers:** DAT-001 · **Depends on:** P2-WP7, P6-WP1 · **Spec:** [API design §6.2][api] · [UX §5][ux]
+
+- [ ] P6.10.1 — Mapping layers for the product and customer exports of two common platforms
+- [ ] P6.10.2 — Import wizard with column mapping, dry-run report and a post-import checklist (redirects for old addresses)
+- [ ] Verify — sample exports import with at least 95% field coverage; the gaps are documented
+
+---
+
+## Phase 7 — Billing, platform operations and launch
+
+Goal: the platform charges for itself, is operated safely, and opens to the public. Gate: **M3 General availability**.
+
+### P7-WP1 — Plans and entitlements
+
+**Covers:** BIL-001, BIL-006, MED-004 · **Depends on:** P1-WP7 · **Needs decision:** D5 · **Spec:** [Product vision §9][vision]
+
+- [ ] P7.1.1 — Versioned plan catalog managed without a release
+- [ ] P7.1.2 — Enforcement audit: every limit and feature gate wired and tested
+- [ ] P7.1.3 — Usage metering and meters in the admin for storage, staff and products
+- [ ] P7.1.4 — Warnings at 80% and 100%; upgrade prompts at the point of need
+- [ ] Verify — in an upgrade and downgrade matrix, over-limit resources are never deleted
+
+### P7-WP2 — Subscription billing
+
+**Covers:** BIL-002, BIL-003, BIL-004 · **Depends on:** P7-WP1 · **Needs decision:** D6 · **Spec:** [Architecture §13][arch]
+
+- [ ] P7.2.1 — `BillingProvider` port and reference adapter; plan catalog synchronized to the provider
+- [ ] P7.2.2 — Trial to paid: plan choice and hosted capture of the payment method
+- [ ] P7.2.3 — Upgrade, downgrade with proration, interval change, cancel at period end, reactivate
+- [ ] P7.2.4 — Invoices, receipts, billing details and tax ID; tax on subscription invoices
+- [ ] P7.2.5 — Subscription state from provider notifications (idempotent), with reconciliation
+- [ ] P7.2.6 — Settings → Plan & billing
+- [ ] Verify — journey J9 passes end to end in the provider's test environment
+
+### P7-WP3 — Dunning and store lifecycle
+
+**Covers:** BIL-005, TEN-006, TEN-009 · **Depends on:** P7-WP2 · **Spec:** [Security §9][sec]
+
+- [ ] P7.3.1 — Failed payments: retries, emails, banners, a grace period, then `past_due` and `suspended`
+- [ ] P7.3.2 — Suspended behavior: storefront unavailable page; admin limited to billing and export
+- [ ] P7.3.3 — Trial-expiry flow
+- [ ] P7.3.4 — Store closure: export offer, retention window, scheduled deletion, domain release
+- [ ] Verify — lifecycle tests cover every state and reactivation from each
+
+### P7-WP4 — Platform console
+
+**Covers:** PLT-001, PLT-002, PLT-003, PLT-004, PLT-006, PLT-007 · **Depends on:** P1-WP9 · **Spec:** [Security §13–14][sec]
+
+- [ ] P7.4.1 — `apps/platform-admin` on a separate origin: single sign-on, mandatory MFA, staff roles
+- [ ] P7.4.2 — Search and detail views for organizations, stores and users
+- [ ] P7.4.3 — Actions with recorded reasons: suspend, reinstate, close, extend trial, override entitlements, credits
+- [ ] P7.4.4 — Impersonation: reason, time limit, read-only by default, banner, excluded areas, a record visible to the merchant
+- [ ] P7.4.5 — Abuse-report queue and takedown workflow
+- [ ] P7.4.6 — Theme catalog management; feature-flag management
+- [ ] P7.4.7 — Business metrics dashboard
+- [ ] Verify — journey J10 passes end to end; every console action appears in the audit log
+
+### P7-WP5 — Account security
+
+**Covers:** IDN-008, IDN-009, IDN-010 · **Depends on:** P1-WP1 · **Spec:** [Security §5][sec]
+
+- [ ] P7.5.1 — Authenticator-app MFA with recovery codes; step-up authentication for sensitive actions
+- [ ] P7.5.2 — Organization-wide MFA requirement
+- [ ] P7.5.3 — Sign-in with an external identity provider
+- [ ] P7.5.4 — Settings → Security: sessions, sign-in history, new-device alerts
+- [ ] P7.5.5 — Settings → Audit log, with filters and export
+- [ ] Verify — MFA bypass attempts fail; the recovery flow is tested
+
+### P7-WP6 — Privacy and compliance
+
+**Covers:** CUS-006, DAT-002, DAT-003 · **Depends on:** P6 · **Spec:** [Security §8–10, §17][sec]
+
+- [ ] P7.6.1 — Customer data export and erasure, propagated to search and analytics, audited
+- [ ] P7.6.2 — Full store export as a downloadable archive
+- [ ] P7.6.3 — Retention jobs for every category in the retention table
+- [ ] P7.6.4 — Legal documents with versioned acceptance tracking; sub-processor list
+- [ ] P7.6.5 — PCI evidence pack; data map; legal review of the platform's PCI role
+- [ ] P7.6.6 — Manual accessibility audit of admin, checkout and themes; remediation; accessibility statement
+- [ ] Verify — after erasure, no personal data of the customer remains in the database, the search index or analytics
+
+### P7-WP7 — Reliability and performance hardening
+
+**Depends on:** P6 · **Spec:** [Infrastructure §9–12][infra] · [Testing §8][test]
+
+- [ ] P7.7.1 — Load and soak tests at design capacity (NFR-SCAL-01, NFR-SCAL-02); capacity report
+- [ ] P7.7.2 — Noisy-neighbor tests; per-store limits tuned
+- [ ] P7.7.3 — Autoscaling; connection pooling; index review; slow-query monitoring; read replica for reports
+- [ ] P7.7.4 — Restore and disaster-recovery drills meeting the recovery objectives
+- [ ] P7.7.5 — Fault-injection day covering every dependency
+- [ ] P7.7.6 — SLO dashboards, burn-rate alerts, round-the-clock on-call, incident process, public status page
+- [ ] P7.7.7 — All runbooks written and exercised
+- [ ] Verify — SLOs are met for 30 consecutive days during the beta
+
+### P7-WP8 — Security hardening and trust & safety
+
+**Covers:** NTF-003 · **Depends on:** P6 · **Spec:** [Security §11, §14–16][sec]
+
+- [ ] P7.8.1 — Independent penetration test; critical and high findings fixed
+- [ ] P7.8.2 — WAF and bot rules tuned from beta data; denial-of-service runbook
+- [ ] P7.8.3 — Acceptable-use policy, abuse signals and a report channel
+- [ ] P7.8.4 — Email deliverability: SPF, DKIM and DMARC for platform domains; custom sender domains with verification; bounce and complaint monitoring
+- [ ] P7.8.5 — Secret-rotation drill; least-privilege review; disclosure policy and `security.txt`
+- [ ] Verify — the penetration-test report has no open critical or high findings
+
+### P7-WP9 — Marketing site, help center and language packs
+
+**Covers:** I18N-003, PLT-008 · **Depends on:** P5 · **Needs decision:** D1, D4, D5 · **Spec:** [UX §2][ux]
+
+- [ ] P7.9.1 — `apps/web`: home, features, pricing, themes, legal pages
+- [ ] P7.9.2 — Sign-up funnel instrumentation; onboarding email sequence
+- [ ] P7.9.3 — Help center covering every GA feature; contextual help links; support channel
+- [ ] P7.9.4 — Language packs for admin, themes and emails for the launch market; translation workflow
+- [ ] P7.9.5 — Announcements in the admin; public status page linked
+- [ ] Verify — the funnel dashboard is live; documentation covers all GA features
+
+### P7-WP10 — General availability
+
+**Depends on:** P7-WP1 to P7-WP9 · **Spec:** [Roadmap §4][roadmap]
+
+- [ ] P7.10.1 — Complete the go-live checklist at the end of this document
+- [ ] P7.10.2 — Staged rollout: waitlist cohorts, then open sign-up; kill switches ready
+- [ ] P7.10.3 — Launch watch for 72 hours; daily review for two weeks
+- [ ] P7.10.4 — Post-launch review; re-baseline P8 and P9
+- [ ] Verify — every M3 gate criterion is met and recorded
+
+---
+
+## Phase 8 — Extensibility and ecosystem
+
+Goal: others extend the platform — integrations, apps, themes. Gate: **M4 Ecosystem**.
+
+### P8-WP1 — Public API program
+
+**Covers:** API-004, API-007 · **Depends on:** P7 · **Spec:** [API design §4, §9, §12][api]
+
+- [ ] P8.1.1 — Store-scoped API tokens with permissions, rotation and last-used tracking
+- [ ] P8.1.2 — Developer portal: reference from OpenAPI, guides, changelog
+- [ ] P8.1.3 — Deprecation mechanics: `Deprecation` and `Sunset` headers; usage reports per client
+- [ ] P8.1.4 — Rate limits and usage analytics per token
+- [ ] P8.1.5 — Published TypeScript SDKs for the Admin and Storefront APIs
+- [ ] Verify — a sample integration built only from the public documentation works end to end
+
+### P8-WP2 — Webhooks
+
+**Covers:** API-005 · **Depends on:** P8-WP1 · **Spec:** [API design §11.3][api] · [Security §6.5][sec]
+
+- [ ] P8.2.1 — Subscriptions: API and admin screens; topic catalog
+- [ ] P8.2.2 — Delivery worker: signature, retries with backoff, dead letters, automatic disabling
+- [ ] P8.2.3 — Delivery log and manual replay
+- [ ] P8.2.4 — Destinations validated through the hardened fetcher
+- [ ] Verify — a receiver verifies signatures using only the documented procedure; private destinations are refused
+
+### P8-WP3 — Apps platform
+
+**Covers:** API-006 · **Depends on:** P8-WP2 · **Spec:** [API design §4][api]
+
+- [ ] P8.3.1 — OAuth 2.0 authorization code with PKCE; consent screen with scopes; token lifecycle
+- [ ] P8.3.2 — Custom single-store apps; install and uninstall events
+- [ ] P8.3.3 — Embedded apps in the admin: framed, with a signed session token and an interface bridge
+- [ ] P8.3.4 — Partner accounts and development stores
+- [ ] Verify — a sample app installs, reads only data within its scopes, and uninstalls cleanly
+
+### P8-WP4 — Theme SDK, CLI and theme updates
+
+**Covers:** THM-015, THM-016 · **Depends on:** P7 · **Spec:** [Storefront §13, §17][theme]
+
+- [ ] P8.4.1 — ADR: execution model for third-party themes
+- [ ] P8.4.2 — CLI: scaffold, develop against a development store, theme check, package, submit
+- [ ] P8.4.3 — Theme updates: migration functions, a migrated draft for review, publish
+- [ ] P8.4.4 — Review pipeline: automated checks and manual review
+- [ ] Verify — a partner-style theme built only with the public SDK passes theme check and runs on a store
+
+### P8-WP5 — Marketplace
+
+**Covers:** API-009, PLT-009 · **Depends on:** P8-WP3, P8-WP4 · **Spec:** [Storefront §17][theme] · [Security §13–15][sec]
+
+- [ ] P8.5.1 — Listings for apps and themes: search, detail, install
+- [ ] P8.5.2 — Submission and review workflow in the platform console
+- [ ] P8.5.3 — *(optional)* Paid listings and revenue share — requires a business and legal decision
+- [ ] Verify — a merchant installs a listed app and a listed theme without assistance
+
+### P8-WP6 — Storefront extensibility and headless kit
+
+**Covers:** API-008 · **Depends on:** P8-WP3 · **Spec:** [Storefront §15][theme]
+
+- [ ] P8.6.1 — App blocks and app embeds in themes
+- [ ] P8.6.2 — App scripts and sandboxed pixels under consent categories
+- [ ] P8.6.3 — Headless starter kit on the Storefront API SDK
+- [ ] Verify — the starter kit completes a purchase against a store using only the public API
+
+### P8-WP7 — Advanced admin
+
+**Covers:** IDN-011, IDN-012, DSC-007, PAY-010 · **Depends on:** P7 · **Spec:** [Security §5][sec]
+
+- [ ] P8.7.1 — Custom roles
+- [ ] P8.7.2 — Passkeys for sign-in and as a second factor
+- [ ] P8.7.3 — Batches of unique discount codes
+- [ ] P8.7.4 — Risk signals and disputes on orders
+- [ ] P8.7.5 — Bulk editor and saved views
+- [ ] Verify — the authorization matrix covers custom roles; passkey flows are tested across browsers
+
+---
+
+## Phase 9 — Scale and advanced commerce
+
+Not broken into work packages yet. The nine epics and the requirements they cover are in [Roadmap §5][roadmap]. Each epic gets its own section here when it is scheduled.
+
+---
+
+## Go-live checklist (M3)
+
+Completed in P7-WP10. Every item needs evidence — a link to a report, a dashboard or a test run.
+
+### Product
+
+- [ ] Every must-have requirement of P1–P7 is done, or waived with a recorded reason
+- [ ] Journeys J1 to J10 pass end to end on the production configuration
+- [ ] Usability targets are met (NFR-USAB-01)
+- [ ] Three themes pass the quality matrix
+- [ ] Pricing, plans and trial length are configured (decision D5)
+
+### Engineering
+
+- [ ] All mandatory suites are green and the quarantine list is empty
+- [ ] Load, soak and fault tests passed at design capacity
+- [ ] Performance budgets and Core Web Vitals targets are met on field data from the beta
+- [ ] No open critical or high defects
+
+### Security and compliance
+
+- [ ] Penetration test: no open critical or high findings
+- [ ] Threat model reviewed; isolation suite complete for every tenant route
+- [ ] MFA is available to merchants and enforced for platform staff
+- [ ] Legal documents are published, acceptance is tracked, sub-processors are listed
+- [ ] Privacy tooling works end to end; retention jobs are running
+- [ ] PCI evidence pack is complete
+- [ ] Accessibility audit is remediated and the statement is published
+
+### Operations
+
+- [ ] Production infrastructure matches the reference topology
+- [ ] SLO dashboards, alerts and the on-call rota are live; every alert links to a runbook
+- [ ] Restore and disaster-recovery drills passed
+- [ ] Status page is live; the incident process has been rehearsed
+- [ ] Email authentication (SPF, DKIM, DMARC) passes; deliverability is monitored
+- [ ] `STORES_DOMAIN` is on the Public Suffix List
+- [ ] Cost budgets and alerts are configured
+
+### Business and support
+
+- [ ] Billing is live, invoices are correct, dunning is tested
+- [ ] The help center covers all GA features; the support channel is staffed
+- [ ] The marketing site and sign-up funnel are live and instrumented
+- [ ] Abuse reporting and takedown are staffed
+- [ ] Rollout plan, kill switches and rollback plan are agreed
+
+[roadmap]: 01-roadmap.md
+[vision]: ../product/01-product-vision-and-scope.md
+[fr]: ../product/02-functional-requirements.md
+[nfr]: ../product/03-non-functional-requirements.md
+[ux]: ../product/04-ux-and-information-architecture.md
+[arch]: ../architecture/01-system-architecture.md
+[stack]: ../architecture/02-tech-stack.md
+[data]: ../architecture/03-data-model.md
+[api]: ../architecture/04-api-design.md
+[theme]: ../architecture/05-storefront-and-theme-engine.md
+[flows]: ../architecture/06-commerce-flows.md
+[sec]: ../architecture/07-security-and-compliance.md
+[infra]: ../architecture/08-infrastructure-and-operations.md
+[std]: ../engineering/01-engineering-standards.md
+[test]: ../engineering/02-testing-strategy.md

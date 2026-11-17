@@ -1,0 +1,295 @@
+# Data Model
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Commerce flows](06-commerce-flows.md) · [Engineering standards](../engineering/01-engineering-standards.md)
+
+PostgreSQL is the only system of record. This document fixes the conventions every table follows and catalogs the tables of the v1 scope. Column lists name the columns that matter for design; exact types and the full list live in `packages/db` once implemented, and that code is then authoritative for detail while this document stays authoritative for rules and structure.
+
+## 1. Conventions
+
+### 1.1 Schemas and roles
+
+| Schema | Contains | Tenant-scoped |
+| --- | --- | --- |
+| `platform` | Control plane: users, organizations, store registry, domains, plans, subscriptions, theme catalog, flags, outbox | No (application-level authorization) |
+| `tenant` | Data plane: everything a store owns | Yes — `store_id` + forced row-level security on every table |
+
+| Database role | Used by | Privileges |
+| --- | --- | --- |
+| `sb_migrator` | Migration job only | Owns all objects; DDL |
+| `sb_runtime` | API and worker for all request and tenant-job work | DML on `tenant.*` and on the `platform.*` tables it needs; **cannot bypass row-level security** |
+| `sb_system` | Cross-store system jobs and the platform console, through a separate data source | DML with `BYPASSRLS`; importable only by designated system code (enforced by lint rule) |
+
+The roles, both schemas, the extensions these conventions rely on (`citext`, `pg_trgm`, `btree_gin`) and the default privileges are created before the first migration runs. Default privileges give `sb_runtime` and `sb_system` DML on every table the migrator creates in `tenant`, and `sb_system` alone DML on those in `platform`; each migration that creates a `platform` table `sb_runtime` needs grants it explicitly. Locally, `pnpm infra:up` does all this with `infra/docker/postgres/bootstrap.sql`.
+
+### 1.2 Keys and identifiers
+
+- Primary key: `id uuid primary key default uuidv7()` — time-ordered, index-friendly, globally unique.
+- Public APIs expose identifiers as **TypeIDs**: `<prefix>_<base32 of the UUID>`, for example `prod_01jcz7m3k8e4rt5v6w7x8y9zab`. The prefix is presentation only; the database stores the plain UUID. Prefixes are listed in §2.
+- Human-facing numbers (order numbers, invoice numbers) come from `tenant.store_counters`, never from sequences shared between stores.
+
+### 1.3 Tenant column and isolation
+
+Every `tenant.*` table has `store_id uuid not null`, a unique constraint on `(store_id, id)`, and this policy:
+
+```sql
+CREATE FUNCTION tenant.current_store_id() RETURNS uuid
+  LANGUAGE sql STABLE PARALLEL SAFE
+  AS $$ SELECT NULLIF(current_setting('app.store_id', true), '')::uuid $$;
+
+ALTER TABLE tenant.products ENABLE ROW LEVEL SECURITY;
+ALTER TABLE tenant.products FORCE ROW LEVEL SECURITY;
+
+CREATE POLICY store_isolation ON tenant.products
+  USING      (store_id = (SELECT tenant.current_store_id()))
+  WITH CHECK (store_id = (SELECT tenant.current_store_id()));
+```
+
+- The setting is transaction-local: `SELECT set_config('app.store_id', $1, true)` is the first statement of every tenant transaction. Without it the function returns `NULL`, the comparison is never true, and no row is visible or writable — the policy **fails closed**.
+- The `(SELECT …)` wrapper lets the planner evaluate the function once per statement instead of once per row.
+- **Composite foreign keys** carry the tenant: a child references `(store_id, parent_id) → parent (store_id, id)`, so a row can never point at another store's parent even if application code is wrong.
+
+```sql
+ALTER TABLE tenant.product_variants
+  ADD CONSTRAINT product_variants_product_fk
+  FOREIGN KEY (store_id, product_id) REFERENCES tenant.products (store_id, id);
+```
+
+- A migration lint fails the build if a `tenant.*` table lacks `store_id`, the unique constraint, forced row-level security, the policy, or uses a single-column foreign key to another tenant table.
+
+### 1.4 Column conventions
+
+| Topic | Rule |
+| --- | --- |
+| Naming | `snake_case`; plural table names; foreign keys `<entity>_id`; booleans `is_…`/`has_…` or a clear adjective |
+| Timestamps | `created_at`, `updated_at` as `timestamptz`, always UTC. Business times are explicit (`placed_at`, `published_at`) |
+| Soft delete | `deleted_at` only where history must keep referring to the row (products, variants, customers). Everything else is hard-deleted |
+| Concurrency | `version integer not null default 1` on aggregates edited by several staff (products, collections, orders, discounts, templates, pages); incremented on every update |
+| Money | `<name>_amount bigint` in minor units. Tables that hold money for a transaction also hold `currency_code char(3)`. Catalog prices are in the store's currency. Never `numeric` or `float` for money |
+| Rates | `numeric(9,6)` for tax rates; basis points (`integer`) for percentages that are configuration |
+| Enumerations | `text` with a `CHECK` constraint — simpler to evolve than enum types |
+| Case-insensitive text | `citext` for emails, handles and discount codes |
+| JSON | `jsonb` only for documents whose shape is owned by a schema in `packages/contracts` (templates, settings, address and rate snapshots). Never for data that is filtered, joined or aggregated |
+| Arrays | `text[]` for small tag-like sets (tags, option values, country lists), with a GIN index where filtered |
+| Personal data | Columns holding personal data carry a `pii` comment tag, used by export, erasure and log-redaction tooling |
+
+### 1.5 Indexing, partitioning and retention
+
+- Every index on a tenant table starts with `store_id`. Unique constraints include it: `(store_id, handle)`, `(store_id, number)`.
+- List screens index `(store_id, <filter>, <sort> desc, id)` to support cursor pagination.
+- Append-only, high-volume tables are range-partitioned by month from the start: `audit_logs`, `outbox_events`, `email_messages`, `analytics_events`. Old partitions are dropped according to the retention schedule in [Security & compliance §9](07-security-and-compliance.md#9-data-retention).
+- `orders` and `order_lines` are not partitioned in v1. The planned path, when they exceed roughly 100 million rows, is hash partitioning by `store_id`.
+
+## 2. Identifier prefixes
+
+| Entity | Prefix | Entity | Prefix | Entity | Prefix |
+| --- | --- | --- | --- | --- | --- |
+| User | `usr` | Customer | `cus` | Theme instance | `thi` |
+| Organization | `org` | Customer address | `addr` | Template | `tpl` |
+| Store | `store` | Cart | `cart` | Page | `page` |
+| Domain | `dom` | Cart line | `cl` | Blog / article | `blog` / `art` |
+| Role | `role` | Payment session | `ps` | Menu / menu item | `menu` / `mi` |
+| Invitation | `inv` | Order | `ord` | Bulk job | `job` |
+| Plan / subscription | `plan` / `sub` | Order line | `ol` | Event | `evt` |
+| Product | `prod` | Transaction | `txn` | Shipping zone / rate | `sz` / `sr` |
+| Variant | `var` | Fulfillment | `ful` | Tax rate | `tax` |
+| Collection | `col` | Refund | `rfnd` | API token (P8) | `tok` |
+| Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
+| Location | `loc` | Theme | `theme` | App (P8) | `app` |
+| API request (not stored; `X-Request-Id`) | `req` | | | | |
+
+## 3. Control plane (`platform` schema)
+
+```mermaid
+erDiagram
+    USER ||--o{ SESSION : has
+    USER ||--o{ ORGANIZATION_MEMBER : joins
+    ORGANIZATION ||--o{ ORGANIZATION_MEMBER : has
+    ORGANIZATION ||--o{ STORE : owns
+    STORE ||--o{ STORE_MEMBER : grants
+    USER ||--o{ STORE_MEMBER : holds
+    ROLE ||--o{ STORE_MEMBER : "assigned to"
+    STORE ||--o{ DOMAIN : "served at"
+    STORE ||--o| SUBSCRIPTION : "billed by"
+    PLAN ||--o{ SUBSCRIPTION : prices
+    THEME ||--o{ THEME_VERSION : releases
+```
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status`, `mfa_enabled`, `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers` |
+| `sessions` | `user_id`, `token_hash`, `ip`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `mfa_verified_at`, `impersonator_staff_id` | Unique `token_hash`. Tokens are stored hashed |
+| `auth_tokens` | `user_id`, `kind` (`email_verification`, `password_reset`), `token_hash`, `expires_at`, `used_at` | Single use |
+| `organizations` | `name`, `owner_user_id`, `billing_email`, `country_code`, `status` | — |
+| `organization_members` | `organization_id`, `user_id`, `role` (`owner`, `admin`, `member`) | Unique `(organization_id, user_id)`. At least one owner |
+| `roles` | `store_id` (null for system presets), `key`, `name`, `permissions text[]`, `is_system` | Permission catalog is defined in contracts |
+| `stores` | `organization_id`, `handle` (citext), `name`, `status` (`trial`, `active`, `past_due`, `suspended`, `closed`), `country_code`, `currency_code`, `timezone`, `default_locale`, `cell_id`, `launched_at`, `closed_at` | Unique `handle`. Identity, routing and lifecycle only; merchant-editable settings live in `tenant.store_settings` |
+| `store_members` | `store_id`, `user_id`, `role_id` | Unique `(store_id, user_id)` |
+| `invitations` | `organization_id`, `store_id`, `email`, `role_id`, `token_hash`, `invited_by`, `expires_at`, `accepted_at`, `revoked_at` | — |
+| `domains` | `store_id`, `hostname` (citext), `kind` (`platform`, `custom`), `is_primary`, `verification_status`, `verification_token`, `tls_status`, `provider_ref`, `verified_at`, `last_checked_at` | Unique `hostname`. One primary per store (partial unique index) |
+| `plans` | `code`, `name`, `version`, `price_monthly_amount`, `price_annual_amount`, `currency_code`, `entitlements jsonb`, `visibility` (`public`, `hidden`, `legacy`), `provider_refs jsonb` | Unique `(code, version)` |
+| `subscriptions` | `store_id`, `plan_id`, `status` (`trialing`, `active`, `past_due`, `canceled`), `billing_interval`, `trial_ends_at`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref` | Unique `store_id` |
+| `entitlement_overrides` | `store_id`, `key`, `value jsonb`, `reason`, `expires_at`, `created_by` | Unique `(store_id, key)` |
+| `feature_flags` | `key`, `description`, `enabled`, `rules jsonb` | Unique `key` |
+| `themes` | `slug`, `name`, `author`, `status` | Unique `slug` |
+| `theme_versions` | `theme_id`, `version` (semver), `major`, `manifest jsonb`, `status`, `released_at` | Unique `(theme_id, version)` |
+| `platform_staff` | `user_id`, `role` (`support`, `finance`, `trust_safety`, `admin`), `is_active` | Unique `user_id` |
+| `audit_logs` | `organization_id`, `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `request_id` | Organization-, account- and platform-level events. Partitioned monthly |
+| `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `occurred_at`, `published_at` | Partial index on unpublished rows. Partitioned monthly |
+| `processed_events` | `consumer`, `event_id`, `processed_at` | Primary key `(consumer, event_id)` |
+| `idempotency_keys` | `scope`, `key`, `request_hash`, `status`, `response_status`, `response_body jsonb`, `expires_at` | Unique `(scope, key)`. Rows expire after 24 h |
+
+## 4. Catalog and inventory (`tenant` schema)
+
+```mermaid
+erDiagram
+    PRODUCT ||--o{ PRODUCT_OPTION : defines
+    PRODUCT ||--|{ PRODUCT_VARIANT : has
+    PRODUCT ||--o{ PRODUCT_MEDIA : shows
+    MEDIA ||--o{ PRODUCT_MEDIA : "used in"
+    COLLECTION ||--o{ COLLECTION_PRODUCT : contains
+    PRODUCT ||--o{ COLLECTION_PRODUCT : "listed in"
+    PRODUCT_VARIANT ||--o{ INVENTORY_LEVEL : "stocked as"
+    LOCATION ||--o{ INVENTORY_LEVEL : holds
+    PRODUCT_VARIANT ||--o{ INVENTORY_MOVEMENT : logs
+    PRODUCT_VARIANT ||--o{ INVENTORY_RESERVATION : "held by"
+```
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `products` | `title`, `handle` (citext), `description_html`, `status` (`draft`, `active`, `archived`), `vendor`, `product_type`, `tags text[]`, `seo_title`, `seo_description`, `template_suffix`, `published_at`, `publish_at`, `version`, `deleted_at` | Unique `(store_id, handle)` among non-deleted rows. GIN on `tags`; trigram index on `title`. `description_html` is sanitized on write |
+| `product_options` | `product_id`, `name`, `position`, `values text[]` | Unique `(store_id, product_id, position)`. At most three per product |
+| `product_variants` | `product_id`, `title`, `option_values text[]`, `position`, `sku`, `barcode`, `price_amount`, `compare_at_amount`, `cost_amount`, `is_taxable`, `requires_shipping`, `weight_grams`, `inventory_tracked`, `inventory_policy` (`deny`, `continue`), `low_stock_threshold`, `media_id`, `deleted_at` | Unique `(store_id, product_id, option_values)`. Index `(store_id, sku)`. A product without options has one default variant |
+| `media` | `kind` (`image`, `video`, `file`), `status` (`pending`, `ready`, `failed`), `storage_key`, `mime_type`, `byte_size`, `width`, `height`, `alt`, `focal_x`, `focal_y`, `checksum`, `original_filename` | Originals are private; public URLs are signed transform URLs |
+| `product_media` | `product_id`, `media_id`, `position` | Unique `(store_id, product_id, media_id)` |
+| `collections` | `title`, `handle`, `description_html`, `kind` (`manual`, `automated`), `rules jsonb`, `rules_match` (`all`, `any`), `sort_order`, `image_media_id`, `seo_title`, `seo_description`, `template_suffix`, `published_at`, `version` | Unique `(store_id, handle)` |
+| `collection_products` | `collection_id`, `product_id`, `position`, `source` (`manual`, `rule`) | Unique `(store_id, collection_id, product_id)`. For automated collections this table is a materialized result maintained by a job |
+| `locations` | `name`, `address jsonb`, `is_default`, `is_active` | One default per store |
+| `inventory_levels` | `variant_id`, `location_id`, `on_hand`, `committed`, `reserved` | Unique `(store_id, variant_id, location_id)`. `CHECK (committed >= 0 AND reserved >= 0)`. `available = on_hand − committed − reserved` is computed, not stored |
+| `inventory_movements` | `variant_id`, `location_id`, `kind`, `on_hand_delta`, `committed_delta`, `reason`, `reference_type`, `reference_id`, `actor_type`, `actor_id` | Append-only ledger. The sum of deltas always equals the level |
+| `inventory_reservations` | `variant_id`, `location_id`, `cart_id`, `payment_session_id`, `quantity`, `status` (`active`, `committed`, `released`, `expired`), `expires_at` | Index `(status, expires_at)` for the reaper |
+
+## 5. Customers
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `customers` | `email` (citext), `phone`, `first_name`, `last_name`, `locale`, `state` (`guest`, `registered`, `disabled`, `erased`), `accepts_email_marketing`, `marketing_consent_at`, `marketing_consent_source`, `tags text[]`, `note`, `orders_count`, `total_spent_amount`, `last_order_at`, `deleted_at` | Unique `(store_id, email)`. The same email in two stores is two unrelated customers. A newsletter sign-up creates a `guest` customer with consent. Aggregates are maintained from order events |
+| `customer_addresses` | `customer_id`, `first_name`, `last_name`, `company`, `address1`, `address2`, `city`, `region_code`, `postal_code`, `country_code`, `phone`, `is_default` | — |
+| `customer_auth_codes` | `email`, `code_hash`, `expires_at`, `attempts`, `consumed_at` | One-time sign-in codes; ten-minute lifetime; attempt limit |
+| `customer_sessions` | `customer_id`, `token_hash`, `ip`, `user_agent`, `expires_at`, `revoked_at` | Valid only on the store that issued them |
+
+## 6. Selling: carts, payments, orders
+
+```mermaid
+erDiagram
+    CUSTOMER ||--o{ CART : owns
+    CART ||--o{ CART_LINE : contains
+    CART ||--o{ PAYMENT_SESSION : "paid through"
+    CART ||--o| ORDER : becomes
+    CUSTOMER ||--o{ ORDER : places
+    ORDER ||--|{ ORDER_LINE : contains
+    ORDER ||--o{ ORDER_TAX_LINE : "taxed by"
+    ORDER ||--o{ ORDER_DISCOUNT_LINE : "reduced by"
+    ORDER ||--o{ ORDER_SHIPPING_LINE : "ships via"
+    ORDER ||--o{ TRANSACTION : "settled by"
+    ORDER ||--o{ FULFILLMENT : "shipped in"
+    FULFILLMENT ||--|{ FULFILLMENT_LINE : includes
+    ORDER ||--o{ REFUND : "refunded by"
+    REFUND ||--o{ REFUND_LINE : covers
+    ORDER ||--o{ ORDER_EVENT : records
+    DISCOUNT ||--o{ DISCOUNT_REDEMPTION : "used in"
+    ORDER ||--o{ DISCOUNT_REDEMPTION : applies
+```
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `carts` | `token_hash`, `customer_id`, `status` (`active`, `locked`, `completed`, `expired`), `currency_code`, `email`, `phone`, `shipping_address jsonb`, `billing_address jsonb`, `shipping_rate jsonb`, `discount_codes text[]`, `note`, `attributes jsonb`, `marketing_opt_in`, `attribution jsonb`, `checkout_started_at`, `completed_at`, `abandoned_notified_at`, `expires_at`, `version` | The cart is the checkout aggregate ([ADR-014](../adr/0001-foundational-decisions.md)). `locked` while a payment session is open |
+| `cart_lines` | `cart_id`, `variant_id`, `quantity`, `properties jsonb`, `position` | `CHECK (quantity > 0)` |
+| `payment_provider_configs` | `provider`, `mode` (`test`, `live`), `display_name`, `is_enabled`, `position`, `credentials_encrypted bytea`, `credentials_key_id`, `settings jsonb` | Credentials are envelope-encrypted and never returned by any API |
+| `payment_sessions` | `cart_id`, `provider_config_id`, `provider`, `provider_ref`, `status` (`pending`, `requires_action`, `authorized`, `captured`, `failed`, `canceled`, `expired`), `amount`, `currency_code`, `idempotency_key`, `expires_at` | Unique `(store_id, provider, provider_ref)` |
+| `orders` | `number`, `name`, `cart_id`, `customer_id`, `email`, `phone`, `currency_code`, `subtotal_amount`, `discount_total_amount`, `shipping_total_amount`, `tax_total_amount`, `total_amount`, `refunded_amount`, `taxes_included`, `financial_status`, `fulfillment_status`, `status` (`open`, `archived`, `cancelled`), `cancel_reason`, `cancelled_at`, `shipping_address jsonb`, `billing_address jsonb`, `note`, `tags text[]`, `channel`, `is_test`, `locale`, `calculation_version`, `status_token_hash`, `placed_at`, `version` | Unique `(store_id, number)`. Unique `(store_id, cart_id)` — the database guarantee behind exactly-once order creation. Never deleted |
+| `order_lines` | `order_id`, `variant_id`, `product_id`, `title`, `variant_title`, `sku`, `quantity`, `unit_price_amount`, `subtotal_amount`, `discount_amount`, `tax_amount`, `total_amount`, `is_taxable`, `requires_shipping`, `weight_grams`, `properties jsonb`, `fulfilled_quantity`, `refunded_quantity` | Snapshot of the catalog at purchase time. `variant_id` is kept for reference but the line never depends on the live product |
+| `order_tax_lines` | `order_id`, `order_line_id` or `order_shipping_line_id`, `title`, `rate`, `amount`, `country_code`, `region_code` | One row per rate applied |
+| `order_discount_lines` | `order_id`, `discount_id`, `code`, `title`, `kind`, `target` (`line`, `order`, `shipping`), `amount` | Per-line allocation is stored in `order_lines.discount_amount` |
+| `order_shipping_lines` | `order_id`, `title`, `code`, `amount`, `discount_amount`, `tax_amount` | — |
+| `transactions` | `order_id`, `payment_session_id`, `kind` (`authorization`, `capture`, `sale`, `refund`, `void`), `status` (`pending`, `success`, `failure`), `amount`, `currency_code`, `provider`, `provider_ref`, `parent_id`, `error_code`, `processed_at` | Unique `(store_id, provider, provider_ref, kind)`. Append-only |
+| `fulfillments` | `order_id`, `location_id`, `status` (`pending`, `shipped`, `delivered`, `cancelled`), `tracking_company`, `tracking_number`, `tracking_url`, `shipped_at`, `delivered_at` | — |
+| `fulfillment_lines` | `fulfillment_id`, `order_line_id`, `quantity` | Sum per order line cannot exceed the ordered quantity |
+| `refunds` | `order_id`, `transaction_id`, `amount`, `reason`, `note`, `created_by` | Sum of refunds cannot exceed the captured amount |
+| `refund_lines` | `refund_id`, `order_line_id`, `quantity`, `amount`, `restock`, `location_id` | — |
+| `order_events` | `order_id`, `type`, `message`, `data jsonb`, `actor_type`, `actor_id` | The order timeline. Append-only |
+| `store_counters` | `key` (`order_number`, `invoice_number`), `value` | Primary key `(store_id, key)`. Incremented with a row lock inside the order transaction |
+
+## 7. Selling configuration
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `store_settings` | `prices_include_tax`, `tax_shipping`, `order_number_prefix`, `order_number_suffix`, `weight_unit`, `is_test_mode`, `storefront_password_enabled`, `storefront_password_hash`, `general jsonb`, `checkout jsonb`, `customer_accounts jsonb`, `seo jsonb`, `tracking jsonb` | Exactly one row per store. Values used in calculations are typed columns; the rest are schema-validated documents |
+| `shipping_zones` | `name`, `countries text[]`, `regions jsonb`, `position` | A country belongs to at most one zone per store |
+| `shipping_rates` | `zone_id`, `name`, `kind` (`flat`, `price_based`, `weight_based`), `amount`, `min_value`, `max_value`, `delivery_estimate`, `is_active` | "Free above a threshold" is a price-based rate with amount zero |
+| `tax_rates` | `country_code`, `region_code`, `name`, `rate` | Unique `(store_id, country_code, region_code, name)` |
+| `discounts` | `code` (citext, null when automatic), `title`, `kind` (`percentage`, `fixed_amount`, `free_shipping`, `buy_x_get_y`), `percentage_bps`, `amount`, `applies_to` (`order`, `products`, `collections`), `min_subtotal_amount`, `min_quantity`, `usage_limit`, `usage_limit_per_customer`, `used_count`, `starts_at`, `ends_at`, `status`, `combines jsonb`, `eligibility jsonb`, `version` | Unique `(store_id, code)` where a code exists |
+| `discount_targets` | `discount_id`, `target_type` (`product`, `collection`), `target_id` | — |
+| `discount_redemptions` | `discount_id`, `order_id`, `customer_id`, `email`, `amount` | Basis for usage limits and reporting |
+
+## 8. Storefront and content
+
+```mermaid
+erDiagram
+    THEME_INSTANCE ||--|{ THEME_TEMPLATE : contains
+    THEME_INSTANCE ||--o{ THEME_REVISION : snapshots
+    THEME_INSTANCE ||--o{ PREVIEW_LINK : "shared by"
+    MENU ||--o{ MENU_ITEM : contains
+    BLOG ||--o{ ARTICLE : publishes
+```
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `theme_instances` | `theme_id`, `theme_major`, `name`, `role` (`published`, `draft`), `working_copy_of`, `settings jsonb`, `custom_css`, `version` | Exactly one `published` instance per store (partial unique index). `working_copy_of` links an editor working copy to the instance it edits — at most one per instance. Publishing copies the working copy over its instance, or swaps the `published` role, in one transaction |
+| `theme_templates` | `theme_instance_id`, `key` (for example `index`, `product`, `product.sale`, `group.header`, `group.footer`), `document jsonb`, `version` | Unique `(store_id, theme_instance_id, key)`. Documents are validated against the theme manifest on write |
+| `theme_revisions` | `theme_instance_id`, `kind` (`publish`, `autosave`, `manual`), `label`, `snapshot jsonb`, `created_by` | Snapshot of settings and all templates |
+| `preview_links` | `theme_instance_id`, `token_hash`, `expires_at`, `revoked_at` | — |
+| `menus` | `handle`, `title` | Unique `(store_id, handle)`. `main-menu` and `footer` are created at provisioning |
+| `menu_items` | `menu_id`, `parent_id`, `position`, `title`, `link_type`, `link_id`, `url` | Depth limited to three |
+| `pages` | `title`, `handle`, `body_html`, `status`, `template_suffix`, `seo_title`, `seo_description`, `published_at`, `version` | Unique `(store_id, handle)` |
+| `blogs` / `articles` | Blog: `title`, `handle`. Article: `blog_id`, `title`, `handle`, `author_name`, `excerpt`, `body_html`, `tags text[]`, `image_media_id`, `status`, `published_at`, SEO fields | Unique handles per store / per blog |
+| `redirects` | `from_path`, `to_path`, `kind` (`auto`, `manual`) | Unique `(store_id, from_path)` |
+| `policies` | `type` (`refund`, `privacy`, `terms`, `shipping`), `body_html` | Unique `(store_id, type)` |
+| `form_submissions` | `form`, `email`, `payload jsonb`, `ip_hash` | Contact-form messages; short retention |
+
+## 9. Operations
+
+| Table | Key columns | Constraints and notes |
+| --- | --- | --- |
+| `audit_logs` | `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id` | Store-level audit trail. Append-only. Partitioned monthly |
+| `notification_templates` | `type`, `locale`, `subject`, `body`, `is_enabled` | Only merchant overrides are stored; defaults live in code. Unique `(store_id, type, locale)` |
+| `email_messages` | `type`, `to_email`, `subject`, `status`, `provider`, `provider_message_id`, `error`, `related_type`, `related_id`, `dedupe_key`, `sent_at` | Unique `dedupe_key` prevents duplicate sends. Partitioned monthly |
+| `bulk_jobs` | `kind`, `status`, `progress_current`, `progress_total`, `input_key`, `result_key`, `error_report_key`, `params jsonb`, `created_by`, `started_at`, `finished_at` | Imports, exports and bulk edits |
+| `analytics_events` (P6) | `session_id`, `visitor_id`, `type`, `path`, `referrer`, `utm jsonb`, `product_id`, `cart_id`, `order_id`, `device`, `country_code`, `occurred_at` | Pseudonymous. Partitioned monthly |
+| `daily_metrics` (P6) | `date`, `metric`, `dimensions jsonb`, `value` | Rollups in the store's time zone |
+
+Tables added in later phases are specified when their work package starts: metafields, reviews, segments and draft orders (P6); API tokens, apps, installations, webhook subscriptions and deliveries (P8); price lists, translations and additional locations (P9).
+
+## 10. Integrity rules
+
+Where each invariant is enforced. "Database" means a constraint that holds even if application code is wrong.
+
+| Invariant | Enforced by |
+| --- | --- |
+| A row belongs to exactly one store and is invisible to others | Database: `store_id not null`, forced row-level security |
+| A child row cannot reference another store's parent | Database: composite foreign keys |
+| One order per completed cart | Database: unique `(store_id, cart_id)` on `orders` |
+| Order numbers are unique and increasing per store | Database: unique `(store_id, number)`; counter row lock in the order transaction |
+| One published theme instance per store | Database: partial unique index |
+| One primary domain per store; a hostname belongs to one store | Database: unique and partial unique indexes |
+| Stock of a "stop selling" variant never goes negative | Database: conditional atomic `UPDATE` (see [Commerce flows §6](06-commerce-flows.md#6-inventory)); `CHECK` constraints |
+| The inventory ledger equals the level | Application: level and movement written in one transaction; verified by property tests and a consistency job |
+| Refunds never exceed the captured amount; fulfilled quantity never exceeds ordered | Application inside a transaction with a row lock on the order; property tests |
+| Order totals equal the totals engine's output | Application: totals are computed only by the pricing package; verified by tests |
+| A discount's usage limit is never exceeded | Database: conditional atomic `UPDATE` on `used_count` |
+| Events exist if and only if their state change committed | Database: same transaction as the change (outbox) |
+| Templates conform to the theme schema | Application: validated on every write and before publish |
+| Money is integer minor units | Database: `bigint` columns; lint rule against floats in money paths |
+
+## 11. Schema change rules
+
+Migrations are forward-only, reviewed SQL, and compatible with the previously deployed application version (expand, migrate, contract). The full workflow and the checklist for adding a table are in [Engineering standards §6](../engineering/01-engineering-standards.md#6-database-workflow).

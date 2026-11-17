@@ -1,0 +1,37 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "tasks": {
+    "transit": {
+      "description": "No-op node: lint, typecheck and test rerun when a workspace dependency changes, yet run in parallel.",
+      "dependsOn": ["^transit"]
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "openapi": {
+      "description": "OpenAPI documents generated from the route contracts (API design §12).",
+      "dependsOn": ["transit"],
+      "outputs": ["dist/openapi/**"]
+    },
+    "lint": {
+      "dependsOn": ["transit"]
+    },
+    "typecheck": {
+      "dependsOn": ["transit"]
+    },
+    "test": {
+      "dependsOn": ["transit"],
+      "outputs": ["coverage/**"]
+    },
+    "test:integration": {
+      "description": "Uses local backing services, whose state is not part of the task inputs.",
+      "dependsOn": ["transit"],
+      "cache": false
+    }
+  }
+}

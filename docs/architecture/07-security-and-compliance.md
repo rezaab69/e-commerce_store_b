@@ -1,0 +1,251 @@
+# Security & Compliance
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture §7](01-system-architecture.md#7-multi-tenancy) · [API design](04-api-design.md) · [Non-functional requirements](../product/03-non-functional-requirements.md)
+
+## 1. Objectives
+
+1. **No store can reach another store's data** — by any path, including bugs in our own code.
+2. **No cardholder data ever touches platform systems.**
+3. **A stolen password is not enough** to take over a merchant account or the platform.
+4. **Merchant- and shopper-supplied content is treated as hostile** wherever it is stored, rendered or fetched.
+5. **Every privileged action is attributable** to a person, a time and a reason.
+6. **Privacy obligations are met by design**, not by manual effort.
+
+The baseline is OWASP ASVS Level 2 (NFR-SEC-01). This document names the controls; the phase that implements each is in the [implementation checklist](../delivery/02-implementation-checklist.md).
+
+## 2. Data classification
+
+| Class | Examples | Handling |
+| --- | --- | --- |
+| **Secret** | Passwords, session tokens, MFA secrets, provider credentials, signing keys | Hashed or encrypted at the application layer; never logged; never returned by an API; access only by the owning module |
+| **Personal — shopper** | Names, emails, phones, addresses, order history | Tenant-isolated; tagged in the schema; exportable and erasable; absent from logs and analytics |
+| **Personal — merchant** | Staff names and emails, billing details | Control-plane access rules; exportable and erasable |
+| **Commercial** | Products, prices, orders, revenue, customers lists | Tenant-isolated; visible only to permitted staff of that store |
+| **Operational** | Logs, traces, metrics | No secrets or personal data; pseudonymous identifiers only; time-limited |
+| **Public** | Published storefront content | Cacheable; still integrity-protected |
+
+## 3. Trust boundaries
+
+1. **Internet → edge.** Everything from a browser or client is untrusted.
+2. **Edge → application.** Only the edge reaches the origin; the origin rejects direct traffic.
+3. **Storefront server → API.** Authenticated with short-lived service tokens; the store identity is asserted by the storefront and verified by the token.
+4. **Application → database.** The runtime role cannot bypass row-level security; the system role is available only to designated system code.
+5. **Application → external providers.** Outbound calls go through adapters with timeouts; inbound notifications are verified by signature.
+6. **Merchant content → everyone else.** Rich text, custom code, uploads and URLs cross from one tenant into pages viewed by shoppers and staff.
+7. **Platform staff → merchant data.** Crosses the tenant boundary on purpose and is therefore gated, time-limited and audited.
+
+## 4. Threat model
+
+| # | Threat | Controls |
+| --- | --- | --- |
+| T1 | **Cross-tenant access** — changing an identifier to reach another store's data | Membership check before any handler; repositories bound to the tenant transaction; forced row-level security; composite foreign keys; foreign resources answer `404`; automated isolation suite on every build |
+| T2 | **Merchant account takeover** — credential stuffing, phishing | Argon2id hashing; breached-password check; rate limits and bot challenge; MFA; new-device alerts; session revocation; re-authentication for sensitive actions |
+| T3 | **Session theft or fixation** | `HttpOnly`, `Secure`, `__Host-` cookies; opaque tokens stored hashed; rotation at sign-in and privilege change; idle and absolute timeouts; strict content-security policy |
+| T4 | **Stored cross-site scripting** through product descriptions, pages, reviews | Server-side sanitization on write against an allow-list; framework escaping on output; a single audited component renders rich text; content-security policy |
+| T5 | **Malicious custom code** in a theme stealing shopper data | Custom HTML only in sandboxed frames with an opaque origin; custom CSS sanitized; no custom code on checkout, order-status or account pages |
+| T6 | **Cross-store cookie attacks** | Stores live on a separate registrable domain from the platform; that domain is registered on the Public Suffix List; cookies are host-only |
+| T7 | **Cross-site request forgery** against the admin | `SameSite` cookies; strict `Origin` allow-list; mandatory custom header on state-changing requests; no state change on `GET` |
+| T8 | **Checkout tampering** — altered prices or totals | Server-authoritative totals; the paid amount is verified with the provider before an order is created |
+| T9 | **Payment replay or duplication** | Signature verification; deduplication by provider event; idempotent completion; unique order per cart in the database |
+| T10 | **Server-side request forgery** through image-import URLs or webhook destinations | One hardened outbound fetcher (§6.5) for every user-supplied URL |
+| T11 | **Malicious uploads** — scripted SVG, disguised files, decompression bombs | Content sniffing; size and dimension limits; SVG sanitization; private originals; served from a separate domain with `nosniff` |
+| T12 | **Injection** | Parameterized queries only; validated, allow-listed sort and filter fields; no dynamic SQL from input |
+| T13 | **Domain takeover** — claiming someone else's domain, or dangling DNS after removal | Ownership proof by TXT record; one store per hostname; release on removal; periodic re-verification |
+| T14 | **Resource exhaustion** by one tenant or an attacker | Edge WAF and rate limits; per-store API limits and job concurrency caps; query timeouts; bounded lists; CDN caching |
+| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch; abuse signals and takedown workflow; per-store outbound email limits; spam protection on forms |
+| T16 | **Insider misuse** | Least-privilege staff roles; single sign-on with MFA; impersonation with reason, time limit and audit; alerts on unusual access |
+| T17 | **Secret leakage** in code, logs or responses | Secret manager; envelope encryption; log redaction with tests; secret scanning; write-only credential fields |
+| T18 | **Supply-chain compromise** | Lockfile and pinned versions; dependency scanning; restricted install scripts; software bill of materials; minimal, non-root container images |
+| T19 | **Forged provider notifications** | Per-configuration signing secrets; timestamp tolerance; raw-body verification |
+| T20 | **Enumeration** of accounts, orders or previews | Uniform authentication responses; unguessable tokens of at least 128 bits for order status and previews; rate limits |
+
+The threat model is reviewed at the start of every phase that adds a new surface, and before each milestone.
+
+## 5. Authentication and sessions
+
+### 5.1 Merchants and staff
+
+| Aspect | Rule |
+| --- | --- |
+| Passwords | Minimum 10 characters, no composition rules, checked against breached-password data; hashed with Argon2id at or above current OWASP parameters, tuned to roughly 100 ms; parameters stored with the hash and upgraded at sign-in |
+| Sessions | Opaque 256-bit random token; only its hash is stored; cookie `__Host-` prefixed, `HttpOnly`, `Secure`, `SameSite=Lax` |
+| Lifetime | Idle timeout 7 days; absolute lifetime 30 days; rotated at sign-in, after MFA and on password change; all sessions revoked on password reset |
+| Email verification | Single-use token, valid 24 hours; required before a store can launch |
+| Password reset | Single-use token, valid 60 minutes; response never reveals whether the email exists |
+| Invitations | Single-use token, valid 7 days; bound to the invited email |
+| MFA (P7) | Authenticator-app codes plus single-use recovery codes stored hashed; can be required per organization; passkeys in P8 |
+| Step-up | Payment settings, ownership transfer, store closure, API tokens and MFA changes require authentication within the last 15 minutes |
+| Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
+
+### 5.2 Shoppers
+
+- Guest checkout needs no account.
+- Sign-in uses a six-digit one-time code sent by email: valid 10 minutes, five attempts, rate-limited per email and IP.
+- The session cookie is host-only on the store's domain, `HttpOnly`, `Secure`, `SameSite=Lax`, and valid for that store only.
+
+### 5.3 Services and platform staff
+
+- **Storefront → API:** signed service token, five-minute lifetime, audience-bound; signing keys rotated.
+- **Platform staff:** separate origin and session realm; single sign-on; MFA mandatory (NFR-SEC-05); short sessions.
+
+## 6. Application security controls
+
+### 6.1 Input and output
+
+- Every request is validated at the boundary against its contract. Unknown fields are rejected on writes. Bodies, strings and arrays have size limits.
+- Rich text is sanitized **on write** against an allow-list of tags, attributes and URL schemes, and rendered through one audited component.
+- Output is escaped by the framework by default. Raw HTML rendering exists in exactly one place.
+- The admin, a high-privilege surface, never renders merchant-authored HTML unsanitized.
+- Redirect targets are validated against an allow-list to prevent open redirects.
+- Merchant-editable email templates use logic-less templating: variables only, no code execution; header values are validated.
+
+### 6.2 Browser protections
+
+| Control | Setting |
+| --- | --- |
+| Transport | HTTPS only; HSTS on all platform and store domains |
+| Content-security policy | Strict, nonce-based for the admin and for checkout, order-status and account pages; a baseline policy for themed storefront pages |
+| Framing | Admin: not frameable. Storefront: frameable only by the admin origin, and only in draft mode |
+| Cross-origin requests | Auth and Admin APIs accept only the admin origin, with credentials. The Storefront API accepts publishable-key requests without credentials; stores may restrict origins |
+| Other headers | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` |
+
+### 6.3 Request forgery
+
+Cookie-authenticated, state-changing requests must present an `Origin` on the allow-list **and** a custom header that browsers will not send cross-site without a successful preflight. Stores being on a different registrable domain means no merchant-controlled page is ever same-site with the admin.
+
+### 6.4 Uploads
+
+Declared type and size are checked before an upload slot is issued; after upload the real content type is sniffed, images are measured, and SVG is sanitized. Originals are private. Public delivery is through signed transform URLs on a separate domain. Anything that is not an image is served as a download.
+
+### 6.5 Outbound requests to user-supplied addresses
+
+All such requests — importing images by URL, verifying domains, delivering webhooks (P8) — use one fetcher that:
+
+1. allows only `https` (and `http` for image import), on standard ports;
+2. resolves the hostname and rejects private, loopback, link-local and cloud-metadata addresses;
+3. connects to the resolved address it validated, so DNS cannot change between check and use;
+4. re-validates on every redirect, with a redirect limit;
+5. enforces response size and time limits.
+
+### 6.6 Rate limiting and bots
+
+Edge rules protect against volumetric attacks; application limits are per store and per client ([API design §8](04-api-design.md#8-rate-limiting)). Sign-up, sign-in, password reset, one-time codes, contact forms and newsletter sign-up are bot-protected.
+
+### 6.7 Errors and logs
+
+Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it.
+
+## 7. Authorization and tenant isolation
+
+- Authorization is **deny by default**: every admin route declares one required permission, and a build check fails if one does not ([API design §5](04-api-design.md#5-authorization)).
+- Access requires store membership **and** permission **and** plan entitlement.
+- Tenant isolation is layered as described in [System architecture §7.4](01-system-architecture.md#74-isolation-layers). The two independent enforcement layers are application scoping and forced row-level security.
+- **Verification:** an automated suite creates two stores and, for every tenant endpoint discovered from the API contracts, asserts that an actor from one store cannot read, list, modify or delete the other's resources. New endpoints are covered automatically. A second test deliberately removes an application-level filter and proves that the database still blocks the access.
+
+## 8. Payment security and PCI scope
+
+- Card details are entered only into fields hosted by the payment provider. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
+- Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change.
+- Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI.
+- Test and live credentials are stored and used separately; test mode can never touch live credentials.
+- Open point for legal review in P7-WP6: the platform's own PCI obligations as a service provider to merchants.
+
+## 9. Data retention
+
+Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Periods are defaults, configurable where the law of the launch market requires.
+
+| Data | Kept for | Then |
+| --- | --- | --- |
+| Orders, transactions, invoices | Life of the store, and the legal retention period after it (default 10 years) | Deleted; personal data anonymized earlier on a valid erasure request |
+| Customers | Until erased on request or the store is deleted | Anonymized or deleted |
+| Carts without an email | 30 days after last activity | Deleted |
+| Carts with an email (abandoned checkouts) | 90 days | Deleted |
+| Merchant sessions | Until expiry plus 30 days | Deleted |
+| Shopper sign-in codes · idempotency keys | 24 hours | Deleted |
+| Store audit log | 24 months (minimum 12) | Partition dropped |
+| Outbox events | 30 days after publication | Partition dropped |
+| Provider notification payloads · email log · form submissions | 90 days | Deleted |
+| Analytics events (raw) | 14 months; aggregates are kept | Partition dropped |
+| Import and export files | 7 days | Deleted |
+| Application logs · traces | 30 days · 14 days | Expired |
+| Database backups | 35 days | Expired |
+| Closed stores | 30 days in which the owner can reopen | All store data deleted; backups age out |
+
+## 10. Privacy
+
+| Topic | Position |
+| --- | --- |
+| **Roles** | For shopper data the merchant is the controller and the platform is the processor. For merchant account data the platform is the controller |
+| **Agreements** | Terms of service, privacy policy, data-processing agreement, acceptable-use policy and cookie policy, with versioned acceptance records (DAT-003) |
+| **Sub-processors** | A published list (hosting, email, payments, error tracking), updated before a new one is used |
+| **Data-subject rights** | Merchants fulfil shopper requests with built-in export and erasure tools (CUS-006). Erasure anonymizes order records that must legally be kept, and propagates to the search index and analytics |
+| **Consent** | Marketing consent is stored with time and source; every marketing email has one-click unsubscribe. Cookie consent is recorded per visitor by category (SFR-011) |
+| **Analytics** | First-party and pseudonymous: no raw IP addresses stored, no cross-site identifiers, no third-party cookies set by the platform |
+| **Minimization** | Collect only what a feature needs; personal-data columns are tagged, which drives export, erasure and redaction |
+| **Location** | Data is stored in the region chosen in decision D3. Regional cells are the path to data-residency requirements |
+
+## 11. Secrets and key management
+
+- Runtime secrets come from the secret manager, injected at start. Nothing secret is committed, baked into an image, or shipped to a browser.
+- Each environment has its own keys and secrets. Production access is restricted and logged.
+- Rotation: service signing keys and webhook secrets every 90 days; database credentials through the platform's rotation mechanism; encryption keys rotated by the key-management service with old versions kept for decryption.
+- A rotation drill is part of launch hardening (P7-WP8), and a leaked-credential runbook exists before the first production deployment.
+
+## 12. Audit logging
+
+**Recorded:** sign-in and sign-out, failed sign-ins, password and MFA changes; membership, role and invitation changes; changes to payment, tax, shipping, checkout and domain settings; theme publishing; refunds, cancellations and manual payment marks; data exports and erasures; API token and app changes; every platform-staff action and impersonation session.
+
+**Each entry:** actor (user, staff, app or system), action, target, time, IP address, user agent, request identifier, and a summary of what changed — without secrets.
+
+**Integrity:** the runtime role can insert and read audit rows but not update or delete them. Entries are retained per §9 and exposed to merchants in the admin (IDN-008).
+
+## 13. Platform staff access
+
+| Role | Can |
+| --- | --- |
+| Support | View organizations and stores; impersonate read-only with a reason |
+| Finance | View and adjust subscriptions, credits and invoices |
+| Trust & safety | Review abuse reports; suspend and reinstate stores |
+| Admin | Manage staff, flags, plans and the theme catalog |
+
+Rules: least privilege by default; single sign-on and MFA; no shared accounts; production database access is just-in-time, approved and logged. **Impersonation** requires a reason, lasts at most 60 minutes, is read-only unless explicitly elevated, shows a persistent banner, cannot reach billing payment methods, provider credentials or security settings, and is visible to the merchant in their audit log (PLT-002).
+
+## 14. Trust and safety
+
+- An acceptable-use policy defines prohibited stores and products.
+- Signals: sign-up velocity, disposable email domains, brand-impersonation keywords in handles and domains, payment-failure anomalies, abuse reports, spam complaints.
+- Workflow: report → review queue → warn, restrict or suspend → appeal. Suspension takes the storefront offline with an unavailable page and is recorded with its reason (PLT-003).
+- Legal and law-enforcement requests follow a documented, logged process.
+
+## 15. Secure development lifecycle
+
+| Stage | Practice |
+| --- | --- |
+| Design | Threat-model review when a phase adds a surface; ADR for security-relevant decisions |
+| Code | Security checklist in the pull-request template; mandatory review by a code owner for authentication, authorization, payments, row-level-security helpers and the outbound fetcher |
+| Build | Static analysis, dependency scanning, secret scanning and license checks on every change |
+| Test | Isolation suite; authorization matrix; XSS and SSRF test corpora; fault injection on payment paths |
+| Release | Dynamic scan before each milestone; independent penetration test before GA and annually |
+| Operate | Vulnerability response times of NFR-SEC-08; published disclosure policy and `security.txt` |
+
+## 16. Incident response
+
+1. **Detect** — alert, report or anomaly.
+2. **Triage** — assign severity and an incident lead.
+3. **Contain** — revoke, block, disable or roll back; preserve evidence.
+4. **Eradicate and recover** — fix the cause, restore service, verify.
+5. **Notify** — affected merchants, and regulators within legal deadlines when personal data is involved.
+6. **Review** — blameless write-up with actions, within five working days.
+
+Runbooks exist before GA for: leaked credential, suspected cross-tenant exposure, payment anomaly, compromised staff account, and denial-of-service.
+
+## 17. Compliance roadmap
+
+| When | Deliverable |
+| --- | --- |
+| P1 | Tenant-isolation suite; audit trail; authentication controls |
+| P4 | SAQ A design verified on the real checkout; credential encryption |
+| P6 | Cookie consent and consent records |
+| P7 | Privacy tooling, legal documents and acceptance tracking, accessibility audit, penetration test, PCI evidence pack, incident runbooks |
+| After GA | SOC 2 Type I, then Type II; ISO 27001 if the market asks for it |
+| Per launch market (D1) | Local consumer, tax, invoicing and data rules reviewed with counsel before launch there |

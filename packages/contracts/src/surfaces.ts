@@ -1,0 +1,63 @@
+/** The API surfaces of API design §1. Each has its own base path and its own OpenAPI document. */
+export const API_SURFACE_NAMES = [
+  'system',
+  'auth',
+  'admin',
+  'storefront',
+  'platform',
+  'webhooks',
+] as const;
+
+export type ApiSurface = (typeof API_SURFACE_NAMES)[number];
+
+export interface ApiSurfaceInfo {
+  readonly title: string;
+  readonly description: string;
+  /** The path prefix of every route of the surface; `null` for the system routes. */
+  readonly basePath: `/${string}` | null;
+}
+
+export const API_SURFACES: Readonly<Record<ApiSurface, ApiSurfaceInfo>> = Object.freeze({
+  system: {
+    title: 'System API',
+    description:
+      'Liveness, readiness and version of the API process, for load balancers and operators.',
+    basePath: null,
+  },
+  auth: {
+    title: 'Auth API',
+    description: 'Sign-up, sign-in and sessions of merchants and their staff.',
+    basePath: '/auth/v1',
+  },
+  admin: {
+    title: 'Admin API',
+    description: 'Everything the admin does. Store resources are addressed by `{storeId}`.',
+    basePath: '/admin/v1',
+  },
+  storefront: {
+    title: 'Storefront API',
+    description: 'Catalog, cart, checkout and accounts for first-party and headless storefronts.',
+    basePath: '/storefront/v1',
+  },
+  platform: {
+    title: 'Platform API',
+    description: 'The back end of the internal platform console.',
+    basePath: '/platform/v1',
+  },
+  webhooks: {
+    title: 'Inbound webhooks',
+    description: 'Notifications from payment, billing, email and domain providers.',
+    basePath: '/webhooks',
+  },
+});
+
+/** The surface whose base path contains `path`, or `system` when no base path does. */
+export function surfaceOfPath(path: string): ApiSurface {
+  for (const surface of API_SURFACE_NAMES) {
+    const { basePath } = API_SURFACES[surface];
+    if (basePath !== null && (path === basePath || path.startsWith(`${basePath}/`))) {
+      return surface;
+    }
+  }
+  return 'system';
+}

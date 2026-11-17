@@ -1,0 +1,346 @@
+# Commerce Flows
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [Data model](03-data-model.md) · [API design](04-api-design.md) · [Testing strategy](../engineering/02-testing-strategy.md) · [ADR-008, ADR-011, ADR-014](../adr/0001-foundational-decisions.md)
+
+This document specifies the behavior of everything that touches money, stock or orders. These rules are the ones that must never be wrong; each is backed by mandatory tests (§13).
+
+## 1. Principles
+
+1. **The server decides.** Prices, discounts, shipping, taxes and totals are computed on the server from stored data. Nothing price-related is accepted from a client.
+2. **One totals engine.** A single pure function computes totals for the cart, the checkout and the order. There is no second implementation anywhere.
+3. **Integers only.** Money is integer minor units with a currency. No floating point.
+4. **Idempotent by construction.** Any operation that a client, a provider or a job may repeat produces the same result the second time.
+5. **A paid shopper always gets an order.** When money has been taken for an unchanged cart, the order is created even if something else (stock, a discount limit) changed meanwhile; the anomaly is flagged for the merchant.
+6. **Explicit state machines.** Every status has a defined set of transitions; anything else is rejected.
+7. **Facts are immutable.** Orders, transactions, inventory movements and timeline events are snapshots or append-only records.
+
+## 2. Totals calculation
+
+### 2.1 Pipeline
+
+The engine takes: lines (unit price, quantity, taxable flag), applicable discounts, the selected shipping rate, the tax configuration for the destination, and the currency. It returns every intermediate amount, so the cart display, the checkout summary and the order snapshot are literally the same numbers.
+
+| Step | Calculation |
+| --- | --- |
+| 1. Line subtotals | `line_subtotal = unit_price × quantity` |
+| 2. Targeted discounts | Discounts limited to products or collections reduce their eligible lines. Percentages are rounded per line; fixed amounts are allocated across eligible lines |
+| 3. Order-level discounts | Applied to the remaining merchandise value and allocated across all lines in proportion to their remaining value |
+| 4. Net lines | `line_net = line_subtotal − line_discounts`, never below zero |
+| 5. Shipping | The selected rate; a free-shipping discount reduces it to zero |
+| 6. Taxes | Per line and per rate, on `line_net`; on shipping if the store taxes shipping (§10) |
+| 7. Totals | `subtotal = Σ line_subtotal` · `discount_total = Σ discounts` · `shipping_total` · `tax_total = Σ tax` · `total = Σ line_net + net shipping + tax_total` (tax-exclusive stores) or `Σ line_net + net shipping` (tax-inclusive stores) |
+
+### 2.2 Rounding and allocation
+
+- Rounding is **half-up to the currency's minor unit**, applied at the line level for discounts and per tax line for taxes. The currency's exponent comes from a table (two decimals for most, zero or three for some).
+- Splitting an amount across lines uses the **largest-remainder method**: each line gets the floor of its share and the leftover units go to the lines with the largest fractional parts. Allocations therefore always sum exactly to the amount split.
+- The engine stamps its `calculation_version` on the result. Orders store it, so historical orders can always be explained even after rules evolve.
+
+### 2.3 Worked example
+
+Two lines — A: 2 × 19.99, B: 1 × 45.00 — a 10% order discount, shipping 5.00, 20% tax, shipping taxable. Amounts in minor units.
+
+| | Tax-exclusive store | Tax-inclusive store |
+| --- | --- | --- |
+| Line subtotals | A 3998 · B 4500 → subtotal 8498 | Same |
+| Discount 10% | 850, allocated A 400 · B 450 | Same |
+| Net lines | A 3598 · B 4050 → 7648 | Same |
+| Shipping | 500 | 500 |
+| Tax | A 720 · B 810 · shipping 100 → 1630 | A 600 · B 675 · shipping 83 → 1358 (contained in the prices) |
+| **Total** | 7648 + 500 + 1630 = **9778** | 7648 + 500 = **8148** |
+
+This example is one of the golden test vectors.
+
+### 2.4 Invariants (property-tested)
+
+All amounts are non-negative integers · allocations sum to the amount allocated · `total` equals the sum of its parts · the same input always gives the same output · for a single rate, the tax-inclusive and tax-exclusive computations of the same net price agree within one minor unit per tax line.
+
+## 3. Cart
+
+The cart is the single mutable pre-order record and carries the checkout data: contact, addresses, chosen shipping rate, discount codes ([ADR-014](../adr/0001-foundational-decisions.md)).
+
+```mermaid
+stateDiagram-v2
+    [*] --> active
+    active --> locked: payment session created
+    locked --> active: session cancelled, failed or expired, or cart edited
+    locked --> completed: payment confirmed and order created
+    active --> completed: manual payment method and order created
+    active --> expired: no activity for the retention period
+    completed --> [*]
+    expired --> [*]
+```
+
+Rules:
+
+- A guest cart is addressed by an opaque token stored in a first-party cookie; the database stores only its hash.
+- Totals are **recomputed from live data on every read** while the cart is `active`. If a price or availability changed since the shopper last saw it, the response says so.
+- A line whose variant is no longer purchasable is flagged and must be removed before checkout.
+- Creating a payment session **locks** the cart: totals are frozen, stock is reserved, discount usage is claimed. Editing a locked cart cancels the open payment session first, releases everything, and returns the cart to `active`.
+- `checkout_started_at` is set when the email is first captured; this is what makes a cart recoverable as an abandoned checkout (CHK-010).
+
+## 4. Checkout and order creation
+
+```mermaid
+sequenceDiagram
+    participant S as Shopper browser
+    participant SF as Storefront server
+    participant A as API
+    participant P as Payment provider
+    participant W as Worker
+    S->>SF: Submit contact and delivery address
+    SF->>A: PATCH cart
+    A-->>SF: Cart with shipping rates and totals
+    S->>SF: Choose shipping method
+    SF->>A: PUT shipping rate
+    A-->>SF: Final totals
+    S->>SF: Continue to payment
+    SF->>A: POST payment session with idempotency key
+    A->>A: Lock cart, reserve stock, claim discount usage
+    A->>P: Create payment for the exact total
+    P-->>A: Payment reference and client secret
+    A-->>SF: Payment session
+    S->>P: Enter payment details in hosted fields and authenticate
+    P-->>S: Result
+    par Client return
+        S->>SF: Return to the store
+        SF->>A: POST complete
+        A->>A: CompleteCheckout
+    and Provider notification
+        P->>A: Webhook payment succeeded
+        A->>W: Enqueue verified event
+        W->>W: CompleteCheckout
+    end
+    Note over A,W: The same idempotent use case. Exactly one order is created.
+    A-->>SF: Order
+    SF-->>S: Order status page
+```
+
+### 4.1 `CompleteCheckout`
+
+One use case, called by both the client return and the provider notification. Step 1 is a read-only provider call made first, so that no lock or database connection is held during network I/O; steps 2 to 10 run in one database transaction.
+
+1. Load the payment session and **ask the provider** for the payment's current status. Neither the client's word nor the webhook payload alone is trusted.
+2. Open the transaction and lock the cart row (`SELECT … FOR UPDATE`).
+3. If an order already exists for this cart, return it. *(Idempotency.)*
+4. Verify that the payment is authorized or captured and that its amount and currency equal the cart's frozen total. On any mismatch, do not create an order; hand the payment to the reconciliation path (§12) and alert.
+5. Take the next order number from the store's counter (row lock).
+6. Insert the order, its lines, tax lines, discount lines and shipping line from the totals engine's breakdown, plus the payment transaction.
+7. Convert stock reservations into commitments (§6).
+8. Record the discount redemption, create or match the customer, mark the cart `completed`.
+9. Insert `order.placed` — and `order.paid` if captured — into the outbox.
+10. Commit and return the order.
+
+The unique constraint on `(store_id, cart_id)` in `orders` is the database-level backstop: even two simultaneous executions cannot create two orders.
+
+### 4.2 Manual payment methods
+
+Cash on delivery and bank transfer have no provider payment. `complete` creates the order directly with financial status `pending`, and commits stock in the same transaction. If a "stop selling" variant has insufficient stock at that moment the request fails with `insufficient_stock` — no money has moved, so refusing is safe. Staff later record payment with "mark as paid".
+
+## 5. Payments
+
+### 5.1 Model
+
+- Merchants connect **their own** provider accounts ([ADR-008](../adr/0001-foundational-decisions.md)). The platform never holds shopper funds.
+- Card data is entered only in provider-hosted fields. Platform systems see a provider reference, the amount and the status — nothing else.
+- Each provider is an adapter implementing `PaymentProvider`: create, update, retrieve, capture, cancel, refund, parse webhook. Adapters declare capabilities (redirect flow, manual capture, partial refunds, wallets).
+- A shared **conformance suite** runs the same scenarios against every adapter (PAY-008).
+
+### 5.2 Payment session states
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> requires_action: shopper authentication needed
+    requires_action --> authorized: authentication succeeded
+    pending --> authorized: authorized
+    authorized --> captured: captured
+    pending --> captured: authorized and captured in one step
+    pending --> failed: declined
+    requires_action --> failed: authentication failed
+    pending --> canceled: cart edited or shopper left
+    requires_action --> canceled: cart edited or shopper left
+    pending --> expired: time limit reached
+    captured --> [*]
+    failed --> [*]
+    canceled --> [*]
+    expired --> [*]
+```
+
+Transitions are monotonic: a late or out-of-order notification can never move a session backwards.
+
+### 5.3 Provider notifications
+
+1. The raw request is stored, then its signature is verified with the secret of the matching provider configuration.
+2. The event is deduplicated by the provider's event identifier.
+3. It is queued and processed asynchronously, serialized per payment.
+4. Processing updates the session state and triggers `CompleteCheckout`, refund reconciliation, or nothing.
+
+### 5.4 Capture modes
+
+Automatic capture is the default. Manual capture — authorize at checkout, capture later from the order page, with reminders before the authorization expires — is a store setting from P6 (PAY-009).
+
+## 6. Inventory
+
+### 6.1 Quantities
+
+For a tracked variant at a location:
+
+| Quantity | Meaning |
+| --- | --- |
+| `on_hand` | Physically in stock |
+| `committed` | Allocated to placed orders not yet fulfilled |
+| `reserved` | Held by open payment sessions, with an expiry |
+| `available` | `on_hand − committed − reserved` — what shoppers can buy |
+
+Untracked variants skip all of this.
+
+### 6.2 Operations
+
+| Event | Effect | Ledger entry |
+| --- | --- | --- |
+| Staff adjustment | `on_hand ± n` | `adjustment`, with reason |
+| Payment session created | `reserved + n` (only if `available ≥ n` for "stop selling" variants) | Reservation row |
+| Session cancelled or expired | `reserved − n` | Reservation released |
+| Order placed | `reserved − n`, `committed + n` | `sale` |
+| Order placed with a manual method | `committed + n` directly | `sale` |
+| Fulfillment | `on_hand − n`, `committed − n` | `fulfillment` |
+| Cancellation of unfulfilled items | `committed − n` | `cancel` |
+| Refund with restock of returned items | `on_hand + n` | `restock` |
+
+Every change to `on_hand` or `committed` writes an `inventory_movements` row in the same transaction; the ledger always sums to the level (NFR-DATA-03).
+
+### 6.3 No overselling
+
+Reservation is one atomic statement. If it updates no row, there is not enough stock:
+
+```sql
+UPDATE tenant.inventory_levels
+   SET reserved = reserved + $qty, updated_at = now()
+ WHERE store_id = $store AND variant_id = $variant AND location_id = $location
+   AND ($policy = 'continue' OR on_hand - committed - reserved >= $qty);
+```
+
+A reaper job releases reservations whose payment session expired. If a reservation has expired by the time a successful payment is completed, the stock is re-acquired; if that is impossible for a "stop selling" variant, the order is still created (principle 5), marked **oversold** on its timeline, and the merchant is alerted. This can only happen when a payment succeeds after its session's time limit.
+
+## 7. Order status
+
+An order has three independent statuses.
+
+**Financial status:**
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending
+    pending --> authorized: payment authorized
+    pending --> paid: payment captured or marked as paid
+    authorized --> paid: captured
+    authorized --> voided: authorization cancelled
+    pending --> voided: cancelled before payment
+    paid --> partially_refunded: partial refund
+    partially_refunded --> partially_refunded: further partial refund
+    partially_refunded --> refunded: remainder refunded
+    paid --> refunded: full refund
+```
+
+**Fulfillment status:**
+
+```mermaid
+stateDiagram-v2
+    [*] --> unfulfilled
+    [*] --> not_required: nothing to ship
+    unfulfilled --> partially_fulfilled: some items shipped
+    unfulfilled --> fulfilled: all items shipped
+    partially_fulfilled --> fulfilled: remaining items shipped
+```
+
+**Order status:** `open` ↔ `archived` (archiving hides finished orders from default views), and `open` → `cancelled`.
+
+Every transition is validated, changes the order's `version`, appends a timeline event, and emits a domain event.
+
+## 8. Fulfillment, refunds and cancellation
+
+**Fulfillment.** Staff select lines and quantities (never more than remains unfulfilled), optionally add carrier and tracking, and confirm. Stock moves from committed to gone, the fulfillment status is recalculated, and the shopper is notified. Tracking can be updated later, which notifies again.
+
+**Refund.**
+
+1. The refund screen asks the API to **calculate** a proposal: selected lines and quantities, their share of discounts and taxes, optional shipping amount, and the maximum refundable amount.
+2. On confirmation, a refund and a pending transaction are recorded and the provider is called with an idempotency key.
+3. On success the transaction is marked successful, `refunded_amount` and the financial status are updated, chosen items are restocked, and the shopper is notified.
+4. On provider failure the transaction is marked failed and nothing else changes; staff can retry.
+
+The total refunded can never exceed the amount captured (a property-tested invariant). Orders paid by manual methods record refunds without a provider call.
+
+**Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified.
+
+## 9. Discounts
+
+- **v1 (P4):** one discount code per cart. **P6** adds automatic discounts, "buy X, get Y", and combination rules.
+- Eligibility — status, date range, minimum subtotal or quantity, target products or collections, usage limits — is checked when the code is applied, on every recalculation, and when the payment session is created.
+- **Order of application** is the pipeline in §2.1: targeted discounts, then order-level discounts, then free shipping.
+- **Usage limits are strict.** Usage is claimed with a conditional atomic update when the payment session is created, and released if the session is cancelled or expires. Per-customer limits are checked against the cart's email and customer.
+- A discount can never make a line or the order negative.
+
+## 10. Taxes
+
+- The **destination** determines the rate: shipping address, or billing address when nothing ships, or the store's address as the last fallback.
+- Rates are looked up by country and, where defined, region. Several rates for one region are each recorded as a separate tax line and are additive (non-compounding) in v1.
+- Variants marked non-taxable are excluded. Shipping is taxed when the store setting says so.
+- Tax-exclusive stores: `tax = round(line_net × rate)`, added to the total. Tax-inclusive stores: `tax = line_net − round(line_net ÷ (1 + rate))`, already contained in the price.
+- The calculation sits behind `TaxProvider`, so an automated tax service can replace the rate tables later without touching the totals engine (TAX-004).
+
+## 11. Shipping rates
+
+1. Find the store's shipping zone that contains the destination. No zone means the store does not ship there: checkout stops with a clear message.
+2. Keep the zone's active rates whose conditions match the cart — price-based rates compare against the discounted merchandise value; weight-based rates against the total weight of shippable lines.
+3. Present them cheapest first; the shopper chooses one; the choice is stored on the cart as a snapshot.
+4. Carts with no shippable lines skip this step (FUL-003).
+
+## 12. Edge cases and failure handling
+
+| Situation | Behavior |
+| --- | --- |
+| Shopper edits the cart in another tab during payment | The edit cancels the open payment session, releases stock and discount usage, and unlocks the cart. The payment page detects this and restarts from the new totals |
+| Payment succeeds but the shopper never returns | The provider notification completes the order. The confirmation email links to the order status page |
+| The shopper returns before the notification arrives | `complete` verifies with the provider and creates the order. The later notification is a no-op |
+| Duplicate or out-of-order notifications | Deduplicated by event identifier; state transitions are monotonic; `CompleteCheckout` is idempotent |
+| Payment succeeds for a session that was cancelled or expired | If the cart is unchanged since the session was created, complete normally. Otherwise reverse the payment automatically (void or refund), alert, and email the shopper |
+| Amount or currency mismatch at completion | No order. Payment reversed automatically. High-severity alert — this indicates a defect or tampering |
+| Reservation expired before a late successful payment | Re-acquire stock; if impossible, create the order flagged oversold and alert the merchant |
+| Provider unavailable when creating a session | `provider_unavailable`. A circuit breaker hides that method temporarily; other methods remain |
+| Process crash during completion | The transaction rolls back. The retry (client or queue) repeats it safely |
+| Double click on "Pay" | One idempotency key per payment attempt; the second request returns the first result |
+| Price changes while a product is in the cart | Carts recalculate from live prices until locked. The shopper sees the change before paying |
+| Product archived or deleted while in the cart | The line is flagged unavailable and must be removed |
+| Store suspended during checkout | New payment sessions are refused. Payments already in flight still complete |
+| Refund fails at the provider | Refund marked failed; order unchanged; staff may retry |
+| Test mode | Sandbox credentials only; orders flagged as test and excluded from analytics; test and live credentials are stored separately |
+
+**Reconciliation.** A scheduled job compares the provider's recent payments with payment sessions and orders. A successful payment without an order is completed or reversed by the rules above; an order whose transaction is still pending is re-queried. Orphan and oversold counts are metrics with alerts (NFR-OBS-03).
+
+## 13. Notifications triggered
+
+| Event | Email | Recipient |
+| --- | --- | --- |
+| `order.placed` | Order confirmation | Shopper |
+| `order.placed` | New order | Staff who opted in |
+| `order.fulfilled`, `fulfillment.updated` | Shipping confirmation, shipping update | Shopper |
+| `order.refunded` | Refund notification | Shopper |
+| `order.cancelled` | Cancellation notice | Shopper |
+| Shopper sign-in requested | One-time sign-in code | Shopper |
+| `checkout.abandoned` (P6) | Recovery email with a link that restores the cart | Shopper |
+
+Each send is deduplicated by event and recipient, logged, and retried on provider failure. Email delivery never blocks or fails an order.
+
+## 14. Mandatory tests
+
+These are non-negotiable gates for the work packages that implement this document ([Testing strategy §5](../engineering/02-testing-strategy.md#5-mandatory-suites)):
+
+1. Golden vectors and property tests for the totals engine, at 95% branch coverage or better.
+2. Concurrency test: many shoppers buying the last units — never more orders than stock for "stop selling" variants.
+3. Idempotency test: simultaneous client return and provider notification, plus duplicated notifications — exactly one order.
+4. Usage-limit test: concurrent redemptions never exceed the limit.
+5. Refund property test: total refunded never exceeds the captured amount.
+6. Ledger consistency: movements always sum to levels after any sequence of operations.
+7. Fault injection: crash at each step of `CompleteCheckout`; provider timeouts; delayed and reordered notifications.
+8. Provider conformance suite for every payment adapter.

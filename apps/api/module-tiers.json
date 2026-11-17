@@ -1,0 +1,22 @@
+{
+  "$comment": "Dependency directions between the API's business modules (system architecture §6.3), lowest tier first. A module may import a module of its own tier or of a lower one, and only through that module's index.ts. dependency-cruiser enforces this in pnpm lint, and pnpm gen:module creates only modules listed here: placing a new module is an architecture decision.",
+  "tiers": [
+    ["identity", "tenancy", "domains", "billing", "platform", "audit"],
+    [
+      "catalog",
+      "inventory",
+      "customers",
+      "discounts",
+      "shipping",
+      "tax",
+      "payments",
+      "content",
+      "themes",
+      "media"
+    ],
+    ["cart"],
+    ["orders"],
+    ["checkout"],
+    ["notifications", "search", "analytics", "webhooks", "bulk"]
+  ]
+}

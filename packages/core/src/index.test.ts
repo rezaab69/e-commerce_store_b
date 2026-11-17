@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+
+import * as core from './index.ts';
+
+describe('the public interface of @sb/core', () => {
+  // A deliberate change to the public interface updates this list in the same change.
+  it('exports exactly these values', () => {
+    expect(Object.keys(core).toSorted()).toEqual([
+      'CURRENCY_CODES',
+      'ERROR_CODES',
+      'ID_PREFIXES',
+      'InvariantError',
+      'andThen',
+      'appError',
+      'assertNever',
+      'createUuidV7Generator',
+      'currencyExponent',
+      'decodeTypeId',
+      'encodeTypeId',
+      'err',
+      'invariant',
+      'isCurrencyCode',
+      'isErr',
+      'isIdPrefix',
+      'isOk',
+      'isUuid',
+      'manualClock',
+      'mapError',
+      'mapResult',
+      'money',
+      'moneyEquals',
+      'notFoundError',
+      'ok',
+      'parseCurrencyCode',
+      'parseMoney',
+      'parseTypeId',
+      'parseUuid',
+      'systemClock',
+      'unwrap',
+      'unwrapOr',
+      'uuidFromBytes',
+      'uuidToBytes',
+      'validationError',
+      'webCryptoRandom',
+      'zeroMoney',
+    ]);
+  });
+});

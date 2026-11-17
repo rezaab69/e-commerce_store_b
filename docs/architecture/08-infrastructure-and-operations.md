@@ -1,0 +1,230 @@
+# Infrastructure & Operations
+
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Tech stack](02-tech-stack.md) · [Security & compliance](07-security-and-compliance.md) · [ADR-013, ADR-015](../adr/0001-foundational-decisions.md)
+
+## 1. Principles
+
+1. **Managed services first.** The team operates the product, not databases and queues.
+2. **Portable by design.** Containers, PostgreSQL, a Redis-protocol store, S3-compatible storage and OTLP telemetry run on any major cloud. The reference deployment is AWS with Cloudflare at the edge; nothing in application code depends on either.
+3. **Everything as code.** Infrastructure, pipelines, dashboards and alerts live in the repository and are reviewed like code.
+4. **Environments are alike.** Local, staging and production differ in size and secrets, not in shape.
+5. **Deploys are boring.** Small, frequent, automated, reversible.
+6. **Observe from day one.** Every request is traceable before the first feature ships.
+
+## 2. Environments
+
+| Environment | Purpose | Data | Deployed by |
+| --- | --- | --- | --- |
+| **Local** | Development | Seeded demo stores | Developer, with Docker Compose |
+| **CI** | Automated verification | Ephemeral containers per run | Pipeline |
+| **Preview** (optional) | Review of a pull request | Seeded, ephemeral | Pipeline, per pull request |
+| **Staging** | Integration, release rehearsal, load tests | Synthetic; provider sandboxes only | Automatically on merge to `main` |
+| **Production** | Real merchants | Real; live providers | Promotion from staging |
+
+Staging uses its own `PLATFORM_DOMAIN` and `STORES_DOMAIN`, so cookies, TLS and custom-hostname flows are exercised exactly as in production.
+
+## 3. Local development
+
+Application processes run on the host with hot reload; backing services run in containers.
+
+| Component | Local address | Notes |
+| --- | --- | --- |
+| `api` | `http://localhost:4000` | HTTP process; `worker` runs alongside |
+| `admin` | `http://localhost:5173` | Vite dev server |
+| `storefront` | `http://<handle>.stores.localhost:3000` | Any subdomain of `localhost` resolves locally in modern browsers |
+| PostgreSQL 18 | `localhost:5432` | Roles and extensions created by the bootstrap script |
+| Valkey | `localhost:6379` | — |
+| Meilisearch | `localhost:7700` | — |
+| Object storage emulator | `localhost:9000`, console `localhost:9001` | RustFS, S3-compatible, path-style addressing; bucket and its CORS rule created by the bootstrap script |
+| imgproxy | `localhost:8080` | Signed URLs with a development key |
+| Mailpit | SMTP `localhost:1025`, inbox `http://localhost:8025` | Catches every outgoing email |
+| Telemetry (optional profile) | Collector and trace viewer | Enabled when tracing work |
+
+Everyday commands (created in P0): `pnpm infra:up` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm dev` · `pnpm test`. Container images are pinned to exact versions. The setup works on Windows (Docker Desktop with the WSL 2 backend), macOS and Linux.
+
+## 4. Production topology
+
+```mermaid
+flowchart TB
+    U["Shoppers and merchants"] --> EDGE["Edge: DNS, WAF, CDN, custom hostnames and TLS"]
+    EDGE --> STATIC["Static hosting: admin and platform console"]
+    EDGE --> LB["Load balancer"]
+
+    subgraph NET["Private network across three availability zones"]
+        LB --> API["api service"]
+        LB --> SF["storefront service"]
+        LB --> IMG["imgproxy service"]
+        WK["worker service"]
+        API --> POOL["Connection pooler"]
+        WK --> POOL
+        POOL --> PG[("PostgreSQL primary and standby")]
+        API --> VK[("Valkey with replica")]
+        WK --> VK
+        SF --> VK
+        API --> MS[("Meilisearch")]
+        WK --> MS
+        SF --> API
+    end
+
+    API --> OBJ[("Object storage")]
+    WK --> OBJ
+    IMG --> OBJ
+    API --> KMS["Secrets and key management"]
+    API --> EXT["External providers"]
+    WK --> EXT
+```
+
+| Capability | Reference deployment | Portable alternative |
+| --- | --- | --- |
+| Container runtime | AWS ECS on Fargate; Kubernetes when scale justifies it | Any container platform |
+| PostgreSQL | Amazon RDS or Aurora for PostgreSQL 18, multi-AZ, point-in-time recovery | Any managed PostgreSQL; self-managed with automated failover |
+| Connection pooling | RDS Proxy or PgBouncer in transaction mode | PgBouncer |
+| Valkey | Amazon ElastiCache for Valkey, with replica | Self-managed Valkey or Redis |
+| Search | Meilisearch on a container with a persistent volume, or its managed service | Same |
+| Object storage | Amazon S3 | Any S3-compatible service |
+| Edge | Cloudflare: DNS, CDN, WAF, custom hostnames with automatic TLS, bot challenge | Another CDN plus self-hosted on-demand TLS |
+| Secrets and keys | AWS Secrets Manager and KMS | A self-hosted secret manager |
+| Email | A transactional email provider behind `EmailProvider` | Any provider with an API or SMTP |
+| Telemetry | An OTLP-compatible backend for traces, metrics and logs; Sentry-compatible error tracking | Any OTLP backend |
+| Pipelines and registry | GitHub Actions and a container registry | Any CI and registry |
+| Infrastructure as code | OpenTofu or Terraform | — |
+
+Network rules: only the edge reaches the load balancer; data stores have no public address; services reach each other on private addresses; outbound traffic from the worker to user-supplied destinations goes through the hardened fetcher and a dedicated egress path.
+
+## 5. Domains, DNS and TLS
+
+| Hostname | Serves | TLS |
+| --- | --- | --- |
+| `<PLATFORM_DOMAIN>` | Marketing site (P7) | Edge certificate |
+| `admin.<PLATFORM_DOMAIN>` | Admin app | Edge certificate |
+| `api.<PLATFORM_DOMAIN>` | All APIs | Edge certificate |
+| `console.<separate internal domain>` | Platform console (P7) | Edge certificate; access-restricted |
+| `*.<STORES_DOMAIN>` | Every store's default address | Wildcard certificate |
+| `cdn.<STORES_DOMAIN>` | Media and transformed images | Wildcard certificate; cookieless |
+| Merchant custom domains | A store's own domain | Issued and renewed per hostname by the edge |
+
+**`STORES_DOMAIN` is a separate registrable domain** from `PLATFORM_DOMAIN`, and is submitted to the Public Suffix List early (during P3) because inclusion takes time. Together these guarantee that no store page shares a site with the admin or with another store ([ADR-013](../adr/0001-foundational-decisions.md)).
+
+**Connecting a custom domain (P5):**
+
+1. The merchant adds the hostname in the admin. The platform registers it with the edge provider through `DomainProvider`.
+2. The merchant creates two DNS records: a TXT record proving ownership and a CNAME (or the provider's apex equivalent) routing traffic.
+3. A background job polls verification and certificate status and updates the domain record.
+4. When the certificate is active, the host map is updated, the domain can be made primary, and other hostnames of the store redirect to it.
+5. Removing the domain or closing the store deregisters the hostname.
+
+## 6. Delivery pipeline
+
+### 6.1 On every pull request
+
+Install with cache → lint and type check → unit tests → integration tests against real PostgreSQL and Valkey → build → end-to-end smoke tests → security scans (static analysis, dependencies, secrets) → module-boundary and migration lint → API contract diff. Target: under ten minutes.
+
+### 6.2 On merge to `main`
+
+1. Build container images, tagged with the commit, with a software bill of materials.
+2. Deploy to staging: run migrations as a pre-deploy job, then a rolling update.
+3. Run smoke tests and a synthetic purchase in a staging store.
+4. Promote to production — a manual approval until the pipeline has earned trust, automatic afterwards.
+5. Production rollout as a canary: a small share of traffic for ten minutes, with automatic rollback if error rate or latency regress, then full rollout.
+
+### 6.3 Database migrations
+
+Schema changes follow **expand → migrate → contract**, so the running version and the next version always work against the same schema, and rolling back the application never needs a schema rollback.
+
+| Step | Example: renaming a column |
+| --- | --- |
+| Expand | Add the new column; application writes both |
+| Migrate | Backfill in batches from a job; application reads the new column |
+| Contract | A later release removes the old column |
+
+Operational rules: indexes are created concurrently; constraints are added unvalidated and validated separately; every migration sets a lock timeout; large backfills run as throttled jobs, never inside a migration.
+
+### 6.4 Releases and rollback
+
+- Releases are continuous. Unfinished features are merged behind feature flags, which also serve as kill switches.
+- Rollback means redeploying the previous image. Because migrations are backward compatible, this is always safe.
+- Every deploy is recorded with commit, author and time, and is visible on dashboards.
+
+## 7. Configuration and secrets
+
+- Configuration is read from the environment at start and validated against a schema; a process with invalid configuration does not start.
+- Secrets come from the secret manager at runtime, are scoped per environment and per service, and never appear in images, logs or the repository.
+- `.env.example` documents every variable; real `.env` files are git-ignored and used only locally.
+
+## 8. Observability
+
+| Signal | Content | Notes |
+| --- | --- | --- |
+| **Logs** | Structured JSON with timestamp, level, service, trace and request identifiers, store and actor identifiers, event name | Redacted; no request bodies on authentication and payment routes |
+| **Metrics** | Request rate, errors and duration per route; queue depth, age and failures; database and cache saturation; business metrics | Labeled by service and route; per-store breakdowns sampled to control cardinality |
+| **Traces** | End-to-end spans across storefront, API, database, queues and providers, using W3C trace context | All errors kept; successful requests sampled |
+| **Errors** | Grouped exceptions with release, environment, store and route | Source maps uploaded at build |
+| **Real-user monitoring** | Core Web Vitals from storefronts, sampled, first-party | Feeds NFR-PERF-01 and the merchant-facing performance view |
+| **Synthetic checks** | Uptime probes from several regions; a scripted purchase in a production test store every five minutes | The earliest warning for checkout problems |
+
+Dashboards: service overview; checkout and payments; storefront performance; queues and events; database; per-store investigation.
+
+## 9. Service level objectives and alerts
+
+| Objective | Indicator | Target |
+| --- | --- | --- |
+| Storefront availability | Successful responses ÷ all responses for storefront routes, measured at the edge | 99.95% monthly |
+| Checkout availability | Successful payment-session and completion requests ÷ all | 99.95% monthly |
+| Admin and API availability | Non-5xx responses ÷ all | 99.9% monthly |
+| Storefront latency | Origin render p95 ≤ 600 ms | 99% of five-minute windows |
+| API latency | Admin reads p95 ≤ 300 ms; Storefront API uncached reads p95 ≤ 200 ms | 95% of five-minute windows |
+| Event processing | Age of the oldest unpublished outbox event ≤ 10 s | 99% of the time |
+| Email timeliness | Transactional email handed to the provider within two minutes of its event | 99% |
+| Order integrity | Successful payments without an order after five minutes | Zero |
+
+**Alerting policy:** page on fast error-budget burn (the budget for the month would be gone within about two days) and on any order-integrity violation; open a ticket on slow burn; never page on a cause when a symptom alert already covers it. Every page links to a runbook.
+
+## 10. Backups and disaster recovery
+
+| Asset | Protection | Recovery |
+| --- | --- | --- |
+| PostgreSQL | Continuous log archiving for point-in-time recovery (35 days); daily snapshots; copy to a second region | Standby promotion for zone loss; point-in-time restore for corruption |
+| Object storage | Versioning; replication to a second region; lifecycle rules for temporary files | Restore previous versions |
+| Valkey | Replica and append-only persistence | Failover to replica. Queues can be repopulated by re-publishing outbox events from a point in time — safe because consumers are idempotent |
+| Search index | None needed | Rebuilt from PostgreSQL |
+| Infrastructure | Defined as code | Re-created from the repository |
+
+- Objectives for loss of the primary database or a zone: RPO ≤ 5 minutes, RTO ≤ 1 hour (NFR-AVAIL-02). Loss of a whole region is recovered from the second-region copies under a documented, annually tested procedure with longer objectives.
+- A restore drill runs every quarter; the first one happens before real merchants are onboarded.
+- Restoring a single store's data (DAT-004) is a support procedure built on point-in-time restore into a side database, planned for P9.
+
+## 11. Capacity and scaling
+
+| Signal | Response |
+| --- | --- |
+| Service CPU above 60% for ten minutes | Autoscale replicas |
+| Database CPU sustained above 60%, or connections above 70% of the pool | Add a read replica for reports; tune queries and indexes; scale the instance |
+| A table approaching 100 million rows | Partition by hash of `store_id` |
+| Valkey memory above 70% | Separate instances for queues and for cache |
+| Search index above 60% of node memory | Scale the node; later one index cluster per cell |
+| Origin render p95 above target while CPU is low | Profile loaders; widen caching |
+| Stores above 70% of the cell's tested capacity (NFR-SCAL-01) | Plan the second cell |
+
+Capacity is re-tested before GA and after any change that could move these limits.
+
+## 12. Runbooks
+
+Each runbook states symptoms, checks, actions and escalation. Required before GA:
+
+Deploy and rollback · failed migration · database failover and point-in-time restore · Valkey loss and outbox re-publication · search rebuild · queue backlog · payment provider outage · email provider outage · custom-domain and certificate problems · traffic spike or denial of service · leaked credential · suspected cross-tenant exposure · store suspension and reinstatement.
+
+## 13. Cost management
+
+- Cost is tracked per service and, approximately, per store (requests, storage, email, compute time), so pricing and fair-use limits rest on data.
+- The CDN cache-hit ratio is a cost metric as well as a performance metric.
+- Budgets and anomaly alerts per environment; non-production environments scale down outside working hours.
+- Storage lifecycle rules delete temporary files; image transforms are cached at the edge.
+
+## 14. Operational readiness by milestone
+
+| Milestone | Must be in place |
+| --- | --- |
+| **M0** — end of P0 | CI pipeline; local environment; structured logs and traces locally |
+| **M1 Alpha** — end of P4 | Staging with automated deploys; error tracking; basic dashboards; backups enabled; synthetic purchase in staging |
+| **M2 Private beta** — end of P6 | Production environment; SLO dashboards and alerts; business-hours on-call; first restore drill passed; deploy and rollback runbooks |
+| **M3 GA** — end of P7 | Round-the-clock on-call; all runbooks; load, soak and fault tests passed; disaster-recovery drill; public status page |

@@ -1,0 +1,21 @@
+# Git hooks (engineering standards §8), installed by the root `prepare` script on `pnpm install`.
+# Never bypass them with --no-verify.
+
+# Standard glob semantics: `**/` also matches files at the repository root.
+glob_matcher: doublestar
+
+pre-commit:
+  jobs:
+    - name: format
+      glob: '**/*.{js,mjs,cjs,ts,tsx,mts,cts,json,jsonc,yaml,yml,css}'
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: '**/*.{js,mjs,cjs,ts,tsx,mts,cts}'
+      run: pnpm exec eslint --fix --no-warn-ignored {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: conventional-commits
+      run: pnpm exec commitlint --edit {1}

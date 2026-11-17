@@ -1,0 +1,101 @@
+// Problem details (RFC 9457), the body of every error response (API design §7).
+import { type AppError, ERROR_CODES, type ErrorCode } from '@sb/core';
+import { z } from 'zod';
+
+import type { HttpStatus } from './route.ts';
+
+export const FieldIssue = z
+  .object({
+    path: z.string().meta({
+      description:
+        'Where the field is, for example `variants[0].price.amount`; empty for the whole body.',
+    }),
+    code: z.string().meta({ description: 'Why it is invalid, for example `too_small`.' }),
+    message: z.string(),
+  })
+  .meta({ id: 'FieldIssue', description: 'One invalid input field.' });
+
+export type FieldIssue = z.output<typeof FieldIssue>;
+
+export const Problem = z
+  .object({
+    type: z.string().meta({ description: 'A URI that identifies and documents the problem type.' }),
+    title: z.string(),
+    status: z.int().min(400).max(599),
+    code: z.enum(ERROR_CODES).meta({ description: 'Stable and machine-readable.' }),
+    detail: z.string(),
+    requestId: z.string().meta({ description: 'Identifies the request in the logs.' }),
+    errors: z.array(FieldIssue),
+    meta: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])).meta({
+      description: 'Facts about the failure, for example the `entitlement` a plan lacks.',
+    }),
+  })
+  .meta({ id: 'Problem', description: 'RFC 9457 problem details (API design §7).' });
+
+export type Problem = z.output<typeof Problem>;
+
+export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
+
+/** The one HTTP status of each error code. */
+export const ERROR_STATUS: Readonly<Record<ErrorCode, HttpStatus>> = Object.freeze({
+  bad_request: 400,
+  unauthenticated: 401,
+  payment_failed: 402,
+  forbidden: 403,
+  plan_limit_exceeded: 403,
+  not_found: 404,
+  conflict: 409,
+  idempotency_conflict: 409,
+  insufficient_stock: 409,
+  cart_locked: 409,
+  version_conflict: 412,
+  payload_too_large: 413,
+  unsupported_media_type: 415,
+  validation_error: 422,
+  discount_not_applicable: 422,
+  rate_limited: 429,
+  internal_error: 500,
+  provider_unavailable: 503,
+});
+
+export const ERROR_TITLE: Readonly<Record<ErrorCode, string>> = Object.freeze({
+  bad_request: 'Bad request',
+  unauthenticated: 'Authentication required',
+  payment_failed: 'Payment failed',
+  forbidden: 'Forbidden',
+  plan_limit_exceeded: 'Plan limit exceeded',
+  not_found: 'Not found',
+  conflict: 'Conflict',
+  idempotency_conflict: 'Idempotency key reused',
+  insufficient_stock: 'Insufficient stock',
+  cart_locked: 'Cart locked',
+  version_conflict: 'Version conflict',
+  payload_too_large: 'Payload too large',
+  unsupported_media_type: 'Unsupported media type',
+  validation_error: 'Validation failed',
+  discount_not_applicable: 'Discount not applicable',
+  rate_limited: 'Too many requests',
+  internal_error: 'Internal error',
+  provider_unavailable: 'Provider unavailable',
+});
+
+export interface ProblemOptions {
+  /** The identifier of the request that failed, also in its `X-Request-Id` header. */
+  readonly requestId: string;
+  /** The documentation of error types; the code is appended: `<typeBaseUrl>/<code>`. */
+  readonly typeBaseUrl: string;
+}
+
+/** The problem details of an expected failure; its message, issues and meta are client-safe. */
+export function toProblem(error: AppError, { requestId, typeBaseUrl }: ProblemOptions): Problem {
+  return {
+    type: `${typeBaseUrl.replace(/\/+$/, '')}/${error.code}`,
+    title: ERROR_TITLE[error.code],
+    status: ERROR_STATUS[error.code],
+    code: error.code,
+    detail: error.message,
+    requestId,
+    errors: error.issues.map(({ path, code, message }) => ({ path, code, message })),
+    meta: { ...error.meta },
+  };
+}

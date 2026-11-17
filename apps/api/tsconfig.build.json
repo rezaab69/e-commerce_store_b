@@ -1,0 +1,5 @@
+{
+  "extends": "@sb/config/tsconfig/nest-app.json",
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

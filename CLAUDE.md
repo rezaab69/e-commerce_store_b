@@ -1,0 +1,57 @@
+# StoreBuilder — project instructions
+
+Multi-tenant online store builder platform (working title "StoreBuilder", package scope `@sb/`).
+
+**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas) and P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`) are complete. Next work package: **P0-WP4**. Update this line when a phase completes.
+
+## Source of truth
+
+- **What to do next:** `docs/delivery/02-implementation-checklist.md`
+- **Plan and gates:** `docs/delivery/01-roadmap.md`
+- **Requirements:** `docs/product/02-functional-requirements.md`, `docs/product/03-non-functional-requirements.md`
+- **Design:** `docs/architecture/` (system, tech stack, data model, API, storefront and themes, commerce flows, security, infrastructure)
+- **How to write code here:** `docs/engineering/01-engineering-standards.md`, `docs/engineering/02-testing-strategy.md`
+- **Why things are the way they are:** `docs/adr/`
+- **Vocabulary:** `docs/glossary.md`
+
+## Working protocol
+
+1. Take the first unchecked work package whose dependencies are complete, or the one the user names. One work package at a time; do not start later scope early.
+2. Read the work package and the specification sections it links to before writing code. Do not re-decide what an ADR decided; if a decision looks wrong, propose a superseding ADR first.
+3. Read the current documentation of a library before first using it — the stack uses very recent major versions (see `docs/architecture/02-tech-stack.md` §3 and §6).
+4. Tests first for domain logic. Never weaken or delete a test to make it pass.
+5. Run the work package's **Verify** step and report the real output. A check that was not run is reported as not run.
+6. In the same change: tick the tasks, update the checklist's progress table, add a `Notes:` line for deviations, and update any specification the implementation changed.
+7. Ask before irreversible or outward-facing actions: pushing, deploying, deleting data, calling paid services.
+
+## Rules that are never broken
+
+- Every data-plane table has `store_id`, forced row-level security, and composite foreign keys; every tenant query runs inside `withStore()`.
+- Money is integer minor units plus a currency; all amounts are computed by `packages/pricing`.
+- The admin and the storefront use only the public API contracts in `packages/contracts`.
+- Card data never reaches platform systems — provider-hosted fields only.
+- A module imports another module only through its `index.ts`; it never touches another module's tables.
+- No database transaction stays open across a network call.
+- User-facing text is externalized (ICU); layouts use logical CSS properties and work right-to-left.
+- Outbound requests to user-supplied addresses go through the hardened fetcher.
+
+## Commands
+
+Run from the repository root; every command works on Windows, macOS and Linux.
+
+| Command | Does |
+| --- | --- |
+| `pnpm install` | Installs dependencies and the Git hooks; pnpm switches itself to the version in `packageManager` |
+| `pnpm lint` | ESLint in every package, Prettier check, dependency rules (dependency-cruiser), unused code (knip) |
+| `pnpm typecheck` | Type-checks every package |
+| `pnpm test` | Unit and property tests with coverage floors |
+| `pnpm test:integration` | Integration tests against the local services (`pnpm infra:up` first) |
+| `pnpm format` | Formats with Prettier (Markdown excluded) |
+| `pnpm --filter @sb/core test` | Runs one package's task |
+| `pnpm dev` | Runs the API and the worker in watch mode (`http://127.0.0.1:4000`); the front ends join in P0-WP5 |
+| `pnpm openapi` | Writes the OpenAPI 3.1 documents generated from the contracts to `apps/api/dist/openapi/` |
+| `pnpm gen:module <name>` | Scaffolds a backend module; the name must be placed in `apps/api/module-tiers.json` first |
+| `pnpm infra:up` | Starts the local services in Docker, waits until healthy, runs the idempotent bootstrap, reports status |
+| `pnpm infra:status` · `infra:logs` · `infra:bootstrap` · `infra:down` · `infra:reset` | Health report; follow logs; re-run the bootstrap; stop (data kept); delete all local data and start fresh |
+
+Local settings and their defaults are in `.env.example` (overrides in `.env`) for the services and in `apps/api/.env.example` (overrides in `apps/api/.env`) for the API; the local setup guide is in `README.md`. `pnpm db:*` arrives with P0-WP4.
