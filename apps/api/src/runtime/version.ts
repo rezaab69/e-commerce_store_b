@@ -2,6 +2,10 @@ import { readFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
+// P0-WP6 Verify: runtime code reaching the system data source, which bypasses row-level
+// security. dependency-cruiser must reject it. This branch is never merged.
+export { createSystemDatabase } from '@sb/db/system';
+
 export interface VersionInfo {
   readonly service: string;
   readonly version: string;
