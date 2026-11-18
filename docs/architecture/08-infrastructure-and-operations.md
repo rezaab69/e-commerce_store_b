@@ -119,6 +119,8 @@ Network rules: only the edge reaches the load balancer; data stores have no publ
 
 Install with cache → lint and type check → unit tests → integration tests against real PostgreSQL and Valkey → build → end-to-end smoke tests → security scans (static analysis, dependencies, secrets) → module-boundary and migration lint → API contract diff. Target: under ten minutes.
 
+The steps run as parallel jobs of GitHub Actions, each a required check of `main`, together with the container images and their bill of materials, license checks and workflow lint. The jobs, their local commands and the branch protection are described in [delivery pipeline](../engineering/03-delivery-pipeline.md).
+
 ### 6.2 On merge to `main`
 
 1. Build container images, tagged with the commit, with a software bill of materials.

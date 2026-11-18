@@ -53,6 +53,9 @@ Run from the repository root; every command works on Windows, macOS and Linux.
 | `pnpm test:e2e` | Playwright smoke tests with axe, on desktop and mobile; needs `pnpm infra:up` and, once, `pnpm --filter @sb/e2e install-browsers`; reuses the servers of `pnpm dev` |
 | `pnpm build` | Builds the API, the admin (`dist/`) and the storefront (`.next/`) |
 | `pnpm openapi` | Writes the OpenAPI 3.1 documents generated from the contracts to `apps/api/dist/openapi/` |
+| `pnpm api:diff [ref]` | Compares the OpenAPI documents with those of `ref` (default `origin/main`); fails on a breaking change (needs Docker) |
+| `pnpm coverage:report` · `check:budgets` | Every package against its coverage floors (after `pnpm test`); the admin's initial JavaScript against its budget (after `pnpm build`) |
+| `pnpm security:audit` · `security:licenses` · `security:secrets` · `security:code` · `security:workflows` | The pipeline's security gates; the last three run scanners in Docker. Policies and exceptions: `tools/ci/src/policy.ts`; pipeline: `docs/engineering/03-delivery-pipeline.md` |
 | `pnpm gen:module <name>` | Scaffolds a backend module; the name must be placed in `apps/api/module-tiers.json` first |
 | `pnpm infra:up` | Starts the local services in Docker, waits until healthy, runs the idempotent bootstrap, reports status |
 | `pnpm infra:status` · `infra:logs` · `infra:bootstrap` · `infra:down` · `infra:reset` | Health report; follow logs; re-run the bootstrap; stop (data kept); delete all local data and start fresh |

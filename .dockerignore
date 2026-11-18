@@ -1,0 +1,30 @@
+# Build context of the container images (apps/api/Dockerfile, apps/storefront/Dockerfile), which
+# is the repository root. Build output, local settings, Git data and tests stay out; every
+# workspace project's package.json stays in, because pnpm installs from the shared lockfile.
+
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/.turbo
+**/test-results
+**/playwright-report
+**/blob-report
+**/*.tsbuildinfo
+**/*.log
+**/*.stackdump
+
+# Local settings may hold real credentials; only the examples are committed.
+**/.env
+**/.env.*
+!**/.env.example
+
+# Tests and test fixtures are not part of any image.
+**/*.test.ts
+**/*.test.tsx
+
+.git
+.github
+.vscode
+docs
+infra

@@ -1,0 +1,19 @@
+# Paths the static analysis skips (pnpm security:code). This file replaces Semgrep's defaults.
+
+# Dependencies, build output and caches.
+node_modules/
+dist/
+.next/
+coverage/
+.turbo/
+test-results/
+playwright-report/
+
+# Generated code and lockfiles.
+apps/admin/src/routeTree.gen.ts
+pnpm-lock.yaml
+
+# Tests build hostile inputs on purpose; the code they exercise is scanned.
+*.test.ts
+*.test.tsx
+e2e/

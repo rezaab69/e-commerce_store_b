@@ -1,0 +1,80 @@
+# Automated dependency updates (tech stack §5): weekly, grouped. Minor and patch updates of npm
+# packages are merged automatically once every required check passes
+# (workflows/dependabot-auto-merge.yml); major updates arrive one per pull request and are planned.
+#
+# Security updates are not configured here: GitHub's dependency graph does not read the
+# two-document lockfile of pnpm 12, so the nightly audit (workflows/security.yml) reports
+# advisories instead.
+version: 2
+
+updates:
+  # Every package.json and the version catalog in pnpm-workspace.yaml.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    # A week passes before a release is proposed: compromised releases are usually found and pulled
+    # within days. It also stays above pnpm's one-day minimumReleaseAge, so pnpm installs every
+    # version Dependabot proposes.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      npm-minor-and-patch:
+        update-types: [minor, patch]
+
+  # Actions are pinned by commit; Dependabot updates the commit and its version comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      actions:
+        patterns: ['*']
+
+  # Base images of the application images, and the scanners of the pipeline (tools/ci).
+  - package-ecosystem: docker
+    directories:
+      - /apps/api
+      - /apps/storefront
+      - /tools/ci
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      images-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The local services; upgrade them one at a time and record each in tech stack §3.
+  - package-ecosystem: docker-compose
+    directory: /infra/docker
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+      timezone: Etc/UTC
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope

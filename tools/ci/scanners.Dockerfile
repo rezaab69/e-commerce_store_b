@@ -1,0 +1,16 @@
+# The scanners of the pipeline, one stage each, pinned by digest. Nothing builds this file:
+# tools/ci/src/scanners.ts reads the image of each stage, and Dependabot's Docker updater proposes
+# new versions here like for any other image (.github/dependabot.yml).
+
+# Secret scanning of the Git history (pnpm security:secrets).
+FROM zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f AS gitleaks
+
+# Static analysis of the code (pnpm security:code).
+FROM semgrep/semgrep:1.185.0@sha256:67518c174185a2043fdbed16c70631b79209499b3671178e7194379b48295a0d AS semgrep
+
+# The workflows: actionlint for correctness, zizmor for security (pnpm security:workflows).
+FROM rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 AS actionlint
+FROM ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce102b268d97db13db0f62208747f860d AS zizmor
+
+# Breaking changes between OpenAPI documents (pnpm api:diff).
+FROM tufin/oasdiff:v1.38.0@sha256:d8e4cfbd36234af05c0d48f679005bace2a0253a93e5064158b720bf24ec4bd6 AS oasdiff

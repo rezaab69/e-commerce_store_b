@@ -82,7 +82,11 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Observability | OpenTelemetry SDK, Sentry-compatible error tracking | — | Vendor-neutral export |
 | API reference UI | Scalar | 1.x | Rendered from generated OpenAPI |
 | External SDK types | openapi-typescript | 7.x | For published SDKs (P8) |
-| CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7 |
+| CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7; the pipeline is in [delivery pipeline](../engineering/03-delivery-pipeline.md) |
+| Security scanning | gitleaks, Semgrep Community Edition, `pnpm audit`, an in-house license check; actionlint and zizmor for workflows | 8.x / 1.x / — / — / 1.x | Run in containers pinned by digest (`tools/ci`), the same locally and in CI — see §3.10 |
+| API contract diff | oasdiff | 1.x | Breaking changes between OpenAPI documents (API design §9) |
+| Images and bill of materials | Docker multi-stage builds on Node.js slim images; Syft | — / 1.x | SPDX bill of materials per image |
+| Dependency updates | Dependabot | — | Weekly, grouped; minor and patch npm updates merge automatically when CI is green |
 | Reference hosting | AWS managed services + Cloudflare edge | — | Portable by design ([ADR-015](../adr/0001-foundational-decisions.md)) |
 
 ## 3. Compatibility constraints found on 2026-11-15
@@ -186,6 +190,24 @@ Pinned: React 19.3.1, Next.js 16.4.6, Vite plugin for React 6.3.0, TanStack Rout
 | The TanStack Router plugin generates `src/routeTree.gen.ts` on every `vite` and `vite build` | It is committed, so that type checks run without a build, and excluded from ESLint and Prettier |
 | The admin's production bundle is 168 KB gzip of JavaScript; Vite warns about chunks above 500 KB before compression | Within the 300 KB budget of NFR-PERF-05; routes are split per file (`autoCodeSplitting`). The budget becomes a CI gate with P0-WP6 |
 | Playwright's request API resolves names through the operating system, which may not resolve subdomains of `localhost`; browsers resolve them themselves | Pages are opened at `http://<handle>.stores.localhost:3000`; requests without a browser send the store host in the `Host` header |
+
+### 3.10 Findings when the pipeline was built (P0-WP6, 2026-11-18)
+
+Pinned by commit: `actions/checkout` 7.0.1, `pnpm/setup` 3.2.0, `actions/cache` 6.1.0, `actions/upload-artifact` 7.0.2, `docker/setup-buildx-action` 4.4.1, `docker/build-push-action` 7.4.0, `anchore/sbom-action` 0.24.3 with Syft 1.57.1 (1.57.2 was less than a day old), `dependabot/fetch-metadata` 3.1.0. Pinned by digest: Node.js 26.13.1 (`trixie-slim`), gitleaks 8.30.1, Semgrep 1.185.0, actionlint 1.7.12, zizmor 1.32.0, oasdiff 1.38.0.
+
+| Finding | Consequence |
+| --- | --- |
+| `pnpm/setup`, the successor of `pnpm/action-setup`, installs pnpm's native executable and the Node.js version of `.nvmrc`, runs the frozen install, and caches the store, pnpm itself and pnpm's lockfile verification | One step per job instead of three |
+| GitHub's dependency graph does not read the two-document lockfile that pnpm 12 writes when `packageManager` pins pnpm, so GitHub raises no Dependabot alerts or security updates for npm packages | `pnpm security:audit` runs on every change and nightly |
+| Dependabot supports pnpm 12 and catalogs and applies a three-day cooldown by default; zizmor flags any cooldown under seven days | Dependabot rather than a third-party application, with a seven-day cooldown: above pnpm's one-day `minimumReleaseAge`, and long enough for most compromised releases to be found and pulled |
+| `pnpm audit` reports a high advisory for picomatch up to 4.0.7, the latest version (ReDoS, GHSA-fc5q-39xc-vjpf, no fix published), and moderate ones for glob, minimatch and esbuild, all reached through build, lint and test tools | The audit blocks high and critical advisories unless a reviewed exception covers them for at most 30 days; picomatch has one until 2026-12-17 |
+| CodeQL and GitHub's dependency review are free only for public repositories; `gitleaks-action` needs a license for organizations, the gitleaks program does not | Static analysis with Semgrep Community Edition and gitleaks from its image; both work on any repository and on a developer's machine |
+| Semgrep's community rules flagged two false positives on first run: a string comparison with a variable named `token` (timing attack) and a regular expression built from an escaped constant (ReDoS) | Suppressed on their lines with the rule and the reason; the rules stay on |
+| `@sb/config` declared ESLint, typescript-eslint and ESLint React as dependencies, so a production install of the API brought them, and TypeScript, along | They are development dependencies of `@sb/config`; the workspace still installs them for every package's lint |
+| Node.js refuses to strip types from files inside `node_modules`, which is where `pnpm deploy` copies workspace packages | The API image keeps the workspace layout: the packages as source beside a production-only `node_modules` |
+| `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a later filtered install links what its projects need without removing the rest: the first API image was 1.49 GB, with Next.js and Playwright in it | After compiling, the build deletes `node_modules` and installs the production dependencies again from the store, offline: 510 MB, of which the Node.js base image is 355 MB |
+| Next.js's `output: 'standalone'` creates symbolic links, which Windows allows only with Developer Mode or elevation | `next.config.ts` enables it only when `STOREFRONT_OUTPUT=standalone`, which the image sets |
+| Docker Desktop on Windows reads bind-mounted files slowly | Semgrep takes about fifteen minutes locally on Windows, a few on a Linux runner |
 
 ## 4. Developer machine prerequisites
 

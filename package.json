@@ -9,7 +9,10 @@
     "node": "^26.0.0"
   },
   "scripts": {
+    "api:diff": "node tools/ci/src/cli.ts contracts",
     "build": "turbo run build",
+    "check:budgets": "node tools/ci/src/cli.ts budgets",
+    "coverage:report": "node tools/ci/src/cli.ts coverage",
     "db:check": "pnpm --filter @sb/db check",
     "db:generate": "pnpm --filter @sb/db generate",
     "db:migrate": "node packages/db/src/cli.ts migrate",
@@ -30,6 +33,11 @@
     "lint:unused": "knip",
     "openapi": "turbo run openapi",
     "prepare": "lefthook install",
+    "security:audit": "node tools/ci/src/cli.ts audit",
+    "security:code": "node tools/ci/src/cli.ts code",
+    "security:licenses": "node tools/ci/src/cli.ts licenses",
+    "security:secrets": "node tools/ci/src/cli.ts secrets",
+    "security:workflows": "node tools/ci/src/cli.ts workflows",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @sb/e2e test:e2e",
     "test:integration": "turbo run test:integration",

@@ -36,6 +36,8 @@ export default defineConfig(({ mode }) => {
     ],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },
-    build: { sourcemap: true },
+    // The manifest (dist/.vite/manifest.json) lists the chunks each entry loads; the pipeline
+    // measures the initial JavaScript from it (`pnpm check:budgets`, NFR-PERF-05).
+    build: { sourcemap: true, manifest: true },
   };
 });

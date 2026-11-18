@@ -68,6 +68,7 @@ Tests and tool configuration may contain literal text.
 - **Explicit `types`.** TypeScript 6 defaults `types` to `[]`, so a package that needs Node.js or DOM types lists them itself. `base.json` provides only the ES2025 library.
 - **Injected time and randomness.** The ESLint configuration rejects `new Date()`, `Date.now()`, `Math.random()` and `crypto.randomUUID()`; code receives a `Clock` or an `IdGenerator` from `@sb/core` instead (engineering standards §3).
 - **One reader of the environment.** ESLint rejects `process.env` everywhere except in modules named `env.ts` and in tool configuration files (`*.config.*`).
+- **Only the environment helpers ship.** Applications depend on this package for `@sb/config/env`, which needs only Zod. ESLint's plugins are development dependencies here: the workspace installs them for every package's lint, and a production install (`pnpm install --prod`, as in the API image) leaves them out.
 
 ## Checks
 

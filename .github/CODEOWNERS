@@ -1,0 +1,35 @@
+# Code owners (engineering standards §8): a change to these paths needs the approval of an owner,
+# enforced by the ruleset .github/rulesets/main-review.json. Paths of modules that do not exist
+# yet are listed ahead, so that they are protected from their first pull request.
+#
+# Owners must have write access to the repository. Replace the maintainer below with a team, for
+# example @<organization>/security, when the repository moves to an organization.
+
+# Authentication and authorization: identities, sessions, staff, roles and permissions.
+/apps/api/src/modules/identity/ @rezaab69
+/apps/api/src/modules/tenancy/ @rezaab69
+/packages/contracts/src/permissions/ @rezaab69
+
+# Payments, billing and the totals engine.
+/apps/api/src/modules/payments/ @rezaab69
+/apps/api/src/modules/billing/ @rezaab69
+/packages/pricing/ @rezaab69
+
+# The hardened outbound fetcher (security and compliance §6.5, §15) joins this file when P2-WP7
+# creates it.
+
+# Row-level security helpers, the system data source and migrations.
+/packages/db/src/tenant.ts @rezaab69
+/packages/db/src/tenant-tables.ts @rezaab69
+/packages/db/src/system.ts @rezaab69
+/packages/db/src/sql/ @rezaab69
+/packages/db/migrations/ @rezaab69
+
+# The delivery pipeline and its policies: what may merge, and how dependencies are trusted.
+/.github/ @rezaab69
+/tools/ci/ @rezaab69
+/.gitleaksignore @rezaab69
+/.semgrepignore @rezaab69
+/pnpm-workspace.yaml @rezaab69
+/apps/api/Dockerfile @rezaab69
+/apps/storefront/Dockerfile @rezaab69

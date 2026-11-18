@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Smoke test of a freshly built container image (ci.yml, job "Container image"): the process
+# runs as an unprivileged user, starts with nothing but its documented settings, and answers.
+# Placeholder addresses point at closed ports: readiness would fail, liveness must not.
+#
+# Usage: smoke-test-image.sh <api|worker|storefront> <image>
+set -euo pipefail
+
+kind="$1"
+image="$2"
+name="smoke-${kind}"
+
+uid="$(docker run --rm --entrypoint id "$image" -u)"
+if [ "$uid" = "0" ]; then
+  echo "${image} runs as root" >&2
+  exit 1
+fi
+echo "${image} runs as user ${uid}"
+
+cleanup() {
+  docker logs "$name" 2>&1 | tail -n 40 || true
+  docker rm --force "$name" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+backend_settings=(
+  --env PLATFORM_DOMAIN=storebuilder.example
+  --env DATABASE_URL=postgres://smoke:smoke@127.0.0.1:1/smoke
+  --env VALKEY_URL=redis://127.0.0.1:1
+)
+
+# Waits until the URL answers 200, for at most 60 seconds.
+wait_for() {
+  for _ in $(seq 1 60); do
+    if curl --silent --fail --output /dev/null "$1"; then
+      echo "${1} answered"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "${1} did not answer within 60 seconds" >&2
+  return 1
+}
+
+case "$kind" in
+  api)
+    docker run --detach --name "$name" --publish 127.0.0.1:4000:4000 "${backend_settings[@]}" "$image"
+    wait_for http://127.0.0.1:4000/healthz
+    ;;
+  worker)
+    docker run --detach --name "$name" "${backend_settings[@]}" "$image"
+    sleep 10
+    if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != "true" ]; then
+      echo "the worker stopped" >&2
+      exit 1
+    fi
+    echo "the worker is running"
+    ;;
+  storefront)
+    docker run --detach --name "$name" --publish 127.0.0.1:3000:3000 \
+      --env STORES_DOMAIN=stores.example "$image"
+    wait_for http://127.0.0.1:3000/healthz
+    # A store host that does not exist must get the platform's 404, not a 500 (tech stack §3.9).
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --header 'Host: unknown.stores.example' http://127.0.0.1:3000/products/lamp)"
+    if [ "$status" != "404" ]; then
+      echo "an unknown store answered ${status}, expected 404" >&2
+      exit 1
+    fi
+    echo "an unknown store answered 404"
+    ;;
+  *)
+    echo "unknown image kind: ${kind}" >&2
+    exit 2
+    ;;
+esac

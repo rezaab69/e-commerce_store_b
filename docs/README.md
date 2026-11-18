@@ -38,6 +38,7 @@ This folder is the single source of truth for **what** we are building, **how** 
 | **Engineering** | | |
 | [01 Engineering standards](engineering/01-engineering-standards.md) | Repository layout, conventions, workflows, Definition of Done | A team convention changes |
 | [02 Testing strategy](engineering/02-testing-strategy.md) | Test levels, tools, coverage targets, mandatory suites | A quality gate changes |
+| [03 Delivery pipeline](engineering/03-delivery-pipeline.md) | The checks of every pull request and how to run them locally, policies and exceptions, dependency updates, branch protection, container images | A check, a policy or the branch protection changes |
 | **Delivery** | | |
 | [01 Roadmap](delivery/01-roadmap.md) | Phases, milestones, exit criteria, dependencies | A phase is re-scoped or re-ordered |
 | [02 Implementation checklist](delivery/02-implementation-checklist.md) | Every work package and task, with verification steps and progress | Continuously, as work is completed |

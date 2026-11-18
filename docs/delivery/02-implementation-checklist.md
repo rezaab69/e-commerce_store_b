@@ -165,13 +165,41 @@ Follow-ups:
 
 **Depends on:** P0-WP4, P0-WP5 · **Needs decision:** D7 · **Spec:** [Infrastructure §6.1][infra] · [Testing §10][test]
 
-- [ ] P0.6.1 — Pull-request workflow: cached install, lint, type check, unit, integration, build, end-to-end smoke; superseded runs cancelled
-- [ ] P0.6.2 — Security gates: static analysis, dependency audit, secret scanning, license check
-- [ ] P0.6.3 — Coverage reporting with a floor per package
-- [ ] P0.6.4 — Automated, grouped dependency updates
-- [ ] P0.6.5 — Pull-request template containing the Definition of Done; code owners for sensitive paths; documented branch protection
-- [ ] P0.6.6 — Container images for `api`, `worker` and `storefront`: multi-stage, non-root, with a software bill of materials
+- [x] P0.6.1 — Pull-request workflow: cached install, lint, type check, unit, integration, build, end-to-end smoke; superseded runs cancelled
+- [x] P0.6.2 — Security gates: static analysis, dependency audit, secret scanning, license check
+- [x] P0.6.3 — Coverage reporting with a floor per package
+- [x] P0.6.4 — Automated, grouped dependency updates
+- [x] P0.6.5 — Pull-request template containing the Definition of Done; code owners for sensitive paths; documented branch protection
+- [x] P0.6.6 — Container images for `api`, `worker` and `storefront`: multi-stage, non-root, with a software bill of materials
 - [ ] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
+
+Notes: Built 2026-11-18 on Windows 10 (Node 26.7.0, pnpm 12.21.0). **Verify has not run**: it needs the repository on GitHub with the rulesets applied, and creating the repository and pushing wait for the product owner's approval (working protocol, rule 7). D7 is taken at its default, GitHub with GitHub Actions. The pipeline, its local commands, the policies and the branch protection are in [delivery pipeline][pipeline]. What ran locally:
+
+- Every gate through its root script: `pnpm coverage:report` (14 packages, all at or above their floors), `pnpm check:budgets` (admin initial JavaScript 166.5 kB of 300 kB gzip), `pnpm security:audit` (passes; one high advisory accepted by a reviewed exception, three moderate reported), `pnpm security:licenses` (730 packages permitted), `pnpm security:secrets` (no leak after two reviewed false positives), `pnpm security:code` (206 Semgrep rules; two false positives suppressed on their lines), `pnpm security:workflows` (actionlint and zizmor clean) and `pnpm api:diff HEAD` (no breaking change). The contract diff was also shown to fail, with `api-path-removed-without-deprecation`, when `GET /version` is removed.
+- The three images build and pass the smoke test of the `Container image` job, run by hand: each runs as uid 1000 with `APP_ENV=production` and only placeholder addresses. The API answers `/healthz` and `/version` with 200 and `/readyz` with 503 (no database). The worker keeps running while Valkey is unreachable. The storefront answers `/healthz`, and an unknown store host gets the platform's 404 page on `/` and `/products/lamp`. Syft 1.57.1 wrote an SPDX 2.3 bill of materials for each: API 522 packages and storefront 294, including the base image's Debian packages and npm; neither image contains ESLint or TypeScript. Sizes: API and worker 510 MB, storefront 408 MB, of which the Node.js base image is 355 MB. The first API image was 1.49 GB: `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a filtered production install does not remove the others, so the build now reinstalls from the store after compiling.
+- `pnpm lint`, `pnpm typecheck` and `pnpm test` pass. `@sb/ci` has 93 tests; a repository test keeps the Dockerfiles' pnpm and Node.js versions and the ruleset's required checks in step with `package.json`, `.nvmrc` and the workflows.
+
+Decisions and findings ([tech stack §3.10][stack]):
+
+- The gates that are more than one command live in a new tool, `tools/ci` (`@sb/ci`), as tested policy code, and run the scanners from images pinned by digest, so each check runs identically on a laptop and in CI.
+- Static analysis is Semgrep Community Edition, not CodeQL, and secrets are scanned by the gitleaks program, not its action: both work on a private repository without a paid plan.
+- High and critical advisories block unless a reviewed exception covers them for at most 30 days (NFR-SEC-08). picomatch has one, until 2026-12-17: no fixed version exists, and only build tools reach it, with this repository's own patterns.
+- Licenses: permissive ones, CC-BY-4.0 for data and MPL-2.0 are allowed; sharp's LGPL libvips has a named exception.
+- The API contract diff (API design §9) runs on every pull request against the base branch, with oasdiff; there is no override.
+- Dependency updates come from Dependabot, weekly, grouped, after a seven-day cooldown; minor and patch npm updates are approved and auto-merged by a workflow once every check passes.
+- Branch protection is two rulesets kept as code (`.github/rulesets/`): checks and pull requests, which nobody can bypass; and reviews with code owners, which repository administrators may bypass through a pull request while there is a single maintainer.
+- `@sb/config`'s ESLint plugins became development dependencies (follow-up of P0-WP3), so production installs leave ESLint and TypeScript out.
+- The pull-request template also has a security checklist, which security and compliance §15 requires.
+
+Follow-ups:
+
+- P0-WP6 Verify: create the GitHub repository, push, apply the rulesets and repository settings of [delivery pipeline §6][pipeline], then open pull requests with a failing test, a lint error and a boundary violation, and time the pipeline.
+- P0.8.2: push the images of `main` with the bill of materials attached as a registry attestation; run migrations from the API image.
+- P0.8.3: leave `.vite/manifest.json` out of the deployed admin files.
+- P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.
+- P0.7.2: while Valkey is unreachable, the worker logs a `worker.error` line on every reconnection attempt, about one a second; the API reports such an outage once and its recovery once.
+- P3-WP10: the storefront's budgets join `BUDGETS` in `tools/ci/src/policy.ts`.
+- When a second maintainer joins: remove the administrators' bypass from `main: review`.
 
 ### P0-WP7 — Observability baseline
 
@@ -1134,3 +1162,4 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 [infra]: ../architecture/08-infrastructure-and-operations.md
 [std]: ../engineering/01-engineering-standards.md
 [test]: ../engineering/02-testing-strategy.md
+[pipeline]: ../engineering/03-delivery-pipeline.md

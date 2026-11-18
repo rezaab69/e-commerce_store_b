@@ -45,6 +45,19 @@ pnpm --filter @sb/e2e install-browsers   # once: Chromium for the end-to-end tes
 pnpm test:e2e           # end-to-end smoke tests with accessibility checks
 ```
 
+### Continuous integration
+
+Every pull request runs the checks of [`.github/workflows/`](.github/workflows/): lint and type checks, unit tests with coverage floors, integration and end-to-end tests, the build with its bundle budget and API contract diff, the container images, and the security scans. Each check has a local command, listed with the policies, the exceptions process and the branch protection in [delivery pipeline](docs/engineering/03-delivery-pipeline.md). The most useful ones before pushing:
+
+```bash
+pnpm coverage:report    # after pnpm test: every package against its coverage floors
+pnpm check:budgets      # after pnpm build: the admin's initial JavaScript against 300 kB gzip
+pnpm security:audit     # known vulnerabilities in the dependencies
+pnpm security:licenses  # dependency licenses against the policy
+pnpm security:secrets   # secrets anywhere in the Git history (Docker)
+pnpm api:diff           # breaking API changes against origin/main (Docker)
+```
+
 ### The front ends
 
 | App | Address in `pnpm dev` | Notes |

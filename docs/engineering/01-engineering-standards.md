@@ -61,7 +61,9 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 | `pnpm infra:up` · `infra:down` · `infra:reset` · `infra:logs` · `infra:status` · `infra:bootstrap` | Local backing services: start, wait until healthy and bootstrap; stop; delete their data; follow logs; report health; re-run the idempotent bootstrap |
 | `pnpm db:generate` · `db:migrate` · `db:check` · `db:seed` | Migration from schema changes; apply; lint; demo data |
 | `pnpm gen:module <name>` | Scaffold a backend module |
-| `pnpm openapi` | Generate OpenAPI documents from contracts |
+| `pnpm openapi` · `pnpm api:diff [ref]` | Generate OpenAPI documents from contracts; compare them with those of `ref` and fail on a breaking change |
+| `pnpm coverage:report` · `pnpm check:budgets` | Every package against its coverage floors; bundle budgets of the built front ends |
+| `pnpm security:audit` · `security:licenses` · `security:secrets` · `security:code` · `security:workflows` | The security gates of the pipeline: dependency advisories, licenses, secrets in the Git history, static analysis, workflow lint ([delivery pipeline](03-delivery-pipeline.md)) |
 
 ## 3. TypeScript conventions
 
@@ -176,7 +178,7 @@ Rules:
 | Pull requests | One purpose each; aim for under about 400 changed lines of hand-written code. A work package is usually several pull requests |
 | Description | What and why, how it was verified, the checklist items it completes, screenshots for UI |
 | Review | At least one approval; code-owner approval for authentication, authorization, payments, pricing, row-level-security helpers and migrations |
-| Merge | Squash merge after all checks pass. No direct pushes to `main`. No bypassing hooks or checks |
+| Merge | Squash merge after all checks pass. No direct pushes to `main`. No bypassing hooks or checks. The rulesets that enforce this, and the checks, are in [delivery pipeline §2 and §6](03-delivery-pipeline.md#6-branch-protection) |
 | Unfinished work | Merged dark behind a feature flag rather than kept on a long-lived branch |
 
 ## 9. Definition of Ready and Definition of Done

@@ -69,6 +69,7 @@ export function generateModule(apiRoot: string, name: string): GeneratedModule {
 /** `modules.ts` with the module's import and entry added after their markers. */
 export function registerModule(source: string, name: string, className: string): string {
   const entries = new RegExp(`^([ \\t]*)${RegExp.escape(ENTRIES_MARKER)}$`, 'm');
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- an escaped constant, anchored, over the repository's own file
   if (!source.includes(IMPORTS_MARKER) || !entries.test(source)) {
     throw new GenModuleError('apps/api/src/modules/modules.ts has lost its gen:module markers.');
   }

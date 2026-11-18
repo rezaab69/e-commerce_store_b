@@ -1,0 +1,80 @@
+// The policies the delivery pipeline enforces. Changing this file changes what may merge, so it
+// is owned by the code owners of the pipeline (.github/CODEOWNERS).
+import type { AuditPolicy } from './audit.ts';
+import type { Budget } from './budgets.ts';
+import type { LicensePolicy } from './licenses.ts';
+
+/**
+ * Licenses any dependency may carry (engineering standards §11.7). Strong copyleft (GPL, AGPL),
+ * source-available licenses (SSPL, BUSL) and non-commercial terms are absent on purpose; a
+ * package under any other license needs a reviewed exception below.
+ */
+export const LICENSE_POLICY: LicensePolicy = {
+  allowed: [
+    // Permissive.
+    'MIT',
+    'ISC',
+    '0BSD',
+    'BSD-2-Clause',
+    'BSD-3-Clause',
+    'Apache-2.0',
+    'BlueOak-1.0.0',
+    'Unlicense',
+    'CC0-1.0',
+    'Python-2.0',
+    // Attribution only; used for data, such as the browser-support tables of caniuse-lite.
+    'CC-BY-4.0',
+    // Copyleft per file: using MPL files unmodified, as the tooling does, creates no obligation;
+    // a modified MPL file would have to be published.
+    'MPL-2.0',
+  ],
+  exceptions: [
+    {
+      package: '@img/sharp-libvips-*',
+      license: 'LGPL-3.0-or-later',
+      reason:
+        'libvips, the image library of sharp, which Next.js loads to optimize images. It is ' +
+        'linked dynamically and not modified, which is what the LGPL asks.',
+    },
+    {
+      package: '@img/sharp-*',
+      license: 'Apache-2.0 AND LGPL-3.0-or-later',
+      reason:
+        'sharp with libvips bundled, as published for Windows and macOS: Apache-2.0 for sharp, ' +
+        'the LGPL for the unmodified, dynamically linked libvips.',
+    },
+  ],
+};
+
+/**
+ * Non-functional requirements NFR-SEC-06 and NFR-SEC-08: a high or critical advisory blocks the
+ * pipeline until it is fixed, or until a reviewed exception records why it cannot be exploited.
+ * An exception lapses after at most 30 days and is then reviewed again. Moderate and low
+ * advisories are reported on every run and in the nightly audit.
+ */
+export const AUDIT_POLICY: AuditPolicy = {
+  blockingSeverities: ['high', 'critical'],
+  maxExceptionDays: 30,
+  exceptions: [
+    {
+      advisory: 'GHSA-fc5q-39xc-vjpf',
+      package: 'picomatch',
+      reason:
+        'No fixed version is published (4.0.7 is the latest). picomatch matches file globs ' +
+        'inside build, lint and test tools (Vite, typescript-eslint, Next.js lint rules); the ' +
+        "patterns come from this repository's configuration, never from users, so the ReDoS " +
+        'cannot be triggered with untrusted input. No application code imports it.',
+      reviewBy: '2026-12-17',
+    },
+  ],
+};
+
+/** Bundle budgets (non-functional requirements §2); the storefront's arrive with P3-WP10. */
+export const BUDGETS: readonly Budget[] = [
+  {
+    name: 'Admin initial JavaScript',
+    requirement: 'NFR-PERF-05',
+    directory: 'apps/admin/dist',
+    maxGzipBytes: 300_000,
+  },
+];

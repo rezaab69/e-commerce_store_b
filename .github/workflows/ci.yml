@@ -1,0 +1,195 @@
+# The quality gates of every change (infrastructure §6.1, testing strategy §10). Each job is a
+# required status check of main (.github/rulesets/); the pipeline is described in
+# docs/engineering/03-delivery-pipeline.md. Target: under ten minutes.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to a pull request cancels the run in progress; every run on main completes.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  static:
+    name: Lint and type check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Node.js from .nvmrc, pnpm from package.json, then a frozen install with a cached store.
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-static-${{ github.sha }}
+          restore-keys: turbo-static-
+      # ESLint, Prettier, dependency rules (module boundaries), unused code, migration lint.
+      - run: pnpm lint
+      - run: pnpm typecheck
+
+  unit:
+    name: Unit tests and coverage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-unit-${{ github.sha }}
+          restore-keys: turbo-unit-
+      # Each package fails below its own coverage floors.
+      - run: pnpm test
+      # The table of every package against its floors, in the job summary.
+      - run: pnpm coverage:report
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage
+          path: |
+            apps/*/coverage/
+            packages/*/coverage/
+            tools/*/coverage/
+          retention-days: 14
+
+  integration:
+    name: Integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      # PostgreSQL and Valkey in containers started by the tests (Testcontainers); migrations are
+      # applied to an empty database on every run.
+      - run: pnpm test:integration
+
+  build:
+    name: Build, budgets and API contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The contract diff checks out the base of the pull request.
+          fetch-depth: 0
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-build-${{ github.sha }}
+          restore-keys: turbo-build-
+      - run: pnpm build
+      # Initial JavaScript of the admin against NFR-PERF-05.
+      - run: pnpm check:budgets
+      # API design §9: no breaking change to a published contract within a major version.
+      - name: API contract diff
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm api:diff "$BASE_SHA"
+
+  e2e:
+    name: End-to-end smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      # The same local services and bootstrap as on a developer's machine.
+      - run: pnpm infra:up
+      - run: pnpm db:migrate
+      - name: Install Chromium
+        run: pnpm --filter @sb/e2e exec playwright install --with-deps chromium
+      # Playwright starts the API, the admin and the storefront (e2e/playwright.config.ts).
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14
+
+  images:
+    name: Container image (${{ matrix.image }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            dockerfile: apps/api/Dockerfile
+          - image: worker
+            dockerfile: apps/api/Dockerfile
+          - image: storefront
+            dockerfile: apps/storefront/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Built and kept on the runner; P0-WP8 pushes the images of main to the registry.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.image }}
+          tags: storebuilder-${{ matrix.image }}:${{ github.sha }}
+          load: true
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+      # The process must start as the unprivileged user and answer with the image's own settings.
+      - name: Smoke test
+        env:
+          IMAGE: storebuilder-${{ matrix.image }}:${{ github.sha }}
+          KIND: ${{ matrix.image }}
+        run: bash .github/scripts/smoke-test-image.sh "$KIND" "$IMAGE"
+      # A software bill of materials of every image (security and compliance, threat T18).
+      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          image: storebuilder-${{ matrix.image }}:${{ github.sha }}
+          format: spdx-json
+          artifact-name: sbom-${{ matrix.image }}.spdx.json
+          syft-version: v1.57.1
+          upload-release-assets: false
