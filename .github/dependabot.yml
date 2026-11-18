@@ -22,6 +22,11 @@ updates:
     cooldown:
       default-days: 7
     open-pull-requests-limit: 10
+    ignore:
+      # Tech stack §3.1: TypeScript stays on 6.0 until typescript-eslint and the NestJS tooling
+      # support 7; that upgrade is planned, not proposed.
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
     commit-message:
       prefix: chore
       include: scope
