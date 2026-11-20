@@ -20,7 +20,7 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 5 | In progress |
+| P0 | Foundations | 8 | 6 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **5** | |
+| | **Total** | **82** | **6** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -171,9 +171,17 @@ Follow-ups:
 - [x] P0.6.4 — Automated, grouped dependency updates
 - [x] P0.6.5 — Pull-request template containing the Definition of Done; code owners for sensitive paths; documented branch protection
 - [x] P0.6.6 — Container images for `api`, `worker` and `storefront`: multi-stage, non-root, with a software bill of materials
-- [ ] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
+- [x] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
 
-Notes: Built 2026-11-18 on Windows 10 (Node 26.7.0, pnpm 12.21.0). **Verify has not run**: it needs the repository on GitHub with the rulesets applied, and creating the repository and pushing wait for the product owner's approval (working protocol, rule 7). D7 is taken at its default, GitHub with GitHub Actions. The pipeline, its local commands, the policies and the branch protection are in [delivery pipeline][pipeline]. What ran locally:
+Notes: Built 2026-11-18 on Windows 10 (Node 26.7.0, pnpm 12.21.0); verified on GitHub on 2026-11-21. D7 is taken at its default, GitHub with GitHub Actions. The pipeline, its local commands, the policies and the branch protection are in [delivery pipeline][pipeline].
+
+Verify, on the private repository with both rulesets and the repository settings of [delivery pipeline §6][pipeline] applied. The repository is private and no GitHub credentials are used in these sessions, so the runs were read on GitHub by the product owner, who reported every result as expected; exact durations were not recorded here.
+
+- Three pull requests, each from `main` with one fault: a test with a wrong expectation (`packages/core/src/clock.test.ts`), an ESLint error made in GitHub's web editor, where no local hook runs (`Date.now()` in `packages/core/src/clock.ts`, rejected by `no-restricted-syntax`), and an import of the system data source from `apps/api/src/runtime/` (`db-system-data-source-restricted`). Each failed its check, and merging was blocked. Before pushing, the boundary violation was confirmed locally to pass ESLint and the type check and to fail only `pnpm lint:deps`.
+- A pull request with a real change passed every check. It keeps Dependabot from proposing TypeScript 7, which it had proposed on its first run although tech stack §3.1 keeps 6.0.
+- The pipeline completed within the ten-minute target.
+
+What ran locally beforehand:
 
 - Every gate through its root script: `pnpm coverage:report` (14 packages, all at or above their floors), `pnpm check:budgets` (admin initial JavaScript 166.5 kB of 300 kB gzip), `pnpm security:audit` (passes; one high advisory accepted by a reviewed exception, three moderate reported), `pnpm security:licenses` (730 packages permitted), `pnpm security:secrets` (no leak after two reviewed false positives), `pnpm security:code` (206 Semgrep rules; two false positives suppressed on their lines), `pnpm security:workflows` (actionlint and zizmor clean) and `pnpm api:diff HEAD` (no breaking change). The contract diff was also shown to fail, with `api-path-removed-without-deprecation`, when `GET /version` is removed.
 - The three images build and pass the smoke test of the `Container image` job, run by hand: each runs as uid 1000 with `APP_ENV=production` and only placeholder addresses. The API answers `/healthz` and `/version` with 200 and `/readyz` with 503 (no database). The worker keeps running while Valkey is unreachable. The storefront answers `/healthz`, and an unknown store host gets the platform's 404 page on `/` and `/products/lamp`. Syft 1.57.1 wrote an SPDX 2.3 bill of materials for each: API 522 packages and storefront 294, including the base image's Debian packages and npm; neither image contains ESLint or TypeScript. Sizes: API and worker 510 MB, storefront 408 MB, of which the Node.js base image is 355 MB. The first API image was 1.49 GB: `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a filtered production install does not remove the others, so the build now reinstalls from the store after compiling.
@@ -193,7 +201,6 @@ Decisions and findings ([tech stack §3.10][stack]):
 
 Follow-ups:
 
-- P0-WP6 Verify: create the GitHub repository, push, apply the rulesets and repository settings of [delivery pipeline §6][pipeline], then open pull requests with a failing test, a lint error and a boundary violation, and time the pipeline.
 - P0.8.2: push the images of `main` with the bill of materials attached as a registry attestation; run migrations from the API image.
 - P0.8.3: leave `.vite/manifest.json` out of the deployed admin files.
 - P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.

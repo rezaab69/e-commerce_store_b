@@ -2,7 +2,7 @@
 
 Multi-tenant online store builder platform (working title "StoreBuilder", package scope `@sb/`).
 
-**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas), P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`), P0-WP4 (database: `@sb/db`, `@sb/testing`) and P0-WP5 (front ends: `apps/admin`, `apps/storefront`, `@sb/ui`, `@sb/i18n`, `@sb/api-client`, `e2e`) are complete. Next work package: **P0-WP6**. Update this line when a phase completes.
+**Current state:** Phase 0 in progress; P0-WP1 (repository, tooling, `@sb/core`), P0-WP2 (local services, bootstrap, environment schemas), P0-WP3 (API skeleton: `apps/api`, `@sb/contracts`, `pnpm gen:module`), P0-WP4 (database: `@sb/db`, `@sb/testing`) and P0-WP5 (front ends: `apps/admin`, `apps/storefront`, `@sb/ui`, `@sb/i18n`, `@sb/api-client`, `e2e`) and P0-WP6 (CI and quality gates: `.github/`, `tools/ci`, container images) are complete. Next work package: **P0-WP7**. Changes reach `main` only through pull requests whose checks pass (`docs/engineering/03-delivery-pipeline.md`). Update this line when a phase completes.
 
 ## Source of truth
 
