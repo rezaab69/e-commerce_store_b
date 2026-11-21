@@ -95,7 +95,7 @@ ALTER TABLE tenant.product_variants
 | Collection | `col` | Refund | `rfnd` | API token (P8) | `tok` |
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
-| API request (not stored; `X-Request-Id`) | `req` | | | | |
+| API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | | |
 
 ## 3. Control plane (`platform` schema)
 
@@ -116,9 +116,9 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status`, `mfa_enabled`, `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers` |
-| `sessions` | `user_id`, `token_hash`, `ip`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `mfa_verified_at`, `impersonator_staff_id` | Unique `token_hash`. Tokens are stored hashed |
-| `auth_tokens` | `user_id`, `kind` (`email_verification`, `password_reset`), `token_hash`, `expires_at`, `used_at` | Single use |
+| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status` (`active`, `disabled`), `mfa_enabled`, `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers`. `password_hash` is an Argon2id PHC string carrying its parameters. `mfa_enabled` arrives with MFA (P7) |
+| `sessions` | `user_id`, `token_hash`, `ip` (inet), `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `mfa_verified_at`, `impersonator_staff_id` | Unique `token_hash`: the hex SHA-256 of the cookie's token. `expires_at` is the absolute lifetime; the idle timeout is measured from `last_seen_at`, written at most every five minutes. `mfa_verified_at` and `impersonator_staff_id` arrive in P7 |
+| `auth_tokens` | `user_id`, `kind` (`email_verification`, `password_reset`), `token_hash`, `expires_at`, `used_at` | Single use: consumed by a conditional update, and a newer token of the same kind retires the older ones. Unique `token_hash` (SHA-256) |
 | `organizations` | `name`, `owner_user_id`, `billing_email`, `country_code`, `status` | — |
 | `organization_members` | `organization_id`, `user_id`, `role` (`owner`, `admin`, `member`) | Unique `(organization_id, user_id)`. At least one owner |
 | `roles` | `store_id` (null for system presets), `key`, `name`, `permissions text[]`, `is_system` | Permission catalog is defined in contracts |

@@ -25,6 +25,33 @@
       "goHome": "Go to Home"
     }
   },
+  "email": {
+    "layout": {
+      "linkHint": "If the button does not work, copy this address into your browser:",
+      "footer": "You receive this email because of your {productName} account."
+    },
+    "verifyEmail": {
+      "subject": "Verify your email address",
+      "greeting": "Hello {name},",
+      "body": "Confirm that this address belongs to you to finish setting up your {productName} account. The link works once, for 24 hours.",
+      "action": "Verify email address",
+      "ignore": "If you did not create an account, ignore this email."
+    },
+    "accountExists": {
+      "subject": "You already have an account",
+      "greeting": "Hello {name},",
+      "body": "Someone tried to create a {productName} account with this address, which already has one. If it was you, sign in, or reset your password if you have forgotten it.",
+      "action": "Sign in",
+      "ignore": "If it was not you, ignore this email: your account has not changed."
+    },
+    "passwordReset": {
+      "subject": "Reset your password",
+      "greeting": "Hello {name},",
+      "body": "Choose a new password for your {productName} account. The link works once, for 60 minutes. Resetting signs you out everywhere.",
+      "action": "Choose a new password",
+      "ignore": "If you did not ask for this, ignore this email: your password stays as it is."
+    }
+  },
   "storefront": {
     "storeNotFound": {
       "title": "This store does not exist",

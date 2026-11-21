@@ -49,14 +49,20 @@ const REQUEST_ID_HEADER = 'x-request-id';
 /** The tracer of the request pipeline's server spans. */
 const tracer = trace.getTracer('@sb/api');
 
-/** Fastify configured for the API. Its own logger is off: the request hooks log instead. */
-export function createFastifyAdapter(ids: IdGenerator): FastifyAdapter {
+/**
+ * Fastify configured for the API. Its own logger is off: the request hooks log instead. With
+ * `trustProxyHops` above 0, `request.ip` is the client's address from `X-Forwarded-For`, as the
+ * per-IP rate limits need behind a load balancer; nobody else can set it.
+ */
+export function createFastifyAdapter(ids: IdGenerator, trustProxyHops = 0): FastifyAdapter {
   return new FastifyAdapter({
     logger: false,
     // The identifier is always the API's own; a client cannot choose what appears in the logs.
     requestIdHeader: false,
     genReqId: () => encodeTypeId(ID_PREFIXES.request, ids.next()),
     bodyLimit: BODY_LIMIT_BYTES,
+    // The nearest `trustProxyHops` proxies are trusted; addresses they forward from are not.
+    trustProxy: (_address: string, hop: number) => hop < trustProxyHops,
   });
 }
 
@@ -74,7 +80,7 @@ export async function createHttpApp(
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     module,
-    createFastifyAdapter(options.ids),
+    createFastifyAdapter(options.ids, options.env.TRUST_PROXY_HOPS),
     { ...NEST_HTTP_OPTIONS, logger: new NestPinoLogger(options.logger), abortOnError: false },
   );
   await initHttpApp(app, options);

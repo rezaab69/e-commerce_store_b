@@ -22,5 +22,7 @@ export const VALKEY = Symbol('VALKEY');
 export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
 /** The `VersionInfo` behind `GET /version`. */
 export const VERSION_INFO = Symbol('VERSION_INFO');
+/** The worker's `EmailProvider` (runtime/email). */
+export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
 /** The `JobProcessor`s a worker process runs. */
 export const JOB_PROCESSORS = Symbol('JOB_PROCESSORS');

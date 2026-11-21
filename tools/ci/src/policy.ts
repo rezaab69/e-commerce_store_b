@@ -13,6 +13,8 @@ export const LICENSE_POLICY: LicensePolicy = {
   allowed: [
     // Permissive.
     'MIT',
+    // MIT without the attribution clause (nodemailer).
+    'MIT-0',
     'ISC',
     '0BSD',
     'BSD-2-Clause',

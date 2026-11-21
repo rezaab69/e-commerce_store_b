@@ -15,6 +15,13 @@
       "when": 1794912192742,
       "tag": "0001_infrastructure_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795295569470,
+      "tag": "0002_identity",
+      "breakpoints": true
     }
   ]
 }

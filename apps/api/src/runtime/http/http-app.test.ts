@@ -71,6 +71,9 @@ const reject = defineRoute({
   summary: 'Fails as expected',
   responses: { 200: z.object({ ok: z.boolean() }), 409: Problem },
 });
+/** Resolved by the slow handler when it starts, so a test can close the app mid-request. */
+let slowStarted = Promise.withResolvers<undefined>();
+
 const slow = defineRoute({
   operationId: 'slow',
   surface: 'admin',
@@ -159,6 +162,7 @@ class FixtureController {
 
   @Endpoint(slow)
   async slow(): Promise<RouteReplyBody<typeof slow, 200>> {
+    slowStarted.resolve(undefined);
     await sleep(300);
     return { done: true };
   }
@@ -800,8 +804,11 @@ describe('the HTTP application', () => {
       const url = await app.getUrl();
       running.splice(running.indexOf(app), 1);
 
+      slowStarted = Promise.withResolvers<undefined>();
       const inFlight = fetch(`${url.replace('[::1]', '127.0.0.1')}/admin/v1/slow`);
-      await sleep(100);
+      // Closes once the handler runs, not after a guessed delay: on a loaded machine the request
+      // could otherwise arrive after the server stopped accepting connections.
+      await slowStarted.promise;
       await app.close();
       const response = await inFlight;
 

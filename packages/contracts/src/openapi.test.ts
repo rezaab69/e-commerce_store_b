@@ -248,6 +248,7 @@ describe('buildOpenApiDocuments', () => {
   it('builds one document per surface that has routes', () => {
     const documents = buildOpenApiDocuments([...ROUTE_CONTRACTS, updateSettings], options);
 
-    expect(Object.keys(documents)).toEqual(['system', 'admin']);
+    // The registered system and auth routes, plus the admin route of this test.
+    expect(Object.keys(documents)).toEqual(['system', 'auth', 'admin']);
   });
 });

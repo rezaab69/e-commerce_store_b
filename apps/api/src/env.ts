@@ -37,6 +37,17 @@ const apiEnvSchema = z.object({
   SHUTDOWN_DELAY_MS: envInteger({ min: 0, max: 60_000 }).default(0),
   /** How long a stopping process may take to drain before it is forced to exit. */
   SHUTDOWN_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(25_000),
+  /**
+   * Proxies in front of the API whose `X-Forwarded-For` is trusted, so that the client's IP is
+   * known to the rate limits; 0 when clients connect directly.
+   */
+  TRUST_PROXY_HOPS: envInteger({ min: 0, max: 5 }).default(0),
+  /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
+  ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /** The SMTP relay of the worker's emails, with credentials if it needs them. */
+  SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
+  /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
+  EMAIL_FROM: z.string().min(3).max(200),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -49,6 +60,10 @@ export const LOCAL_DEFAULTS = Object.freeze({
   PLATFORM_DOMAIN: 'storebuilder.localhost',
   DATABASE_URL: 'postgres://sb_runtime:sb-runtime-local-only@127.0.0.1:5432/storebuilder',
   VALKEY_URL: 'redis://127.0.0.1:6379',
+  ADMIN_URL: 'http://localhost:5173',
+  // Mailpit catches every email; its inbox is http://localhost:8025.
+  SMTP_URL: 'smtp://127.0.0.1:1025',
+  EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
 });
 
 const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set<AppEnvironment>(['development', 'test']);

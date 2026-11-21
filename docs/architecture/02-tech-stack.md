@@ -229,6 +229,19 @@ Pinned: OpenTelemetry JS `@opentelemetry/api` 1.10.0, SDK packages 3.1.1 (`sdk-t
 | Jaeger 2 is an OpenTelemetry Collector distribution with the OTLP receiver, the Prometheus exporter and tail sampling built in; it stores traces only | The local profile is one Jaeger container: traces to its viewer, metrics to a Prometheus endpoint. The image has `wget` for its health check |
 | Jaeger 2.23's undocumented `/api/services` answers 404; `/api/traces/{id}` works | Verify reads traces by identifier |
 
+### 3.12 Findings when the identity core was built (P1-WP1, 2026-11-22)
+
+Added: `nodemailer` 10.6.1 (MIT-0, no dependencies, its own type declarations) and `intl-messageformat` 12.1.5 (BSD-3-Clause; already installed through `use-intl`) as direct dependencies of the API.
+
+| Finding | Consequence |
+| --- | --- |
+| Node.js 24.7 and later ship Argon2 in `node:crypto` (`crypto.argon2`), running on the libuv thread pool | Passwords are hashed without a native add-on (no `argon2` or `@node-rs/argon2` package, no install scripts). Argon2id with 19 MiB, 3 passes and 1 lane took about 100 ms on the development machine (OWASP's minimum of 2 passes took 67 ms) |
+| `use-intl`'s formatter has React as a required peer | The API formats ICU messages from `@sb/i18n` with `intl-messageformat` directly |
+| nodemailer 10 ships ES modules and types, accepts an `smtp://` or `smtps://` URL with timeouts as query parameters, and is licensed MIT-0, which the license policy did not list | MIT-0 joins the allowed licenses in `tools/ci/src/policy.ts`; the SMTP adapter bounds connection, greeting and socket at 15 s |
+| Fastify 5's TypeScript options do not accept a hop count for `trustProxy`, though Fastify does | `TRUST_PROXY_HOPS` is applied as a trust function that trusts the nearest hops only |
+| A BullMQ producer whose Valkey is unreachable keeps the command waiting instead of failing | Account emails are enqueued with a 2-second limit; past it the failure is logged and reported and the request answers as usual, since the person can ask for the email again |
+| Windows PowerShell 5.1's `Invoke-WebRequest` drops a `Cookie` header set by hand | Manual checks of the cookie-authenticated routes use `curl.exe` |
+
 ## 4. Developer machine prerequisites
 
 | Tool | Requirement | Purpose |

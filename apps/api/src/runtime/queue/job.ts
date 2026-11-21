@@ -9,7 +9,7 @@ import type { ApiEnv } from '../../env.ts';
 import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
 
 /** The queues in use. System architecture §10.2 lists the rest; each is added with its first job. */
-export type QueueName = 'sample';
+export type QueueName = 'sample' | 'email';
 
 /** Queue keys start with this; Valkey also holds caches and rate limits. */
 export const QUEUE_PREFIX = 'queue';

@@ -37,6 +37,14 @@ export function orProblem<T>(result: Result<T, AppError>): T {
   throw new AppErrorException(result.error);
 }
 
+/** Headers a problem carries besides its body: `Retry-After` on `rate_limited`. */
+export function problemHeaders(error: AppError): Readonly<Record<string, string>> {
+  const retryAfter = error.meta.retryAfterSeconds;
+  return error.code === 'rate_limited' && typeof retryAfter === 'number'
+    ? { 'retry-after': String(retryAfter) }
+    : {};
+}
+
 interface FrameworkError {
   readonly code: ErrorCode;
   readonly message: string;
@@ -108,6 +116,7 @@ export class ProblemFilter implements ExceptionFilter {
       typeBaseUrl: this.#typeBaseUrl,
     });
     if (reply.sent) return;
+    if (expected !== null) void reply.headers(problemHeaders(expected));
     void reply.status(problem.status).type(PROBLEM_CONTENT_TYPE).send(JSON.stringify(problem));
   }
 

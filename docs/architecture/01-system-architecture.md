@@ -337,7 +337,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
-| `EmailProvider` | `notifications` | SMTP (development), one transactional provider | Others |
+| `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates and the delivery log in P4-WP10 | SMTP: Mailpit locally, any relay elsewhere; one transactional provider later | Others |
 | `SmsProvider` | `notifications` | — (P9) | Market-specific |
 | `SearchEngine` | `search` | Meilisearch | OpenSearch |
 | `ObjectStorage` | `media` | S3-compatible | Any S3-compatible service |
@@ -345,8 +345,8 @@ Every external capability is an interface owned by a module, with one or more ad
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
 | `CdnProvider` | `themes`, `catalog` | Edge purge API | Others |
 | `KeyManagement` | `payments`, `identity` | Cloud key service; local key in development | Others |
-| `BotChallenge` | `identity` | Edge challenge widget; no-op in development | Others |
-| `BreachedPasswordChecker` | `identity` | k-anonymity range API | Offline list |
+| `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
+| `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
 | `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |
 | `PdfRenderer` | `orders` | Headless rendering service (P6) | — |
