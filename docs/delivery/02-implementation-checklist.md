@@ -259,6 +259,8 @@ Follow-ups:
 - [ ] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
 - [ ] Verify — a merge to `main` reaches staging without manual steps; `/readyz` is green; one rollback has been rehearsed
 
+Notes: Deferred on 2026-11-22 by the product owner. For now the platform is not to depend on AWS, Cloudflare or a similar hosted service, so D3 (hosting) and D4 (domains) stay open, and Phase 1 starts without a staging environment. The M0 gate does not require staging; the M1 gate does ([roadmap §4][roadmap]), so this work package, or an open change to that gate, is due before the end of P4. Nothing was built for this work package: a plan based on the reference deployment (OpenTofu, ECS on Fargate, RDS, ElastiCache, Secrets Manager, Cloudflare DNS) was dropped before any file was written. Application code keeps reaching every external capability through a port ([ADR-015](../adr/0001-foundational-decisions.md)), so the hosting choice stays open.
+
 ---
 
 ## Phase 1 — Identity, tenancy and admin shell
