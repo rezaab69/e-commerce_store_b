@@ -33,6 +33,9 @@ const PORT_VARIABLES = [
   'SB_IMGPROXY_PORT',
   'SB_MAILPIT_SMTP_PORT',
   'SB_MAILPIT_UI_PORT',
+  'SB_TELEMETRY_UI_PORT',
+  'SB_TELEMETRY_OTLP_PORT',
+  'SB_TELEMETRY_METRICS_PORT',
 ] as const;
 
 export const infraEnvSchema = z
@@ -67,6 +70,14 @@ export const infraEnvSchema = z
     SB_IMGPROXY_SALT: envHex({ minBytes: 32 }).default('fedcba9876543210'.repeat(4)),
     SB_MAILPIT_SMTP_PORT: envPort().default(1025),
     SB_MAILPIT_UI_PORT: envPort().default(8025),
+    // The optional telemetry profile (P0.7.5): a collector and trace viewer, started with the rest.
+    SB_TELEMETRY: z
+      .enum(['true', 'false'], { error: 'must be true or false' })
+      .default('false')
+      .transform((value) => value === 'true'),
+    SB_TELEMETRY_UI_PORT: envPort().default(16686),
+    SB_TELEMETRY_OTLP_PORT: envPort().default(4318),
+    SB_TELEMETRY_METRICS_PORT: envPort().default(8889),
   })
   .superRefine((config, ctx) => {
     const owners = new Map<number, string>();
@@ -106,7 +117,14 @@ export function toComposeVariables(config: InfraEnv): Record<string, string> {
   );
 }
 
-/** The environment of a `docker compose` process: the caller's, plus every setting. */
+/**
+ * The environment of a `docker compose` process: the caller's, plus every setting, plus the
+ * profiles to run, so that every command (up, down, logs, status) covers the optional services.
+ */
 export function composeEnvironment(config: InfraEnv): Record<string, string | undefined> {
-  return { ...process.env, ...toComposeVariables(config) };
+  return {
+    ...process.env,
+    ...toComposeVariables(config),
+    COMPOSE_PROFILES: config.SB_TELEMETRY ? 'telemetry' : '',
+  };
 }

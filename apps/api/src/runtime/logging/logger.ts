@@ -1,12 +1,13 @@
 // Structured JSON logs (infrastructure §8): one line per event, with the service, the environment
 // and the correlation identifiers, and a redaction list that keeps secrets and personal data out
 // (security §4 threat T17 and §6; engineering standards §4.2).
+import { serializeError } from '@sb/telemetry';
 import {
   type DestinationStream,
   destination as fileDestination,
+  type LogFn,
   type Logger,
   pino,
-  stdSerializers,
   stdTimeFunctions,
 } from 'pino';
 
@@ -14,6 +15,9 @@ import type { LOG_LEVELS } from '../../env.ts';
 import { currentCorrelation } from '../correlation.ts';
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
+
+/** The two processes built from this app. */
+export type ApiService = 'api' | 'worker';
 
 /**
  * Keys whose values never reach a log line, wherever they appear in a logged object (up to
@@ -86,12 +90,33 @@ export function redactionPaths(keys: readonly string[], depth: number): string[]
 }
 
 export interface LoggerOptions {
-  readonly service: 'api' | 'worker';
+  readonly service: ApiService;
   readonly level: LogLevel;
   readonly environment: string;
   readonly version: string;
   /** Defaults to standard output, written synchronously so nothing is lost at exit. */
   readonly destination?: DestinationStream;
+}
+
+/**
+ * Without a message of its own, pino uses an error's raw message as the line's `msg`, past the
+ * serializer: `logger.error(error)` and `logger.error({ err })` get the error's safe message.
+ */
+function withSafeErrorMessage(this: Logger, args: Parameters<LogFn>, method: LogFn): void {
+  const [first, ...rest] = args;
+  if (rest.length === 0) {
+    if (first instanceof Error) {
+      method.call(this, { err: first }, serializeError(first).message);
+      return;
+    }
+    const err: unknown =
+      typeof first === 'object' && first !== null ? Reflect.get(first, 'err') : undefined;
+    if (err instanceof Error) {
+      method.call(this, first, serializeError(err).message);
+      return;
+    }
+  }
+  method.apply(this, args);
 }
 
 /** The process's logger. Every line carries the correlation of the current request or job. */
@@ -106,7 +131,10 @@ export function createLogger(options: LoggerOptions): Logger {
       },
       timestamp: stdTimeFunctions.isoTime,
       formatters: { level: (label) => ({ level: label }) },
-      serializers: { err: stdSerializers.err },
+      // Errors keep their type, message, stack, causes and diagnostic codes, never the data values
+      // drivers attach to them (pg's `detail`, drizzle-orm's query parameters).
+      serializers: { err: serializeError },
+      hooks: { logMethod: withSafeErrorMessage },
       redact: { paths: redactionPaths(REDACTED_KEYS, REDACTION_DEPTH), censor: REDACTED },
       mixin: () => ({ ...currentCorrelation() }),
     },

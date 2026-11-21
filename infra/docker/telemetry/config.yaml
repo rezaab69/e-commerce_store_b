@@ -1,0 +1,52 @@
+# The local telemetry profile (P0.7.5; infrastructure §3), started with SB_TELEMETRY=true: Jaeger 2,
+# which is an OpenTelemetry Collector with Jaeger's storage and viewer, as the collector and trace
+# viewer. The API, the worker and the storefront export OTLP over HTTP to port 4318.
+#
+# - Traces are kept in memory for the viewer: http://localhost:16686
+# - Metrics are exposed in the Prometheus text format: http://localhost:8889/metrics
+#
+# Nothing is persisted: restarting the container empties both.
+
+service:
+  extensions: [jaeger_storage, jaeger_query, healthcheckv2]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [jaeger_storage_exporter]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]
+  telemetry:
+    logs:
+      level: warn
+
+extensions:
+  jaeger_query:
+    storage:
+      traces: memory
+  jaeger_storage:
+    backends:
+      memory:
+        memory:
+          max_traces: 20000
+  healthcheckv2:
+    use_v2: true
+    http:
+      endpoint: 0.0.0.0:13133
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  batch:
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: memory
+  prometheus:
+    endpoint: 0.0.0.0:8889

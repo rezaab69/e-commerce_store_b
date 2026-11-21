@@ -79,7 +79,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Linting and formatting | ESLint + typescript-eslint, Prettier | 10.x + 8.x / 3.x | Type-aware rules |
 | Architecture rules | dependency-cruiser, knip | 18.x / 6.x | Module boundaries; unused code |
 | Git hooks and commits | lefthook, commitlint | 2.x / 21.x | Conventional Commits |
-| Observability | OpenTelemetry SDK, Sentry-compatible error tracking | — | Vendor-neutral export |
+| Observability | OpenTelemetry JS SDK (`sdk-trace`, `sdk-metrics`, OTLP/HTTP exporters), Sentry-compatible error tracking through `@sentry/core` | 3.x (SDK) · 0.301.x (instrumentation) / 11.x | Vendor-neutral export; shared by the servers in `@sb/telemetry` — see §3.11 |
 | API reference UI | Scalar | 1.x | Rendered from generated OpenAPI |
 | External SDK types | openapi-typescript | 7.x | For published SDKs (P8) |
 | CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7; the pipeline is in [delivery pipeline](../engineering/03-delivery-pipeline.md) |
@@ -208,6 +208,26 @@ Pinned by commit: `actions/checkout` 7.0.1, `pnpm/setup` 3.2.0, `actions/cache` 
 | `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a later filtered install links what its projects need without removing the rest: the first API image was 1.49 GB, with Next.js and Playwright in it | After compiling, the build deletes `node_modules` and installs the production dependencies again from the store, offline: 510 MB, of which the Node.js base image is 355 MB |
 | Next.js's `output: 'standalone'` creates symbolic links, which Windows allows only with Developer Mode or elevation | `next.config.ts` enables it only when `STOREFRONT_OUTPUT=standalone`, which the image sets |
 | Docker Desktop on Windows reads bind-mounted files slowly | Semgrep takes about fifteen minutes locally on Windows, a few on a Linux runner |
+
+### 3.11 Findings when observability was built (P0-WP7, 2026-11-21)
+
+Pinned: OpenTelemetry JS `@opentelemetry/api` 1.10.0, SDK packages 3.1.1 (`sdk-trace`, `sdk-metrics`, `resources`, `core`, `context-async-hooks`), 0.301.2 for the OTLP/HTTP protobuf exporters and `instrumentation`, `instrumentation-pg` 0.78.0, `instrumentation-ioredis` 0.73.0, `instrumentation-undici` 0.35.1, `import-in-the-middle` 3.6.0, `bullmq-otel` 2.0.1, `@sentry/core` 11.16.0. Locally: Jaeger 2.23.0.
+
+| Finding | Consequence |
+| --- | --- |
+| OpenTelemetry JS 3 merged `sdk-trace-base` and `sdk-trace-node` into `@opentelemetry/sdk-trace` (one `TracerProvider`; processors take an options object). `@opentelemetry/sdk-node` brings gRPC, Zipkin and Prometheus exporters along | `@sb/telemetry` composes the individual packages; only the OTLP/HTTP protobuf exporters are installed |
+| ES modules need a loader hook for instrumentations to patch what they import; Node.js 26 runs `import-in-the-middle`'s hooks synchronously, in-thread (`module.registerHooks`) | The API starts with `node --import ./dist/telemetry.js`, which registers the hook for `pg`, `pg-pool` and `ioredis` only and starts telemetry before the application loads. Next.js loads the storefront's from `instrumentation.ts` |
+| Vitest loads the CommonJS ioredis past the import hook (pg, imported by drizzle-orm from `node_modules`, is patched) | The API's integration test asserts PostgreSQL spans; Valkey spans are observed in the real process |
+| `instrumentation-nestjs-core` supports NestJS below 12; `@fastify/otel` depends on `@opentelemetry/instrumentation` 0.300 and adds a span per Fastify hook | Neither is used: the request pipeline creates the HTTP server span itself, named by the route template, which `inject` tests can observe |
+| BullMQ 6 traces through its `telemetry` option (`bullmq-otel`), including its internal operations: polling for jobs, lock renewal, stalled-job checks | Only producer and consumer spans are kept; internal operations run in a context with tracing suppressed, so neither they nor their Valkey commands start traces. BullMQ's metrics (jobs completed, failed and retried; durations) are enabled |
+| A BullMQ worker reports each failed reconnection as an error but not that it is connected again | The worker host opens each worker's Valkey connection itself and logs an outage once and its end once |
+| `@sentry/node` 11 depends on `@sentry/bundler-plugins`, which brings `oxc-parser` and the `sentry` CLI (FSL-1.1-Apache-2.0, 20 MB) into production installs; without explicit `dataCollection`, v11 collects user data, cookies and bodies | Error tracking uses `@sentry/core`'s `ServerRuntimeClient` with a `fetch` transport, no automatic instrumentation, and every kind of data collection off |
+| drizzle-orm 0.45 writes a failed query's parameters into its error message (`params: …`), pg's `detail` quotes row values, ioredis errors carry their command arguments, and pino uses an error's raw message as `msg` when a line has no message | Errors in log lines and reports are serialized through an allow-list with the parameters cut out (`serializeError`), and the logger's `logMethod` hook supplies the safe message |
+| The undici instrumentation's spans include the full URL; Next.js's root span includes `http.target` | The exporter redacts query strings from every span and the parameters of failed queries from error text |
+| Next.js removes code from the edge bundle only behind a literal `process.env.NEXT_RUNTIME` check | `instrumentation.ts` tests it inline, with a lint exception |
+| Turbopack writes source maps for the server bundle | The storefront image runs Node.js with `--enable-source-maps`, as the API's images do |
+| Jaeger 2 is an OpenTelemetry Collector distribution with the OTLP receiver, the Prometheus exporter and tail sampling built in; it stores traces only | The local profile is one Jaeger container: traces to its viewer, metrics to a Prometheus endpoint. The image has `wget` for its health check |
+| Jaeger 2.23's undocumented `/api/services` answers 404; `/api/traces/{id}` works | Verify reads traces by identifier |
 
 ## 4. Developer machine prerequisites
 

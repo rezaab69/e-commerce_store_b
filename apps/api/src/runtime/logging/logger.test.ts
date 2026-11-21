@@ -2,7 +2,7 @@ import { Writable } from 'node:stream';
 
 import { describe, expect, it } from 'vitest';
 
-import { runWithCorrelation } from '../correlation.ts';
+import { annotateCorrelation, runWithCorrelation } from '../correlation.ts';
 import {
   createLogger,
   type LogLevel,
@@ -117,6 +117,61 @@ describe('createLogger', () => {
     output.logger.info({ nested: Object.fromEntries(REDACTED_KEYS.map((key) => [key, secret])) });
 
     expect(output.text()).not.toContain(secret);
+  });
+
+  it('adds the store and actor once they are known, and nothing outside a request', () => {
+    const output = capture();
+
+    annotateCorrelation({ storeId: 'outside' });
+    runWithCorrelation({ requestId: 'req_1' }, () => {
+      output.logger.info({ event: 'before' });
+      annotateCorrelation({ storeId: 'store-1' });
+      annotateCorrelation({ actorId: 'usr_1' });
+      output.logger.info({ event: 'after' });
+    });
+    output.logger.info({ event: 'outside' });
+
+    expect(output.lines[0]).not.toHaveProperty('storeId');
+    expect(output.lines[1]).toMatchObject({
+      requestId: 'req_1',
+      storeId: 'store-1',
+      actorId: 'usr_1',
+    });
+    expect(output.lines[2]).not.toHaveProperty('storeId');
+  });
+
+  it('keeps the values a database error carries out of the line', () => {
+    const output = capture();
+    const cause = Object.assign(new Error('duplicate key value violates unique constraint'), {
+      code: '23505',
+      constraint: 'users_email_key',
+      detail: 'Key (email)=(ana@example.com) already exists.',
+    });
+    const failed = Object.assign(
+      new Error(
+        'Failed query: insert into "users" ("email") values ($1)\nparams: ana@example.com',
+        {
+          cause,
+        },
+      ),
+      { params: ['ana@example.com'] },
+    );
+
+    // Without a message, pino would take the error's own message: both forms are covered.
+    output.logger.error({ event: 'failed', err: failed });
+    output.logger.error(failed);
+
+    expect(output.text()).not.toContain('ana@example.com');
+    expect(output.lines.map(({ msg }) => msg)).toEqual([
+      'Failed query: insert into "users" ("email") values ($1)\nparams: [redacted]',
+      'Failed query: insert into "users" ("email") values ($1)\nparams: [redacted]',
+    ]);
+    expect(output.lines[0]).toMatchObject({
+      err: {
+        message: 'Failed query: insert into "users" ("email") values ($1)\nparams: [redacted]',
+        cause: { code: '23505', constraint: 'users_email_key' },
+      },
+    });
   });
 
   it('serializes errors with their message and stack', () => {

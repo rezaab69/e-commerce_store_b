@@ -7,6 +7,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { invariant, type Uuid } from '@sb/core';
 import { type RuntimeDatabase, type TenantTransaction, withStore } from '@sb/db';
 
+import { annotateCorrelation } from '../correlation.ts';
 import { DATABASE } from '../tokens.ts';
 
 interface OpenUnit {
@@ -35,6 +36,8 @@ export class UnitOfWork {
       invariant(open.storeId === storeId, 'A unit of work cannot switch to another store');
       return fn();
     }
+    // Logs, spans and error reports from here on name the store (system architecture §7.3).
+    annotateCorrelation({ storeId });
     return withStore(this.#db, storeId, (transaction) => units.run({ storeId, transaction }, fn));
   }
 

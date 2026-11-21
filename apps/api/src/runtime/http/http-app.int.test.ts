@@ -3,10 +3,13 @@ import { Writable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { context } from '@opentelemetry/api';
+import { suppressTracing } from '@sb/telemetry';
 import type { Readiness } from '@sb/contracts';
 import { createUuidV7Generator } from '@sb/core';
 import { afterEach, describe, expect, inject, it } from 'vitest';
 
+import { testTelemetry } from '../../../test/telemetry.ts';
 import { AppModule } from '../../app.module.ts';
 import { loadApiEnv } from '../../env.ts';
 import { createLogger } from '../logging/logger.ts';
@@ -105,6 +108,43 @@ describe('the API with its services', () => {
 
     expect(status).toBe(200);
     expect(body.checks.find(({ name }) => name === 'valkey')?.status).toBe('down');
+  });
+
+  // Valkey commands are traced too (the `ping` of readiness), but not here: Vitest loads the
+  // CommonJS ioredis past the import hook, whereas `node --import ./dist/telemetry.js` does not.
+  // The local telemetry profile shows them (P0-WP7 Verify).
+  it('traces a request from the caller through the API to PostgreSQL', async () => {
+    const url = await startApi();
+    await readiness(url, 'ready');
+    testTelemetry().reset();
+    const traceId = '0af7651916cd43dd8448eb211c80319c';
+
+    // Untraced: this process's fetch instrumentation would otherwise replace the caller's header.
+    const response = await context.with(suppressTracing(context.active()), () =>
+      fetch(`${url}/readyz`, { headers: { traceparent: `00-${traceId}-b7ad6b7169203331-01` } }),
+    );
+    await response.arrayBuffer();
+    // The server span ends after the response has been sent.
+    await sleep(50);
+
+    const spans = testTelemetry()
+      .spans()
+      .filter((span) => span.spanContext().traceId === traceId);
+    const server = spans.find(({ name }) => name === 'GET /readyz');
+    expect(server?.parentSpanContext?.spanId).toBe('b7ad6b7169203331');
+    const database = spans.filter(
+      ({ attributes }) => attributes['db.system.name'] === 'postgresql',
+    );
+    expect(database.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['pg-pool.connect', 'pg.query:SELECT storebuilder_test']),
+    );
+    for (const span of database) {
+      expect(span.parentSpanContext?.spanId).toBe(server?.spanContext().spanId);
+    }
+    // The statement as written, parameterized; never a value.
+    expect(database.find(({ name }) => name.startsWith('pg.query'))?.attributes).toMatchObject({
+      'db.query.text': 'select 1',
+    });
   });
 
   it('is not ready with credentials the database refuses', async () => {

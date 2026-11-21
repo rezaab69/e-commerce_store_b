@@ -20,7 +20,7 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 6 | In progress |
+| P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **6** | |
+| | **Total** | **82** | **7** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -212,12 +212,40 @@ Follow-ups:
 
 **Depends on:** P0-WP5 · **Spec:** [Infrastructure §8][infra]
 
-- [ ] P0.7.1 — OpenTelemetry in api, worker and storefront: traces and metrics; automatic instrumentation for HTTP, PostgreSQL, Valkey and queues; OTLP export
-- [ ] P0.7.2 — Log correlation: trace, request, store and actor identifiers on every line; a test proving that secrets and personal data are redacted
-- [ ] P0.7.3 — Error tracking with release and environment tags and source maps
-- [ ] P0.7.4 — Rate, error and duration metrics per route; depth, age and failure metrics per queue
-- [ ] P0.7.5 — *(optional)* Local profile with a collector and a trace viewer
-- [ ] Verify — one request produces a single trace from storefront through API to the database
+- [x] P0.7.1 — OpenTelemetry in api, worker and storefront: traces and metrics; automatic instrumentation for HTTP, PostgreSQL, Valkey and queues; OTLP export
+- [x] P0.7.2 — Log correlation: trace, request, store and actor identifiers on every line; a test proving that secrets and personal data are redacted
+- [x] P0.7.3 — Error tracking with release and environment tags and source maps
+- [x] P0.7.4 — Rate, error and duration metrics per route; depth, age and failure metrics per queue
+- [x] P0.7.5 — *(optional)* Local profile with a collector and a trace viewer
+- [x] Verify — one request produces a single trace from storefront through API to the database
+
+Notes: Completed 2026-11-21 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up` and its new telemetry profile; not run on Linux, which this Verify step does not require. Verify:
+
+- With `SB_TELEMETRY=true` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` for the API and the storefront, one `GET /healthz/api` to the storefront, sent with `traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01`, produced a single trace with that identifier in the local viewer (Jaeger 2.23). Its spans, each the child of the one before: storefront `GET /healthz/api` (child of the caller's span), `executing api route (app) /healthz/api`, `fetch GET http://127.0.0.1:4000/readyz`, the outgoing `GET`; then API `GET /readyz` with `pg-pool.connect`, `pg.query:SELECT storebuilder` and the Valkey `ping`.
+- The collector's Prometheus endpoint showed `http_server_request_duration_seconds` per service, route and status (the storefront's `/healthz/api` with 200 and with 503 and `error_type="503"`; the API's `/readyz` and `/healthz`), `bullmq_queue_jobs` per state, `sb_queue_oldest_waiting_job_age_seconds`, and pg's own pool and query metrics.
+- With Valkey stopped for 15 seconds, the worker logged one `worker.error` and one `worker.recovered` (11 suppressed errors) instead of a line a second (follow-up of P0-WP6).
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (15 packages at or above their floors; `@sb/telemetry` 43 tests, `@sb/api` 108 at 88% function coverage), `pnpm test:integration` (43; the API's now prove that a request continues the caller's trace down to its PostgreSQL spans, and that a job continues its producer's trace while BullMQ's own polling starts none), `pnpm test:e2e` (14, with the storefront's API check), `pnpm build`, `security:audit`, `security:licenses` (757 packages), `security:workflows`, `coverage:report` and `check:budgets` pass. `security:secrets` scans the Git history, which holds none of this uncommitted work, so the same gitleaks image also scanned the changed directories directly: only the reviewed false positive of `tools/infra/src/env.test.ts` was found. `security:code` (Semgrep, 206 rules) found nothing, but it scans files Git tracks, and its 207 targets did not include this work package's new files even once they were marked intent-to-add: the pull request's run is the first to cover them.
+
+Decisions and findings ([tech stack §3.11][stack]):
+
+- A new package, `@sb/telemetry`, holds what the API, the worker and the storefront share: starting OpenTelemetry, the settings, the error reporter and safe error serialization. Without `OTEL_EXPORTER_OTLP_ENDPOINT` nothing is exported, but traces are still started and propagated.
+- The API's HTTP server span is the request pipeline's own, which replaces the in-house `traceparent` handling (`trace-context.ts` is removed); pg, ioredis and `fetch` are instrumented. The worker continues the producer's trace through BullMQ's telemetry option; BullMQ's internal operations run untraced.
+- Rate, errors and duration per route are derived from every server span (the sampler records all of them and exports the sampled ones), so the API and Next.js produce the same metric.
+- Error tracking is built on `@sentry/core` alone: `@sentry/node` 11 would bring its bundler plugins and the FSL-licensed `sentry` CLI into production installs. Reports carry release `storebuilder@<commit>`, environment, service, route and store, and link to their trace.
+- Server stack traces are mapped to the sources in the process (`--enable-source-maps` with the maps `tsc` and Next.js write), so nothing has to be uploaded for them; uploading browser source maps comes with browser error tracking.
+- A failed query's parameters reached log lines through drizzle-orm's error message, and pg's `detail` quoted row values: errors are now serialized through an allow-list, and pino's habit of copying an error's raw message into `msg` is closed too.
+- Exported spans never carry a query string, and the API's server span records the route template, never the path.
+- The storefront gained `GET /healthz/api` and the setting `API_URL`; the local profile is one Jaeger 2.23 image that collects OTLP traces and metrics.
+
+Deviations: P0.7.3's source maps are applied in the process rather than uploaded at build (infrastructure §8 now says so). The integration test asserts PostgreSQL spans only: Vitest loads the CommonJS ioredis past the import hook, while the real process instruments it, as the Verify trace shows. 12 files written in this work package were formatted with `prettier --write`.
+
+Follow-ups:
+
+- P0.8.1 and P0.8.2: a collector in staging that keeps every trace with an error and samples the rest (tail sampling), the telemetry and error-tracking settings of each service, and `API_URL` for the storefront.
+- P0.8.3: error tracking in the admin's browser bundle and the upload of its source maps, with the run-time configuration.
+- P1.3.1 and P1.3.3: the tenant interceptor and the job base class call `annotateCorrelation` with the store and the actor; the unit of work already adds the store.
+- `tools/ci/src/policy.ts`: the audit reports the picomatch exception as unused (the advisory no longer matches; the lockfile is unchanged); remove it.
+- Turborepo's strict environment passes no shell variables to `pnpm dev`: locally, the telemetry settings go in `apps/api/.env` and `apps/storefront/.env`.
 
 ### P0-WP8 — Staging environment and delivery pipeline
 

@@ -57,9 +57,10 @@ USER node
 
 # ---- Worker: background jobs ----------------------------------------------------------------
 FROM runtime AS worker
-CMD ["node", "--enable-source-maps", "dist/worker.js"]
+# The telemetry preload runs first; stack traces are mapped to the TypeScript sources.
+CMD ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/worker.js"]
 
 # ---- API: the HTTP process ------------------------------------------------------------------
 FROM runtime AS api
 EXPOSE 4000
-CMD ["node", "--enable-source-maps", "dist/main.js"]
+CMD ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/main.js"]

@@ -33,7 +33,7 @@ All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browser
 | Status codes | `200` read or update · `201` created · `202` accepted for background work · `204` no content · `4xx` client problem · `5xx` server problem |
 | Tenant | Admin routes carry the store in the path: `/admin/v1/stores/{storeId}/…`. Storefront routes resolve the store from the credential |
 | Request identifier | Every response carries `X-Request-Id: req_<TypeID>`, also in problem details and on every log line of the request. The API always creates it; a client cannot set it |
-| Tracing | A W3C `traceparent` header is continued; without one the API starts a trace |
+| Tracing | A W3C `traceparent` header is continued; without one the API starts a trace (OpenTelemetry; infrastructure §8). The request's server span is named by the route template and records neither the path nor the query string |
 | Caching | Responses send `Cache-Control: no-store` unless the route sets its own policy |
 
 ## 3. Contracts

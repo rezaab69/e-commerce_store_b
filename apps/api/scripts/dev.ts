@@ -16,10 +16,13 @@ const build = node([tsc, '-p', 'tsconfig.build.json']);
 const buildExit = await new Promise<number | null>((resolve) => build.on('exit', resolve));
 if (buildExit !== 0) process.exit(buildExit ?? 1);
 
+// Each process loads the telemetry preload first, as in production (src/telemetry.ts).
+const PRELOAD = ['--enable-source-maps', '--import', './dist/telemetry.js'];
+
 const children = [
   node([tsc, '-p', 'tsconfig.build.json', '--watch', '--preserveWatchOutput']),
-  node(['--watch', '--enable-source-maps', 'dist/main.js']),
-  node(['--watch', '--enable-source-maps', 'dist/worker.js']),
+  node(['--watch', ...PRELOAD, 'dist/main.js']),
+  node(['--watch', ...PRELOAD, 'dist/worker.js']),
 ];
 
 function stopAll(): void {

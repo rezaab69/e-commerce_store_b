@@ -3,7 +3,7 @@
   "workspaces": {
     ".": {},
     "apps/api": {
-      "entry": ["src/main.ts", "src/worker.ts", "scripts/*.ts"],
+      "entry": ["src/main.ts", "src/worker.ts", "src/telemetry.ts", "scripts/*.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
     },
     "packages/*": {},

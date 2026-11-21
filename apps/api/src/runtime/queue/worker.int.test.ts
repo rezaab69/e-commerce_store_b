@@ -5,13 +5,15 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import type { INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { context, SpanKind, trace } from '@opentelemetry/api';
 import { Job, Queue, QueueEvents } from 'bullmq';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
+import { testTelemetry } from '../../../test/telemetry.ts';
 import { loadApiEnv } from '../../env.ts';
 import { WorkerModule } from '../../worker.module.ts';
 import { createLogger } from '../logging/logger.ts';
-import { enqueueJob, QUEUE_PREFIX, queueConnection } from './job.ts';
+import { enqueueJob, producerQueueOptions, QUEUE_PREFIX, queueConnection } from './job.ts';
 import { sampleEchoJob } from './sample.ts';
 
 const env = loadApiEnv({
@@ -73,6 +75,39 @@ describe('the worker with Valkey', () => {
       await expect(job?.waitUntilFinished(events, 10_000)).resolves.toEqual({ echoed: 'hello' });
     } finally {
       await worker.close();
+    }
+  });
+
+  it('processes a job in the trace of the request that enqueued it, and traces nothing else', async () => {
+    const traced = new Queue('sample', producerQueueOptions(env, 'sb-test-traced-producer'));
+    const worker = await startWorker();
+    try {
+      testTelemetry().reset();
+      const request = trace.getTracer('test').startSpan('POST /admin/v1/things');
+      const { traceId } = request.spanContext();
+
+      const id = await context.with(trace.setSpan(context.active(), request), () =>
+        enqueueJob(traced, sampleEchoJob, { message: 'traced' }),
+      );
+      request.end();
+      const job = await Job.fromId(queue, id);
+      await job?.waitUntilFinished(events, 10_000);
+      // The consumer span ends once the job has been moved to completed.
+      await sleep(200);
+
+      const spans = testTelemetry().spans();
+      const ofTrace = spans.filter((span) => span.spanContext().traceId === traceId);
+      expect(ofTrace.map(({ name, kind }) => [name, kind])).toEqual(
+        expect.arrayContaining([
+          ['add sample.sample.echo', SpanKind.PRODUCER],
+          ['process sample', SpanKind.CONSUMER],
+        ]),
+      );
+      // BullMQ's own work (polling, locks, stalled checks) starts no trace of its own.
+      expect(spans.filter((span) => span.spanContext().traceId !== traceId)).toEqual([]);
+    } finally {
+      await worker.close();
+      await traced.close();
     }
   });
 

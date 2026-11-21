@@ -4,6 +4,8 @@
 export const API_ENV = Symbol('API_ENV');
 /** The process's pino `Logger`. */
 export const LOGGER = Symbol('LOGGER');
+/** The process's `ErrorReporter` from @sb/telemetry. */
+export const ERROR_REPORTER = Symbol('ERROR_REPORTER');
 /** A `Clock` from @sb/core. */
 export const CLOCK = Symbol('CLOCK');
 /** An `IdGenerator` from @sb/core. */

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 import { type EnvSource, envInteger, envPort, envUrl, validateEnv } from '@sb/config/env';
+import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
 const APP_ENVIRONMENTS = ['development', 'test', 'staging', 'production'] as const;
@@ -36,11 +37,8 @@ const apiEnvSchema = z.object({
   SHUTDOWN_DELAY_MS: envInteger({ min: 0, max: 60_000 }).default(0),
   /** How long a stopping process may take to drain before it is forced to exit. */
   SHUTDOWN_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(25_000),
-  /** The Git commit of the build, set by the delivery pipeline; reported by `GET /version`. */
-  RELEASE_COMMIT: z
-    .string()
-    .regex(/^[0-9a-f]{7,40}$/, { error: 'must be a Git commit hash' })
-    .optional(),
+  // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
+  ...TELEMETRY_ENV_SHAPE,
 });
 
 export type ApiEnv = Readonly<z.output<typeof apiEnvSchema>>;

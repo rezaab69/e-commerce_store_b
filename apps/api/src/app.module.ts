@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import type { ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from './env.ts';
@@ -14,11 +15,11 @@ import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 /** The root module of the HTTP process. */
 @Module({})
 export class AppModule {
-  static forRoot(env: ApiEnv, logger: Logger): DynamicModule {
+  static forRoot(env: ApiEnv, logger: Logger, errors?: ErrorReporter): DynamicModule {
     return {
       module: AppModule,
       imports: [
-        RuntimeModule.forRoot(env, logger),
+        RuntimeModule.forRoot(env, logger, errors),
         DatabaseModule,
         ValkeyModule,
         HealthModule,

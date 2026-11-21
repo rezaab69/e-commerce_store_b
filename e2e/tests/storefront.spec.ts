@@ -35,4 +35,14 @@ test.describe('storefront', () => {
       expect(await response.json()).toEqual({ status: 'ok' });
     }
   });
+
+  test('reaches the API, which reaches its database, on any host', async ({ request }) => {
+    const response = await request.get(`${STOREFRONT_URL}/healthz/api`, {
+      headers: { host: 'no-such-store.stores.localhost:3000' },
+    });
+
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-store');
+    expect(await response.json()).toEqual({ status: 'ok' });
+  });
 });

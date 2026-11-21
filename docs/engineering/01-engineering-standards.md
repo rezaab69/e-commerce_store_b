@@ -27,6 +27,7 @@ One repository, pnpm workspaces, Turborepo.
 │  ├─ i18n/              Message catalogs and formatting helpers
 │  ├─ email/             React Email templates
 │  ├─ config/            Shared TypeScript, ESLint and Prettier configuration; environment schema helpers
+│  ├─ telemetry/         Server-side observability: OpenTelemetry, error tracking, safe error serialization
 │  └─ testing/           Factories, fixtures, container helpers, the isolation-test harness
 ├─ themes/
 │  └─ base/              Reference theme

@@ -1,6 +1,7 @@
 // The one place where failures become problem details (API design §7; engineering standards
 // §4.2): expected failures keep their code and message; anything else is a defect, logged with
-// its stack and answered as a bare `internal_error` that reveals nothing.
+// its stack, recorded on the request's span, reported to error tracking (infrastructure §8), and
+// answered as a bare `internal_error` that reveals nothing.
 import {
   type ArgumentsHost,
   Catch,
@@ -8,13 +9,16 @@ import {
   HttpException,
   Inject,
 } from '@nestjs/common';
+import { trace } from '@opentelemetry/api';
 import { PROBLEM_CONTENT_TYPE, toProblem } from '@sb/contracts';
 import { type AppError, appError, type ErrorCode, type Result } from '@sb/core';
+import { type ErrorReporter, toSafeError } from '@sb/telemetry';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
-import { API_ENV, LOGGER } from '../tokens.ts';
+import { currentCorrelation } from '../correlation.ts';
+import { API_ENV, ERROR_REPORTER, LOGGER } from '../tokens.ts';
 
 /** An expected failure that ends the request; the filter answers it with its problem details. */
 export class AppErrorException extends Error {
@@ -81,10 +85,16 @@ function frameworkStatus(exception: unknown): number | null {
 export class ProblemFilter implements ExceptionFilter {
   readonly #typeBaseUrl: string;
   readonly #logger: Logger;
+  readonly #errors: ErrorReporter;
 
-  constructor(@Inject(API_ENV) env: ApiEnv, @Inject(LOGGER) logger: Logger) {
+  constructor(
+    @Inject(API_ENV) env: ApiEnv,
+    @Inject(LOGGER) logger: Logger,
+    @Inject(ERROR_REPORTER) errors: ErrorReporter,
+  ) {
     this.#typeBaseUrl = `https://docs.${env.PLATFORM_DOMAIN}/errors`;
     this.#logger = logger;
+    this.#errors = errors;
   }
 
   catch(exception: unknown, host: ArgumentsHost): void {
@@ -92,14 +102,29 @@ export class ProblemFilter implements ExceptionFilter {
     const request = http.getRequest<FastifyRequest>();
     const reply = http.getResponse<FastifyReply>();
     const expected = toAppError(exception);
-    if (expected === null) {
-      this.#logger.error({ event: 'http.unexpected_error', err: exception }, 'Unexpected error');
-    }
+    if (expected === null) this.#reportDefect(exception, request);
     const problem = toProblem(expected ?? UNEXPECTED, {
       requestId: request.id,
       typeBaseUrl: this.#typeBaseUrl,
     });
     if (reply.sent) return;
     void reply.status(problem.status).type(PROBLEM_CONTENT_TYPE).send(JSON.stringify(problem));
+  }
+
+  #reportDefect(exception: unknown, request: FastifyRequest): void {
+    this.#logger.error({ event: 'http.unexpected_error', err: exception }, 'Unexpected error');
+    // The filter runs in the request's context: the active span is the request's server span.
+    trace.getActiveSpan()?.recordException(toSafeError(exception));
+    const correlation = currentCorrelation();
+    this.#errors.report(exception, {
+      tags: {
+        route: request.routeOptions.url,
+        method: request.method,
+        requestId: request.id,
+        storeId: correlation.storeId,
+      },
+      traceId: correlation.traceId,
+      spanId: correlation.spanId,
+    });
   }
 }

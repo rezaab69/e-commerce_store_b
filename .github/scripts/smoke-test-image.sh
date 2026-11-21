@@ -58,8 +58,16 @@ case "$kind" in
     ;;
   storefront)
     docker run --detach --name "$name" --publish 127.0.0.1:3000:3000 \
-      --env STORES_DOMAIN=stores.example "$image"
+      --env STORES_DOMAIN=stores.example --env API_URL=http://127.0.0.1:1 "$image"
     wait_for http://127.0.0.1:3000/healthz
+    # The API is unreachable: the storefront stays alive and says so on its API check.
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --header 'Host: unknown.stores.example' http://127.0.0.1:3000/healthz/api)"
+    if [ "$status" != "503" ]; then
+      echo "the API check answered ${status}, expected 503" >&2
+      exit 1
+    fi
+    echo "the API check answered 503"
     # A store host that does not exist must get the platform's 404, not a 500 (tech stack §3.9).
     status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
       --header 'Host: unknown.stores.example' http://127.0.0.1:3000/products/lamp)"

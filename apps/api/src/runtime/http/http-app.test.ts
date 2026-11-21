@@ -12,14 +12,18 @@ import {
   type RouteInput,
   type RouteReplyBody,
 } from '@sb/contracts';
+import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
 import { appError, createUuidV7Generator, err } from '@sb/core';
+import type { ErrorReport, ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { testTelemetry } from '../../../test/telemetry.ts';
 import { AppModule } from '../../app.module.ts';
 import { loadApiEnv, LOCAL_DEFAULTS } from '../../env.ts';
 import { type DependencyCheck, ReadinessService } from '../health/readiness.ts';
+import { annotateCorrelation } from '../correlation.ts';
 import { createLogger } from '../logging/logger.ts';
 import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, VALKEY } from '../tokens.ts';
 import { ContractInput, Endpoint } from './endpoint.ts';
@@ -75,7 +79,48 @@ const slow = defineRoute({
   summary: 'Takes a while',
   responses: { 200: z.object({ done: z.literal(true) }) },
 });
-const FIXTURE_ROUTES: readonly RouteContract[] = [echo, explode, misbehave, reject, slow];
+const identify = defineRoute({
+  operationId: 'identify',
+  surface: 'admin',
+  method: 'GET',
+  path: '/admin/v1/identify',
+  summary: 'Learns its store and actor',
+  responses: { 200: z.object({ ok: z.boolean() }) },
+});
+const leak = defineRoute({
+  operationId: 'leak',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/leak',
+  summary: 'Logs personal data and fails a query with it',
+  body: z.object({ email: z.string(), password: z.string() }),
+  responses: { 200: z.object({ ok: z.boolean() }) },
+});
+const FIXTURE_ROUTES: readonly RouteContract[] = [
+  echo,
+  explode,
+  misbehave,
+  reject,
+  slow,
+  identify,
+  leak,
+];
+
+const STORE_ID = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
+
+/** An error shaped as drizzle-orm 0.45 throws it, caused by a pg error quoting the row. */
+class DrizzleQueryError extends Error {
+  readonly params: unknown[];
+
+  constructor(params: unknown[]) {
+    super(`Failed query: insert into "users" ("email") values ($1)\nparams: ${params.join(',')}`);
+    this.params = params;
+    this.cause = Object.assign(new Error('duplicate key value violates unique constraint'), {
+      code: '23505',
+      detail: `Key (email)=(${String(params[0])}) already exists.`,
+    });
+  }
+}
 
 @Controller()
 class FixtureController {
@@ -116,6 +161,20 @@ class FixtureController {
   async slow(): Promise<RouteReplyBody<typeof slow, 200>> {
     await sleep(300);
     return { done: true };
+  }
+
+  @Endpoint(identify)
+  identify(): RouteReplyBody<typeof identify, 200> {
+    annotateCorrelation({ storeId: STORE_ID, actorId: 'usr_1' });
+    this.#logger.info({ event: 'identify.handled' }, 'identified');
+    return { ok: true };
+  }
+
+  @Endpoint(leak)
+  leak(@ContractInput() input: RouteInput<typeof leak>): never {
+    // Careless code: the whole body goes to the log, and a failed query quotes the email.
+    this.#logger.info({ event: 'leak.body', body: input.body }, 'body');
+    throw new DrizzleQueryError([input.body.email]);
   }
 }
 
@@ -167,6 +226,24 @@ interface StartOptions {
   readonly modules?: readonly Type[];
   readonly contracts?: readonly RouteContract[];
   readonly source?: Record<string, string>;
+  readonly errors?: ErrorReporter;
+}
+
+interface Report {
+  readonly error: unknown;
+  readonly details: ErrorReport | undefined;
+}
+
+/** An error reporter that keeps what it is given. */
+function recordingReporter(): ErrorReporter & { readonly reports: Report[] } {
+  const reports: Report[] = [];
+  return {
+    reports,
+    report: (error, details) => {
+      reports.push({ error, details });
+    },
+    flush: () => Promise.resolve(true),
+  };
 }
 
 async function start(options: StartOptions = {}): Promise<Harness> {
@@ -188,7 +265,10 @@ async function start(options: StartOptions = {}): Promise<Harness> {
   const database = dependency('database', true);
   const valkey = dependency('valkey', false);
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot(env, logger), ...(options.modules ?? [FixtureModule])],
+    imports: [
+      AppModule.forRoot(env, logger, options.errors),
+      ...(options.modules ?? [FixtureModule]),
+    ],
   })
     .overrideProvider(DATABASE_CONNECTION)
     .useValue({ db: {}, pool: {}, close: () => Promise.resolve() })
@@ -511,6 +591,161 @@ describe('the HTTP application', () => {
       const request = logs().find((line) => line.event === 'http.request');
       expect(request).toMatchObject({ route: null, status: 404 });
       expect(JSON.stringify(logs())).not.toContain('someone@example.com');
+    });
+  });
+
+  describe('telemetry', () => {
+    beforeEach(() => {
+      testTelemetry().reset();
+    });
+
+    function serverSpans(): ReturnType<ReturnType<typeof testTelemetry>['spans']> {
+      return testTelemetry()
+        .spans()
+        .filter((span) => span.kind === SpanKind.SERVER);
+    }
+
+    it('records each request as a server span named by its route, continuing the caller’s trace', async () => {
+      const { app, logs } = await start();
+      const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/admin/v1/echo/bob?times=2',
+        payload: { text: 'hi' },
+        headers: { traceparent: `00-${traceId}-00f067aa0ba902b7-01` },
+      });
+
+      const [span] = serverSpans();
+      expect(span).toMatchObject({
+        name: 'POST /admin/v1/echo/:name',
+        attributes: {
+          'http.request.method': 'POST',
+          'http.route': '/admin/v1/echo/:name',
+          'http.response.status_code': 200,
+          'sb.request.id': response.headers['x-request-id'],
+        },
+      });
+      expect(span?.spanContext().traceId).toBe(traceId);
+      expect(span?.parentSpanContext?.spanId).toBe('00f067aa0ba902b7');
+      expect(span?.status.code).toBe(SpanStatusCode.UNSET);
+      // Neither the path nor the query string is recorded: they can carry identifiers and tokens.
+      expect(JSON.stringify(span?.attributes)).not.toMatch(/bob|times/);
+      expect(logs().find((line) => line.event === 'http.request')).toMatchObject({
+        traceId,
+        spanId: span?.spanContext().spanId,
+      });
+    });
+
+    it('marks a server error on its span and reports the defect once, with its route and trace', async () => {
+      const errors = recordingReporter();
+      const { app } = await start({ errors });
+
+      const response = await app.inject({ method: 'GET', url: '/admin/v1/explode' });
+
+      const [span] = serverSpans();
+      expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+      expect(span?.attributes).toMatchObject({
+        'http.response.status_code': 500,
+        'error.type': '500',
+      });
+      expect(span?.events.map(({ name }) => name)).toEqual(['exception']);
+      expect(errors.reports).toHaveLength(1);
+      expect(errors.reports[0]?.details).toEqual({
+        tags: {
+          route: '/admin/v1/explode',
+          method: 'GET',
+          requestId: response.headers['x-request-id'],
+          storeId: undefined,
+        },
+        traceId: span?.spanContext().traceId,
+        spanId: span?.spanContext().spanId,
+      });
+    });
+
+    it('reports no expected failure and leaves client errors unmarked', async () => {
+      const errors = recordingReporter();
+      const { app } = await start({ errors });
+
+      await app.inject({ method: 'GET', url: '/admin/v1/reject' });
+      await app.inject({ method: 'GET', url: '/admin/v1/nothing' });
+
+      expect(errors.reports).toEqual([]);
+      expect(serverSpans().map(({ name, status }) => [name, status.code])).toEqual([
+        ['GET /admin/v1/reject', SpanStatusCode.UNSET],
+        ['GET', SpanStatusCode.UNSET],
+      ]);
+    });
+
+    it('names the store and actor on the log lines that follow and on the span', async () => {
+      const { app, logs } = await start();
+
+      await app.inject({ method: 'GET', url: '/admin/v1/identify' });
+
+      for (const event of ['identify.handled', 'http.request']) {
+        expect(logs().find((line) => line.event === event)).toMatchObject({
+          storeId: STORE_ID,
+          actorId: 'usr_1',
+        });
+      }
+      expect(serverSpans()[0]?.attributes).toMatchObject({
+        'sb.store.id': STORE_ID,
+        'sb.actor.id': 'usr_1',
+      });
+    });
+
+    it('counts requests by route and status', async () => {
+      const { app } = await start();
+
+      await app.inject({ method: 'GET', url: '/healthz' });
+      await app.inject({ method: 'GET', url: '/healthz' });
+
+      const durations = (await testTelemetry().metrics())
+        .at(-1)
+        ?.scopeMetrics.flatMap(({ metrics }) => metrics)
+        .find(({ descriptor }) => descriptor.name === 'http.server.request.duration');
+      expect(
+        durations?.dataPoints.find(({ attributes }) => attributes['http.route'] === '/healthz'),
+      ).toMatchObject({
+        attributes: { 'http.request.method': 'GET', 'http.response.status_code': 200 },
+        value: { count: expect.any(Number) as unknown },
+      });
+    });
+  });
+
+  describe('redaction', () => {
+    it('keeps credentials and personal data out of every log line and exported span', async () => {
+      testTelemetry().reset();
+      const errors = recordingReporter();
+      const { app, logs } = await start({ errors });
+      const secrets = ['token-secret-1', 'cookie-secret-2', 'ana@example.com', 'password-secret-3'];
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/admin/v1/leak?email=ana@example.com',
+        headers: { authorization: 'Bearer token-secret-1', cookie: 'sid=cookie-secret-2' },
+        payload: { email: 'ana@example.com', password: 'password-secret-3' },
+      });
+
+      expect(response.statusCode).toBe(500);
+      const written = JSON.stringify(logs());
+      const exported = JSON.stringify(
+        testTelemetry()
+          .spans()
+          .map(({ name, attributes, events, status }) => ({ name, attributes, events, status })),
+      );
+      for (const secret of secrets) {
+        expect(written).not.toContain(secret);
+        expect(exported).not.toContain(secret);
+      }
+      expect(logs().find((line) => line.event === 'leak.body')).toMatchObject({
+        body: { email: '[redacted]', password: '[redacted]' },
+      });
+      expect(logs().find((line) => line.event === 'http.unexpected_error')).toMatchObject({
+        err: { type: 'DrizzleQueryError', cause: { code: '23505' } },
+      });
+      // The defect is reported; the reporter reduces it before sending (@sb/telemetry's tests).
+      expect(errors.reports).toHaveLength(1);
     });
   });
 

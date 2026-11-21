@@ -133,7 +133,7 @@ Edge rules protect against volumetric attacks; application limits are per store 
 
 ### 6.7 Errors and logs
 
-Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it.
+Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it. Errors in logs and error reports are serialized through an allow-list of fields, without the values drivers attach to them (query parameters, row values, command arguments). Exported traces carry no query strings, and error reports no request or user data (infrastructure §8).
 
 ## 7. Authorization and tenant isolation
 
