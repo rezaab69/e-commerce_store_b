@@ -161,6 +161,7 @@ export interface IdentityTestbed {
 }
 
 /** The password the fake checker reports as breached. */
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- a test fixture, the input the fake checker reports as breached; no credential
 export const BREACHED_PASSWORD = 'password1234';
 
 /** The bot-challenge response the fake accepts. */
