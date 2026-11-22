@@ -354,7 +354,7 @@ Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with Postg
 
 Checks:
 
-- These pass: `pnpm typecheck`, `pnpm test` (`@sb/api` 234, `@sb/db` 56, `@sb/contracts` 66; every package at or above its floors, `@sb/api` at 82% of functions), `pnpm test:integration` (60), `lint:deps`, `lint:unused`, ESLint, the migration lint, `pnpm build`, `pnpm openapi` (now with `admin.json`) and `pnpm api:diff` ("admin: new surface"; no breaking change).
+- These pass: `pnpm typecheck`, `pnpm test` (`@sb/api` 234, `@sb/db` 56, `@sb/contracts` 66; every package at or above its floors, `@sb/api` at 82% of functions), `pnpm test:integration` (60), `lint:deps`, `lint:unused`, ESLint, the migration lint, `pnpm build`, `pnpm openapi` (now with `admin.json`), `pnpm api:diff` ("admin: new surface"; no breaking change), `security:secrets` (17 commits, no leak) and `security:code` (Semgrep, 206 rules on 267 files, no finding).
 - Prettier's check fails only on the untracked `.vscode/settings.json`.
 - One full run of `pnpm test` failed in `@sb/admin`, untouched by this work package; two later runs, and the admin's tests alone, passed. Its output was not kept: see the follow-up.
 
