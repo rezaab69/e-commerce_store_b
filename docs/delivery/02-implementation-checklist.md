@@ -21,7 +21,7 @@ This is the working document of the project: every work package of phases P0–P
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
+| P1 | Identity, tenancy and admin shell | 9 | 1 | In progress |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **7** | |
+| | **Total** | **82** | **8** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -271,14 +271,63 @@ Goal: merchants sign up, create stores and invite staff; isolation between store
 
 **Covers:** IDN-001, IDN-002, IDN-003, IDN-006 · **Depends on:** P0 · **Spec:** [Security §5][sec] · [API design §10.1][api]
 
-- [ ] P1.1.1 — Schema: `users`, `sessions`, `auth_tokens`
-- [ ] P1.1.2 — Sign-up with email verification; sign-in and sign-out; `__Host-` session cookie; rotation and timeouts as specified
-- [ ] P1.1.3 — Password policy, Argon2id hashing, and a breached-password check behind a port
-- [ ] P1.1.4 — Password reset; list and revoke sessions; revoke all sessions on reset
-- [ ] P1.1.5 — Abuse controls: rate limits per IP and per account, progressive delay, bot-challenge port (no-op adapter locally), uniform responses
-- [ ] P1.1.6 — `EmailProvider` port with an SMTP adapter (Mailpit locally); base email layout; verification and reset emails
-- [ ] P1.1.7 — Tests: token and session logic, complete flows, and enumeration, replay and fixation cases
-- [ ] Verify — end to end: sign up, verify, sign in, reset the password; the rate limit triggers at its threshold
+- [x] P1.1.1 — Schema: `users`, `sessions`, `auth_tokens`
+- [x] P1.1.2 — Sign-up with email verification; sign-in and sign-out; `__Host-` session cookie; rotation and timeouts as specified
+- [x] P1.1.3 — Password policy, Argon2id hashing, and a breached-password check behind a port
+- [x] P1.1.4 — Password reset; list and revoke sessions; revoke all sessions on reset
+- [x] P1.1.5 — Abuse controls: rate limits per IP and per account, progressive delay, bot-challenge port (no-op adapter locally), uniform responses
+- [x] P1.1.6 — `EmailProvider` port with an SMTP adapter (Mailpit locally); base email layout; verification and reset emails
+- [x] P1.1.7 — Tests: token and session logic, complete flows, and enumeration, replay and fixation cases
+- [x] Verify — end to end: sign up, verify, sign in, reset the password; the rate limit triggers at its threshold
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up`; not run on Linux, which this Verify step does not require. The admin's screens for these flows are P1.8.1, so Verify ran against the API. Verify:
+
+- `identity.int.test.ts` (8 tests) runs the flows over HTTP against PostgreSQL and Valkey in containers, with account emails going through the `email` queue to a real worker whose email provider records:
+  - sign-up, then the emailed link verifies the address once and its replay gets `invalid_token`;
+  - sign-in sets `__Host-sb_session` (`Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`), and the session list shows it as current;
+  - the database holds only SHA-256 hashes of the cookie and link tokens;
+  - a taken email gets the same 202 and its owner an "already have an account" email;
+  - an unknown email and a wrong password get the same 401 and message;
+  - two concurrent resets with one link give one 204 and one 422; the reset ends the earlier session, and only the new password works;
+  - the sixth sign-in attempt within a minute from one IP gets 429 with `Retry-After`.
+- A live run against `pnpm dev`'s API and worker, with the emails read from Mailpit:
+  - signup 202, a real verification email (HTML and text) with a 43-character token, verify 204, again 422 `invalid_token`;
+  - wrong password and unknown email both 401 "The email address or password is incorrect.";
+  - login 200; forgot 202, the reset email, reset 204; the old password 401, the new one 200;
+  - six resends 202 202 202 202 202 429 with `Retry-After: 60`.
+
+  Windows PowerShell's `Invoke-WebRequest` drops a hand-set `Cookie` header, so the cookie routes were checked with `curl.exe`: the session list answered 200 with the current session, its IP and its user agent.
+- Unit tests:
+  - `@sb/api` has 203, including 87 of the identity module: domain, use cases against in-memory adapters (enumeration, replay, fixation, idle and absolute expiry, progressive delay, challenge, rehash) and the HTTP layer. Coverage is 84% of functions and 89% of lines.
+  - `@sb/contracts` has 66, `@sb/db` 51 and `@sb/core` 148.
+- Repository checks:
+  - These pass: `pnpm typecheck`, `pnpm test` (every package at or above its floors), `pnpm test:integration` (51), `pnpm build`, `pnpm openapi` (now with `auth.json`), `pnpm api:diff` ("auth: new surface"; system: no breaking change), `security:licenses` (758 packages), `security:audit` (no blocking advisory), `security:secrets` (14 commits, no leak) and `security:code` (Semgrep, 206 rules). Semgrep's one finding was a false positive: a hard-coded password rule matched `BREACHED_PASSWORD`, the input the fake checker reports as breached. It is suppressed on its line with the reason.
+  - `pnpm lint` passes except Prettier's check of `.vscode/settings.json`, an untracked editor file that is not part of the repository.
+  - `pnpm test:e2e` was not run: nothing in the admin or the storefront changed.
+
+Decisions and findings ([tech stack §3.12][stack]):
+
+- Argon2id comes from `node:crypto` (19 MiB, 3 passes, 1 lane, about 100 ms), stored as a PHC string and rehashed at sign-in when the parameters rise. An unknown email is checked against a decoy hash, so the time taken does not reveal accounts.
+- Sign-up, resend and forgot-password answer 202 whatever the address. The API enqueues only the kind of email and the account; the worker creates the token, so no secret passes through Valkey. Links carry the token in the URL fragment and retire the earlier links of their kind.
+- Attempts are counted in Valkey under hashed keys (no email or IP stored), and in the process while Valkey is unreachable (system architecture §15). The delay starts at the second failure (0.5 s, doubling to 8 s), and the bot challenge (issue `challenge_required` on `challengeToken`) at the third.
+- New settings: `ADMIN_URL`, `SMTP_URL`, `EMAIL_FROM` (required outside development and test), and `TRUST_PROXY_HOPS` for per-IP limits behind a proxy. `Retry-After` is set on every `rate_limited` problem.
+- The `EmailProvider` port and its SMTP adapter are in the runtime, and the base layout is in `runtime/email/layout.ts`. The identity module renders its emails from `email.*` in `@sb/i18n`; notifications (P4-WP10) adds templates and a delivery log on top. New dependencies: `nodemailer` (MIT-0, now an allowed license) and `intl-messageformat`.
+- A password reset also marks the address verified, since following the link proves it. `DELETE /auth/v1/sessions` ends the caller's other sessions and keeps the current one.
+
+Deviations:
+
+- Following the decision of 2026-11-22 (P0-WP8), the breached-password check is an offline list of common passwords and the bot challenge accepts every response. The k-anonymity range API and a challenge widget remain adapters to add (system architecture §13 updated).
+- The columns for MFA and impersonation (`mfa_enabled`, `mfa_verified_at`, `impersonator_staff_id`) arrive with P7 (data model §3 updated).
+- The session prefix `ses` is new (data model §2).
+- An existing test of graceful shutdown waited a fixed 100 ms for its request and failed once under the load of the full run; it now waits until the handler has started (testing strategy §9).
+
+Follow-ups:
+
+- P1-WP5: record sign-in, sign-out, failed sign-ins and password changes in the audit log (security §11); delete merchant sessions 30 days after expiry and used or expired emailed tokens (security §9; their retention period is to be recorded there).
+- P1.6.2: cross-origin allow-list and request-forgery protection for the Auth API, which the admin calls with its session cookie.
+- P1.3.1: the tenant interceptor authenticates through the identity module's `AuthenticateSession`, which `index.ts` is to export.
+- P1.8.1: the admin pages `/verify-email`, `/reset-password` and `/sign-in` that the emails link to, reading the token from the fragment.
+- P0-WP8: a hosted breached-password check, a bot-challenge widget and a transactional email provider, with `TRUST_PROXY_HOPS` set for the load balancer.
 
 ### P1-WP2 — Organizations and stores
 
