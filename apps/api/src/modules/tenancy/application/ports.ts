@@ -45,6 +45,16 @@ export interface StoreChanges {
   readonly defaultLocale?: string | undefined;
 }
 
+/**
+ * A user's way into a store (system architecture §7.2): through the store's organization, with
+ * the role there, or as a member of the store alone (`store_members`), or both.
+ */
+export interface StoreMembership {
+  readonly storeId: Uuid;
+  readonly organizationRole: OrganizationRole | null;
+  readonly storeRoleId: Uuid | null;
+}
+
 /** A store with the hostname it is served at, as the Admin API shows it. */
 export interface StoreView extends Store {
   readonly primaryDomain: string;
@@ -85,6 +95,8 @@ export interface TenancyRepositories {
       readonly now: Date;
     }): Promise<void>;
     roleOf(organizationId: Uuid, userId: Uuid): Promise<OrganizationRole | null>;
+    /** `null` when the store does not exist or the user is not a member of it. */
+    accessTo(storeId: Uuid, userId: Uuid): Promise<StoreMembership | null>;
   };
   readonly stores: {
     /** `handle_taken` when another store has the handle, without case. */

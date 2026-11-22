@@ -24,5 +24,7 @@ export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
 export const VERSION_INFO = Symbol('VERSION_INFO');
 /** The worker's `EmailProvider` (runtime/email). */
 export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
+/** The `StoreAccess` of the tenant interceptor, provided by the tenancy module. */
+export const STORE_ACCESS = Symbol('STORE_ACCESS');
 /** The `JobProcessor`s a worker process runs. */
 export const JOB_PROCESSORS = Symbol('JOB_PROCESSORS');

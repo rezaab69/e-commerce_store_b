@@ -65,6 +65,7 @@ These suites protect the properties the business cannot afford to lose. They are
 - **Database-layer proof:** a test removes the application-level store filter from a repository and shows that row-level security still returns nothing.
 - **Other channels:** cache keys, search queries, background jobs, exports and emails are each tested for cross-store leakage.
 - **Completeness gate:** the build fails if a tenant route exists that the suite did not exercise, or if a tenant table lacks its policy.
+- **Where:** `apps/api/src/test-support/isolation-cases.ts` generates the cases, and `apps/api/src/isolation.int.test.ts` runs them, the database-layer proof and the job channel. A path attempt must answer `404`, and `401` without a session. Each route also gets a control case, the victim on its own store, which must answer neither `401` nor `404`, so a route that refuses everyone does not pass. The gate runs twice: as a unit test, a route whose identifiers the two-store fixture does not provide fails `pnpm test`; as an integration test, a route that was not exercised fails the run.
 
 ### 5.2 Money and totals — from P4 (types from P0)
 

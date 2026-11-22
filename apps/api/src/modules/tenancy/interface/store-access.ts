@@ -1,0 +1,48 @@
+// Who may act on a store over HTTP (P1.3.1): the tenancy module's `StoreAccess`, which the tenant
+// interceptor asks before any handler of a route under `/admin/v1/stores/{storeId}` runs. The
+// signed-in user is admitted through the store's organization or as a member of the store; a
+// store the user cannot enter answers exactly like one that does not exist (P1.3.6).
+import { Inject, Injectable } from '@nestjs/common';
+import { type AppError, err, notFoundError, ok, type Result, type Uuid } from '@sb/core';
+
+import type {
+  StoreAccess,
+  StoreContext,
+  StoreRequest,
+} from '../../../runtime/tenant/store-context.ts';
+import { SessionAuthenticator } from '../../identity/index.ts';
+import type { TenancyUseCases } from '../application/use-cases.ts';
+import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
+
+const STORE_NOT_FOUND = notFoundError('Store');
+
+@Injectable()
+export class TenancyStoreAccess implements StoreAccess {
+  readonly #useCases: TenancyUseCases;
+  readonly #sessions: Pick<SessionAuthenticator, 'authenticate'>;
+
+  constructor(
+    @Inject(TENANCY_USE_CASES) useCases: TenancyUseCases,
+    @Inject(SessionAuthenticator) sessions: Pick<SessionAuthenticator, 'authenticate'>,
+  ) {
+    this.#useCases = useCases;
+    this.#sessions = sessions;
+  }
+
+  async resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>> {
+    const user = await this.#sessions.authenticate(request.headers.cookie);
+    if (!user.ok) return user;
+    const { userId } = user.value;
+    const membership = await this.#useCases.resolveStoreAccess.execute(userId, storeId);
+    if (membership === null) return err(STORE_NOT_FOUND);
+    return ok({
+      storeId,
+      actor: {
+        kind: 'user',
+        userId,
+        organizationRole: membership.organizationRole,
+        storeRoleId: membership.storeRoleId,
+      },
+    });
+  }
+}

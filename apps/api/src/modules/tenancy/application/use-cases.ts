@@ -12,6 +12,7 @@ import {
   GetStore,
   ListStores,
   ProvisionStore,
+  ResolveStoreAccess,
   UpdateStore,
 } from './stores.ts';
 
@@ -23,6 +24,7 @@ export interface TenancyUseCases {
   readonly createStore: CreateStore;
   readonly provisionStore: ProvisionStore;
   readonly listStores: ListStores;
+  readonly resolveStoreAccess: ResolveStoreAccess;
   readonly getStore: GetStore;
   readonly updateStore: UpdateStore;
   readonly changeStoreStatus: ChangeStoreStatus;
@@ -38,6 +40,7 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     createStore: new CreateStore(deps, provisionStore),
     provisionStore,
     listStores: new ListStores(deps),
+    resolveStoreAccess: new ResolveStoreAccess(deps),
     getStore: new GetStore(deps),
     updateStore: new UpdateStore(deps),
     changeStoreStatus: new ChangeStoreStatus(deps),

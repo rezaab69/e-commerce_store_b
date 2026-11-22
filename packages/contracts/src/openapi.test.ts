@@ -36,7 +36,7 @@ const updateSettings = defineRoute({
   params: z.object({ storeId: z.string().meta({ description: 'The store.' }) }),
   query: z.object({ dryRun: z.stringbool().optional(), reason: z.string() }),
   body: Settings,
-  responses: { 200: Settings, 404: Problem, 422: Problem },
+  responses: { 200: Settings, 401: Problem, 404: Problem, 422: Problem },
 });
 
 describe('buildOpenApiDocument', () => {

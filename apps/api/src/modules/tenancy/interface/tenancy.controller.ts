@@ -1,6 +1,6 @@
 // Organizations and stores in the Admin API (API design §10.2). Every route needs a signed-in
-// session; membership is checked by the use cases until the tenant interceptor and the
-// permission catalog arrive (P1.3.1, P1.4.2).
+// session. The tenant interceptor admits members to the store routes (P1.3.1); the use cases
+// check membership of organizations and, until the permission catalog arrives (P1.4.2), roles.
 import { Controller, Inject, Req } from '@nestjs/common';
 import {
   createStore,
@@ -23,8 +23,9 @@ import {
 } from '@sb/core';
 import type { FastifyRequest } from 'fastify';
 
-import { ContractInput, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
+import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { SessionAuthenticator } from '../../identity/index.ts';
 import type { OrganizationWithRole } from '../application/organizations.ts';
 import type { StoreView } from '../application/ports.ts';
@@ -139,24 +140,27 @@ export class TenancyController {
     );
   }
 
+  // The store routes run behind the tenant interceptor, which has admitted the caller (P1.3.1).
+
   @Endpoint(getStore)
-  async getStore(
-    @ContractInput() { params }: RouteInput<typeof getStore>,
-    @Req() request: FastifyRequest,
-  ): Promise<StoreBody> {
-    const userId = await this.#userId(request);
-    const storeId = uuidOf(ID_PREFIXES.store, params.storeId, 'Store');
-    return storeBody(orProblem(await this.#useCases.getStore.execute(userId, storeId)));
+  async getStore(@CurrentStore() store: StoreContext): Promise<StoreBody> {
+    return storeBody(orProblem(await this.#useCases.getStore.execute(store.storeId)));
   }
 
   @Endpoint(updateStore)
   async updateStore(
-    @ContractInput() { params, body }: RouteInput<typeof updateStore>,
-    @Req() request: FastifyRequest,
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body }: RouteInput<typeof updateStore>,
   ): Promise<StoreBody> {
-    const userId = await this.#userId(request);
-    const storeId = uuidOf(ID_PREFIXES.store, params.storeId, 'Store');
-    return storeBody(orProblem(await this.#useCases.updateStore.execute(userId, storeId, body)));
+    const organizationRole = store.actor.kind === 'user' ? store.actor.organizationRole : null;
+    return storeBody(
+      orProblem(
+        await this.#useCases.updateStore.execute(
+          { storeId: store.storeId, organizationRole },
+          body,
+        ),
+      ),
+    );
   }
 
   async #userId(request: FastifyRequest): Promise<Uuid> {

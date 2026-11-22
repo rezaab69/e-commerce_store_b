@@ -4,14 +4,17 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 import { Inject, Injectable } from '@nestjs/common';
-import { invariant, type Uuid } from '@sb/core';
+import { invariant } from '@sb/core';
 import { type RuntimeDatabase, type TenantTransaction, withStore } from '@sb/db';
 
 import { annotateCorrelation } from '../correlation.ts';
+import type { StoreContext } from '../tenant/store-context.ts';
 import { DATABASE } from '../tokens.ts';
+import { asControlTransaction, type ControlTransaction } from './control-transaction.ts';
+import { createTenantScope, type TenantScope } from './tenant-repository.ts';
 
 interface OpenUnit {
-  readonly storeId: Uuid;
+  readonly scope: TenantScope;
   readonly transaction: TenantTransaction;
 }
 
@@ -27,28 +30,43 @@ export class UnitOfWork {
 
   /**
    * Runs `fn` in the store's transaction (`withStore`), committed when `fn` resolves and rolled
-   * back when it throws. Inside an open unit of the same store, `fn` joins it. The tenant
-   * interceptor (P1.3.1) and the job base class (P1.3.3) call this.
+   * back when it throws. Inside an open unit of the same store, `fn` joins it and keeps its
+   * context. The tenant interceptor, the tenant job processor and provisioning call this.
    */
-  async run<T>(storeId: Uuid, fn: () => Promise<T>): Promise<T> {
+  async run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T> {
     const open = units.getStore();
     if (open !== undefined) {
-      invariant(open.storeId === storeId, 'A unit of work cannot switch to another store');
+      invariant(
+        open.scope.context.storeId === context.storeId,
+        'A unit of work cannot switch to another store',
+      );
       return fn();
     }
     // Logs, spans and error reports from here on name the store (system architecture §7.3).
-    annotateCorrelation({ storeId });
-    return withStore(this.#db, storeId, (transaction) => units.run({ storeId, transaction }, fn));
+    annotateCorrelation({ storeId: context.storeId });
+    return withStore(this.#db, context.storeId, (transaction) =>
+      units.run({ scope: createTenantScope(context, transaction), transaction }, fn),
+    );
   }
 
-  /** The transaction of the current unit; repositories of tenant tables run their queries on it. */
-  get transaction(): TenantTransaction {
-    return this.#open().transaction;
+  /** The current unit, from which repositories of tenant tables are built (`TenantRepository`). */
+  get scope(): TenantScope {
+    return this.#open().scope;
   }
 
-  /** The store of the current unit. */
-  get storeId(): Uuid {
-    return this.#open().storeId;
+  /** The store and actor of the current unit. */
+  get context(): StoreContext {
+    return this.#open().scope.context;
+  }
+
+  /**
+   * The current unit's transaction for control-plane (`platform`) tables, which have no
+   * row-level security; `undefined` outside a unit. A module's control-plane work inside a store
+   * request joins it, so the request holds one connection, not two.
+   */
+  controlTransaction(): ControlTransaction | undefined {
+    const open = units.getStore();
+    return open === undefined ? undefined : asControlTransaction(open.transaction);
   }
 
   #open(): OpenUnit {

@@ -16,7 +16,11 @@ const updateProduct = defineRoute({
   params: z.object({ storeId: z.string().startsWith('store_'), productId: z.string() }),
   query: z.object({ notify: z.stringbool().default(false) }),
   body: z.object({ title: z.string().min(1).optional(), variants: z.array(Variant).optional() }),
-  responses: { 200: z.object({ id: z.string(), title: z.string() }), 404: z.unknown() },
+  responses: {
+    200: z.object({ id: z.string(), title: z.string() }),
+    401: z.unknown(),
+    404: z.unknown(),
+  },
 });
 
 const getHealth = defineRoute({

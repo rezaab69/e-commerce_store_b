@@ -85,6 +85,8 @@ export {
   type RouteQuery,
   type RouteReplyBody,
   type RouteResponseBody,
+  STORE_PATH,
+  storeScopeOf,
   SUCCESS_STATUSES,
   type SuccessStatus,
 } from './route.ts';

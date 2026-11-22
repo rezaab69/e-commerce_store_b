@@ -21,7 +21,7 @@ This is the working document of the project: every work package of phases P0–P
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 2 | In progress |
+| P1 | Identity, tenancy and admin shell | 9 | 3 | In progress |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **9** | |
+| | **Total** | **82** | **10** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -387,13 +387,47 @@ Follow-ups:
 
 **Covers:** TEN-004 · **Depends on:** P1-WP2 · **Spec:** [Architecture §7][arch] · [Data model §1.3][data] · [Testing §5.1][test]
 
-- [ ] P1.3.1 — Tenant interceptor: resolve `{storeId}`, check membership, build `StoreContext`, run the request inside `withStore`
-- [ ] P1.3.2 — Repository base that can only be constructed from the tenant transaction
-- [ ] P1.3.3 — Tenant context for jobs: `storeId` in the job envelope, restored by a worker base class
-- [ ] P1.3.4 — Isolation harness: two-store fixture; cases generated from contracts for every tenant route; completeness gate
-- [ ] P1.3.5 — Database-layer proof: with the application filter removed, row-level security still blocks access
-- [ ] P1.3.6 — Resources of another store answer `404`, never a detailed `403`
-- [ ] Verify — the isolation suite passes, and fails the build when a new tenant route is not covered
+- [x] P1.3.1 — Tenant interceptor: resolve `{storeId}`, check membership, build `StoreContext`, run the request inside `withStore`
+- [x] P1.3.2 — Repository base that can only be constructed from the tenant transaction
+- [x] P1.3.3 — Tenant context for jobs: `storeId` in the job envelope, restored by a worker base class
+- [x] P1.3.4 — Isolation harness: two-store fixture; cases generated from contracts for every tenant route; completeness gate
+- [x] P1.3.5 — Database-layer proof: with the application filter removed, row-level security still blocks access
+- [x] P1.3.6 — Resources of another store answer `404`, never a detailed `403`
+- [x] Verify — the isolation suite passes, and fails the build when a new tenant route is not covered
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with PostgreSQL and Valkey in containers; not run on Linux, which this Verify step does not require. Verify:
+
+- `isolation.int.test.ts` (9 tests) passes. For `getStore` and `updateStore`, the two routes of a store so far, the attacker gets `404` on the victim's store, `401` without a session, and no identifier, handle, name or email of the victim in any response; the victim's own requests are neither `401` nor `404`. An unknown store and another merchant's answer the same problem. The completeness test confirms both routes were exercised.
+- The suite was checked against two temporary changes, both reverted. A `StoreAccess` that admitted strangers failed 4 of its tests, with the victim's data in the attacker's responses. A store route `/admin/v1/stores/{storeId}/things/{thingId}` added to the contracts failed `pnpm test` with "the two-store fixture has no {thingId}".
+- Database layer: inside the attacker's unit of work, a repository of `tenant.store_counters` with its store filter removed lists only the attacker's rows, finds none of the victim's by identifier and updates none of them; inserting a row of the victim's store fails with `42501`. A tenant job that lists counters without the filter sees only the store of its envelope, and `enqueueTenantJob` writes the store of the open unit.
+
+Checks:
+
+- These pass: `pnpm typecheck`; `pnpm test` (`@sb/api` 255 tests at 88.7% of lines and 82.5% of functions, `@sb/contracts` 69, `@sb/api-client` 15, every package at or above its floors); `pnpm test:integration` (71: api 42, db 24, testing 5); ESLint, `lint:deps`, `lint:unused`; `pnpm build`; `pnpm openapi`; `pnpm api:diff HEAD` (no change to any document).
+- Prettier's check fails only on the untracked `.vscode/settings.json`, as in P1-WP2.
+- Run before this work package was committed: `security:secrets` (18 commits, no leak) and `security:code` (Semgrep, 206 rules on 272 files, no finding). Both cover only what Git tracks, so the new files of this work package are scanned once it is committed.
+
+Decisions (system architecture §7.2 and §7.3, testing strategy §5.1 and the tenancy README updated):
+
+- The tenant interceptor is part of the `EndpointInterceptor`, so its order relative to contract validation is fixed. For a route of a store it checks the session and the membership before validating the input, so a stranger learns nothing, not even validation messages. A malformed store identifier is `404`.
+- The runtime cannot import modules, so it defines the `StoreAccess` port and `StoreContext` (`runtime/tenant/store-context.ts`); the tenancy module provides `STORE_ACCESS`. A user enters a store through its organization (any role) or through `store_members`. The context holds the store and the actor (user, job or system task); permissions arrive with P1-WP4 and entitlements with P1-WP7.
+- `defineRoute` refuses a route of a store that does not declare `401` and `404`. `storeScopeOf` in the contracts tells routes of a store (`store-path`) and the Storefront API (`storefront`) apart.
+- The unit of work runs a `StoreContext`. Its transaction is reachable only through `TenantRepository`, built from the opaque `UnitOfWork.scope`, which filters with `ofStore`. Control-plane work inside a store request joins the unit's transaction (`controlTransaction()`), so a request holds one connection. Provisioning writes through `StoreDefaults`, a `TenantRepository`.
+- `GetStore` and `UpdateStore` no longer check membership; the interceptor has. `UpdateStore` takes the caller's organization role, and members of the store alone cannot change it until permissions exist.
+- Tenant jobs: `defineTenantJob` wraps the job's data in an envelope `{ storeId, data }`, `enqueueTenantJob` takes the store from the open unit, and `TenantJobProcessor` runs the job in a unit of work of the envelope's store, with the job as the actor.
+
+Deviations:
+
+- The fixture has one owner per store and no further staff: invitations and staff arrive with P1-WP4, whose matrix test extends it. Store resources beyond the store itself, and with them the `query` and `body` channels the generator supports, arrive with the first routes that take such identifiers.
+- Cache keys, search, exports and emails have no store data yet; their leakage tests arrive with them (testing strategy §5.1).
+- An ESLint rule restricting `withStore` and `TenantTransaction` in `src/modules/**` was not added: the config-protection hook refuses any change to `eslint.config.js`. The opaque scope still keeps modules from obtaining a tenant transaction through the runtime.
+- Store fixtures in the tests of `@sb/contracts`, `@sb/api-client` and the route check now declare `401` and `404`, as the new rule requires.
+
+Follow-ups:
+
+- P1-WP4: permissions in `StoreContext`; the role × endpoint matrix reuses the two-store fixture.
+- P3: Storefront API routes fail the completeness gate until the suite covers them (host and publishable-key resolution).
+- Decide whether to allow the `withStore` lint rule (see the deviations).
 
 ### P1-WP4 — Roles, permissions and staff
 

@@ -8,6 +8,7 @@ import {
   type RouteInput,
   type RouteReplyBody,
   type RouteResponseBody,
+  storeScopeOf,
 } from './route.ts';
 
 const Product = z.object({ id: z.string(), title: z.string() });
@@ -20,7 +21,7 @@ const getProduct = {
   path: '/admin/v1/stores/{storeId}/products/{productId}',
   summary: 'Get a product',
   params: z.object({ storeId: z.string(), productId: z.string() }),
-  responses: { 200: Product, 404: Problem },
+  responses: { 200: Product, 401: Problem, 404: Problem },
 } as const satisfies RouteDefinition;
 
 /** Defines `getProduct` with some fields replaced, for the cases the types cannot rule out. */
@@ -45,7 +46,7 @@ describe('defineRoute', () => {
       path: '/admin/v1/stores/{storeId}/products/{productId}',
       summary: 'Delete a product',
       params: getProduct.params,
-      responses: { 204: null, 404: Problem },
+      responses: { 204: null, 401: Problem, 404: Problem },
     });
 
     expect(route.successStatus).toBe(204);
@@ -108,6 +109,16 @@ describe('defineRoute', () => {
     ['a 204 response with a body', { responses: { 204: Product } }, /204/],
     ['a missing body on a status other than 204', { responses: { 200: null } }, /null/],
     ['a body on a GET route', { body: Product }, /body/],
+    [
+      'a store route that does not declare 404',
+      { responses: { 200: Product, 401: Problem, 403: Problem } },
+      /declare 401 and 404/,
+    ],
+    [
+      'a store route that does not declare 401',
+      { responses: { 200: Product, 404: Problem } },
+      /declare 401 and 404/,
+    ],
   ])('rejects %s', (_, changes, message) => {
     expect(variant(changes)).toThrow(InvariantError);
     expect(variant(changes)).toThrow(message);
@@ -148,6 +159,22 @@ describe('defineRoute', () => {
       title: string;
     }>();
     expectTypeOf<RouteResponseBody<typeof route, 404>>().toEqualTypeOf<{ code: string }>();
+  });
+
+  it('knows how each route finds its store (system architecture §7.2)', () => {
+    const route = (surface: RouteDefinition['surface'], path: `/${string}`) => ({
+      surface,
+      path,
+    });
+
+    expect(storeScopeOf(getProduct)).toBe('store-path');
+    expect(storeScopeOf(route('admin', '/admin/v1/stores/{storeId}'))).toBe('store-path');
+    expect(storeScopeOf(route('admin', '/admin/v1/stores'))).toBeNull();
+    expect(storeScopeOf(route('admin', '/admin/v1/storesx/{storeId}'))).toBeNull();
+    expect(storeScopeOf(route('admin', '/admin/v1/organizations/{orgId}/stores'))).toBeNull();
+    expect(storeScopeOf(route('storefront', '/storefront/v1/products'))).toBe('storefront');
+    expect(storeScopeOf(route('auth', '/auth/v1/login'))).toBeNull();
+    expect(storeScopeOf(route('system', '/healthz'))).toBeNull();
   });
 
   it('types a route without parameters, query or body as empty input', () => {

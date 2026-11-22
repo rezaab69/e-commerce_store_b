@@ -20,9 +20,16 @@ interface MemberRow {
   readonly role: OrganizationRole;
 }
 
+interface StoreMemberRow {
+  readonly storeId: Uuid;
+  readonly userId: Uuid;
+  readonly roleId: Uuid;
+}
+
 class InMemoryTenancyStore implements TenancyStore {
   readonly organizations = new Map<Uuid, Organization & { readonly ownerUserId: Uuid }>();
   readonly members: MemberRow[] = [];
+  readonly storeMembers: StoreMemberRow[] = [];
   readonly stores = new Map<Uuid, Store>();
   readonly hostnames = new Map<Uuid, string>();
   readonly events: TenancyEvent[] = [];
@@ -90,6 +97,19 @@ class InMemoryTenancyStore implements TenancyStore {
           return Promise.resolve();
         },
         roleOf: (organizationId, userId) => Promise.resolve(this.#roleOf(organizationId, userId)),
+        accessTo: (storeId, userId) => {
+          const store = stores.get(storeId);
+          if (store === undefined) return Promise.resolve(null);
+          const organizationRole = this.#roleOf(store.organizationId, userId);
+          const storeRoleId =
+            this.storeMembers.find((row) => row.storeId === storeId && row.userId === userId)
+              ?.roleId ?? null;
+          return Promise.resolve(
+            organizationRole === null && storeRoleId === null
+              ? null
+              : { storeId, organizationRole, storeRoleId },
+          );
+        },
       },
       stores: {
         insert: (store) => {

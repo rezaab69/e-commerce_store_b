@@ -3,13 +3,14 @@ import type { Clock, IdGenerator } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
-import { CLOCK, DATABASE, ID_GENERATOR } from '../../runtime/tokens.ts';
+import { CLOCK, DATABASE, ID_GENERATOR, STORE_ACCESS } from '../../runtime/tokens.ts';
 import { DomainsModule, PlatformDomains } from '../domains/index.ts';
 import { IdentityModule } from '../identity/index.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './application/use-cases.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
+import { TenancyStoreAccess } from './interface/store-access.ts';
 import { TenancyController } from './interface/tenancy.controller.ts';
 import { TENANCY_USE_CASES } from './tenancy.tokens.ts';
 
@@ -32,7 +33,7 @@ const CELL_ID = 'cell-1';
         units: UnitOfWork,
       ): TenancyUseCases =>
         createTenancyUseCases({
-          store: new PostgresTenancyStore(db, domains),
+          store: new PostgresTenancyStore(db, domains, units),
           clock,
           ids,
           provisioning: [settingsStep(units, clock), countersStep(units)],
@@ -40,6 +41,9 @@ const CELL_ID = 'cell-1';
         }),
     },
     AccountOrganizationHook,
+    // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
+    { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
   ],
+  exports: [STORE_ACCESS],
 })
 export class TenancyModule {}

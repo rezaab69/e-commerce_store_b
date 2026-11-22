@@ -227,16 +227,16 @@ describe('reading and updating stores (TEN-003)', () => {
     expect(theirs).toEqual([]);
   });
 
-  it('shows a store to members of its organization only', async () => {
+  it('shows a store with its address', async () => {
     const { useCases, organizationId } = await world();
     const created = await useCases.createStore.execute(ada, organizationId, storeInput);
     if (!created.ok) throw new Error('not created');
 
-    await expect(useCases.getStore.execute(bob, created.value.id)).resolves.toMatchObject({
+    await expect(useCases.getStore.execute(created.value.id)).resolves.toMatchObject({
       ok: true,
-      value: { handle: 'northwind' },
+      value: { handle: 'northwind', primaryDomain: 'northwind.stores.test' },
     });
-    await expect(useCases.getStore.execute(eve, created.value.id)).resolves.toMatchObject({
+    await expect(useCases.getStore.execute(eve)).resolves.toMatchObject({
       ok: false,
       error: { code: 'not_found' },
     });
@@ -247,27 +247,64 @@ describe('reading and updating stores (TEN-003)', () => {
     const created = await useCases.createStore.execute(ada, organizationId, storeInput);
     if (!created.ok) throw new Error('not created');
     const update = useCases.updateStore;
+    const storeId = created.value.id;
 
-    const changed = await update.execute(ada, created.value.id, {
-      name: 'Northwind',
-      timezone: 'Europe/Vienna',
-    });
+    const changed = await update.execute(
+      { storeId, organizationRole: 'owner' },
+      { name: 'Northwind', timezone: 'Europe/Vienna' },
+    );
 
     expect(changed).toMatchObject({
       ok: true,
       value: { name: 'Northwind', timezone: 'Europe/Vienna', defaultLocale: 'de' },
     });
     await expect(
-      update.execute(ada, created.value.id, { timezone: 'Nowhere/Else' }),
+      update.execute({ storeId, organizationRole: 'admin' }, { timezone: 'Nowhere/Else' }),
     ).resolves.toMatchObject({ ok: false, error: { code: 'validation_error' } });
-    await expect(update.execute(bob, created.value.id, { name: 'x' })).resolves.toMatchObject({
-      ok: false,
-      error: { code: 'forbidden' },
+    for (const organizationRole of ['member', null] as const) {
+      await expect(
+        update.execute({ storeId, organizationRole }, { name: 'x' }),
+      ).resolves.toMatchObject({ ok: false, error: { code: 'forbidden' } });
+    }
+  });
+});
+
+describe('access to a store (P1.3.1)', () => {
+  it('admits members of its organization with their role, and members of the store', async () => {
+    const { bed, useCases, organizationId } = await world();
+    const created = await useCases.createStore.execute(ada, organizationId, storeInput);
+    if (!created.ok) throw new Error('not created');
+    const storeId = created.value.id;
+    const roleId = '0190f8a4-3b2c-7d6e-8f00-0000000000f1' as Uuid;
+    bed.store.storeMembers.push({ storeId, userId: eve, roleId });
+
+    await expect(useCases.resolveStoreAccess.execute(ada, storeId)).resolves.toEqual({
+      storeId,
+      organizationRole: 'owner',
+      storeRoleId: null,
     });
-    await expect(update.execute(eve, created.value.id, { name: 'x' })).resolves.toMatchObject({
-      ok: false,
-      error: { code: 'not_found' },
+    await expect(useCases.resolveStoreAccess.execute(bob, storeId)).resolves.toEqual({
+      storeId,
+      organizationRole: 'member',
+      storeRoleId: null,
     });
+    await expect(useCases.resolveStoreAccess.execute(eve, storeId)).resolves.toEqual({
+      storeId,
+      organizationRole: null,
+      storeRoleId: roleId,
+    });
+  });
+
+  it('admits nobody else, and nobody to a store that does not exist', async () => {
+    const { bed, useCases, organizationId } = await world();
+    const created = await useCases.createStore.execute(ada, organizationId, storeInput);
+    if (!created.ok) throw new Error('not created');
+    const unknown = '0190f8a4-3b2c-7d6e-8f00-0000000000ff' as Uuid;
+    bed.store.storeMembers.push({ storeId: unknown, userId: eve, roleId: unknown });
+
+    await expect(useCases.resolveStoreAccess.execute(eve, created.value.id)).resolves.toBeNull();
+    await expect(useCases.resolveStoreAccess.execute(ada, unknown)).resolves.toBeNull();
+    await expect(useCases.resolveStoreAccess.execute(eve, unknown)).resolves.toBeNull();
   });
 });
 

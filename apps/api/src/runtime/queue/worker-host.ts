@@ -26,7 +26,7 @@ import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, JOB_PROCESSORS, LOGGER } from '../tokens.ts';
 import { type JobDefinition, QUEUE_PREFIX, queueConnection, type QueueName } from './job.ts';
 
-interface JobContext {
+export interface JobContext {
   readonly jobId: string;
   /** 1 on the first run, 2 on the first retry, and so on. */
   readonly attempt: number;

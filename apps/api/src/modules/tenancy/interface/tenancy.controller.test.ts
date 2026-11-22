@@ -21,11 +21,14 @@ import {
 import { ProblemFilter } from '../../../runtime/http/problem-filter.ts';
 import { createLogger } from '../../../runtime/logging/logger.ts';
 import { RuntimeModule } from '../../../runtime/runtime.module.ts';
+import { STORE_ACCESS } from '../../../runtime/tokens.ts';
+import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { AccountCreationHooks, SessionAuthenticator } from '../../identity/index.ts';
 import { createTenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
 import { tenancyTestbed } from '../test-support/testbed.ts';
 import { AccountOrganizationHook } from './account-organization.hook.ts';
+import { TenancyStoreAccess } from './store-access.ts';
 import { TenancyController } from './tenancy.controller.ts';
 
 const env = loadApiEnv({ overrides: { APP_ENV: 'test' } });
@@ -73,6 +76,9 @@ async function start(): Promise<{ app: NestFastifyApplication; organizationId: s
       { provide: SessionAuthenticator, useValue: sessions },
       { provide: AccountCreationHooks, useValue: hooks },
       AccountOrganizationHook,
+      { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
+      // The unit of work's transaction is PostgreSQL's; the in-memory store needs none.
+      { provide: UnitOfWork, useValue: { run: (_store: unknown, fn: () => unknown) => fn() } },
       { provide: APP_FILTER, useClass: ProblemFilter },
       { provide: APP_INTERCEPTOR, useClass: EndpointInterceptor },
     ],

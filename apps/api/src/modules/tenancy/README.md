@@ -21,6 +21,8 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | Creation | `application/stores.ts` | One transaction registers the store in `trial` and its free address (through the domains module); provisioning follows |
 | Provisioning | `infrastructure/provisioning-steps.ts` | Idempotent steps in the store's tenant transaction (settings, counters); `store.created` once, when the last step has run |
 | Lifecycle | `domain/lifecycle.ts` | Only the listed transitions; `store.status_changed` on each |
-| Access | `application/organizations.ts` | Members of an organization see it and its stores; owners and admins change them; strangers get 404. The tenant interceptor and permissions replace this in P1-WP3 and P1-WP4 |
+| Access to organizations | `application/organizations.ts` | Members of an organization see it; owners and admins change it and create its stores; strangers get 404 |
+| Access to a store | `interface/store-access.ts` | The tenant interceptor's `StoreAccess` (system architecture §7.3): members of the store's organization and members of the store (`store_members`) enter it; strangers get 404. Owners and admins of the organization change it until permissions arrive (P1-WP4) |
+| Store defaults | `infrastructure/provisioning-steps.ts` | Written through `StoreDefaults`, a `TenantRepository`, in a unit of work of the store |
 
 Tests: `domain/*.test.ts`; `application/tenancy.test.ts` runs the use cases against the in-memory adapters of `test-support/`; `interface/tenancy.controller.test.ts` drives the HTTP layer; `tenancy.int.test.ts` runs creation, collisions, provisioning and every transition against PostgreSQL.

@@ -92,6 +92,23 @@ export type RouteResponseBody<
   S extends keyof D['responses'],
 > = D['responses'][S] extends infer T extends z.ZodType ? z.output<T> : undefined;
 
+/** The path of a store in the Admin API; every route below it acts on that store's data. */
+export const STORE_PATH = '/admin/v1/stores/{storeId}';
+
+/**
+ * How a route finds the store it acts on (system architecture §7.2): `store-path` for the Admin
+ * API routes under `/admin/v1/stores/{storeId}`, which the tenant interceptor scopes to that store;
+ * `storefront` for the Storefront API, whose store comes from the host or a publishable key (P3);
+ * `null` for a route outside every store. Store routes are the subject of the isolation suite.
+ */
+export function storeScopeOf(
+  route: Pick<RouteDefinition, 'surface' | 'path'>,
+): 'store-path' | 'storefront' | null {
+  if (route.surface === 'storefront') return 'storefront';
+  if (route.path === STORE_PATH || route.path.startsWith(`${STORE_PATH}/`)) return 'store-path';
+  return null;
+}
+
 const OPERATION_ID = /^[a-z][A-Za-z0-9]*$/;
 const LITERAL_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/;
 const PLACEHOLDER_SEGMENT = /^\{([a-z][A-Za-z0-9]*)\}$/;
@@ -117,6 +134,11 @@ export function defineRoute<const D extends RouteDefinition>(definition: D): Rou
     `${name}: a ${definition.method} route has no body`,
   );
   const successStatus = successStatusOf(name, definition.responses);
+  invariant(
+    storeScopeOf(definition) !== 'store-path' ||
+      (definition.responses[401] !== undefined && definition.responses[404] !== undefined),
+    `${name}: a route of a store must declare 401 and 404, its answer to a stranger`,
+  );
   // Verified boundary: successStatusOf returned the one success key of `responses`.
   return Object.freeze({ ...definition, successStatus }) as RouteContract<D>;
 }

@@ -1,7 +1,13 @@
 // The tenancy tables of the control plane (data model §3), through the runtime role. Domains are
 // written by the domains module and events by the outbox, both in the same transaction.
 import type { Uuid } from '@sb/core';
-import { organizationMembers, organizations, type RuntimeDatabase, stores } from '@sb/db';
+import {
+  organizationMembers,
+  organizations,
+  type RuntimeDatabase,
+  storeMembers,
+  stores,
+} from '@sb/db';
 import { and, asc, eq, isNull } from 'drizzle-orm';
 
 import {
@@ -9,6 +15,7 @@ import {
   type ControlTransaction,
 } from '../../../runtime/database/control-transaction.ts';
 import { recordEvent } from '../../../runtime/database/outbox.ts';
+import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { PlatformDomains } from '../../domains/index.ts';
 import type {
   Organization,
@@ -80,13 +87,18 @@ function eventOf(event: TenancyEvent): Parameters<typeof recordEvent>[1] {
 export class PostgresTenancyStore implements TenancyStore {
   readonly #db: RuntimeDatabase;
   readonly #domains: PlatformDomains;
+  readonly #units: UnitOfWork;
 
-  constructor(db: RuntimeDatabase, domains: PlatformDomains) {
+  constructor(db: RuntimeDatabase, domains: PlatformDomains, units: UnitOfWork) {
     this.#db = db;
     this.#domains = domains;
+    this.#units = units;
   }
 
+  /** In a store request, the work joins its unit of work: one connection per request. */
   transaction<T>(work: (repositories: TenancyRepositories) => Promise<T>): Promise<T> {
+    const open = this.#units.controlTransaction();
+    if (open !== undefined) return work(this.#repositories(open));
     return this.#db.transaction((tx) => work(this.#repositories(asControlTransaction(tx))));
   }
 
@@ -164,6 +176,36 @@ export class PostgresTenancyStore implements TenancyStore {
             )
             .limit(1);
           return row?.role ?? null;
+        },
+        accessTo: async (storeId, userId) => {
+          const [row] = await tx
+            .select({
+              organizationRole: organizationMembers.role,
+              storeRoleId: storeMembers.roleId,
+            })
+            .from(stores)
+            .leftJoin(
+              organizationMembers,
+              and(
+                eq(organizationMembers.organizationId, stores.organizationId),
+                eq(organizationMembers.userId, userId),
+              ),
+            )
+            .leftJoin(
+              storeMembers,
+              and(eq(storeMembers.storeId, stores.id), eq(storeMembers.userId, userId)),
+            )
+            .where(eq(stores.id, storeId))
+            .limit(1);
+          if (row === undefined || (row.organizationRole === null && row.storeRoleId === null)) {
+            return null;
+          }
+          return {
+            storeId,
+            organizationRole: row.organizationRole,
+            // Verified boundary: the column holds the UUID of a role.
+            storeRoleId: row.storeRoleId as Uuid | null,
+          };
         },
       },
       stores: {

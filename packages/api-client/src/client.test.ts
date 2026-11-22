@@ -18,7 +18,7 @@ const listThings = defineRoute({
     tag: z.array(z.string()).optional(),
     limit: z.coerce.number().int().optional(),
   }),
-  responses: { 200: z.object({ items: z.array(Thing) }) },
+  responses: { 200: z.object({ items: z.array(Thing) }), 401: z.unknown(), 404: z.unknown() },
 });
 
 const renameThing = defineRoute({
@@ -29,7 +29,7 @@ const renameThing = defineRoute({
   summary: 'Rename a thing',
   params: z.object({ storeId: z.string(), thingId: z.string() }),
   body: z.object({ name: z.string().min(1) }),
-  responses: { 200: Thing, 422: z.unknown() },
+  responses: { 200: Thing, 401: z.unknown(), 404: z.unknown(), 422: z.unknown() },
 });
 
 const deleteThing = defineRoute({
@@ -39,7 +39,7 @@ const deleteThing = defineRoute({
   path: '/admin/v1/stores/{storeId}/things/{thingId}',
   summary: 'Delete a thing',
   params: z.object({ storeId: z.string(), thingId: z.string() }),
-  responses: { 204: null },
+  responses: { 204: null, 401: z.unknown(), 404: z.unknown() },
 });
 
 const ROUTES = [listThings, renameThing, deleteThing, getVersion] as const;

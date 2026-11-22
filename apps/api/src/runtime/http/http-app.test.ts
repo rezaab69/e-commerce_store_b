@@ -7,13 +7,24 @@ import { Test } from '@nestjs/testing';
 import {
   defineRoute,
   Problem,
+  StoreId,
   ROUTE_CONTRACTS,
   type RouteContract,
   type RouteInput,
   type RouteReplyBody,
 } from '@sb/contracts';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
-import { appError, createUuidV7Generator, err } from '@sb/core';
+import {
+  type AppError,
+  appError,
+  createUuidV7Generator,
+  encodeTypeId,
+  err,
+  notFoundError,
+  ok,
+  type Result,
+  type Uuid,
+} from '@sb/core';
 import type { ErrorReport, ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -25,8 +36,10 @@ import { loadApiEnv, LOCAL_DEFAULTS } from '../../env.ts';
 import { type DependencyCheck, ReadinessService } from '../health/readiness.ts';
 import { annotateCorrelation } from '../correlation.ts';
 import { createLogger } from '../logging/logger.ts';
-import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, VALKEY } from '../tokens.ts';
-import { ContractInput, Endpoint } from './endpoint.ts';
+import { UnitOfWork } from '../database/unit-of-work.ts';
+import type { StoreAccess, StoreContext, StoreRequest } from '../tenant/store-context.ts';
+import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, STORE_ACCESS, VALKEY } from '../tokens.ts';
+import { ContractInput, CurrentStore, Endpoint } from './endpoint.ts';
 import {
   BODY_LIMIT_BYTES,
   createFastifyAdapter,
@@ -99,6 +112,21 @@ const leak = defineRoute({
   body: z.object({ email: z.string(), password: z.string() }),
   responses: { 200: z.object({ ok: z.boolean() }) },
 });
+const probeStore = defineRoute({
+  operationId: 'probeStore',
+  surface: 'admin',
+  method: 'PATCH',
+  path: '/admin/v1/stores/{storeId}/probe',
+  summary: 'Learns its store',
+  params: z.object({ storeId: StoreId }),
+  body: z.object({ note: z.string().min(1) }),
+  responses: {
+    200: z.object({ storeId: z.string(), actor: z.string() }),
+    401: Problem,
+    404: Problem,
+    422: Problem,
+  },
+});
 const FIXTURE_ROUTES: readonly RouteContract[] = [
   echo,
   explode,
@@ -107,9 +135,47 @@ const FIXTURE_ROUTES: readonly RouteContract[] = [
   slow,
   identify,
   leak,
+  probeStore,
 ];
 
 const STORE_ID = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
+const MEMBER = '0193a9c4-1a2b-7c3d-8e4f-000000000001' as Uuid;
+const MEMBER_COOKIE = 'sb_session=member';
+const STRANGER_COOKIE = 'sb_session=stranger';
+
+/** Store access by cookie, as the tenancy module decides it: a member, a stranger, no session. */
+class FakeStoreAccess implements StoreAccess {
+  readonly asked: Uuid[] = [];
+
+  resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>> {
+    this.asked.push(storeId);
+    const { cookie } = request.headers;
+    if (cookie === undefined) return Promise.resolve(err(appError('unauthenticated', 'Sign in.')));
+    if (cookie !== MEMBER_COOKIE) return Promise.resolve(err(notFoundError('Store')));
+    return Promise.resolve(
+      ok({
+        storeId,
+        actor: { kind: 'user', userId: MEMBER, organizationRole: 'owner', storeRoleId: null },
+      }),
+    );
+  }
+}
+
+/** A unit of work that records whether each unit committed or rolled back. */
+class FakeUnits {
+  readonly outcomes: string[] = [];
+
+  async run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T> {
+    try {
+      const result = await fn();
+      this.outcomes.push(`committed ${context.storeId}`);
+      return result;
+    } catch (error) {
+      this.outcomes.push(`rolled back ${context.storeId}`);
+      throw error;
+    }
+  }
+}
 
 /** An error shaped as drizzle-orm 0.45 throws it, caused by a pg error quoting the row. */
 class DrizzleQueryError extends Error {
@@ -174,6 +240,16 @@ class FixtureController {
     return { ok: true };
   }
 
+  @Endpoint(probeStore)
+  probeStore(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() input: RouteInput<typeof probeStore>,
+  ): RouteReplyBody<typeof probeStore, 200> {
+    if (input.body.note === 'fail') throw new Error('the handler failed');
+    this.#logger.info({ event: 'probe.handled' }, 'probed');
+    return { storeId: store.storeId, actor: store.actor.kind };
+  }
+
   @Endpoint(leak)
   leak(@ContractInput() input: RouteInput<typeof leak>): never {
     // Careless code: the whole body goes to the log, and a failed query quotes the email.
@@ -218,6 +294,8 @@ interface Harness {
   readonly database: Switch;
   readonly valkey: Switch;
   readonly logs: () => Line[];
+  readonly access: FakeStoreAccess;
+  readonly units: FakeUnits;
 }
 
 const running: NestFastifyApplication[] = [];
@@ -268,6 +346,8 @@ async function start(options: StartOptions = {}): Promise<Harness> {
   });
   const database = dependency('database', true);
   const valkey = dependency('valkey', false);
+  const access = new FakeStoreAccess();
+  const units = new FakeUnits();
   const moduleRef = await Test.createTestingModule({
     imports: [
       AppModule.forRoot(env, logger, options.errors),
@@ -280,6 +360,10 @@ async function start(options: StartOptions = {}): Promise<Harness> {
     .useValue({ connect: () => Promise.resolve(), quit: () => Promise.resolve(), status: 'ready' })
     .overrideProvider(READINESS_CHECKS)
     .useValue([database, valkey])
+    .overrideProvider(STORE_ACCESS)
+    .useValue(access)
+    .overrideProvider(UnitOfWork)
+    .useValue(units)
     .compile();
   const ids = createUuidV7Generator();
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(ids), {
@@ -298,6 +382,8 @@ async function start(options: StartOptions = {}): Promise<Harness> {
     database,
     valkey,
     logs: () => chunks.map((chunk) => JSON.parse(chunk) as Line),
+    access,
+    units,
   };
 }
 
@@ -443,6 +529,99 @@ describe('the HTTP application', () => {
         detail: 'The handle is taken.',
         meta: { field: 'handle' },
       });
+    });
+  });
+
+  describe('store routes (P1.3.1, P1.3.6)', () => {
+    const probe = (storeId: string = encodeTypeId('store', STORE_ID as Uuid)): string =>
+      `/admin/v1/stores/${storeId}/probe`;
+
+    it('runs a member’s request in a unit of work of the store, with its context', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ storeId: STORE_ID, actor: 'user' });
+      expect(units.outcomes).toEqual([`committed ${STORE_ID}`]);
+    });
+
+    it.each([
+      ['no session', undefined, 401, 'unauthenticated'],
+      ['a stranger', STRANGER_COOKIE, 404, 'not_found'],
+    ])(
+      'answers %s before validating the input, without running the handler',
+      async (_, cookie, status, code) => {
+        const { app, units } = await start();
+
+        const response = await app.inject({
+          method: 'PATCH',
+          url: probe(),
+          ...(cookie === undefined ? {} : { headers: { cookie } }),
+          payload: { note: '' },
+        });
+
+        expect(response.statusCode).toBe(status);
+        expect(response.json()).toMatchObject({ code });
+        expect(units.outcomes).toEqual([]);
+      },
+    );
+
+    it('answers 404 to a malformed store identifier without looking the caller up', async () => {
+      const { app, access } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe('prod_01jcz7m3k8e4rt5v6w7x8y9zab'),
+        headers: { cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'not_found' });
+      expect(access.asked).toEqual([]);
+    });
+
+    it('validates a member’s input before opening the unit', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { cookie: MEMBER_COOKIE },
+        payload: { note: '' },
+      });
+
+      expect(response.statusCode).toBe(422);
+      expect(units.outcomes).toEqual([]);
+    });
+
+    it('rolls the unit back when the handler fails', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { cookie: MEMBER_COOKIE },
+        payload: { note: 'fail' },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(units.outcomes).toEqual([`rolled back ${STORE_ID}`]);
+    });
+
+    it('leaves routes outside every store alone', async () => {
+      const { app, access, units } = await start();
+
+      await app.inject({ method: 'POST', url: '/admin/v1/echo/ada', payload: { text: 'hi' } });
+
+      expect(access.asked).toEqual([]);
+      expect(units.outcomes).toEqual([]);
     });
   });
 
@@ -695,6 +874,21 @@ describe('the HTTP application', () => {
       expect(serverSpans()[0]?.attributes).toMatchObject({
         'sb.store.id': STORE_ID,
         'sb.actor.id': 'usr_1',
+      });
+    });
+
+    it('names the member acting on a store route as the actor', async () => {
+      const { app, logs } = await start();
+
+      await app.inject({
+        method: 'PATCH',
+        url: `/admin/v1/stores/${encodeTypeId('store', STORE_ID as Uuid)}/probe`,
+        headers: { cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(logs().find((line) => line.event === 'probe.handled')).toMatchObject({
+        actorId: encodeTypeId('usr', MEMBER),
       });
     });
 

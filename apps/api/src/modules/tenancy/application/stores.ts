@@ -19,6 +19,7 @@ import { canManage, forbidden, LIST_LIMIT, ORGANIZATION_NOT_FOUND } from './orga
 import type {
   Store,
   StoreChanges,
+  StoreMembership,
   StoreView,
   TenancyDependencies,
   TenancyRepositories,
@@ -153,6 +154,26 @@ export class ListStores {
   }
 }
 
+export class ResolveStoreAccess {
+  readonly #deps: TenancyDependencies;
+
+  constructor(deps: TenancyDependencies) {
+    this.#deps = deps;
+  }
+
+  /**
+   * How the user may enter the store, for the tenant interceptor (P1.3.1); `null` when the store
+   * does not exist or the user is not a member of it, which the API answers alike with 404.
+   */
+  execute(userId: Uuid, storeId: Uuid): Promise<StoreMembership | null> {
+    return this.#deps.store.transaction(({ members }) => members.accessTo(storeId, userId));
+  }
+}
+
+/**
+ * The store routes below run behind the tenant interceptor, which has admitted the caller as a
+ * member of the store (P1.3.1). A store can still vanish in between; it is then `not_found`.
+ */
 export class GetStore {
   readonly #deps: TenancyDependencies;
 
@@ -160,11 +181,10 @@ export class GetStore {
     this.#deps = deps;
   }
 
-  execute(userId: Uuid, storeId: Uuid): Promise<Result<StoreView, AppError>> {
-    return this.#deps.store.transaction(async ({ stores, members, domains }) => {
+  execute(storeId: Uuid): Promise<Result<StoreView, AppError>> {
+    return this.#deps.store.transaction(async ({ stores, domains }) => {
       const found = await stores.find(storeId);
-      const role = found === null ? null : await members.roleOf(found.organizationId, userId);
-      if (found === null || role === null) return { ok: false, error: STORE_NOT_FOUND };
+      if (found === null) return { ok: false, error: STORE_NOT_FOUND };
       return ok(await view(domains, found));
     });
   }
@@ -177,22 +197,24 @@ export class UpdateStore {
     this.#deps = deps;
   }
 
+  /** Owners and admins of the store's organization only, until permissions arrive (P1.4.2). */
   async execute(
-    userId: Uuid,
-    storeId: Uuid,
+    member: Pick<StoreMembership, 'storeId' | 'organizationRole'>,
     input: StoreChanges,
   ): Promise<Result<StoreView, AppError>> {
+    const { storeId, organizationRole } = member;
+    if (organizationRole === null || !canManage(organizationRole)) {
+      return { ok: false, error: forbidden('change its stores') };
+    }
     const changes: StoreChanges = {
       ...input,
       ...(input.name === undefined ? {} : { name: input.name.trim() }),
     };
     const issues = storeProfileIssues(changes);
     const now = this.#deps.clock.now();
-    return this.#deps.store.transaction(async ({ stores, members, domains }) => {
+    return this.#deps.store.transaction(async ({ stores, domains }) => {
       const found = await stores.find(storeId);
-      const role = found === null ? null : await members.roleOf(found.organizationId, userId);
-      if (found === null || role === null) return { ok: false, error: STORE_NOT_FOUND };
-      if (!canManage(role)) return { ok: false, error: forbidden('change its stores') };
+      if (found === null) return { ok: false, error: STORE_NOT_FOUND };
       if (issues.length > 0) return { ok: false, error: validationError(issues) };
       await stores.update(storeId, changes, now);
       const updated = await stores.find(storeId);

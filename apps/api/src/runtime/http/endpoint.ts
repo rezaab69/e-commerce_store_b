@@ -2,14 +2,23 @@
 // the route and its success status; a global interceptor validates the request against the
 // contract before the handler runs and serializes the handler's result through the contract's
 // response schema, so undeclared fields never leave the API.
+//
+// The same interceptor is the tenant interceptor (system architecture §7.3; P1.3.1). For a route
+// under `/admin/v1/stores/{storeId}` it first decides whether the caller may act on the store:
+// no session answers 401, and a store that does not exist or that the caller is not a member of
+// answers 404, before the input is even validated, so a stranger learns nothing about the store
+// (P1.3.6). The handler then runs in a unit of work of the store (`withStore`), with the store
+// context available through `@CurrentStore()`; the unit commits after the response is built.
 import {
   applyDecorators,
   type CallHandler,
   createParamDecorator,
   type ExecutionContext,
   HttpCode,
+  Inject,
   Injectable,
   type NestInterceptor,
+  Optional,
   RequestMapping,
   RequestMethod,
   SetMetadata,
@@ -22,12 +31,24 @@ import {
   type RouteContract,
   type RouteReplyBody,
   serializeResponse,
+  storeScopeOf,
 } from '@sb/contracts';
-import { invariant } from '@sb/core';
+import {
+  decodeTypeId,
+  encodeTypeId,
+  ID_PREFIXES,
+  invariant,
+  notFoundError,
+  type Uuid,
+} from '@sb/core';
 import type { FastifyRequest } from 'fastify';
-import { map, type Observable, throwError } from 'rxjs';
+import { defer, lastValueFrom, type Observable } from 'rxjs';
 
-import { AppErrorException } from './problem-filter.ts';
+import { annotateCorrelation } from '../correlation.ts';
+import { UnitOfWork } from '../database/unit-of-work.ts';
+import type { StoreAccess, StoreContext } from '../tenant/store-context.ts';
+import { STORE_ACCESS } from '../tokens.ts';
+import { AppErrorException, orProblem } from './problem-filter.ts';
 
 const ROUTE_CONTRACT = Symbol('sb:route-contract');
 
@@ -41,6 +62,9 @@ const NEST_METHODS: Readonly<Record<HttpMethod, RequestMethod>> = {
 
 /** The validated input of each request, for `@ContractInput()`. */
 const inputs = new WeakMap<FastifyRequest, unknown>();
+
+/** The store context of each request to a store route, for `@CurrentStore()`. */
+const stores = new WeakMap<FastifyRequest, StoreContext>();
 
 /** `/stores/{storeId}` → `/stores/:storeId`, the path syntax of the router. */
 export function toRouterPath(path: string): string {
@@ -73,6 +97,14 @@ export const ContractInput = createParamDecorator((_data: unknown, context: Exec
   return inputs.get(request);
 });
 
+/** The `StoreContext` of a request to a route under `/admin/v1/stores/{storeId}`. */
+export const CurrentStore = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const request = context.switchToHttp().getRequest<FastifyRequest>();
+  const store = stores.get(request);
+  invariant(store !== undefined, '@CurrentStore() is only available on a route of a store');
+  return store;
+});
+
 const REPLY = Symbol('sb:reply');
 
 /** A response with a status other than the route's success status. */
@@ -95,12 +127,33 @@ function isReply(value: unknown): value is Reply {
   return typeof value === 'object' && value !== null && REPLY in value;
 }
 
+const STORE_NOT_FOUND = notFoundError('Store');
+
+/** The store a request addresses; a malformed identifier names no store, so it is `not_found`. */
+function storeIdOf(request: FastifyRequest): Uuid {
+  const { params } = request;
+  const raw: unknown =
+    typeof params === 'object' && params !== null ? Reflect.get(params, 'storeId') : undefined;
+  const decoded = typeof raw === 'string' ? decodeTypeId(ID_PREFIXES.store, raw) : undefined;
+  if (decoded?.ok !== true) throw new AppErrorException(STORE_NOT_FOUND);
+  return decoded.value;
+}
+
 @Injectable()
 export class EndpointInterceptor implements NestInterceptor {
   readonly #reflector: Reflector;
+  readonly #access: StoreAccess | undefined;
+  readonly #units: Pick<UnitOfWork, 'run'> | undefined;
 
-  constructor(reflector: Reflector) {
+  /** An application without routes of a store, such as a module's test, needs no store access. */
+  constructor(
+    reflector: Reflector,
+    @Optional() @Inject(STORE_ACCESS) access?: StoreAccess,
+    @Optional() @Inject(UnitOfWork) units?: Pick<UnitOfWork, 'run'>,
+  ) {
     this.#reflector = reflector;
+    this.#access = access;
+    this.#units = units;
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -110,14 +163,37 @@ export class EndpointInterceptor implements NestInterceptor {
       `${context.getClass().name}.${context.getHandler().name} is not bound to a contract`,
     );
     const request = context.switchToHttp().getRequest<FastifyRequest>();
+    return defer(() => this.#handle(route, request, next));
+  }
+
+  async #handle(
+    route: RouteContract,
+    request: FastifyRequest,
+    next: CallHandler,
+  ): Promise<unknown> {
+    const store = storeScopeOf(route) === 'store-path' ? await this.#admit(request) : undefined;
     const input = parseRouteInput(route, {
       params: request.params,
       query: request.query,
       body: request.body,
     });
-    if (!input.ok) return throwError(() => new AppErrorException(input.error));
+    if (!input.ok) throw new AppErrorException(input.error);
     inputs.set(request, input.value);
-    return next.handle().pipe(map((result: unknown) => toResponse(route, result)));
+    const handle = async (): Promise<unknown> =>
+      toResponse(route, await lastValueFrom(next.handle()));
+    if (store === undefined) return handle();
+    stores.set(request, store);
+    if (store.actor.kind === 'user') {
+      annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.user, store.actor.userId) });
+    }
+    invariant(this.#units !== undefined, 'A route of a store needs the UnitOfWork');
+    return this.#units.run(store, handle);
+  }
+
+  /** The context of a request to a route of a store, or the problem that refuses it. */
+  async #admit(request: FastifyRequest): Promise<StoreContext> {
+    invariant(this.#access !== undefined, 'A route of a store needs STORE_ACCESS');
+    return orProblem(await this.#access.resolve(request, storeIdOf(request)));
   }
 }
 

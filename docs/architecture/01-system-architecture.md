@@ -180,7 +180,7 @@ modules/catalog/
 
 | Surface | Store identified by | Verified by |
 | --- | --- | --- |
-| Admin API | `{storeId}` in the URL path | Session user is a member of that store; permission check per route |
+| Admin API | `{storeId}` in the URL path | Session user is a member of that store, through its organization or `store_members`; permission check per route |
 | First-party storefront | `Host` header → `domains` table | Hostname maps to an active store; the storefront server calls the API with a signed service token carrying the resolved store |
 | Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
 | Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
@@ -189,10 +189,10 @@ modules/catalog/
 
 ### 7.3 Context propagation
 
-1. An interceptor resolves the tenant and builds a `StoreContext` (store, actor, permissions, entitlements).
-2. The request runs inside one database transaction opened by `withStore(storeId, …)`, which first executes `select set_config('app.store_id', $1, true)` — a transaction-local setting.
-3. Repositories receive that transaction. There is no way to obtain a data-plane repository without a `StoreContext`.
-4. Events written to the outbox and jobs enqueued during the request carry the same `storeId`.
+1. An interceptor resolves the tenant and builds a `StoreContext` (store, actor, permissions, entitlements). For a route under `/admin/v1/stores/{storeId}` it does so before the request's input is validated: no session answers `401`, and a store that does not exist or that the user is not a member of answers `404`, the two indistinguishable. A user is a member through the store's organization (any role) or through `store_members`. Every such route declares `401` and `404` in its contract, which `defineRoute` checks. Permissions join the context with P1-WP4 and entitlements with P1-WP7.
+2. The request runs inside one database transaction opened by `withStore(storeId, …)` through the unit of work. Its first statement is `select set_config('app.store_id', $1, true)`, a transaction-local setting. Control-plane work of the request joins the same transaction, so a request holds one connection.
+3. Repositories of tenant tables extend `TenantRepository`, which can be built only from the open unit of work (`UnitOfWork.scope`) and filters by its store. There is no way to obtain a data-plane repository without a `StoreContext`.
+4. Events written to the outbox and jobs enqueued during the request carry the same `storeId`. A tenant job's envelope takes the store from the unit of work that enqueues it, and `TenantJobProcessor` runs the job in a unit of work of that store.
 5. Logs, traces and metrics are tagged with the store ID.
 
 ### 7.4 Isolation layers

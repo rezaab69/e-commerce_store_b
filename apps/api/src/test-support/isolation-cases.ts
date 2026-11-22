@@ -1,0 +1,97 @@
+// The cases of the tenant isolation suite (testing strategy §5.1; P1.3.4), generated from the
+// route contracts, so a new store route is covered without anyone writing a test for it. For
+// every route of a store, an actor of the attacker's store tries the victim's resources:
+//
+// - `path`: the victim's identifiers in the path, as the attacker; expected 404 and nothing of
+//   the victim in the response.
+// - `query` and `body`: the attacker's own store in the path, the victim's identifiers in the
+//   query or the body wherever the contract has a field of that name; expected nothing of the
+//   victim in the response.
+// - `own`: the victim's identifiers as the victim: the control, which must not be 401 or 404, so
+//   the attacks above do not pass merely because the route refuses everyone.
+//
+// The completeness gate: a route whose identifiers the two-store fixture does not provide, or a
+// Storefront API route (P3), is a problem, and the suite fails until the fixture covers it.
+import { type RouteContract, storeScopeOf } from '@sb/contracts';
+import { z } from 'zod';
+
+/** The identifiers the two-store fixture provides for each store, by parameter name. */
+const FIXTURE_IDENTIFIERS = ['storeId'] as const;
+
+export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
+
+export interface IsolationCase {
+  readonly route: RouteContract;
+  readonly channel: 'path' | 'query' | 'body' | 'own';
+  readonly url: string;
+  /** `undefined` for routes without a body. */
+  readonly body: Readonly<Record<string, string>> | undefined;
+}
+
+const PLACEHOLDER = /\{([^}]+)\}/g;
+
+function isFixtureIdentifier(name: string): name is keyof StoreIdentifiers {
+  return (FIXTURE_IDENTIFIERS as readonly string[]).includes(name);
+}
+
+function fill(path: string, ids: StoreIdentifiers): string {
+  return path.replaceAll(PLACEHOLDER, (_, name: string) =>
+    isFixtureIdentifier(name) ? encodeURIComponent(ids[name]) : `{${name}}`,
+  );
+}
+
+/** The fields of an object schema that name a fixture identifier. */
+function identifierFields(schema: z.ZodType | undefined): (keyof StoreIdentifiers)[] {
+  if (!(schema instanceof z.ZodObject)) return [];
+  return Object.keys(schema.shape).filter(isFixtureIdentifier);
+}
+
+export function buildIsolationCases(
+  routes: readonly RouteContract[],
+  victim: StoreIdentifiers,
+  attacker: StoreIdentifiers,
+): { readonly cases: IsolationCase[]; readonly problems: string[] } {
+  const cases: IsolationCase[] = [];
+  const problems: string[] = [];
+  for (const route of routes) {
+    const scope = storeScopeOf(route);
+    if (scope === null) continue;
+    const name = `${route.operationId} (${route.method} ${route.path})`;
+    if (scope === 'storefront') {
+      problems.push(`${name}: the isolation suite has no cases for the Storefront API yet`);
+      continue;
+    }
+    const missing = [...route.path.matchAll(PLACEHOLDER)]
+      .map(([, placeholder]) => placeholder ?? '')
+      .filter((placeholder) => !isFixtureIdentifier(placeholder));
+    if (missing.length > 0) {
+      problems.push(
+        `${name}: the two-store fixture has no ${missing.map((m) => `{${m}}`).join(', ')}`,
+      );
+      continue;
+    }
+    const emptyBody = route.body === undefined ? undefined : {};
+    cases.push({ route, channel: 'path', url: fill(route.path, victim), body: emptyBody });
+    const queryFields = identifierFields(route.query);
+    if (queryFields.length > 0) {
+      const query = new URLSearchParams(queryFields.map((field) => [field, victim[field]]));
+      cases.push({
+        route,
+        channel: 'query',
+        url: `${fill(route.path, attacker)}?${query.toString()}`,
+        body: emptyBody,
+      });
+    }
+    const bodyFields = identifierFields(route.body);
+    if (bodyFields.length > 0) {
+      cases.push({
+        route,
+        channel: 'body',
+        url: fill(route.path, attacker),
+        body: Object.fromEntries(bodyFields.map((field) => [field, victim[field]])),
+      });
+    }
+    cases.push({ route, channel: 'own', url: fill(route.path, victim), body: emptyBody });
+  }
+  return { cases, problems };
+}
