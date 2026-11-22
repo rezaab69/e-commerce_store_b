@@ -25,6 +25,7 @@ import {
 import type { IdentityDependencies } from './application/ports.ts';
 import { createIdentityUseCases, type IdentityUseCases } from './application/use-cases.ts';
 import { IDENTITY_USE_CASES } from './identity.tokens.ts';
+import { AccountCreationHooks } from './infrastructure/account-creation-hooks.ts';
 import { QueuedAccountEmailRequests } from './infrastructure/account-email-queue.ts';
 import {
   adminAccountLinks,
@@ -38,6 +39,7 @@ import { RandomSecretTokens } from './infrastructure/secret-tokens.ts';
 import { ValkeyAttemptLimiter } from './infrastructure/valkey-attempt-limiter.ts';
 import { AccountEmailProcessor } from './interface/account-email.processor.ts';
 import { AuthController } from './interface/auth.controller.ts';
+import { SessionAuthenticator } from './interface/session-authenticator.ts';
 
 const EMAIL_QUEUE = Symbol('EMAIL_QUEUE');
 
@@ -48,9 +50,10 @@ function sharedDependencies(
   db: RuntimeDatabase,
   clock: Clock,
   ids: IdGenerator,
+  hooks: AccountCreationHooks,
 ): SharedDependencies {
   return {
-    store: new PostgresIdentityStore(db),
+    store: new PostgresIdentityStore(db, hooks),
     clock,
     ids,
     hasher: new Argon2PasswordHasher(),
@@ -105,9 +108,21 @@ class EmailQueueCloser implements OnApplicationShutdown {
         new Queue('email', producerQueueOptions(env, 'sb-api-email')),
     },
     EmailQueueCloser,
+    AccountCreationHooks,
+    SessionAuthenticator,
     {
       provide: IDENTITY_USE_CASES,
-      inject: [API_ENV, DATABASE, VALKEY, CLOCK, ID_GENERATOR, LOGGER, ERROR_REPORTER, EMAIL_QUEUE],
+      inject: [
+        API_ENV,
+        DATABASE,
+        VALKEY,
+        CLOCK,
+        ID_GENERATOR,
+        LOGGER,
+        ERROR_REPORTER,
+        EMAIL_QUEUE,
+        AccountCreationHooks,
+      ],
       useFactory: (
         env: ApiEnv,
         db: RuntimeDatabase,
@@ -117,9 +132,10 @@ class EmailQueueCloser implements OnApplicationShutdown {
         logger: Logger,
         errors: ErrorReporter,
         queue: Queue,
+        hooks: AccountCreationHooks,
       ): IdentityUseCases =>
         createIdentityUseCases({
-          ...sharedDependencies(env, db, clock, ids),
+          ...sharedDependencies(env, db, clock, ids, hooks),
           limiter: new ValkeyAttemptLimiter(
             valkey,
             new InProcessAttemptLimiter(clock),
@@ -141,6 +157,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
         }),
     },
   ],
+  exports: [AccountCreationHooks, SessionAuthenticator],
 })
 export class IdentityModule {}
 
@@ -158,7 +175,8 @@ export class IdentityModule {}
         email: EmailProvider,
       ): IdentityUseCases =>
         createIdentityUseCases({
-          ...sharedDependencies(env, db, clock, ids),
+          // Nobody signs up in the worker, so no hook is registered.
+          ...sharedDependencies(env, db, clock, ids, new AccountCreationHooks()),
           limiter: new InProcessAttemptLimiter(clock),
           emailRequests: { request: notInThisProcess('Queueing email') },
           emailSender: new LocalizedAccountEmailSender(email),

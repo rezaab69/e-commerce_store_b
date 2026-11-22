@@ -1,6 +1,7 @@
 import { AUTH_ROUTES } from './auth.ts';
 import type { RouteContract } from './route.ts';
 import { SYSTEM_ROUTES } from './system.ts';
+import { TENANCY_ROUTES } from './tenancy.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -9,4 +10,5 @@ import { SYSTEM_ROUTES } from './system.ts';
 export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...SYSTEM_ROUTES,
   ...AUTH_ROUTES,
+  ...TENANCY_ROUTES,
 ]);

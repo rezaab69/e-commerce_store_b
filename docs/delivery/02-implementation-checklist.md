@@ -21,7 +21,7 @@ This is the working document of the project: every work package of phases P0–P
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 1 | In progress |
+| P1 | Identity, tenancy and admin shell | 9 | 2 | In progress |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **8** | |
+| | **Total** | **82** | **9** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -333,13 +333,55 @@ Follow-ups:
 
 **Covers:** TEN-001, TEN-002, TEN-003, TEN-006, DOM-001 · **Depends on:** P1-WP1 · **Spec:** [Data model §3][data] · [Architecture §7][arch]
 
-- [ ] P1.2.1 — Schema: `organizations`, `organization_members`, `stores`, `store_members`, `roles`, `domains`, `tenant.store_settings`, `tenant.store_counters`
-- [ ] P1.2.2 — Sign-up creates the organization and the owner membership in the same transaction
-- [ ] P1.2.3 — Create store: handle validation (format, length, reserved words, uniqueness), country, currency, time zone, language; status `trial`; platform domain row
-- [ ] P1.2.4 — Provisioning pipeline: idempotent and step-based, extended by later phases (settings row, counters); emits `store.created`
-- [ ] P1.2.5 — Store lifecycle state machine with guarded transitions and `store.status_changed`
-- [ ] P1.2.6 — Admin API: organizations; list and create stores; read and update a store
-- [ ] Verify — integration tests cover creation, handle collisions, reserved handles, provisioning idempotency and every lifecycle transition
+- [x] P1.2.1 — Schema: `organizations`, `organization_members`, `stores`, `store_members`, `roles`, `domains`, `tenant.store_settings`, `tenant.store_counters`
+- [x] P1.2.2 — Sign-up creates the organization and the owner membership in the same transaction
+- [x] P1.2.3 — Create store: handle validation (format, length, reserved words, uniqueness), country, currency, time zone, language; status `trial`; platform domain row
+- [x] P1.2.4 — Provisioning pipeline: idempotent and step-based, extended by later phases (settings row, counters); emits `store.created`
+- [x] P1.2.5 — Store lifecycle state machine with guarded transitions and `store.status_changed`
+- [x] P1.2.6 — Admin API: organizations; list and create stores; read and update a store
+- [x] Verify — integration tests cover creation, handle collisions, reserved handles, provisioning idempotency and every lifecycle transition
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with PostgreSQL and Valkey in containers; not run on Linux, which this Verify step does not require. Verify: `tenancy.int.test.ts` (9 tests) runs over HTTP against PostgreSQL and Valkey:
+
+- Sign-up creates the organization, owned by the new user, in its transaction.
+- Creating a store answers 201 with a `trial` store at `<handle>.stores.localhost`. The system role then finds one settings row, two counters and one `store.created` in the outbox, while the runtime role sees none of the store's rows outside its transaction.
+- Two concurrent creations with one handle give one 201 and one 409, and the same handle in capitals 409.
+- `admin` is refused as `reserved`, and `lamp--shop` with an unknown time zone gets both issues at once.
+- Strangers get 404 for another merchant's organization and store, and no session gets 401.
+- Provisioning run twice more adds nothing, and `store.created` stays single.
+- All 13 allowed transitions, walked in five stores, persist the status and `closed_at` and write one `store.status_changed` each; a refused transition answers `conflict` and writes nothing.
+- Owners update the organization and the store.
+
+Checks:
+
+- These pass: `pnpm typecheck`, `pnpm test` (`@sb/api` 234, `@sb/db` 56, `@sb/contracts` 66; every package at or above its floors, `@sb/api` at 82% of functions), `pnpm test:integration` (60), `lint:deps`, `lint:unused`, ESLint, the migration lint, `pnpm build`, `pnpm openapi` (now with `admin.json`) and `pnpm api:diff` ("admin: new surface"; no breaking change).
+- Prettier's check fails only on the untracked `.vscode/settings.json`.
+- One full run of `pnpm test` failed in `@sb/admin`, untouched by this work package; two later runs, and the admin's tests alone, passed. Its output was not kept: see the follow-up.
+
+Decisions (system architecture §7.7, data model §3 updated):
+
+- Handles are 3–40 lowercase letters, digits and single hyphens, starting with a letter, unique without case, with a list of reserved names. The country must be a real ISO 3166-1 region (checked through `Intl.DisplayNames`), the currency ISO 4217, the time zone known to `Intl` (aliases included) and the language BCP 47.
+- Lifecycle: trial → active, past due, suspended or closed; active → past due, suspended or closed; past due → active, suspended or closed; suspended → active or closed; closed → active within 30 days of closing. In P1 nothing calls the transitions over HTTP: billing (P7), platform staff and store closure (P7) will.
+- Identity exports `AccountCreationHooks`, which the tenancy module joins, so the organization and its owner are written in sign-up's transaction without identity importing tenancy. A `ControlTransaction` type in the runtime lets a module pass its control-plane transaction to another.
+- Creating a store commits its registry row and platform domain first, then runs provisioning in the store's tenant transactions. A failed step leaves the store unprovisioned (`provisioned_at` empty) for the idempotent pipeline to finish; `store.created` is written only when the last step has run.
+- Events are written to `platform.outbox_events` by a runtime helper in the transaction of the change; the relay that publishes them is P1-WP5.
+- New: `stores.provisioned_at` and `status_changed_at`, `STORES_DOMAIN` for the API, the `domains` module with `PlatformDomains`, `tenantTable` moved to `tenant-table.ts` to break a dependency cycle (`tenant.ts` re-exports it), and the first order number 1001.
+- Access in P1-WP2: members of an organization read it and its stores, and owners and admins change them. The tenant interceptor (P1.3.1) and the permission catalog (P1.4.2) replace these checks.
+
+Deviations:
+
+- `GET /organizations/{orgId}/members` (API design §10.2) is left to P1.4.4, with member management.
+- The worker's integration test now empties the `email` queue first: another test file's sign-ups leave account emails there, which the worker would otherwise send in its run.
+
+Follow-ups:
+
+- P1.3.1: authorization of `/stores/{storeId}` routes moves into the tenant interceptor.
+- P1.4.1: system roles are seeded into `roles`.
+- P1.4.4: the members list.
+- P1-WP5: the outbox relay publishes `store.created` and `store.status_changed`.
+- P1-WP7: the plan limit on stores per organization (TEN-003).
+- P3.4.1: host-to-store resolution reads `domains`.
+- Testing strategy §9: catch and diagnose the intermittent `@sb/admin` failure.
 
 ### P1-WP3 — Tenant context and isolation
 

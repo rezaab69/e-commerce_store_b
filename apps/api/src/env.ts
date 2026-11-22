@@ -42,6 +42,8 @@ const apiEnvSchema = z.object({
    * known to the rate limits; 0 when clients connect directly.
    */
   TRUST_PROXY_HOPS: envInteger({ min: 0, max: 5 }).default(0),
+  /** A separate registrable domain; each store's free address is `<handle>.<STORES_DOMAIN>`. */
+  STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
   /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
   /** The SMTP relay of the worker's emails, with credentials if it needs them. */
@@ -61,6 +63,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   DATABASE_URL: 'postgres://sb_runtime:sb-runtime-local-only@127.0.0.1:5432/storebuilder',
   VALKEY_URL: 'redis://127.0.0.1:6379',
   ADMIN_URL: 'http://localhost:5173',
+  STORES_DOMAIN: 'stores.localhost',
   // Mailpit catches every email; its inbox is http://localhost:8025.
   SMTP_URL: 'smtp://127.0.0.1:1025',
   EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',

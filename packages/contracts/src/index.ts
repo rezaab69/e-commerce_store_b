@@ -29,6 +29,27 @@ export {
 } from './auth.ts';
 export { typeIdSchema } from './ids.ts';
 export {
+  createStore,
+  CreateStoreRequest,
+  getOrganization,
+  getStore,
+  listOrganizations,
+  listStores,
+  Organization,
+  ORGANIZATION_ROLES,
+  OrganizationId,
+  OrganizationList,
+  Store,
+  STORE_STATUSES,
+  StoreId,
+  StoreList,
+  TENANCY_ROUTES,
+  updateOrganization,
+  UpdateOrganizationRequest,
+  updateStore,
+  UpdateStoreRequest,
+} from './tenancy.ts';
+export {
   buildOpenApiDocument,
   buildOpenApiDocuments,
   type OpenApiDocument,

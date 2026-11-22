@@ -45,6 +45,14 @@ beforeAll(async () => {
   });
   await events.waitUntilReady();
   await queue.obliterate({ force: true });
+  // The worker also consumes the email queue, where other test files may have left account
+  // emails; their processing would add traces and log lines to these tests.
+  const email = new Queue('email', {
+    connection: queueConnection(env, 'sb-test-email'),
+    prefix: QUEUE_PREFIX,
+  });
+  await email.obliterate({ force: true });
+  await email.close();
 });
 
 afterAll(async () => {

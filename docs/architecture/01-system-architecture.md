@@ -222,6 +222,24 @@ The v1 deployment is one cell. These rules keep the option of many cells open at
 4. Events and jobs carry `store_id`; consumers never assume co-location of two stores.
 5. The store registry has a `cell_id` column from day one.
 
+### 7.7 Store registry and lifecycle
+
+**Handle.** Every store has a permanent handle, unique without regard to case, which names its free address `<handle>.<STORES_DOMAIN>` (DOM-001). A handle is 3 to 40 characters: lowercase ASCII letters, digits and single hyphens, starting with a letter and ending with a letter or digit. The double hyphen is excluded, which also rules out punycode (`xn--`). Names the platform serves under the stores domain, or that would mislead, are reserved: `admin`, `api`, `cdn`, `www`, `mail`, `console`, `status`, `login`, `checkout` and others; the list is `RESERVED_HANDLES` in the tenancy module.
+
+**Creation and provisioning.** Owners and admins of an organization create its stores. One transaction registers the store in `trial` with its platform domain. Then provisioning runs its steps, each in the store's tenant transaction and each a no-op when its data exists, so the pipeline can run again after a failure. It marks the store provisioned and writes `store.created` to the outbox once. P1 provisions the settings row and the counters; later phases add steps.
+
+**Lifecycle (TEN-006).** A store's status changes only along these transitions; any other is refused with `conflict`, and every change writes `store.status_changed`.
+
+| From | To | Typically because |
+| --- | --- | --- |
+| `trial` | `active` · `past_due` · `suspended` · `closed` | Subscription started or unpaid (P7); suspended by staff; closed by the owner |
+| `active` | `past_due` · `suspended` · `closed` | Payment failed; suspended; closed |
+| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after dunning; closed |
+| `suspended` | `active` · `closed` | Reinstated; closed |
+| `closed` | `active` | Reopened by the owner within 30 days of closing (security §9); later, refused |
+
+Entering `closed` records `closed_at`; reopening clears it.
+
 ## 8. Key flows
 
 ### 8.1 Storefront page view

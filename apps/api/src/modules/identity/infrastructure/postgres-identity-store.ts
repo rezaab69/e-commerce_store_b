@@ -14,7 +14,9 @@ import type {
   User,
   UserRepository,
 } from '../application/ports.ts';
+import { asControlTransaction } from '../../../runtime/database/control-transaction.ts';
 import { sessionIdleCutoff } from '../domain/sessions.ts';
+import type { AccountCreationHooks } from './account-creation-hooks.ts';
 
 type Transaction = Parameters<Parameters<RuntimeDatabase['transaction']>[0]>[0];
 
@@ -49,9 +51,11 @@ const tokenColumns = {
 
 export class PostgresIdentityStore implements IdentityStore {
   readonly #db: RuntimeDatabase;
+  readonly #hooks: AccountCreationHooks;
 
-  constructor(db: RuntimeDatabase) {
+  constructor(db: RuntimeDatabase, hooks: AccountCreationHooks) {
     this.#db = db;
+    this.#hooks = hooks;
   }
 
   transaction<T>(work: (repositories: IdentityRepositories) => Promise<T>): Promise<T> {
@@ -60,6 +64,7 @@ export class PostgresIdentityStore implements IdentityStore {
         users: userRepository(tx),
         sessions: sessionRepository(tx),
         tokens: tokenRepository(tx),
+        announceAccountCreated: (account) => this.#hooks.run(asControlTransaction(tx), account),
       }),
     );
   }

@@ -40,6 +40,9 @@ describe('SignUp (IDN-001)', () => {
       passwordHash: 'fake:correct horse battery',
     });
     expect(bed.emailRequests).toEqual([{ kind: 'verify_email', userId: user?.id }]);
+    expect(bed.announcedAccounts).toEqual([
+      { userId: user?.id, email: 'ada@example.com', name: 'Ada Lovelace', now: bed.clock.now() },
+    ]);
   });
 
   it('answers a taken email exactly as a new one, and tells the owner by email', async () => {
@@ -54,6 +57,7 @@ describe('SignUp (IDN-001)', () => {
 
     expect(second).toEqual(first);
     expect(bed.store.users.size).toBe(1);
+    expect(bed.announcedAccounts.map((account) => account.email)).toEqual(['ada@example.com']);
     expect([...bed.store.users.values()][0]?.passwordHash).toBe('fake:correct horse battery');
     expect(bed.emailRequests.map((request) => request.kind)).toEqual([
       'verify_email',

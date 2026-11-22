@@ -4,12 +4,10 @@
 // the client holds, passwords an Argon2id hash. Timestamps have no database default: the writer
 // sets them from its injected clock (engineering standards §3).
 import { sql } from 'drizzle-orm';
-import { check, customType, index, inet, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { check, index, inet, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
+import { citext } from '../columns.ts';
 import { platformSchema } from '../schemas.ts';
-
-/** Case-insensitive text (data model §1.4), from the `citext` extension of the bootstrap. */
-const citext = customType<{ data: string }>({ dataType: () => 'citext' });
 
 export const USER_STATUSES = ['active', 'disabled'] as const;
 

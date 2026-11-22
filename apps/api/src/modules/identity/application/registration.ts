@@ -36,16 +36,24 @@ export class SignUp {
     if (issues.length > 0) return { ok: false, error: validationError(issues) };
     // Hashed whether or not the account exists, so the time taken does not tell.
     const passwordHash = await hasher.hash(input.password);
-    const account = await store.transaction(({ users }) =>
-      users.insertIfAbsent({
+    const email = input.email.trim();
+    const name = input.name.trim();
+    const now = clock.now();
+    const account = await store.transaction(async (repositories) => {
+      const result = await repositories.users.insertIfAbsent({
         id: ids.next(),
-        email: input.email.trim(),
-        name: input.name.trim(),
+        email,
+        name,
         locale: preferredLocale(input.locale, locales),
         passwordHash,
-        now: clock.now(),
-      }),
-    );
+        now,
+      });
+      // In the same transaction: the account and its organization exist together (P1.2.2).
+      if (result.created) {
+        await repositories.announceAccountCreated({ userId: result.id, email, name, now });
+      }
+      return result;
+    });
     await emailRequests.request(account.created ? 'verify_email' : 'account_exists', account.id);
     return ok(undefined);
   }

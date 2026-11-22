@@ -42,6 +42,7 @@ const production = {
   ADMIN_URL: 'https://admin.example.com',
   SMTP_URL: 'smtps://mailer:secret@smtp.internal:465',
   EMAIL_FROM: 'Example <no-reply@example.com>',
+  STORES_DOMAIN: 'example-stores.com',
 };
 
 describe('loadApiEnv', () => {
@@ -61,6 +62,7 @@ describe('loadApiEnv', () => {
       SHUTDOWN_DELAY_MS: 0,
       SHUTDOWN_TIMEOUT_MS: 25_000,
       TRUST_PROXY_HOPS: 0,
+      STORES_DOMAIN: 'stores.localhost',
       ADMIN_URL: 'http://localhost:5173',
       SMTP_URL: 'smtp://127.0.0.1:1025',
       EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
@@ -109,6 +111,7 @@ describe('loadApiEnv', () => {
         { variable: 'HOST', message: 'is required' },
         { variable: 'PLATFORM_DOMAIN', message: 'is required' },
         { variable: 'SMTP_URL', message: 'is required' },
+        { variable: 'STORES_DOMAIN', message: 'is required' },
         { variable: 'VALKEY_URL', message: 'is required' },
       ]);
     }

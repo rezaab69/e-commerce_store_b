@@ -1,0 +1,91 @@
+import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import { describe, expect, it } from 'vitest';
+
+import { STORE_ISOLATION_POLICY } from '../../tenant-table.ts';
+import { domains } from '../domains/index.ts';
+import {
+  organizationMembers,
+  organizations,
+  roles,
+  storeCounters,
+  storeMembers,
+  stores,
+  storeSettings,
+} from './index.ts';
+
+/** `<column> → <table> (<on delete>)` for each foreign key. */
+function foreignKeys(table: PgTable): string[] {
+  return getTableConfig(table).foreignKeys.map((key) => {
+    const reference = key.reference();
+    const from = reference.columns.map((column) => column.name).join(',');
+    return `${from} → ${getTableConfig(reference.foreignTable).name} (${key.onDelete ?? 'no action'})`;
+  });
+}
+
+// Column names are the schema's keys; the database's snake_case comes from the connection.
+describe('the tenancy and domains tables (data model §3, §7)', () => {
+  it('keep the control plane in the platform schema', () => {
+    for (const table of [
+      organizations,
+      organizationMembers,
+      stores,
+      roles,
+      storeMembers,
+      domains,
+    ]) {
+      expect(getTableConfig(table).schema).toBe('platform');
+    }
+  });
+
+  it('link members, stores, roles and domains to what they belong to', () => {
+    expect(foreignKeys(organizations)).toEqual(['ownerUserId → users (no action)']);
+    expect(foreignKeys(organizationMembers)).toEqual([
+      'organizationId → organizations (cascade)',
+      'userId → users (cascade)',
+    ]);
+    expect(foreignKeys(stores)).toEqual(['organizationId → organizations (no action)']);
+    expect(foreignKeys(roles)).toEqual(['storeId → stores (cascade)']);
+    expect(foreignKeys(storeMembers)).toEqual([
+      'storeId → stores (cascade)',
+      'userId → users (cascade)',
+      'roleId → roles (no action)',
+    ]);
+    expect(foreignKeys(domains)).toEqual(['storeId → stores (cascade)']);
+  });
+
+  it('give every store one handle and every hostname one store, without case', () => {
+    const handle = getTableConfig(stores).columns.find(({ name }) => name === 'handle');
+    const hostname = getTableConfig(domains).columns.find(({ name }) => name === 'hostname');
+
+    expect([handle?.getSQLType(), handle?.isUnique]).toEqual(['citext', true]);
+    expect([hostname?.getSQLType(), hostname?.isUnique]).toEqual(['citext', true]);
+    expect(getTableConfig(domains).indexes.map(({ config }) => config.name)).toContain(
+      'domains_one_primary_per_store_idx',
+    );
+  });
+
+  it('allow only the statuses of the lifecycle and the kinds of domain', () => {
+    expect(getTableConfig(stores).checks.map(({ name }) => name)).toEqual(['stores_status_check']);
+    expect(getTableConfig(domains).checks.map(({ name }) => name)).toEqual([
+      'domains_kind_check',
+      'domains_verification_status_check',
+      'domains_tls_status_check',
+    ]);
+  });
+
+  it('keep settings and counters in the data plane, one store each, under the policy', () => {
+    for (const table of [storeSettings, storeCounters]) {
+      const config = getTableConfig(table);
+      expect(config.schema).toBe('tenant');
+      expect(config.enableRLS).toBe(true);
+      expect(config.policies.map(({ name }) => name)).toEqual([STORE_ISOLATION_POLICY]);
+      expect(config.foreignKeys).toEqual([]);
+    }
+    expect(getTableConfig(storeSettings).uniqueConstraints.map(({ name }) => name)).toContain(
+      'store_settings_store_id_key',
+    );
+    expect(getTableConfig(storeCounters).uniqueConstraints.map(({ name }) => name)).toContain(
+      'store_counters_store_id_key_key',
+    );
+  });
+});

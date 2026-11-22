@@ -191,7 +191,11 @@ describe('buildOpenApiDocument', () => {
   it('documents only the routes of the requested surface', () => {
     const document = buildOpenApiDocument('admin', [...ROUTE_CONTRACTS, updateSettings], options);
 
-    expect(Object.keys(document.paths as object)).toEqual(['/admin/v1/stores/{storeId}/settings']);
+    const paths = Object.keys(document.paths as object);
+    expect(paths).toContain('/admin/v1/stores/{storeId}/settings');
+    expect(paths.every((path) => path.startsWith('/admin/v1/'))).toBe(true);
+    expect(paths).not.toContain('/healthz');
+    expect(paths).not.toContain('/auth/v1/login');
   });
 
   it('rejects two schemas that claim the same id', () => {

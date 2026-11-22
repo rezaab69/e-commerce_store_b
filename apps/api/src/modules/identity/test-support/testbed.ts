@@ -6,6 +6,7 @@ import { createUuidV7Generator, type ManualClock, manualClock, type Uuid } from 
 import type {
   AccountEmail,
   AccountEmailKind,
+  CreatedAccount,
   EmailedTokenRepository,
   IdentityDependencies,
   IdentityRepositories,
@@ -32,6 +33,7 @@ class InMemoryIdentityStore implements IdentityStore {
   readonly users = new Map<Uuid, UserRow>();
   readonly sessions = new Map<Uuid, SessionRow>();
   readonly tokens = new Map<Uuid, TokenRow>();
+  readonly announced: CreatedAccount[] = [];
   readonly #repositories: IdentityRepositories;
 
   constructor() {
@@ -39,6 +41,10 @@ class InMemoryIdentityStore implements IdentityStore {
       users: userRepository(this.users),
       sessions: sessionRepository(this.sessions),
       tokens: tokenRepository(this.tokens),
+      announceAccountCreated: (account) => {
+        this.announced.push(account);
+        return Promise.resolve();
+      },
     };
   }
 
@@ -158,6 +164,8 @@ export interface IdentityTestbed {
   readonly delays: number[];
   /** Each stored hash a password was verified against; `null` is the decoy. */
   readonly verifications: (string | null)[];
+  /** Accounts sign-up announced to other modules. */
+  readonly announcedAccounts: readonly CreatedAccount[];
 }
 
 /** The password the fake checker reports as breached. */
@@ -222,5 +230,15 @@ export function identityTestbed(start = '2026-11-22T10:00:00.000Z'): IdentityTes
     },
     locales: ['en'],
   };
-  return { deps, store, clock, limiter, emailRequests, sentEmails, delays, verifications };
+  return {
+    deps,
+    store,
+    clock,
+    limiter,
+    emailRequests,
+    sentEmails,
+    delays,
+    verifications,
+    announcedAccounts: store.announced,
+  };
 }

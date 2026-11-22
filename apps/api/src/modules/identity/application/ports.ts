@@ -75,10 +75,23 @@ export interface EmailedTokenRepository {
   retireUnused(userId: Uuid, kind: EmailedTokenKind, now: Date): Promise<void>;
 }
 
+/** An account that sign-up has just created. */
+export interface CreatedAccount {
+  readonly userId: Uuid;
+  readonly email: string;
+  readonly name: string;
+  readonly now: Date;
+}
+
 export interface IdentityRepositories {
   readonly users: UserRepository;
   readonly sessions: SessionRepository;
   readonly tokens: EmailedTokenRepository;
+  /**
+   * Lets other modules act on a new account in the same transaction, such as creating its
+   * organization (TEN-001); a failure rolls the sign-up back.
+   */
+  announceAccountCreated(account: CreatedAccount): Promise<void>;
 }
 
 /** Runs `work` in one database transaction; never hold it across a network call. */
