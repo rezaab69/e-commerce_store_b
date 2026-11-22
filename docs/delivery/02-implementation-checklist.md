@@ -405,7 +405,7 @@ Checks:
 
 - These pass: `pnpm typecheck`; `pnpm test` (`@sb/api` 255 tests at 88.7% of lines and 82.5% of functions, `@sb/contracts` 69, `@sb/api-client` 15, every package at or above its floors); `pnpm test:integration` (71: api 42, db 24, testing 5); ESLint, `lint:deps`, `lint:unused`; `pnpm build`; `pnpm openapi`; `pnpm api:diff HEAD` (no change to any document).
 - Prettier's check fails only on the untracked `.vscode/settings.json`, as in P1-WP2.
-- Run before this work package was committed: `security:secrets` (18 commits, no leak) and `security:code` (Semgrep, 206 rules on 272 files, no finding). Both cover only what Git tracks, so the new files of this work package are scanned once it is committed.
+- On commit `c052d37`: `security:secrets` (19 commits, no leak) and `security:code` (Semgrep, 206 rules on 272 files, no finding).
 
 Decisions (system architecture §7.2 and §7.3, testing strategy §5.1 and the tenancy README updated):
 
