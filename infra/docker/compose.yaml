@@ -60,7 +60,7 @@ services:
   storage:
     # RustFS, an S3-compatible server under the Apache 2.0 licence (MinIO's community edition is
     # no longer maintained). It supports path-style addressing only.
-    image: rustfs/rustfs:1.0.5
+    image: rustfs/rustfs:1.0.6
     environment:
       RUSTFS_ACCESS_KEY: ${SB_STORAGE_ACCESS_KEY:?use the pnpm infra commands}
       RUSTFS_SECRET_KEY: ${SB_STORAGE_SECRET_KEY:?use the pnpm infra commands}
