@@ -44,7 +44,7 @@ services:
       test: [CMD-SHELL, valkey-cli ping | grep -q PONG]
 
   meilisearch:
-    image: getmeili/meilisearch:v1.56.2
+    image: getmeili/meilisearch:v1.58.0
     environment:
       MEILI_ENV: development
       MEILI_MASTER_KEY: ${SB_MEILISEARCH_MASTER_KEY:?use the pnpm infra commands}
