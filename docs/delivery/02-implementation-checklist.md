@@ -22,7 +22,7 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 0 | Not started |
+| P2 | Catalog, media and inventory | 7 | 1 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
@@ -797,13 +797,44 @@ Goal: merchants build a real catalog and keep stock that is correct under concur
 
 **Covers:** MED-001, MED-002, MED-003 · **Depends on:** P1 · **Spec:** [Architecture §12][arch] · [Security §6.4][sec]
 
-- [ ] P2.1.1 — Schema `media`; `ObjectStorage` port with an S3 adapter
-- [ ] P2.1.2 — Upload flow: request a slot (declared type and size validated) → direct upload → complete (type sniffed, dimensions read, SVG sanitized)
-- [ ] P2.1.3 — `ImageTransformer` port with an imgproxy adapter: signed URLs for resize, format and focal-point crop
-- [ ] P2.1.4 — Media API: list, search, update alt text and focal point, delete with a usage check
-- [ ] P2.1.5 — Cleanup job for abandoned uploads and deleted media; storage-usage counter per store
-- [ ] P2.1.6 — Upload security corpus in tests
-- [ ] Verify — valid images upload and render in several sizes; a scripted SVG and a type-spoofed file are rejected or sanitized
+- [x] P2.1.1 — Schema `media`; `ObjectStorage` port with an S3 adapter
+- [x] P2.1.2 — Upload flow: request a slot (declared type and size validated) → direct upload → complete (type sniffed, dimensions read, SVG sanitized)
+- [x] P2.1.3 — `ImageTransformer` port with an imgproxy adapter: signed URLs for resize, format and focal-point crop
+- [x] P2.1.4 — Media API: list, search, update alt text and focal point, delete with a usage check
+- [x] P2.1.5 — Cleanup job for abandoned uploads and deleted media; storage-usage counter per store
+- [x] P2.1.6 — Upload security corpus in tests
+- [x] Verify — valid images upload and render in several sizes; a scripted SVG and a type-spoofed file are rejected or sanitized
+
+Notes:
+
+- **Completion is asynchronous.** `POST /media/{id}/complete` answers `202` with the media `processing`; the worker's `media.inspect` job reads and judges the file, so no transaction stays open while object storage is read or written (the rule of CLAUDE.md). The status `processing` and the column `failure_reason` are new in the data model; the client polls `GET /media/{id}` until the media is `ready` or `failed`.
+- **Stepped tenant jobs.** `SteppedTenantJobProcessor` (`runtime/queue/tenant-job.ts`) runs each step of a job in its own unit of work under the job's store, and nothing between the steps. Inspection and cleanup use it.
+- **Cleanup fans out per store.** The nightly `scheduled.media_cleanup` (04:20 UTC) lists stores through the tenancy module's new `StoreDirectory` (exported by `TenancyWorkerModule`) and queues one `media.cleanup` per store, one per store and day, so every query keeps row-level security. Deleted media is purged at the next run; abandoned and failed uploads after a day; inspections waiting an hour are asked for again.
+- **WebP only.** imgproxy's open-source image cannot write AVIF (tech stack §3.14): delivery asks for WebP. AVIF uploads are accepted.
+- **Limits.** 20 MiB a file (SVG 2 MiB), 50 megapixels, 16,384 pixels a side, checked from the header without decoding. `media_storage_usage` counts the bytes and files of ready media; the plan limit `storage.max_bytes` is not enforced until billing (P7).
+- **Usage check.** `MediaReferences` always answers 0 until products can show media (P2-WP2), which supplies the real count; the `409` with `confirm=true` is in place and tested with a fake.
+- **SVG** is checked to be an SVG document without a document type before DOMPurify sanitizes it (security §6.4); the clean file replaces the upload.
+- **Test services.** `@sb/testing` starts RustFS and imgproxy on a Docker network of their own when asked (`createTestServicesSetup(prepare, { media: true })`); the API's integration run does, and the harness configures the API for them. The isolation fixture provides a `mediaId`; the role matrix, the isolation suite and the audit suite cover the six media routes.
+- **New settings** of the API: `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_FORCE_PATH_STYLE`, `IMGPROXY_URL`, `IMGPROXY_KEY`, `IMGPROXY_SALT`, defaulting locally to the services of `pnpm infra:up` (`apps/api/.env.example`); the container smoke test sets them.
+- **Integration-only code** (`postgres-media-repository.ts`, `s3-object-storage.ts`, and `@sb/testing`'s `media.ts`) is excluded from unit coverage, like the other adapters of real connections.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages); `@sb/api` 583 tests in 73 files, 71 of them in the media module |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.64 % lines, 81.93 % functions; `@sb/testing` 100 % |
+  | `pnpm test:integration` | Passed; API 264 tests in 14 files (`media.int.test.ts` 9), `@sb/db` 53, `@sb/testing` 5 |
+  | Verify | `media.int.test.ts`: a PNG uploads with the pre-signed URL and renders through imgproxy at 320 and 640 pixels and as a 320-pixel thumbnail; a scripted SVG is sanitized and rendered; an HTML page declared as PNG and a decompression-bomb header fail and their files are removed; a different type or size is refused by storage (403); originals and tampered URLs are refused (403) |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm security:code`, `security:secrets`, `security:licenses`, `security:audit` | Passed; the audit reports moderate advisories of `glob` 10 and `minimatch` 9, which come through testcontainers and were there before |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the media routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2-WP2: products count their media in `MediaReferences`, so deleting media in use asks for confirmation.
+- P2 admin screens: the media library and picker upload with the slot, then poll until the media settles.
+- P7: enforce `storage.max_bytes` against `media_storage_usage` when a slot is requested.
 
 ### P2-WP2 — Product core
 

@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "catalog:",
+    "@aws-sdk/s3-request-presigner": "catalog:",
     "@nestjs/common": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-fastify": "catalog:",
@@ -37,11 +39,14 @@
     "@scalar/fastify-api-reference": "catalog:",
     "bullmq": "catalog:",
     "bullmq-otel": "catalog:",
+    "dompurify": "catalog:",
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
+    "image-size": "catalog:",
     "import-in-the-middle": "catalog:",
     "intl-messageformat": "catalog:",
     "ioredis": "catalog:",
+    "jsdom": "catalog:",
     "nodemailer": "catalog:",
     "pg": "catalog:",
     "pino": "catalog:",

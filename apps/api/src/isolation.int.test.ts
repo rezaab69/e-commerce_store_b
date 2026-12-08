@@ -168,8 +168,9 @@ beforeEach(async () => {
 });
 
 /**
- * The merchant's identifiers for the fixture: the store, its owner as the member, and a fresh
- * open invitation, so that a route that revokes one leaves the next route its own.
+ * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
+ * invitation and a fresh media upload, so that a route that revokes or deletes one leaves the next
+ * route its own.
  */
 async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
@@ -181,10 +182,16 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     body: { email: `invitee-${randomUUID()}@example.com`, roleId: role?.id },
   });
   expect(invited.status).toBe(201);
+  const upload = await call('POST', `/admin/v1/stores/${merchant.storeId}/media/uploads`, {
+    cookie: merchant.cookie,
+    body: { filename: 'lamp.png', contentType: 'image/png', byteSize: 1_000 },
+  });
+  expect(upload.status).toBe(201);
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
+    mediaId: (upload.body.media as { id: string }).id,
   };
 }
 

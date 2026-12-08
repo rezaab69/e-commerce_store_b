@@ -38,6 +38,7 @@ import {
   LocalizedInvitationEmailSender,
 } from './infrastructure/invitation-email-sender.ts';
 import { storeSettingsOf } from './infrastructure/postgres-store-settings.ts';
+import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
@@ -235,7 +236,12 @@ export class TenancyModule {}
         ),
     },
     InvitationEmailProcessor,
+    {
+      provide: StoreDirectory,
+      inject: [DATABASE],
+      useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
+    },
   ],
-  exports: [InvitationEmailProcessor],
+  exports: [InvitationEmailProcessor, StoreDirectory],
 })
 export class TenancyWorkerModule {}

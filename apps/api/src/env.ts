@@ -6,7 +6,15 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
-import { type EnvSource, envInteger, envPort, envUrl, validateEnv } from '@sb/config/env';
+import {
+  type EnvSource,
+  envHex,
+  envInteger,
+  envPort,
+  envSecret,
+  envUrl,
+  validateEnv,
+} from '@sb/config/env';
 import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
@@ -56,6 +64,24 @@ const apiEnvSchema = z.object({
   SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
   /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
   EMAIL_FROM: z.string().min(3).max(200),
+  /** S3-compatible object storage of the media originals (system architecture §12), as the processes reach it. */
+  STORAGE_ENDPOINT: envUrl({ protocols: ['http', 'https'] }),
+  /** Where browsers reach the storage, for pre-signed uploads; `STORAGE_ENDPOINT` when not set. */
+  STORAGE_PUBLIC_ENDPOINT: envUrl({ protocols: ['http', 'https'] }).optional(),
+  STORAGE_REGION: z.string().min(1).max(64).default('us-east-1'),
+  /** The private media bucket. */
+  STORAGE_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/, { error: 'must be a valid S3 bucket name' }),
+  STORAGE_ACCESS_KEY_ID: z.string().min(1),
+  STORAGE_SECRET_ACCESS_KEY: envSecret({ minLength: 16 }),
+  /** Path-style addressing (`<endpoint>/<bucket>/<key>`); RustFS and some others need it. */
+  STORAGE_FORCE_PATH_STYLE: z.stringbool().default(false),
+  /** The image domain's public origin, imgproxy behind the CDN: `https://cdn.<STORES_DOMAIN>`. */
+  IMGPROXY_URL: envUrl({ protocols: ['http', 'https'] }),
+  /** imgproxy's `IMGPROXY_KEY` and `IMGPROXY_SALT`, which sign delivery URLs: hexadecimal. */
+  IMGPROXY_KEY: envHex({ minBytes: 32 }),
+  IMGPROXY_SALT: envHex({ minBytes: 32 }),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -74,6 +100,15 @@ export const LOCAL_DEFAULTS = Object.freeze({
   // Mailpit catches every email; its inbox is http://localhost:8025.
   SMTP_URL: 'smtp://127.0.0.1:1025',
   EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
+  // RustFS and imgproxy of `pnpm infra:up`, with the root .env.example's credentials and keys.
+  STORAGE_ENDPOINT: 'http://127.0.0.1:9000',
+  STORAGE_BUCKET: 'storebuilder-media',
+  STORAGE_ACCESS_KEY_ID: 'storebuilder-local',
+  STORAGE_SECRET_ACCESS_KEY: 'storebuilder-local-secret',
+  STORAGE_FORCE_PATH_STYLE: 'true',
+  IMGPROXY_URL: 'http://localhost:8080',
+  IMGPROXY_KEY: '0123456789abcdef'.repeat(4),
+  IMGPROXY_SALT: 'fedcba9876543210'.repeat(4),
 });
 
 const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set<AppEnvironment>(['development', 'test']);

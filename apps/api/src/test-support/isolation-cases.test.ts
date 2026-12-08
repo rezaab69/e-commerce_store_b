@@ -19,11 +19,13 @@ const victim: StoreIdentifiers = {
   storeId: 'store_victim',
   userId: 'usr_victim',
   invitationId: 'inv_victim',
+  mediaId: 'med_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
   userId: 'usr_attacker',
   invitationId: 'inv_attacker',
+  mediaId: 'med_attacker',
 };
 
 const getThing = defineRoute({

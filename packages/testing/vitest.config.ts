@@ -7,8 +7,9 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src'],
-      // Containers and connections are exercised by the integration tests.
-      exclude: ['src/**/*.test.ts', 'src/services.ts', 'src/rollback.ts'],
+      // Containers and connections are exercised by the integration tests; the media services
+      // by the API's (apps/api/src/modules/media/media.int.test.ts).
+      exclude: ['src/**/*.test.ts', 'src/services.ts', 'src/rollback.ts', 'src/media.ts'],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],
       thresholds: { branches: 80, functions: 80, lines: 80, statements: 80 },

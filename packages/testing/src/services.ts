@@ -9,6 +9,7 @@ import { GenericContainer, type StartedTestContainer, Wait } from 'testcontainer
 import type { TestProject } from 'vitest/node';
 
 import { POSTGRES_IMAGE, VALKEY_IMAGE } from './images.ts';
+import { startMediaServices, type TestMediaServices } from './media.ts';
 
 /** Connection URLs of the test database, one per role of data model §1.1. */
 export interface TestDatabaseUrls {
@@ -25,6 +26,13 @@ export interface TestDatabaseUrls {
 export interface TestServices {
   readonly database: TestDatabaseUrls;
   readonly valkeyUrl: string;
+  /** Object storage and imgproxy, when the setup asked for them. */
+  readonly media?: TestMediaServices;
+}
+
+export interface TestServicesOptions {
+  /** Also start object storage and imgproxy (`TestServices.media`). */
+  readonly media?: boolean;
 }
 
 declare module 'vitest' {
@@ -109,14 +117,21 @@ async function startValkey(): Promise<{ container: StartedTestContainer; url: st
   };
 }
 
-/** Starts both services; `stop` removes them and their data. */
-export async function startTestServices(): Promise<TestServices & { stop: () => Promise<void> }> {
-  const [postgres, valkey] = await Promise.all([startPostgres(), startValkey()]);
+/** Starts the services; `stop` removes them and their data. */
+export async function startTestServices(
+  options: TestServicesOptions = {},
+): Promise<TestServices & { stop: () => Promise<void> }> {
+  const [postgres, valkey, media] = await Promise.all([
+    startPostgres(),
+    startValkey(),
+    options.media === true ? startMediaServices() : Promise.resolve(undefined),
+  ]);
   return {
     database: postgres.urls,
     valkeyUrl: valkey.url,
+    ...(media === undefined ? {} : { media }),
     stop: async () => {
-      await Promise.all([postgres.container.stop(), valkey.container.stop()]);
+      await Promise.all([postgres.container.stop(), valkey.container.stop(), media?.stop()]);
     },
   };
 }
@@ -140,16 +155,31 @@ export interface TestServicesSetup {
  */
 export function createTestServicesSetup(
   prepare: (services: TestServices) => Promise<void> = () => Promise.resolve(),
+  options: TestServicesOptions = {},
 ): TestServicesSetup {
   let stop: (() => Promise<void>) | undefined;
   return {
     setup: async (project) => {
-      const services = await startTestServices();
+      const services = await startTestServices(options);
       stop = services.stop;
       await prepare(services);
+      const { media } = services;
       project.provide('testServices', {
         database: services.database,
         valkeyUrl: services.valkeyUrl,
+        ...(media === undefined
+          ? {}
+          : {
+              media: {
+                storageUrl: media.storageUrl,
+                bucket: media.bucket,
+                accessKeyId: media.accessKeyId,
+                secretAccessKey: media.secretAccessKey,
+                imgproxyUrl: media.imgproxyUrl,
+                imgproxyKey: media.imgproxyKey,
+                imgproxySalt: media.imgproxySalt,
+              },
+            }),
       });
     },
     teardown: async () => {
