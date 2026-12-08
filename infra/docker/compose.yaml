@@ -101,7 +101,7 @@ services:
       test: [CMD, imgproxy, health]
 
   mailpit:
-    image: axllent/mailpit:v1.33.1
+    image: axllent/mailpit:v1.34.0
     environment:
       MP_DATABASE: /data/mailpit.db
       MP_MAX_MESSAGES: '5000'
