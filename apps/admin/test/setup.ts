@@ -24,6 +24,9 @@ for (const name of NOOP_METHODS) {
   }
 }
 
+// The router restores scrolling between pages; jsdom does not scroll.
+Object.defineProperty(window, 'scrollTo', { configurable: true, value: () => undefined });
+
 if (!('ResizeObserver' in globalThis)) {
   Object.defineProperty(globalThis, 'ResizeObserver', {
     configurable: true,

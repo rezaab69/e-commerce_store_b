@@ -1,0 +1,136 @@
+// Store settings in the Admin API (API design §10.2, `GET, PATCH /settings/{group}`). P1 delivers
+// the `general` group (TEN-005): the store's name and time zone, how customers and authorities
+// reach the business, the unit system and the order-number format. Each group is a versioned
+// resource: a change sends the version it read as `If-Match` (API design §6.2).
+import { z } from 'zod';
+
+import { EmailAddress } from './auth.ts';
+import { Problem, versionConflictOf } from './problem.ts';
+import { defineRoute } from './route.ts';
+import { StoreId } from './tenancy.ts';
+
+const tags = ['Settings'];
+
+export const UNIT_SYSTEMS = ['metric', 'imperial'] as const;
+
+export const WEIGHT_UNITS = ['kg', 'g', 'lb', 'oz'] as const;
+
+/** The weight units of each unit system: a store weighs in its own system. */
+export const WEIGHT_UNITS_BY_SYSTEM: Readonly<
+  Record<(typeof UNIT_SYSTEMS)[number], readonly (typeof WEIGHT_UNITS)[number][]>
+> = Object.freeze({ metric: ['kg', 'g'], imperial: ['lb', 'oz'] });
+
+export const ORDER_NUMBER_AFFIX_MAX_LENGTH = 10;
+
+/** Optional text: an empty string means none, so that a form field maps onto it unchanged. */
+function optionalText(max: number) {
+  return z.string().trim().max(max);
+}
+
+const OrderNumberAffix = z
+  .string()
+  .max(ORDER_NUMBER_AFFIX_MAX_LENGTH)
+  .regex(/^[^\s\p{Cc}]*$/u, { error: 'Use no spaces.' })
+  .meta({ description: 'Printed around the order number, without spaces; may be empty.' });
+
+export const BusinessAddress = z
+  .object({
+    line1: optionalText(200),
+    line2: optionalText(200),
+    city: optionalText(100),
+    region: optionalText(100),
+    postalCode: optionalText(20),
+  })
+  .meta({
+    id: 'BusinessAddress',
+    description: 'In the store’s country. Empty strings for the parts not given.',
+  });
+
+const generalFields = {
+  name: z.string().trim().min(1).max(100).meta({ description: 'The store’s name.' }),
+  timezone: z
+    .string()
+    .min(1)
+    .max(64)
+    .meta({ description: 'IANA time zone of reports and dates.', examples: ['Europe/Berlin'] }),
+  contactEmail: z.union([z.literal(''), EmailAddress]).meta({
+    description: 'Where customers write to; also the sender’s reply address. Empty when not set.',
+  }),
+  legalName: optionalText(200).meta({
+    description: 'The registered name of the business, for invoices and policies; may be empty.',
+  }),
+  address: BusinessAddress,
+  unitSystem: z.enum(UNIT_SYSTEMS),
+  weightUnit: z.enum(WEIGHT_UNITS).meta({
+    description:
+      'The default weight unit of products, of the unit system (`kg` or `g` for metric, `lb` ' +
+      'or `oz` for imperial); otherwise the issue `weight_unit_mismatch`.',
+  }),
+  orderNumberPrefix: OrderNumberAffix,
+  orderNumberSuffix: OrderNumberAffix,
+};
+
+export const GeneralSettings = z
+  .object({ ...generalFields, version: z.int().positive() })
+  .meta({ id: 'GeneralSettings', description: 'The general settings of a store (TEN-005).' });
+
+export const UpdateGeneralSettingsRequest = z
+  .object({
+    name: generalFields.name.optional(),
+    timezone: generalFields.timezone.optional(),
+    contactEmail: generalFields.contactEmail.optional(),
+    legalName: generalFields.legalName.optional(),
+    address: BusinessAddress.optional(),
+    unitSystem: generalFields.unitSystem.optional(),
+    weightUnit: generalFields.weightUnit.optional(),
+    orderNumberPrefix: generalFields.orderNumberPrefix.optional(),
+    orderNumberSuffix: generalFields.orderNumberSuffix.optional(),
+  })
+  .meta({
+    id: 'UpdateGeneralSettingsRequest',
+    description: 'Omitted fields stay as they are; an address replaces the whole address.',
+  });
+
+const storeParams = z.object({ storeId: StoreId });
+
+const PATH = '/admin/v1/stores/{storeId}/settings/general';
+
+export const getGeneralSettings = defineRoute({
+  operationId: 'getGeneralSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: PATH,
+  summary: 'Get the general settings',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: GeneralSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateGeneralSettings = defineRoute({
+  operationId: 'updateGeneralSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: PATH,
+  summary: 'Update the general settings',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.updated',
+  versioned: true,
+  params: storeParams,
+  body: UpdateGeneralSettingsRequest,
+  responses: {
+    200: GeneralSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(GeneralSettings),
+    422: Problem,
+  },
+});
+
+export const SETTINGS_ROUTES = Object.freeze([getGeneralSettings, updateGeneralSettings] as const);

@@ -180,7 +180,7 @@ modules/catalog/
 
 | Surface | Store identified by | Verified by |
 | --- | --- | --- |
-| Admin API | `{storeId}` in the URL path | Session user is a member of that store; permission check per route |
+| Admin API | `{storeId}` in the URL path | Session user is a member of that store, as an owner or admin of its organization or through `store_members`; permission check per route |
 | First-party storefront | `Host` header → `domains` table | Hostname maps to an active store; the storefront server calls the API with a signed service token carrying the resolved store |
 | Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
 | Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
@@ -189,10 +189,10 @@ modules/catalog/
 
 ### 7.3 Context propagation
 
-1. An interceptor resolves the tenant and builds a `StoreContext` (store, actor, permissions, entitlements).
-2. The request runs inside one database transaction opened by `withStore(storeId, …)`, which first executes `select set_config('app.store_id', $1, true)` — a transaction-local setting.
-3. Repositories receive that transaction. There is no way to obtain a data-plane repository without a `StoreContext`.
-4. Events written to the outbox and jobs enqueued during the request carry the same `storeId`.
+1. An interceptor resolves the tenant and builds a `StoreContext` (store, actor, permissions). For a route under `/admin/v1/stores/{storeId}` it does so before the request's input is validated: no session answers `401`, and a store that does not exist or that the user is not a member of answers `404`, the two indistinguishable. A user is a member as an owner or admin of the store's organization, or through `store_members`; an organization `member` enters only the stores they are a member of. The context carries the user's effective permissions, the union of their organization's and their store role's (API design §5), and a member without the route's permission gets `403`, also before validation. Every such route declares `401`, `403` and `404` in its contract, which `defineRoute` checks. Entitlements are not part of the context: code reads them where it needs them, through `EntitlementsService`, whose per-store cache serves requests and jobs alike (§14).
+2. The request runs inside one database transaction opened by `withStore(storeId, …)` through the unit of work. Its first statement is `select set_config('app.store_id', $1, true)`, a transaction-local setting. Control-plane work of the request joins the same transaction, so a request holds one connection.
+3. Repositories of tenant tables extend `TenantRepository`, which can be built only from the open unit of work (`UnitOfWork.scope`) and filters by its store. There is no way to obtain a data-plane repository without a `StoreContext`.
+4. Events written to the outbox and jobs enqueued during the request carry the same `storeId`. A tenant job's envelope takes the store from the unit of work that enqueues it, and `TenantJobProcessor` runs the job in a unit of work of that store.
 5. Logs, traces and metrics are tagged with the store ID.
 
 ### 7.4 Isolation layers
@@ -221,6 +221,24 @@ The v1 deployment is one cell. These rules keep the option of many cells open at
 3. No request path queries across stores.
 4. Events and jobs carry `store_id`; consumers never assume co-location of two stores.
 5. The store registry has a `cell_id` column from day one.
+
+### 7.7 Store registry and lifecycle
+
+**Handle.** Every store has a permanent handle, unique without regard to case, which names its free address `<handle>.<STORES_DOMAIN>` (DOM-001). A handle is 3 to 40 characters: lowercase ASCII letters, digits and single hyphens, starting with a letter and ending with a letter or digit. The double hyphen is excluded, which also rules out punycode (`xn--`). Names the platform serves under the stores domain, or that would mislead, are reserved: `admin`, `api`, `cdn`, `www`, `mail`, `console`, `status`, `login`, `checkout` and others; the list is `RESERVED_HANDLES` in the tenancy module.
+
+**Creation and provisioning.** Owners and admins of an organization create its stores. One transaction registers the store in `trial` with its platform domain. Then provisioning runs its steps, each in the store's tenant transaction and each a no-op when its data exists, so the pipeline can run again after a failure. It marks the store provisioned and writes `store.created` to the outbox once. P1 provisions the settings row and the counters; later phases add steps.
+
+**Lifecycle (TEN-006).** A store's status changes only along these transitions; any other is refused with `conflict`, and every change writes `store.status_changed`.
+
+| From | To | Typically because |
+| --- | --- | --- |
+| `trial` | `active` · `past_due` · `suspended` · `closed` | Subscription started or unpaid (P7); suspended by staff; closed by the owner |
+| `active` | `past_due` · `suspended` · `closed` | Payment failed; suspended; closed |
+| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after dunning; closed |
+| `suspended` | `active` · `closed` | Reinstated; closed |
+| `closed` | `active` | Reopened by the owner within 30 days of closing (security §9); later, refused |
+
+Entering `closed` records `closed_at`; reopening clears it.
 
 ## 8. Key flows
 
@@ -279,7 +297,7 @@ The checkout flow has its own document: [Commerce flows §4](06-commerce-flows.m
 | **Storefront data cache** (shared, in Valkey) | Storefront API responses and rendered segments | Cache tags: store, theme, product, collection, menu, page | Tag revalidation driven by events |
 | **API read cache** | Hot Storefront API reads: store profile, theme, menus, product by handle | Store, resource, version | Event invalidation plus a short TTL as a safety net |
 | **Host map** | Hostname → store | Hostname | 60 s in process, backed by Valkey; invalidated on domain changes; negative results cached briefly |
-| **Entitlements and flags** | Per-store plan data | Store | 60 s plus invalidation on change |
+| **Entitlements and flags** | Per-store plan data; every flag; whether a user is platform staff | Store; none; user | 60 s in each process, plus invalidation on change: the writer publishes it on a Valkey channel after its commit, every process drops the entry, and a process that was cut off from Valkey empties these caches when it reconnects |
 | **Browser** | Fingerprinted static assets | URL | Immutable, one year |
 
 Rules: a cache key always includes the store or host; responses that set cookies are never cached; private routes (`/cart`, `/checkout`, `/account`) send `no-store`; the 5-second propagation target (NFR-PERF-10) is met by event-driven invalidation, with TTLs only as a backstop.
@@ -288,28 +306,48 @@ Rules: a cache key always includes the store or host; responses that set cookies
 
 ### 10.1 Transactional outbox
 
-1. A use case changes state and inserts its domain events into `outbox_events` in the same transaction.
-2. The outbox relay (in the worker) reads unpublished events with `FOR UPDATE SKIP LOCKED`, publishes each to the queues of its subscribers, and marks it published.
-3. Subscribers are idempotent: each records processed event IDs and ignores repeats.
+1. A use case changes state and inserts its domain events into `outbox_events` in the same transaction (`recordEvent` in `apps/api/src/runtime/events`, which checks the data against the event's contract, API design §11). Each event records its actor (type and identifier).
+2. The outbox relay (in the worker, every half second, and batch after batch while there are events) publishes in three steps, so that no transaction stays open across a call to Valkey:
+   1. *Claim*: in one transaction, it locks the oldest free events with `FOR UPDATE SKIP LOCKED` and sets a 30-second lease (`claimed_until`) on them. Another relay skips them until the lease runs out, and the lease is checked again on the locked row, so two relays never hold the same event.
+   2. *Publish*: it adds one delivery job per event and subscriber to the `events` queue, under the job identifier `evt-<subscriber>-<event id>`, which BullMQ keeps once.
+   3. *Mark*: in a second transaction, it sets `published_at` and `published_to` on each event whose lease is still its own, and records in `outbox_streams` the last event each subscriber was published of each aggregate.
+
+   A relay that stops between the steps leaves its lease to run out. Another relay then publishes the same jobs, which BullMQ keeps once and consumers process once. The gauge `sb.outbox.lag` is how long the oldest unpublished event has waited.
+3. Subscribers register with the worker (`EVENT_SUBSCRIBERS`). Each has a name of the form `<module>.<purpose>`, the events it handles at the versions it understands, and a handler. A delivery records the event in `processed_events` under the subscriber's name, then runs the handler, in one transaction. A repeated delivery finds the record and does nothing, and a failed handler takes its record back with it. An event of a store is handled in a unit of work of that store.
 
 This gives at-least-once delivery with effectively-once processing, no events for rolled-back transactions, and no lost events when a process crashes.
+
+**Ordering per aggregate.** Only the oldest unpublished event of an aggregate can be claimed, so an aggregate's events are published in order. Each delivery names the event of the same aggregate the subscriber was published before (`after`, from `outbox_streams`). While the subscriber has not handled that event, the delivery puts itself off for two seconds without spending an attempt, up to 150 times (about five minutes). After that it fails like any other attempt. Retries therefore never let a later event overtake an earlier one.
 
 ### 10.2 Queues
 
 | Queue | Work | Notes |
 | --- | --- | --- |
-| `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate |
+| `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate (§10.1); 8 attempts, exponential backoff from 2 s |
 | `email` | Rendering and sending | Rate-limited per provider |
 | `search-index` | Index updates, batched | Rebuildable from the database |
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
 | `media` | File inspection, cleanup | — |
 | `bulk` | Imports, exports, bulk edits | Per-store concurrency cap; resumable |
-| `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | Single-runner lock |
+| `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
+| `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
 | `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
+
+A job definition may carry a schedule: a cron pattern in UTC. Every worker registers the schedules of its jobs at start (`upsertJobScheduler`, keyed by the job's name), and BullMQ keeps one of each. The first scheduled jobs are:
+
+- `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
+- `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 
 ### 10.3 Job rules
 
-Jobs are idempotent, carry `storeId` and a small payload of identifiers (never large blobs), validate their payload against a schema, have a bounded runtime, retry with exponential backoff, and move to a dead-letter queue with an alert when retries are exhausted.
+Jobs are idempotent, carry `storeId` and a small payload of identifiers (never large blobs), validate their payload against a schema, have a bounded runtime, and retry with exponential backoff. A job that cannot succeed (an invalid payload, an unknown job, or an `UnrecoverableError`) fails at once. A job that waits for another puts itself off without spending an attempt (`JobContext.retryLater`).
+
+When a job fails for good, the worker reports it to error tracking and copies it to the `dead-letter` queue, with its queue, name, identifier, data, reason and attempt count. The size of that queue is observed like every queue's, so an alert can watch it. Operators use `pnpm events`:
+
+- `pnpm events status`: the outbox (unpublished, claimed, oldest age) and the job counts of the `events` and `dead-letter` queues.
+- `pnpm events dead-letters`: the dead letters, oldest first.
+- `pnpm events retry <id>` or `pnpm events retry --all`: runs the failed job again and removes its dead letter.
+- `pnpm events discard <id>`: removes a dead letter whose job needs no retry.
 
 ## 11. Search
 
@@ -337,7 +375,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
-| `EmailProvider` | `notifications` | SMTP (development), one transactional provider | Others |
+| `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates and the delivery log in P4-WP10 | SMTP: Mailpit locally, any relay elsewhere; one transactional provider later | Others |
 | `SmsProvider` | `notifications` | — (P9) | Market-specific |
 | `SearchEngine` | `search` | Meilisearch | OpenSearch |
 | `ObjectStorage` | `media` | S3-compatible | Any S3-compatible service |
@@ -345,8 +383,8 @@ Every external capability is an interface owned by a module, with one or more ad
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
 | `CdnProvider` | `themes`, `catalog` | Edge purge API | Others |
 | `KeyManagement` | `payments`, `identity` | Cloud key service; local key in development | Others |
-| `BotChallenge` | `identity` | Edge challenge widget; no-op in development | Others |
-| `BreachedPasswordChecker` | `identity` | k-anonymity range API | Offline list |
+| `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
+| `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
 | `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |
 | `PdfRenderer` | `orders` | Headless rendering service (P6) | — |
@@ -354,8 +392,8 @@ Every external capability is an interface owned by a module, with one or more ad
 ## 14. Configuration, flags and entitlements
 
 - **Configuration** comes from environment variables, validated at start-up against a schema; a process with invalid configuration refuses to start. Secrets come from the secret manager, never from the repository.
-- **Feature flags** control rollout (per store, percentage, staff-only) and act as kill switches. They are temporary and removed once a feature is fully released.
-- **Entitlements** express what a plan allows. They are permanent business rules, checked through `EntitlementsService` at the point of use.
+- **Feature flags** control rollout (per store, percentage, staff-only) and act as kill switches. They are temporary and removed once a feature is fully released. A disabled flag is off for everyone; an enabled one is on for everyone without rules, otherwise wherever one of its audiences matches (listed stores, a stable share of stores, platform staff). Code asks the `FeatureFlags` port, which evaluates through the OpenFeature API; platform staff change flags with `pnpm flags` until the platform console (P7), and every change is audited.
+- **Entitlements** express what a plan allows. They are permanent business rules, checked through `EntitlementsService` at the point of use: a plan's values, with the platform's unexpired overrides for the store. An organization's `stores.max` is the highest among its open stores.
 
 ## 15. Failure behavior
 

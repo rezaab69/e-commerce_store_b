@@ -119,7 +119,13 @@ export function workflowAuditArgs(image: string, repository: string): string[] {
   ];
 }
 
-/** oasdiff between `<directory>/base/<surface>.json` and `<directory>/head/<surface>.json`. */
+/** The oasdiff severity levels written into the compared directory (`formatSeverityLevels`). */
+export const SEVERITY_LEVELS_FILE = 'severity-levels.txt';
+
+/**
+ * oasdiff between `<directory>/base/<surface>.json` and `<directory>/head/<surface>.json`, with
+ * the levels of `<directory>/severity-levels.txt`.
+ */
 export function contractDiffArgs(image: string, directory: string, surface: string): string[] {
   return [
     'run',
@@ -132,5 +138,7 @@ export function contractDiffArgs(image: string, directory: string, surface: stri
     `/specs/head/${surface}.json`,
     '--fail-on',
     'ERR',
+    '--severity-levels',
+    `/specs/${SEVERITY_LEVELS_FILE}`,
   ];
 }

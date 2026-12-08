@@ -18,6 +18,7 @@ describe('ERROR_STATUS', () => {
       conflict: 409,
       idempotency_conflict: 409,
       version_conflict: 412,
+      precondition_required: 428,
       payload_too_large: 413,
       unsupported_media_type: 415,
       validation_error: 422,

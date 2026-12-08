@@ -31,6 +31,18 @@ const FOREIGN_KEY = new RegExp(
 );
 const STORE_ID_COLUMN = /(?:\(|,) ?"?store_id"? uuid NOT NULL\b/i;
 const UNIQUE_STORE_ID_ID = /UNIQUE ?\( ?"?store_id"? ?, ?"?id"? ?\)/i;
+const PARTITION_KEY = /\) PARTITION BY RANGE ?\( ?"?([a-z_][a-z0-9_]*)"? ?\)$/i;
+
+/**
+ * A partitioned table cannot have UNIQUE (store_id, id): PostgreSQL requires the partition key in
+ * every unique constraint. Its key is (store_id, id, <partition key>) instead (data model §1.5).
+ */
+function partitionedKey(column: string): RegExp {
+  return new RegExp(
+    `(?:UNIQUE|PRIMARY KEY) ?\\( ?"?store_id"? ?, ?"?id"? ?, ?"?${column}"? ?\\)`,
+    'i',
+  );
+}
 const CURRENT_STORE_ID = /\btenant\.current_store_id\(\)/i;
 const WEAKENING =
   /^(?:DISABLE ROW LEVEL SECURITY|NO FORCE ROW LEVEL SECURITY|DROP COLUMN (?:IF EXISTS )?"?store_id"?\b)/i;
@@ -126,9 +138,13 @@ export function lintMigration(migration: Migration): LintIssue[] {
       const key = tableKey(table[1] ?? '');
       created.add(key);
       if (key.startsWith('tenant.')) {
+        const partitionColumn = PARTITION_KEY.exec(statement)?.[1];
         tenantTables.set(key, {
           storeId: STORE_ID_COLUMN.test(statement),
-          unique: UNIQUE_STORE_ID_ID.test(statement),
+          unique:
+            partitionColumn === undefined
+              ? UNIQUE_STORE_ID_ID.test(statement)
+              : partitionedKey(partitionColumn).test(statement),
           enabled: false,
           forced: false,
           policy: false,
@@ -231,7 +247,7 @@ export function lintMigration(migration: Migration): LintIssue[] {
     if (!table.unique) {
       report(
         'tenant-unique-store-id-id',
-        `${key} needs UNIQUE (store_id, id), the target of composite foreign keys (data model §1.3).`,
+        `${key} needs UNIQUE (store_id, id), the target of composite foreign keys, or (store_id, id, <partition key>) when it is partitioned (data model §1.3, §1.5).`,
       );
     }
     if (!table.enabled) {

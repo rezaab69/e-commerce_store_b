@@ -12,19 +12,24 @@ import {
 } from '@sb/core';
 import type { z } from 'zod';
 
-import type { HttpStatus, RouteContract, RouteInput } from './route.ts';
+import { parseIfMatch } from './headers.ts';
+import { type HttpStatus, requiresIfMatch, type RouteContract, type RouteInput } from './route.ts';
 
 /** The parts of a request a contract validates, as the HTTP framework parsed them. */
 export interface RawRouteInput {
   readonly params: unknown;
   readonly query: unknown;
   readonly body: unknown;
+  /** The `If-Match` header, read for a change to a versioned resource. */
+  readonly ifMatch?: string | undefined;
 }
 
 /**
  * Validates a request against its contract.
  *
  * - An invalid path parameter answers `not_found`: no resource can have that address.
+ * - A change to a versioned resource without `If-Match` answers `precondition_required`, and one
+ *   whose `If-Match` is not an entity tag of this API `bad_request`.
  * - Invalid query and body fields answer `validation_error`, listing every field at once.
  * - Undeclared fields are dropped, so a handler sees only what its contract declares.
  */
@@ -37,6 +42,12 @@ export function parseRouteInput<R extends RouteContract>(
     const parsed = route.params.safeParse(raw.params ?? {});
     if (!parsed.success) return err(notFoundError('Resource'));
     params = parsed.data;
+  }
+  let expectedVersion: number | undefined;
+  if (requiresIfMatch(route)) {
+    const version = parseIfMatch(raw.ifMatch);
+    if (!version.ok) return err(version.error);
+    expectedVersion = version.value;
   }
 
   const issues: FieldIssue[] = [];
@@ -55,7 +66,7 @@ export function parseRouteInput<R extends RouteContract>(
   if (issues.length > 0) return err(validationError(issues));
 
   // Verified boundary: each part was parsed by the schema the route's type is derived from.
-  return ok({ params, query, body } as RouteInput<R>);
+  return ok({ params, query, body, expectedVersion } as RouteInput<R>);
 }
 
 /**

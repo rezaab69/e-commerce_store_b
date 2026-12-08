@@ -38,7 +38,7 @@ Application processes run on the host with hot reload; backing services run in c
 | Object storage emulator | `localhost:9000`, console `localhost:9001` | RustFS, S3-compatible, path-style addressing; bucket and its CORS rule created by the bootstrap script |
 | imgproxy | `localhost:8080` | Signed URLs with a development key |
 | Mailpit | SMTP `localhost:1025`, inbox `http://localhost:8025` | Catches every outgoing email |
-| Telemetry (optional profile) | Collector and trace viewer | Enabled when tracing work |
+| Telemetry (optional profile) | Viewer `http://localhost:16686`, OTLP `http://localhost:4318`, metrics `http://localhost:8889/metrics` | Jaeger 2 as collector and trace viewer, started with `SB_TELEMETRY=true`; the apps export to it when `OTEL_EXPORTER_OTLP_ENDPOINT` points there |
 
 Everyday commands (created in P0): `pnpm infra:up` · `pnpm db:migrate` · `pnpm db:seed` · `pnpm dev` · `pnpm test`. Container images are pinned to exact versions. The setup works on Windows (Docker Desktop with the WSL 2 backend), macOS and Linux.
 
@@ -165,6 +165,14 @@ Operational rules: indexes are created concurrently; constraints are added unval
 | **Synthetic checks** | Uptime probes from several regions; a scripted purchase in a production test store every five minutes | The earliest warning for checkout problems |
 
 Dashboards: service overview; checkout and payments; storefront performance; queues and events; database; per-store investigation.
+
+How the signals are produced (P0-WP7; package `@sb/telemetry`):
+
+- **Traces.** Every server process starts traces and continues W3C `traceparent` in every environment, and exports them over OTLP/HTTP when `OTEL_EXPORTER_OTLP_ENDPOINT` is set. The API's server span is named by the route template; PostgreSQL, Valkey and outgoing `fetch` calls are instrumented; a job continues the trace of whatever enqueued it. In the storefront, Next.js traces each request, and calls to the API carry the trace on. Processes export every trace by default (`TRACE_SAMPLE_RATIO=1`): the collector keeps every trace with an error and samples the rest.
+- **Metrics.** `http.server.request.duration` (rate, errors and duration per route and status) is derived from server spans, so it counts every request whatever the sampling. Queues report `bullmq.queue.jobs` per state, `sb.queue.oldest_waiting_job.age`, and BullMQ's own counts of completed, failed and retried jobs and their durations.
+- **Logs.** Every line written for a request or job carries its trace, request, job, store and actor identifiers. Errors are serialized through an allow-list: no query parameters, no row values, no command arguments.
+- **Errors.** Unexpected errors are reported to a Sentry-compatible tracker (`ERROR_TRACKING_DSN`) with release `storebuilder@<commit>`, environment, service, route and store, linked to their trace, and with no request or user data. Server stack traces are mapped to the sources in the process (`--enable-source-maps`); source maps are uploaded at build for browser bundles, once those report errors.
+- **What never leaves a process.** Query strings, request paths of the API, the parameters of failed queries, and the arguments of Valkey commands.
 
 ## 9. Service level objectives and alerts
 

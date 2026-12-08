@@ -1,7 +1,14 @@
 import { validateEnv } from '@sb/config/env';
 import { describe, expect, it } from 'vitest';
 import { infraEnvSchema } from './env.ts';
-import { SERVICES, parseComposePs, serviceAddresses, statusReport } from './status.ts';
+import {
+  SERVICES,
+  TELEMETRY_SERVICE,
+  activeServices,
+  parseComposePs,
+  serviceAddresses,
+  statusReport,
+} from './status.ts';
 
 const config = validateEnv(infraEnvSchema, {});
 const addresses = serviceAddresses(config);
@@ -51,6 +58,8 @@ describe('serviceAddresses', () => {
       storage: 'http://localhost:9000 (console http://localhost:9001)',
       imgproxy: 'http://localhost:8080',
       mailpit: 'http://localhost:8025 (SMTP localhost:1025)',
+      telemetry:
+        'http://localhost:16686 (OTLP http://localhost:4318, metrics http://localhost:8889/metrics)',
     });
   });
 
@@ -64,7 +73,31 @@ describe('serviceAddresses', () => {
   });
 });
 
+describe('activeServices', () => {
+  it('runs the telemetry service only when it is switched on', () => {
+    expect(activeServices(config)).toEqual(SERVICES);
+    expect(activeServices(validateEnv(infraEnvSchema, { SB_TELEMETRY: 'true' }))).toEqual([
+      ...SERVICES,
+      TELEMETRY_SERVICE,
+    ]);
+  });
+});
+
 describe('statusReport', () => {
+  it('reports the telemetry service when it is one of the services', () => {
+    const report = statusReport(
+      [{ service: 'telemetry', state: 'running', health: 'healthy' }],
+      addresses,
+      [TELEMETRY_SERVICE],
+    );
+    expect(report).toEqual({
+      healthy: true,
+      lines: [
+        'ok    telemetry   running, healthy          http://localhost:16686 (OTLP http://localhost:4318, metrics http://localhost:8889/metrics)',
+      ],
+    });
+  });
+
   it('is healthy when every service runs and passes its health check', () => {
     const containers = SERVICES.map((service) => ({
       service,

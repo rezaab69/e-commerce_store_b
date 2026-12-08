@@ -6,7 +6,8 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
     exclude: [...configDefaults.exclude, 'src/**/*.int.test.ts'],
-    setupFiles: ['reflect-metadata'],
+    // Tests run with telemetry, as the processes do.
+    setupFiles: ['reflect-metadata', 'test/telemetry-setup.ts'],
     coverage: {
       provider: 'v8',
       include: ['src'],
@@ -16,10 +17,13 @@ export default defineConfig({
         // `pnpm dev` run them.
         'src/main.ts',
         'src/worker.ts',
+        'src/telemetry.ts',
         'src/runtime/lifecycle/startup.ts',
         // Adapters of real connections, covered by the integration tests.
         'src/runtime/database/**',
         'src/runtime/valkey/**',
+        'src/runtime/events/delivery-store.ts',
+        'src/system/system.module.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

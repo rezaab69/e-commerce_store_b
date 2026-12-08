@@ -1,0 +1,235 @@
+// Tables of the tenancy module (data model §3 and §7): organizations and their members, roles,
+// the store registry, store memberships and invitations in the control plane; each store's settings and
+// counters in the data plane. Data-plane rows refer to the store only by `store_id`, without a
+// foreign key into the control plane (system architecture §7.6). Timestamps have no database
+// default: the writer sets them from its injected clock (engineering standards §3).
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  integer,
+  jsonb,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { tenantTable } from '../../tenant-table.ts';
+import { citext } from '../columns.ts';
+import { users } from '../identity/index.ts';
+import { platformSchema } from '../schemas.ts';
+
+export const ORGANIZATION_ROLES = ['owner', 'admin', 'member'] as const;
+
+export const ORGANIZATION_STATUSES = ['active', 'suspended', 'closed'] as const;
+
+/** TEN-006; transitions in system architecture §7.7. */
+export const STORE_STATUSES = ['trial', 'active', 'past_due', 'suspended', 'closed'] as const;
+
+export const STORE_COUNTER_KEYS = ['order_number', 'invoice_number'] as const;
+
+export const WEIGHT_UNITS = ['kg', 'g', 'lb', 'oz'] as const;
+
+export const organizations = platformSchema.table(
+  'organizations',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    name: text().notNull(),
+    ownerUserId: uuid()
+      .notNull()
+      .references(() => users.id),
+    billingEmail: citext().notNull(),
+    countryCode: text(),
+    status: text({ enum: ORGANIZATION_STATUSES }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  () => [check('organizations_status_check', sql`status in ('active', 'suspended', 'closed')`)],
+);
+
+export const organizationMembers = platformSchema.table(
+  'organization_members',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text({ enum: ORGANIZATION_ROLES }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('organization_members_organization_id_user_id_key').on(
+      table.organizationId,
+      table.userId,
+    ),
+    index('organization_members_user_id_idx').on(table.userId),
+    check('organization_members_role_check', sql`role in ('owner', 'admin', 'member')`),
+  ],
+);
+
+export const stores = platformSchema.table(
+  'stores',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    handle: citext().notNull().unique('stores_handle_key'),
+    name: text().notNull(),
+    status: text({ enum: STORE_STATUSES }).notNull(),
+    countryCode: text().notNull(),
+    currencyCode: text().notNull(),
+    timezone: text().notNull(),
+    defaultLocale: text().notNull(),
+    /** The cell that serves the store (system architecture §7.6); one cell in v1. */
+    cellId: text().notNull(),
+    /** When every provisioning step had run; null while provisioning is incomplete. */
+    provisionedAt: timestamp({ withTimezone: true }),
+    launchedAt: timestamp({ withTimezone: true }),
+    closedAt: timestamp({ withTimezone: true }),
+    statusChangedAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('stores_organization_id_idx').on(table.organizationId, table.createdAt),
+    check(
+      'stores_status_check',
+      sql`status in ('trial', 'active', 'past_due', 'suspended', 'closed')`,
+    ),
+  ],
+);
+
+/** System presets have no store (P1.4.1 seeds them); a store's own roles name it. */
+export const roles = platformSchema.table(
+  'roles',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    storeId: uuid().references(() => stores.id, { onDelete: 'cascade' }),
+    key: text().notNull(),
+    name: text().notNull(),
+    permissions: text().array().notNull(),
+    isSystem: boolean().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [unique('roles_store_id_key_key').on(table.storeId, table.key).nullsNotDistinct()],
+);
+
+export const storeMembers = platformSchema.table(
+  'store_members',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    storeId: uuid()
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    roleId: uuid()
+      .notNull()
+      .references(() => roles.id),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('store_members_store_id_user_id_key').on(table.storeId, table.userId),
+    index('store_members_user_id_idx').on(table.userId),
+  ],
+);
+
+/**
+ * Invitations to join a store (IDN-004; security §5.1): bound to the invited email and single
+ * use. `token_hash` is the SHA-256 of the emailed link's token, written by the worker when it
+ * sends the email; resending replaces it, so only the newest link works. An invitation is open
+ * while it is neither accepted nor revoked, and at most one per address and store is open.
+ */
+export const invitations = platformSchema.table(
+  'invitations',
+  {
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    storeId: uuid()
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    email: citext().notNull(),
+    roleId: uuid()
+      .notNull()
+      .references(() => roles.id),
+    tokenHash: text().unique('invitations_token_hash_key'),
+    invitedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    sentAt: timestamp({ withTimezone: true }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    acceptedAt: timestamp({ withTimezone: true }),
+    acceptedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    revokedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('invitations_open_store_id_email_key')
+      .on(table.storeId, table.email)
+      .where(sql`accepted_at is null and revoked_at is null`),
+    index('invitations_store_id_idx').on(table.storeId, table.createdAt),
+  ],
+);
+
+/** Exactly one row per store (data model §7); `general` and the other documents grow later. */
+export const storeSettings = tenantTable(
+  'store_settings',
+  {
+    pricesIncludeTax: boolean().notNull(),
+    taxShipping: boolean().notNull(),
+    orderNumberPrefix: text().notNull(),
+    orderNumberSuffix: text().notNull(),
+    weightUnit: text({ enum: WEIGHT_UNITS }).notNull(),
+    isTestMode: boolean().notNull(),
+    storefrontPasswordEnabled: boolean().notNull(),
+    storefrontPasswordHash: text(),
+    general: jsonb().notNull(),
+    checkout: jsonb().notNull(),
+    customerAccounts: jsonb().notNull(),
+    seo: jsonb().notNull(),
+    tracking: jsonb().notNull(),
+    version: integer().notNull().default(1),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('store_settings_store_id_key').on(table.storeId),
+    check('store_settings_weight_unit_check', sql`weight_unit in ('kg', 'g', 'lb', 'oz')`),
+  ],
+);
+
+/** Human-facing numbers per store (data model §1.2), incremented under a row lock. */
+export const storeCounters = tenantTable(
+  'store_counters',
+  {
+    key: text({ enum: STORE_COUNTER_KEYS }).notNull(),
+    value: bigint({ mode: 'number' }).notNull(),
+  },
+  (table) => [
+    unique('store_counters_store_id_key_key').on(table.storeId, table.key),
+    check('store_counters_key_check', sql`key in ('order_number', 'invoice_number')`),
+  ],
+);

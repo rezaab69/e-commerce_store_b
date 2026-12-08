@@ -26,12 +26,20 @@ export const API_SURFACES: Readonly<Record<ApiSurface, ApiSurfaceInfo>> = Object
   },
   auth: {
     title: 'Auth API',
-    description: 'Sign-up, sign-in and sessions of merchants and their staff.',
+    description:
+      'Sign-up, sign-in and sessions of merchants and their staff. Browsers call it from the ' +
+      'admin’s origin only; a request that changes something must also send ' +
+      '`X-Requested-With` (any value). Every response carries `RateLimit-Limit`, ' +
+      '`RateLimit-Remaining` and `RateLimit-Reset`.',
     basePath: '/auth/v1',
   },
   admin: {
     title: 'Admin API',
-    description: 'Everything the admin does. Store resources are addressed by `{storeId}`.',
+    description:
+      'Everything the admin does. Store resources are addressed by `{storeId}`. Browsers call it ' +
+      'from the admin’s origin only; a request that changes something must also send ' +
+      '`X-Requested-With` (any value). Every response carries `RateLimit-Limit`, ' +
+      '`RateLimit-Remaining` and `RateLimit-Reset`.',
     basePath: '/admin/v1',
   },
   storefront: {

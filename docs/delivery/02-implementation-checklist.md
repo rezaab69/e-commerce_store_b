@@ -20,8 +20,8 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 5 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 0 | Not started |
+| P0 | Foundations | 8 | 7 | In progress |
+| P1 | Identity, tenancy and admin shell | 9 | 8 | In progress |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **5** | |
+| | **Total** | **82** | **15** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -171,9 +171,17 @@ Follow-ups:
 - [x] P0.6.4 — Automated, grouped dependency updates
 - [x] P0.6.5 — Pull-request template containing the Definition of Done; code owners for sensitive paths; documented branch protection
 - [x] P0.6.6 — Container images for `api`, `worker` and `storefront`: multi-stage, non-root, with a software bill of materials
-- [ ] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
+- [x] Verify — a pull request with a failing test, a lint error or a boundary violation is blocked; the pipeline completes in under ten minutes
 
-Notes: Built 2026-11-18 on Windows 10 (Node 26.7.0, pnpm 12.21.0). **Verify has not run**: it needs the repository on GitHub with the rulesets applied, and creating the repository and pushing wait for the product owner's approval (working protocol, rule 7). D7 is taken at its default, GitHub with GitHub Actions. The pipeline, its local commands, the policies and the branch protection are in [delivery pipeline][pipeline]. What ran locally:
+Notes: Built 2026-11-18 on Windows 10 (Node 26.7.0, pnpm 12.21.0); verified on GitHub on 2026-11-21. D7 is taken at its default, GitHub with GitHub Actions. The pipeline, its local commands, the policies and the branch protection are in [delivery pipeline][pipeline].
+
+Verify, on the private repository with both rulesets and the repository settings of [delivery pipeline §6][pipeline] applied. The repository is private and no GitHub credentials are used in these sessions, so the runs were read on GitHub by the product owner, who reported every result as expected; exact durations were not recorded here.
+
+- Three pull requests, each from `main` with one fault: a test with a wrong expectation (`packages/core/src/clock.test.ts`), an ESLint error made in GitHub's web editor, where no local hook runs (`Date.now()` in `packages/core/src/clock.ts`, rejected by `no-restricted-syntax`), and an import of the system data source from `apps/api/src/runtime/` (`db-system-data-source-restricted`). Each failed its check, and merging was blocked. Before pushing, the boundary violation was confirmed locally to pass ESLint and the type check and to fail only `pnpm lint:deps`.
+- A pull request with a real change passed every check. It keeps Dependabot from proposing TypeScript 7, which it had proposed on its first run although tech stack §3.1 keeps 6.0.
+- The pipeline completed within the ten-minute target.
+
+What ran locally beforehand:
 
 - Every gate through its root script: `pnpm coverage:report` (14 packages, all at or above their floors), `pnpm check:budgets` (admin initial JavaScript 166.5 kB of 300 kB gzip), `pnpm security:audit` (passes; one high advisory accepted by a reviewed exception, three moderate reported), `pnpm security:licenses` (730 packages permitted), `pnpm security:secrets` (no leak after two reviewed false positives), `pnpm security:code` (206 Semgrep rules; two false positives suppressed on their lines), `pnpm security:workflows` (actionlint and zizmor clean) and `pnpm api:diff HEAD` (no breaking change). The contract diff was also shown to fail, with `api-path-removed-without-deprecation`, when `GET /version` is removed.
 - The three images build and pass the smoke test of the `Container image` job, run by hand: each runs as uid 1000 with `APP_ENV=production` and only placeholder addresses. The API answers `/healthz` and `/version` with 200 and `/readyz` with 503 (no database). The worker keeps running while Valkey is unreachable. The storefront answers `/healthz`, and an unknown store host gets the platform's 404 page on `/` and `/products/lamp`. Syft 1.57.1 wrote an SPDX 2.3 bill of materials for each: API 522 packages and storefront 294, including the base image's Debian packages and npm; neither image contains ESLint or TypeScript. Sizes: API and worker 510 MB, storefront 408 MB, of which the Node.js base image is 355 MB. The first API image was 1.49 GB: `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a filtered production install does not remove the others, so the build now reinstalls from the store after compiling.
@@ -193,7 +201,6 @@ Decisions and findings ([tech stack §3.10][stack]):
 
 Follow-ups:
 
-- P0-WP6 Verify: create the GitHub repository, push, apply the rulesets and repository settings of [delivery pipeline §6][pipeline], then open pull requests with a failing test, a lint error and a boundary violation, and time the pipeline.
 - P0.8.2: push the images of `main` with the bill of materials attached as a registry attestation; run migrations from the API image.
 - P0.8.3: leave `.vite/manifest.json` out of the deployed admin files.
 - P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.
@@ -205,12 +212,40 @@ Follow-ups:
 
 **Depends on:** P0-WP5 · **Spec:** [Infrastructure §8][infra]
 
-- [ ] P0.7.1 — OpenTelemetry in api, worker and storefront: traces and metrics; automatic instrumentation for HTTP, PostgreSQL, Valkey and queues; OTLP export
-- [ ] P0.7.2 — Log correlation: trace, request, store and actor identifiers on every line; a test proving that secrets and personal data are redacted
-- [ ] P0.7.3 — Error tracking with release and environment tags and source maps
-- [ ] P0.7.4 — Rate, error and duration metrics per route; depth, age and failure metrics per queue
-- [ ] P0.7.5 — *(optional)* Local profile with a collector and a trace viewer
-- [ ] Verify — one request produces a single trace from storefront through API to the database
+- [x] P0.7.1 — OpenTelemetry in api, worker and storefront: traces and metrics; automatic instrumentation for HTTP, PostgreSQL, Valkey and queues; OTLP export
+- [x] P0.7.2 — Log correlation: trace, request, store and actor identifiers on every line; a test proving that secrets and personal data are redacted
+- [x] P0.7.3 — Error tracking with release and environment tags and source maps
+- [x] P0.7.4 — Rate, error and duration metrics per route; depth, age and failure metrics per queue
+- [x] P0.7.5 — *(optional)* Local profile with a collector and a trace viewer
+- [x] Verify — one request produces a single trace from storefront through API to the database
+
+Notes: Completed 2026-11-21 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up` and its new telemetry profile; not run on Linux, which this Verify step does not require. Verify:
+
+- With `SB_TELEMETRY=true` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` for the API and the storefront, one `GET /healthz/api` to the storefront, sent with `traceparent: 00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01`, produced a single trace with that identifier in the local viewer (Jaeger 2.23). Its spans, each the child of the one before: storefront `GET /healthz/api` (child of the caller's span), `executing api route (app) /healthz/api`, `fetch GET http://127.0.0.1:4000/readyz`, the outgoing `GET`; then API `GET /readyz` with `pg-pool.connect`, `pg.query:SELECT storebuilder` and the Valkey `ping`.
+- The collector's Prometheus endpoint showed `http_server_request_duration_seconds` per service, route and status (the storefront's `/healthz/api` with 200 and with 503 and `error_type="503"`; the API's `/readyz` and `/healthz`), `bullmq_queue_jobs` per state, `sb_queue_oldest_waiting_job_age_seconds`, and pg's own pool and query metrics.
+- With Valkey stopped for 15 seconds, the worker logged one `worker.error` and one `worker.recovered` (11 suppressed errors) instead of a line a second (follow-up of P0-WP6).
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (15 packages at or above their floors; `@sb/telemetry` 43 tests, `@sb/api` 108 at 88% function coverage), `pnpm test:integration` (43; the API's now prove that a request continues the caller's trace down to its PostgreSQL spans, and that a job continues its producer's trace while BullMQ's own polling starts none), `pnpm test:e2e` (14, with the storefront's API check), `pnpm build`, `security:audit`, `security:licenses` (757 packages), `security:workflows`, `coverage:report` and `check:budgets` pass. `security:secrets` scans the Git history, which holds none of this uncommitted work, so the same gitleaks image also scanned the changed directories directly: only the reviewed false positive of `tools/infra/src/env.test.ts` was found. `security:code` (Semgrep, 206 rules) found nothing, but it scans files Git tracks, and its 207 targets did not include this work package's new files even once they were marked intent-to-add: the pull request's run is the first to cover them.
+
+Decisions and findings ([tech stack §3.11][stack]):
+
+- A new package, `@sb/telemetry`, holds what the API, the worker and the storefront share: starting OpenTelemetry, the settings, the error reporter and safe error serialization. Without `OTEL_EXPORTER_OTLP_ENDPOINT` nothing is exported, but traces are still started and propagated.
+- The API's HTTP server span is the request pipeline's own, which replaces the in-house `traceparent` handling (`trace-context.ts` is removed); pg, ioredis and `fetch` are instrumented. The worker continues the producer's trace through BullMQ's telemetry option; BullMQ's internal operations run untraced.
+- Rate, errors and duration per route are derived from every server span (the sampler records all of them and exports the sampled ones), so the API and Next.js produce the same metric.
+- Error tracking is built on `@sentry/core` alone: `@sentry/node` 11 would bring its bundler plugins and the FSL-licensed `sentry` CLI into production installs. Reports carry release `storebuilder@<commit>`, environment, service, route and store, and link to their trace.
+- Server stack traces are mapped to the sources in the process (`--enable-source-maps` with the maps `tsc` and Next.js write), so nothing has to be uploaded for them; uploading browser source maps comes with browser error tracking.
+- A failed query's parameters reached log lines through drizzle-orm's error message, and pg's `detail` quoted row values: errors are now serialized through an allow-list, and pino's habit of copying an error's raw message into `msg` is closed too.
+- Exported spans never carry a query string, and the API's server span records the route template, never the path.
+- The storefront gained `GET /healthz/api` and the setting `API_URL`; the local profile is one Jaeger 2.23 image that collects OTLP traces and metrics.
+
+Deviations: P0.7.3's source maps are applied in the process rather than uploaded at build (infrastructure §8 now says so). The integration test asserts PostgreSQL spans only: Vitest loads the CommonJS ioredis past the import hook, while the real process instruments it, as the Verify trace shows. 12 files written in this work package were formatted with `prettier --write`.
+
+Follow-ups:
+
+- P0.8.1 and P0.8.2: a collector in staging that keeps every trace with an error and samples the rest (tail sampling), the telemetry and error-tracking settings of each service, and `API_URL` for the storefront.
+- P0.8.3: error tracking in the admin's browser bundle and the upload of its source maps, with the run-time configuration.
+- P1.3.1 and P1.3.3: the tenant interceptor and the job base class call `annotateCorrelation` with the store and the actor; the unit of work already adds the store.
+- `tools/ci/src/policy.ts`: the audit reports the picomatch exception as unused (the advisory no longer matches; the lockfile is unchanged); remove it.
+- Turborepo's strict environment passes no shell variables to `pnpm dev`: locally, the telemetry settings go in `apps/api/.env` and `apps/storefront/.env`.
 
 ### P0-WP8 — Staging environment and delivery pipeline
 
@@ -224,6 +259,8 @@ Follow-ups:
 - [ ] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
 - [ ] Verify — a merge to `main` reaches staging without manual steps; `/readyz` is green; one rollback has been rehearsed
 
+Notes: Deferred on 2026-11-22 by the product owner. For now the platform is not to depend on AWS, Cloudflare or a similar hosted service, so D3 (hosting) and D4 (domains) stay open, and Phase 1 starts without a staging environment. The M0 gate does not require staging; the M1 gate does ([roadmap §4][roadmap]), so this work package, or an open change to that gate, is due before the end of P4. Nothing was built for this work package: a plan based on the reference deployment (OpenTofu, ECS on Fargate, RDS, ElastiCache, Secrets Manager, Cloudflare DNS) was dropped before any file was written. Application code keeps reaching every external capability through a port ([ADR-015](../adr/0001-foundational-decisions.md)), so the hosting choice stays open.
+
 ---
 
 ## Phase 1 — Identity, tenancy and admin shell
@@ -234,94 +271,478 @@ Goal: merchants sign up, create stores and invite staff; isolation between store
 
 **Covers:** IDN-001, IDN-002, IDN-003, IDN-006 · **Depends on:** P0 · **Spec:** [Security §5][sec] · [API design §10.1][api]
 
-- [ ] P1.1.1 — Schema: `users`, `sessions`, `auth_tokens`
-- [ ] P1.1.2 — Sign-up with email verification; sign-in and sign-out; `__Host-` session cookie; rotation and timeouts as specified
-- [ ] P1.1.3 — Password policy, Argon2id hashing, and a breached-password check behind a port
-- [ ] P1.1.4 — Password reset; list and revoke sessions; revoke all sessions on reset
-- [ ] P1.1.5 — Abuse controls: rate limits per IP and per account, progressive delay, bot-challenge port (no-op adapter locally), uniform responses
-- [ ] P1.1.6 — `EmailProvider` port with an SMTP adapter (Mailpit locally); base email layout; verification and reset emails
-- [ ] P1.1.7 — Tests: token and session logic, complete flows, and enumeration, replay and fixation cases
-- [ ] Verify — end to end: sign up, verify, sign in, reset the password; the rate limit triggers at its threshold
+- [x] P1.1.1 — Schema: `users`, `sessions`, `auth_tokens`
+- [x] P1.1.2 — Sign-up with email verification; sign-in and sign-out; `__Host-` session cookie; rotation and timeouts as specified
+- [x] P1.1.3 — Password policy, Argon2id hashing, and a breached-password check behind a port
+- [x] P1.1.4 — Password reset; list and revoke sessions; revoke all sessions on reset
+- [x] P1.1.5 — Abuse controls: rate limits per IP and per account, progressive delay, bot-challenge port (no-op adapter locally), uniform responses
+- [x] P1.1.6 — `EmailProvider` port with an SMTP adapter (Mailpit locally); base email layout; verification and reset emails
+- [x] P1.1.7 — Tests: token and session logic, complete flows, and enumeration, replay and fixation cases
+- [x] Verify — end to end: sign up, verify, sign in, reset the password; the rate limit triggers at its threshold
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with the services of `pnpm infra:up`; not run on Linux, which this Verify step does not require. The admin's screens for these flows are P1.8.1, so Verify ran against the API. Verify:
+
+- `identity.int.test.ts` (8 tests) runs the flows over HTTP against PostgreSQL and Valkey in containers, with account emails going through the `email` queue to a real worker whose email provider records:
+  - sign-up, then the emailed link verifies the address once and its replay gets `invalid_token`;
+  - sign-in sets `__Host-sb_session` (`Path=/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax`), and the session list shows it as current;
+  - the database holds only SHA-256 hashes of the cookie and link tokens;
+  - a taken email gets the same 202 and its owner an "already have an account" email;
+  - an unknown email and a wrong password get the same 401 and message;
+  - two concurrent resets with one link give one 204 and one 422; the reset ends the earlier session, and only the new password works;
+  - the sixth sign-in attempt within a minute from one IP gets 429 with `Retry-After`.
+- A live run against `pnpm dev`'s API and worker, with the emails read from Mailpit:
+  - signup 202, a real verification email (HTML and text) with a 43-character token, verify 204, again 422 `invalid_token`;
+  - wrong password and unknown email both 401 "The email address or password is incorrect.";
+  - login 200; forgot 202, the reset email, reset 204; the old password 401, the new one 200;
+  - six resends 202 202 202 202 202 429 with `Retry-After: 60`.
+
+  Windows PowerShell's `Invoke-WebRequest` drops a hand-set `Cookie` header, so the cookie routes were checked with `curl.exe`: the session list answered 200 with the current session, its IP and its user agent.
+- Unit tests:
+  - `@sb/api` has 203, including 87 of the identity module: domain, use cases against in-memory adapters (enumeration, replay, fixation, idle and absolute expiry, progressive delay, challenge, rehash) and the HTTP layer. Coverage is 84% of functions and 89% of lines.
+  - `@sb/contracts` has 66, `@sb/db` 51 and `@sb/core` 148.
+- Repository checks:
+  - These pass: `pnpm typecheck`, `pnpm test` (every package at or above its floors), `pnpm test:integration` (51), `pnpm build`, `pnpm openapi` (now with `auth.json`), `pnpm api:diff` ("auth: new surface"; system: no breaking change), `security:licenses` (758 packages), `security:audit` (no blocking advisory), `security:secrets` (14 commits, no leak) and `security:code` (Semgrep, 206 rules). Semgrep's one finding was a false positive: a hard-coded password rule matched `BREACHED_PASSWORD`, the input the fake checker reports as breached. It is suppressed on its line with the reason.
+  - `pnpm lint` passes except Prettier's check of `.vscode/settings.json`, an untracked editor file that is not part of the repository.
+  - `pnpm test:e2e` was not run: nothing in the admin or the storefront changed.
+
+Decisions and findings ([tech stack §3.12][stack]):
+
+- Argon2id comes from `node:crypto` (19 MiB, 3 passes, 1 lane, about 100 ms), stored as a PHC string and rehashed at sign-in when the parameters rise. An unknown email is checked against a decoy hash, so the time taken does not reveal accounts.
+- Sign-up, resend and forgot-password answer 202 whatever the address. The API enqueues only the kind of email and the account; the worker creates the token, so no secret passes through Valkey. Links carry the token in the URL fragment and retire the earlier links of their kind.
+- Attempts are counted in Valkey under hashed keys (no email or IP stored), and in the process while Valkey is unreachable (system architecture §15). The delay starts at the second failure (0.5 s, doubling to 8 s), and the bot challenge (issue `challenge_required` on `challengeToken`) at the third.
+- New settings: `ADMIN_URL`, `SMTP_URL`, `EMAIL_FROM` (required outside development and test), and `TRUST_PROXY_HOPS` for per-IP limits behind a proxy. `Retry-After` is set on every `rate_limited` problem.
+- The `EmailProvider` port and its SMTP adapter are in the runtime, and the base layout is in `runtime/email/layout.ts`. The identity module renders its emails from `email.*` in `@sb/i18n`; notifications (P4-WP10) adds templates and a delivery log on top. New dependencies: `nodemailer` (MIT-0, now an allowed license) and `intl-messageformat`.
+- A password reset also marks the address verified, since following the link proves it. `DELETE /auth/v1/sessions` ends the caller's other sessions and keeps the current one.
+
+Deviations:
+
+- Following the decision of 2026-11-22 (P0-WP8), the breached-password check is an offline list of common passwords and the bot challenge accepts every response. The k-anonymity range API and a challenge widget remain adapters to add (system architecture §13 updated).
+- The columns for MFA and impersonation (`mfa_enabled`, `mfa_verified_at`, `impersonator_staff_id`) arrive with P7 (data model §3 updated).
+- The session prefix `ses` is new (data model §2).
+- An existing test of graceful shutdown waited a fixed 100 ms for its request and failed once under the load of the full run; it now waits until the handler has started (testing strategy §9).
+
+Follow-ups:
+
+- P1-WP5: record sign-in, sign-out, failed sign-ins and password changes in the audit log (security §11); delete merchant sessions 30 days after expiry and used or expired emailed tokens (security §9; their retention period is to be recorded there).
+- P1.6.2: cross-origin allow-list and request-forgery protection for the Auth API, which the admin calls with its session cookie.
+- P1.3.1: the tenant interceptor authenticates through the identity module's `AuthenticateSession`, which `index.ts` is to export.
+- P1.8.1: the admin pages `/verify-email`, `/reset-password` and `/sign-in` that the emails link to, reading the token from the fragment.
+- P0-WP8: a hosted breached-password check, a bot-challenge widget and a transactional email provider, with `TRUST_PROXY_HOPS` set for the load balancer.
 
 ### P1-WP2 — Organizations and stores
 
 **Covers:** TEN-001, TEN-002, TEN-003, TEN-006, DOM-001 · **Depends on:** P1-WP1 · **Spec:** [Data model §3][data] · [Architecture §7][arch]
 
-- [ ] P1.2.1 — Schema: `organizations`, `organization_members`, `stores`, `store_members`, `roles`, `domains`, `tenant.store_settings`, `tenant.store_counters`
-- [ ] P1.2.2 — Sign-up creates the organization and the owner membership in the same transaction
-- [ ] P1.2.3 — Create store: handle validation (format, length, reserved words, uniqueness), country, currency, time zone, language; status `trial`; platform domain row
-- [ ] P1.2.4 — Provisioning pipeline: idempotent and step-based, extended by later phases (settings row, counters); emits `store.created`
-- [ ] P1.2.5 — Store lifecycle state machine with guarded transitions and `store.status_changed`
-- [ ] P1.2.6 — Admin API: organizations; list and create stores; read and update a store
-- [ ] Verify — integration tests cover creation, handle collisions, reserved handles, provisioning idempotency and every lifecycle transition
+- [x] P1.2.1 — Schema: `organizations`, `organization_members`, `stores`, `store_members`, `roles`, `domains`, `tenant.store_settings`, `tenant.store_counters`
+- [x] P1.2.2 — Sign-up creates the organization and the owner membership in the same transaction
+- [x] P1.2.3 — Create store: handle validation (format, length, reserved words, uniqueness), country, currency, time zone, language; status `trial`; platform domain row
+- [x] P1.2.4 — Provisioning pipeline: idempotent and step-based, extended by later phases (settings row, counters); emits `store.created`
+- [x] P1.2.5 — Store lifecycle state machine with guarded transitions and `store.status_changed`
+- [x] P1.2.6 — Admin API: organizations; list and create stores; read and update a store
+- [x] Verify — integration tests cover creation, handle collisions, reserved handles, provisioning idempotency and every lifecycle transition
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with PostgreSQL and Valkey in containers; not run on Linux, which this Verify step does not require. Verify: `tenancy.int.test.ts` (9 tests) runs over HTTP against PostgreSQL and Valkey:
+
+- Sign-up creates the organization, owned by the new user, in its transaction.
+- Creating a store answers 201 with a `trial` store at `<handle>.stores.localhost`. The system role then finds one settings row, two counters and one `store.created` in the outbox, while the runtime role sees none of the store's rows outside its transaction.
+- Two concurrent creations with one handle give one 201 and one 409, and the same handle in capitals 409.
+- `admin` is refused as `reserved`, and `lamp--shop` with an unknown time zone gets both issues at once.
+- Strangers get 404 for another merchant's organization and store, and no session gets 401.
+- Provisioning run twice more adds nothing, and `store.created` stays single.
+- All 13 allowed transitions, walked in five stores, persist the status and `closed_at` and write one `store.status_changed` each; a refused transition answers `conflict` and writes nothing.
+- Owners update the organization and the store.
+
+Checks:
+
+- These pass: `pnpm typecheck`, `pnpm test` (`@sb/api` 234, `@sb/db` 56, `@sb/contracts` 66; every package at or above its floors, `@sb/api` at 82% of functions), `pnpm test:integration` (60), `lint:deps`, `lint:unused`, ESLint, the migration lint, `pnpm build`, `pnpm openapi` (now with `admin.json`), `pnpm api:diff` ("admin: new surface"; no breaking change), `security:secrets` (17 commits, no leak) and `security:code` (Semgrep, 206 rules on 267 files, no finding).
+- Prettier's check fails only on the untracked `.vscode/settings.json`.
+- One full run of `pnpm test` failed in `@sb/admin`, untouched by this work package; two later runs, and the admin's tests alone, passed. Its output was not kept: see the follow-up.
+
+Decisions (system architecture §7.7, data model §3 updated):
+
+- Handles are 3–40 lowercase letters, digits and single hyphens, starting with a letter, unique without case, with a list of reserved names. The country must be a real ISO 3166-1 region (checked through `Intl.DisplayNames`), the currency ISO 4217, the time zone known to `Intl` (aliases included) and the language BCP 47.
+- Lifecycle: trial → active, past due, suspended or closed; active → past due, suspended or closed; past due → active, suspended or closed; suspended → active or closed; closed → active within 30 days of closing. In P1 nothing calls the transitions over HTTP: billing (P7), platform staff and store closure (P7) will.
+- Identity exports `AccountCreationHooks`, which the tenancy module joins, so the organization and its owner are written in sign-up's transaction without identity importing tenancy. A `ControlTransaction` type in the runtime lets a module pass its control-plane transaction to another.
+- Creating a store commits its registry row and platform domain first, then runs provisioning in the store's tenant transactions. A failed step leaves the store unprovisioned (`provisioned_at` empty) for the idempotent pipeline to finish; `store.created` is written only when the last step has run.
+- Events are written to `platform.outbox_events` by a runtime helper in the transaction of the change; the relay that publishes them is P1-WP5.
+- New: `stores.provisioned_at` and `status_changed_at`, `STORES_DOMAIN` for the API, the `domains` module with `PlatformDomains`, `tenantTable` moved to `tenant-table.ts` to break a dependency cycle (`tenant.ts` re-exports it), and the first order number 1001.
+- Access in P1-WP2: members of an organization read it and its stores, and owners and admins change them. The tenant interceptor (P1.3.1) and the permission catalog (P1.4.2) replace these checks.
+
+Deviations:
+
+- `GET /organizations/{orgId}/members` (API design §10.2) is left to P1.4.4, with member management.
+- The worker's integration test now empties the `email` queue first: another test file's sign-ups leave account emails there, which the worker would otherwise send in its run.
+
+Follow-ups:
+
+- P1.3.1: authorization of `/stores/{storeId}` routes moves into the tenant interceptor.
+- P1.4.1: system roles are seeded into `roles`.
+- P1.4.4: the members list.
+- P1-WP5: the outbox relay publishes `store.created` and `store.status_changed`.
+- P1-WP7: the plan limit on stores per organization (TEN-003).
+- P3.4.1: host-to-store resolution reads `domains`.
+- Testing strategy §9: catch and diagnose the intermittent `@sb/admin` failure.
 
 ### P1-WP3 — Tenant context and isolation
 
 **Covers:** TEN-004 · **Depends on:** P1-WP2 · **Spec:** [Architecture §7][arch] · [Data model §1.3][data] · [Testing §5.1][test]
 
-- [ ] P1.3.1 — Tenant interceptor: resolve `{storeId}`, check membership, build `StoreContext`, run the request inside `withStore`
-- [ ] P1.3.2 — Repository base that can only be constructed from the tenant transaction
-- [ ] P1.3.3 — Tenant context for jobs: `storeId` in the job envelope, restored by a worker base class
-- [ ] P1.3.4 — Isolation harness: two-store fixture; cases generated from contracts for every tenant route; completeness gate
-- [ ] P1.3.5 — Database-layer proof: with the application filter removed, row-level security still blocks access
-- [ ] P1.3.6 — Resources of another store answer `404`, never a detailed `403`
-- [ ] Verify — the isolation suite passes, and fails the build when a new tenant route is not covered
+- [x] P1.3.1 — Tenant interceptor: resolve `{storeId}`, check membership, build `StoreContext`, run the request inside `withStore`
+- [x] P1.3.2 — Repository base that can only be constructed from the tenant transaction
+- [x] P1.3.3 — Tenant context for jobs: `storeId` in the job envelope, restored by a worker base class
+- [x] P1.3.4 — Isolation harness: two-store fixture; cases generated from contracts for every tenant route; completeness gate
+- [x] P1.3.5 — Database-layer proof: with the application filter removed, row-level security still blocks access
+- [x] P1.3.6 — Resources of another store answer `404`, never a detailed `403`
+- [x] Verify — the isolation suite passes, and fails the build when a new tenant route is not covered
+
+Notes: Completed 2026-11-22 on Windows 10 (Node 26.7.0, pnpm 12.21.0) with PostgreSQL and Valkey in containers; not run on Linux, which this Verify step does not require. Verify:
+
+- `isolation.int.test.ts` (9 tests) passes. For `getStore` and `updateStore`, the two routes of a store so far, the attacker gets `404` on the victim's store, `401` without a session, and no identifier, handle, name or email of the victim in any response; the victim's own requests are neither `401` nor `404`. An unknown store and another merchant's answer the same problem. The completeness test confirms both routes were exercised.
+- The suite was checked against two temporary changes, both reverted. A `StoreAccess` that admitted strangers failed 4 of its tests, with the victim's data in the attacker's responses. A store route `/admin/v1/stores/{storeId}/things/{thingId}` added to the contracts failed `pnpm test` with "the two-store fixture has no {thingId}".
+- Database layer: inside the attacker's unit of work, a repository of `tenant.store_counters` with its store filter removed lists only the attacker's rows, finds none of the victim's by identifier and updates none of them; inserting a row of the victim's store fails with `42501`. A tenant job that lists counters without the filter sees only the store of its envelope, and `enqueueTenantJob` writes the store of the open unit.
+
+Checks:
+
+- These pass: `pnpm typecheck`; `pnpm test` (`@sb/api` 255 tests at 88.7% of lines and 82.5% of functions, `@sb/contracts` 69, `@sb/api-client` 15, every package at or above its floors); `pnpm test:integration` (71: api 42, db 24, testing 5); ESLint, `lint:deps`, `lint:unused`; `pnpm build`; `pnpm openapi`; `pnpm api:diff HEAD` (no change to any document).
+- Prettier's check fails only on the untracked `.vscode/settings.json`, as in P1-WP2.
+- On commit `c052d37`: `security:secrets` (19 commits, no leak) and `security:code` (Semgrep, 206 rules on 272 files, no finding).
+
+Decisions (system architecture §7.2 and §7.3, testing strategy §5.1 and the tenancy README updated):
+
+- The tenant interceptor is part of the `EndpointInterceptor`, so its order relative to contract validation is fixed. For a route of a store it checks the session and the membership before validating the input, so a stranger learns nothing, not even validation messages. A malformed store identifier is `404`.
+- The runtime cannot import modules, so it defines the `StoreAccess` port and `StoreContext` (`runtime/tenant/store-context.ts`); the tenancy module provides `STORE_ACCESS`. A user enters a store through its organization (any role) or through `store_members`. The context holds the store and the actor (user, job or system task); permissions arrive with P1-WP4 and entitlements with P1-WP7.
+- `defineRoute` refuses a route of a store that does not declare `401` and `404`. `storeScopeOf` in the contracts tells routes of a store (`store-path`) and the Storefront API (`storefront`) apart.
+- The unit of work runs a `StoreContext`. Its transaction is reachable only through `TenantRepository`, built from the opaque `UnitOfWork.scope`, which filters with `ofStore`. Control-plane work inside a store request joins the unit's transaction (`controlTransaction()`), so a request holds one connection. Provisioning writes through `StoreDefaults`, a `TenantRepository`.
+- `GetStore` and `UpdateStore` no longer check membership; the interceptor has. `UpdateStore` takes the caller's organization role, and members of the store alone cannot change it until permissions exist.
+- Tenant jobs: `defineTenantJob` wraps the job's data in an envelope `{ storeId, data }`, `enqueueTenantJob` takes the store from the open unit, and `TenantJobProcessor` runs the job in a unit of work of the envelope's store, with the job as the actor.
+
+Deviations:
+
+- The fixture has one owner per store and no further staff: invitations and staff arrive with P1-WP4, whose matrix test extends it. Store resources beyond the store itself, and with them the `query` and `body` channels the generator supports, arrive with the first routes that take such identifiers.
+- Cache keys, search, exports and emails have no store data yet; their leakage tests arrive with them (testing strategy §5.1).
+- An ESLint rule restricting `withStore` and `TenantTransaction` in `src/modules/**` was not added: the config-protection hook refuses any change to `eslint.config.js`. The opaque scope still keeps modules from obtaining a tenant transaction through the runtime.
+- Store fixtures in the tests of `@sb/contracts`, `@sb/api-client` and the route check now declare `401` and `404`, as the new rule requires.
+
+Follow-ups:
+
+- P1-WP4: permissions in `StoreContext`; the role × endpoint matrix reuses the two-store fixture.
+- P3: Storefront API routes fail the completeness gate until the suite covers them (host and publishable-key resolution).
+- Decide whether to allow the `withStore` lint rule (see the deviations).
 
 ### P1-WP4 — Roles, permissions and staff
 
 **Covers:** IDN-004, IDN-005 · **Depends on:** P1-WP3 · **Spec:** [API design §5][api] · [Testing §5.5][test]
 
-- [ ] P1.4.1 — Permission catalog in contracts; system roles and staff presets seeded
-- [ ] P1.4.2 — A permission declared on every admin route through its contract; build check for missing permissions (default deny)
-- [ ] P1.4.3 — Invitations: create, resend, revoke, accept (new and existing users), expiry
-- [ ] P1.4.4 — Members: list, change role, remove; the last owner cannot be removed
-- [ ] P1.4.5 — `GET /admin/v1/me` with memberships and effective permissions
-- [ ] Verify — the role × endpoint matrix test passes
+- [x] P1.4.1 — Permission catalog in contracts; system roles and staff presets seeded
+- [x] P1.4.2 — A permission declared on every admin route through its contract; build check for missing permissions (default deny)
+- [x] P1.4.3 — Invitations: create, resend, revoke, accept (new and existing users), expiry
+- [x] P1.4.4 — Members: list, change role, remove; the last owner cannot be removed
+- [x] P1.4.5 — `GET /admin/v1/me` with memberships and effective permissions
+- [x] Verify — the role × endpoint matrix test passes
+
+Notes: Completed 2026-12-07 on Linux (Node 26.13.1, pnpm 12.21.0) with PostgreSQL and Valkey in containers, in a working copy that is not a Git repository. Verify:
+
+- `src/authorization.int.test.ts` (74 tests) passes: the 10 routes of a store so far (`getStore`, `updateStore` and the eight staff routes) × the 7 roles, each person joined through a real invitation and email, plus the completeness gate, `GET /me` reporting exactly each role's permissions, and staff kept out of the organization's routes (`403`). Of the 70 cells, the 45 where the role lacks the permission answer `403 forbidden` with `meta.permission` and nothing of the store; the 25 others get past authorization.
+- The matrix was checked against a temporary change, reverted: with `permits()` admitting any user, 46 of its 74 tests failed (the 45 refused cells and the completeness gate).
+
+Checks:
+
+- These pass: `pnpm typecheck`; `pnpm lint` (ESLint, Prettier, dependency-cruiser, knip); `pnpm test` (`@sb/api` 308 tests at 88.3% of lines and 82.2% of functions, `@sb/contracts` 84, `@sb/db` 57, every package at or above its floors in `pnpm coverage:report`); `pnpm test:integration` (161: api 132, db 24, testing 5); `pnpm build`; `pnpm openapi` (`x-permission` on every admin operation); `pnpm check:budgets` (167.8 kB of 300 kB); `pnpm security:licenses`.
+- `pnpm lint:unused` needs `KNIP_DISABLE_RAW_TRANSFER=1` on this 3.8 GB machine: otherwise oxc-parser fails to allocate its transfer buffer before knip checks anything.
+- `pnpm security:audit` fails on new advisories (one critical, two high) against `cross-spawn` 7.0.6, already in the lockfile; this work package changed no manifest. It needs its own change.
+- Not run: `pnpm api:diff`, `security:secrets` (both need Git history), `security:code`, `security:workflows`, `pnpm test:e2e`. `pnpm install` fails only at the Git hooks (`lefthook install`, no `.git`).
+
+Decisions (API design §5, §10.1, §10.2, system architecture §7.2 and §7.3, data model §3, security §5.1, testing strategy §5.5 and the tenancy and identity READMEs updated):
+
+- Access is a union: an organization's owner is an Owner and its admin an Admin of every store of it; an organization `member` enters only stores where they have a `store_members` row (before, any organization member entered every store). Permissions are the union of both roles. The creator of a store becomes its Owner member, and migration `0004` gives existing stores theirs; every store keeps one Owner member (last-owner rule, under a row lock so two Owners stepping down at once leave one).
+- The catalog adds `store:transfer` and `store:close`, which only Owners hold; giving or taking the Owner role, or inviting an Owner, needs `store:transfer`. Admin routes outside every store declare the pseudo-permission `account`.
+- The interceptor answers `403 forbidden` (with `meta.permission`) to a member without the route's permission, after the session and membership checks and before validating the input; `UpdateStore` no longer checks a role itself.
+- Invitations: `platform.invitations`, one open per address and store, 7 days, bound to the email. The worker creates the token (only its hash stored) and sends; the API enqueues after its unit of work commits (`UnitOfWork.afterCommit`), so the worker never misses the row. Resending replaces the token and renews the expiry. Accepting needs a session for the invited address, or creates a verified account with no organization of its own; the person joins the organization as `member`. Removing a member who is in no other store of the organization removes their organization membership.
+- Identity offers `IdentityAccounts` (profiles, and the account of an invited person) to the tenancy module; its store joins the request's unit of work. `RandomSecretTokens` moved from identity to `runtime/security`, shared by both modules.
+- The isolation fixture now also provides a member (`userId`) and an open invitation (`invitationId`) of each store.
+
+Deviations:
+
+- The Auth routes are `POST /auth/v1/invitations/preview` and `POST /auth/v1/invitations/accept` with the token in the body, not `GET /invitations/{token}` and `POST /invitations/{token}/accept`, so the token reaches no access log.
+- `POST /stores/{storeId}/invitations/{id}/resend` was added; `POST /stores/{storeId}/members` was not: people join a store only through invitations (IDN-004).
+- Store-specific custom roles have a place in `roles` (`store_id`), but no routes create them yet; nothing in P1 asks for them.
+- Entitlements in `GET /me` arrive with P1-WP7.
+
+Follow-ups:
+
+- P1-WP5: audit records for membership, role and invitation changes (security §12).
+- P1.8.1: the admin's `/accept-invitation` page, which the emails link to, and the staff screens.
+- Upgrade `cross-spawn` past the advisories that fail `pnpm security:audit`.
 
 ### P1-WP5 — Audit log and event infrastructure
 
 **Covers:** IDN-007 · **Depends on:** P1-WP3 · **Spec:** [Architecture §10][arch] · [Security §12][sec] · [API design §11][api]
 
-- [ ] P1.5.1 — `tenant.audit_logs` and `platform.audit_logs`: monthly partitions; insert and read only for the runtime role; audit service and route annotation
-- [ ] P1.5.2 — Event contracts: envelope and versioned payload schemas in `packages/contracts/events`
-- [ ] P1.5.3 — Outbox relay: `SKIP LOCKED` polling, publication to subscriber queues, ordering per aggregate, lag metric
-- [ ] P1.5.4 — Subscriber registration; idempotent consumers through `processed_events`; retry, backoff and dead-letter queue; an inspection command
-- [ ] Verify — crash and retry tests: an event is processed exactly once per consumer for a committed change, and never for a rolled-back one
+- [x] P1.5.1 — `tenant.audit_logs` and `platform.audit_logs`: monthly partitions; insert and read only for the runtime role; audit service and route annotation
+- [x] P1.5.2 — Event contracts: envelope and versioned payload schemas in `packages/contracts/events`
+- [x] P1.5.3 — Outbox relay: `SKIP LOCKED` polling, publication to subscriber queues, ordering per aggregate, lag metric
+- [x] P1.5.4 — Subscriber registration; idempotent consumers through `processed_events`; retry, backoff and dead-letter queue; an inspection command
+- [x] Verify — crash and retry tests: an event is processed exactly once per consumer for a committed change, and never for a rolled-back one
+
+Notes: Completed 2026-12-08 on Linux, with Docker for the test containers.
+
+Verify: `apps/api/src/runtime/events/events.int.test.ts` runs the worker module against PostgreSQL and Valkey in containers. Two test subscribers write a ledger in the transaction of their handling. It shows the following, all passing:
+
+- A committed event is processed exactly once per consumer.
+- A rolled-back change leaves no event, so nothing is published or processed.
+- A relay that crashed after claiming: the events are published by another relay once its lease runs out, and the crashed relay's late mark changes nothing.
+- A relay that crashed after publishing but before marking: the events are published again, and a further copy under another job identifier is also processed once.
+- A consumer failing twice after writing is retried and leaves one ledger row.
+- A consumer that keeps failing ends as a dead letter, and `retry` delivers it.
+- An aggregate's two events reach each consumer in order even when the first is retried.
+- The lag gauge, the status of `pnpm events`, and the worker's own relay loop work.
+- The partition job adds the thirteenth month to the three partitioned tables, and nothing on a second run.
+
+Results:
+
+- `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1` on this machine), `pnpm typecheck`, `pnpm test` (API 357, contracts 94, db 58, and every other package), `pnpm coverage:report` (API 85.35% lines, 81.74% branches, 80.11% functions, 84.44% statements), `pnpm test:integration` (harness 5, database 43, API 158), `pnpm build` and `pnpm openapi` pass.
+- Not run: `pnpm events` against the local services (no `pnpm infra:up` here; its commands have unit tests, and its status query an integration test); `pnpm api:diff` (needs Git); `pnpm security:audit` (still fails on the `cross-spawn` advisories noted under P1-WP4).
+
+Decisions (system architecture §10, data model §1.3, §1.5, §3 and §9, API design §5 and §11, security §9 and §12, engineering standards §4.2, testing strategy §3 and §5.5, and the API, identity, tenancy, contracts and database READMEs updated):
+
+- Audit:
+  - Every changing Admin API route declares `audit` in its contract (`x-audit` in OpenAPI), and `defineRoute` refuses one without it.
+  - The interceptor records a store route's entry in the request's unit of work after the handler succeeded. Handlers add to the summary with `noteAudit`.
+  - Account-level changes (`organization.updated`, `store.created`), invitation acceptance and the identity events (signed in, sign-in failed, signed out, session revoked, other sessions revoked, password reset) are recorded by their use cases in `platform.audit_logs`, in the transaction of the change.
+  - The request's address and user agent travel in their own async context, never in the logged correlation.
+  - `src/audit.int.test.ts` calls every audited route and checks its entry, with a completeness gate.
+- Partitioned tenant tables are keyed `(store_id, id, <partition key>)`; the lint and the database check accept that form.
+  - `platform.create_monthly_partitions` now revokes `sb_runtime`'s privileges on each new partition, and gives a tenant partition forced row-level security and the store policy.
+  - The audit tables are append-only for the runtime role.
+- Relay and ordering:
+  - The relay never holds a transaction across a call to Valkey: claim with a 30 s lease, then publish, then mark.
+  - Ordering per aggregate: only an aggregate's oldest unpublished event is claimable, and each delivery names the event it must follow (`after`, from the new `platform.outbox_streams`). It waits for that event without spending attempts (`JobContext.retryLater`).
+  - Outbox rows gained `actor_type`, `actor_id`, `claimed_until` and `published_to`.
+- Dead letters, schedules and the system role:
+  - Dead letters are a `dead-letter` queue that nothing consumes; `pnpm events` lists, retries and discards them.
+  - Scheduled jobs declare a cron `schedule` and are registered by every worker with BullMQ job schedulers. The first are `scheduled.partitions` (as `sb_system`, from `apps/api/src/system/`, with the new `SYSTEM_DATABASE_URL`, which the worker requires) and `scheduled.identity_cleanup`.
+- Retention: ended sessions are deleted 30 days after they end, and spent emailed tokens a day after (security §9). The runtime role gained `DELETE` on `sessions` and `auth_tokens`.
+- Event contracts:
+  - The contracts live in `packages/contracts/src/events` (`defineEvent`, `eventEnvelopeSchema`, `EVENT_CATALOG`).
+  - `recordEvent` checks the data against its contract, and the delivery checks the whole envelope again.
+  - `store.created` and `store.status_changed` now carry TypeIDs and the system as actor.
+
+Deviations:
+
+- There is no `events` subscriber yet: the registry is empty until the first consuming module (search, cache, notifications). So the relay publishes `store.created` and `store.status_changed` to nobody and marks them published.
+- The sample queue's processor left the worker, which no longer consumes `sample`. Its echo job moved to `src/test-support/` for the worker's tests.
+- The new audit-log, events, dead-letter and system migration work went into `0005`, including the later `DELETE` grant, because `0005` had only run in test containers.
+- Outbox rows recorded before `0005` with UUID payloads would fail the delivery's contract check; only local development databases can hold such rows.
+- Two adapters of real connections joined the API's coverage exclusions, under the existing rule for such adapters: `runtime/events/delivery-store.ts` and `system/system.module.ts`. The integration tests cover both. The delivery decisions, the relay loop, the delivery planning and the schedule registration were moved out of the adapters and have unit tests.
+
+Follow-ups:
+
+- P7.5.5: the admin's audit-log screen (IDN-008) reads `tenant.audit_logs`, through a read route with the `audit:read` permission; P7.5.4's sign-in history reads the identity entries of `platform.audit_logs`.
+- P7.6.3: the retention jobs drop old partitions of the audit logs and the outbox (security §9).
+- P7.7.6: alerts on the `dead-letter` queue's size and on `sb.outbox.lag`.
+- The coverage report's `include: ['src']` also picks up the modules' README files and prints parse errors for them. This is harmless, and it predates this work.
 
 ### P1-WP6 — API platform concerns
 
 **Covers:** API-001, API-003 · **Depends on:** P1-WP3 · **Spec:** [API design §6–9][api] · [Security §6][sec]
 
-- [ ] P1.6.1 — Rate limiting in Valkey per IP, session and store, with `RateLimit-*` and `Retry-After` headers
-- [ ] P1.6.2 — Security headers; cross-origin allow-list; request-forgery protection (origin check plus custom header)
-- [ ] P1.6.3 — `Idempotency-Key` handling: stored result, replay, conflict on payload mismatch
-- [ ] P1.6.4 — List helpers: cursor pagination, filters, sorting, expansion, and the standard envelope
-- [ ] P1.6.5 — Optimistic-concurrency helper: `ETag`, `If-Match`, `412` with the current state
-- [ ] P1.6.6 — Contract tests: responses validated against contracts; OpenAPI breaking-change diff in CI
-- [ ] Verify — contract tests pass; a simulated breaking change fails the diff
+- [x] P1.6.1 — Rate limiting in Valkey per IP, session and store, with `RateLimit-*` and `Retry-After` headers
+- [x] P1.6.2 — Security headers; cross-origin allow-list; request-forgery protection (origin check plus custom header)
+- [x] P1.6.3 — `Idempotency-Key` handling: stored result, replay, conflict on payload mismatch
+- [x] P1.6.4 — List helpers: cursor pagination, filters, sorting, expansion, and the standard envelope
+- [x] P1.6.5 — Optimistic-concurrency helper: `ETag`, `If-Match`, `412` with the current state
+- [x] P1.6.6 — Contract tests: responses validated against contracts; OpenAPI breaking-change diff in CI
+- [x] Verify — contract tests pass; a simulated breaking change fails the diff
+
+Notes: Completed 2026-12-08 on Linux, with Docker for the test containers and oasdiff.
+
+- Rate limits (API design §8):
+  - Token buckets in Valkey, one Lua script per request, under hashed keys `ratelimit:<surface>:<sha256>`.
+  - The client is the session when a cookie carries one, otherwise the IP address; a route under `/stores/{storeId}` has a bucket per store and client.
+  - The Auth API now also has a general bucket (20/s, burst 40, as the Admin API), besides the identity module's attempt limits.
+  - System routes are not limited.
+  - When Valkey fails, each process falls back to its own buckets, logged once a minute (`http.rate_limited_in_process`).
+- Browser rules (security §6.2–6.3):
+  - Every API response sends HSTS, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options: DENY` and `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`. The `/reference` page drops the policy.
+  - CORS allows only the origin of `ADMIN_URL`, with credentials, on every surface but the storefront (P3). One `OPTIONS` route answers preflights; the start-up route check ignores it.
+  - Every request other than `GET` to the Auth and Admin APIs needs the admin's `Origin` and a non-empty `X-Requested-With`, with or without a cookie, which also prevents forged sign-in; otherwise `403 forbidden`. API tokens (P8) will be exempt. The header is described in the surface descriptions, not as an OpenAPI parameter, which oasdiff would report as a breaking change.
+- Idempotency keys (API design §6.2):
+  - They apply to the `POST` routes of the Admin and Storefront APIs: optional, or `idempotency: 'required'` in the contract (`400` without the key). The Auth API takes none, because its responses set cookies.
+  - The scope is surface, operation, store and user, or the session's hash for an account route.
+  - A claim is a committed upsert that takes over expired records and claims abandoned for more than two minutes.
+  - Only successful responses are stored. For a store route the response is stored in the unit of work, so it commits with the change; an account route stores it just after, which leaves a crash window in which a retry repeats the change.
+  - A failed request releases its claim. A retry while the first request runs gets `409 conflict`. Replays carry `Idempotent-Replayed: true`.
+  - The new nightly job `scheduled.idempotency_cleanup` (03:50) deletes expired keys.
+- Concurrency (API design §6.2):
+  - `versioned: true` on a contract gives the success response an `ETag` from `version`. Its `PATCH`, `PUT` and `DELETE` require `If-Match`, and must declare `412: versionConflictOf(Resource)`.
+  - The handler gets `expectedVersion` and calls `versionConflict(current)`; the 412 carries `current`, serialized through the contract, and its `ETag`.
+  - New error code `precondition_required` (428) for a missing `If-Match`; a malformed one answers `400 bad_request` (API design §7).
+  - No existing resource is versioned yet: the catalog (P2) is the first. The pipeline is tested with fixture routes.
+- Lists (API design §6.1):
+  - `packages/contracts/src/list.ts` provides `listOf`, a shared `PageInfo`, `pageQuery`, `sortParam`, `expandParam`, `rangeFilter` and `searchParam`.
+  - The API adds `runtime/http/pagination.ts` (opaque cursors bound to their sort, `422 invalid_cursor` otherwise; `pageOf`) and `runtime/database/keyset.ts`.
+  - `listInvitations` is the first paginated route, newest first on `(created_at, id)`. The other lists keep their fixed bounds until their screens need pages; their responses have the same envelope.
+- Contracts and tests:
+  - `pipelineStatusesOf` lists the problems the request pipeline may answer on any route (`400`, `403`, `404`, `409`, `413`, `415`, `428`, `429`, `500`, as they apply). The OpenAPI documents add them as `Problem` responses, and the contract check accepts them.
+  - `checkResponse` (`@sb/contracts`) checks a response against its route: a declared status with a body that matches its schema exactly (an undeclared field is a leak), or a pipeline problem, and the `ETag` of a versioned resource.
+  - Every response the API's integration tests receive goes through it (`apps/api/test/contract-check.ts`). Their changes carry the admin's `Origin` and `X-Requested-With` (`test/browser.ts`).
+  - The typed client sends `X-Requested-With`, `Idempotency-Key` (`idempotencyKey`) and `If-Match` (`expectedVersion`), takes `credentials`, and exposes the current state of a 412 as `ApiError.current`.
+  - The OpenAPI diff in CI (`pnpm api:diff`, from P0-WP6) was already in place. This work package made the new documents compatible with it, and the gate now reports a value added to a response enumeration as a warning (see Verify).
+- Other changes: `oncePerMinute` moved from the identity module to `runtime/logging/throttled-report.ts`. `apps/api` gained `fast-check` as a development dependency.
+
+Verify (2026-12-08):
+
+- The contract tests pass: all 11 integration files of the API (169 tests), with every response checked against its contract. A throwaway test confirmed that the check rejects a leaked field and an undeclared status.
+- First run of `pnpm api:diff`, in a scratch Git copy (the folder is not a Git repository), against a commit of the tree from before this work package: 109 errors, every one `response-property-enum-value-added` for the new error code `precondition_required` in the `code` enum of the `Problem` responses. API design §9 counts new enumeration values as additive, so the gate contradicted the specification.
+- Decision of the owner (2026-12-08): the gate downgrades that one oasdiff check to a warning. `CONTRACT_DIFF_POLICY` in `tools/ci/src/policy.ts` lists it with its reason. `pnpm api:diff` writes the policy as oasdiff's `--severity-levels` file, and keeps `--fail-on ERR` for every other check. The alternatives were to drop `precondition_required` (answer `400` for a missing `If-Match`) or to declare the code as `x-extensible-enum`, which itself fails the gate once.
+- Second run, in a scratch Git copy whose base commit is the current tree without `precondition_required` in `ERROR_CODES` (`@sb/core`): exit code 0. All three surfaces report no breaking change, and the 233 enum findings show as warnings (admin 130, system 97, auth 6).
+- Simulated breaking change: removing `hasMore` from `PageInfo` on top of that fails as it should, with 7 `response-required-property-removed` errors (admin 6, auth 1) and exit code 1.
+- Other gates on 2026-12-08: `pnpm lint`, `typecheck`, `test`, `coverage:report` (`@sb/api` 85.75% lines), `build`, `check:budgets` (admin 168.7 kB of 300 kB) and `openapi` pass. After the gate change, `pnpm lint`, `typecheck` and `@sb/ci`'s tests (97, with coverage floors) pass again. Not run: `test:e2e`, the `security:*` gates.
+
+Follow-ups:
+
+- P0.8.3: the admin's run-time API address for cross-origin calls; the API's side (CORS with credentials, `credentials: 'include'` in the client) is in place.
+- P3: the Storefront API's CORS (publishable keys, stores' own origins) and its per-store rate-limit subject.
+- P8: API tokens skip the request-forgery check.
 
 ### P1-WP7 — Entitlements and feature flags
 
 **Covers:** PLT-005, BIL-001 · **Depends on:** P1-WP2 · **Spec:** [Product vision §9][vision] · [Architecture §14][arch]
 
-- [ ] P1.7.1 — Schema: `plans` (development plans seeded), `subscriptions` (every store trialing), `entitlement_overrides`
-- [ ] P1.7.2 — Typed entitlement keys in contracts; `EntitlementsService` with `has`, `limit` and `assertWithinLimit`; cached with invalidation
-- [ ] P1.7.3 — Feature flags through the OpenFeature API with a database-backed provider: per store, percentage, staff-only
-- [ ] P1.7.4 — Entitlements and flags included in `GET /me`
-- [ ] Verify — limit checks are unit-tested; a flag changes behavior without a deployment
+- [x] P1.7.1 — Schema: `plans` (development plans seeded), `subscriptions` (every store trialing), `entitlement_overrides`
+- [x] P1.7.2 — Typed entitlement keys in contracts; `EntitlementsService` with `has`, `limit` and `assertWithinLimit`; cached with invalidation
+- [x] P1.7.3 — Feature flags through the OpenFeature API with a database-backed provider: per store, percentage, staff-only
+- [x] P1.7.4 — Entitlements and flags included in `GET /me`
+- [x] Verify — limit checks are unit-tested; a flag changes behavior without a deployment
+
+Notes: Completed 2026-12-08 on Linux, with Docker for the test containers.
+
+- Modules (system architecture §6.1): `billing` owns plans, subscriptions, overrides and `EntitlementsService`; `platform` owns the flags and `platform_staff`.
+- Schema (migration `0006`, data model §3):
+  - `plans`, `subscriptions`, `entitlement_overrides`, `feature_flags` and `platform_staff`.
+  - `platform_staff` was planned for P1-WP9; it arrived here because staff-only flags read it.
+  - `sb_runtime` reads plans and staff, and writes subscriptions, overrides and flags.
+- Development plans, placeholders until decision D5 (P7):
+  - Starter, Growth, Pro and Enterprise (hidden, unlimited), in USD.
+  - Every store trials on the latest `growth` plan for 14 days (`TRIAL_PLAN_CODE`, `TRIAL_DAYS`). The subscription is written in the transaction that creates the store, and the migration gave existing stores theirs.
+- Entitlements (product vision §9):
+  - The vocabulary is `Entitlements` in `@sb/contracts`; a limit of `null` is unlimited.
+  - Effective entitlements are the plan's values, each replaced by an unexpired override whose value fits its key.
+  - `assertWithinLimit` returns `plan_limit_exceeded` with `entitlement` and `limit` in `meta`.
+  - The subscription's status does not change them yet (P7).
+- Deviation from system architecture §7.3: entitlements are not carried in `StoreContext`. Code reads them at the point of use through `EntitlementsService`, whose cache serves requests and jobs alike. The specification was updated.
+- `stores.max` (TEN-003, the follow-up of P1-WP2):
+  - The limit of an organization is the highest `stores.max` among its open stores, or the trial plan's when it has none. Product vision §9 records this rule.
+  - Store creation checks it under a lock on the organization's row.
+  - `staff.max` and the other limits are wired in P7.1.2.
+- Flags (system architecture §14):
+  - A disabled flag is off for everyone. An enabled flag without rules is on for everyone. Otherwise it is on for its listed stores, a stable share of stores (FNV-1a with a MurmurHash3 finalizer over key and store, 0–9999), or platform staff.
+  - Evaluation goes through the OpenFeature server SDK 1.23.0 (`@openfeature/core` 1.12.0) with `DatabaseFlagProvider`, registered under a domain per application because the OpenFeature API is process-wide.
+  - Callers use the `FeatureFlags` port; an unknown flag is off.
+- `pnpm flags list · set · remove` (new) is how flags change without a release until the platform console (P7). Each change is audited in `platform.audit_logs` with the operator's name.
+- Caches (system architecture §9):
+  - Entitlements per store, every flag, and whether a user is platform staff: 60 s in each process.
+  - A writer publishes an invalidation on the Valkey channel `sb:cache-invalidation` after its commit (`runtime/cache`); every process drops the entry, the publisher first.
+  - A process cut off from Valkey empties these caches when it reconnects.
+  - An override that expires applies up to 60 s longer.
+- `GET /me` gives each store's `entitlements` and `flags`, and the `flags` outside every store. They are read after the transaction, from the caches.
+
+Verify (2026-12-08):
+
+- Limit checks are unit-tested:
+  - `store-entitlements.test.ts` covers `has`, `limit` and `assertWithinLimit`: under, at and over a limit, unlimited, overrides, expired and invalid overrides.
+  - `entitlements-service.test.ts` covers the cache, invalidation and the organization's store limit.
+  - `tenancy.test.ts` covers store creation at the limit.
+- A flag changes behavior without a deployment: `src/entitlements-and-flags.int.test.ts` runs `pnpm flags` as a process of its own while the API serves. `GET /me` follows each change without a restart: a listed store, a 100 % share, everyone, off, removal, and a staff-only flag. The same file covers the seeded plans, the 14-day `growth` trial, a 4th store refused with `plan_limit_exceeded` (limit 3), and an override.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed; `@sb/api` 475 tests in 65 files |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.35 % lines, 81.35 % functions (floor 80 %) |
+  | API integration suite | 176 tests in 12 files passed |
+  | `@sb/db` integration suite | 51 tests passed |
+  | `pnpm lint`, `pnpm typecheck` | Passed |
+  | `pnpm build`, `check:budgets`, `pnpm openapi` | Passed |
+  | `pnpm api:diff` | Run in a scratch Git copy, against a base without the new `GET /me` fields: `admin` has no breaking change, `auth` and `system` have no change |
+  | `pnpm test:e2e` | Not run; nothing in the front ends changed |
+
+Follow-ups:
+
+- P1-WP8: the admin shows entitlements and flags from `GET /me`; `plan_limit_exceeded` on store creation needs its message.
+- P1-WP9: the platform CLI publishes `platform.staff` after it creates or changes staff (`STAFF_TOPIC`); it may take over `pnpm flags`.
+- P7: the plan catalog with prices (D5), overrides with their reasons (PLT-004), subscription status in the entitlements, and `subscription.changed` invalidating the cache through `EntitlementsService.invalidate`.
 
 ### P1-WP8 — Admin shell and onboarding
 
 **Covers:** I18N-001, TEN-005 · **Depends on:** P1-WP4, P1-WP6 · **Spec:** [UX §3–6][ux]
 
-- [ ] P1.8.1 — Authentication screens: sign up, verify email, sign in, forgot and reset password, accept invitation
-- [ ] P1.8.2 — Create-store wizard
-- [ ] P1.8.3 — App shell: navigation aware of permissions and entitlements, top bar, store switcher, user menu; responsive
-- [ ] P1.8.4 — Shared patterns in `packages/ui`: page header, save bar, confirmation dialog, toasts, empty, loading and error states, form fields bound to contract schemas
-- [ ] P1.8.5 — Settings → General; Settings → Staff & permissions
-- [ ] P1.8.6 — Session-expiry handling; global API error handling; "no access" and "not found" pages
-- [ ] P1.8.7 — All strings externalized; right-to-left verified; accessibility check on every screen
-- [ ] Verify — journeys J1 (to the admin home) and J7 pass end to end on desktop and mobile viewports
+- [x] P1.8.1 — Authentication screens: sign up, verify email, sign in, forgot and reset password, accept invitation
+- [x] P1.8.2 — Create-store wizard
+- [x] P1.8.3 — App shell: navigation aware of permissions and entitlements, top bar, store switcher, user menu; responsive
+- [x] P1.8.4 — Shared patterns in `packages/ui`: page header, save bar, confirmation dialog, toasts, empty, loading and error states, form fields bound to contract schemas
+- [x] P1.8.5 — Settings → General; Settings → Staff & permissions
+- [x] P1.8.6 — Session-expiry handling; global API error handling; "no access" and "not found" pages
+- [x] P1.8.7 — All strings externalized; right-to-left verified; accessibility check on every screen
+- [x] Verify — journeys J1 (to the admin home) and J7 pass end to end on desktop and mobile viewports
+
+Notes (2026-12-08):
+
+- **Verify.** `e2e/tests/journeys.spec.ts` holds J1 and J7, on desktop and mobile, with axe on every screen; all 22 end-to-end tests pass. This machine lacks Chromium's system libraries, and installing them changes its system packages. Instead, the libraries and two fonts were unpacked from their Ubuntu packages into a temporary folder that `LD_LIBRARY_PATH` and `FONTCONFIG_FILE` pointed to; nothing was installed. CI installs them with `playwright install-deps` as before. Later, with approval, the libraries were installed on this machine with `playwright install-deps chromium`, and the 22 tests passed again without the temporary folder.
+- **Defects found by the end-to-end run and fixed:**
+  - The API's `pnpm dev` compiled once, then started the compiler's watch mode, whose first pass rewrote every file and restarted the API and the worker seconds after the API first answered. A test that started at that moment failed with 502. The script (P0-WP3) now runs the watcher alone and starts the processes after its first pass without errors.
+  - Screen readers heard each toast as "Notifications ({hotkey}) …": `ToastProvider` gave the region's name to Radix's per-toast label. The region keeps its name, and each toast is announced as "Notification" (`ui.toast.label`). `ToastProvider` takes a new `toastLabel` property.
+  - On a phone, the development-only language switch overflowed the sign-in and sign-up pages by 24 px in `en-XA`. On narrow screens its label is now only read out, and the select is narrower.
+  - Home offered an Analyst "Add your business details". Next steps are changes, so that step needs `settings:write`, not `settings:read`.
+  - On a phone, a next step's action squeezed its text into a narrow column; the action now wraps below the text.
+- **The tests had wrong expectations, now corrected:**
+  - `ar-XB` overrides the direction word by word (`@sb/i18n` pseudo.ts), not per sentence.
+  - The Analyst preset reads everything (API design §5). It sees Settings → General, read-only, but not Staff & permissions. The admin's `analystMe()` fixture had only `store:read`; it now takes `ROLE_DEFINITIONS.analyst`, and the Home-only cases use a custom role (`homeOnlyMe()`).
+  - The role is named "Analyst (read-only)".
+  - Toast, invitation and member texts repeat in live regions and in the names of row actions, so the tests match them exactly.
+- **The journeys run with three times the default test timeout** (`test.slow()`). Each one crosses many screens, waits for emails from the worker and runs axe on every screen, which takes 17–31 seconds against development servers.
+- **Settings → General** needed an API: `GET` and `PATCH /admin/v1/stores/{storeId}/settings/general` (`settings:read`, `settings:write`, audited as `settings.updated`), a versioned resource with `ETag` and `If-Match` (412 with the current state, 428 without the header). It carries the store's name and time zone with the `general` document of `tenant.store_settings`, all changed in one transaction. The store profile's `PATCH` moves the version too. The version is checked before the contents. A weight unit must belong to the unit system (`weight_unit_mismatch`). This is the existing `/settings/{group}` route of API design §10.2, whose text and the data model's `store_settings` row now say this.
+- **Shell and navigation** come from `GET /me`. Entries are hidden by permission and by flag, and locked when the plan lacks an entitlement; groups left empty are hidden. A store the user cannot open is not found, like one that does not exist. The last store opened is remembered in the browser.
+- **Errors.** Field issues of a 422 or 409 go onto their fields, with catalog messages by field and code (camelCase keys); the API's English message is shown only when the catalog has none. Session expiry: a 401 with a signed-in cache sends the user to sign in with `expired` and `redirect` (paths of the admin only), then empties the cache. Failed changes a screen does not describe become a toast.
+- **Shared patterns** in `@sb/ui`: `PageHeader`, `SaveBar`, `ConfirmDialog` (with type-to-confirm), `EmptyState`, `LoadingState`, `Banner`, `Form`, `TextField` and `SelectField` (React Hook Form with `zodResolver`), menus, the drawer and `Badge`.
+- **Edits are protected:** pages with unsaved changes ask before leaving. General shows a version conflict with the fields someone else changed, and offers to load their version or save over it.
+- **Create-store wizard**, in three steps:
+  - Name, then address, then country, currency, time zone and language.
+  - The handle is suggested from the name, the currency from the country, and the rest from the browser.
+  - Field issues return the user to the step that holds them. `plan_limit_exceeded` names the plan's limit, and a warning shows before trying when the organization is at it.
+  - Each submission has a new idempotency key from an injected `IdGenerator` (the router context's `ids`).
+  - The admin shows the store's free address with `VITE_STORES_DOMAIN` (default `stores.localhost`).
+- **Staff & permissions:**
+  - Members, with change of role and removal (confirmed).
+  - Open invitations, with resend and revoke (confirmed). Invite with a role; `already_member` and `invitation_open` show on the email field.
+  - The Owner role is offered only with `store:transfer`, and dates use the store's time zone.
+  - The `staff.max` entitlement shows a warning when the members and open invitations reach it.
+- **Defects found by the new tests and fixed:**
+  - A successful email verification showed "This link does not work": the call answers 204, and a query's data cannot be `undefined`.
+  - The country list named Germany, the United Kingdom and others twice (retired region codes).
+  - Leaving the wizard after creating a store asked about unsaved changes.
+  - The accessible names of row actions ran words together ("Change roleof …").
+- **No bot-challenge widget yet:** after repeated failures, sign-in says to wait or reset the password (`challenge_required`), until the challenge provider of P0-WP8.
+- **No storefront link on Home:** the admin does not know the storefront's port and scheme in every environment, so Home shows the store's address as text.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages); `@sb/admin` 81 tests in 8 files, `@sb/ui` 37, `@sb/i18n` 385 after the Verify fixes; before them `@sb/admin` 80, `@sb/ui` 36, `@sb/contracts` 133, `@sb/i18n` 384, `@sb/api` 490 in 67 files. One earlier full run timed out in `flag-rules.test.ts` (P1-WP7) under load; it passed alone and in the next full run |
+  | `pnpm coverage:report` | Passed; `@sb/admin` 92.17 % lines, 72.46 % branches (floor 70 %); `@sb/ui` 100 % lines, 85.13 % branches |
+  | `pnpm test:integration` | Passed; API 194 tests in 12 files, `@sb/db` 51, `@sb/testing` 5 |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
+  | `pnpm build`, `check:budgets`, `pnpm openapi` | Passed; the admin's initial JavaScript is 191.9 kB of 300 kB gzip |
+  | `pnpm api:diff` | Run in a scratch Git copy, against a base without the settings routes: `admin` has no breaking change, `auth` and `system` have no change |
+  | `pnpm test:e2e` | Passed: 22 tests (11 on desktop, 11 on mobile), with Chromium's libraries unpacked into a temporary folder (see above). J1 took 25–28 s per viewport, J7 17 s. The right-to-left screenshots were reviewed by eye |
+  | After the Verify fixes | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm test`, `pnpm coverage:report` (`@sb/admin` 92.17 % lines, 72.46 % branches; `@sb/ui` 100 %, 85.13 %), `pnpm build` and `check:budgets` (191.9 kB of 300 kB) passed. `pnpm test:integration` and `api:diff` were not rerun: no API code or contract changed, only the API's development script |
+  | `pnpm security:secrets` | Not run; the folder is not a Git repository |
+
+Follow-ups:
+
+- P0-WP8: the bot-challenge widget on sign-in once failures repeat.
+- P3: a link from Home to the storefront, once the admin knows its address in each environment.
+- P7.1.2: `staff.max` enforced by the API (until then the admin only warns).
 
 ### P1-WP9 — Platform operations CLI
 

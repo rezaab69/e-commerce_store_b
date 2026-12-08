@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { planContractDiff } from './contracts.ts';
+import { formatSeverityLevels, planContractDiff } from './contracts.ts';
 
 describe('planContractDiff', () => {
   it('compares the surfaces present on both sides', () => {
@@ -35,5 +35,24 @@ describe('planContractDiff', () => {
       added: [],
       removed: [],
     });
+  });
+});
+
+describe('formatSeverityLevels', () => {
+  it('writes one oasdiff check and its level per line', () => {
+    expect(
+      formatSeverityLevels({
+        warnings: [
+          { rule: 'response-property-enum-value-added', reason: 'additive' },
+          { rule: 'response-media-type-enum-value-added', reason: 'additive' },
+        ],
+      }),
+    ).toBe(
+      'response-property-enum-value-added\tWARN\nresponse-media-type-enum-value-added\tWARN\n',
+    );
+  });
+
+  it('writes an empty file when no check is downgraded', () => {
+    expect(formatSeverityLevels({ warnings: [] })).toBe('');
   });
 });

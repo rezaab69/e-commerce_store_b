@@ -4,14 +4,44 @@
       "productName": "StoreBuilder",
       "skipToContent": "Skip to main content",
       "mainNavigation": "Main",
-      "home": "Home"
+      "openNavigation": "Open navigation",
+      "closeNavigation": "Close navigation",
+      "chooseStore": "Choose a store",
+      "switchStore": "Switch store",
+      "stores": "Stores",
+      "createStore": "Create store",
+      "userMenu": "Account of {name}",
+      "signOut": "Sign out",
+      "version": "Version {version}"
+    },
+    "navigation": {
+      "home": "Home",
+      "settings": "Settings",
+      "settingsGeneral": "General",
+      "settingsStaff": "Staff & permissions",
+      "upgrade": "Upgrade"
     },
     "home": {
       "title": "Home",
-      "apiHeading": "API",
-      "apiVersion": "Version {version}",
-      "apiUnavailable": "The API did not answer. Make sure it is running, then try again.",
-      "retry": "Try again"
+      "welcome": "Welcome, {name}.",
+      "status": {
+        "trial": "Trial",
+        "active": "Active",
+        "pastDue": "Payment overdue",
+        "suspended": "Suspended",
+        "closed": "Closed"
+      },
+      "address": "Store address:",
+      "trialNote": "Your store is on a free trial. Plans and billing come later; nothing is charged.",
+      "nextStepsTitle": "Next steps",
+      "stepGeneralTitle": "Add your business details",
+      "stepGeneralDescription": "Contact email, legal name and address appear on invoices and in emails to customers.",
+      "stepGeneralAction": "Open general settings",
+      "stepStaffTitle": "Invite your team",
+      "stepStaffDescription": "Give each person a role with just the access they need.",
+      "stepStaffAction": "Invite staff",
+      "nothingYetTitle": "Nothing to do here yet",
+      "nothingYetDescription": "Your role gives you access to what the owner of this store shares with you. Ask them if you need more."
     },
     "devTools": {
       "language": "Language and direction"
@@ -19,10 +49,436 @@
     "errors": {
       "unexpectedTitle": "Something went wrong",
       "unexpectedDescription": "This page could not be shown. Try again, or reload the page.",
+      "networkDescription": "StoreBuilder could not be reached. Check your connection, then try again.",
+      "requestId": "If this keeps happening, contact support and quote {requestId}.",
       "retry": "Try again",
       "notFoundTitle": "Page not found",
-      "notFoundDescription": "There is nothing at this address.",
-      "goHome": "Go to Home"
+      "notFoundDescription": "There is nothing at this address, or you cannot open it.",
+      "goHome": "Go to Home",
+      "noAccessTitle": "You don’t have access to this page",
+      "noAccessDescription": "Your role in this store does not include it. Ask an owner or admin of the store to change your role."
+    },
+    "states": {
+      "loading": "Loading"
+    },
+    "failures": {
+      "changeFailed": "Your change was not saved",
+      "unexpected": "Something went wrong. Try again in a moment.",
+      "network": "StoreBuilder could not be reached. Check your connection, then try again.",
+      "rateLimited": "Too many attempts in a short time. Wait a minute, then try again.",
+      "forbidden": "Your role does not allow this. Ask an owner or admin of the store.",
+      "notFound": "This no longer exists. Reload the page to see what is there now.",
+      "versionConflict": "Someone else changed this in the meantime. Reload the page and try again.",
+      "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}."
+    },
+    "fieldErrors": {
+      "invalid": "Check this value.",
+      "tooSmall": "Fill this in.",
+      "tooBig": "This is too long.",
+      "invalidFormat": "Check the format of this value.",
+      "invalidValue": "Choose one of the options.",
+      "invalidType": "Fill this in.",
+      "invalidUnion": "Check the format of this value."
+    },
+    "unsavedChanges": {
+      "title": "Leave without saving?",
+      "description": "Your changes on this page will be lost.",
+      "leave": "Leave without saving",
+      "stay": "Stay on this page"
+    },
+    "signIn": {
+      "title": "Sign in",
+      "noAccount": "Don’t have an account? <link>Create one</link>",
+      "expiredTitle": "Your session has ended",
+      "expiredDescription": "Sign in again to continue where you were.",
+      "notices": {
+        "verified": "Your email address is verified. Sign in to continue.",
+        "passwordReset": "Your password has been changed. Sign in with the new one.",
+        "accountCreated": "Your account is ready. Sign in to open the store.",
+        "signedOut": "You have signed out."
+      },
+      "failedTitle": "You could not be signed in",
+      "email": "Email",
+      "password": "Password",
+      "forgotPassword": "Forgot your password?",
+      "submit": "Sign in",
+      "invalidCredentials": "The email address or password is incorrect. Check both, or reset your password.",
+      "challengeRequired": "Too many failed attempts. Wait 15 minutes before trying again, or reset your password.",
+      "errors": {
+        "email": {
+          "invalidFormat": "Enter an email address like name@example.com."
+        },
+        "password": {
+          "tooSmall": "Enter your password."
+        }
+      }
+    },
+    "signUp": {
+      "title": "Create your account",
+      "description": "Start a store in minutes. You can invite your team later.",
+      "haveAccount": "Already have an account? <link>Sign in</link>",
+      "failedTitle": "Your account could not be created",
+      "name": "Your name",
+      "email": "Email",
+      "password": "Password",
+      "passwordHelp": "At least {min} characters. A long phrase is easiest to remember.",
+      "submit": "Create account",
+      "checkEmailTitle": "Check your inbox",
+      "checkEmailDescription": "We sent a link to {email}. Open it to verify your address; it works for 24 hours.",
+      "resend": "Send the link again",
+      "resent": "A new link is on its way",
+      "resendFailed": "The link could not be sent",
+      "errors": {
+        "name": {
+          "tooSmall": "Enter your name."
+        },
+        "email": {
+          "invalidFormat": "Enter an email address like name@example.com."
+        },
+        "password": {
+          "tooSmall": "Use at least 10 characters.",
+          "tooBig": "Use at most 256 characters.",
+          "breachedPassword": "This password appears in known data breaches. Choose another one."
+        }
+      }
+    },
+    "emailedLink": {
+      "email": "Email",
+      "sent": "Check your inbox",
+      "sentDescription": "If an account has this address, a new link is on its way.",
+      "errors": {
+        "email": {
+          "invalidFormat": "Enter an email address like name@example.com."
+        }
+      }
+    },
+    "verifyEmail": {
+      "verifyingTitle": "Verifying your email address",
+      "doneTitle": "Email address verified",
+      "doneDescription": "Thank you. Sign in to create your store.",
+      "continue": "Continue to sign in",
+      "failedTitle": "This link does not work",
+      "incomplete": "The link is incomplete.",
+      "invalid": "The link has expired or was used already.",
+      "requestNew": "Enter your email address to get a new one.",
+      "resend": "Send a new link"
+    },
+    "forgotPassword": {
+      "title": "Reset your password",
+      "description": "Enter the email address of your account. We will send a link to choose a new password.",
+      "backToSignIn": "Back to sign in",
+      "submit": "Send reset link"
+    },
+    "resetPassword": {
+      "title": "Choose a new password",
+      "description": "Changing your password signs you out on every device.",
+      "invalid": "The link has expired or was used already.",
+      "incomplete": "The link is incomplete.",
+      "requestNew": "Ask for a new link to reset your password.",
+      "requestLink": "Get a new link",
+      "password": "New password",
+      "passwordHelp": "At least {min} characters. A long phrase is easiest to remember.",
+      "submit": "Change password",
+      "errors": {
+        "password": {
+          "tooSmall": "Use at least 10 characters.",
+          "tooBig": "Use at most 256 characters.",
+          "breachedPassword": "This password appears in known data breaches. Choose another one."
+        }
+      }
+    },
+    "acceptInvitation": {
+      "invalidTitle": "This invitation does not work",
+      "invalid": "The invitation was withdrawn, accepted already, or the link is incomplete.",
+      "failed": "The invitation could not be loaded. Try again in a moment.",
+      "askAgain": "Ask the person who invited you to send a new invitation.",
+      "loadingTitle": "Opening your invitation",
+      "title": "Join {storeName}",
+      "description": "{inviterName} invited you to help run this store as {role}.",
+      "descriptionAnonymous": "You are invited to help run this store as {role}.",
+      "expired": "This invitation has expired.",
+      "emailMismatch": "You are signed in with another account than the one invited.",
+      "accountExists": "This address has an account already. Sign in to accept.",
+      "newAccount": "Create your account for {email} to join.",
+      "name": "Your name",
+      "password": "Password",
+      "passwordHelp": "At least {min} characters. A long phrase is easiest to remember.",
+      "acceptAndCreate": "Create account and join",
+      "signInFirst": "{email} has an account. Sign in to accept the invitation.",
+      "signInToAccept": "Sign in to accept",
+      "otherAccount": "You are signed in as {signedInAs}, but the invitation is for {email}. Sign out, then open the link again.",
+      "signOut": "Sign out",
+      "signedInAs": "You are signed in as {email}.",
+      "accept": "Accept invitation",
+      "errors": {
+        "name": {
+          "tooSmall": "Enter your name."
+        },
+        "password": {
+          "tooSmall": "Use at least 10 characters.",
+          "tooBig": "Use at most 256 characters.",
+          "breachedPassword": "This password appears in known data breaches. Choose another one."
+        }
+      }
+    },
+    "createStore": {
+      "title": "Create a store",
+      "description": "Three short steps. You can change the name and time zone later.",
+      "notAllowedTitle": "You cannot create stores",
+      "notAllowedDescription": "Only owners and admins of an organization create stores. Ask the owner of your organization.",
+      "progress": "Progress",
+      "stepLabel": "Step {number} of {total}: {name}",
+      "steps": {
+        "name": "Name",
+        "address": "Address",
+        "region": "Country and currency"
+      },
+      "limitNearTitle": "Your organization has {limit, plural, one {# store} other {# stores}}, the most its plan allows",
+      "limitReachedTitle": "Your plan allows {limit, plural, one {# store} other {# stores}}",
+      "limitDescription": "A new store cannot be created now. Choosing a larger plan will be possible in Settings → Plan & billing.",
+      "organization": "Organization",
+      "name": "Store name",
+      "nameHelp": "Shoppers see it in your storefront and emails.",
+      "handle": "Store address",
+      "handleHelp": "3 to 40 lowercase letters, digits and hyphens, starting with a letter. It cannot be changed later.",
+      "addressPreview": "Your store will be at {address}",
+      "country": "Country",
+      "choose": "Choose",
+      "currency": "Currency",
+      "currencyHelp": "Prices are in this currency. It cannot be changed later.",
+      "timezone": "Time zone",
+      "language": "Storefront language",
+      "languageHelp": "The language shoppers see first.",
+      "back": "Back",
+      "next": "Continue",
+      "create": "Create store",
+      "errors": {
+        "name": {
+          "tooSmall": "Give the store a name."
+        },
+        "handle": {
+          "tooSmall": "Use at least 3 characters.",
+          "tooBig": "Use at most 40 characters.",
+          "invalidFormat": "Use lowercase letters, digits and single hyphens, starting with a letter.",
+          "reserved": "This address is reserved. Choose another one.",
+          "taken": "Another store has this address. Choose another one."
+        },
+        "countryCode": {
+          "invalidFormat": "Choose a country.",
+          "unknownCountry": "Choose a country."
+        },
+        "currencyCode": {
+          "invalidFormat": "Choose a currency.",
+          "unknownCurrency": "Choose a currency."
+        },
+        "timezone": {
+          "tooSmall": "Choose a time zone.",
+          "unknownTimeZone": "Choose a time zone."
+        },
+        "defaultLocale": {
+          "tooSmall": "Choose a language.",
+          "unknownLocale": "Choose a language."
+        }
+      }
+    },
+    "settings": {
+      "title": "Settings",
+      "summaries": {
+        "settingsGeneral": "Name, contact details, business address, units and order numbers.",
+        "settingsStaff": "Who can open this store, and what each person may do."
+      },
+      "general": {
+        "title": "General",
+        "description": "How customers reach you and how your store counts and weighs.",
+        "back": "Settings",
+        "loading": "Loading general settings",
+        "loadFailed": "The settings could not be loaded",
+        "retry": "Try again",
+        "saved": "Settings saved",
+        "saveFailed": "The settings were not saved",
+        "conflictTitle": "Someone else changed these settings",
+        "conflictDescription": "They were changed after you opened this page.",
+        "conflictFields": "Changed: {fields}.",
+        "conflictReload": "Load their version",
+        "conflictOverwrite": "Save mine over theirs",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "storeSection": "Store details",
+        "storeSectionDescription": "The name appears in your storefront and emails.",
+        "handle": "Address",
+        "country": "Country",
+        "currency": "Currency",
+        "fixedNote": "The address, country and currency were set when the store was created and cannot be changed.",
+        "contactSection": "Contact",
+        "contactSectionDescription": "Where customers write to you.",
+        "contactEmailHelp": "Customers’ replies to store emails go here.",
+        "businessSection": "Business details",
+        "businessSectionDescription": "Your registered business, for invoices and policies.",
+        "standardsSection": "Standards",
+        "standardsSectionDescription": "Dates in reports and the units of product weights.",
+        "orderSection": "Order numbers",
+        "orderSectionDescription": "Text before and after each order number, to tell your orders apart.",
+        "orderNumberPreview": "Your next order number will look like {example}.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save",
+        "fields": {
+          "name": "Store name",
+          "timezone": "Time zone",
+          "contactEmail": "Contact email",
+          "legalName": "Legal business name",
+          "address": {
+            "line1": "Address",
+            "line2": "Apartment, suite, etc.",
+            "city": "City",
+            "region": "State or region",
+            "postalCode": "Postal code"
+          },
+          "unitSystem": "Unit system",
+          "weightUnit": "Default weight unit",
+          "orderNumberPrefix": "Prefix",
+          "orderNumberSuffix": "Suffix"
+        },
+        "unitSystems": {
+          "metric": "Metric",
+          "imperial": "Imperial"
+        },
+        "weightUnits": {
+          "kg": "Kilograms (kg)",
+          "g": "Grams (g)",
+          "lb": "Pounds (lb)",
+          "oz": "Ounces (oz)"
+        },
+        "errors": {
+          "name": {
+            "tooSmall": "Give the store a name.",
+            "tooBig": "Use at most 100 characters."
+          },
+          "timezone": {
+            "unknownTimeZone": "Choose a time zone."
+          },
+          "contactEmail": {
+            "invalidFormat": "Enter an email address like name@example.com, or leave it empty."
+          },
+          "weightUnit": {
+            "weightUnitMismatch": "Choose a unit of the unit system."
+          },
+          "orderNumberPrefix": {
+            "invalidFormat": "Use no spaces.",
+            "tooBig": "Use at most 10 characters."
+          },
+          "orderNumberSuffix": {
+            "invalidFormat": "Use no spaces.",
+            "tooBig": "Use at most 10 characters."
+          }
+        }
+      },
+      "staff": {
+        "title": "Staff & permissions",
+        "description": "People who help run this store, and what each may do.",
+        "back": "Settings",
+        "invite": "Invite staff",
+        "limitReached": "Your plan includes {max, plural, one {# staff account} other {# staff accounts}}, and all are in use",
+        "limitNear": "{used} of {max, plural, one {# staff account} other {# staff accounts}} in use",
+        "limitDescription": "Invitations count until they are accepted or revoked. Larger plans come with billing.",
+        "membersTitle": "Members",
+        "loadingMembers": "Loading members",
+        "loadFailed": "This list could not be loaded",
+        "invitationsTitle": "Open invitations",
+        "loadingInvitations": "Loading invitations",
+        "noInvitationsTitle": "No open invitations",
+        "noInvitationsDescription": "Invite someone, and the invitation shows here until it is accepted.",
+        "columns": {
+          "person": "Name",
+          "role": "Role",
+          "joined": "Joined",
+          "actions": "Actions",
+          "email": "Email",
+          "status": "Status",
+          "expires": "Expires"
+        },
+        "you": "{name} (you)",
+        "changeRole": "Change role",
+        "ofPerson": "of {name}",
+        "remove": "Remove",
+        "roleChanged": "The role of {name} has changed",
+        "lastOwner": "A store always keeps one owner. Make someone else an owner first.",
+        "changeRoleTitle": "Change the role of {name}",
+        "changeRoleDescription": "The new role applies the next time they open a page.",
+        "role": "Role",
+        "cancel": "Cancel",
+        "saveRole": "Change role",
+        "removed": "{name} was removed",
+        "removeFailed": "The member was not removed",
+        "removeTitle": "Remove {name} from {storeName}?",
+        "removeDescription": "{name} can no longer open this store. You can invite them again later.",
+        "removeConfirm": "Remove member",
+        "invitationStatus": {
+          "pending": "Pending",
+          "expired": "Expired"
+        },
+        "resend": "Resend",
+        "resent": "A new invitation was sent to {email}",
+        "resendFailed": "The invitation was not sent",
+        "revoke": "Revoke",
+        "revoked": "The invitation to {email} was revoked",
+        "revokeFailed": "The invitation was not revoked",
+        "revokeTitle": "Revoke the invitation to {email}?",
+        "revokeDescription": "The link in the email stops working.",
+        "revokeConfirm": "Revoke invitation",
+        "invited": "An invitation was sent to {email}",
+        "inviteTitle": "Invite someone to {storeName}",
+        "inviteDescription": "They get an email with a link that works for 7 days.",
+        "email": "Email",
+        "chooseRole": "Choose a role",
+        "roleHelp": "Each role opens only the parts of the admin it needs.",
+        "sendInvitation": "Send invitation",
+        "errors": {
+          "email": {
+            "invalidFormat": "Enter an email address like name@example.com.",
+            "alreadyMember": "This person can open the store already.",
+            "invitationOpen": "This address has an open invitation. Resend it instead."
+          },
+          "roleId": {
+            "invalidFormat": "Choose a role."
+          }
+        },
+        "removeWho": "{name} from the store",
+        "invitationTo": "invitation to {email}"
+      }
+    }
+  },
+  "email": {
+    "layout": {
+      "linkHint": "If the button does not work, copy this address into your browser:",
+      "footer": "You receive this email because of your {productName} account."
+    },
+    "verifyEmail": {
+      "subject": "Verify your email address",
+      "greeting": "Hello {name},",
+      "body": "Confirm that this address belongs to you to finish setting up your {productName} account. The link works once, for 24 hours.",
+      "action": "Verify email address",
+      "ignore": "If you did not create an account, ignore this email."
+    },
+    "accountExists": {
+      "subject": "You already have an account",
+      "greeting": "Hello {name},",
+      "body": "Someone tried to create a {productName} account with this address, which already has one. If it was you, sign in, or reset your password if you have forgotten it.",
+      "action": "Sign in",
+      "ignore": "If it was not you, ignore this email: your account has not changed."
+    },
+    "passwordReset": {
+      "subject": "Reset your password",
+      "greeting": "Hello {name},",
+      "body": "Choose a new password for your {productName} account. The link works once, for 60 minutes. Resetting signs you out everywhere.",
+      "action": "Choose a new password",
+      "ignore": "If you did not ask for this, ignore this email: your password stays as it is."
+    },
+    "invitation": {
+      "subject": "{hasInviter, select, yes {{inviterName} invited you to {storeName}} other {You are invited to {storeName}}}",
+      "body": "{hasInviter, select, yes {{inviterName} invited you} other {You are invited}} to help run {storeName} on {productName}. Accept the invitation to get started. The link works once, for 7 days.",
+      "action": "Accept the invitation",
+      "ignore": "If you do not know this store, ignore this email: nothing happens until you accept.",
+      "footer": "You receive this email because someone invited this address to a {productName} store."
     }
   },
   "storefront": {
@@ -37,6 +493,7 @@
     },
     "toast": {
       "close": "Dismiss notification",
+      "label": "Notification",
       "region": "Notifications ({hotkey})"
     }
   }

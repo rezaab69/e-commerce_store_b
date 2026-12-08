@@ -27,7 +27,8 @@ Terms are used with exactly these meanings across all documents, code, APIs and 
 | **Data plane** | Per-store commerce data: catalog, customers, carts, orders, content, theme instances. Every table carries `store_id`. |
 | **Cell** | A future scaling unit: a complete copy of the data plane serving a subset of stores. The control plane routes each store to its cell. |
 | **Plan** | A subscription tier offered to merchants. |
-| **Entitlement** | A feature flag or numeric limit granted by a plan (for example `domains.custom`, `staff.max`). |
+| **Entitlement** | A feature, limit or value granted by a plan (for example `domains.custom`, `staff.max`), possibly overridden for one store. Permanent, unlike a feature flag. |
+| **Feature flag** | A temporary switch for unfinished work, turned on for some stores, a share of stores or platform staff without a release (`pnpm flags`), and removed once the feature is released. Disabled, it is a kill switch. |
 | **Handle** | A URL-safe identifier. A store's handle is globally unique and forms its subdomain. Product, collection, page and blog handles are unique within a store. |
 | `PLATFORM_DOMAIN` | Placeholder for the platform's own domain: hosts the marketing site, `admin.` and `api.`. |
 | `STORES_DOMAIN` | Placeholder for the separate registrable domain under which every store gets `<handle>.<STORES_DOMAIN>`. Kept separate from `PLATFORM_DOMAIN` so merchant-controlled content can never touch platform cookies. |

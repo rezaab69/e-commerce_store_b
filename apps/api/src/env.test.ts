@@ -39,6 +39,10 @@ const production = {
   PLATFORM_DOMAIN: 'example.com',
   DATABASE_URL: 'postgres://sb_runtime:secret@db.internal:5432/storebuilder',
   VALKEY_URL: 'rediss://cache.internal:6380',
+  ADMIN_URL: 'https://admin.example.com',
+  SMTP_URL: 'smtps://mailer:secret@smtp.internal:465',
+  EMAIL_FROM: 'Example <no-reply@example.com>',
+  STORES_DOMAIN: 'example-stores.com',
 };
 
 describe('loadApiEnv', () => {
@@ -51,12 +55,18 @@ describe('loadApiEnv', () => {
       PORT: 4000,
       PLATFORM_DOMAIN: 'storebuilder.localhost',
       DATABASE_URL: LOCAL_DEFAULTS.DATABASE_URL,
+      SYSTEM_DATABASE_URL: LOCAL_DEFAULTS.SYSTEM_DATABASE_URL,
       DATABASE_POOL_MAX: 10,
       VALKEY_URL: 'redis://127.0.0.1:6379',
       LOG_LEVEL: 'info',
       WORKER_CONCURRENCY: 5,
       SHUTDOWN_DELAY_MS: 0,
       SHUTDOWN_TIMEOUT_MS: 25_000,
+      TRUST_PROXY_HOPS: 0,
+      STORES_DOMAIN: 'stores.localhost',
+      ADMIN_URL: 'http://localhost:5173',
+      SMTP_URL: 'smtp://127.0.0.1:1025',
+      EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
     });
     expect(env.RELEASE_COMMIT).toBeUndefined();
     expect(Object.isFrozen(env)).toBe(true);
@@ -96,12 +106,27 @@ describe('loadApiEnv', () => {
   it('applies no local default in staging and production', () => {
     for (const APP_ENV of ['staging', 'production']) {
       expect(issuesOf(() => loadApiEnv({ envFile: missingFile, source: { APP_ENV } }))).toEqual([
+        { variable: 'ADMIN_URL', message: 'is required' },
         { variable: 'DATABASE_URL', message: 'is required' },
+        { variable: 'EMAIL_FROM', message: 'is required' },
         { variable: 'HOST', message: 'is required' },
         { variable: 'PLATFORM_DOMAIN', message: 'is required' },
+        { variable: 'SMTP_URL', message: 'is required' },
+        { variable: 'STORES_DOMAIN', message: 'is required' },
         { variable: 'VALKEY_URL', message: 'is required' },
       ]);
     }
+  });
+
+  it('gives the system role’s address only where it is set, outside development', () => {
+    const api = loadApiEnv({ envFile: missingFile, source: production });
+    const worker = loadApiEnv({
+      envFile: missingFile,
+      source: { ...production, SYSTEM_DATABASE_URL: 'postgres://sb_system:s@db.internal:5432/x' },
+    });
+
+    expect(api.SYSTEM_DATABASE_URL).toBeUndefined();
+    expect(worker.SYSTEM_DATABASE_URL).toBe('postgres://sb_system:s@db.internal:5432/x');
   });
 
   it('accepts a complete production configuration', () => {
@@ -126,17 +151,23 @@ describe('loadApiEnv', () => {
           DATABASE_POOL_MAX: '0',
           LOG_LEVEL: 'loud',
           RELEASE_COMMIT: 'main',
+          ADMIN_URL: 'ftp://admin.example.com',
+          SMTP_URL: 'http://smtp.internal',
+          TRUST_PROXY_HOPS: '9',
         },
       }),
     );
 
     expect(issues.map(({ variable }) => variable)).toEqual([
+      'ADMIN_URL',
       'APP_ENV',
       'DATABASE_POOL_MAX',
       'DATABASE_URL',
       'LOG_LEVEL',
       'PLATFORM_DOMAIN',
       'RELEASE_COMMIT',
+      'SMTP_URL',
+      'TRUST_PROXY_HOPS',
     ]);
     expect(JSON.stringify(issues)).not.toContain('secret-host');
   });

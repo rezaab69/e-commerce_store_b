@@ -7,7 +7,22 @@ import {
 import { appError, err, ok, validationError } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
-import { AppErrorException, orProblem, toAppError } from './problem-filter.ts';
+import { AppErrorException, orProblem, problemHeaders, toAppError } from './problem-filter.ts';
+
+describe('problemHeaders', () => {
+  it('tells a rate-limited client when to retry (API design §8)', () => {
+    const limited = appError('rate_limited', 'Slow down.', { meta: { retryAfterSeconds: 42 } });
+
+    expect(problemHeaders(limited)).toEqual({ 'retry-after': '42' });
+  });
+
+  it('adds nothing to other problems, or without a retry time', () => {
+    const conflict = appError('conflict', 'Taken.', { meta: { retryAfterSeconds: 1 } });
+
+    expect(problemHeaders(appError('rate_limited', 'Slow down.'))).toEqual({});
+    expect(problemHeaders(conflict)).toEqual({});
+  });
+});
 
 function fastifyError(statusCode: number, code = 'FST_ERR_CTP_INVALID_MEDIA_TYPE'): Error {
   return Object.assign(new Error('raw framework message'), { statusCode, code });

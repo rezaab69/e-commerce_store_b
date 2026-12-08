@@ -1,0 +1,96 @@
+// Every use case of the module, built once from its dependencies.
+import {
+  CreateAccountOrganization,
+  GetOrganization,
+  ListOrganizations,
+  UpdateOrganization,
+} from './organizations.ts';
+import {
+  AcceptInvitation,
+  CreateInvitation,
+  IssueInvitationEmail,
+  ListInvitations,
+  PreviewInvitation,
+  ResendInvitation,
+  RevokeInvitation,
+} from './invitations.ts';
+import { GetMe } from './me.ts';
+import type { TenancyDependencies } from './ports.ts';
+import { GetGeneralSettings, UpdateGeneralSettings } from './settings.ts';
+import {
+  ChangeMemberRole,
+  ListMembers,
+  ListOrganizationMembers,
+  ListRoles,
+  RemoveMember,
+} from './staff.ts';
+import {
+  ChangeStoreStatus,
+  CreateStore,
+  GetStore,
+  ListStores,
+  ProvisionStore,
+  ResolveStoreAccess,
+  UpdateStore,
+} from './stores.ts';
+
+export interface TenancyUseCases {
+  readonly createAccountOrganization: CreateAccountOrganization;
+  readonly listOrganizations: ListOrganizations;
+  readonly getOrganization: GetOrganization;
+  readonly updateOrganization: UpdateOrganization;
+  readonly createStore: CreateStore;
+  readonly provisionStore: ProvisionStore;
+  readonly listStores: ListStores;
+  readonly resolveStoreAccess: ResolveStoreAccess;
+  readonly getStore: GetStore;
+  readonly updateStore: UpdateStore;
+  readonly changeStoreStatus: ChangeStoreStatus;
+  readonly getGeneralSettings: GetGeneralSettings;
+  readonly updateGeneralSettings: UpdateGeneralSettings;
+  readonly getMe: GetMe;
+  readonly listOrganizationMembers: ListOrganizationMembers;
+  readonly listRoles: ListRoles;
+  readonly listMembers: ListMembers;
+  readonly changeMemberRole: ChangeMemberRole;
+  readonly removeMember: RemoveMember;
+  readonly listInvitations: ListInvitations;
+  readonly createInvitation: CreateInvitation;
+  readonly resendInvitation: ResendInvitation;
+  readonly revokeInvitation: RevokeInvitation;
+  readonly previewInvitation: PreviewInvitation;
+  readonly acceptInvitation: AcceptInvitation;
+  readonly issueInvitationEmail: IssueInvitationEmail;
+}
+
+export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCases {
+  const provisionStore = new ProvisionStore(deps);
+  return Object.freeze({
+    createAccountOrganization: new CreateAccountOrganization(deps),
+    listOrganizations: new ListOrganizations(deps),
+    getOrganization: new GetOrganization(deps),
+    updateOrganization: new UpdateOrganization(deps),
+    createStore: new CreateStore(deps, provisionStore),
+    provisionStore,
+    listStores: new ListStores(deps),
+    resolveStoreAccess: new ResolveStoreAccess(deps),
+    getStore: new GetStore(deps),
+    updateStore: new UpdateStore(deps),
+    changeStoreStatus: new ChangeStoreStatus(deps),
+    getGeneralSettings: new GetGeneralSettings(deps),
+    updateGeneralSettings: new UpdateGeneralSettings(deps),
+    getMe: new GetMe(deps),
+    listOrganizationMembers: new ListOrganizationMembers(deps),
+    listRoles: new ListRoles(deps),
+    listMembers: new ListMembers(deps),
+    changeMemberRole: new ChangeMemberRole(deps),
+    removeMember: new RemoveMember(deps),
+    listInvitations: new ListInvitations(deps),
+    createInvitation: new CreateInvitation(deps),
+    resendInvitation: new ResendInvitation(deps),
+    revokeInvitation: new RevokeInvitation(deps),
+    previewInvitation: new PreviewInvitation(deps),
+    acceptInvitation: new AcceptInvitation(deps),
+    issueInvitationEmail: new IssueInvitationEmail(deps),
+  });
+}

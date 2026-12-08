@@ -18,6 +18,8 @@
     "db:migrate": "node packages/db/src/cli.ts migrate",
     "db:seed": "node packages/db/src/cli.ts seed",
     "dev": "turbo run dev",
+    "events": "pnpm --filter @sb/api events",
+    "flags": "pnpm --filter @sb/api flags",
     "format": "prettier --write .",
     "gen:module": "node tools/generators/src/cli.ts module",
     "infra:bootstrap": "node tools/infra/src/cli.ts bootstrap",

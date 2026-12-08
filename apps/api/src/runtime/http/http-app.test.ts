@@ -6,23 +6,45 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import {
   defineRoute,
+  type Permission,
   Problem,
+  StoreId,
   ROUTE_CONTRACTS,
   type RouteContract,
   type RouteInput,
   type RouteReplyBody,
 } from '@sb/contracts';
-import { appError, createUuidV7Generator, err } from '@sb/core';
+import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
+import {
+  type AppError,
+  appError,
+  createUuidV7Generator,
+  encodeTypeId,
+  err,
+  notFoundError,
+  ok,
+  type Result,
+  type Uuid,
+} from '@sb/core';
+import type { ErrorReport, ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { testTelemetry } from '../../../test/telemetry.ts';
 import { AppModule } from '../../app.module.ts';
+import { fakeValkey } from '../../test-support/fake-valkey.ts';
 import { loadApiEnv, LOCAL_DEFAULTS } from '../../env.ts';
+import type { AuditEntry } from '../audit/audit-log.ts';
+import { noteAudit } from '../audit/audit-notes.ts';
+import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
 import { type DependencyCheck, ReadinessService } from '../health/readiness.ts';
+import { annotateCorrelation } from '../correlation.ts';
 import { createLogger } from '../logging/logger.ts';
-import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, VALKEY } from '../tokens.ts';
-import { ContractInput, Endpoint } from './endpoint.ts';
+import { UnitOfWork } from '../database/unit-of-work.ts';
+import type { StoreAccess, StoreContext, StoreRequest } from '../tenant/store-context.ts';
+import { DATABASE_CONNECTION, LOGGER, READINESS_CHECKS, STORE_ACCESS, VALKEY } from '../tokens.ts';
+import { ContractInput, CurrentStore, Endpoint } from './endpoint.ts';
 import {
   BODY_LIMIT_BYTES,
   createFastifyAdapter,
@@ -31,6 +53,9 @@ import {
 } from './http-app.ts';
 import { orProblem } from './problem-filter.ts';
 
+/** What a browser on the admin's origin sends with a change (security §6.3). */
+const BROWSER = { origin: 'http://localhost:5173', 'x-requested-with': 'fetch' };
+
 // Fixture routes for the cases the system routes do not exercise.
 const echo = defineRoute({
   operationId: 'echo',
@@ -38,6 +63,8 @@ const echo = defineRoute({
   method: 'POST',
   path: '/admin/v1/echo/{name}',
   summary: 'Echo',
+  permission: 'account',
+  audit: 'echo.changed',
   params: z.object({ name: z.string().regex(/^[a-z]+$/) }),
   query: z.object({ times: z.coerce.number().int().min(1).max(3).default(1) }),
   body: z.object({ text: z.string().min(1) }),
@@ -49,6 +76,7 @@ const explode = defineRoute({
   method: 'GET',
   path: '/admin/v1/explode',
   summary: 'Fails unexpectedly',
+  permission: 'account',
   responses: { 200: z.object({ ok: z.boolean() }) },
 });
 const misbehave = defineRoute({
@@ -57,6 +85,7 @@ const misbehave = defineRoute({
   method: 'GET',
   path: '/admin/v1/misbehave',
   summary: 'Breaks its own contract',
+  permission: 'account',
   responses: { 200: z.object({ count: z.int() }) },
 });
 const reject = defineRoute({
@@ -65,17 +94,145 @@ const reject = defineRoute({
   method: 'GET',
   path: '/admin/v1/reject',
   summary: 'Fails as expected',
+  permission: 'account',
   responses: { 200: z.object({ ok: z.boolean() }), 409: Problem },
 });
+/** Resolved by the slow handler when it starts, so a test can close the app mid-request. */
+let slowStarted = Promise.withResolvers<undefined>();
+
 const slow = defineRoute({
   operationId: 'slow',
   surface: 'admin',
   method: 'GET',
   path: '/admin/v1/slow',
   summary: 'Takes a while',
+  permission: 'account',
   responses: { 200: z.object({ done: z.literal(true) }) },
 });
-const FIXTURE_ROUTES: readonly RouteContract[] = [echo, explode, misbehave, reject, slow];
+const identify = defineRoute({
+  operationId: 'identify',
+  surface: 'admin',
+  method: 'GET',
+  path: '/admin/v1/identify',
+  summary: 'Learns its store and actor',
+  permission: 'account',
+  responses: { 200: z.object({ ok: z.boolean() }) },
+});
+const leak = defineRoute({
+  operationId: 'leak',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/leak',
+  summary: 'Logs personal data and fails a query with it',
+  permission: 'account',
+  audit: 'leak.changed',
+  body: z.object({ email: z.string(), password: z.string() }),
+  responses: { 200: z.object({ ok: z.boolean() }) },
+});
+const probeStore = defineRoute({
+  operationId: 'probeStore',
+  surface: 'admin',
+  method: 'PATCH',
+  path: '/admin/v1/stores/{storeId}/probe',
+  summary: 'Learns its store',
+  permission: 'store:manage',
+  audit: 'store.changed',
+  params: z.object({ storeId: StoreId }),
+  body: z.object({ note: z.string().min(1) }),
+  responses: {
+    200: z.object({ storeId: z.string(), actor: z.string() }),
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    422: Problem,
+  },
+});
+const FIXTURE_ROUTES: readonly RouteContract[] = [
+  echo,
+  explode,
+  misbehave,
+  reject,
+  slow,
+  identify,
+  leak,
+  probeStore,
+];
+
+const STORE_ID = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
+const MEMBER = '0193a9c4-1a2b-7c3d-8e4f-000000000001' as Uuid;
+const MEMBER_COOKIE = 'sb_session=member';
+/** A member whose role may read the store but not manage it. */
+const READER_COOKIE = 'sb_session=reader';
+const STRANGER_COOKIE = 'sb_session=stranger';
+
+/** Store access by cookie, as the tenancy module decides it: a member, a stranger, no session. */
+class FakeStoreAccess implements StoreAccess {
+  readonly asked: Uuid[] = [];
+
+  resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>> {
+    this.asked.push(storeId);
+    const { cookie } = request.headers;
+    if (cookie === undefined) return Promise.resolve(err(appError('unauthenticated', 'Sign in.')));
+    if (cookie !== MEMBER_COOKIE && cookie !== READER_COOKIE) {
+      return Promise.resolve(err(notFoundError('Store')));
+    }
+    const permissions = new Set<Permission>(
+      cookie === MEMBER_COOKIE ? ['store:read', 'store:manage'] : ['store:read'],
+    );
+    return Promise.resolve(
+      ok({
+        storeId,
+        actor: {
+          kind: 'user',
+          userId: MEMBER,
+          organizationRole: 'owner',
+          storeRoleId: null,
+          permissions,
+        },
+      }),
+    );
+  }
+}
+
+/** A unit of work that records whether each unit committed or rolled back, and its audit entries. */
+class FakeUnits {
+  readonly outcomes: string[] = [];
+  readonly audited: AuditEntry[] = [];
+
+  /** The store's audit trail, writing into the unit as the real one does. */
+  readonly trail = {
+    record: (entry: AuditEntry): Promise<void> => {
+      this.audited.push(entry);
+      this.outcomes.push(`audited ${entry.action}`);
+      return Promise.resolve();
+    },
+  };
+
+  async run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T> {
+    try {
+      const result = await fn();
+      this.outcomes.push(`committed ${context.storeId}`);
+      return result;
+    } catch (error) {
+      this.outcomes.push(`rolled back ${context.storeId}`);
+      throw error;
+    }
+  }
+}
+
+/** An error shaped as drizzle-orm 0.45 throws it, caused by a pg error quoting the row. */
+class DrizzleQueryError extends Error {
+  readonly params: unknown[];
+
+  constructor(params: unknown[]) {
+    super(`Failed query: insert into "users" ("email") values ($1)\nparams: ${params.join(',')}`);
+    this.params = params;
+    this.cause = Object.assign(new Error('duplicate key value violates unique constraint'), {
+      code: '23505',
+      detail: `Key (email)=(${String(params[0])}) already exists.`,
+    });
+  }
+}
 
 @Controller()
 class FixtureController {
@@ -114,8 +271,34 @@ class FixtureController {
 
   @Endpoint(slow)
   async slow(): Promise<RouteReplyBody<typeof slow, 200>> {
+    slowStarted.resolve(undefined);
     await sleep(300);
     return { done: true };
+  }
+
+  @Endpoint(identify)
+  identify(): RouteReplyBody<typeof identify, 200> {
+    annotateCorrelation({ storeId: STORE_ID, actorId: 'usr_1' });
+    this.#logger.info({ event: 'identify.handled' }, 'identified');
+    return { ok: true };
+  }
+
+  @Endpoint(probeStore)
+  probeStore(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() input: RouteInput<typeof probeStore>,
+  ): RouteReplyBody<typeof probeStore, 200> {
+    if (input.body.note === 'fail') throw new Error('the handler failed');
+    noteAudit({ note: input.body.note });
+    this.#logger.info({ event: 'probe.handled' }, 'probed');
+    return { storeId: store.storeId, actor: store.actor.kind };
+  }
+
+  @Endpoint(leak)
+  leak(@ContractInput() input: RouteInput<typeof leak>): never {
+    // Careless code: the whole body goes to the log, and a failed query quotes the email.
+    this.#logger.info({ event: 'leak.body', body: input.body }, 'body');
+    throw new DrizzleQueryError([input.body.email]);
   }
 }
 
@@ -155,6 +338,8 @@ interface Harness {
   readonly database: Switch;
   readonly valkey: Switch;
   readonly logs: () => Line[];
+  readonly access: FakeStoreAccess;
+  readonly units: FakeUnits;
 }
 
 const running: NestFastifyApplication[] = [];
@@ -167,6 +352,24 @@ interface StartOptions {
   readonly modules?: readonly Type[];
   readonly contracts?: readonly RouteContract[];
   readonly source?: Record<string, string>;
+  readonly errors?: ErrorReporter;
+}
+
+interface Report {
+  readonly error: unknown;
+  readonly details: ErrorReport | undefined;
+}
+
+/** An error reporter that keeps what it is given. */
+function recordingReporter(): ErrorReporter & { readonly reports: Report[] } {
+  const reports: Report[] = [];
+  return {
+    reports,
+    report: (error, details) => {
+      reports.push({ error, details });
+    },
+    flush: () => Promise.resolve(true),
+  };
 }
 
 async function start(options: StartOptions = {}): Promise<Harness> {
@@ -187,17 +390,29 @@ async function start(options: StartOptions = {}): Promise<Harness> {
   });
   const database = dependency('database', true);
   const valkey = dependency('valkey', false);
+  const access = new FakeStoreAccess();
+  const units = new FakeUnits();
   const moduleRef = await Test.createTestingModule({
-    imports: [AppModule.forRoot(env, logger), ...(options.modules ?? [FixtureModule])],
+    imports: [
+      AppModule.forRoot(env, logger, options.errors),
+      ...(options.modules ?? [FixtureModule]),
+    ],
   })
     .overrideProvider(DATABASE_CONNECTION)
     .useValue({ db: {}, pool: {}, close: () => Promise.resolve() })
     .overrideProvider(VALKEY)
-    .useValue({ connect: () => Promise.resolve(), quit: () => Promise.resolve(), status: 'ready' })
+    .useValue(fakeValkey())
     .overrideProvider(READINESS_CHECKS)
     .useValue([database, valkey])
+    .overrideProvider(STORE_ACCESS)
+    .useValue(access)
+    .overrideProvider(UnitOfWork)
+    .useValue(units)
+    .overrideProvider(StoreAuditTrail)
+    .useValue(units.trail)
     .compile();
   const ids = createUuidV7Generator();
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options as a class; an object literal is its documented form
   const app = moduleRef.createNestApplication<NestFastifyApplication>(createFastifyAdapter(ids), {
     ...NEST_HTTP_OPTIONS,
     logger: false,
@@ -214,6 +429,8 @@ async function start(options: StartOptions = {}): Promise<Harness> {
     database,
     valkey,
     logs: () => chunks.map((chunk) => JSON.parse(chunk) as Line),
+    access,
+    units,
   };
 }
 
@@ -305,6 +522,7 @@ describe('the HTTP application', () => {
 
       const response = await app.inject({
         method: 'POST',
+        headers: BROWSER,
         url: '/admin/v1/echo/bob?times=2',
         payload: { text: 'hi', ignored: true },
       });
@@ -318,6 +536,7 @@ describe('the HTTP application', () => {
 
       const response = await app.inject({
         method: 'POST',
+        headers: BROWSER,
         url: '/admin/v1/echo/bob?times=9',
         payload: { text: '' },
       });
@@ -340,6 +559,7 @@ describe('the HTTP application', () => {
 
       const response = await app.inject({
         method: 'POST',
+        headers: BROWSER,
         url: '/admin/v1/echo/Bob',
         payload: { text: 'hi' },
       });
@@ -359,6 +579,145 @@ describe('the HTTP application', () => {
         detail: 'The handle is taken.',
         meta: { field: 'handle' },
       });
+    });
+  });
+
+  describe('store routes (P1.3.1, P1.3.6)', () => {
+    const probe = (storeId: string = encodeTypeId('store', STORE_ID as Uuid)): string =>
+      `/admin/v1/stores/${storeId}/probe`;
+
+    it('runs a member’s request in a unit of work of the store, with its context', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json()).toEqual({ storeId: STORE_ID, actor: 'user' });
+      expect(units.outcomes).toEqual(['audited store.changed', `committed ${STORE_ID}`]);
+    });
+
+    it('records the route’s audit entry in the unit of work, with the handler’s notes (P1.5.1)', async () => {
+      const { app, units } = await start();
+
+      await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(units.audited).toEqual([
+        {
+          action: 'store.changed',
+          actor: { type: 'user', id: MEMBER },
+          resourceType: 'store',
+          resourceId: STORE_ID,
+          summary: { fields: ['note'], note: 'hello' },
+          occurredAt: expect.any(Date) as unknown,
+        },
+      ]);
+    });
+
+    it.each([
+      ['no session', undefined, 401, 'unauthenticated'],
+      ['a stranger', STRANGER_COOKIE, 404, 'not_found'],
+    ])(
+      'answers %s before validating the input, without running the handler',
+      async (_, cookie, status, code) => {
+        const { app, units } = await start();
+
+        const response = await app.inject({
+          method: 'PATCH',
+          url: probe(),
+          headers: { ...BROWSER, ...(cookie === undefined ? {} : { cookie }) },
+          payload: { note: '' },
+        });
+
+        expect(response.statusCode).toBe(status);
+        expect(response.json()).toMatchObject({ code });
+        expect(units.outcomes).toEqual([]);
+      },
+    );
+
+    it('answers 403 to a member without the route’s permission, before validating the input', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { ...BROWSER, cookie: READER_COOKIE },
+        payload: { note: '' },
+      });
+
+      expect(response.statusCode).toBe(403);
+      expect(response.json()).toMatchObject({
+        code: 'forbidden',
+        meta: { permission: 'store:manage' },
+      });
+      expect(units.outcomes).toEqual([]);
+    });
+
+    it('answers 404 to a malformed store identifier without looking the caller up', async () => {
+      const { app, access } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe('prod_01jcz7m3k8e4rt5v6w7x8y9zab'),
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(response.statusCode).toBe(404);
+      expect(response.json()).toMatchObject({ code: 'not_found' });
+      expect(access.asked).toEqual([]);
+    });
+
+    it('validates a member’s input before opening the unit', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: '' },
+      });
+
+      expect(response.statusCode).toBe(422);
+      expect(units.outcomes).toEqual([]);
+    });
+
+    it('rolls the unit back when the handler fails', async () => {
+      const { app, units } = await start();
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: probe(),
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: 'fail' },
+      });
+
+      expect(response.statusCode).toBe(500);
+      expect(units.outcomes).toEqual([`rolled back ${STORE_ID}`]);
+      expect(units.audited).toEqual([]);
+    });
+
+    it('leaves routes outside every store alone', async () => {
+      const { app, access, units } = await start();
+
+      await app.inject({
+        method: 'POST',
+        headers: BROWSER,
+        url: '/admin/v1/echo/ada',
+        payload: { text: 'hi' },
+      });
+
+      expect(access.asked).toEqual([]);
+      expect(units.outcomes).toEqual([]);
     });
   });
 
@@ -410,7 +769,10 @@ describe('the HTTP application', () => {
           method,
           url,
           ...(payload === undefined ? {} : { payload }),
-          ...(contentType === undefined ? {} : { headers: { 'content-type': contentType } }),
+          headers: {
+            ...BROWSER,
+            ...(contentType === undefined ? {} : { 'content-type': contentType }),
+          },
         });
 
         expect(response.statusCode).toBe(status);
@@ -459,6 +821,7 @@ describe('the HTTP application', () => {
 
       const response = await app.inject({
         method: 'POST',
+        headers: BROWSER,
         url: '/admin/v1/echo/bob',
         payload: { text: 'hi' },
       });
@@ -481,6 +844,7 @@ describe('the HTTP application', () => {
 
       const response = await app.inject({
         method: 'POST',
+        headers: BROWSER,
         url: '/admin/v1/echo/bob',
         payload: { text: 'hi' },
       });
@@ -511,6 +875,180 @@ describe('the HTTP application', () => {
       const request = logs().find((line) => line.event === 'http.request');
       expect(request).toMatchObject({ route: null, status: 404 });
       expect(JSON.stringify(logs())).not.toContain('someone@example.com');
+    });
+  });
+
+  describe('telemetry', () => {
+    beforeEach(() => {
+      testTelemetry().reset();
+    });
+
+    function serverSpans(): ReturnType<ReturnType<typeof testTelemetry>['spans']> {
+      return testTelemetry()
+        .spans()
+        .filter((span) => span.kind === SpanKind.SERVER);
+    }
+
+    it('records each request as a server span named by its route, continuing the caller’s trace', async () => {
+      const { app, logs } = await start();
+      const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/admin/v1/echo/bob?times=2',
+        payload: { text: 'hi' },
+        headers: { ...BROWSER, traceparent: `00-${traceId}-00f067aa0ba902b7-01` },
+      });
+
+      const [span] = serverSpans();
+      expect(span).toMatchObject({
+        name: 'POST /admin/v1/echo/:name',
+        attributes: {
+          'http.request.method': 'POST',
+          'http.route': '/admin/v1/echo/:name',
+          'http.response.status_code': 200,
+          'sb.request.id': response.headers['x-request-id'],
+        },
+      });
+      expect(span?.spanContext().traceId).toBe(traceId);
+      expect(span?.parentSpanContext?.spanId).toBe('00f067aa0ba902b7');
+      expect(span?.status.code).toBe(SpanStatusCode.UNSET);
+      // Neither the path nor the query string is recorded: they can carry identifiers and tokens.
+      expect(JSON.stringify(span?.attributes)).not.toMatch(/bob|times/);
+      expect(logs().find((line) => line.event === 'http.request')).toMatchObject({
+        traceId,
+        spanId: span?.spanContext().spanId,
+      });
+    });
+
+    it('marks a server error on its span and reports the defect once, with its route and trace', async () => {
+      const errors = recordingReporter();
+      const { app } = await start({ errors });
+
+      const response = await app.inject({ method: 'GET', url: '/admin/v1/explode' });
+
+      const [span] = serverSpans();
+      expect(span?.status.code).toBe(SpanStatusCode.ERROR);
+      expect(span?.attributes).toMatchObject({
+        'http.response.status_code': 500,
+        'error.type': '500',
+      });
+      expect(span?.events.map(({ name }) => name)).toEqual(['exception']);
+      expect(errors.reports).toHaveLength(1);
+      expect(errors.reports[0]?.details).toEqual({
+        tags: {
+          route: '/admin/v1/explode',
+          method: 'GET',
+          requestId: response.headers['x-request-id'],
+          storeId: undefined,
+        },
+        traceId: span?.spanContext().traceId,
+        spanId: span?.spanContext().spanId,
+      });
+    });
+
+    it('reports no expected failure and leaves client errors unmarked', async () => {
+      const errors = recordingReporter();
+      const { app } = await start({ errors });
+
+      await app.inject({ method: 'GET', url: '/admin/v1/reject' });
+      await app.inject({ method: 'GET', url: '/admin/v1/nothing' });
+
+      expect(errors.reports).toEqual([]);
+      expect(serverSpans().map(({ name, status }) => [name, status.code])).toEqual([
+        ['GET /admin/v1/reject', SpanStatusCode.UNSET],
+        ['GET', SpanStatusCode.UNSET],
+      ]);
+    });
+
+    it('names the store and actor on the log lines that follow and on the span', async () => {
+      const { app, logs } = await start();
+
+      await app.inject({ method: 'GET', url: '/admin/v1/identify' });
+
+      for (const event of ['identify.handled', 'http.request']) {
+        expect(logs().find((line) => line.event === event)).toMatchObject({
+          storeId: STORE_ID,
+          actorId: 'usr_1',
+        });
+      }
+      expect(serverSpans()[0]?.attributes).toMatchObject({
+        'sb.store.id': STORE_ID,
+        'sb.actor.id': 'usr_1',
+      });
+    });
+
+    it('names the member acting on a store route as the actor', async () => {
+      const { app, logs } = await start();
+
+      await app.inject({
+        method: 'PATCH',
+        url: `/admin/v1/stores/${encodeTypeId('store', STORE_ID as Uuid)}/probe`,
+        headers: { ...BROWSER, cookie: MEMBER_COOKIE },
+        payload: { note: 'hello' },
+      });
+
+      expect(logs().find((line) => line.event === 'probe.handled')).toMatchObject({
+        actorId: encodeTypeId('usr', MEMBER),
+      });
+    });
+
+    it('counts requests by route and status', async () => {
+      const { app } = await start();
+
+      await app.inject({ method: 'GET', url: '/healthz' });
+      await app.inject({ method: 'GET', url: '/healthz' });
+
+      const durations = (await testTelemetry().metrics())
+        .at(-1)
+        ?.scopeMetrics.flatMap(({ metrics }) => metrics)
+        .find(({ descriptor }) => descriptor.name === 'http.server.request.duration');
+      expect(
+        durations?.dataPoints.find(({ attributes }) => attributes['http.route'] === '/healthz'),
+      ).toMatchObject({
+        attributes: { 'http.request.method': 'GET', 'http.response.status_code': 200 },
+        value: { count: expect.any(Number) as unknown },
+      });
+    });
+  });
+
+  describe('redaction', () => {
+    it('keeps credentials and personal data out of every log line and exported span', async () => {
+      testTelemetry().reset();
+      const errors = recordingReporter();
+      const { app, logs } = await start({ errors });
+      const secrets = ['token-secret-1', 'cookie-secret-2', 'ana@example.com', 'password-secret-3'];
+
+      const response = await app.inject({
+        method: 'POST',
+        url: '/admin/v1/leak?email=ana@example.com',
+        headers: {
+          ...BROWSER,
+          authorization: 'Bearer token-secret-1',
+          cookie: 'sid=cookie-secret-2',
+        },
+        payload: { email: 'ana@example.com', password: 'password-secret-3' },
+      });
+
+      expect(response.statusCode).toBe(500);
+      const written = JSON.stringify(logs());
+      const exported = JSON.stringify(
+        testTelemetry()
+          .spans()
+          .map(({ name, attributes, events, status }) => ({ name, attributes, events, status })),
+      );
+      for (const secret of secrets) {
+        expect(written).not.toContain(secret);
+        expect(exported).not.toContain(secret);
+      }
+      expect(logs().find((line) => line.event === 'leak.body')).toMatchObject({
+        body: { email: '[redacted]', password: '[redacted]' },
+      });
+      expect(logs().find((line) => line.event === 'http.unexpected_error')).toMatchObject({
+        err: { type: 'DrizzleQueryError', cause: { code: '23505' } },
+      });
+      // The defect is reported; the reporter reduces it before sending (@sb/telemetry's tests).
+      expect(errors.reports).toHaveLength(1);
     });
   });
 
@@ -565,8 +1103,11 @@ describe('the HTTP application', () => {
       const url = await app.getUrl();
       running.splice(running.indexOf(app), 1);
 
+      slowStarted = Promise.withResolvers<undefined>();
       const inFlight = fetch(`${url.replace('[::1]', '127.0.0.1')}/admin/v1/slow`);
-      await sleep(100);
+      // Closes once the handler runs, not after a guessed delay: on a loaded machine the request
+      // could otherwise arrive after the server stopped accepting connections.
+      await slowStarted.promise;
       await app.close();
       const response = await inFlight;
 

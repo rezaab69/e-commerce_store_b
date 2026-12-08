@@ -72,7 +72,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Lifetime | Idle timeout 7 days; absolute lifetime 30 days; rotated at sign-in, after MFA and on password change; all sessions revoked on password reset |
 | Email verification | Single-use token, valid 24 hours; required before a store can launch |
 | Password reset | Single-use token, valid 60 minutes; response never reveals whether the email exists |
-| Invitations | Single-use token, valid 7 days; bound to the invited email |
+| Invitations | Single-use token, valid 7 days; bound to the invited email; only its SHA-256 stored; it travels in the link's fragment and the request body, never in a URL the server sees; resending replaces it |
 | MFA (P7) | Authenticator-app codes plus single-use recovery codes stored hashed; can be required per organization; passkeys in P8 |
 | Step-up | Payment settings, ownership transfer, store closure, API tokens and MFA changes require authentication within the last 15 minutes |
 | Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
@@ -106,12 +106,15 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Transport | HTTPS only; HSTS on all platform and store domains |
 | Content-security policy | Strict, nonce-based for the admin and for checkout, order-status and account pages; a baseline policy for themed storefront pages |
 | Framing | Admin: not frameable. Storefront: frameable only by the admin origin, and only in draft mode |
-| Cross-origin requests | Auth and Admin APIs accept only the admin origin, with credentials. The Storefront API accepts publishable-key requests without credentials; stores may restrict origins |
+| Cross-origin requests | The Auth, Admin and System APIs accept only the admin origin (`ADMIN_URL`), with credentials; any other origin gets no CORS headers, so browsers withhold the response. Preflights are answered for the admin origin with the methods and the headers it may send (`Content-Type`, `X-Requested-With`, `Idempotency-Key`, `If-Match`, trace context), cached 10 minutes; responses expose `X-Request-Id`, `ETag`, `Idempotent-Replayed`, `RateLimit-*` and `Retry-After`. The Storefront API accepts publishable-key requests without credentials; stores may restrict origins (P3) |
+| API responses | Every API response sends HSTS (`max-age=63072000; includeSubDomains`), `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`: it is JSON that no page may run or frame. The API reference page outside production keeps every header but the policy |
 | Other headers | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` |
 
 ### 6.3 Request forgery
 
 Cookie-authenticated, state-changing requests must present an `Origin` on the allow-list **and** a custom header that browsers will not send cross-site without a successful preflight. Stores being on a different registrable domain means no merchant-controlled page is ever same-site with the admin.
+
+The API applies this to every request other than `GET` to the Auth and Admin APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an API token (P8) carry no cookie and will be exempt. The typed client (`packages/api-client`) sends the header.
 
 ### 6.4 Uploads
 
@@ -133,7 +136,7 @@ Edge rules protect against volumetric attacks; application limits are per store 
 
 ### 6.7 Errors and logs
 
-Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it.
+Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it. Errors in logs and error reports are serialized through an allow-list of fields, without the values drivers attach to them (query parameters, row values, command arguments). Exported traces carry no query strings, and error reports no request or user data (infrastructure §8).
 
 ## 7. Authorization and tenant isolation
 
@@ -160,7 +163,8 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Customers | Until erased on request or the store is deleted | Anonymized or deleted |
 | Carts without an email | 30 days after last activity | Deleted |
 | Carts with an email (abandoned checkouts) | 90 days | Deleted |
-| Merchant sessions | Until expiry plus 30 days | Deleted |
+| Merchant sessions | 30 days after they end (revoked, idle or expired) | Deleted nightly (`scheduled.identity_cleanup`) |
+| Emailed account tokens (email verification, password reset) | 1 day after they were used or expired | Deleted nightly (`scheduled.identity_cleanup`) |
 | Shopper sign-in codes · idempotency keys | 24 hours | Deleted |
 | Store audit log | 24 months (minimum 12) | Partition dropped |
 | Outbox events | 30 days after publication | Partition dropped |
@@ -195,9 +199,19 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 
 **Recorded:** sign-in and sign-out, failed sign-ins, password and MFA changes; membership, role and invitation changes; changes to payment, tax, shipping, checkout and domain settings; theme publishing; refunds, cancellations and manual payment marks; data exports and erasures; API token and app changes; every platform-staff action and impersonation session.
 
-**Each entry:** actor (user, staff, app or system), action, target, time, IP address, user agent, request identifier, and a summary of what changed — without secrets.
+**Each entry:** actor (user, staff, app or system; `anonymous` for a failed sign-in, whose author proved nothing), action, target, time, IP address, user agent, request identifier, and a summary of what changed. An entry never holds a secret, a password, a token, or the address typed into a failed sign-in.
 
-**Integrity:** the runtime role can insert and read audit rows but not update or delete them. Entries are retained per §9 and exposed to merchants in the admin (IDN-008).
+**Where:**
+- A store's entries go to `tenant.audit_logs`. Every other entry goes to `platform.audit_logs`: organization- and account-level changes, sign-ins, and invitation acceptances (with the organization and store).
+- Every Admin API route that changes something declares its action in its contract (`audit: 'member.removed'`, API design §5), and `defineRoute` refuses such a route without one.
+- For a route of a store, the endpoint interceptor records the entry in the request's unit of work after the handler succeeds. Its target is the identifier in the response or the path. Its summary is the fields of the body plus whatever the handler notes (`noteAudit`, for example the new role).
+- Account-level routes and the Auth API are recorded by their use cases, in the transaction of the change.
+- Either way, an entry exists exactly when its change was committed. The address and user agent come from the request and are never written to the logs (§8).
+- An integration test calls every audited route and checks its entry, so a new route cannot go unaudited unnoticed.
+
+Failed sign-ins that the attempt limits refuse are not recorded, so an attack cannot flood the log; the limits themselves are logged.
+
+**Integrity:** the runtime role can insert and read audit rows but not update or delete them, and has no privilege on the partitions themselves. Entries are retained per §9 and exposed to merchants in the admin (IDN-008).
 
 ## 13. Platform staff access
 

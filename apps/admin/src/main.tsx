@@ -1,16 +1,22 @@
 import './styles.css';
 
-import { QueryClient } from '@tanstack/react-query';
+import { createUuidV7Generator } from '@sb/core';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { createAdminApi } from './api.ts';
 import { App } from './app.tsx';
 import { env } from './env.ts';
+import { createAdminQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.ts';
 
-const queryClient = new QueryClient();
-const router = createAppRouter({ queryClient, api: createAdminApi(env.VITE_API_BASE_URL) });
+const { queryClient, setHandlers } = createAdminQueryClient();
+const router = createAppRouter({
+  queryClient,
+  api: createAdminApi(env.VITE_API_BASE_URL),
+  setApiErrorHandlers: setHandlers,
+  ids: createUuidV7Generator(),
+});
 
 const container = document.getElementById('root');
 if (container === null) throw new Error('index.html has no element with the id "root"');

@@ -14,6 +14,7 @@ export const ERROR_CODES = [
   'insufficient_stock',
   'cart_locked',
   'version_conflict',
+  'precondition_required',
   'payload_too_large',
   'unsupported_media_type',
   'validation_error',

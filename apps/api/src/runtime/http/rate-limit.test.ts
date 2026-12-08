@@ -1,0 +1,171 @@
+import { createStore, getHealth, getStore, signIn } from '@sb/contracts';
+import { manualClock } from '@sb/core';
+import { describe, expect, it } from 'vitest';
+
+import {
+  bucketOf,
+  InProcessRateLimiter,
+  RATE_LIMIT_RULES,
+  type ValkeyEval,
+  ValkeyRateLimiter,
+} from './rate-limit.ts';
+
+const RULE = { ratePerSecond: 1, burst: 2 };
+
+function request(changes: { ip?: string; cookie?: string; params?: unknown } = {}) {
+  return {
+    ip: changes.ip ?? '203.0.113.7',
+    headers: { cookie: changes.cookie },
+    params: changes.params ?? {},
+  };
+}
+
+describe('bucketOf (API design §8)', () => {
+  const storeId = 'store_01jcz7m3k8e4rt5v6w7x8y9zab';
+
+  it('gives a route of a store a bucket per store and session', () => {
+    const cookie = '__Host-sb_session=token-a; theme=dark';
+    const first = bucketOf(getStore, request({ cookie, params: { storeId } }));
+    const otherStore = bucketOf(getStore, request({ cookie, params: { storeId: 'store_other' } }));
+    const otherSession = bucketOf(
+      getStore,
+      request({ cookie: '__Host-sb_session=token-b', params: { storeId } }),
+    );
+    const otherAddress = bucketOf(
+      getStore,
+      request({ cookie, ip: '198.51.100.1', params: { storeId } }),
+    );
+
+    expect(first?.rule).toBe(RATE_LIMIT_RULES.admin);
+    expect(first?.key).toMatch(/^ratelimit:admin:[0-9a-f]{64}$/);
+    expect(otherStore?.key).not.toBe(first?.key);
+    expect(otherSession?.key).not.toBe(first?.key);
+    // The session is the client, wherever it calls from.
+    expect(otherAddress?.key).toBe(first?.key);
+  });
+
+  it('counts a client without a session by its address', () => {
+    const one = bucketOf(signIn, request());
+    const same = bucketOf(signIn, request({ cookie: 'theme=dark' }));
+    const other = bucketOf(signIn, request({ ip: '198.51.100.1' }));
+
+    expect(one?.rule).toBe(RATE_LIMIT_RULES.auth);
+    expect(same?.key).toBe(one?.key);
+    expect(other?.key).not.toBe(one?.key);
+  });
+
+  it('gives an account route one bucket per client, whatever its parameters', () => {
+    const cookie = '__Host-sb_session=token-a';
+
+    expect(bucketOf(createStore, request({ cookie, params: { orgId: 'org_1' } }))?.key).toBe(
+      bucketOf(createStore, request({ cookie, params: { orgId: 'org_2' } }))?.key,
+    );
+  });
+
+  it('keeps no address, token or store in the key', () => {
+    const key = bucketOf(
+      getStore,
+      request({ cookie: '__Host-sb_session=secret', params: { storeId } }),
+    )?.key;
+
+    expect(key).not.toMatch(/203\.0\.113\.7|secret|store_/);
+  });
+
+  it('does not limit the system routes', () => {
+    expect(bucketOf(getHealth, request())).toBeNull();
+  });
+});
+
+describe('InProcessRateLimiter', () => {
+  it('refuses once the burst is spent, and allows again as the bucket refills', async () => {
+    const clock = manualClock('2026-12-08T10:00:00.000Z');
+    const limiter = new InProcessRateLimiter(clock);
+
+    const verdicts = [
+      await limiter.take('k', RULE),
+      await limiter.take('k', RULE),
+      await limiter.take('k', RULE),
+    ];
+    clock.advance(1_000);
+    const later = await limiter.take('k', RULE);
+
+    expect(verdicts.map((verdict) => verdict.allowed)).toEqual([true, true, false]);
+    expect(verdicts[2]).toEqual({
+      allowed: false,
+      limit: 2,
+      remaining: 0,
+      resetSeconds: 2,
+      retryAfterSeconds: 1,
+    });
+    expect(later.allowed).toBe(true);
+  });
+
+  it('keeps each key apart, and at most `maxBuckets` of them', async () => {
+    const limiter = new InProcessRateLimiter(manualClock('2026-12-08T10:00:00.000Z'), {
+      maxBuckets: 2,
+    });
+
+    await limiter.take('a', RULE);
+    await limiter.take('a', RULE);
+    expect((await limiter.take('b', RULE)).allowed).toBe(true);
+    await limiter.take('c', RULE);
+
+    expect(limiter.size).toBe(2);
+    // `a` was the least recently used: it starts over with a full bucket.
+    expect((await limiter.take('a', RULE)).remaining).toBe(1);
+  });
+
+  it('forgets a bucket once it is full again', async () => {
+    const clock = manualClock('2026-12-08T10:00:00.000Z');
+    const limiter = new InProcessRateLimiter(clock);
+    await limiter.take('k', RULE);
+    await limiter.take('k', RULE);
+
+    clock.advance(5_000);
+
+    expect((await limiter.take('k', RULE)).remaining).toBe(1);
+  });
+});
+
+describe('ValkeyRateLimiter', () => {
+  const clock = manualClock('2026-12-08T10:00:00.000Z');
+
+  it('runs the bucket step in Valkey and reads its verdict', async () => {
+    const calls: unknown[][] = [];
+    const valkey: ValkeyEval = {
+      eval: (...args) => {
+        calls.push(args);
+        return Promise.resolve([1, '0.5']);
+      },
+    };
+    const limiter = new ValkeyRateLimiter(valkey, clock, new InProcessRateLimiter(clock));
+
+    const verdict = await limiter.take('ratelimit:admin:abc', RULE);
+
+    expect(verdict).toEqual({
+      allowed: true,
+      limit: 2,
+      remaining: 0,
+      resetSeconds: 2,
+      retryAfterSeconds: 0,
+    });
+    expect(calls[0]?.slice(1)).toEqual([1, 'ratelimit:admin:abc', 1, 2, clock.now().getTime()]);
+  });
+
+  it('falls back to the process while Valkey is unreachable, and says so', async () => {
+    const failures: unknown[] = [];
+    const valkey: ValkeyEval = { eval: () => Promise.reject(new Error('connection refused')) };
+    const limiter = new ValkeyRateLimiter(valkey, clock, new InProcessRateLimiter(clock), (error) =>
+      failures.push(error),
+    );
+
+    const verdicts = [
+      await limiter.take('k', RULE),
+      await limiter.take('k', RULE),
+      await limiter.take('k', RULE),
+    ];
+
+    expect(verdicts.map((verdict) => verdict.allowed)).toEqual([true, true, false]);
+    expect(failures).toHaveLength(3);
+  });
+});

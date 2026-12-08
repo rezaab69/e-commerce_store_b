@@ -8,6 +8,7 @@ import {
   type RouteInput,
   type RouteReplyBody,
   type RouteResponseBody,
+  storeScopeOf,
 } from './route.ts';
 
 const Product = z.object({ id: z.string(), title: z.string() });
@@ -19,13 +20,18 @@ const getProduct = {
   method: 'GET',
   path: '/admin/v1/stores/{storeId}/products/{productId}',
   summary: 'Get a product',
+  permission: 'products:read',
   params: z.object({ storeId: z.string(), productId: z.string() }),
-  responses: { 200: Product, 404: Problem },
+  responses: { 200: Product, 401: Problem, 403: Problem, 404: Problem },
 } as const satisfies RouteDefinition;
 
+/** Fields of a definition, any of which a case may replace or remove. */
+type DefinitionChanges = { readonly [K in keyof RouteDefinition]?: RouteDefinition[K] | undefined };
+
 /** Defines `getProduct` with some fields replaced, for the cases the types cannot rule out. */
-function variant(changes: Partial<RouteDefinition>): () => unknown {
-  return () => defineRoute({ ...getProduct, ...changes });
+function variant(changes: DefinitionChanges): () => unknown {
+  // Verified boundary: an inconsistent definition, as a caller without the types could write.
+  return () => defineRoute({ ...getProduct, ...changes } as RouteDefinition);
 }
 
 describe('defineRoute', () => {
@@ -44,8 +50,10 @@ describe('defineRoute', () => {
       method: 'DELETE',
       path: '/admin/v1/stores/{storeId}/products/{productId}',
       summary: 'Delete a product',
+      permission: 'products:delete',
+      audit: 'product.changed',
       params: getProduct.params,
-      responses: { 204: null, 404: Problem },
+      responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
     });
 
     expect(route.successStatus).toBe(204);
@@ -76,7 +84,7 @@ describe('defineRoute', () => {
     ).toBe(202);
   });
 
-  it.each<[string, Partial<RouteDefinition>, RegExp]>([
+  it.each<[string, DefinitionChanges, RegExp]>([
     ['an operation ID that is not camelCase', { operationId: 'get-product' }, /camelCase/],
     ['an empty summary', { summary: '  ' }, /summary/],
     ['a trailing slash', { path: '/admin/v1/stores/{storeId}/products/{productId}/' }, /segment/],
@@ -108,9 +116,90 @@ describe('defineRoute', () => {
     ['a 204 response with a body', { responses: { 204: Product } }, /204/],
     ['a missing body on a status other than 204', { responses: { 200: null } }, /null/],
     ['a body on a GET route', { body: Product }, /body/],
+    [
+      'a store route that does not declare 404',
+      { responses: { 200: Product, 401: Problem, 403: Problem } },
+      /declare 401 and 404/,
+    ],
+    [
+      'a store route that does not declare 401',
+      { responses: { 200: Product, 404: Problem } },
+      /declare 401 and 404/,
+    ],
+    [
+      'a store route that does not declare 403',
+      { responses: { 200: Product, 401: Problem, 404: Problem } },
+      /declare 403/,
+    ],
+    ['an Admin API route without a permission', { permission: undefined }, /permission/],
+    [
+      'a store route that declares the account permission',
+      { permission: 'account' },
+      /permission of the catalog/,
+    ],
+    [
+      'a store route with a permission outside the catalog',
+      // Verified boundary: a route defined without the types, as a JavaScript caller could.
+      { permission: 'products:sell' as NonNullable<RouteDefinition['permission']> },
+      /permission of the catalog/,
+    ],
+    [
+      'an account route that declares a permission of a store',
+      { path: '/admin/v1/me', params: undefined, permission: 'store:read' },
+      /account permission/,
+    ],
+    [
+      'a changing Admin API route without its audit action',
+      { method: 'DELETE', responses: { 204: null, 401: Problem, 403: Problem, 404: Problem } },
+      /audit action/,
+    ],
+    ['an audit action on a GET route', { audit: 'product.read' }, /only changing/],
+    [
+      'an audit action that is not <resource>.<verb>',
+      {
+        method: 'DELETE',
+        audit: 'Product deleted',
+        responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
+      },
+      /<resource>\.<past-tense verb>/,
+    ],
+    [
+      'an audit action on a route outside the Admin API',
+      {
+        surface: 'auth',
+        method: 'POST',
+        path: '/auth/v1/login',
+        params: undefined,
+        permission: undefined,
+        audit: 'user.signed_in',
+        responses: { 200: Product },
+      },
+      /only Admin API routes/,
+    ],
+    [
+      'a permission on a route outside the Admin API',
+      {
+        surface: 'storefront',
+        path: '/storefront/v1/products/{productId}',
+        params: z.object({ productId: z.string() }),
+      },
+      /only Admin API routes/,
+    ],
   ])('rejects %s', (_, changes, message) => {
     expect(variant(changes)).toThrow(InvariantError);
     expect(variant(changes)).toThrow(message);
+  });
+
+  it('accepts a changing Admin API route that names its audit action', () => {
+    const route = defineRoute({
+      ...getProduct,
+      operationId: 'deleteProduct',
+      method: 'DELETE',
+      audit: 'product.deleted',
+      responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
+    });
+
+    expect(route.audit).toBe('product.deleted');
   });
 
   it('rejects placeholders without any parameter schema', () => {
@@ -130,6 +219,7 @@ describe('defineRoute', () => {
     const route = defineRoute({
       ...getProduct,
       method: 'PATCH',
+      audit: 'product.updated',
       query: z.object({ expand: z.string().optional() }),
       body: z.object({ title: z.string().trim() }),
     });
@@ -148,6 +238,22 @@ describe('defineRoute', () => {
       title: string;
     }>();
     expectTypeOf<RouteResponseBody<typeof route, 404>>().toEqualTypeOf<{ code: string }>();
+  });
+
+  it('knows how each route finds its store (system architecture §7.2)', () => {
+    const route = (surface: RouteDefinition['surface'], path: `/${string}`) => ({
+      surface,
+      path,
+    });
+
+    expect(storeScopeOf(getProduct)).toBe('store-path');
+    expect(storeScopeOf(route('admin', '/admin/v1/stores/{storeId}'))).toBe('store-path');
+    expect(storeScopeOf(route('admin', '/admin/v1/stores'))).toBeNull();
+    expect(storeScopeOf(route('admin', '/admin/v1/storesx/{storeId}'))).toBeNull();
+    expect(storeScopeOf(route('admin', '/admin/v1/organizations/{orgId}/stores'))).toBeNull();
+    expect(storeScopeOf(route('storefront', '/storefront/v1/products'))).toBe('storefront');
+    expect(storeScopeOf(route('auth', '/auth/v1/login'))).toBeNull();
+    expect(storeScopeOf(route('system', '/healthz'))).toBeNull();
   });
 
   it('types a route without parameters, query or body as empty input', () => {

@@ -26,6 +26,7 @@ describe('ERROR_CODES', () => {
       'payload_too_large',
       'payment_failed',
       'plan_limit_exceeded',
+      'precondition_required',
       'provider_unavailable',
       'rate_limited',
       'unauthenticated',

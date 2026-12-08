@@ -1,8 +1,18 @@
+import { AUTH_ROUTES } from './auth.ts';
 import type { RouteContract } from './route.ts';
+import { SETTINGS_ROUTES } from './settings.ts';
+import { STAFF_ROUTES } from './staff.ts';
 import { SYSTEM_ROUTES } from './system.ts';
+import { TENANCY_ROUTES } from './tenancy.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
  * otherwise (API design §3). A new contract module adds its routes here.
  */
-export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([...SYSTEM_ROUTES]);
+export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
+  ...SYSTEM_ROUTES,
+  ...AUTH_ROUTES,
+  ...TENANCY_ROUTES,
+  ...STAFF_ROUTES,
+  ...SETTINGS_ROUTES,
+]);

@@ -1,0 +1,196 @@
+// The audit log is complete (security §12; P1-WP5): every Admin API route that changes something
+// declares its action in the contracts, and here each such route, discovered from the contracts,
+// is called once successfully over HTTP. Its entry must then exist, under the request's identifier:
+// in the store's `tenant.audit_logs` for a route of a store, else in `platform.audit_logs`. The test
+// fails if an audited route has no scenario below, so a new route cannot go unaudited unnoticed.
+import { randomUUID } from 'node:crypto';
+
+import { ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
+import { decodeTypeId, systemClock } from '@sb/core';
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+
+import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
+
+type Reply = Awaited<ReturnType<Harness['call']>>;
+
+let harness: Harness;
+let merchant: Merchant;
+// sb_system reads every store's rows: the test looks at the log from outside the stores.
+const system = new pg.Pool({ connectionString: inject('testServices').database.system });
+
+beforeAll(async () => {
+  harness = await startHarness();
+  merchant = await harness.merchantWithStore('audited');
+});
+
+afterAll(async () => {
+  await harness.close();
+  await system.end();
+});
+
+const AUDITED: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
+  (route) => route.audit !== undefined,
+);
+
+function as(cookie: string) {
+  return (method: string, path: string, body?: unknown): Promise<Reply> =>
+    harness.call(method, path, { cookie, ...(body === undefined ? {} : { body }) });
+}
+
+async function roleId(key: string): Promise<string> {
+  const roles = await harness.call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
+    cookie: merchant.cookie,
+  });
+  return (
+    (roles.body.data as { id: string; key: string }[]).find((role) => role.key === key)?.id ?? ''
+  );
+}
+
+async function invitation(): Promise<string> {
+  const created = await as(merchant.cookie)(
+    'POST',
+    `/admin/v1/stores/${merchant.storeId}/invitations`,
+    {
+      email: `audited-${randomUUID()}@example.com`,
+      roleId: await roleId('analyst'),
+    },
+  );
+  return String(created.body.id);
+}
+
+/** One successful call of each audited route, by operationId. */
+const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
+  updateOrganization: () =>
+    as(merchant.cookie)('PATCH', `/admin/v1/organizations/${merchant.organizationId}`, {
+      name: 'Audited Lamps Ltd',
+    }),
+  createStore: () =>
+    as(merchant.cookie)('POST', `/admin/v1/organizations/${merchant.organizationId}/stores`, {
+      name: 'Second shop',
+      handle: `second-${randomUUID().slice(0, 8)}`,
+      countryCode: 'DE',
+      currencyCode: 'EUR',
+      timezone: 'Europe/Berlin',
+      defaultLocale: 'de',
+    }),
+  updateStore: () =>
+    as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
+  updateGeneralSettings: async () => {
+    const path = `/admin/v1/stores/${merchant.storeId}/settings/general`;
+    const read = await harness.call('GET', path, { cookie: merchant.cookie });
+    return harness.call('PATCH', path, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': read.headers.get('etag') ?? '' },
+      body: { legalName: 'Audited Lamps GmbH' },
+    });
+  },
+  updateMember: async () => {
+    const person = await harness.staff(merchant, 'analyst', 'promoted');
+    return as(merchant.cookie)(
+      'PATCH',
+      `/admin/v1/stores/${merchant.storeId}/members/${person.userId}`,
+      { roleId: await roleId('admin') },
+    );
+  },
+  removeMember: async () => {
+    const person = await harness.staff(merchant, 'analyst', 'removed');
+    return as(merchant.cookie)(
+      'DELETE',
+      `/admin/v1/stores/${merchant.storeId}/members/${person.userId}`,
+    );
+  },
+  createInvitation: async () =>
+    as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/invitations`, {
+      email: `invited-${randomUUID()}@example.com`,
+      roleId: await roleId('designer'),
+    }),
+  resendInvitation: async () =>
+    as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/invitations/${await invitation()}/resend`,
+    ),
+  revokeInvitation: async () =>
+    as(merchant.cookie)(
+      'DELETE',
+      `/admin/v1/stores/${merchant.storeId}/invitations/${await invitation()}`,
+    ),
+};
+
+interface Entry {
+  readonly action: string;
+  readonly actor_type: string;
+  readonly actor_id: string | null;
+  readonly store_id: string | null;
+  readonly ip: string | null;
+}
+
+async function entriesOf(route: RouteContract, requestId: string): Promise<Entry[]> {
+  const table = storeScopeOf(route) === 'store-path' ? 'tenant.audit_logs' : 'platform.audit_logs';
+  const { rows } = await system.query<Entry>(
+    `select action, actor_type, actor_id, store_id, host(ip) as ip from ${table} where request_id = $1`,
+    [requestId],
+  );
+  return rows;
+}
+
+const exercised = new Set<string>();
+
+describe('the audit log of the Admin API (security §12)', () => {
+  it('has audited routes', () => {
+    expect(AUDITED.length).toBeGreaterThan(0);
+  });
+
+  it.each(AUDITED.map((route) => [route.operationId, route] as const))(
+    '%s records its action, by whom and from where, in the transaction of the change',
+    async (operationId, route) => {
+      const scenario = SCENARIOS[operationId];
+      if (scenario === undefined) throw new Error(`${operationId} has no audit scenario`);
+
+      const reply = await scenario();
+
+      expect(reply.status, reply.text).toBe(route.successStatus);
+      const userId = decodeTypeId('usr', merchant.userId);
+      expect(await entriesOf(route, reply.requestId)).toEqual([
+        expect.objectContaining({
+          action: route.audit,
+          actor_type: 'user',
+          actor_id: userId.ok ? userId.value : null,
+          ip: '127.0.0.1',
+        }),
+      ]);
+      exercised.add(operationId);
+    },
+  );
+
+  it('called every audited route (completeness gate)', () => {
+    expect([...exercised].sort()).toEqual(AUDITED.map(({ operationId }) => operationId).sort());
+    expect(Object.keys(SCENARIOS).sort()).toEqual([...exercised].sort());
+  });
+
+  it('records nothing for a change that failed', async () => {
+    const reply = await as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, {
+      timezone: 'Mars/Olympus',
+    });
+    const route = AUDITED.find(({ operationId }) => operationId === 'updateStore');
+
+    expect(reply.status).toBe(422);
+    expect(route === undefined ? [] : await entriesOf(route, reply.requestId)).toEqual([]);
+  });
+
+  it('records the acceptance of an invitation in the platform log, with the store', async () => {
+    const before = systemClock.now();
+    const person = await harness.staff(merchant, 'designer', 'accepting');
+    const userId = decodeTypeId('usr', person.userId);
+
+    const { rows } = await system.query<{ actor_id: string; store_id: string }>(
+      `select actor_id, store_id from platform.audit_logs
+        where action = 'invitation.accepted' and occurred_at >= $1`,
+      [before],
+    );
+    expect(rows).toContainEqual({
+      actor_id: userId.ok ? userId.value : null,
+      store_id: merchant.storeUuid,
+    });
+  });
+});

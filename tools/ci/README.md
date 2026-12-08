@@ -13,7 +13,7 @@ The gates of the delivery pipeline that are more than a single command: coverage
 | `pnpm security:secrets` | gitleaks over the whole Git history; reviewed findings in `.gitleaksignore` | Docker |
 | `pnpm security:code` | Semgrep with the rulesets of `SEMGREP_RULESETS`; skipped paths in `.semgrepignore` | Docker, network access to Semgrep's rule registry |
 | `pnpm security:workflows` | actionlint and zizmor over `.github/` | Docker |
-| `pnpm api:diff [ref]` | The OpenAPI documents of this checkout against those of `ref` (default `origin/main`), with oasdiff; fails on a breaking change | Docker, Git |
+| `pnpm api:diff [ref]` | The OpenAPI documents of this checkout against those of `ref` (default `origin/main`), with oasdiff; fails on a breaking change, except the checks `CONTRACT_DIFF_POLICY` reports as warnings (a new response enumeration value, API design §9) | Docker, Git |
 
 In GitHub Actions each gate also writes its report to the job summary.
 

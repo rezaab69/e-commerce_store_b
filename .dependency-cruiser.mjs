@@ -218,6 +218,22 @@ export default {
       to: { path: WORKSPACE, pathNot: '^packages/(i18n|core)/' },
     },
     {
+      name: 'telemetry-depends-only-on-config',
+      comment:
+        'Server-side observability builds on the environment helpers alone, so every server ' +
+        'process can load it before anything else (P0-WP7).',
+      severity: 'error',
+      from: { path: '^packages/telemetry/src/' },
+      to: { path: WORKSPACE, pathNot: '^packages/(telemetry|config)/' },
+    },
+    {
+      name: 'admin-not-to-server-telemetry',
+      comment: 'The admin runs in browsers; @sb/telemetry is for Node.js server processes only.',
+      severity: 'error',
+      from: { path: '^apps/admin/' },
+      to: { path: '^packages/telemetry/' },
+    },
+    {
       name: 'ui-depends-on-nothing-in-the-workspace',
       comment:
         'Components receive their text and data as props, so the design system stays free of ' +

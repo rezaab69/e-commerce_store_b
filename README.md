@@ -2,7 +2,7 @@
 
 A multi-tenant platform for building and running professional online stores: merchants choose a theme, customize it visually, add products, connect payments and shipping, attach a domain, and sell. "StoreBuilder" is a working title.
 
-**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton), P0-WP4 (database foundation) and P0-WP5 (front-end skeletons) are complete (2026-11-17). Next step: work package **P0-WP6**.
+**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton), P0-WP4 (database foundation), P0-WP5 (front-end skeletons) and P0-WP6 (continuous integration and quality gates) are complete (2026-11-21). Next step: work package **P0-WP7**.
 
 ## Documentation
 
@@ -83,8 +83,11 @@ Applications run on the host; the services they use run in Docker. `pnpm infra:u
 | Object storage (RustFS, S3-compatible) | API `http://localhost:9000`, console `http://localhost:9001` | Bucket `storebuilder-media`; path-style addressing |
 | imgproxy | `http://localhost:8080` | Signed URLs only |
 | Mailpit | Inbox `http://localhost:8025`, SMTP `localhost:1025` | Any SMTP credentials are accepted |
+| Telemetry (optional, Jaeger 2) | Trace viewer `http://localhost:16686`, OTLP `http://localhost:4318`, metrics `http://localhost:8889/metrics` | Started only with `SB_TELEMETRY=true`; keeps traces and metrics in memory |
 
 Passwords and keys are in [`.env.example`](.env.example).
+
+**Seeing traces.** Set `SB_TELEMETRY=true` in `.env` and run `pnpm infra:up`. Then set `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318` in `apps/api/.env` and `apps/storefront/.env` (`pnpm dev` passes no shell variables to the apps) and start `pnpm dev`. A request to `http://lamps.stores.localhost:3000/healthz/api` then appears in the viewer as one trace from the storefront through the API to PostgreSQL and Valkey. Without the endpoint the apps export nothing, but log lines still carry trace identifiers.
 
 | Command | Does |
 | --- | --- |

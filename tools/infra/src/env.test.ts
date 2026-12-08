@@ -174,4 +174,17 @@ describe('composeEnvironment', () => {
     expect(environment.SB_PROBE_FOR_TEST).toBe('kept');
     expect(environment.SB_STORAGE_BUCKET).toBe('storebuilder-media');
   });
+
+  it('selects the telemetry profile when telemetry is switched on, and no profile otherwise', () => {
+    expect(composeEnvironment(validateEnv(infraEnvSchema, {})).COMPOSE_PROFILES).toBe('');
+    expect(
+      composeEnvironment(validateEnv(infraEnvSchema, { SB_TELEMETRY: 'true' })).COMPOSE_PROFILES,
+    ).toBe('telemetry');
+  });
+
+  it('refuses a telemetry switch that is neither true nor false', () => {
+    expect(issuesFor({ SB_TELEMETRY: 'yes' })).toEqual([
+      { variable: 'SB_TELEMETRY', message: 'must be true or false' },
+    ]);
+  });
 });

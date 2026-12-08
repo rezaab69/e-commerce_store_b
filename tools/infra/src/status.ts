@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { InfraEnv } from './env.ts';
 
-/** The services of infra/docker/compose.yaml, in the order they are reported. */
+/** The services of infra/docker/compose.yaml that always run, in the order they are reported. */
 export const SERVICES = [
   'postgres',
   'valkey',
@@ -11,7 +11,15 @@ export const SERVICES = [
   'mailpit',
 ] as const;
 
-export type Service = (typeof SERVICES)[number];
+/** The optional collector and trace viewer, run with `SB_TELEMETRY=true` (P0.7.5). */
+export const TELEMETRY_SERVICE = 'telemetry';
+
+export type Service = (typeof SERVICES)[number] | typeof TELEMETRY_SERVICE;
+
+/** The services a configuration runs, in the order they are reported. */
+export function activeServices(config: InfraEnv): readonly Service[] {
+  return config.SB_TELEMETRY ? [...SERVICES, TELEMETRY_SERVICE] : SERVICES;
+}
 
 export interface ContainerState {
   readonly service: string;
@@ -54,6 +62,7 @@ export function serviceAddresses(config: InfraEnv): Readonly<Record<Service, str
     storage: `${http(config.SB_STORAGE_PORT)} (console ${http(config.SB_STORAGE_CONSOLE_PORT)})`,
     imgproxy: http(config.SB_IMGPROXY_PORT),
     mailpit: `${http(config.SB_MAILPIT_UI_PORT)} (SMTP localhost:${config.SB_MAILPIT_SMTP_PORT})`,
+    telemetry: `${http(config.SB_TELEMETRY_UI_PORT)} (OTLP ${http(config.SB_TELEMETRY_OTLP_PORT)}, metrics ${http(config.SB_TELEMETRY_METRICS_PORT)}/metrics)`,
   };
 }
 
@@ -66,8 +75,9 @@ export interface StatusReport {
 export function statusReport(
   containers: readonly ContainerState[],
   addresses: Readonly<Record<Service, string>>,
+  services: readonly Service[] = SERVICES,
 ): StatusReport {
-  const rows = SERVICES.map((service) => {
+  const rows = services.map((service) => {
     const container = containers.find((candidate) => candidate.service === service);
     const ok = container?.state === 'running' && container.health === 'healthy';
     const condition =

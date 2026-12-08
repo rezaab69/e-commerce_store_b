@@ -1,0 +1,241 @@
+import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { type Clock, type IdGenerator, InvariantError } from '@sb/core';
+import type { RuntimeDatabase } from '@sb/db';
+import type { ErrorReporter } from '@sb/telemetry';
+import { Queue } from 'bullmq';
+import type { Logger } from 'pino';
+
+import type { ApiEnv } from '../../env.ts';
+import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import type { EmailProvider } from '../../runtime/email/email.ts';
+import { producerQueueOptions } from '../../runtime/queue/job.ts';
+import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
+import {
+  API_ENV,
+  CLOCK,
+  DATABASE,
+  EMAIL_PROVIDER,
+  ERROR_REPORTER,
+  ID_GENERATOR,
+  LOGGER,
+  STORE_ACCESS,
+} from '../../runtime/tokens.ts';
+import { BillingModule, BillingSubscriptions, EntitlementsService } from '../billing/index.ts';
+import { DomainsModule, PlatformDomains } from '../domains/index.ts';
+import { IdentityAccounts, IdentityModule, IdentityWorkerModule } from '../identity/index.ts';
+import { FEATURE_FLAGS, type FeatureFlags, PlatformModule } from '../platform/index.ts';
+import type {
+  FlagsReader,
+  InvitationEmailRequests,
+  InvitationEmailSender,
+  StoreEntitlementsReader,
+  TenancyDependencies,
+} from './application/ports.ts';
+import { createTenancyUseCases, type TenancyUseCases } from './application/use-cases.ts';
+import { QueuedInvitationEmailRequests } from './infrastructure/invitation-email-queue.ts';
+import {
+  adminInvitationLinks,
+  LocalizedInvitationEmailSender,
+} from './infrastructure/invitation-email-sender.ts';
+import { storeSettingsOf } from './infrastructure/postgres-store-settings.ts';
+import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
+import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
+import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
+import { InvitationAcceptanceController } from './interface/invitation-acceptance.controller.ts';
+import { InvitationEmailProcessor } from './interface/invitation-email.processor.ts';
+import { TenancyStoreAccess } from './interface/store-access.ts';
+import { StaffController } from './interface/staff.controller.ts';
+import { SettingsController } from './interface/settings.controller.ts';
+import { TenancyController } from './interface/tenancy.controller.ts';
+import { TENANCY_USE_CASES } from './tenancy.tokens.ts';
+
+/** v1 runs one cell (system architecture §7.6); every store is placed in it. */
+const CELL_ID = 'cell-1';
+
+const INVITATION_QUEUE = Symbol('INVITATION_QUEUE');
+
+/** The billing and platform modules, as tenancy uses them. */
+interface Plans {
+  readonly subscriptions: Pick<BillingSubscriptions, 'startTrial'>;
+  readonly entitlements: StoreEntitlementsReader;
+  readonly flags: FlagsReader;
+}
+
+/** What both processes build the same way. */
+function dependencies(
+  env: ApiEnv,
+  db: RuntimeDatabase,
+  clock: Clock,
+  ids: IdGenerator,
+  domains: PlatformDomains,
+  units: UnitOfWork,
+  accounts: IdentityAccounts,
+  plans: Plans,
+  email: {
+    readonly requests: InvitationEmailRequests;
+    readonly sender: InvitationEmailSender;
+  },
+): TenancyDependencies {
+  return {
+    store: new PostgresTenancyStore(db, domains, plans.subscriptions, units),
+    settings: storeSettingsOf(units),
+    entitlements: plans.entitlements,
+    flags: plans.flags,
+    clock,
+    ids,
+    provisioning: [settingsStep(units, clock), countersStep(units)],
+    cellId: CELL_ID,
+    accounts,
+    tokens: new RandomSecretTokens(),
+    invitationEmails: email.requests,
+    invitationSender: email.sender,
+    links: adminInvitationLinks(env.ADMIN_URL),
+  };
+}
+
+/** A port this process never uses: the API does not send email, the worker does not enqueue it. */
+function notInThisProcess(what: string): () => Promise<never> {
+  return () => Promise.reject(new InvariantError(`${what} does not happen in this process`));
+}
+
+/** The worker sends invitation emails: it creates no store and serves no `GET /me`. */
+const WORKER_PLANS: Plans = {
+  subscriptions: { startTrial: notInThisProcess('Starting a trial') },
+  entitlements: {
+    organizationStoreLimit: notInThisProcess('Reading entitlements'),
+    forStores: notInThisProcess('Reading entitlements'),
+  },
+  flags: { evaluateAll: notInThisProcess('Evaluating flags') },
+};
+
+@Injectable()
+class InvitationQueueCloser implements OnApplicationShutdown {
+  readonly #queue: Queue;
+
+  constructor(@Inject(INVITATION_QUEUE) queue: Queue) {
+    this.#queue = queue;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.#queue.close();
+  }
+}
+
+/** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
+@Module({
+  imports: [IdentityModule, DomainsModule, BillingModule, PlatformModule],
+  controllers: [
+    TenancyController,
+    SettingsController,
+    StaffController,
+    InvitationAcceptanceController,
+  ],
+  providers: [
+    {
+      provide: INVITATION_QUEUE,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): Queue =>
+        new Queue('email', producerQueueOptions(env, 'sb-api-invitation-email')),
+    },
+    InvitationQueueCloser,
+    {
+      provide: TENANCY_USE_CASES,
+      inject: [
+        API_ENV,
+        DATABASE,
+        CLOCK,
+        ID_GENERATOR,
+        PlatformDomains,
+        UnitOfWork,
+        IdentityAccounts,
+        BillingSubscriptions,
+        EntitlementsService,
+        FEATURE_FLAGS,
+        INVITATION_QUEUE,
+        LOGGER,
+        ERROR_REPORTER,
+      ],
+      useFactory: (
+        env: ApiEnv,
+        db: RuntimeDatabase,
+        clock: Clock,
+        ids: IdGenerator,
+        domains: PlatformDomains,
+        units: UnitOfWork,
+        accounts: IdentityAccounts,
+        subscriptions: BillingSubscriptions,
+        entitlements: EntitlementsService,
+        flags: FeatureFlags,
+        queue: Queue,
+        logger: Logger,
+        errors: ErrorReporter,
+      ): TenancyUseCases =>
+        createTenancyUseCases(
+          dependencies(
+            env,
+            db,
+            clock,
+            ids,
+            domains,
+            units,
+            accounts,
+            { subscriptions, entitlements, flags },
+            {
+              requests: new QueuedInvitationEmailRequests(queue, units, (error) => {
+                logger.error(
+                  { event: 'tenancy.invitation_email_not_queued', err: error },
+                  'An invitation email could not be queued',
+                );
+                errors.report(error);
+              }),
+              sender: { send: notInThisProcess('Sending email') },
+            },
+          ),
+        ),
+    },
+    AccountOrganizationHook,
+    // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
+    { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
+  ],
+  exports: [STORE_ACCESS],
+})
+export class TenancyModule {}
+
+/** The tenancy module of the worker process: it sends the invitation emails. */
+@Module({
+  imports: [IdentityWorkerModule, DomainsModule],
+  providers: [
+    {
+      provide: TENANCY_USE_CASES,
+      inject: [
+        API_ENV,
+        DATABASE,
+        CLOCK,
+        ID_GENERATOR,
+        PlatformDomains,
+        UnitOfWork,
+        IdentityAccounts,
+        EMAIL_PROVIDER,
+      ],
+      useFactory: (
+        env: ApiEnv,
+        db: RuntimeDatabase,
+        clock: Clock,
+        ids: IdGenerator,
+        domains: PlatformDomains,
+        units: UnitOfWork,
+        accounts: IdentityAccounts,
+        email: EmailProvider,
+      ): TenancyUseCases =>
+        createTenancyUseCases(
+          dependencies(env, db, clock, ids, domains, units, accounts, WORKER_PLANS, {
+            requests: { request: notInThisProcess('Queueing email') },
+            sender: new LocalizedInvitationEmailSender(email),
+          }),
+        ),
+    },
+    InvitationEmailProcessor,
+  ],
+  exports: [InvitationEmailProcessor],
+})
+export class TenancyWorkerModule {}

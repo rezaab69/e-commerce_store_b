@@ -1,0 +1,85 @@
+// The settings row of a store (`tenant.store_settings`, data model §7) through a tenant
+// repository of the current unit of work, so the store filter and row-level security apply.
+// A change is written only while the row has the version the caller read (data model §2).
+import { storeSettings } from '@sb/db';
+import { and, eq, sql } from 'drizzle-orm';
+
+import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
+import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
+import type { GeneralSettingsRecord, StoreSettingsRepository } from '../application/ports.ts';
+import { type GeneralDocument, readGeneralDocument } from '../domain/general-settings.ts';
+
+const generalColumns = {
+  general: storeSettings.general,
+  weightUnit: storeSettings.weightUnit,
+  orderNumberPrefix: storeSettings.orderNumberPrefix,
+  orderNumberSuffix: storeSettings.orderNumberSuffix,
+  version: storeSettings.version,
+};
+
+interface GeneralRow {
+  readonly general: unknown;
+  readonly weightUnit: GeneralSettingsRecord['weightUnit'];
+  readonly orderNumberPrefix: string;
+  readonly orderNumberSuffix: string;
+  readonly version: number;
+}
+
+function recordOf(row: GeneralRow): GeneralSettingsRecord {
+  return {
+    ...readGeneralDocument(row.general, row.weightUnit),
+    weightUnit: row.weightUnit,
+    orderNumberPrefix: row.orderNumberPrefix,
+    orderNumberSuffix: row.orderNumberSuffix,
+    version: row.version,
+  };
+}
+
+class PostgresStoreSettingsRepository extends TenantRepository implements StoreSettingsRepository {
+  async readGeneral(): Promise<GeneralSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(generalColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined ? null : recordOf(row);
+  }
+
+  async writeGeneral(
+    settings: Omit<GeneralSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<GeneralSettingsRecord | null> {
+    const document: GeneralDocument = {
+      contactEmail: settings.contactEmail,
+      legalName: settings.legalName,
+      address: settings.address,
+      unitSystem: settings.unitSystem,
+    };
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        general: sql`${storeSettings.general} || ${JSON.stringify(document)}::jsonb`,
+        weightUnit: settings.weightUnit,
+        orderNumberPrefix: settings.orderNumberPrefix,
+        orderNumberSuffix: settings.orderNumberSuffix,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(generalColumns);
+    return row === undefined ? null : recordOf(row);
+  }
+
+  async touch(now: Date): Promise<void> {
+    await this.tx
+      .update(storeSettings)
+      .set({ version: sql`${storeSettings.version} + 1`, updatedAt: now })
+      .where(this.ofStore(storeSettings.storeId));
+  }
+}
+
+/** The settings repository of the current unit's store; outside a unit it throws. */
+export function storeSettingsOf(units: UnitOfWork): () => StoreSettingsRepository {
+  return () => new PostgresStoreSettingsRepository(units.scope);
+}

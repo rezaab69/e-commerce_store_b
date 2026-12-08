@@ -79,7 +79,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Linting and formatting | ESLint + typescript-eslint, Prettier | 10.x + 8.x / 3.x | Type-aware rules |
 | Architecture rules | dependency-cruiser, knip | 18.x / 6.x | Module boundaries; unused code |
 | Git hooks and commits | lefthook, commitlint | 2.x / 21.x | Conventional Commits |
-| Observability | OpenTelemetry SDK, Sentry-compatible error tracking | — | Vendor-neutral export |
+| Observability | OpenTelemetry JS SDK (`sdk-trace`, `sdk-metrics`, OTLP/HTTP exporters), Sentry-compatible error tracking through `@sentry/core` | 3.x (SDK) · 0.301.x (instrumentation) / 11.x | Vendor-neutral export; shared by the servers in `@sb/telemetry` — see §3.11 |
 | API reference UI | Scalar | 1.x | Rendered from generated OpenAPI |
 | External SDK types | openapi-typescript | 7.x | For published SDKs (P8) |
 | CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7; the pipeline is in [delivery pipeline](../engineering/03-delivery-pipeline.md) |
@@ -208,6 +208,52 @@ Pinned by commit: `actions/checkout` 7.0.1, `pnpm/setup` 3.2.0, `actions/cache` 
 | `pnpm fetch` places every package of the lockfile in `node_modules/.pnpm`, and a later filtered install links what its projects need without removing the rest: the first API image was 1.49 GB, with Next.js and Playwright in it | After compiling, the build deletes `node_modules` and installs the production dependencies again from the store, offline: 510 MB, of which the Node.js base image is 355 MB |
 | Next.js's `output: 'standalone'` creates symbolic links, which Windows allows only with Developer Mode or elevation | `next.config.ts` enables it only when `STOREFRONT_OUTPUT=standalone`, which the image sets |
 | Docker Desktop on Windows reads bind-mounted files slowly | Semgrep takes about fifteen minutes locally on Windows, a few on a Linux runner |
+
+### 3.11 Findings when observability was built (P0-WP7, 2026-11-21)
+
+Pinned: OpenTelemetry JS `@opentelemetry/api` 1.10.0, SDK packages 3.1.1 (`sdk-trace`, `sdk-metrics`, `resources`, `core`, `context-async-hooks`), 0.301.2 for the OTLP/HTTP protobuf exporters and `instrumentation`, `instrumentation-pg` 0.78.0, `instrumentation-ioredis` 0.73.0, `instrumentation-undici` 0.35.1, `import-in-the-middle` 3.6.0, `bullmq-otel` 2.0.1, `@sentry/core` 11.16.0. Locally: Jaeger 2.23.0.
+
+| Finding | Consequence |
+| --- | --- |
+| OpenTelemetry JS 3 merged `sdk-trace-base` and `sdk-trace-node` into `@opentelemetry/sdk-trace` (one `TracerProvider`; processors take an options object). `@opentelemetry/sdk-node` brings gRPC, Zipkin and Prometheus exporters along | `@sb/telemetry` composes the individual packages; only the OTLP/HTTP protobuf exporters are installed |
+| ES modules need a loader hook for instrumentations to patch what they import; Node.js 26 runs `import-in-the-middle`'s hooks synchronously, in-thread (`module.registerHooks`) | The API starts with `node --import ./dist/telemetry.js`, which registers the hook for `pg`, `pg-pool` and `ioredis` only and starts telemetry before the application loads. Next.js loads the storefront's from `instrumentation.ts` |
+| Vitest loads the CommonJS ioredis past the import hook (pg, imported by drizzle-orm from `node_modules`, is patched) | The API's integration test asserts PostgreSQL spans; Valkey spans are observed in the real process |
+| `instrumentation-nestjs-core` supports NestJS below 12; `@fastify/otel` depends on `@opentelemetry/instrumentation` 0.300 and adds a span per Fastify hook | Neither is used: the request pipeline creates the HTTP server span itself, named by the route template, which `inject` tests can observe |
+| BullMQ 6 traces through its `telemetry` option (`bullmq-otel`), including its internal operations: polling for jobs, lock renewal, stalled-job checks | Only producer and consumer spans are kept; internal operations run in a context with tracing suppressed, so neither they nor their Valkey commands start traces. BullMQ's metrics (jobs completed, failed and retried; durations) are enabled |
+| A BullMQ worker reports each failed reconnection as an error but not that it is connected again | The worker host opens each worker's Valkey connection itself and logs an outage once and its end once |
+| `@sentry/node` 11 depends on `@sentry/bundler-plugins`, which brings `oxc-parser` and the `sentry` CLI (FSL-1.1-Apache-2.0, 20 MB) into production installs; without explicit `dataCollection`, v11 collects user data, cookies and bodies | Error tracking uses `@sentry/core`'s `ServerRuntimeClient` with a `fetch` transport, no automatic instrumentation, and every kind of data collection off |
+| drizzle-orm 0.45 writes a failed query's parameters into its error message (`params: …`), pg's `detail` quotes row values, ioredis errors carry their command arguments, and pino uses an error's raw message as `msg` when a line has no message | Errors in log lines and reports are serialized through an allow-list with the parameters cut out (`serializeError`), and the logger's `logMethod` hook supplies the safe message |
+| The undici instrumentation's spans include the full URL; Next.js's root span includes `http.target` | The exporter redacts query strings from every span and the parameters of failed queries from error text |
+| Next.js removes code from the edge bundle only behind a literal `process.env.NEXT_RUNTIME` check | `instrumentation.ts` tests it inline, with a lint exception |
+| Turbopack writes source maps for the server bundle | The storefront image runs Node.js with `--enable-source-maps`, as the API's images do |
+| Jaeger 2 is an OpenTelemetry Collector distribution with the OTLP receiver, the Prometheus exporter and tail sampling built in; it stores traces only | The local profile is one Jaeger container: traces to its viewer, metrics to a Prometheus endpoint. The image has `wget` for its health check |
+| Jaeger 2.23's undocumented `/api/services` answers 404; `/api/traces/{id}` works | Verify reads traces by identifier |
+
+### 3.12 Findings when the identity core was built (P1-WP1, 2026-11-22)
+
+Added: `nodemailer` 10.6.1 (MIT-0, no dependencies, its own type declarations) and `intl-messageformat` 12.1.5 (BSD-3-Clause; already installed through `use-intl`) as direct dependencies of the API.
+
+| Finding | Consequence |
+| --- | --- |
+| Node.js 24.7 and later ship Argon2 in `node:crypto` (`crypto.argon2`), running on the libuv thread pool | Passwords are hashed without a native add-on (no `argon2` or `@node-rs/argon2` package, no install scripts). Argon2id with 19 MiB, 3 passes and 1 lane took about 100 ms on the development machine (OWASP's minimum of 2 passes took 67 ms) |
+| `use-intl`'s formatter has React as a required peer | The API formats ICU messages from `@sb/i18n` with `intl-messageformat` directly |
+| nodemailer 10 ships ES modules and types, accepts an `smtp://` or `smtps://` URL with timeouts as query parameters, and is licensed MIT-0, which the license policy did not list | MIT-0 joins the allowed licenses in `tools/ci/src/policy.ts`; the SMTP adapter bounds connection, greeting and socket at 15 s |
+| Fastify 5's TypeScript options do not accept a hop count for `trustProxy`, though Fastify does | `TRUST_PROXY_HOPS` is applied as a trust function that trusts the nearest hops only |
+| A BullMQ producer whose Valkey is unreachable keeps the command waiting instead of failing | Account emails are enqueued with a 2-second limit; past it the failure is logged and reported and the request answers as usual, since the person can ask for the email again |
+| Windows PowerShell 5.1's `Invoke-WebRequest` drops a `Cookie` header set by hand | Manual checks of the cookie-authenticated routes use `curl.exe` |
+
+### 3.13 Findings when the admin shell was built (P1-WP8, 2026-12-08)
+
+Added: React Hook Form 7.93.0 and `@hookform/resolvers` 7.0.12 (both MIT). The resolvers' validator peers are optional; only `ajv`, already in the workspace, is linked.
+
+| Finding | Consequence |
+| --- | --- |
+| `@hookform/resolvers` 7 validates with Zod 4 through `zodResolver`, and reports Zod's issue codes (`too_small`, `invalid_format`) as each field's error type | Forms use the contract schemas unchanged. A field's message is looked up by field and code in the catalog, then by code alone, so the API's codes and Zod's share one path. Catalog keys are camelCase, so codes are converted (`too_small` → `tooSmall`) |
+| TanStack Query 5.107 deprecates `ensureQueryData` | Route guards call `queryClient.query({ ...options, staleTime: 'static' })` |
+| A query's data cannot be `undefined`, but single-use calls such as `verifyEmail` answer 204 | The single-use token query resolves to `true` once the call succeeds |
+| TanStack Router's `useBlocker` takes its condition from the latest render, which can still hold unsaved changes when a mutation's success navigates | A navigation after a successful save passes `ignoreBlocker` |
+| `Intl.DisplayNames` names retired region codes too (DD as Germany, UK as the United Kingdom) | The country list keeps only codes that `Intl.Locale` does not canonicalize to another |
+| Radix Select renders a native `<select>` with every option for forms; with every time zone, component tests in jsdom are slow under the load of a full `pnpm test` | The admin's test timeout is 20 s; the wizard's tests have 60 s |
 
 ## 4. Developer machine prerequisites
 

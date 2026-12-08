@@ -47,4 +47,5 @@ RUN mkdir -p apps/storefront/.next/cache && chown node:node apps/storefront/.nex
 
 USER node
 EXPOSE 3000
-CMD ["node", "apps/storefront/server.js"]
+# Stack traces in logs and error reports point at the sources: the build writes server source maps.
+CMD ["node", "--enable-source-maps", "apps/storefront/server.js"]

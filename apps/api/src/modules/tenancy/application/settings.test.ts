@@ -1,0 +1,176 @@
+import type { Uuid } from '@sb/core';
+import { describe, expect, it } from 'vitest';
+
+import { tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
+import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
+import { inertTransaction } from '../../../../test/inert-transaction.ts';
+
+const ada = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
+const nowhere = '0190f8a4-3b2c-7d6e-8f00-0000000000ff' as Uuid;
+
+interface World {
+  readonly bed: TenancyTestbed;
+  readonly useCases: TenancyUseCases;
+  readonly storeId: Uuid;
+}
+
+/** Ada owns Northwind Lamps, whose unit of work is open as in a store request. */
+async function world(): Promise<World> {
+  const bed = tenancyTestbed();
+  const useCases = createTenancyUseCases(bed.deps);
+  await useCases.createAccountOrganization.execute(inertTransaction(), {
+    userId: ada,
+    email: 'ada@example.com',
+    name: 'Ada Lovelace',
+    now: bed.clock.now(),
+  });
+  const [organization] = bed.store.organizations.values();
+  if (organization === undefined) throw new Error('no organization');
+  const created = await useCases.createStore.execute(ada, organization.id, {
+    name: 'Northwind Lamps',
+    handle: 'northwind',
+    countryCode: 'DE',
+    currencyCode: 'EUR',
+    timezone: 'Europe/Berlin',
+    defaultLocale: 'de',
+  });
+  if (!created.ok) throw new Error('not created');
+  bed.settings.open(created.value.id);
+  return { bed, useCases, storeId: created.value.id };
+}
+
+describe('the general settings (TEN-005)', () => {
+  it('join the store’s name and time zone with its settings row', async () => {
+    const { useCases, storeId } = await world();
+
+    await expect(useCases.getGeneralSettings.execute(storeId)).resolves.toEqual({
+      ok: true,
+      value: {
+        name: 'Northwind Lamps',
+        timezone: 'Europe/Berlin',
+        contactEmail: '',
+        legalName: '',
+        address: { line1: '', line2: '', city: '', region: '', postalCode: '' },
+        unitSystem: 'metric',
+        weightUnit: 'kg',
+        orderNumberPrefix: '#',
+        orderNumberSuffix: '',
+        version: 1,
+      },
+    });
+  });
+
+  it('change both rows together and raise the version', async () => {
+    const { bed, useCases, storeId } = await world();
+
+    const updated = await useCases.updateGeneralSettings.execute(storeId, 1, {
+      name: '  Northwind  ',
+      timezone: 'Europe/Vienna',
+      contactEmail: 'hello@northwind.example',
+      legalName: 'Northwind GmbH',
+      unitSystem: 'imperial',
+      weightUnit: 'lb',
+      orderNumberPrefix: 'NW-',
+    });
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: {
+        kind: 'updated',
+        settings: {
+          name: 'Northwind',
+          timezone: 'Europe/Vienna',
+          contactEmail: 'hello@northwind.example',
+          legalName: 'Northwind GmbH',
+          unitSystem: 'imperial',
+          weightUnit: 'lb',
+          orderNumberPrefix: 'NW-',
+          orderNumberSuffix: '',
+          version: 2,
+        },
+      },
+    });
+    expect(bed.store.stores.get(storeId)).toMatchObject({
+      name: 'Northwind',
+      timezone: 'Europe/Vienna',
+    });
+  });
+
+  it('leave the store row alone when only settings change', async () => {
+    const { bed, useCases, storeId } = await world();
+    const before = bed.store.stores.get(storeId);
+
+    await useCases.updateGeneralSettings.execute(storeId, 1, { legalName: 'Northwind GmbH' });
+
+    expect(bed.store.stores.get(storeId)).toBe(before);
+    expect(bed.settings.rows.get(storeId)).toMatchObject({ legalName: 'Northwind GmbH' });
+  });
+
+  it('answer a stale version with the current settings, changing nothing', async () => {
+    const { bed, useCases, storeId } = await world();
+    await useCases.updateGeneralSettings.execute(storeId, 1, { legalName: 'Northwind GmbH' });
+
+    const stale = await useCases.updateGeneralSettings.execute(storeId, 1, {
+      name: 'Southwind',
+      legalName: 'Southwind AG',
+    });
+
+    expect(stale).toMatchObject({
+      ok: true,
+      value: { kind: 'conflict', current: { legalName: 'Northwind GmbH', version: 2 } },
+    });
+    expect(bed.store.stores.get(storeId)?.name).toBe('Northwind Lamps');
+  });
+
+  it('answer a write that lost a race with the settings as they are now', async () => {
+    const { bed, storeId } = await world();
+    const repository = bed.settings.repository();
+    // Another request writes between this one's read and its write.
+    const raced = {
+      ...repository,
+      readGeneral: async () => {
+        const read = await repository.readGeneral();
+        await repository.touch(bed.clock.now());
+        return read;
+      },
+    };
+    const racing = createTenancyUseCases({ ...bed.deps, settings: () => raced });
+
+    await expect(
+      racing.updateGeneralSettings.execute(storeId, 1, { legalName: 'Northwind GmbH' }),
+    ).resolves.toMatchObject({ ok: true, value: { kind: 'conflict' } });
+    expect(bed.settings.rows.get(storeId)).toMatchObject({ legalName: '' });
+  });
+
+  it('refuse a weight unit of the other system, and an unknown time zone', async () => {
+    const { useCases, storeId } = await world();
+
+    const refused = await useCases.updateGeneralSettings.execute(storeId, 1, {
+      unitSystem: 'imperial',
+      timezone: 'Nowhere/Else',
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: 'validation_error',
+        issues: [
+          { path: 'timezone', code: 'unknown_time_zone' },
+          { path: 'weightUnit', code: 'weight_unit_mismatch' },
+        ],
+      },
+    });
+  });
+
+  it('answer not found for a store that vanished', async () => {
+    const { useCases } = await world();
+
+    await expect(useCases.getGeneralSettings.execute(nowhere)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+    await expect(
+      useCases.updateGeneralSettings.execute(nowhere, 1, { legalName: 'x' }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'not_found' } });
+  });
+});

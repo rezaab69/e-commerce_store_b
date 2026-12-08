@@ -337,8 +337,8 @@ From [Product vision §11](../product/01-product-vision-and-scope.md#11-assumpti
 | Decision | Blocks | Latest responsible moment |
 | --- | --- | --- |
 | D7 Source control and CI | P0-WP6 | Start of P0 |
-| D3 Hosting and data residency | P0-WP8 | During P0 |
-| D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | During P0 for staging; final before P5-WP7 |
+| D3 Hosting and data residency | P0-WP8 | Before the M1 gate (deferred from P0 on 2026-11-22: no dependency on a hosted provider for now) |
+| D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | With D3 for staging; final before P5-WP7 |
 | D2 Launch payment gateway | P4-WP6 | Start of P4 |
 | D8 Email provider | P4-WP10 | During P4 |
 | D1 Launch market and languages | P6-WP9, P7-WP9; legal review | By the M1 gate |

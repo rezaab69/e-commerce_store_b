@@ -117,6 +117,23 @@ services:
       <<: *healthcheck
       test: [CMD, /mailpit, readyz]
 
+  telemetry:
+    # Optional, with SB_TELEMETRY=true (P0.7.5): Jaeger 2, an OpenTelemetry Collector with Jaeger's
+    # storage and viewer, as the local collector and trace viewer. Its configuration is in
+    # telemetry/config.yaml; traces and metrics live in memory only.
+    image: jaegertracing/jaeger:2.23.0
+    profiles: [telemetry]
+    command: [--config, /etc/jaeger/config.yaml]
+    volumes:
+      - ./telemetry/config.yaml:/etc/jaeger/config.yaml:ro
+    ports:
+      - 127.0.0.1:${SB_TELEMETRY_UI_PORT:?use the pnpm infra commands}:16686
+      - 127.0.0.1:${SB_TELEMETRY_OTLP_PORT:?use the pnpm infra commands}:4318
+      - 127.0.0.1:${SB_TELEMETRY_METRICS_PORT:?use the pnpm infra commands}:8889
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, http://localhost:13133/status]
+
 volumes:
   postgres-data:
   valkey-data:

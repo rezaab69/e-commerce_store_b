@@ -144,7 +144,11 @@ describe('Toast', () => {
   it('shows a toast and dismisses it from its close button', async () => {
     const user = userEvent.setup();
     render(
-      <ToastProvider closeLabel="Dismiss" regionLabel="Notifications ({hotkey})">
+      <ToastProvider
+        closeLabel="Dismiss"
+        regionLabel="Notifications ({hotkey})"
+        toastLabel="Notification"
+      >
         <SaveButton tone="success" />
       </ToastProvider>,
     );
@@ -166,7 +170,11 @@ describe('Toast', () => {
     const user = userEvent.setup();
     render(
       <DirectionProvider dir="rtl">
-        <ToastProvider closeLabel="Dismiss" regionLabel="Notifications ({hotkey})">
+        <ToastProvider
+          closeLabel="Dismiss"
+          regionLabel="Notifications ({hotkey})"
+          toastLabel="Notification"
+        >
           <SaveButton tone="danger" />
         </ToastProvider>
       </DirectionProvider>,
@@ -178,6 +186,29 @@ describe('Toast', () => {
     });
     expect(toasts()[0]!.textContent).toContain('Try again.');
     expect(toasts()[0]!.getAttribute('data-swipe-direction')).toBe('left');
+  });
+
+  it('names the region with its hotkey and announces each toast as a notification', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider
+        closeLabel="Dismiss"
+        regionLabel="Notifications ({hotkey})"
+        toastLabel="Notification"
+      >
+        <SaveButton tone="success" />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByRole('region', { name: 'Notifications (F8)' })).toBeDefined();
+    await user.click(screen.getByRole('button', { name: 'Save product' }));
+    await waitFor(() => {
+      // Radix announces each toast in a live region of its own, outside the viewport.
+      expect(document.querySelector('[role="status"]')?.textContent).toBe(
+        'Notification Product saved',
+      );
+    });
+    expect(document.body.textContent).not.toContain('{hotkey}');
   });
 
   it('needs a provider', () => {

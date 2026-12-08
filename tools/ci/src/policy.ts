@@ -2,6 +2,7 @@
 // is owned by the code owners of the pipeline (.github/CODEOWNERS).
 import type { AuditPolicy } from './audit.ts';
 import type { Budget } from './budgets.ts';
+import type { ContractDiffPolicy } from './contracts.ts';
 import type { LicensePolicy } from './licenses.ts';
 
 /**
@@ -13,6 +14,8 @@ export const LICENSE_POLICY: LicensePolicy = {
   allowed: [
     // Permissive.
     'MIT',
+    // MIT without the attribution clause (nodemailer).
+    'MIT-0',
     'ISC',
     '0BSD',
     'BSD-2-Clause',
@@ -78,3 +81,19 @@ export const BUDGETS: readonly Budget[] = [
     maxGzipBytes: 300_000,
   },
 ];
+
+/**
+ * The API contract diff (API design §9). oasdiff fails on every value added to a response
+ * enumeration, but within a major version new enumeration values are additive, and clients must
+ * accept an error `code` they do not know (API design §7). Every other breaking check stays an
+ * error.
+ */
+export const CONTRACT_DIFF_POLICY: ContractDiffPolicy = {
+  warnings: [
+    {
+      rule: 'response-property-enum-value-added',
+      reason:
+        'API design §9 counts a new enumeration value as additive; a new error code such as precondition_required must not need a new major version.',
+    },
+  ],
+};

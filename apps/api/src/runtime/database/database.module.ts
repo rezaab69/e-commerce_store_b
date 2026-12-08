@@ -6,7 +6,16 @@ import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
 import type { DependencyCheck } from '../health/readiness.ts';
-import { API_ENV, DATABASE, DATABASE_CONNECTION, DATABASE_POOL, LOGGER } from '../tokens.ts';
+import {
+  API_ENV,
+  DATABASE,
+  DATABASE_CONNECTION,
+  DATABASE_POOL,
+  IDEMPOTENCY_STORE,
+  LOGGER,
+} from '../tokens.ts';
+import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
+import { PostgresIdempotencyStore } from './idempotency-store.ts';
 import { UnitOfWork } from './unit-of-work.ts';
 
 /** The database is critical: without it the API cannot answer. */
@@ -65,7 +74,17 @@ class DatabaseCloser implements OnApplicationShutdown {
     },
     DatabaseCloser,
     UnitOfWork,
+    StoreAuditTrail,
+    PostgresIdempotencyStore,
+    { provide: IDEMPOTENCY_STORE, useExisting: PostgresIdempotencyStore },
   ],
-  exports: [DATABASE, DATABASE_POOL, UnitOfWork],
+  exports: [
+    DATABASE,
+    DATABASE_POOL,
+    UnitOfWork,
+    StoreAuditTrail,
+    PostgresIdempotencyStore,
+    IDEMPOTENCY_STORE,
+  ],
 })
 export class DatabaseModule {}

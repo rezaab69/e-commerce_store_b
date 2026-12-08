@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AUDIT_POLICY, BUDGETS, LICENSE_POLICY } from './policy.ts';
+import { AUDIT_POLICY, BUDGETS, CONTRACT_DIFF_POLICY, LICENSE_POLICY } from './policy.ts';
 import { parseLicenseExpression } from './spdx.ts';
 
 describe('LICENSE_POLICY', () => {
@@ -42,5 +42,19 @@ describe('BUDGETS', () => {
     expect(BUDGETS).toContainEqual(
       expect.objectContaining({ requirement: 'NFR-PERF-05', maxGzipBytes: 300_000 }),
     );
+  });
+});
+
+describe('CONTRACT_DIFF_POLICY', () => {
+  it('downgrades only a value added to a response enumeration, which API design §9 allows', () => {
+    expect(CONTRACT_DIFF_POLICY.warnings.map((warning) => warning.rule)).toEqual([
+      'response-property-enum-value-added',
+    ]);
+  });
+
+  it('gives every downgraded check a reason', () => {
+    for (const warning of CONTRACT_DIFF_POLICY.warnings) {
+      expect(warning.reason.length, warning.rule).toBeGreaterThan(40);
+    }
   });
 });

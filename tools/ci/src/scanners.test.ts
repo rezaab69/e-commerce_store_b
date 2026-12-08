@@ -135,7 +135,7 @@ describe('workflowAuditArgs', () => {
 });
 
 describe('contractDiffArgs', () => {
-  it('compares the base and head documents of a surface and fails on a breaking change', () => {
+  it("compares the base and head documents of a surface and fails on a breaking change, at the policy's levels", () => {
     expect(contractDiffArgs('oasdiff-image', '/tmp/specs', 'admin')).toEqual([
       'run',
       '--rm',
@@ -147,6 +147,8 @@ describe('contractDiffArgs', () => {
       '/specs/head/admin.json',
       '--fail-on',
       'ERR',
+      '--severity-levels',
+      '/specs/severity-levels.txt',
     ]);
   });
 });

@@ -4,6 +4,8 @@
 import { invariant } from '@sb/core';
 import type { z } from 'zod';
 
+import { ACCOUNT_PERMISSION, isPermission, type RoutePermission } from './permissions.ts';
+import { isProblemSchema } from './problem-schemas.ts';
 import { type ApiSurface, surfaceOfPath } from './surfaces.ts';
 
 /** The methods of API design §2. */
@@ -13,7 +15,7 @@ export type HttpMethod = (typeof HTTP_METHODS)[number];
 
 /** The statuses a route may declare: the successes of API design §2 and the problems of §7. */
 export const HTTP_STATUSES = [
-  200, 201, 202, 204, 400, 401, 402, 403, 404, 409, 412, 413, 415, 422, 429, 500, 503,
+  200, 201, 202, 204, 400, 401, 402, 403, 404, 409, 412, 413, 415, 422, 428, 429, 500, 503,
 ] as const;
 
 export type HttpStatus = (typeof HTTP_STATUSES)[number];
@@ -35,6 +37,30 @@ export interface RouteDefinition {
   readonly summary: string;
   readonly description?: string;
   readonly tags?: readonly string[];
+  /**
+   * The permission the caller needs (API design §5). Required on every Admin API route, where a
+   * route of a store names a permission of the catalog and a route outside every store declares
+   * `account`; the other surfaces have none.
+   */
+  readonly permission?: RoutePermission;
+  /**
+   * The action an audit entry records for a successful call, `<resource>.<past-tense verb>` such
+   * as `member.removed` (security §12; IDN-007). Required on every Admin API route that changes
+   * something (any method but `GET`), and only there.
+   */
+  readonly audit?: string;
+  /**
+   * `required`: the route refuses a request without an `Idempotency-Key` (API design §6.2), as
+   * payment sessions, cart completion, refunds, order actions and bulk jobs do. Every other `POST`
+   * route of the Admin and Storefront APIs accepts one; see `idempotencyOf`.
+   */
+  readonly idempotency?: 'required';
+  /**
+   * The resource carries a `version` (data model §2, concurrency): the success response sends it as
+   * the `ETag`, and a `PATCH`, `PUT` or `DELETE` must send `If-Match` and declares 412, the
+   * conflict with the current state (`versionConflictOf`). See `requiresIfMatch`.
+   */
+  readonly versioned?: true;
   /** One property per placeholder of `path`; required when the path has placeholders. */
   readonly params?: z.ZodObject;
   /** Query parameters arrive as strings: number and boolean fields use `z.coerce`. */
@@ -73,11 +99,21 @@ export type RouteBody<D extends RouteDefinition> = D extends {
   ? z.output<S>
   : undefined;
 
+/** The version a versioned update's `If-Match` names; `undefined` for any other route. */
+export type RouteExpectedVersion<D extends RouteDefinition> = D extends {
+  readonly versioned: true;
+  readonly method: 'PATCH' | 'PUT' | 'DELETE';
+}
+  ? number
+  : undefined;
+
 /** Everything a handler receives, validated against the contract. */
 export interface RouteInput<D extends RouteDefinition> {
   readonly params: RouteParams<D>;
   readonly query: RouteQuery<D>;
   readonly body: RouteBody<D>;
+  /** From `If-Match`: the handler changes the resource only while it still has this version. */
+  readonly expectedVersion: RouteExpectedVersion<D>;
 }
 
 /** What the server produces for `status`: the input of its schema, before serialization. */
@@ -91,6 +127,23 @@ export type RouteResponseBody<
   D extends RouteDefinition,
   S extends keyof D['responses'],
 > = D['responses'][S] extends infer T extends z.ZodType ? z.output<T> : undefined;
+
+/** The path of a store in the Admin API; every route below it acts on that store's data. */
+export const STORE_PATH = '/admin/v1/stores/{storeId}';
+
+/**
+ * How a route finds the store it acts on (system architecture §7.2): `store-path` for the Admin
+ * API routes under `/admin/v1/stores/{storeId}`, which the tenant interceptor scopes to that store;
+ * `storefront` for the Storefront API, whose store comes from the host or a publishable key (P3);
+ * `null` for a route outside every store. Store routes are the subject of the isolation suite.
+ */
+export function storeScopeOf(
+  route: Pick<RouteDefinition, 'surface' | 'path'>,
+): 'store-path' | 'storefront' | null {
+  if (route.surface === 'storefront') return 'storefront';
+  if (route.path === STORE_PATH || route.path.startsWith(`${STORE_PATH}/`)) return 'store-path';
+  return null;
+}
 
 const OPERATION_ID = /^[a-z][A-Za-z0-9]*$/;
 const LITERAL_SEGMENT = /^[a-z0-9][a-z0-9._-]*$/;
@@ -117,8 +170,159 @@ export function defineRoute<const D extends RouteDefinition>(definition: D): Rou
     `${name}: a ${definition.method} route has no body`,
   );
   const successStatus = successStatusOf(name, definition.responses);
+  invariant(
+    storeScopeOf(definition) !== 'store-path' ||
+      (definition.responses[401] !== undefined && definition.responses[404] !== undefined),
+    `${name}: a route of a store must declare 401 and 404, its answer to a stranger`,
+  );
+  checkPermission(name, definition);
+  checkAudit(name, definition);
+  checkIdempotency(name, definition);
+  checkVersioning(name, definition, successStatus);
   // Verified boundary: successStatusOf returned the one success key of `responses`.
   return Object.freeze({ ...definition, successStatus }) as RouteContract<D>;
+}
+
+/** The build check of API design §3: every Admin API route declares its permission. */
+function checkPermission(name: string, definition: RouteDefinition): void {
+  const { permission } = definition;
+  if (definition.surface !== 'admin') {
+    invariant(permission === undefined, `${name}: only Admin API routes declare a permission`);
+    return;
+  }
+  invariant(permission !== undefined, `${name}: an Admin API route must declare its permission`);
+  if (storeScopeOf(definition) === 'store-path') {
+    invariant(
+      isPermission(permission),
+      `${name}: a route of a store must declare a permission of the catalog`,
+    );
+    invariant(
+      definition.responses[403] !== undefined,
+      `${name}: a route of a store must declare 403, its answer to a member without the permission`,
+    );
+  } else {
+    invariant(
+      permission === ACCOUNT_PERMISSION,
+      `${name}: a route outside every store declares the ${ACCOUNT_PERMISSION} permission`,
+    );
+  }
+}
+
+const AUDIT_ACTION = /^[a-z][a-z_]*\.[a-z][a-z_]*$/;
+
+/**
+ * Every Admin API route that changes something names the action its audit entry records, so that
+ * no data-changing admin action goes unrecorded (security §12): the default is to refuse the route.
+ */
+function checkAudit(name: string, definition: RouteDefinition): void {
+  const { audit } = definition;
+  if (definition.surface !== 'admin') {
+    invariant(audit === undefined, `${name}: only Admin API routes declare an audit action`);
+    return;
+  }
+  if (definition.method === 'GET') {
+    invariant(audit === undefined, `${name}: only changing routes declare an audit action`);
+    return;
+  }
+  invariant(
+    audit !== undefined,
+    `${name}: a changing Admin API route must declare its audit action`,
+  );
+  invariant(
+    AUDIT_ACTION.test(audit),
+    `${name}: the audit action must be <resource>.<past-tense verb>, such as member.removed`,
+  );
+}
+
+/** The surfaces whose `POST` routes accept an `Idempotency-Key` (API design §6.2). */
+const IDEMPOTENT_SURFACES: ReadonlySet<ApiSurface> = new Set(['admin', 'storefront']);
+
+/**
+ * Whether a route takes an `Idempotency-Key`: `required`, `optional` (every other `POST` of the
+ * Admin and Storefront APIs), or `null`. The Auth API takes none: its responses set cookies.
+ */
+export function idempotencyOf(
+  route: Pick<RouteDefinition, 'surface' | 'method' | 'idempotency'>,
+): 'required' | 'optional' | null {
+  if (route.method !== 'POST' || !IDEMPOTENT_SURFACES.has(route.surface)) return null;
+  return route.idempotency ?? 'optional';
+}
+
+function checkIdempotency(name: string, definition: RouteDefinition): void {
+  invariant(
+    definition.idempotency === undefined || idempotencyOf(definition) !== null,
+    `${name}: only POST routes of the Admin and Storefront APIs take an idempotency key`,
+  );
+}
+
+const IF_MATCH_METHODS: ReadonlySet<HttpMethod> = new Set(['PATCH', 'PUT', 'DELETE']);
+
+/** Whether a request must send `If-Match`: a change to a versioned resource. */
+export function requiresIfMatch(route: Pick<RouteDefinition, 'versioned' | 'method'>): boolean {
+  return route.versioned === true && IF_MATCH_METHODS.has(route.method);
+}
+
+function checkVersioning(name: string, definition: RouteDefinition, success: SuccessStatus): void {
+  if (definition.versioned !== true) return;
+  const schema = definition.responses[success];
+  invariant(
+    schema === null || hasField(schema, 'version'),
+    `${name}: a versioned route answers the resource, with its version, or nothing`,
+  );
+  if (requiresIfMatch(definition)) {
+    const conflict = definition.responses[412];
+    invariant(
+      conflict !== undefined &&
+        conflict !== null &&
+        isProblemSchema(conflict) &&
+        hasField(conflict, 'current'),
+      `${name}: a change to a versioned resource declares 412 with versionConflictOf(<resource>)`,
+    );
+  }
+}
+
+function hasField(schema: z.ZodType | undefined, field: string): boolean {
+  return (
+    schema !== undefined &&
+    'shape' in schema &&
+    typeof schema.shape === 'object' &&
+    schema.shape !== null &&
+    field in schema.shape
+  );
+}
+
+/** Methods whose requests the Auth and Admin APIs protect against request forgery. */
+const FORGERY_PROTECTED_SURFACES: ReadonlySet<ApiSurface> = new Set(['auth', 'admin']);
+
+/** Whether a route's requests must carry an allowed `Origin` and the custom header (security §6.3). */
+export function isForgeryProtected(route: Pick<RouteDefinition, 'surface' | 'method'>): boolean {
+  return route.method !== 'GET' && FORGERY_PROTECTED_SURFACES.has(route.surface);
+}
+
+/** Surfaces without rate limits: the system routes serve load balancers and probes. */
+const UNLIMITED_SURFACES: ReadonlySet<ApiSurface> = new Set(['system']);
+
+/** Whether a route's requests count against a rate limit (API design §8). */
+export function isRateLimited(route: Pick<RouteDefinition, 'surface'>): boolean {
+  return !UNLIMITED_SURFACES.has(route.surface);
+}
+
+/**
+ * The problem statuses the request pipeline itself can answer on a route, whatever its handler
+ * does: a body that is malformed, too large or not JSON (400, 413, 415), an invalid path (404), a
+ * refused origin (403), a reused or malformed idempotency key (400, 409), a missing `If-Match`
+ * (428), a rate limit (429), a defect (500). The OpenAPI documents list them on every operation
+ * that does not declare them, and the contract checks accept them.
+ */
+export function pipelineStatusesOf(route: RouteDefinition): readonly HttpStatus[] {
+  const statuses = new Set<HttpStatus>([500]);
+  if (route.method !== 'GET') for (const status of [400, 413, 415] as const) statuses.add(status);
+  if (route.params !== undefined) statuses.add(404);
+  if (isForgeryProtected(route)) statuses.add(403);
+  if (idempotencyOf(route) !== null) for (const status of [400, 409] as const) statuses.add(status);
+  if (requiresIfMatch(route)) for (const status of [400, 428] as const) statuses.add(status);
+  if (isRateLimited(route)) statuses.add(429);
+  return [...statuses].toSorted((a, b) => a - b);
 }
 
 function placeholdersOf(name: string, path: string): readonly string[] {

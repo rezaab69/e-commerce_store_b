@@ -1,4 +1,4 @@
-import { defineRoute, getVersion, SYSTEM_ROUTES } from '@sb/contracts';
+import { defineRoute, getVersion, Problem, SYSTEM_ROUTES, versionConflictOf } from '@sb/contracts';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
@@ -12,13 +12,19 @@ const listThings = defineRoute({
   method: 'GET',
   path: '/admin/v1/stores/{storeId}/things',
   summary: 'List things',
+  permission: 'store:read',
   params: z.object({ storeId: z.string() }),
   query: z.object({
     search: z.string().optional(),
     tag: z.array(z.string()).optional(),
     limit: z.coerce.number().int().optional(),
   }),
-  responses: { 200: z.object({ items: z.array(Thing) }) },
+  responses: {
+    200: z.object({ items: z.array(Thing) }),
+    401: z.unknown(),
+    403: z.unknown(),
+    404: z.unknown(),
+  },
 });
 
 const renameThing = defineRoute({
@@ -27,9 +33,11 @@ const renameThing = defineRoute({
   method: 'PATCH',
   path: '/admin/v1/stores/{storeId}/things/{thingId}',
   summary: 'Rename a thing',
+  permission: 'store:manage',
+  audit: 'thing.changed',
   params: z.object({ storeId: z.string(), thingId: z.string() }),
   body: z.object({ name: z.string().min(1) }),
-  responses: { 200: Thing, 422: z.unknown() },
+  responses: { 200: Thing, 401: z.unknown(), 403: z.unknown(), 404: z.unknown(), 422: z.unknown() },
 });
 
 const deleteThing = defineRoute({
@@ -38,11 +46,55 @@ const deleteThing = defineRoute({
   method: 'DELETE',
   path: '/admin/v1/stores/{storeId}/things/{thingId}',
   summary: 'Delete a thing',
+  permission: 'store:manage',
+  audit: 'thing.changed',
   params: z.object({ storeId: z.string(), thingId: z.string() }),
-  responses: { 204: null },
+  responses: { 204: null, 401: z.unknown(), 403: z.unknown(), 404: z.unknown() },
 });
 
-const ROUTES = [listThings, renameThing, deleteThing, getVersion] as const;
+const Versioned = Thing.extend({ version: z.int() });
+
+const retitleThing = defineRoute({
+  operationId: 'retitleThing',
+  surface: 'admin',
+  method: 'PUT',
+  path: '/admin/v1/stores/{storeId}/things/{thingId}/title',
+  summary: 'Retitle a versioned thing',
+  permission: 'store:manage',
+  audit: 'thing.changed',
+  versioned: true,
+  params: z.object({ storeId: z.string(), thingId: z.string() }),
+  body: z.object({ name: z.string() }),
+  responses: {
+    200: Versioned,
+    401: z.unknown(),
+    403: z.unknown(),
+    404: z.unknown(),
+    412: versionConflictOf(Versioned),
+  },
+});
+
+const refundThing = defineRoute({
+  operationId: 'refundThing',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/things/{thingId}/refund',
+  summary: 'Refund a thing',
+  permission: 'orders:refund',
+  audit: 'thing.refunded',
+  idempotency: 'required',
+  params: z.object({ storeId: z.string(), thingId: z.string() }),
+  responses: { 202: null, 401: z.unknown(), 403: z.unknown(), 404: z.unknown() },
+});
+
+const ROUTES = [
+  listThings,
+  renameThing,
+  deleteThing,
+  retitleThing,
+  refundThing,
+  getVersion,
+] as const;
 
 interface Recorded {
   readonly url: string;
@@ -166,6 +218,98 @@ describe('createApiClient', () => {
   });
 });
 
+describe('createApiClient request headers', () => {
+  it('sends the request-forgery header on changes to the Auth and Admin APIs only', async () => {
+    const { fetch, calls } = fakeFetch(() => json(THING));
+    const client = createApiClient(ROUTES, { baseUrl: '/api', fetch, credentials: 'include' });
+
+    await client.renameThing({ params: { storeId: 's', thingId: 't' }, body: { name: 'Lamp' } });
+    await client.listThings({ params: { storeId: 's' } }).catch(() => undefined);
+
+    const [change, read] = calls.map(({ init }) => new Headers(init.headers));
+    expect(change?.get('x-requested-with')).toBe('fetch');
+    expect(read?.has('x-requested-with')).toBe(false);
+    expect(calls[0]?.init.credentials).toBe('include');
+  });
+
+  it('sends the idempotency key and the expected version as their headers', async () => {
+    const { fetch, calls } = fakeFetch((url) =>
+      url.endsWith('/refund')
+        ? new Response(null, { status: 202 })
+        : json({ ...THING, version: 4 }),
+    );
+    const client = createApiClient(ROUTES, { baseUrl: '/api', fetch });
+
+    await client.refundThing({ params: { storeId: 's', thingId: 't' }, idempotencyKey: 'key-1' });
+    await client.retitleThing({
+      params: { storeId: 's', thingId: 't' },
+      body: { name: 'Lamp' },
+      expectedVersion: 3,
+    });
+
+    const [refund, retitle] = calls.map(({ init }) => new Headers(init.headers));
+    expect(refund?.get('idempotency-key')).toBe('key-1');
+    expect(retitle?.get('if-match')).toBe('"3"');
+  });
+
+  it('refuses a versioned change without the version it expects', async () => {
+    const { fetch } = fakeFetch(() => json(THING));
+    const client = createApiClient(ROUTES, { baseUrl: '/api', fetch });
+    const call = client.retitleThing as (request: object) => Promise<unknown>;
+
+    await expect(
+      call({ params: { storeId: 's', thingId: 't' }, body: { name: 'Lamp' } }),
+    ).rejects.toThrow(/needs its expectedVersion/);
+  });
+
+  it('gives the current state of a version conflict', async () => {
+    const current = { ...THING, version: 5 };
+    const conflict = {
+      ...PROBLEM,
+      status: 412,
+      code: 'version_conflict',
+      title: 'Version conflict',
+      current,
+    };
+    const { fetch } = fakeFetch(() =>
+      json(conflict, 412, { 'content-type': 'application/problem+json' }),
+    );
+    const client = createApiClient(ROUTES, { baseUrl: '/api', fetch });
+
+    const error = await client
+      .retitleThing({
+        params: { storeId: 's', thingId: 't' },
+        body: { name: 'x' },
+        expectedVersion: 4,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).problem?.code).toBe('version_conflict');
+    expect((error as ApiError).current).toEqual(current);
+  });
+
+  it('gives no current state for other problems', async () => {
+    const { fetch } = fakeFetch(() =>
+      json({ ...PROBLEM, status: 404, code: 'not_found' }, 404, {
+        'content-type': 'application/problem+json',
+      }),
+    );
+    const client = createApiClient(ROUTES, { baseUrl: '/api', fetch });
+
+    const error = await client
+      .retitleThing({
+        params: { storeId: 's', thingId: 't' },
+        body: { name: 'x' },
+        expectedVersion: 4,
+      })
+      .catch((caught: unknown) => caught);
+
+    expect((error as ApiError).current).toBeUndefined();
+    expect(Problem.safeParse((error as ApiError).problem).success).toBe(true);
+  });
+});
+
 describe('createApiClient errors', () => {
   it('throws an ApiError with the problem details for any other status', async () => {
     const { fetch } = fakeFetch(() =>
@@ -273,7 +417,13 @@ describe('createApiClient types', () => {
       () => api.listThings(),
       // @ts-expect-error -- a route declares exactly the parts it takes.
       () => api.getVersion({ body: { name: 'x' } }),
+      // @ts-expect-error -- a change to a versioned resource names the version it read.
+      () => api.retitleThing({ params: { storeId: 's', thingId: 't' }, body: { name: 'x' } }),
+      // @ts-expect-error -- a route that requires an idempotency key cannot be called without one.
+      () => api.refundThing({ params: { storeId: 's', thingId: 't' } }),
+      // @ts-expect-error -- only POST routes take an idempotency key.
+      () => api.deleteThing({ params: { storeId: 's', thingId: 't' }, idempotencyKey: 'k' }),
     ];
-    expect(misuses).toHaveLength(2);
+    expect(misuses).toHaveLength(5);
   });
 });

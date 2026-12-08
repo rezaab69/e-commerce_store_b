@@ -16,12 +16,13 @@ export function DevLocaleSwitch(): JSX.Element {
   const { locale, locales, setLocale } = useLocaleSettings();
   const id = useId();
   return (
-    <div className="flex items-center gap-2">
-      <Label htmlFor={id} className="text-fg-muted">
+    <div className="flex min-w-0 items-center gap-2">
+      {/* On a narrow screen the label is only read out, so that the top bar fits. */}
+      <Label htmlFor={id} className="sr-only text-fg-muted sm:not-sr-only">
         {t('language')}
       </Label>
       <Select value={locale} onValueChange={setLocale}>
-        <SelectTrigger id={id} className="w-60">
+        <SelectTrigger id={id} className="w-36 sm:w-60">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

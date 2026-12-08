@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { ACCOUNT_PERMISSION, isPermission } from './permissions.ts';
+import { storeScopeOf } from './route.ts';
 import { ROUTE_CONTRACTS } from './routes.ts';
 
 describe('ROUTE_CONTRACTS', () => {
@@ -21,6 +23,30 @@ describe('ROUTE_CONTRACTS', () => {
     );
 
     expect(new Set(routes).size).toBe(routes.length);
+  });
+
+  it('declares a permission on every Admin API route, and on no other (P1.4.2)', () => {
+    const problems = ROUTE_CONTRACTS.flatMap((route) => {
+      const { operationId, surface, permission } = route;
+      if (surface !== 'admin') return permission === undefined ? [] : [operationId];
+      if (storeScopeOf(route) === 'store-path') {
+        return permission !== undefined && isPermission(permission) ? [] : [operationId];
+      }
+      return permission === ACCOUNT_PERMISSION ? [] : [operationId];
+    });
+
+    expect(problems).toEqual([]);
+  });
+
+  it('names the audit action of every changing Admin API route, and of no other (P1.5.1)', () => {
+    const problems = ROUTE_CONTRACTS.filter(({ surface, method, audit }) =>
+      surface === 'admin' && method !== 'GET' ? audit === undefined : audit !== undefined,
+    ).map(({ operationId }) => operationId);
+    const actions = ROUTE_CONTRACTS.flatMap(({ audit }) => (audit === undefined ? [] : [audit]));
+
+    expect(problems).toEqual([]);
+    expect(actions.length).toBeGreaterThan(0);
+    expect(new Set(actions).size).toBe(actions.length);
   });
 
   it('cannot be changed at run time', () => {
