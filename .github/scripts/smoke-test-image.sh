@@ -25,8 +25,12 @@ trap cleanup EXIT
 
 backend_settings=(
   --env PLATFORM_DOMAIN=storebuilder.example
+  --env STORES_DOMAIN=stores.storebuilder.example
+  --env ADMIN_URL=https://admin.storebuilder.example
   --env DATABASE_URL=postgres://smoke:smoke@127.0.0.1:1/smoke
   --env VALKEY_URL=redis://127.0.0.1:1
+  --env SMTP_URL=smtp://127.0.0.1:1
+  --env 'EMAIL_FROM=StoreBuilder <no-reply@storebuilder.example>'
 )
 
 # Waits until the URL answers 200, for at most 60 seconds.
@@ -48,7 +52,9 @@ case "$kind" in
     wait_for http://127.0.0.1:4000/healthz
     ;;
   worker)
-    docker run --detach --name "$name" "${backend_settings[@]}" "$image"
+    # The worker's scheduled jobs also need the system role's address.
+    docker run --detach --name "$name" "${backend_settings[@]}" \
+      --env SYSTEM_DATABASE_URL=postgres://smoke:smoke@127.0.0.1:1/smoke "$image"
     sleep 10
     if [ "$(docker inspect --format '{{.State.Running}}' "$name")" != "true" ]; then
       echo "the worker stopped" >&2

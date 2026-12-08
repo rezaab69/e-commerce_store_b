@@ -71,6 +71,7 @@ export interface Harness {
   close(): Promise<void>;
 }
 
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the password of throwaway accounts in a test database
 const PASSWORD = 'correct horse battery';
 
 export async function startHarness(): Promise<Harness> {
@@ -204,6 +205,7 @@ export async function startHarness(): Promise<Harness> {
         message === undefined
           ? undefined
           : /accept-invitation#token=([^\s"<]+)/.exec(message.text)?.[1];
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- waits until an email holds a token; compares with no secret
       if (token !== undefined) return decodeURIComponent(token);
       await sleep(50);
     }

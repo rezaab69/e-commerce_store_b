@@ -53,6 +53,7 @@ function ResetPasswordPage(): JSX.Element {
   });
   const rootError = form.formState.errors.root?.message;
 
+  // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks that the link carries a token; compares with no secret
   if (token === null) {
     return (
       <AuthCard title={t('title')}>

@@ -8,6 +8,7 @@ export function sessionTokenOf(cookie: string | undefined): string | undefined {
     const separator = pair.indexOf('=');
     if (separator !== -1 && pair.slice(0, separator).trim() === SESSION_COOKIE) {
       const token = pair.slice(separator + 1).trim();
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- an empty cookie value, not a comparison with a secret
       if (token !== '') return token;
     }
   }

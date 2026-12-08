@@ -30,6 +30,7 @@ export function useTokenOnce(
   return useQuery({
     queryKey: ['emailed-link', kind, token] as const,
     queryFn: async () => {
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- checks that the link carries a token; compares with no secret
       if (token === null) throw new Error('no token');
       await run(token);
       return true as const;
