@@ -1,0 +1,140 @@
+// The isolation suite's cases and its completeness gate (testing strategy §5.1; P1.3.4). The gate
+// runs with the unit tests, so a tenant route the two-store fixture cannot exercise fails
+// `pnpm test`, before the integration run.
+import {
+  defineRoute,
+  Problem,
+  removeMember,
+  revokeInvitation,
+  ROUTE_CONTRACTS,
+  storeScopeOf,
+  updateStore,
+} from '@sb/contracts';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { buildIsolationCases, type StoreIdentifiers } from './isolation-cases.ts';
+
+const victim: StoreIdentifiers = {
+  storeId: 'store_victim',
+  userId: 'usr_victim',
+  invitationId: 'inv_victim',
+};
+const attacker: StoreIdentifiers = {
+  storeId: 'store_attacker',
+  userId: 'usr_attacker',
+  invitationId: 'inv_attacker',
+};
+
+const getThing = defineRoute({
+  operationId: 'getThing',
+  surface: 'admin',
+  method: 'GET',
+  path: '/admin/v1/stores/{storeId}/things/{thingId}',
+  summary: 'Get a thing',
+  permission: 'store:read',
+  params: z.object({ storeId: z.string(), thingId: z.string() }),
+  responses: { 200: z.object({}), 401: Problem, 403: Problem, 404: Problem },
+});
+
+const moveThings = defineRoute({
+  operationId: 'moveThings',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/moves',
+  summary: 'Moves things between stores',
+  permission: 'store:manage',
+  audit: 'things.changed',
+  params: z.object({ storeId: z.string() }),
+  query: z.object({ storeId: z.string(), limit: z.coerce.number().optional() }),
+  body: z.object({ storeId: z.string(), note: z.string() }),
+  responses: { 200: z.object({}), 401: Problem, 403: Problem, 404: Problem },
+});
+
+const browse = defineRoute({
+  operationId: 'browse',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/products',
+  summary: 'Browse',
+  responses: { 200: z.object({}) },
+});
+
+describe('buildIsolationCases', () => {
+  it('covers every store route of the API with the two-store fixture', () => {
+    const { cases, problems } = buildIsolationCases(ROUTE_CONTRACTS, victim, attacker);
+    const storeRoutes = ROUTE_CONTRACTS.filter((route) => storeScopeOf(route) !== null);
+
+    expect(problems).toEqual([]);
+    expect(storeRoutes.length).toBeGreaterThan(0);
+    for (const route of storeRoutes) {
+      expect(
+        cases.filter((c) => c.route === route).map(({ channel }) => channel),
+        route.operationId,
+      ).toEqual(expect.arrayContaining(['path', 'own']));
+    }
+  });
+
+  it('fills a member’s and an invitation’s identifier from the fixture', () => {
+    const { cases } = buildIsolationCases([removeMember, revokeInvitation], victim, attacker);
+
+    expect(cases.map(({ channel, url }) => `${channel} ${url}`)).toEqual([
+      'path /admin/v1/stores/store_victim/members/usr_victim',
+      'own /admin/v1/stores/store_victim/members/usr_victim',
+      'path /admin/v1/stores/store_victim/invitations/inv_victim',
+      'own /admin/v1/stores/store_victim/invitations/inv_victim',
+    ]);
+  });
+
+  it('makes no cases for routes outside every store', () => {
+    const { cases } = buildIsolationCases(ROUTE_CONTRACTS, victim, attacker);
+
+    expect(cases.every(({ route }) => storeScopeOf(route) !== null)).toBe(true);
+  });
+
+  it('addresses the victim’s resources by path, and its own as the control', () => {
+    const { cases } = buildIsolationCases([updateStore], victim, attacker);
+
+    expect(cases.map(({ channel, url, body }) => ({ channel, url, body }))).toEqual([
+      { channel: 'path', url: '/admin/v1/stores/store_victim', body: {} },
+      { channel: 'own', url: '/admin/v1/stores/store_victim', body: {} },
+    ]);
+  });
+
+  it('names the victim’s identifiers in a filter and in the body, from the attacker’s store', () => {
+    const { cases, problems } = buildIsolationCases([moveThings], victim, attacker);
+
+    expect(problems).toEqual([]);
+    expect(cases.map(({ channel, url, body }) => ({ channel, url, body }))).toEqual([
+      { channel: 'path', url: '/admin/v1/stores/store_victim/moves', body: {} },
+      {
+        channel: 'query',
+        url: '/admin/v1/stores/store_attacker/moves?storeId=store_victim',
+        body: {},
+      },
+      {
+        channel: 'body',
+        url: '/admin/v1/stores/store_attacker/moves',
+        body: { storeId: 'store_victim' },
+      },
+      { channel: 'own', url: '/admin/v1/stores/store_victim/moves', body: {} },
+    ]);
+  });
+
+  it('fails the gate for a store route whose identifiers the fixture does not provide', () => {
+    const { cases, problems } = buildIsolationCases([getThing], victim, attacker);
+
+    expect(cases).toEqual([]);
+    expect(problems).toEqual([
+      'getThing (GET /admin/v1/stores/{storeId}/things/{thingId}): the two-store fixture has no {thingId}',
+    ]);
+  });
+
+  it('fails the gate for Storefront API routes until the suite covers them', () => {
+    const { problems } = buildIsolationCases([browse], victim, attacker);
+
+    expect(problems).toEqual([
+      'browse (GET /storefront/v1/products): the isolation suite has no cases for the Storefront API yet',
+    ]);
+  });
+});

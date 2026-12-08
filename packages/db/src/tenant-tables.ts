@@ -30,7 +30,13 @@ SELECT c.relname AS name, c.relispartition AS partition,
                   AND (SELECT array_agg(a.attname::text ORDER BY u.ord)
                          FROM unnest(k.conkey) WITH ORDINALITY AS u(attnum, ord)
                          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = u.attnum)
-                      = ARRAY['store_id', 'id']) AS unique_key,
+                      = ARRAY['store_id', 'id'] || COALESCE(
+                          (SELECT array_agg(a.attname::text ORDER BY u.ord)
+                             FROM pg_partitioned_table pt
+                            CROSS JOIN unnest(pt.partattrs::int2[]) WITH ORDINALITY AS u(attnum, ord)
+                             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum = u.attnum
+                            WHERE pt.partrelid = c.oid),
+                          ARRAY[]::text[])) AS unique_key,
        EXISTS (SELECT FROM pg_policy p
                 WHERE p.polrelid = c.oid AND p.polname = 'store_isolation' AND p.polcmd = '*'
                   AND p.polpermissive
@@ -63,6 +69,8 @@ export async function findTenantTableProblems(
   for (const table of tables.rows) {
     const name = `tenant.${table.name}`;
     if (!table.store_id) problems.push(`${name} has no store_id uuid NOT NULL`);
+    // A partition inherits its parent's key; a partitioned parent's key ends with its partition
+    // key, which PostgreSQL requires in every unique constraint (data model §1.5).
     if (!table.partition && !table.unique_key)
       problems.push(`${name} has no UNIQUE (store_id, id)`);
     if (!table.rls) problems.push(`${name} does not enable row-level security`);

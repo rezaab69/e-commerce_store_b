@@ -3,7 +3,7 @@ import type { InfraEnv } from './env.ts';
 import { bootstrapPostgres } from './postgres.ts';
 import type { Docker, Runner } from './process.ts';
 import { bootstrapSearch } from './search.ts';
-import { parseComposePs, serviceAddresses, statusReport } from './status.ts';
+import { activeServices, parseComposePs, serviceAddresses, statusReport } from './status.ts';
 import { type StorageClient, bootstrapStorage } from './storage.ts';
 
 export const USAGE = [
@@ -162,7 +162,11 @@ async function bootstrap({ deps, config, docker }: Context): Promise<void> {
 async function status({ deps, config, docker }: Context): Promise<number> {
   const result = await docker(['ps', '--all', '--format', 'json'], { capture: true });
   if (result.code !== 0) throw new Error(`docker compose ps exited with code ${result.code}`);
-  const report = statusReport(parseComposePs(result.stdout), serviceAddresses(config));
+  const report = statusReport(
+    parseComposePs(result.stdout),
+    serviceAddresses(config),
+    activeServices(config),
+  );
   deps.print(['Services', ...report.lines.map((line) => `  ${line}`)].join('\n'));
   if (report.healthy) return 0;
   deps.print('Not every service is healthy; pnpm infra:logs <service> shows why.');

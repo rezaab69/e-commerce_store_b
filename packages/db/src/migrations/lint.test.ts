@@ -87,6 +87,25 @@ describe('lintMigration', () => {
       expect(rules(LOCK + separate)).toEqual([]);
     });
 
+    it('accepts a partitioned table keyed by store_id, id and its partition key', () => {
+      const partitioned = TENANT_TABLE.replace(
+        '\t"id" uuid PRIMARY KEY DEFAULT uuidv7() NOT NULL,',
+        '\t"id" uuid DEFAULT uuidv7() NOT NULL,\n\t"occurred_at" timestamp with time zone NOT NULL,',
+      )
+        .replace(
+          'CONSTRAINT "products_store_id_id_key" UNIQUE("store_id","id")\n);',
+          'CONSTRAINT "products_pk" PRIMARY KEY("store_id","id","occurred_at")\n) PARTITION BY RANGE ("occurred_at");',
+        )
+        .replace('("store_id","title")', '("store_id","occurred_at")');
+      const otherKey = partitioned.replace(
+        'PARTITION BY RANGE ("occurred_at")',
+        'PARTITION BY RANGE ("title")',
+      );
+
+      expect(rules(LOCK + partitioned)).toEqual([]);
+      expect(rules(LOCK + otherKey)).toEqual(['tenant-unique-store-id-id']);
+    });
+
     it('refuses to weaken the isolation of an existing table', () => {
       expect(
         rules(

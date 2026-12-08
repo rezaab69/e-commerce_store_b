@@ -27,6 +27,6 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 export const config = {
-  // Everything except Next.js's own assets and endpoints, and the health route.
-  matcher: ['/((?!_next/|__nextjs|favicon\\.ico$|healthz$).*)'],
+  // Everything except Next.js's own assets and endpoints, and the health routes.
+  matcher: ['/((?!_next/|__nextjs|favicon\\.ico$|healthz$|healthz/api$).*)'],
 };

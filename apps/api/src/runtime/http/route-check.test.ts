@@ -10,8 +10,14 @@ const getProduct = defineRoute({
   method: 'GET',
   path: '/admin/v1/stores/{storeId}/products/{productId}',
   summary: 'Get a product',
+  permission: 'store:read',
   params: z.object({ storeId: z.string(), productId: z.string() }),
-  responses: { 200: z.object({ id: z.string() }) },
+  responses: {
+    200: z.object({ id: z.string() }),
+    401: z.unknown(),
+    403: z.unknown(),
+    404: z.unknown(),
+  },
 });
 
 const deleteProduct = defineRoute({
@@ -20,8 +26,10 @@ const deleteProduct = defineRoute({
   method: 'DELETE',
   path: '/admin/v1/stores/{storeId}/products/{productId}',
   summary: 'Delete a product',
+  permission: 'store:manage',
+  audit: 'product.changed',
   params: z.object({ storeId: z.string(), productId: z.string() }),
-  responses: { 204: null },
+  responses: { 204: null, 401: z.unknown(), 403: z.unknown(), 404: z.unknown() },
 });
 
 const productUrl = '/admin/v1/stores/:storeId/products/:productId';

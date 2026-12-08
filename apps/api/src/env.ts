@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 import { type EnvSource, envInteger, envPort, envUrl, validateEnv } from '@sb/config/env';
+import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
 const APP_ENVIRONMENTS = ['development', 'test', 'staging', 'production'] as const;
@@ -28,6 +29,12 @@ const apiEnvSchema = z.object({
   /** Connects as `sb_runtime`, the role that cannot bypass row-level security (data model §1.1). */
   DATABASE_URL: envUrl({ protocols: ['postgres', 'postgresql'] }),
   DATABASE_POOL_MAX: envInteger({ min: 1, max: 100 }).default(10),
+  /**
+   * Connects as `sb_system`, which bypasses row-level security, for the worker's system jobs such
+   * as partition maintenance (data model §1.1). Only the worker needs it, and it refuses to start
+   * without it; never give it to the API process.
+   */
+  SYSTEM_DATABASE_URL: envUrl({ protocols: ['postgres', 'postgresql'] }).optional(),
   VALKEY_URL: envUrl({ protocols: ['redis', 'rediss'] }),
   LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   /** Jobs each worker process runs at once, per queue. */
@@ -36,11 +43,21 @@ const apiEnvSchema = z.object({
   SHUTDOWN_DELAY_MS: envInteger({ min: 0, max: 60_000 }).default(0),
   /** How long a stopping process may take to drain before it is forced to exit. */
   SHUTDOWN_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(25_000),
-  /** The Git commit of the build, set by the delivery pipeline; reported by `GET /version`. */
-  RELEASE_COMMIT: z
-    .string()
-    .regex(/^[0-9a-f]{7,40}$/, { error: 'must be a Git commit hash' })
-    .optional(),
+  /**
+   * Proxies in front of the API whose `X-Forwarded-For` is trusted, so that the client's IP is
+   * known to the rate limits; 0 when clients connect directly.
+   */
+  TRUST_PROXY_HOPS: envInteger({ min: 0, max: 5 }).default(0),
+  /** A separate registrable domain; each store's free address is `<handle>.<STORES_DOMAIN>`. */
+  STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
+  /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
+  ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /** The SMTP relay of the worker's emails, with credentials if it needs them. */
+  SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
+  /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
+  EMAIL_FROM: z.string().min(3).max(200),
+  // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
+  ...TELEMETRY_ENV_SHAPE,
 });
 
 export type ApiEnv = Readonly<z.output<typeof apiEnvSchema>>;
@@ -50,7 +67,13 @@ export const LOCAL_DEFAULTS = Object.freeze({
   HOST: '127.0.0.1',
   PLATFORM_DOMAIN: 'storebuilder.localhost',
   DATABASE_URL: 'postgres://sb_runtime:sb-runtime-local-only@127.0.0.1:5432/storebuilder',
+  SYSTEM_DATABASE_URL: 'postgres://sb_system:sb-system-local-only@127.0.0.1:5432/storebuilder',
   VALKEY_URL: 'redis://127.0.0.1:6379',
+  ADMIN_URL: 'http://localhost:5173',
+  STORES_DOMAIN: 'stores.localhost',
+  // Mailpit catches every email; its inbox is http://localhost:8025.
+  SMTP_URL: 'smtp://127.0.0.1:1025',
+  EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
 });
 
 const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set<AppEnvironment>(['development', 'test']);

@@ -2,7 +2,10 @@
 import { type AppError, ERROR_CODES, type ErrorCode } from '@sb/core';
 import { z } from 'zod';
 
+import { registerProblemSchema } from './problem-schemas.ts';
 import type { HttpStatus } from './route.ts';
+
+export { isProblemSchema } from './problem-schemas.ts';
 
 export const FieldIssue = z
   .object({
@@ -34,6 +37,22 @@ export const Problem = z
 
 export type Problem = z.output<typeof Problem>;
 
+registerProblemSchema(Problem);
+
+/**
+ * The 412 of a change to a versioned resource (API design §6.2): problem details with the
+ * resource's current state, so that the client can show the conflict, and its `ETag`.
+ */
+export function versionConflictOf<T extends z.ZodType>(
+  current: T,
+): z.ZodObject<(typeof Problem)['shape'] & { current: T }> {
+  return registerProblemSchema(
+    Problem.extend({ current }).meta({
+      description: 'Problem details (`version_conflict`) with the current state of the resource.',
+    }),
+  );
+}
+
 export const PROBLEM_CONTENT_TYPE = 'application/problem+json';
 
 /** The one HTTP status of each error code. */
@@ -49,6 +68,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorCode, HttpStatus>> = Object.free
   insufficient_stock: 409,
   cart_locked: 409,
   version_conflict: 412,
+  precondition_required: 428,
   payload_too_large: 413,
   unsupported_media_type: 415,
   validation_error: 422,
@@ -70,6 +90,7 @@ export const ERROR_TITLE: Readonly<Record<ErrorCode, string>> = Object.freeze({
   insufficient_stock: 'Insufficient stock',
   cart_locked: 'Cart locked',
   version_conflict: 'Version conflict',
+  precondition_required: 'Precondition required',
   payload_too_large: 'Payload too large',
   unsupported_media_type: 'Unsupported media type',
   validation_error: 'Validation failed',

@@ -6,9 +6,13 @@ import type { JobsOptions } from 'bullmq';
 import type { z } from 'zod';
 
 import type { ApiEnv } from '../../env.ts';
+import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
 
-/** The queues in use. System architecture §10.2 lists the rest; each is added with its first job. */
-export type QueueName = 'sample';
+/**
+ * The queues in use. System architecture §10.2 lists the rest; each is added with its first job.
+ * `sample` is the queue of the runtime's own tests: no process consumes it.
+ */
+export type QueueName = 'email' | 'events' | 'scheduled' | 'sample';
 
 /** Queue keys start with this; Valkey also holds caches and rate limits. */
 export const QUEUE_PREFIX = 'queue';
@@ -28,6 +32,11 @@ export interface JobDefinition<P extends z.ZodType = z.ZodType> {
   /** Small and made of identifiers, never large blobs (system architecture §10.3). */
   readonly payload: P;
   readonly options?: JobsOptions;
+  /**
+   * For a job the worker runs on a timetable: a cron pattern in UTC, such as `15 3 * * *`. The
+   * worker registers it at start; BullMQ makes one job per tick, whichever worker takes it.
+   */
+  readonly schedule?: string;
 }
 
 export function defineJob<P extends z.ZodType>(definition: JobDefinition<P>): JobDefinition<P> {
@@ -50,6 +59,21 @@ export interface QueueConnection {
 export function queueConnection(env: ApiEnv, connectionName: string): QueueConnection {
   // Workers block on Valkey and must wait out an outage: no limit on retries per command.
   return { url: env.VALKEY_URL, connectionName, maxRetriesPerRequest: null };
+}
+
+/**
+ * The options of a producer's BullMQ `Queue`: its connection, the key prefix, and the telemetry
+ * that carries the producer's trace into the job (infrastructure §8).
+ */
+export function producerQueueOptions(
+  env: ApiEnv,
+  connectionName: string,
+): { connection: QueueConnection; prefix: string; telemetry: ReturnType<typeof queueTelemetry> } {
+  return {
+    connection: queueConnection(env, connectionName),
+    prefix: QUEUE_PREFIX,
+    telemetry: queueTelemetry(),
+  };
 }
 
 /** The part of a BullMQ `Queue` a producer uses. */

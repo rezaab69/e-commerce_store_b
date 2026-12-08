@@ -29,7 +29,11 @@ function Toasts({ children }: { readonly children: ReactNode }): JSX.Element {
   const t = useTranslations('ui.toast');
   return (
     // Radix replaces {hotkey} in the region's name with the key that focuses it.
-    <ToastProvider closeLabel={t('close')} regionLabel={t('region', { hotkey: '{hotkey}' })}>
+    <ToastProvider
+      closeLabel={t('close')}
+      regionLabel={t('region', { hotkey: '{hotkey}' })}
+      toastLabel={t('label')}
+    >
       {children}
     </ToastProvider>
   );

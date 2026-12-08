@@ -4,6 +4,8 @@
 export const API_ENV = Symbol('API_ENV');
 /** The process's pino `Logger`. */
 export const LOGGER = Symbol('LOGGER');
+/** The process's `ErrorReporter` from @sb/telemetry. */
+export const ERROR_REPORTER = Symbol('ERROR_REPORTER');
 /** A `Clock` from @sb/core. */
 export const CLOCK = Symbol('CLOCK');
 /** An `IdGenerator` from @sb/core. */
@@ -16,9 +18,22 @@ export const DATABASE = Symbol('DATABASE');
 export const DATABASE_POOL = Symbol('DATABASE_POOL');
 /** The ioredis client of the API process. */
 export const VALKEY = Symbol('VALKEY');
+/** The HTTP process's `CacheInvalidationBus` (runtime/cache). */
+export const CACHE_INVALIDATION = Symbol('CACHE_INVALIDATION');
 /** The `DependencyCheck`s behind `GET /readyz`. */
 export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
 /** The `VersionInfo` behind `GET /version`. */
 export const VERSION_INFO = Symbol('VERSION_INFO');
+/** The worker's `EmailProvider` (runtime/email). */
+export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
+/** The HTTP process's `RateLimiter` (runtime/http/rate-limit). */
+export const RATE_LIMITER = Symbol('RATE_LIMITER');
+/** The `IdempotencyStore` of the endpoint interceptor (runtime/http/idempotency). */
+export const IDEMPOTENCY_STORE = Symbol('IDEMPOTENCY_STORE');
+/** The `StoreAccess` of the tenant interceptor, provided by the tenancy module. */
+export const STORE_ACCESS = Symbol('STORE_ACCESS');
 /** The `JobProcessor`s a worker process runs. */
 export const JOB_PROCESSORS = Symbol('JOB_PROCESSORS');
+
+/** The event subscribers of the worker (`EventSubscriber[]`), which the relay publishes to. */
+export const EVENT_SUBSCRIBERS = Symbol('EVENT_SUBSCRIBERS');

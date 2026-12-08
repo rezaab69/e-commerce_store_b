@@ -16,7 +16,7 @@ Locally the commands connect to the services of `pnpm infra:up`, built from the 
 
 ## Writing a migration
 
-1. Change the schema in `src/schema/<module>/`. A data-plane table uses `tenantTable(name, columns, extra)`, which adds `id`, `store_id`, `UNIQUE (store_id, id)`, row-level security and the `store_isolation` policy.
+1. Change the schema in `src/schema/<module>/`. A data-plane table uses `tenantTable(name, columns, extra)`, which adds `id`, `store_id`, `UNIQUE (store_id, id)`, row-level security and the `store_isolation` policy. An append-only table partitioned by month uses `partitionedTenantTable`, keyed `(store_id, id, occurred_at)` (data model §1.3); write `PARTITION BY RANGE ("occurred_at")` into its migration and create its first partitions with `platform.create_monthly_partitions`, which the worker then keeps a year ahead.
 2. `pnpm db:generate`, then edit the SQL in `migrations/`:
    - first statement `SET LOCAL lock_timeout = '5s';`
    - remove `CREATE SCHEMA` (the bootstrap owns the schemas);

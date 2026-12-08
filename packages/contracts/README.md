@@ -32,20 +32,44 @@ Then add the route to `ROUTE_CONTRACTS` in `routes.ts`. The API refuses to start
 | `params` has exactly one property per placeholder | Every path segment is validated |
 | Exactly one success (2xx) response; `null` (no body) only for 202 and 204 | Handlers have one default status; 204 never has a body |
 | No body on `GET` and `DELETE` | API design §2 |
+| An Admin API route that is not `GET` declares `audit: '<resource>.<past-tense verb>'`; no other route declares one | Every change is audited (security §12) |
+| `idempotency: 'required'` only on a `POST` of the Admin or Storefront API | Those `POST`s take an `Idempotency-Key`, optional unless required (API design §6.2); the Auth API's responses set cookies and are never replayed |
+| A `versioned: true` route answers a body with `version` (or none); its `PATCH`, `PUT` or `DELETE` declares `412: versionConflictOf(Resource)` | The `ETag` comes from `version`; a stale `If-Match` answers the current state (API design §6.2) |
 
-Schemas that appear in several places get a name with `.meta({ id: 'Product' })`; the OpenAPI documents then reference one component instead of repeating it. Query parameters arrive as strings, so number and boolean fields use `z.coerce` or `z.stringbool()`. Schemas must be representable in JSON: `z.date()` and transforms fail the OpenAPI build.
+Schemas that appear in several places get a name with `.meta({ id: 'Product' })`; the OpenAPI documents then reference one component instead of repeating it. Query parameters arrive as strings, so number and boolean fields use `z.coerce` or `z.stringbool()`. Schemas must be representable in JSON: `z.date()` fails the OpenAPI build, and so does a transform in a response schema (requests are documented in their input form, so a query parameter may transform).
+
+### Lists
+
+A list route builds its query from the helpers of `list.ts` and answers `listOf(Item)`, the `{ data, page: { nextCursor, hasMore } }` envelope (API design §6.1):
+
+```ts
+query: z.object({
+  ...pageQuery, // limit (25, at most 100) and cursor
+  sort: sortParam(['updatedAt', 'title'], '-updatedAt'), // the handler gets { field, direction }
+  expand: expandParam(['variants', 'media']), // `expand=variants,media` → ['variants', 'media']
+  ...rangeFilter('createdAt', z.iso.datetime()), // createdAt[gte], [gt], [lte], [lt]; read with rangeOf
+  q: searchParam,
+}),
+responses: { 200: listOf(Product), 401: Problem, 403: Problem, 404: Problem, 422: Problem },
+```
+
+The API's `runtime/http/pagination.ts` encodes and checks the cursors, and `runtime/database/keyset.ts` writes the keyset condition.
 
 ## What is here
 
 | Module | Provides |
 | --- | --- |
-| `route.ts` | `defineRoute`; the inferred types `RouteInput`, `RouteReplyBody` (what a handler returns) and `RouteResponseBody` (what a client receives) |
-| `request.ts` | `parseRouteInput` (an invalid path parameter is `not_found`, invalid query and body fields are `validation_error`, listed by path) and `serializeResponse` (drops undeclared fields; a mismatch is a defect) |
-| `problem.ts` | The `Problem` schema (RFC 9457), the status and title of every error code, `toProblem` |
+| `route.ts` | `defineRoute`; the inferred types `RouteInput`, `RouteReplyBody` (what a handler returns) and `RouteResponseBody` (what a client receives); `idempotencyOf`, `requiresIfMatch`, `isForgeryProtected`, `isRateLimited`, and `pipelineStatusesOf`, the problems the request pipeline may answer on any route |
+| `request.ts` | `parseRouteInput` (an invalid path parameter is `not_found`; a versioned change without `If-Match` is `precondition_required`; invalid query and body fields are `validation_error`, listed by path) and `serializeResponse` (drops undeclared fields; a mismatch is a defect) |
+| `problem.ts` | The `Problem` schema (RFC 9457), the status and title of every error code, `toProblem`, `versionConflictOf` |
+| `list.ts` | The list helpers above and `PageInfo` |
+| `headers.ts` | The header names of the conventions (`X-Requested-With`, `Idempotency-Key`, `If-Match`, `ETag`, `RateLimit-*`), `etagOf` and `parseIfMatch` |
+| `contract-check.ts` | `findRouteContract` and `checkResponse`: whether a response matches its route's contract, for the contract tests |
 | `surfaces.ts` | The surfaces of API design §1 and their base paths |
 | `system.ts` | `GET /healthz`, `GET /readyz`, `GET /version` |
 | `routes.ts` | `ROUTE_CONTRACTS`, every route of every surface |
-| `openapi.ts` | `buildOpenApiDocument(s)`: OpenAPI 3.1, one document per surface |
+| `openapi.ts` | `buildOpenApiDocument(s)`: OpenAPI 3.1, one document per surface (with `x-permission` and `x-audit`, the `Idempotency-Key` and `If-Match` headers, the `ETag`, and the pipeline's problems) |
+| `events/` | `defineEvent`, `eventEnvelopeSchema` and `EVENT_CATALOG`: the versioned domain events and their envelope (API design §11) |
 
 ## Commands
 

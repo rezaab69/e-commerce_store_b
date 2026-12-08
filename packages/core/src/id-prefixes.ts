@@ -5,6 +5,8 @@
  */
 export const ID_PREFIXES = Object.freeze({
   user: 'usr',
+  /** A merchant's or staff member's signed-in session (`platform.sessions`). */
+  session: 'ses',
   organization: 'org',
   store: 'store',
   domain: 'dom',

@@ -1,0 +1,74 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { storeOfMe } from '../../test/fake-api.ts';
+import { lastStore, rememberStore } from './last-store.ts';
+import { can, type NavigationEntry, visibleNavigation } from './navigation.ts';
+
+const labels = (entries: ReturnType<typeof visibleNavigation>) =>
+  entries.map(({ label, locked, children }) => ({
+    label,
+    locked,
+    children: children.map((child) => child.label),
+  }));
+
+describe('visibleNavigation', () => {
+  it('shows an owner everything P1 builds', () => {
+    expect(labels(visibleNavigation(storeOfMe()))).toEqual([
+      { label: 'home', locked: false, children: [] },
+      { label: 'settings', locked: false, children: ['settingsGeneral', 'settingsStaff'] },
+    ]);
+  });
+
+  it('hides what the role does not allow, and a group left empty', () => {
+    const analyst = storeOfMe({ permissions: ['store:read'] });
+    expect(labels(visibleNavigation(analyst))).toEqual([
+      { label: 'home', locked: false, children: [] },
+    ]);
+    const settingsOnly = storeOfMe({ permissions: ['store:read', 'settings:read'] });
+    expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({
+      label: 'settings',
+      locked: false,
+      children: ['settingsGeneral'],
+    });
+  });
+
+  it('hides entries behind a flag that is off, and locks those the plan lacks', () => {
+    const entries: readonly NavigationEntry[] = [
+      { label: 'home', to: '/stores/$storeId', permission: 'store:read', flag: 'admin.preview' },
+      {
+        label: 'settings',
+        to: '/stores/$storeId/settings',
+        permission: 'store:read',
+        entitlement: 'analytics.reports',
+      },
+    ];
+    expect(labels(visibleNavigation(storeOfMe(), entries))).toEqual([
+      { label: 'settings', locked: true, children: [] },
+    ]);
+    const upgraded = storeOfMe({
+      flags: { 'admin.preview': true },
+      entitlements: { ...storeOfMe().entitlements, 'analytics.reports': true },
+    });
+    expect(labels(visibleNavigation(upgraded, entries))).toEqual([
+      { label: 'home', locked: false, children: [] },
+      { label: 'settings', locked: false, children: [] },
+    ]);
+  });
+
+  it('answers whether the role allows an action', () => {
+    expect(can(storeOfMe(), 'staff:manage')).toBe(true);
+    expect(can(storeOfMe({ permissions: ['store:read'] }), 'staff:manage')).toBe(false);
+  });
+});
+
+describe('the last store', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('is remembered across visits', () => {
+    expect(lastStore()).toBeNull();
+    rememberStore('store_1');
+    expect(lastStore()).toBe('store_1');
+  });
+});

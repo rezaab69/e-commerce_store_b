@@ -130,6 +130,49 @@ describe('row-level security on a tenant table', () => {
   });
 });
 
+describe('the store audit trail (security §12)', () => {
+  const entry = (store: Uuid) =>
+    sql`insert into tenant.audit_logs (store_id, occurred_at, actor_type, action, resource_type)
+        values (${store}, now(), 'system', 'store.updated', 'store')`;
+  const entries = sql`select count(*)::int as count from tenant.audit_logs`;
+
+  it('keeps each store to its own entries, in every partition', async () => {
+    await withStore(runtime.db, storeA, (tx) => tx.execute(entry(storeA)));
+
+    const seen = await withStore(runtime.db, storeB, async (tx) =>
+      countOf(await tx.execute(entries)),
+    );
+    const own = await withStore(runtime.db, storeA, async (tx) =>
+      countOf(await tx.execute(entries)),
+    );
+
+    expect([own, seen]).toEqual([1, 0]);
+    await expect(
+      withStore(runtime.db, storeB, (tx) => tx.execute(entry(storeA))),
+    ).rejects.toMatchObject({
+      cause: { message: expect.stringMatching(/violates row-level security policy/) as unknown },
+    });
+  });
+
+  it('gives a partition the maintenance job adds the policy of its parent', async () => {
+    const policy = await withRollback(database.system, async (client) => {
+      await client.query(
+        "select platform.create_monthly_partitions('tenant.audit_logs', (now() + interval '14 months')::date, 1)",
+      );
+      const { rows } = await client.query<{ forced: boolean; policies: string }>(
+        `select c.relforcerowsecurity as forced,
+                (select count(*) from pg_policy p where p.polrelid = c.oid)::text as policies
+           from pg_class c join pg_namespace n on n.oid = c.relnamespace
+          where n.nspname = 'tenant'
+            and c.relname = to_char(now() + interval '14 months', '"audit_logs_y"YYYY"m"MM')`,
+      );
+      return rows[0];
+    });
+
+    expect(policy).toEqual({ forced: true, policies: '1' });
+  });
+});
+
 describe('findTenantTableProblems', () => {
   it('finds nothing in the migrated schema with a conforming table', async () => {
     await expect(
@@ -156,5 +199,23 @@ describe('findTenantTableProblems', () => {
       'tenant.broken lacks the store_isolation policy',
       'tenant.child has a foreign key that does not start with store_id (child_broken_id_fkey)',
     ]);
+  });
+
+  it('accepts a partitioned table keyed by its partition key, and nothing less', async () => {
+    const problems = await withRollback(database.migrator, async (client) => {
+      for (const [name, key] of [
+        ['good_log', 'store_id, id, occurred_at'],
+        ['bad_log', 'store_id, occurred_at, id'],
+      ] as const) {
+        await client.query(
+          `create table tenant.${name} (id uuid not null, store_id uuid not null, occurred_at timestamptz not null, primary key (${key})) partition by range (occurred_at);
+           alter table tenant.${name} enable row level security; alter table tenant.${name} force row level security;
+           create policy store_isolation on tenant.${name} using (store_id = (select tenant.current_store_id())) with check (store_id = (select tenant.current_store_id()));`,
+        );
+      }
+      return findTenantTableProblems(client);
+    });
+
+    expect(problems).toEqual(['tenant.bad_log has no UNIQUE (store_id, id)']);
   });
 });

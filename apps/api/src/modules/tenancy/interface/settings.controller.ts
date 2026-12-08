@@ -1,0 +1,63 @@
+// Store settings in the Admin API (API design §10.2): the general group (TEN-005). The tenant
+// interceptor admits the caller to the store, checks the route's permission and opens the store's
+// unit of work (P1.3.1, P1.4.2); `If-Match` arrives as `expectedVersion` (API design §6.2).
+import { Controller, Inject } from '@nestjs/common';
+import {
+  getGeneralSettings,
+  type RouteInput,
+  type RouteReplyBody,
+  updateGeneralSettings,
+} from '@sb/contracts';
+
+import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { versionConflict } from '../../../runtime/http/concurrency.ts';
+import { orProblem } from '../../../runtime/http/problem-filter.ts';
+import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { GeneralSettingsView } from '../application/settings.ts';
+import type { TenancyUseCases } from '../application/use-cases.ts';
+import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
+
+type GeneralSettingsBody = RouteReplyBody<typeof getGeneralSettings, 200>;
+
+function generalSettingsBody(settings: GeneralSettingsView): GeneralSettingsBody {
+  return {
+    name: settings.name,
+    timezone: settings.timezone,
+    contactEmail: settings.contactEmail,
+    legalName: settings.legalName,
+    address: { ...settings.address },
+    unitSystem: settings.unitSystem,
+    weightUnit: settings.weightUnit,
+    orderNumberPrefix: settings.orderNumberPrefix,
+    orderNumberSuffix: settings.orderNumberSuffix,
+    version: settings.version,
+  };
+}
+
+@Controller()
+export class SettingsController {
+  readonly #useCases: TenancyUseCases;
+
+  constructor(@Inject(TENANCY_USE_CASES) useCases: TenancyUseCases) {
+    this.#useCases = useCases;
+  }
+
+  @Endpoint(getGeneralSettings)
+  async getGeneralSettings(@CurrentStore() store: StoreContext): Promise<GeneralSettingsBody> {
+    return generalSettingsBody(
+      orProblem(await this.#useCases.getGeneralSettings.execute(store.storeId)),
+    );
+  }
+
+  @Endpoint(updateGeneralSettings)
+  async updateGeneralSettings(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateGeneralSettings>,
+  ): Promise<GeneralSettingsBody> {
+    const outcome = orProblem(
+      await this.#useCases.updateGeneralSettings.execute(store.storeId, expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict(generalSettingsBody(outcome.current));
+    return generalSettingsBody(outcome.settings);
+  }
+}

@@ -9,6 +9,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
+    // Most tests render the whole admin over a fake API, with forms that list every time zone;
+    // under the load of `pnpm test` across the workspace, that takes more than the default 5 s.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['src'],

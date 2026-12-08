@@ -28,6 +28,8 @@ export interface ToastProviderProps {
   readonly closeLabel: string;
   /** The name of the notification region; `{hotkey}` is replaced by the key that focuses it. */
   readonly regionLabel: string;
+  /** What screen readers hear before each toast's text: "Notification". */
+  readonly toastLabel: string;
 }
 
 const TONE_CLASSES: Readonly<Record<ToastTone, string>> = {
@@ -41,6 +43,7 @@ export function ToastProvider({
   children,
   closeLabel,
   regionLabel,
+  toastLabel,
 }: ToastProviderProps): JSX.Element {
   const [toasts, setToasts] = useState<readonly ShownToast[]>([]);
   const lastIdRef = useRef(0);
@@ -55,7 +58,7 @@ export function ToastProvider({
   return (
     <ToastContext value={show}>
       <ToastPrimitive.Provider
-        label={regionLabel}
+        label={toastLabel}
         swipeDirection={direction === 'rtl' ? 'left' : 'right'}
       >
         {children}
@@ -88,7 +91,10 @@ export function ToastProvider({
             </ToastPrimitive.Close>
           </ToastPrimitive.Root>
         ))}
-        <ToastPrimitive.Viewport className="fixed end-0 bottom-0 z-50 flex max-h-dvh w-full flex-col gap-2 p-4 sm:max-w-sm" />
+        <ToastPrimitive.Viewport
+          label={regionLabel}
+          className="fixed end-0 bottom-0 z-50 flex max-h-dvh w-full flex-col gap-2 p-4 sm:max-w-sm"
+        />
       </ToastPrimitive.Provider>
     </ToastContext>
   );

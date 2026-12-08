@@ -1,0 +1,98 @@
+// The billing tables (data model §3): plans, subscriptions and entitlement overrides. Reads for
+// the entitlements cache run on their own, outside any transaction; starting a trial joins the
+// caller's transaction.
+import type { Uuid } from '@sb/core';
+import { entitlementOverrides, plans, type RuntimeDatabase, subscriptions } from '@sb/db';
+import { desc, eq, inArray } from 'drizzle-orm';
+
+import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { StoredOverride } from '../application/store-entitlements.ts';
+import type {
+  BillingRepository,
+  NewSubscription,
+  StoredPlan,
+  StoredStoreEntitlements,
+} from '../application/ports.ts';
+
+type Reader = Pick<RuntimeDatabase, 'select'>;
+
+async function latestPlan(reader: Reader, code: string): Promise<StoredPlan | null> {
+  const [row] = await reader
+    .select({ id: plans.id, entitlements: plans.entitlements })
+    .from(plans)
+    .where(eq(plans.code, code))
+    .orderBy(desc(plans.version))
+    .limit(1);
+  // Verified boundary: ids are the UUIDs the database generated.
+  return row === undefined ? null : { id: row.id as Uuid, entitlements: row.entitlements };
+}
+
+export class PostgresBillingRepository implements BillingRepository {
+  readonly #db: RuntimeDatabase;
+
+  constructor(db: RuntimeDatabase) {
+    this.#db = db;
+  }
+
+  async entitlementsOf(
+    storeIds: readonly Uuid[],
+  ): Promise<ReadonlyMap<Uuid, StoredStoreEntitlements>> {
+    if (storeIds.length === 0) return new Map();
+    const ids = [...storeIds];
+    const [planRows, overrideRows] = await Promise.all([
+      this.#db
+        .select({ storeId: subscriptions.storeId, entitlements: plans.entitlements })
+        .from(subscriptions)
+        .innerJoin(plans, eq(plans.id, subscriptions.planId))
+        .where(inArray(subscriptions.storeId, ids)),
+      this.#db
+        .select({
+          storeId: entitlementOverrides.storeId,
+          key: entitlementOverrides.key,
+          value: entitlementOverrides.value,
+          expiresAt: entitlementOverrides.expiresAt,
+        })
+        .from(entitlementOverrides)
+        .where(inArray(entitlementOverrides.storeId, ids)),
+    ]);
+    const overrides = new Map<string, StoredOverride[]>();
+    for (const { storeId, ...override } of overrideRows) {
+      overrides.set(storeId, [...(overrides.get(storeId) ?? []), override]);
+    }
+    // Verified boundary: store_id holds the UUIDs this module was given.
+    return new Map(
+      planRows.map((row) => [
+        row.storeId as Uuid,
+        { plan: row.entitlements, overrides: overrides.get(row.storeId) ?? [] },
+      ]),
+    );
+  }
+
+  latestPlan(code: string): Promise<StoredPlan | null> {
+    return latestPlan(this.#db, code);
+  }
+
+  latestPlanIn(transaction: ControlTransaction, code: string): Promise<StoredPlan | null> {
+    return latestPlan(transaction, code);
+  }
+
+  async insertTrial(
+    transaction: ControlTransaction,
+    subscription: NewSubscription,
+  ): Promise<boolean> {
+    const inserted = await transaction
+      .insert(subscriptions)
+      .values({
+        storeId: subscription.storeId,
+        planId: subscription.planId,
+        status: 'trialing',
+        trialEndsAt: subscription.trialEndsAt,
+        cancelAtPeriodEnd: false,
+        createdAt: subscription.now,
+        updatedAt: subscription.now,
+      })
+      .onConflictDoNothing({ target: subscriptions.storeId })
+      .returning({ id: subscriptions.id });
+    return inserted.length > 0;
+  }
+}

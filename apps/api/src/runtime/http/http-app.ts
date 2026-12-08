@@ -1,42 +1,57 @@
-// The HTTP application: NestJS on Fastify, the request pipeline (request identifier, W3C trace
-// context, correlation for logs, one log line per request), the reference UI outside production,
-// and the start-up check that routes and contracts match one to one.
+// The HTTP application: NestJS on Fastify, the request pipeline (request identifier, the request's
+// server span in W3C trace context, correlation for logs, one log line per request), the browser
+// rules and rate limits applied before a body is read, the reference UI outside production, and
+// the start-up check that routes and contracts match one to one.
 import { AsyncResource } from 'node:async_hooks';
 
 import type { DynamicModule } from '@nestjs/common';
 import { DiscoveryService, MetadataScanner, NestFactory, Reflector } from '@nestjs/core';
 import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ROUTE_CONTRACTS, type RouteContract } from '@sb/contracts';
 import {
-  encodeTypeId,
-  ID_PREFIXES,
-  type IdGenerator,
-  InvariantError,
-  type RandomSource,
-  webCryptoRandom,
-} from '@sb/core';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+  context,
+  isSpanContextValid,
+  propagation,
+  ROOT_CONTEXT,
+  type Span,
+  SpanKind,
+  SpanStatusCode,
+  trace,
+} from '@opentelemetry/api';
+import { RATE_LIMIT_HEADERS, ROUTE_CONTRACTS, type RouteContract } from '@sb/contracts';
+import { appError, encodeTypeId, ID_PREFIXES, type IdGenerator, InvariantError } from '@sb/core';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
-import { type Correlation, runWithCorrelation } from '../correlation.ts';
+import { runWithOrigin } from '../audit/request-origin.ts';
+import { type Correlation, currentCorrelation, runWithCorrelation } from '../correlation.ts';
 import { NestPinoLogger } from '../logging/nest-logger.ts';
+import { RATE_LIMITER } from '../tokens.ts';
 import { readPackageVersion } from '../version.ts';
+import {
+  checkRequestForgery,
+  corsHeaders,
+  type CrossOriginPolicy,
+  crossOriginPolicy,
+  PAGE_SECURITY_HEADERS,
+  preflightHeaders,
+  SECURITY_HEADERS,
+} from './browser-policy.ts';
+import { toRouterPath } from './endpoint.ts';
+import { AppErrorException } from './problem-filter.ts';
+import { bucketOf, type RateLimiter } from './rate-limit.ts';
 import { REFERENCE_PREFIX, registerReferenceUi } from './reference-ui.ts';
 import {
   collectBoundHandlers,
   findRouteBindingProblems,
   type RegisteredRoute,
 } from './route-check.ts';
-import { startServerSpan } from './trace-context.ts';
 
 export interface HttpAppOptions {
   readonly env: ApiEnv;
   readonly logger: Logger;
   /** Creates request identifiers. */
   readonly ids: IdGenerator;
-  /** Creates trace and span identifiers; defaults to the Web Crypto API. */
-  readonly random?: RandomSource;
   /** The contracts the application must implement; defaults to every route contract. */
   readonly contracts?: readonly RouteContract[];
 }
@@ -46,14 +61,23 @@ export const BODY_LIMIT_BYTES = 1_048_576;
 
 const REQUEST_ID_HEADER = 'x-request-id';
 
-/** Fastify configured for the API. Its own logger is off: the request hooks log instead. */
-export function createFastifyAdapter(ids: IdGenerator): FastifyAdapter {
+/** The tracer of the request pipeline's server spans. */
+const tracer = trace.getTracer('@sb/api');
+
+/**
+ * Fastify configured for the API. Its own logger is off: the request hooks log instead. With
+ * `trustProxyHops` above 0, `request.ip` is the client's address from `X-Forwarded-For`, as the
+ * per-IP rate limits need behind a load balancer; nobody else can set it.
+ */
+export function createFastifyAdapter(ids: IdGenerator, trustProxyHops = 0): FastifyAdapter {
   return new FastifyAdapter({
     logger: false,
     // The identifier is always the API's own; a client cannot choose what appears in the logs.
     requestIdHeader: false,
     genReqId: () => encodeTypeId(ID_PREFIXES.request, ids.next()),
     bodyLimit: BODY_LIMIT_BYTES,
+    // The nearest `trustProxyHops` proxies are trusted; addresses they forward from are not.
+    trustProxy: (_address: string, hop: number) => hop < trustProxyHops,
   });
 }
 
@@ -71,7 +95,8 @@ export async function createHttpApp(
 ): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
     module,
-    createFastifyAdapter(options.ids),
+    createFastifyAdapter(options.ids, options.env.TRUST_PROXY_HOPS),
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Nest declares its options as a class; an object literal is its documented form
     { ...NEST_HTTP_OPTIONS, logger: new NestPinoLogger(options.logger), abortOnError: false },
   );
   await initHttpApp(app, options);
@@ -94,7 +119,12 @@ export async function initHttpApp(
   fastify.addHook('onRoute', (route) => {
     for (const method of [route.method].flat()) registered.push({ method, url: route.url });
   });
-  installRequestPipeline(fastify, options.logger, options.random ?? webCryptoRandom);
+  installRequestPipeline(fastify, options.logger);
+  installRequestPolicies(fastify, {
+    contracts,
+    policy: crossOriginPolicy(options.env.ADMIN_URL),
+    limiter: optionalRateLimiter(app),
+  });
   if (options.env.APP_ENV !== 'production') {
     await registerReferenceUi(app, contracts, readPackageVersion());
   }
@@ -104,7 +134,10 @@ export async function initHttpApp(
   const problems = findRouteBindingProblems(
     contracts,
     collectBoundHandlers(app.get(DiscoveryService), app.get(MetadataScanner), app.get(Reflector)),
-    registered.filter(({ url }) => !url.startsWith(REFERENCE_PREFIX)),
+    // Preflights have one route for every path, outside the contracts.
+    registered.filter(
+      ({ url, method }) => !url.startsWith(REFERENCE_PREFIX) && method !== 'OPTIONS',
+    ),
   );
   if (problems.length > 0) {
     await app.close();
@@ -112,15 +145,144 @@ export async function initHttpApp(
   }
 }
 
-function installRequestPipeline(
-  fastify: FastifyInstance,
-  logger: Logger,
-  random: RandomSource,
+/** A provider the application may lack, such as the rate limiter in a module's own tests. */
+function optionalRateLimiter(app: NestFastifyApplication): RateLimiter | undefined {
+  try {
+    return app.get<RateLimiter>(RATE_LIMITER, { strict: false });
+  } catch {
+    return undefined;
+  }
+}
+
+interface RequestPolicies {
+  readonly contracts: readonly RouteContract[];
+  readonly policy: CrossOriginPolicy;
+  /** Without one, nothing is rate-limited. */
+  readonly limiter: RateLimiter | undefined;
+}
+
+function setRateLimitHeaders(
+  reply: FastifyReply,
+  verdict: { limit: number; remaining: number; resetSeconds: number },
 ): void {
-  const contexts = new WeakMap<
-    FastifyRequest,
-    { correlation: Correlation; resource: AsyncResource }
-  >();
+  void reply.headers({
+    [RATE_LIMIT_HEADERS.limit]: String(verdict.limit),
+    [RATE_LIMIT_HEADERS.remaining]: String(verdict.remaining),
+    [RATE_LIMIT_HEADERS.reset]: String(verdict.resetSeconds),
+  });
+}
+
+/**
+ * What runs before a request's body is read (API design §8; security §6.2–6.3): the CORS headers
+ * of the caller's origin, on every response so that the admin can read problems too; the rate
+ * limit of the route's bucket; the request-forgery check. Then, on every response, the security
+ * headers. Preflights are answered by one `OPTIONS` route for every path.
+ */
+function installRequestPolicies(
+  fastify: FastifyInstance,
+  { contracts, policy, limiter }: RequestPolicies,
+): void {
+  const routes = new Map(
+    contracts.map((contract) => [`${contract.method} ${toRouterPath(contract.path)}`, contract]),
+  );
+  const routeOf = (request: FastifyRequest): RouteContract | undefined => {
+    const url = request.routeOptions.url;
+    return url === undefined ? undefined : routes.get(`${request.method} ${url}`);
+  };
+
+  fastify.options('/*', (request, reply) => {
+    void reply.headers(preflightHeaders(policy, request.headers.origin)).code(204).send();
+  });
+
+  fastify.addHook('onRequest', async (request, reply) => {
+    const route = routeOf(request);
+    void reply.headers(corsHeaders(policy, request.headers.origin, route));
+    if (route === undefined) return;
+    const bucket = limiter === undefined ? null : bucketOf(route, request);
+    if (limiter !== undefined && bucket !== null) {
+      const verdict = await limiter.take(bucket.key, bucket.rule);
+      setRateLimitHeaders(reply, verdict);
+      if (!verdict.allowed) {
+        throw new AppErrorException(
+          appError('rate_limited', 'Too many requests. Wait before trying again.', {
+            meta: { retryAfterSeconds: verdict.retryAfterSeconds },
+          }),
+        );
+      }
+    }
+    checkRequestForgery(policy, route, request.headers);
+  });
+
+  fastify.addHook('onSend', (request, reply, payload, done) => {
+    void reply.headers(
+      request.url.startsWith(REFERENCE_PREFIX) ? PAGE_SECURITY_HEADERS : SECURITY_HEADERS,
+    );
+    done(null, payload);
+  });
+}
+
+interface RequestContext {
+  /** The correlation record the request's code runs with, store and actor included. */
+  readonly correlation: Correlation;
+  /** Re-enters the request's async context, which reading the body leaves. */
+  readonly resource: AsyncResource;
+  readonly span: Span;
+}
+
+/**
+ * The request's server span (API design §2): it continues the caller's W3C trace, or starts one.
+ * It is named by the route template and records neither the path nor the query string, which can
+ * carry identifiers and tokens.
+ */
+function startRequestSpan(request: FastifyRequest): Span {
+  const route = request.routeOptions.url;
+  return tracer.startSpan(
+    route === undefined ? request.method : `${request.method} ${route}`,
+    {
+      kind: SpanKind.SERVER,
+      attributes: {
+        'http.request.method': request.method,
+        'url.scheme': request.protocol,
+        'network.protocol.version': request.raw.httpVersion,
+        'sb.request.id': request.id,
+        ...(route === undefined ? {} : { 'http.route': route }),
+      },
+    },
+    propagation.extract(ROOT_CONTEXT, request.headers),
+  );
+}
+
+/** Ends the request's span with the response status, or as aborted without one. */
+function endRequestSpan(span: Span, status: number | undefined): void {
+  if (status === undefined) {
+    // The client went away before the response was sent.
+    span.setAttribute('error.type', 'aborted');
+  } else {
+    span.setAttribute('http.response.status_code', status);
+    // Client errors are the client's; only server errors mark the span as failed.
+    if (status >= 500) {
+      span.setAttribute('error.type', String(status));
+      span.setStatus({ code: SpanStatusCode.ERROR });
+    }
+  }
+  span.end();
+}
+
+function installRequestPipeline(fastify: FastifyInstance, logger: Logger): void {
+  const contexts = new WeakMap<FastifyRequest, RequestContext>();
+  // A request that was aborted can still reach onResponse: its span ends once.
+  const ended = new WeakSet<Span>();
+  const finish = (
+    request: FastifyRequest,
+    status: number | undefined,
+  ): RequestContext | undefined => {
+    const requestContext = contexts.get(request);
+    if (requestContext !== undefined && !ended.has(requestContext.span)) {
+      ended.add(requestContext.span);
+      endRequestSpan(requestContext.span, status);
+    }
+    return requestContext;
+  };
   let closing = false;
 
   // JSON only: any other body is refused with 415 before a handler runs.
@@ -134,25 +296,30 @@ function installRequestPipeline(
   });
 
   fastify.addHook('onRequest', (request, reply, done) => {
-    const span = startServerSpan(request.headers.traceparent, random);
-    const correlation: Correlation = {
-      requestId: request.id,
-      traceId: span.traceId,
-      spanId: span.spanId,
-    };
+    const span = startRequestSpan(request);
+    const spanContext = span.spanContext();
+    const traceIds = isSpanContextValid(spanContext)
+      ? { traceId: spanContext.traceId, spanId: spanContext.spanId }
+      : {};
     void reply.header(REQUEST_ID_HEADER, request.id);
-    runWithCorrelation(correlation, () => {
-      const resource = new AsyncResource('sb.request');
-      contexts.set(request, { correlation, resource });
-      resource.runInAsyncScope(done, request.raw);
+    const userAgent = request.headers['user-agent'];
+    context.with(trace.setSpan(context.active(), span), () => {
+      // The client's address and user agent, for the audit log only: they stay out of the logs.
+      runWithOrigin({ ip: request.ip, userAgent }, () => {
+        runWithCorrelation({ requestId: request.id, ...traceIds }, () => {
+          const resource = new AsyncResource('sb.request');
+          contexts.set(request, { correlation: currentCorrelation(), resource, span });
+          resource.runInAsyncScope(done, request.raw);
+        });
+      });
     });
   });
 
   // Reading the body leaves the async context of the request; enter it again for the handler.
   fastify.addHook('preValidation', (request, _reply, done) => {
-    const context = contexts.get(request);
-    if (context === undefined) done();
-    else context.resource.runInAsyncScope(done, request.raw);
+    const requestContext = contexts.get(request);
+    if (requestContext === undefined) done();
+    else requestContext.resource.runInAsyncScope(done, request.raw);
   });
 
   // API responses are private unless a route says otherwise (storefront caching comes in P3).
@@ -162,12 +329,18 @@ function installRequestPipeline(
     done(null, payload);
   });
 
+  fastify.addHook('onRequestAbort', (request, done) => {
+    finish(request, undefined);
+    done();
+  });
+
   fastify.addHook('onResponse', (request, reply, done) => {
+    const requestContext = finish(request, reply.statusCode);
     const route = request.routeOptions.url;
     logger.info(
       {
         event: 'http.request',
-        ...contexts.get(request)?.correlation,
+        ...requestContext?.correlation,
         method: request.method,
         // The route template, not the address: it carries no identifiers or query values.
         route: route ?? null,

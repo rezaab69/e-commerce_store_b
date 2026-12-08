@@ -19,11 +19,17 @@ In the app's stylesheet, after Tailwind:
 | `Input`, `Label` | A label is required; a placeholder is not one |
 | `Select` with `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` | Keyboard and screen-reader support from Radix |
 | `Dialog` with `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | Traps and restores focus; `closeLabel` names the close button |
-| `ToastProvider`, `useToast` | `toast({ title, description?, tone? })`; announced to screen readers; swipes towards the inline end |
+| `ToastProvider`, `useToast` | `toast({ title, description?, tone? })`; announced to screen readers after `toastLabel` ("Notification"), in a region named by `regionLabel` (`{hotkey}` filled in); swipes towards the inline end |
 | `Table` with `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableCaption` | Semantic table; wide tables scroll inside their container |
 | `Skeleton` | Hidden from assistive technology; mark the loading region `aria-busy` |
 | `DirectionProvider` | Tells the components the text direction |
 | `cn` | Joins class names; the last of conflicting utilities wins |
+| `PageHeader` | The page's one `h1`, with an optional description, back link and actions |
+| `SaveBar` | Sticky bar while a form has unsaved changes; its save button submits the form named by `form` |
+| `ConfirmDialog` | `alertdialog` for destructive or irreversible actions; `typeToConfirm` asks the user to type a value first; `pending` disables it while the action runs |
+| `EmptyState`, `LoadingState`, `Banner` | Empty lists with a next step; a busy region with a label; a message with tone `info`, `warning` or `danger` (the last is an alert) |
+| `Form`, `FormField`, `TextField`, `SelectField` | React Hook Form bound to a schema through a resolver: each field shows its label, help and error and sets `aria-invalid` and `aria-describedby`. `describeError` turns an error into words from the catalog |
+| `DropdownMenu…`, `Drawer…`, `Badge` | Menus (Radix); a dialog that slides in from the inline start, for the navigation on narrow screens; a short status in a tone |
 
 ## Rules
 

@@ -1,7 +1,8 @@
 // Configuration of the storefront process, and the only module here that reads the environment
 // (engineering standards §4.2). Next.js loads apps/storefront/.env into the environment; the
 // shell takes precedence. Development and test have defaults; staging and production do not.
-import { type EnvSource, validateEnv } from '@sb/config/env';
+import { type EnvSource, envUrl, validateEnv } from '@sb/config/env';
+import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
 const APP_ENVIRONMENTS = ['development', 'test', 'staging', 'production'] as const;
@@ -15,11 +16,18 @@ const storefrontEnvSchema = z.object({
   APP_ENV: z.enum(APP_ENVIRONMENTS).default('development'),
   /** Every store's default address is `<handle>.<STORES_DOMAIN>` (infrastructure §5). */
   STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
+  /** Where the storefront server reaches the API, on the private network (infrastructure §4). */
+  API_URL: envUrl({ protocols: ['http', 'https'] }),
+  // Telemetry export, error tracking and `RELEASE_COMMIT`.
+  ...TELEMETRY_ENV_SHAPE,
 });
 
 export type StorefrontEnv = Readonly<z.output<typeof storefrontEnvSchema>>;
 
-const LOCAL_DEFAULTS = Object.freeze({ STORES_DOMAIN: 'stores.localhost' });
+const LOCAL_DEFAULTS = Object.freeze({
+  STORES_DOMAIN: 'stores.localhost',
+  API_URL: 'http://127.0.0.1:4000',
+});
 
 /**
  * @throws {EnvValidationError} listing every missing or invalid variable; the server must stop.

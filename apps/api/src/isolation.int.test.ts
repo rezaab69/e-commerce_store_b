@@ -1,0 +1,416 @@
+// The tenant isolation suite (testing strategy §5.1; P1-WP3 Verify), over HTTP into the API with
+// PostgreSQL and Valkey in containers. Two merchants, each with an organization and a store. For
+// every route of a store, discovered from the contracts, the attacker tries the victim's store
+// (isolation-cases.ts); the suite fails if a store route was not exercised. Then the database
+// layer alone: a repository with its store filter removed still sees only its own store (P1.3.5),
+// and a tenant job acts only on the store of its envelope.
+import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
+import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
+import { storeCounters } from '@sb/db';
+import { and, eq, type SQL, sql } from 'drizzle-orm';
+import { Redis } from 'ioredis';
+import { Pool } from 'pg';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
+import { z } from 'zod';
+
+import { AppModule } from './app.module.ts';
+import { loadApiEnv } from './env.ts';
+import { TenantRepository } from './runtime/database/tenant-repository.ts';
+import { UnitOfWork } from './runtime/database/unit-of-work.ts';
+import { createHttpApp } from './runtime/http/http-app.ts';
+import { createLogger } from './runtime/logging/logger.ts';
+import type { JobQueue } from './runtime/queue/job.ts';
+import {
+  defineTenantJob,
+  enqueueTenantJob,
+  TenantJobProcessor,
+} from './runtime/queue/tenant-job.ts';
+import { createJobDispatcher } from './runtime/queue/worker-host.ts';
+import type { StoreContext } from './runtime/tenant/store-context.ts';
+import {
+  buildIsolationCases,
+  type IsolationCase,
+  type StoreIdentifiers,
+} from './test-support/isolation-cases.ts';
+import { apiFetch } from '../test/contract-check.ts';
+
+const { database, valkeyUrl } = inject('testServices');
+const env = loadApiEnv({
+  overrides: { APP_ENV: 'test', DATABASE_URL: database.runtime, VALKEY_URL: valkeyUrl },
+});
+const logger = createLogger({
+  service: 'api',
+  level: 'silent',
+  environment: env.APP_ENV,
+  version: '0',
+  destination: new Writable({
+    write: (_chunk, _encoding, callback) => {
+      callback();
+    },
+  }),
+});
+
+interface Merchant {
+  readonly cookie: string;
+  readonly userId: string;
+  readonly organizationId: string;
+  readonly storeId: string;
+  readonly storeUuid: Uuid;
+  /** Strings that only this merchant's data contains: a response holding one leaks it. */
+  readonly markers: readonly string[];
+}
+
+let api: NestFastifyApplication;
+let url: string;
+let system: Pool;
+let valkey: Redis;
+let units: UnitOfWork;
+let victim: Merchant;
+let attacker: Merchant;
+
+async function call(
+  method: string,
+  path: string,
+  options: { body?: unknown; cookie?: string } = {},
+): Promise<{ status: number; text: string; body: Record<string, unknown> }> {
+  const response = await apiFetch(`${url}${path}`, {
+    method,
+    headers: {
+      ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+    },
+    ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+  });
+  const text = await response.text();
+  return {
+    status: response.status,
+    text,
+    body: text === '' ? {} : (JSON.parse(text) as Record<string, unknown>),
+  };
+}
+
+/** Signs a merchant up and in, and creates a store; returns what identifies their data. */
+async function merchantWithStore(label: string): Promise<Merchant> {
+  const unique = randomUUID().slice(0, 8);
+  const email = `${label}-${unique}@example.com`;
+  const password = 'correct horse battery';
+  await call('POST', '/auth/v1/signup', { body: { email, password, name: label } });
+  const login = await apiFetch(`${url}/auth/v1/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  const me = await call('GET', '/admin/v1/me', { cookie });
+  const userId = (me.body.user as { id: string }).id;
+  const organizations = await call('GET', '/admin/v1/organizations', { cookie });
+  const [organization] = organizations.body.data as { id: string }[];
+  const organizationId = organization?.id ?? '';
+  const handle = `${label}-${unique}`;
+  const name = `${label} lamps ${unique}`;
+  const created = await call('POST', `/admin/v1/organizations/${organizationId}/stores`, {
+    cookie,
+    body: {
+      name,
+      handle,
+      countryCode: 'DE',
+      currencyCode: 'EUR',
+      timezone: 'Europe/Berlin',
+      defaultLocale: 'de',
+    },
+  });
+  expect(created.status).toBe(201);
+  const storeId = String(created.body.id);
+  const decoded = decodeTypeId('store', storeId);
+  if (!decoded.ok) throw new Error(`not a store id: ${storeId}`);
+  return {
+    cookie,
+    userId,
+    organizationId,
+    storeId,
+    storeUuid: decoded.value,
+    markers: [storeId, decoded.value, organizationId, handle, name, email, userId],
+  };
+}
+
+beforeAll(async () => {
+  api = await createHttpApp(AppModule.forRoot(env, logger), {
+    env,
+    logger,
+    ids: createUuidV7Generator(),
+  });
+  await api.listen({ host: '127.0.0.1', port: 0 });
+  url = (await api.getUrl()).replace('[::1]', '127.0.0.1');
+  units = api.get(UnitOfWork);
+  system = new Pool({ connectionString: database.system });
+  valkey = new Redis(valkeyUrl);
+  // Earlier test files signed up from the same address: start with fresh attempt counters.
+  const keys = await valkey.keys('ratelimit:auth:*');
+  if (keys.length > 0) await valkey.del(...keys);
+  victim = await merchantWithStore('victim');
+  attacker = await merchantWithStore('attacker');
+});
+
+afterAll(async () => {
+  await api.close();
+  await system.end();
+  valkey.disconnect();
+});
+
+beforeEach(async () => {
+  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters.
+  const keys = await valkey.keys('ratelimit:auth:*');
+  if (keys.length > 0) await valkey.del(...keys);
+});
+
+/**
+ * The merchant's identifiers for the fixture: the store, its owner as the member, and a fresh
+ * open invitation, so that a route that revokes one leaves the next route its own.
+ */
+async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
+  const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
+    cookie: merchant.cookie,
+  });
+  const [role] = roles.body.data as { id: string }[];
+  const invited = await call('POST', `/admin/v1/stores/${merchant.storeId}/invitations`, {
+    cookie: merchant.cookie,
+    body: { email: `invitee-${randomUUID()}@example.com`, roleId: role?.id },
+  });
+  expect(invited.status).toBe(201);
+  return {
+    storeId: merchant.storeId,
+    userId: merchant.userId,
+    invitationId: String(invited.body.id),
+  };
+}
+
+function leaked(text: string, merchant: Merchant): string[] {
+  return merchant.markers.filter((marker) => text.includes(marker));
+}
+
+const STORE_ROUTES: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
+  (route) => storeScopeOf(route) !== null,
+);
+const exercised = new Set<string>();
+
+async function attempt(testCase: IsolationCase): Promise<void> {
+  const { route, channel, url: path, body } = testCase;
+  const label = `${route.operationId} by ${channel}`;
+  const options = body === undefined ? {} : { body };
+  if (channel === 'own') {
+    const own = await call(route.method, path, { ...options, cookie: victim.cookie });
+    expect([401, 404], `${label}: the victim reaches its own store`).not.toContain(own.status);
+    expect(own.status, label).toBeLessThan(500);
+    return;
+  }
+  const attack = await call(route.method, path, { ...options, cookie: attacker.cookie });
+  expect(leaked(attack.text, victim), `${label}: nothing of the victim`).toEqual([]);
+  expect(attack.status, label).toBeLessThan(500);
+  if (channel === 'path') {
+    expect(attack.status, `${label}: 404, never a detailed 403`).toBe(404);
+    expect(attack.body.code).toBe('not_found');
+    const anonymous = await call(route.method, path, options);
+    expect(anonymous.status, `${label} without a session`).toBe(401);
+    expect(leaked(anonymous.text, victim)).toEqual([]);
+  }
+}
+
+describe('routes of a store (P1.3.4, P1.3.6)', () => {
+  it('has a route of a store to exercise, and none the fixture cannot', async () => {
+    const { problems } = buildIsolationCases(
+      ROUTE_CONTRACTS,
+      await identifiers(victim),
+      await identifiers(attacker),
+    );
+
+    expect(problems).toEqual([]);
+    expect(STORE_ROUTES.length).toBeGreaterThan(0);
+  });
+
+  it.each(STORE_ROUTES.map((route) => [route.operationId, route] as const))(
+    '%s keeps the attacker out of the victim’s store',
+    async (operationId, route) => {
+      const { cases } = buildIsolationCases(
+        [route],
+        await identifiers(victim),
+        await identifiers(attacker),
+      );
+      expect(cases.map(({ channel }) => channel)).toEqual(expect.arrayContaining(['path', 'own']));
+      for (const testCase of cases) await attempt(testCase);
+      exercised.add(operationId);
+    },
+  );
+
+  it('exercised every route of a store (completeness gate)', () => {
+    expect([...exercised].sort()).toEqual(
+      STORE_ROUTES.map(({ operationId }) => operationId).sort(),
+    );
+  });
+
+  it('answers an unknown store exactly like another merchant’s', async () => {
+    const unknown = `store_${'0'.repeat(26)}`;
+    const missing = await call('GET', `/admin/v1/stores/${unknown}`, { cookie: attacker.cookie });
+    const foreign = await call('GET', `/admin/v1/stores/${victim.storeId}`, {
+      cookie: attacker.cookie,
+    });
+
+    expect(missing.status).toBe(404);
+    expect({ ...foreign.body, instance: undefined, requestId: undefined }).toEqual({
+      ...missing.body,
+      instance: undefined,
+      requestId: undefined,
+    });
+  });
+});
+
+/** The store's counters, with the application's store filter. */
+class Counters extends TenantRepository {
+  list(): Promise<{ storeId: string; key: string }[]> {
+    return this.tx
+      .select({ storeId: storeCounters.storeId, key: storeCounters.key })
+      .from(storeCounters)
+      .where(this.ofStore(storeCounters.storeId));
+  }
+
+  ofOtherStore(storeId: Uuid): Promise<{ storeId: string }[]> {
+    return this.tx
+      .select({ storeId: storeCounters.storeId })
+      .from(storeCounters)
+      .where(and(this.ofStore(storeCounters.storeId), eq(storeCounters.storeId, storeId)));
+  }
+
+  bump(storeId: Uuid): Promise<{ storeId: string }[]> {
+    return this.tx
+      .update(storeCounters)
+      .set({ value: sql`${storeCounters.value} + 1000` })
+      .where(and(this.ofStore(storeCounters.storeId), eq(storeCounters.storeId, storeId)))
+      .returning({ storeId: storeCounters.storeId });
+  }
+
+  async plant(storeId: Uuid): Promise<void> {
+    await this.tx.insert(storeCounters).values({ storeId, key: 'invoice_number', value: 99 });
+  }
+}
+
+/** The same repository with the application's store filter removed: only row-level security is left. */
+class UnfilteredCounters extends Counters {
+  protected override ofStore(): SQL {
+    return sql`true`;
+  }
+}
+
+function as(merchant: Merchant): StoreContext {
+  return { storeId: merchant.storeUuid, actor: { kind: 'system', task: 'isolation test' } };
+}
+
+async function countersAsSystem(): Promise<Map<string, number>> {
+  const { rows } = await system.query<{ store_id: string; value: string }>(
+    `select store_id, sum(value)::text as value from tenant.store_counters
+      where store_id = any($1) group by store_id`,
+    [[victim.storeUuid, attacker.storeUuid]],
+  );
+  return new Map(rows.map((row) => [row.store_id, Number(row.value)]));
+}
+
+/** The SQLSTATE of a failed query, through drizzle's wrapper. */
+function sqlState(error: unknown): unknown {
+  const cause: unknown = error instanceof Error ? error.cause : undefined;
+  return typeof cause === 'object' && cause !== null ? Reflect.get(cause, 'code') : undefined;
+}
+
+describe('the database layer alone (P1.3.5)', () => {
+  it('keeps the other store out when the application filter is removed', async () => {
+    const before = await countersAsSystem();
+    expect(before.get(victim.storeUuid)).toBeDefined();
+
+    const seen = await units.run(as(attacker), async () => {
+      const unfiltered = new UnfilteredCounters(units.scope);
+      return {
+        all: await unfiltered.list(),
+        victims: await unfiltered.ofOtherStore(victim.storeUuid),
+        bumped: await unfiltered.bump(victim.storeUuid),
+      };
+    });
+
+    expect(new Set(seen.all.map(({ storeId }) => storeId))).toEqual(new Set([attacker.storeUuid]));
+    expect(seen.victims).toEqual([]);
+    expect(seen.bumped).toEqual([]);
+    expect(await countersAsSystem()).toEqual(before);
+  });
+
+  it('refuses to write a row of the other store', async () => {
+    const planted = units.run(as(attacker), () =>
+      new UnfilteredCounters(units.scope).plant(victim.storeUuid),
+    );
+
+    const error: unknown = await planted.then(
+      () => undefined,
+      (failure: unknown) => failure,
+    );
+    // 42501: new row violates row-level security policy.
+    expect(sqlState(error)).toBe('42501');
+  });
+
+  it('sees the same rows with and without the filter inside the store', async () => {
+    const [filtered, unfiltered] = await units.run(as(victim), async () => [
+      await new Counters(units.scope).list(),
+      await new UnfilteredCounters(units.scope).list(),
+    ]);
+
+    expect(filtered).toHaveLength(2);
+    expect(unfiltered).toEqual(filtered);
+  });
+});
+
+const countJob = defineTenantJob({
+  queue: 'sample',
+  name: 'sample.count_counters',
+  data: z.object({}),
+});
+
+/** A careless tenant job: it lists counters without the application's store filter. */
+class CountCounters extends TenantJobProcessor<typeof countJob.data> {
+  readonly job = countJob;
+  readonly #units: UnitOfWork;
+
+  constructor(unitOfWork: UnitOfWork) {
+    super(unitOfWork);
+    this.#units = unitOfWork;
+  }
+
+  protected processInStore(): Promise<string[]> {
+    return new UnfilteredCounters(this.#units.scope)
+      .list()
+      .then((rows) => [...new Set(rows.map(({ storeId }) => storeId))]);
+  }
+}
+
+describe('background jobs (P1.3.3)', () => {
+  it('carry the store of the unit that enqueued them, and act only on it', async () => {
+    const added: unknown[] = [];
+    const queue: JobQueue = {
+      name: 'sample',
+      add: (_name, data) => {
+        added.push(data);
+        return Promise.resolve({ id: String(added.length) });
+      },
+    };
+    await units.run(as(attacker), () => enqueueTenantJob(queue, units, countJob, {}));
+    const dispatch = createJobDispatcher([new CountCounters(units)], logger);
+
+    const stores = await dispatch({
+      id: '1',
+      name: countJob.name,
+      data: added[0],
+      queueName: 'sample',
+      attemptsMade: 0,
+    });
+
+    expect(added).toEqual([{ storeId: attacker.storeUuid, data: {} }]);
+    expect(stores).toEqual([attacker.storeUuid]);
+  });
+});

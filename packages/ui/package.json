@@ -21,6 +21,7 @@
     "clsx": "catalog:",
     "lucide-react": "catalog:",
     "radix-ui": "catalog:",
+    "react-hook-form": "catalog:",
     "tailwind-merge": "catalog:"
   },
   "peerDependencies": {
@@ -28,6 +29,7 @@
     "react-dom": "catalog:"
   },
   "devDependencies": {
+    "@hookform/resolvers": "catalog:",
     "@sb/config": "workspace:*",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -42,6 +44,7 @@
     "react-dom": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:"
   }
 }

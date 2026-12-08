@@ -34,12 +34,41 @@ export const outboxEvents = platformSchema.table(
     payload: jsonb().notNull(),
     occurredAt: timestamp({ withTimezone: true }).notNull(),
     publishedAt: timestamp({ withTimezone: true }),
+    /** Who caused the event (API design §11.1): `user`, `staff`, `app`, `system` or `shopper`. */
+    actorType: text().notNull().default('system'),
+    actorId: uuid(),
+    /**
+     * Set by the relay that claimed the event: until then no other relay takes it. A relay that
+     * stops before publishing leaves the claim to expire (system architecture §10.1).
+     */
+    claimedUntil: timestamp({ withTimezone: true }),
+    /** The subscribers the event was published to. */
+    publishedTo: text().array(),
   },
   (table) => [
     primaryKey({ columns: [table.id, table.occurredAt] }),
     index('outbox_events_unpublished_idx')
       .on(table.occurredAt, table.id)
       .where(sql`published_at is null`),
+  ],
+);
+
+/**
+ * The last event of each aggregate the relay published to each subscriber. A delivery names it,
+ * so that the subscriber handles an aggregate's events in order (system architecture §10.2).
+ */
+export const outboxStreams = platformSchema.table(
+  'outbox_streams',
+  {
+    subscriber: text().notNull(),
+    aggregateType: text().notNull(),
+    aggregateId: uuid().notNull(),
+    lastEventId: uuid().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.subscriber, table.aggregateType, table.aggregateId] }),
+    index('outbox_streams_updated_at_idx').on(table.updatedAt),
   ],
 );
 

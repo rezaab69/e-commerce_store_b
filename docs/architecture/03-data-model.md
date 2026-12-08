@@ -55,6 +55,7 @@ ALTER TABLE tenant.product_variants
 ```
 
 - A migration lint fails the build if a `tenant.*` table lacks `store_id`, the unique constraint, forced row-level security, the policy, or uses a single-column foreign key to another tenant table.
+- **Partitioned tenant tables.** PostgreSQL requires every unique constraint of a partitioned table to include its partition key. Such a table therefore has the key `(store_id, id, <partition key>)`, for example `(store_id, id, occurred_at)` for `audit_logs`; the lint and the database check accept that form. Nothing references a partitioned table by foreign key: its rows are append-only records, not parents.
 
 ### 1.4 Column conventions
 
@@ -77,6 +78,7 @@ ALTER TABLE tenant.product_variants
 - Every index on a tenant table starts with `store_id`. Unique constraints include it: `(store_id, handle)`, `(store_id, number)`.
 - List screens index `(store_id, <filter>, <sort> desc, id)` to support cursor pagination.
 - Append-only, high-volume tables are range-partitioned by month from the start: `audit_logs`, `outbox_events`, `email_messages`, `analytics_events`. Old partitions are dropped according to the retention schedule in [Security & compliance §9](07-security-and-compliance.md#9-data-retention).
+- Partitions come from `platform.create_monthly_partitions(table, from, months)`, the only way `sb_system` can add them. A migration creates the first twelve months, and the worker's daily job `scheduled.partitions` keeps every range-partitioned table of `platform` and `tenant` covered for this month and the next twelve (system architecture §10.2). The function revokes every privilege of `sb_runtime` on each new partition, so the runtime role reaches rows only through the parent and its grants. A partition of a `tenant` table gets forced row-level security and the `store_isolation` policy too.
 - `orders` and `order_lines` are not partitioned in v1. The planned path, when they exceed roughly 100 million rows, is hash partitioning by `store_id`.
 
 ## 2. Identifier prefixes
@@ -95,7 +97,7 @@ ALTER TABLE tenant.product_variants
 | Collection | `col` | Refund | `rfnd` | API token (P8) | `tok` |
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
-| API request (not stored; `X-Request-Id`) | `req` | | | | |
+| API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | | |
 
 ## 3. Control plane (`platform` schema)
 
@@ -116,27 +118,28 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status`, `mfa_enabled`, `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers` |
-| `sessions` | `user_id`, `token_hash`, `ip`, `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `mfa_verified_at`, `impersonator_staff_id` | Unique `token_hash`. Tokens are stored hashed |
-| `auth_tokens` | `user_id`, `kind` (`email_verification`, `password_reset`), `token_hash`, `expires_at`, `used_at` | Single use |
-| `organizations` | `name`, `owner_user_id`, `billing_email`, `country_code`, `status` | — |
+| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status` (`active`, `disabled`), `mfa_enabled`, `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers`. `password_hash` is an Argon2id PHC string carrying its parameters. `mfa_enabled` arrives with MFA (P7) |
+| `sessions` | `user_id`, `token_hash`, `ip` (inet), `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `mfa_verified_at`, `impersonator_staff_id` | Unique `token_hash`: the hex SHA-256 of the cookie's token. `expires_at` is the absolute lifetime; the idle timeout is measured from `last_seen_at`, written at most every five minutes. `mfa_verified_at` and `impersonator_staff_id` arrive in P7 |
+| `auth_tokens` | `user_id`, `kind` (`email_verification`, `password_reset`), `token_hash`, `expires_at`, `used_at` | Single use: consumed by a conditional update, and a newer token of the same kind retires the older ones. Unique `token_hash` (SHA-256) |
+| `organizations` | `name`, `owner_user_id`, `billing_email`, `country_code`, `status` (`active`, `suspended`, `closed`) | Created with its owner's account, in the sign-up transaction (TEN-001) |
 | `organization_members` | `organization_id`, `user_id`, `role` (`owner`, `admin`, `member`) | Unique `(organization_id, user_id)`. At least one owner |
-| `roles` | `store_id` (null for system presets), `key`, `name`, `permissions text[]`, `is_system` | Permission catalog is defined in contracts |
-| `stores` | `organization_id`, `handle` (citext), `name`, `status` (`trial`, `active`, `past_due`, `suspended`, `closed`), `country_code`, `currency_code`, `timezone`, `default_locale`, `cell_id`, `launched_at`, `closed_at` | Unique `handle`. Identity, routing and lifecycle only; merchant-editable settings live in `tenant.store_settings` |
+| `roles` | `store_id` (null for system presets), `key`, `name`, `permissions text[]`, `is_system` | Permission catalog is defined in contracts. The two system roles and the five staff presets are seeded once, as shared rows (`store_id` null), by migration `0004` from `ROLE_DEFINITIONS` |
+| `stores` | `organization_id`, `handle` (citext), `name`, `status` (`trial`, `active`, `past_due`, `suspended`, `closed`), `country_code`, `currency_code`, `timezone`, `default_locale`, `cell_id`, `provisioned_at`, `launched_at`, `closed_at`, `status_changed_at` | Unique `handle` (rules and lifecycle in [system architecture §7.7](01-system-architecture.md#77-store-registry-and-lifecycle)). Identity, routing and lifecycle only; merchant-editable settings live in `tenant.store_settings`. `provisioned_at` is set once every provisioning step has run |
 | `store_members` | `store_id`, `user_id`, `role_id` | Unique `(store_id, user_id)` |
-| `invitations` | `organization_id`, `store_id`, `email`, `role_id`, `token_hash`, `invited_by`, `expires_at`, `accepted_at`, `revoked_at` | — |
-| `domains` | `store_id`, `hostname` (citext), `kind` (`platform`, `custom`), `is_primary`, `verification_status`, `verification_token`, `tls_status`, `provider_ref`, `verified_at`, `last_checked_at` | Unique `hostname`. One primary per store (partial unique index) |
-| `plans` | `code`, `name`, `version`, `price_monthly_amount`, `price_annual_amount`, `currency_code`, `entitlements jsonb`, `visibility` (`public`, `hidden`, `legacy`), `provider_refs jsonb` | Unique `(code, version)` |
-| `subscriptions` | `store_id`, `plan_id`, `status` (`trialing`, `active`, `past_due`, `canceled`), `billing_interval`, `trial_ends_at`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref` | Unique `store_id` |
-| `entitlement_overrides` | `store_id`, `key`, `value jsonb`, `reason`, `expires_at`, `created_by` | Unique `(store_id, key)` |
-| `feature_flags` | `key`, `description`, `enabled`, `rules jsonb` | Unique `key` |
+| `invitations` | `organization_id`, `store_id`, `email` (citext), `role_id`, `token_hash` (nullable until the worker sends the email), `invited_by`, `sent_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at` | Unique `token_hash`; one open invitation per `(store_id, email)` (partial unique index where neither accepted nor revoked). Valid for 7 days; resending replaces the token and renews the expiry |
+| `domains` | `store_id`, `hostname` (citext), `kind` (`platform`, `custom`), `is_primary`, `verification_status` (`pending`, `verified`, `failed`), `verification_token`, `tls_status` (`pending`, `active`, `failed`), `provider_ref`, `verified_at`, `last_checked_at` | Unique `hostname`. One primary per store (partial unique index). The `platform` hostname `<handle>.<STORES_DOMAIN>` is written with the store, verified and active, since the wildcard certificate covers it |
+| `plans` | `code`, `name`, `version`, `price_monthly_amount`, `price_annual_amount`, `currency_code`, `entitlements jsonb`, `visibility` (`public`, `hidden`, `legacy`), `provider_refs jsonb` | Unique `(code, version)`. `entitlements` holds every key of the vocabulary (`Entitlements` of the contracts); prices in minor units. Migration `0006` seeds the four development plans (`starter`, `growth`, `pro`, `enterprise`), placeholders until decision D5. `sb_runtime` only reads them |
+| `subscriptions` | `store_id`, `plan_id`, `status` (`trialing`, `active`, `past_due`, `canceled`), `billing_interval` (`month`, `year`; null while trialing), `trial_ends_at`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref` | Unique `store_id`. Written with the store, trialing on the latest `growth` plan for 14 days; migration `0006` gave existing stores theirs |
+| `entitlement_overrides` | `store_id`, `key`, `value jsonb`, `reason`, `expires_at`, `created_by` | Unique `(store_id, key)`. Applies until `expires_at` (none: until removed); a key or value outside the vocabulary is ignored |
+| `feature_flags` | `key`, `description`, `enabled`, `rules jsonb` | Unique `key` (`^[a-z][a-z0-9_.-]{1,63}$`). `rules` is null (everyone while enabled) or `{ stores?: uuid[], percentage?: 0–100, staff?: boolean }`; rules of another shape turn the flag off |
 | `themes` | `slug`, `name`, `author`, `status` | Unique `slug` |
 | `theme_versions` | `theme_id`, `version` (semver), `major`, `manifest jsonb`, `status`, `released_at` | Unique `(theme_id, version)` |
-| `platform_staff` | `user_id`, `role` (`support`, `finance`, `trust_safety`, `admin`), `is_active` | Unique `user_id` |
-| `audit_logs` | `organization_id`, `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `request_id` | Organization-, account- and platform-level events. Partitioned monthly |
-| `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `occurred_at`, `published_at` | Partial index on unpublished rows. Partitioned monthly |
+| `platform_staff` | `user_id`, `role` (`support`, `finance`, `trust_safety`, `admin`), `is_active` | Unique `user_id`. Created in P1-WP7 for staff-only flags; `sb_runtime` only reads it, the platform CLI writes it (P1-WP9) |
+| `audit_logs` | `organization_id`, `store_id`, `actor_type` (`user`, `staff`, `app`, `system`, `anonymous`), `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id`, `occurred_at` | Organization-, account- and platform-level events, among them sign-ins and invitation acceptances. Primary key `(id, occurred_at)`. Append-only: `sb_runtime` may only insert and read. Partitioned monthly |
+| `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `actor_type`, `actor_id`, `occurred_at`, `claimed_until`, `published_at`, `published_to text[]` | Partial index on unpublished rows. `claimed_until` is a relay's lease; `published_to` lists the subscribers it was published to (system architecture §10.1). Partitioned monthly |
+| `outbox_streams` | `subscriber`, `aggregate_type`, `aggregate_id`, `last_event_id`, `updated_at` | The last event of each aggregate published to each subscriber; deliveries follow it (system architecture §10.1). Primary key `(subscriber, aggregate_type, aggregate_id)` |
 | `processed_events` | `consumer`, `event_id`, `processed_at` | Primary key `(consumer, event_id)` |
-| `idempotency_keys` | `scope`, `key`, `request_hash`, `status` (`in_progress`, `completed`), `response_status`, `response_body jsonb`, `created_at`, `expires_at` | Unique `(scope, key)`. Rows expire after 24 h |
+| `idempotency_keys` | `scope`, `key`, `request_hash`, `status` (`in_progress`, `completed`), `response_status`, `response_body jsonb`, `created_at`, `expires_at` | Unique `(scope, key)`. `scope` is `<surface>:<operationId>:<store or ->:<user:… or session:<sha256>>`; `request_hash` is the SHA-256 of the route, parameters, query and body. Rows expire after 24 h and are deleted nightly (`scheduled.idempotency_cleanup`); a claim (`in_progress`) older than two minutes was abandoned and may be taken over (API design §6.2) |
 | `schema_migrations` | `tag`, `hash`, `applied_at` | Written by the migration runner of `packages/db`: one row per applied migration, with the file's SHA-256 |
 
 ## 4. Catalog and inventory (`tenant` schema)
@@ -224,7 +227,7 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `store_settings` | `prices_include_tax`, `tax_shipping`, `order_number_prefix`, `order_number_suffix`, `weight_unit`, `is_test_mode`, `storefront_password_enabled`, `storefront_password_hash`, `general jsonb`, `checkout jsonb`, `customer_accounts jsonb`, `seo jsonb`, `tracking jsonb` | Exactly one row per store. Values used in calculations are typed columns; the rest are schema-validated documents |
+| `store_settings` | `prices_include_tax`, `tax_shipping`, `order_number_prefix`, `order_number_suffix`, `weight_unit`, `is_test_mode`, `storefront_password_enabled`, `storefront_password_hash`, `general jsonb`, `checkout jsonb`, `customer_accounts jsonb`, `seo jsonb`, `tracking jsonb` | Exactly one row per store. Values used in calculations are typed columns; the rest are schema-validated documents. `general` holds `contactEmail`, `legalName`, `address` (`line1`, `line2`, `city`, `region`, `postalCode`) and `unitSystem` (`metric` or `imperial`, matching `weight_unit`); a missing part reads as empty, and a write merges into the document, so keys added later are kept. `version` covers the `general` group together with the store's name and time zone |
 | `shipping_zones` | `name`, `countries text[]`, `regions jsonb`, `position` | A country belongs to at most one zone per store |
 | `shipping_rates` | `zone_id`, `name`, `kind` (`flat`, `price_based`, `weight_based`), `amount`, `min_value`, `max_value`, `delivery_estimate`, `is_active` | "Free above a threshold" is a price-based rate with amount zero |
 | `tax_rates` | `country_code`, `region_code`, `name`, `rate` | Unique `(store_id, country_code, region_code, name)` |
@@ -261,7 +264,7 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `audit_logs` | `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id` | Store-level audit trail. Append-only. Partitioned monthly |
+| `audit_logs` | `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id`, `occurred_at` | Store-level audit trail. Primary key `(store_id, id, occurred_at)` (§1.3). Append-only: `sb_runtime` may only insert and read. Partitioned monthly |
 | `notification_templates` | `type`, `locale`, `subject`, `body`, `is_enabled` | Only merchant overrides are stored; defaults live in code. Unique `(store_id, type, locale)` |
 | `email_messages` | `type`, `to_email`, `subject`, `status`, `provider`, `provider_message_id`, `error`, `related_type`, `related_id`, `dedupe_key`, `sent_at` | Unique `dedupe_key` prevents duplicate sends. Partitioned monthly |
 | `bulk_jobs` | `kind`, `status`, `progress_current`, `progress_total`, `input_key`, `result_key`, `error_report_key`, `params jsonb`, `created_by`, `started_at`, `finished_at` | Imports, exports and bulk edits |

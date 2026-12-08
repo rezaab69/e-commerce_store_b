@@ -11,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -21,7 +22,7 @@ import { z } from 'zod';
 
 import { auditPassed, evaluateAudit, formatAuditReport, parsePnpmAudit } from './audit.ts';
 import { formatBudgetResult, measureBudget } from './budgets.ts';
-import { planContractDiff } from './contracts.ts';
+import { formatSeverityLevels, planContractDiff } from './contracts.ts';
 import {
   type PackageCoverage,
   coveragePassed,
@@ -32,9 +33,10 @@ import {
 } from './coverage.ts';
 import { env } from './env.ts';
 import { checkLicenses, formatLicenseReport, parsePnpmLicenses } from './licenses.ts';
-import { AUDIT_POLICY, BUDGETS, LICENSE_POLICY } from './policy.ts';
+import { AUDIT_POLICY, BUDGETS, CONTRACT_DIFF_POLICY, LICENSE_POLICY } from './policy.ts';
 import { type RunOptions, type RunResult, run } from './process.ts';
 import {
+  SEVERITY_LEVELS_FILE,
   type Scanner,
   codeScanArgs,
   contractDiffArgs,
@@ -223,6 +225,7 @@ function contracts(args: readonly string[]): number {
     for (const surface of plan.removed) {
       lines.push(`${surface}: removed, which breaks every client of it`);
     }
+    writeFileSync(join(work, SEVERITY_LEVELS_FILE), formatSeverityLevels(CONTRACT_DIFF_POLICY));
     const oasdiff = image('oasdiff');
     for (const surface of plan.compared) {
       print(`${surface}: compared with ${base}`);

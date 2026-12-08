@@ -1,0 +1,82 @@
+// The admin's navigation (UX §3), aware of permissions, entitlements and feature flags (P1.8.3):
+// an entry the user's role does not allow is not shown; one their plan does not include is shown,
+// marked, with an upgrade path at the point of use (UX §5 "Plan limits"); one behind a flag that
+// is off is not shown. Entries join with the work packages that build their screens.
+import type { FeatureKey, Permission } from '@sb/contracts';
+
+import type { MeStore } from '../api.ts';
+
+type NavigationLabel = 'home' | 'settings' | 'settingsGeneral' | 'settingsStaff';
+
+type NavigationPath =
+  | '/stores/$storeId'
+  | '/stores/$storeId/settings'
+  | '/stores/$storeId/settings/general'
+  | '/stores/$storeId/settings/staff';
+
+export interface NavigationEntry {
+  readonly label: NavigationLabel;
+  readonly to: NavigationPath;
+  /** Shown only to a role with this permission. */
+  readonly permission: Permission;
+  /** Marked as outside the plan unless the store's plan includes it. */
+  readonly entitlement?: FeatureKey;
+  /** Shown only while this feature flag is on in the store. */
+  readonly flag?: string;
+  readonly children?: readonly NavigationEntry[];
+}
+
+export interface VisibleEntry {
+  readonly label: NavigationLabel;
+  readonly to: NavigationPath;
+  /** The store's plan does not include it: shown, marked, and explained where it is used. */
+  readonly locked: boolean;
+  readonly children: readonly VisibleEntry[];
+}
+
+/** UX §3 as far as P1 builds it: Home, and Settings with General and Staff & permissions. */
+const NAVIGATION: readonly NavigationEntry[] = [
+  { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
+  {
+    label: 'settings',
+    to: '/stores/$storeId/settings',
+    permission: 'store:read',
+    children: [
+      {
+        label: 'settingsGeneral',
+        to: '/stores/$storeId/settings/general',
+        permission: 'settings:read',
+      },
+      { label: 'settingsStaff', to: '/stores/$storeId/settings/staff', permission: 'staff:manage' },
+    ],
+  },
+];
+
+function allows(store: MeStore, entry: NavigationEntry): boolean {
+  if (!store.permissions.includes(entry.permission)) return false;
+  return entry.flag === undefined || store.flags[entry.flag] === true;
+}
+
+/**
+ * The entries `store`'s user sees. A group whose children are all hidden is hidden too, so that
+ * no entry leads to an empty page.
+ */
+export function visibleNavigation(
+  store: MeStore,
+  entries: readonly NavigationEntry[] = NAVIGATION,
+): readonly VisibleEntry[] {
+  const visible: VisibleEntry[] = [];
+  for (const entry of entries) {
+    if (!allows(store, entry)) continue;
+    const children = visibleNavigation(store, entry.children ?? []);
+    if (entry.children !== undefined && children.length === 0) continue;
+    const locked = entry.entitlement !== undefined && !store.entitlements[entry.entitlement];
+    visible.push({ label: entry.label, to: entry.to, locked, children });
+  }
+  return visible;
+}
+
+/** Whether the user may do this in the store (`GET /me`); the API checks again. */
+export function can(store: MeStore, permission: Permission): boolean {
+  return store.permissions.includes(permission);
+}

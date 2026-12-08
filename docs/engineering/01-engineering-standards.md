@@ -27,6 +27,7 @@ One repository, pnpm workspaces, Turborepo.
 │  ├─ i18n/              Message catalogs and formatting helpers
 │  ├─ email/             React Email templates
 │  ├─ config/            Shared TypeScript, ESLint and Prettier configuration; environment schema helpers
+│  ├─ telemetry/         Server-side observability: OpenTelemetry, error tracking, safe error serialization
 │  └─ testing/           Factories, fixtures, container helpers, the isolation-test harness
 ├─ themes/
 │  └─ base/              Reference theme
@@ -62,6 +63,7 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 | `pnpm db:generate` · `db:migrate` · `db:check` · `db:seed` | Migration from schema changes; apply; lint; demo data |
 | `pnpm gen:module <name>` | Scaffold a backend module |
 | `pnpm openapi` · `pnpm api:diff [ref]` | Generate OpenAPI documents from contracts; compare them with those of `ref` and fail on a breaking change |
+| `pnpm events [status \| dead-letters \| retry <id> \| retry --all \| discard <id>]` | Inspect the outbox and the queues; list, retry or discard dead letters |
 | `pnpm coverage:report` · `pnpm check:budgets` | Every package against its coverage floors; bundle budgets of the built front ends |
 | `pnpm security:audit` · `security:licenses` · `security:secrets` · `security:code` · `security:workflows` | The security gates of the pipeline: dependency advisories, licenses, secrets in the Git history, static analysis, workflow lint ([delivery pipeline](03-delivery-pipeline.md)) |
 
@@ -100,8 +102,9 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 
 - **Errors.** Expected failures (validation, not found, conflict, insufficient stock) are returned as typed `Result` values and mapped to problem responses in one place. Exceptions are for the unexpected, and are logged with context.
 - **Transactions.** One unit of work per request, opened by the tenant interceptor. Never hold a database transaction open across a network call: the pattern is *prepare in a transaction → call the provider → finalize in a transaction*.
-- **Events.** Use cases record domain events on the unit of work, which writes them to the outbox in the same transaction. Payloads carry identifiers and a few key fields.
-- **Jobs.** Idempotent, small payloads, tenant-scoped, bounded in time ([System architecture §10.3](../architecture/01-system-architecture.md#103-job-rules)).
+- **Events.** Use cases record domain events in the transaction of their change (`recordEvent`, with a definition from the event contracts), so the outbox holds an event exactly when its change committed. Payloads carry identifiers and a few key fields. Subscribers are named `<module>.<purpose>`, never renamed, and do no network call inside the transaction they are given ([System architecture §10.1](../architecture/01-system-architecture.md#101-transactional-outbox)).
+- **Audit.** Every changing Admin API route declares `audit: '<resource>.<past-tense verb>'` in its contract. A handler adds to the entry's summary with `noteAudit({ … })`, never a secret or an email address. A use case outside a store records its own entry in the transaction of its change ([Security §12](../architecture/07-security-and-compliance.md#12-audit-logging)).
+- **Jobs.** Idempotent, small payloads, tenant-scoped, bounded in time ([System architecture §10.3](../architecture/01-system-architecture.md#103-job-rules)). A job that runs on a timetable declares `schedule` (cron, UTC) in its definition; a job that must wait for another calls `retryLater`.
 - **External calls.** Through a port. Timeout, bounded retry with backoff, circuit breaker. User-supplied URLs only through the hardened fetcher.
 - **Logging.** Structured, with an event name and identifiers. Never log secrets, personal data, or request bodies of authentication and payment routes.
 - **Configuration.** Read once at start from the validated environment schema; no `process.env` elsewhere.

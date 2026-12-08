@@ -10,7 +10,7 @@ pnpm --filter @sb/e2e install-browsers       # once: downloads Chromium for Play
 pnpm test:e2e
 ```
 
-Playwright starts the API, the admin and the storefront in development mode, or reuses them when `pnpm dev` already runs them (not in CI). Failures keep a trace and a screenshot in `e2e/test-results/`; the right-to-left test also saves a full-page screenshot there for review.
+Playwright starts the API, the admin and the storefront in development mode, or reuses them when `pnpm dev` already runs them (not in CI). On Linux, Chromium needs its system libraries once: `pnpm --filter @sb/e2e exec playwright install-deps chromium` (it installs packages with the system's package manager). The journeys read the account emails from Mailpit (`support/mail.ts`). Failures keep a trace and a screenshot in `e2e/test-results/`; the right-to-left test also saves a full-page screenshot there for review.
 
 ## Rules
 
@@ -18,9 +18,10 @@ Playwright starts the API, the admin and the storefront in development mode, or 
 - No retries: a test that fails without a defect is quarantined and fixed (testing strategy §9).
 - Absolute addresses come from `support/urls.ts`; stores are reached at `http://<handle>.stores.localhost:3000`.
 
-## Smoke set (P0-WP5)
+## Tests
 
 | Test | Proves |
 | --- | --- |
-| `admin.spec.ts` | The admin shows the API's version through the typed client; it lays out right to left in the `ar-XB` pseudo-locale and holds 40% longer text in `en-XA`; no axe violations |
+| `admin.spec.ts` | A visitor is sent to sign in and back; unknown addresses are not found; sign-in lays out right to left in `ar-XB` and sign-up holds 40% longer text in `en-XA`; no axe violations |
+| `journeys.spec.ts` (P1-WP8) | J1: sign up, verify the email through Mailpit, create a store, reach the admin home; the shell right to left. J7: the same owner invites an Analyst, who accepts with a new account and sees Home and the general settings but not the staff, whose address shows no access. Axe on every screen. Serial, sharing the owner, so that sign-ins stay within the Auth API's 5 a minute per IP: wait a minute before running it again. Marked slow (90 s a test) |
 | `storefront.spec.ts` | An unknown host gets the platform 404 for every path; the health route answers on any host; no axe violations |

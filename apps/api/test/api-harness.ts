@@ -1,0 +1,252 @@
+// The API and the worker with PostgreSQL and Valkey in containers, for the integration tests that
+// need people in several roles: merchants who sign up and create stores, and staff who join them
+// through the real invitation flow, with the emails the worker sends recorded.
+import { randomUUID } from 'node:crypto';
+import { Writable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import type { INestApplicationContext } from '@nestjs/common';
+import type { NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Test } from '@nestjs/testing';
+import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
+import { Queue } from 'bullmq';
+import { Redis } from 'ioredis';
+import { inject } from 'vitest';
+
+import { AppModule } from '../src/app.module.ts';
+import { type ApiEnv, loadApiEnv } from '../src/env.ts';
+import type { EmailMessage, EmailProvider } from '../src/runtime/email/email.ts';
+import { createHttpApp } from '../src/runtime/http/http-app.ts';
+import { createLogger } from '../src/runtime/logging/logger.ts';
+import { QUEUE_PREFIX, queueConnection } from '../src/runtime/queue/job.ts';
+import { EMAIL_PROVIDER } from '../src/runtime/tokens.ts';
+import { WorkerModule } from '../src/worker.module.ts';
+import { apiFetch } from './contract-check.ts';
+
+interface Reply {
+  readonly status: number;
+  readonly text: string;
+  readonly body: Record<string, unknown>;
+  /** The `x-request-id` the API answered with. */
+  readonly requestId: string;
+  readonly headers: Headers;
+}
+
+interface CallOptions {
+  readonly body?: unknown;
+  readonly cookie?: string;
+  readonly headers?: Readonly<Record<string, string>>;
+}
+
+export interface Person {
+  readonly email: string;
+  readonly password: string;
+  readonly userId: string;
+  readonly cookie: string;
+}
+
+export interface Merchant extends Person {
+  readonly organizationId: string;
+  readonly storeId: string;
+  readonly storeUuid: Uuid;
+  readonly handle: string;
+  readonly storeName: string;
+}
+
+export interface Harness {
+  readonly env: ApiEnv;
+  readonly api: NestFastifyApplication;
+  readonly url: string;
+  readonly sent: readonly EmailMessage[];
+  /** Calls as the admin's browser does; every response is checked against its contract. */
+  call(method: string, path: string, options?: CallOptions): Promise<Reply>;
+  /** Signs a new merchant up and in, and creates a store. */
+  merchantWithStore(label: string): Promise<Merchant>;
+  /** Invites a new address to the merchant's store with `roleKey`; it accepts and signs in. */
+  staff(merchant: Merchant, roleKey: string, label?: string): Promise<Person>;
+  /** The newest invitation link's token the worker emailed to `to`. */
+  invitationToken(to: string): Promise<string>;
+  /** Forgets the attempt counters of the Auth API, which all requests from 127.0.0.1 share. */
+  resetAttempts(): Promise<void>;
+  close(): Promise<void>;
+}
+
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the password of throwaway accounts in a test database
+const PASSWORD = 'correct horse battery';
+
+export async function startHarness(): Promise<Harness> {
+  const { database, valkeyUrl } = inject('testServices');
+  const env = loadApiEnv({
+    overrides: {
+      APP_ENV: 'test',
+      DATABASE_URL: database.runtime,
+      SYSTEM_DATABASE_URL: database.system,
+      VALKEY_URL: valkeyUrl,
+    },
+  });
+  const logger = createLogger({
+    service: 'api',
+    level: 'silent',
+    environment: env.APP_ENV,
+    version: '0',
+    destination: new Writable({
+      write: (_chunk, _encoding, callback) => {
+        callback();
+      },
+    }),
+  });
+  const sent: EmailMessage[] = [];
+  const recorder: EmailProvider = {
+    send: (message) => {
+      sent.push(message);
+      return Promise.resolve();
+    },
+    close: () => undefined,
+  };
+  // Earlier files may have left emails in the queue; this worker would send them.
+  const email = new Queue('email', {
+    connection: queueConnection(env, 'sb-test-email'),
+    prefix: QUEUE_PREFIX,
+  });
+  await email.obliterate({ force: true });
+  await email.close();
+  const api = await createHttpApp(AppModule.forRoot(env, logger), {
+    env,
+    logger,
+    ids: createUuidV7Generator(),
+  });
+  await api.listen({ host: '127.0.0.1', port: 0 });
+  const url = (await api.getUrl()).replace('[::1]', '127.0.0.1');
+  const workerModule = await Test.createTestingModule({
+    imports: [WorkerModule.forRoot(env, logger)],
+  })
+    .overrideProvider(EMAIL_PROVIDER)
+    .useValue(recorder)
+    .compile();
+  const worker: INestApplicationContext = await workerModule.init();
+  const valkey = new Redis(valkeyUrl);
+
+  async function resetAttempts(): Promise<void> {
+    const keys = await valkey.keys('ratelimit:auth:*');
+    if (keys.length > 0) await valkey.del(...keys);
+  }
+
+  async function call(method: string, path: string, options: CallOptions = {}): Promise<Reply> {
+    const response = await apiFetch(`${url}${path}`, {
+      method,
+      headers: {
+        ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+        ...options.headers,
+      },
+      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    });
+    const text = await response.text();
+    return {
+      status: response.status,
+      text,
+      body: text === '' ? {} : (JSON.parse(text) as Record<string, unknown>),
+      requestId: response.headers.get('x-request-id') ?? '',
+      headers: response.headers,
+    };
+  }
+
+  async function signIn(email: string, password: string): Promise<Person> {
+    await resetAttempts();
+    const login = await apiFetch(`${url}/auth/v1/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    if (login.status !== 200) throw new Error(`${email} cannot sign in: ${String(login.status)}`);
+    const cookie = (login.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+    const me = await call('GET', '/admin/v1/me', { cookie });
+    const user = me.body.user as { id: string };
+    return { email, password, userId: user.id, cookie };
+  }
+
+  async function merchantWithStore(label: string): Promise<Merchant> {
+    const unique = randomUUID().slice(0, 8);
+    const address = `${label}-${unique}@example.com`;
+    await resetAttempts();
+    await call('POST', '/auth/v1/signup', {
+      body: { email: address, password: PASSWORD, name: label },
+    });
+    const person = await signIn(address, PASSWORD);
+    const organizations = await call('GET', '/admin/v1/organizations', { cookie: person.cookie });
+    const [organization] = organizations.body.data as { id: string }[];
+    const organizationId = organization?.id ?? '';
+    const handle = `${label}-${unique}`;
+    const storeName = `${label} lamps ${unique}`;
+    const created = await call('POST', `/admin/v1/organizations/${organizationId}/stores`, {
+      cookie: person.cookie,
+      body: {
+        name: storeName,
+        handle,
+        countryCode: 'DE',
+        currencyCode: 'EUR',
+        timezone: 'Europe/Berlin',
+        defaultLocale: 'de',
+      },
+    });
+    if (created.status !== 201) throw new Error(`no store: ${created.text}`);
+    const storeId = String(created.body.id);
+    const decoded = decodeTypeId('store', storeId);
+    if (!decoded.ok) throw new Error(`not a store id: ${storeId}`);
+    return { ...person, organizationId, storeId, storeUuid: decoded.value, handle, storeName };
+  }
+
+  async function invitationToken(to: string): Promise<string> {
+    for (let attempt = 0; attempt < 200; attempt += 1) {
+      const message = sent.findLast(
+        (candidate) => candidate.to === to && candidate.text.includes('/accept-invitation#token='),
+      );
+      const token =
+        message === undefined
+          ? undefined
+          : /accept-invitation#token=([^\s"<]+)/.exec(message.text)?.[1];
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- waits until an email holds a token; compares with no secret
+      if (token !== undefined) return decodeURIComponent(token);
+      await sleep(50);
+    }
+    throw new Error(`no invitation reached ${to}`);
+  }
+
+  async function staff(merchant: Merchant, roleKey: string, label = roleKey): Promise<Person> {
+    const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
+      cookie: merchant.cookie,
+    });
+    const role = (roles.body.data as { id: string; key: string }[]).find(
+      ({ key }) => key === roleKey,
+    );
+    if (role === undefined) throw new Error(`no role ${roleKey}`);
+    const address = `${label}-${randomUUID().slice(0, 8)}@example.com`;
+    const invited = await call('POST', `/admin/v1/stores/${merchant.storeId}/invitations`, {
+      cookie: merchant.cookie,
+      body: { email: address, roleId: role.id },
+    });
+    if (invited.status !== 201) throw new Error(`not invited: ${invited.text}`);
+    const token = await invitationToken(address);
+    const accepted = await call('POST', '/auth/v1/invitations/accept', {
+      body: { token, account: { name: label, password: PASSWORD } },
+    });
+    if (accepted.status !== 200) throw new Error(`not accepted: ${accepted.text}`);
+    return signIn(address, PASSWORD);
+  }
+
+  return {
+    env,
+    api,
+    url,
+    sent,
+    call,
+    merchantWithStore,
+    staff,
+    invitationToken,
+    resetAttempts,
+    close: async () => {
+      await Promise.all([api.close(), worker.close()]);
+      valkey.disconnect();
+    },
+  };
+}

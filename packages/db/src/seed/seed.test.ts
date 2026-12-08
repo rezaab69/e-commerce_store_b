@@ -4,8 +4,12 @@ import { describe, expect, it } from 'vitest';
 import type { SystemDatabase } from '../system.ts';
 import { defineSeed, runSeeds, SEED_EPOCH, type SeedStep } from './seed.ts';
 
-// The steps below never touch the database.
-const db = {} as SystemDatabase;
+// The steps below never touch the database: any use of it fails the test.
+const db: SystemDatabase = new Proxy(Object.create(null) as SystemDatabase, {
+  get: (_target, property) => {
+    throw new Error(`the database was used: ${String(property)}`);
+  },
+});
 
 /** A step that records two ids and the time it saw. */
 function recording(name: string, into: Map<string, string[]>): SeedStep {

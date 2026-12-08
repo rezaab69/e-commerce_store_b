@@ -33,7 +33,7 @@ All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browser
 | Status codes | `200` read or update · `201` created · `202` accepted for background work · `204` no content · `4xx` client problem · `5xx` server problem |
 | Tenant | Admin routes carry the store in the path: `/admin/v1/stores/{storeId}/…`. Storefront routes resolve the store from the credential |
 | Request identifier | Every response carries `X-Request-Id: req_<TypeID>`, also in problem details and on every log line of the request. The API always creates it; a client cannot set it |
-| Tracing | A W3C `traceparent` header is continued; without one the API starts a trace |
+| Tracing | A W3C `traceparent` header is continued; without one the API starts a trace (OpenTelemetry; infrastructure §8). The request's server span is named by the route template and records neither the path nor the query string |
 | Caching | Responses send `Cache-Control: no-store` unless the route sets its own policy |
 
 ## 3. Contracts
@@ -49,7 +49,7 @@ export const createProduct = defineRoute({
   path: '/admin/v1/stores/{storeId}/products',
   summary: 'Create a product',
   permission: 'products:write',
-  idempotent: true,
+  audit: 'product.created',
   params: z.object({ storeId: StoreId }),
   body: ProductCreate,
   responses: { 201: Product, 409: Problem, 422: Problem },
@@ -62,7 +62,7 @@ A build check fails if a controller route has no contract, a contract has no han
 
 | Client | Mechanism |
 | --- | --- |
-| **Admin app** | Opaque session token in a `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Sessions are stored server-side, hashed, and revocable. State-changing requests must carry an allowed `Origin` and a custom header, which together defeat cross-site request forgery |
+| **Admin app** | Opaque session token in a `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Sessions are stored server-side, hashed, and revocable. State-changing requests must carry an allowed `Origin` and the custom header `X-Requested-With` (any value), which together defeat cross-site request forgery (security §6.3) |
 | **First-party storefront server** | Short-lived signed service token plus the store resolved from the request host. Forwards the shopper's cart token and customer session token as headers |
 | **Headless storefront** | Publishable key identifying the store (safe to expose in a browser), plus cart and customer tokens returned by the API |
 | **Shopper** | Customer session token issued after one-time email code verification; valid for one store only |
@@ -73,14 +73,17 @@ A build check fails if a controller route has no contract, a contract has no han
 
 ## 5. Authorization
 
-- Permissions are `resource:action` strings defined in contracts, for example `products:write`, `orders:refund`, `themes:publish`.
-- Every admin route declares exactly one required permission. The default is deny.
-- A request is allowed when the caller is a member of the store **and** their role (or token scope) includes the permission **and** the store's plan includes the feature.
-- `GET /admin/v1/me` returns the caller's stores with effective permissions and entitlements, so the admin can shape its navigation.
+- Permissions are `resource:action` strings defined in contracts (`PERMISSIONS` in `packages/contracts/src/permissions.ts`), for example `products:write`, `orders:refund`, `themes:publish`.
+- Every admin route declares exactly one required permission in its contract (`permission`, emitted as `x-permission` in the OpenAPI document). The default is deny: `defineRoute` refuses an Admin API route without one, a route of a store whose permission is not in the catalog or that does not declare `403`, and a permission on any other surface. Admin routes outside every store (`/me`, `/organizations…`, `/stores`, store creation) declare `account`: they need a session, and check the caller's organization role themselves.
+- A request is allowed when the caller is a member of the store **and** their role (or token scope) includes the permission **and** the store's plan includes the feature. The tenant interceptor checks session (`401`), membership (`404`) and permission (`403 forbidden`, with `meta.permission`) in that order, before validating the input.
+- Membership: an organization's `owner` is an Owner and its `admin` an Admin of every store of the organization; an organization `member` enters only the stores where they have a `store_members` row. A person's permissions in a store are the union of the role their organization role gives and their store role. The creator of a store becomes its Owner member, and every store keeps at least one Owner member: the last one can be neither removed nor given another role.
+- Giving or taking the Owner role, including inviting an Owner, needs `store:transfer`, which only Owners hold.
+- `GET /admin/v1/me` returns the caller's stores with effective permissions, entitlements and feature flags, and the flags outside every store, so the admin can shape its navigation.
+- Every Admin API route that changes something (any method but `GET`) declares its audit action in its contract (`audit: '<resource>.<past-tense verb>'`, for example `member.removed`, emitted as `x-audit`), and `defineRoute` refuses such a route without one. No other route declares one. For a route of a store the entry is recorded in the store's audit log by the interceptor, in the request's unit of work, after the handler succeeded; account-level routes record theirs in their use cases (security §12).
 
 | Resource | Actions |
 | --- | --- |
-| `store` | `read`, `manage` |
+| `store` | `read`, `manage`, `transfer` (Owner only), `close` (Owner only) |
 | `staff` | `manage` |
 | `billing` | `manage` |
 | `products`, `collections` | `read`, `write`, `delete` |
@@ -98,7 +101,15 @@ A build check fails if a controller route has no contract, a contract has no han
 | `audit` | `read` |
 | `apps` (P8) | `manage` |
 
-System roles: **Owner** (everything, including ownership transfer and store closure), **Admin** (everything except those two). Staff presets: *Catalog manager*, *Order fulfiller*, *Marketer*, *Designer*, *Analyst (read-only)*.
+System roles: **Owner** (everything, including ownership transfer and store closure), **Admin** (everything except those two). Staff presets: *Catalog manager*, *Order fulfiller*, *Marketer*, *Designer*, *Analyst (read-only)*. Their permissions are `ROLE_DEFINITIONS` in the contracts; migration `0004` seeds the same rows as shared roles (`platform.roles` with no store), and an integration test keeps the two equal. Every preset includes `store:read`.
+
+| Preset | Permissions besides `store:read` |
+| --- | --- |
+| Catalog manager | `products`, `collections`: read, write, delete · `inventory`, `media`: read, write |
+| Order fulfiller | `products:read`, `inventory:read`, `customers:read` · `orders`: read, write, fulfill |
+| Marketer | `products:read`, `collections:read`, `media:read`, `customers:read`, `analytics:read` · `discounts`, `content`: read, write |
+| Designer | `products:read`, `collections:read` · `media`, `content`: read, write · `themes`: read, write, publish |
+| Analyst (read-only) | every `read` permission |
 
 ## 6. Requests
 
@@ -110,11 +121,13 @@ GET /admin/v1/stores/{storeId}/products?status=active&tag=sale&q=shirt&sort=-upd
 
 | Feature | Rule |
 | --- | --- |
-| Pagination | Cursor-based. `limit` defaults to 25, maximum 100. The response carries `page.nextCursor`. Cursors are opaque and stable under concurrent writes |
+| Pagination | Cursor-based (keyset). `limit` defaults to 25, maximum 100. The response carries `page.nextCursor`, `null` on the last page. Cursors are opaque and stable under concurrent writes; a cursor belongs to the list and sort that issued it, and any other answers `422` with the field `cursor` (`invalid_cursor`) |
 | Filtering | Explicit, documented query parameters per endpoint. Ranges use brackets: `createdAt[gte]=2026-01-01` |
 | Search | `q` for free-text search where supported |
 | Sorting | `sort=field` ascending, `sort=-field` descending; only documented fields |
 | Expansion | `expand=variants,media` includes related resources that are otherwise returned as references |
+
+A list's contract builds these parameters with the helpers of `packages/contracts/src/list.ts` (`pageQuery`, `sortParam`, `expandParam`, `rangeFilter`, `searchParam`) and answers `listOf(Item)`. The API pages with a keyset over the sort columns followed by the identifier (`runtime/database/keyset.ts`), fetching one row more than the page to know whether another follows.
 
 ```json
 {
@@ -127,8 +140,8 @@ GET /admin/v1/stores/{storeId}/products?status=active&tag=sale&q=shirt&sort=-upd
 
 | Mechanism | Rule |
 | --- | --- |
-| **Optimistic concurrency** | Versioned resources return an `ETag`. Updates must send `If-Match`; a stale version returns `412` with the current state so the client can show the conflict |
-| **Idempotency** | `Idempotency-Key` header on `POST`. Required for payment sessions, cart completion, refunds, order actions and bulk jobs; optional elsewhere. The first response is stored for 24 hours and replayed for the same key and payload; the same key with a different payload returns `409` |
+| **Optimistic concurrency** | Versioned resources (`versioned: true` in the contract) return their `version` as a strong `ETag` (`"3"`). A `PATCH`, `PUT` or `DELETE` of one must send `If-Match` with it: without one the answer is `428 precondition_required`, with anything but an `ETag` of this API `400`. The handler receives the version as `expectedVersion` and changes the row only while it has it; otherwise it calls `versionConflict(current)`, and the client receives `412 version_conflict` with the resource as it is now in `current`, and its `ETag`, so that it can show the conflict |
+| **Idempotency** | `Idempotency-Key` header (1–255 visible ASCII characters) on the `POST` routes of the Admin and Storefront APIs. Required (`idempotency: 'required'`, `400` without it) for payment sessions, cart completion, refunds, order actions and bulk jobs; optional elsewhere. The Auth API takes none: its responses set cookies, which are never stored. Keys are scoped to the route, the store and the caller (the user, or the session outside a store). The request claims its key before the handler runs; a successful response is stored for 24 hours — for a route of a store in the unit of work of the change, so that the two commit together — and replayed, with `Idempotent-Replayed: true`, for the same key and payload; the same key with a different payload returns `409 idempotency_conflict`, and a retry while the first request still runs `409 conflict`. A failed request releases its key, and a claim left by a process that stopped is taken over after two minutes. Expired keys are deleted nightly |
 | **Background work** | Imports, exports and bulk edits return `202` with a `bulkJob` resource to poll (`GET /bulk-jobs/{id}`) |
 | **File uploads** | Never through the API process. The client requests an upload slot, uploads directly to object storage, then confirms |
 
@@ -153,17 +166,20 @@ Errors use RFC 9457 problem details (`application/problem+json`) with a stable m
 
 `errors` lists every invalid field at once; it is empty for other problems. `meta` holds non-sensitive facts about the failure, such as the `entitlement` behind `plan_limit_exceeded`; it is empty when there are none.
 
+New codes are additive (§9). A client handles a `code` it does not know by the HTTP status; the typed client (`@sb/api-client`) then gives `ApiError.problem` as `null` and keeps the status.
+
 | Status | `code` | Meaning |
 | --- | --- | --- |
 | 400 | `bad_request` | Malformed request, such as a body that is not valid JSON |
 | 401 | `unauthenticated` | Missing or invalid credentials |
 | 403 | `forbidden` | Authenticated but not permitted |
-| 403 | `plan_limit_exceeded` | The store's plan does not allow this; response names the entitlement |
+| 403 | `plan_limit_exceeded` | The store's plan does not allow this; `meta` names the `entitlement` and, for a limit, the `limit` |
 | 404 | `not_found` | Resource does not exist **or belongs to another store** — indistinguishable by design. Also an unknown route, and a path parameter no resource can have (a malformed identifier) |
 | 409 | `conflict` | Uniqueness or state conflict (for example a duplicate handle) |
 | 409 | `idempotency_conflict` | Idempotency key reused with a different payload |
 | 409 | `insufficient_stock` · `cart_locked` | Commerce state conflicts |
-| 412 | `version_conflict` | `If-Match` does not match the current version |
+| 412 | `version_conflict` | `If-Match` does not match the current version; `current` holds the resource as it is now |
+| 428 | `precondition_required` | A change to a versioned resource without `If-Match` |
 | 413 | `payload_too_large` | The request body exceeds 1 MiB; files go straight to object storage (§6.2) |
 | 415 | `unsupported_media_type` | The request body is not JSON |
 | 422 | `validation_error` · `discount_not_applicable` | Semantically invalid input: invalid query parameters or body fields |
@@ -176,13 +192,13 @@ Error messages never include secrets, stack traces, SQL, or information about ot
 
 ## 8. Rate limiting
 
-Token-bucket limits in Valkey, per store and per client, with standard headers on every response: `RateLimit-Limit`, `RateLimit-Remaining`, `RateLimit-Reset`, and `Retry-After` on `429`.
+Token-bucket limits in Valkey, per store and per client, with standard headers on every limited response: `RateLimit-Limit` (the bucket's size), `RateLimit-Remaining` (whole tokens left), `RateLimit-Reset` (seconds until the bucket is full again), and `Retry-After` (seconds until a token is back) on `429`. The client is the session when the request carries one, otherwise the IP address (behind `TRUST_PROXY_HOPS` proxies); a route under `/stores/{storeId}` has a bucket per store and client. Keys are hashed, so Valkey holds no address, token or store identifier. The limit is checked before the body is read. While Valkey is unreachable each API process keeps its own buckets (system architecture §15). The system routes (`/healthz`, `/readyz`, `/version`) are not limited.
 
 | Surface | Initial limit (tuned from production data) |
 | --- | --- |
-| Auth API | 5 attempts per minute per IP and per account; progressive delay |
+| Auth API | 20 requests/s per client, burst 40, for every request; besides, 5 attempts per minute per IP and per account on sign-up, sign-in and password resets, with progressive delay (identity module) |
 | Admin API | 20 requests/s per store per client, burst 40 |
-| Storefront API — headless | 50 requests/s per store per IP, burst 100 |
+| Storefront API — headless | 50 requests/s per store per IP, burst 100 (the per-store subject arrives with publishable keys, P3) |
 | Storefront API — first-party server | Protected at the edge per IP; service calls are not counted against the store |
 | Cart mutations | 10 requests/s per cart |
 | Bulk jobs | 2 concurrent per store |
@@ -192,7 +208,7 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 - The major version is in the path (`/v1`). Within a major version changes are additive only: new endpoints, new optional request fields, new response fields, new enumeration values.
 - A breaking change means a new major version of that surface, running in parallel with the old one.
 - From P8, deprecated behavior is announced in the changelog, flagged with `Deprecation` and `Sunset` response headers, and kept for at least 12 months (NFR-MAIN-03).
-- Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference.
+- Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference. A new value in a response enumeration, such as a new error `code`, is reported as a warning, not an error, so clients must accept values they do not know (`CONTRACT_DIFF_POLICY` in `tools/ci/src/policy.ts`).
 
 ## 10. Endpoint catalog
 
@@ -206,7 +222,7 @@ Paths are relative to the surface's base path. The phase is where each group fir
 | `POST /login` · `POST /logout` | Session lifecycle | P1 |
 | `POST /password/forgot` · `POST /password/reset` | Password reset | P1 |
 | `GET /sessions` · `DELETE /sessions/{id}` · `DELETE /sessions` | List and revoke sessions | P1 |
-| `GET /invitations/{token}` · `POST /invitations/{token}/accept` | Staff invitation acceptance | P1 |
+| `POST /invitations/preview` · `POST /invitations/accept` | Staff invitation acceptance; the token travels in the body, never in a URL, so it reaches no access log. Accepting needs a session for the invited address, or `account` (name and password) to create a verified account for it | P1 |
 | `POST /mfa/enroll` · `POST /mfa/verify` · `POST /mfa/challenge` · `POST /mfa/recovery-codes` | Multi-factor authentication | P7 |
 
 ### 10.2 Admin API — `/admin/v1`
@@ -215,7 +231,7 @@ Account level:
 
 | Endpoints | Purpose | Phase |
 | --- | --- | --- |
-| `GET /me` | Current user, memberships, effective permissions, entitlements | P1 |
+| `GET /me` | Current user, memberships, effective permissions, entitlements, feature flags | P1 |
 | `GET /organizations` · `GET, PATCH /organizations/{orgId}` · `GET /organizations/{orgId}/members` | Organizations | P1 |
 | `GET /stores` · `POST /organizations/{orgId}/stores` | List my stores; create a store | P1 |
 
@@ -223,8 +239,8 @@ Store level — all under `/stores/{storeId}`:
 
 | Endpoints | Purpose | Phase |
 | --- | --- | --- |
-| `GET, PATCH /` · `GET, PATCH /settings/{group}` | Store profile and settings groups (`general`, `checkout`, `customer-accounts`, `taxes`, `seo`, `tracking`) | P1–P6 |
-| `GET, POST /members` · `PATCH, DELETE /members/{id}` · `GET, POST /invitations` · `DELETE /invitations/{id}` · `GET /roles` | Staff and roles | P1 |
+| `GET, PATCH /` · `GET, PATCH /settings/{group}` | Store profile and settings groups (`general`, `checkout`, `customer-accounts`, `taxes`, `seo`, `tracking`). Each group is a versioned resource (§6.2). `general` (P1, `settings:read` / `settings:write`) also carries the store's name and time zone, changed with the group in one transaction; the store profile's `PATCH /` moves the group's version too | P1–P6 |
+| `GET /members` · `PATCH, DELETE /members/{userId}` · `GET, POST /invitations` · `POST /invitations/{id}/resend` · `DELETE /invitations/{id}` · `GET /roles` | Staff and roles (`staff:manage`); people join only through invitations | P1 |
 | `POST /media/uploads` · `POST /media/{id}/complete` · `GET /media` · `GET, PATCH, DELETE /media/{id}` | Media library | P2 |
 | `GET, POST /products` · `GET, PATCH, DELETE /products/{id}` · `POST /products/{id}/duplicate` · `POST /products/bulk` | Products with nested options, variants and media | P2 |
 | `GET, POST /collections` · `GET, PATCH, DELETE /collections/{id}` · `GET, PUT /collections/{id}/products` | Collections and membership | P2 |
@@ -286,7 +302,13 @@ Store level — all under `/stores/{storeId}`:
 
 ### 11.1 Event envelope
 
-Domain events are the internal integration mechanism from P1 and become the outbound webhook payloads in P8. They are versioned contracts in `packages/contracts/events`.
+Domain events are the internal integration mechanism from P1 and become the outbound webhook payloads in P8. They are versioned contracts in `packages/contracts/src/events`:
+
+- `defineEvent({ type, version, aggregate, data })` declares one version of one type, with the Zod schema of its `data`.
+- `eventEnvelopeSchema(definition)` gives the schema of its envelope.
+- `EVENT_CATALOG` lists every definition.
+
+A new version of an event is a new definition, and consumers name the versions they understand.
 
 ```json
 {
@@ -300,7 +322,9 @@ Domain events are the internal integration mechanism from P1 and become the outb
 }
 ```
 
-Names are `<aggregate>.<past-tense verb>`. Payloads carry identifiers and the few fields consumers almost always need; consumers fetch the rest.
+Names are `<aggregate>.<past-tense verb>`. Payloads carry identifiers (TypeIDs) and the few fields consumers almost always need; consumers fetch the rest. The actor's `type` is `user`, `staff`, `app`, `system` or `shopper`, and its `id` is a TypeID, or `null` for the system. `storeId` is `null` for an account-level event. The envelope is built from the outbox row and checked against the contract when an event is recorded and again when it is delivered (system architecture §10.1).
+
+Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `store.status_changed` v1 (`storeId`, `from`, `to`), both with the system as actor.
 
 ### 11.2 Event catalog (v1)
 

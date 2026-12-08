@@ -107,7 +107,7 @@ Stated explicitly so they are not built by accident. Each can be revisited after
 
 | Entitlement key | Type | Meaning |
 | --- | --- | --- |
-| `stores.max` | limit | Stores per organization |
+| `stores.max` | limit | Stores per organization: the highest among the plans of its open stores |
 | `staff.max` | limit | Staff accounts per store |
 | `products.max` | limit | Products per store (fair-use ceiling) |
 | `storage.max_bytes` | limit | Media storage per store |

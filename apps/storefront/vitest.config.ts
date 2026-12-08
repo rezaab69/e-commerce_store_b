@@ -12,6 +12,7 @@ export default defineConfig({
         'src/app/**',
         'src/proxy.ts',
         'src/instrumentation.ts',
+        'src/instrumentation.node.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

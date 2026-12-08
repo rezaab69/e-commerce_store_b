@@ -31,3 +31,16 @@ export function planContractDiff(
     removed: sorted([...base].filter((surface) => !head.has(surface))),
   };
 }
+
+/**
+ * Checks of `oasdiff breaking` that report a warning instead of an error, so they show in the
+ * output without failing the gate. Each one names a change API design §9 counts as additive.
+ */
+export interface ContractDiffPolicy {
+  readonly warnings: readonly { readonly rule: string; readonly reason: string }[];
+}
+
+/** The `--severity-levels` file of oasdiff: one check identifier and its level per line. */
+export function formatSeverityLevels(policy: ContractDiffPolicy): string {
+  return policy.warnings.map((warning) => `${warning.rule}\tWARN\n`).join('');
+}

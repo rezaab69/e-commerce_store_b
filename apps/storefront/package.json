@@ -13,8 +13,13 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@opentelemetry/api": "catalog:",
+    "@opentelemetry/instrumentation-undici": "catalog:",
+    "@sb/api-client": "workspace:*",
     "@sb/config": "workspace:*",
+    "@sb/contracts": "workspace:*",
     "@sb/i18n": "workspace:*",
+    "@sb/telemetry": "workspace:*",
     "@sb/ui": "workspace:*",
     "next": "catalog:",
     "react": "catalog:",

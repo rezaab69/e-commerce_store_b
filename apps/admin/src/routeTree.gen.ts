@@ -9,50 +9,366 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root';
-import { Route as IndexRouteImport } from './routes/index';
+import { Route as AppRouteImport } from './routes/_app';
+import { Route as AuthRouteImport } from './routes/_auth';
+import { Route as AppIndexRouteImport } from './routes/_app/index';
+import { Route as AuthAcceptInvitationRouteImport } from './routes/_auth/accept-invitation';
+import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password';
+import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password';
+import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in';
+import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up';
+import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email';
+import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
+import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
+import { Route as AppStoresStoreIdIndexRouteImport } from './routes/_app/stores/$storeId/index';
+import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app/stores/$storeId/settings/index';
+import { Route as AppStoresStoreIdSettingsGeneralRouteImport } from './routes/_app/stores/$storeId/settings/general';
+import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
 
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any);
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRoute,
+} as any);
+const AuthAcceptInvitationRoute = AuthAcceptInvitationRouteImport.update({
+  id: '/accept-invitation',
+  path: '/accept-invitation',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthSignInRoute = AuthSignInRouteImport.update({
+  id: '/sign-in',
+  path: '/sign-in',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthSignUpRoute = AuthSignUpRouteImport.update({
+  id: '/sign-up',
+  path: '/sign-up',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
+  id: '/verify-email',
+  path: '/verify-email',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AppStoresStoreIdRouteRoute = AppStoresStoreIdRouteRouteImport.update({
+  id: '/stores/$storeId',
+  path: '/stores/$storeId',
+  getParentRoute: () => AppRoute,
+} as any);
+const AppStoresNewRoute = AppStoresNewRouteImport.update({
+  id: '/stores/new',
+  path: '/stores/new',
+  getParentRoute: () => AppRoute,
+} as any);
+const AppStoresStoreIdIndexRoute = AppStoresStoreIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppStoresStoreIdRouteRoute,
+} as any);
+const AppStoresStoreIdSettingsIndexRoute =
+  AppStoresStoreIdSettingsIndexRouteImport.update({
+    id: '/settings/',
+    path: '/settings/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsGeneralRoute =
+  AppStoresStoreIdSettingsGeneralRouteImport.update({
+    id: '/settings/general',
+    path: '/settings/general',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsStaffRoute =
+  AppStoresStoreIdSettingsStaffRouteImport.update({
+    id: '/settings/staff',
+    path: '/settings/staff',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute;
+  '/': typeof AppIndexRoute;
+  '/accept-invitation': typeof AuthAcceptInvitationRoute;
+  '/forgot-password': typeof AuthForgotPasswordRoute;
+  '/reset-password': typeof AuthResetPasswordRoute;
+  '/sign-in': typeof AuthSignInRoute;
+  '/sign-up': typeof AuthSignUpRoute;
+  '/verify-email': typeof AuthVerifyEmailRoute;
+  '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
+  '/stores/new': typeof AppStoresNewRoute;
+  '/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
+  '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute;
+  '/': typeof AppIndexRoute;
+  '/accept-invitation': typeof AuthAcceptInvitationRoute;
+  '/forgot-password': typeof AuthForgotPasswordRoute;
+  '/reset-password': typeof AuthResetPasswordRoute;
+  '/sign-in': typeof AuthSignInRoute;
+  '/sign-up': typeof AuthSignUpRoute;
+  '/verify-email': typeof AuthVerifyEmailRoute;
+  '/stores/new': typeof AppStoresNewRoute;
+  '/stores/$storeId': typeof AppStoresStoreIdIndexRoute;
+  '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/settings': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
-  '/': typeof IndexRoute;
+  '/_app': typeof AppRouteWithChildren;
+  '/_auth': typeof AuthRouteWithChildren;
+  '/_auth/accept-invitation': typeof AuthAcceptInvitationRoute;
+  '/_auth/forgot-password': typeof AuthForgotPasswordRoute;
+  '/_auth/reset-password': typeof AuthResetPasswordRoute;
+  '/_auth/sign-in': typeof AuthSignInRoute;
+  '/_auth/sign-up': typeof AuthSignUpRoute;
+  '/_auth/verify-email': typeof AuthVerifyEmailRoute;
+  '/_app/': typeof AppIndexRoute;
+  '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
+  '/_app/stores/new': typeof AppStoresNewRoute;
+  '/_app/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
+  '/_app/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/_app/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
-  fullPaths: '/';
+  fullPaths:
+    | '/'
+    | '/accept-invitation'
+    | '/forgot-password'
+    | '/reset-password'
+    | '/sign-in'
+    | '/sign-up'
+    | '/verify-email'
+    | '/stores/$storeId'
+    | '/stores/new'
+    | '/stores/$storeId/'
+    | '/stores/$storeId/settings/general'
+    | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/settings/';
   fileRoutesByTo: FileRoutesByTo;
-  to: '/';
-  id: '__root__' | '/';
+  to:
+    | '/'
+    | '/accept-invitation'
+    | '/forgot-password'
+    | '/reset-password'
+    | '/sign-in'
+    | '/sign-up'
+    | '/verify-email'
+    | '/stores/new'
+    | '/stores/$storeId'
+    | '/stores/$storeId/settings/general'
+    | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/settings';
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_auth'
+    | '/_auth/accept-invitation'
+    | '/_auth/forgot-password'
+    | '/_auth/reset-password'
+    | '/_auth/sign-in'
+    | '/_auth/sign-up'
+    | '/_auth/verify-email'
+    | '/_app/'
+    | '/_app/stores/$storeId'
+    | '/_app/stores/new'
+    | '/_app/stores/$storeId/'
+    | '/_app/stores/$storeId/settings/general'
+    | '/_app/stores/$storeId/settings/staff'
+    | '/_app/stores/$storeId/settings/';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute;
+  AppRoute: typeof AppRouteWithChildren;
+  AuthRoute: typeof AuthRouteWithChildren;
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/';
+    '/_app': {
+      id: '/_app';
+      path: '';
+      fullPath: '/';
+      preLoaderRoute: typeof AppRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/_auth': {
+      id: '/_auth';
+      path: '';
+      fullPath: '/';
+      preLoaderRoute: typeof AuthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/_app/': {
+      id: '/_app/';
       path: '/';
       fullPath: '/';
-      preLoaderRoute: typeof IndexRouteImport;
-      parentRoute: typeof rootRouteImport;
+      preLoaderRoute: typeof AppIndexRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    '/_auth/accept-invitation': {
+      id: '/_auth/accept-invitation';
+      path: '/accept-invitation';
+      fullPath: '/accept-invitation';
+      preLoaderRoute: typeof AuthAcceptInvitationRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/forgot-password': {
+      id: '/_auth/forgot-password';
+      path: '/forgot-password';
+      fullPath: '/forgot-password';
+      preLoaderRoute: typeof AuthForgotPasswordRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/reset-password': {
+      id: '/_auth/reset-password';
+      path: '/reset-password';
+      fullPath: '/reset-password';
+      preLoaderRoute: typeof AuthResetPasswordRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/sign-in': {
+      id: '/_auth/sign-in';
+      path: '/sign-in';
+      fullPath: '/sign-in';
+      preLoaderRoute: typeof AuthSignInRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/sign-up': {
+      id: '/_auth/sign-up';
+      path: '/sign-up';
+      fullPath: '/sign-up';
+      preLoaderRoute: typeof AuthSignUpRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/verify-email': {
+      id: '/_auth/verify-email';
+      path: '/verify-email';
+      fullPath: '/verify-email';
+      preLoaderRoute: typeof AuthVerifyEmailRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_app/stores/$storeId': {
+      id: '/_app/stores/$storeId';
+      path: '/stores/$storeId';
+      fullPath: '/stores/$storeId';
+      preLoaderRoute: typeof AppStoresStoreIdRouteRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    '/_app/stores/new': {
+      id: '/_app/stores/new';
+      path: '/stores/new';
+      fullPath: '/stores/new';
+      preLoaderRoute: typeof AppStoresNewRouteImport;
+      parentRoute: typeof AppRoute;
+    };
+    '/_app/stores/$storeId/': {
+      id: '/_app/stores/$storeId/';
+      path: '/';
+      fullPath: '/stores/$storeId/';
+      preLoaderRoute: typeof AppStoresStoreIdIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/': {
+      id: '/_app/stores/$storeId/settings/';
+      path: '/settings';
+      fullPath: '/stores/$storeId/settings/';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/general': {
+      id: '/_app/stores/$storeId/settings/general';
+      path: '/settings/general';
+      fullPath: '/stores/$storeId/settings/general';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsGeneralRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/staff': {
+      id: '/_app/stores/$storeId/settings/staff';
+      path: '/settings/staff';
+      fullPath: '/stores/$storeId/settings/staff';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsStaffRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
   }
 }
 
+interface AppStoresStoreIdRouteRouteChildren {
+  AppStoresStoreIdIndexRoute: typeof AppStoresStoreIdIndexRoute;
+  AppStoresStoreIdSettingsGeneralRoute: typeof AppStoresStoreIdSettingsGeneralRoute;
+  AppStoresStoreIdSettingsStaffRoute: typeof AppStoresStoreIdSettingsStaffRoute;
+  AppStoresStoreIdSettingsIndexRoute: typeof AppStoresStoreIdSettingsIndexRoute;
+}
+
+const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
+  AppStoresStoreIdIndexRoute: AppStoresStoreIdIndexRoute,
+  AppStoresStoreIdSettingsGeneralRoute: AppStoresStoreIdSettingsGeneralRoute,
+  AppStoresStoreIdSettingsStaffRoute: AppStoresStoreIdSettingsStaffRoute,
+  AppStoresStoreIdSettingsIndexRoute: AppStoresStoreIdSettingsIndexRoute,
+};
+
+const AppStoresStoreIdRouteRouteWithChildren =
+  AppStoresStoreIdRouteRoute._addFileChildren(
+    AppStoresStoreIdRouteRouteChildren,
+  );
+
+interface AppRouteChildren {
+  AppIndexRoute: typeof AppIndexRoute;
+  AppStoresStoreIdRouteRoute: typeof AppStoresStoreIdRouteRouteWithChildren;
+  AppStoresNewRoute: typeof AppStoresNewRoute;
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppIndexRoute: AppIndexRoute,
+  AppStoresStoreIdRouteRoute: AppStoresStoreIdRouteRouteWithChildren,
+  AppStoresNewRoute: AppStoresNewRoute,
+};
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);
+
+interface AuthRouteChildren {
+  AuthAcceptInvitationRoute: typeof AuthAcceptInvitationRoute;
+  AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute;
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute;
+  AuthSignInRoute: typeof AuthSignInRoute;
+  AuthSignUpRoute: typeof AuthSignUpRoute;
+  AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute;
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthAcceptInvitationRoute: AuthAcceptInvitationRoute,
+  AuthForgotPasswordRoute: AuthForgotPasswordRoute,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+  AuthSignInRoute: AuthSignInRoute,
+  AuthSignUpRoute: AuthSignUpRoute,
+  AuthVerifyEmailRoute: AuthVerifyEmailRoute,
+};
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRouteWithChildren,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -14,44 +14,49 @@ async function horizontalOverflow(page: Page): Promise<number> {
   );
 }
 
+// The signed-in screens are covered by the journeys (journeys.spec.ts).
 test.describe('admin', () => {
-  test('shows the API version, read through the typed client', async ({ page }) => {
-    await page.goto(ADMIN_URL);
+  test('sends a visitor to sign in, and back to where they were going', async ({ page }) => {
+    await page.goto(`${ADMIN_URL}/stores/new`);
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
-    await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('redirect')).toBe('/stores/new');
     await expectAccessible(page);
   });
 
-  test('renders right to left in a right-to-left locale', async ({ page, isMobile }) => {
-    await page.goto(ADMIN_URL);
-    await expect(page.getByText(/^Version /)).toBeVisible();
+  test('shows a not-found page for an unknown address', async ({ page }) => {
+    await page.goto(`${ADMIN_URL}/nowhere`);
+
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test('renders right to left in a right-to-left locale', async ({ page }) => {
+    await page.goto(`${ADMIN_URL}/sign-in`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 
     await switchLocale(page, /Pseudo-Bidi/);
 
     const html = page.locator('html');
     await expect(html).toHaveAttribute('dir', 'rtl');
     await expect(html).toHaveAttribute('lang', 'ar-XB');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('‮Home‬');
-    if (!isMobile) {
-      // The navigation sits at the inline start, which is now the right-hand side.
-      const navigation = await page.getByRole('navigation').boundingBox();
-      const main = await page.getByRole('main').boundingBox();
-      expect(navigation?.x).toBeGreaterThan(main?.x ?? Number.POSITIVE_INFINITY);
-    }
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      // The pseudo-locale overrides the direction word by word (`@sb/i18n`, pseudo.ts).
+      '‮Sign‬ ‮in‬',
+    );
     expect(await horizontalOverflow(page)).toBe(0);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('admin-rtl.png'), fullPage: true });
   });
 
   test('keeps its layout with 40% longer text', async ({ page }) => {
-    await page.goto(ADMIN_URL);
-    await expect(page.getByText(/^Version /)).toBeVisible();
+    await page.goto(`${ADMIN_URL}/sign-up`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     await switchLocale(page, /Pseudo-Accents/);
 
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-XA');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\[Ĥöɱé~+\]$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^\[Ç.+~+\]$/);
     expect(await horizontalOverflow(page)).toBe(0);
     await expectAccessible(page);
   });

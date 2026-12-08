@@ -3,8 +3,15 @@
 import { invariant } from '@sb/core';
 import { z } from 'zod';
 
-import { Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
-import type { HttpStatus, RouteContract } from './route.ts';
+import { IDEMPOTENCY_KEY_PATTERN } from './headers.ts';
+import { isProblemSchema, Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
+import {
+  type HttpStatus,
+  idempotencyOf,
+  pipelineStatusesOf,
+  requiresIfMatch,
+  type RouteContract,
+} from './route.ts';
 import { API_SURFACE_NAMES, API_SURFACES, type ApiSurface } from './surfaces.ts';
 
 /** A JSON value of the document: plain objects, arrays and primitives. */
@@ -36,6 +43,7 @@ const STATUS_TEXT: Readonly<Record<HttpStatus, string>> = {
   413: 'Content Too Large',
   415: 'Unsupported Media Type',
   422: 'Unprocessable Content',
+  428: 'Precondition Required',
   429: 'Too Many Requests',
   500: 'Internal Server Error',
   503: 'Service Unavailable',
@@ -105,17 +113,27 @@ function operation(
   const parameters = [
     ...parametersOf(route.params, 'path', schemas),
     ...parametersOf(route.query, 'query', schemas),
+    ...headerParametersOf(route),
   ];
   const responses: JsonObject = {};
   for (const [key, schema] of Object.entries(route.responses)) {
-    const description = STATUS_TEXT[Number(key) as HttpStatus];
-    responses[key] =
-      schema === null
-        ? { description }
-        : {
-            description,
-            content: { [contentTypeOf(schema)]: { schema: schemas.add(schema, 'output') } },
-          };
+    const status = Number(key) as HttpStatus;
+    const description = STATUS_TEXT[status];
+    const etag = route.versioned === true && (status === route.successStatus || status === 412);
+    responses[key] = {
+      description,
+      ...(etag ? { headers: ETAG_RESPONSE_HEADER } : {}),
+      ...(schema === null
+        ? {}
+        : { content: { [contentTypeOf(schema)]: { schema: schemas.add(schema, 'output') } } }),
+    };
+  }
+  // What the request pipeline answers on its own (rate limits, origins, keys, malformed bodies).
+  for (const status of pipelineStatusesOf(route)) {
+    responses[String(status)] ??= {
+      description: STATUS_TEXT[status],
+      content: { [PROBLEM_CONTENT_TYPE]: { schema: schemas.add(Problem, 'output') } },
+    };
   }
   responses.default = {
     description: 'Problem details',
@@ -127,6 +145,10 @@ function operation(
     summary: route.summary,
     ...(route.description === undefined ? {} : { description: route.description }),
     tags,
+    // The permission the caller needs in the store (API design §5), for SDKs and reviewers.
+    ...(route.permission === undefined ? {} : { 'x-permission': route.permission }),
+    // The action the audit log records for a successful call (security §12).
+    ...(route.audit === undefined ? {} : { 'x-audit': route.audit }),
     ...(parameters.length === 0 ? {} : { parameters }),
     ...(route.body === undefined
       ? {}
@@ -155,7 +177,41 @@ function parametersOf(
 }
 
 function contentTypeOf(schema: z.ZodType): string {
-  return schema === Problem ? PROBLEM_CONTENT_TYPE : JSON_CONTENT_TYPE;
+  return isProblemSchema(schema) ? PROBLEM_CONTENT_TYPE : JSON_CONTENT_TYPE;
+}
+
+const ETAG_RESPONSE_HEADER = Object.freeze({
+  ETag: {
+    description: 'The version of the resource, to send as `If-Match` with a change.',
+    schema: { type: 'string' },
+  },
+});
+
+/** `Idempotency-Key` and `If-Match`, where the route takes them (API design §6.2). */
+function headerParametersOf(route: RouteContract): JsonObject[] {
+  const headers: JsonObject[] = [];
+  const idempotency = idempotencyOf(route);
+  if (idempotency !== null) {
+    headers.push({
+      name: 'Idempotency-Key',
+      in: 'header',
+      required: idempotency === 'required',
+      description:
+        'Makes the request safe to retry: for 24 hours the same key and payload get the first ' +
+        'response again, and the same key with another payload gets 409.',
+      schema: { type: 'string', pattern: IDEMPOTENCY_KEY_PATTERN.source },
+    });
+  }
+  if (requiresIfMatch(route)) {
+    headers.push({
+      name: 'If-Match',
+      in: 'header',
+      required: true,
+      description: 'The `ETag` of the version being changed; another version answers 412.',
+      schema: { type: 'string' },
+    });
+  }
+  return headers;
 }
 
 type Io = 'input' | 'output';

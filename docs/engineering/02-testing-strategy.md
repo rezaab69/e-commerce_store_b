@@ -16,7 +16,7 @@
 | --- | --- | --- | --- |
 | **Unit** | Domain logic, pure functions, use cases with in-memory ports | Vitest, fast-check | Every change; seconds |
 | **Integration** | A module through its real boundaries: HTTP, PostgreSQL with row-level security, Valkey, queues | Vitest, Testcontainers | Every change; a few minutes |
-| **Contract** | Responses match the contracts; no breaking API change | Generated OpenAPI diff; schema assertions in integration tests | Every change |
+| **Contract** | Responses match the contracts; no breaking API change | Generated OpenAPI diff (`pnpm api:diff`, oasdiff); every response an API integration test receives is checked against its route's contract (`checkResponse` of `@sb/contracts`, through `apps/api/test/contract-check.ts`): a declared status with a body that matches its schema exactly, or a problem the request pipeline may answer (`pipelineStatusesOf`), and the `ETag` of a versioned resource | Every change |
 | **Component** | UI components and screens with mocked API | Vitest with a browser-like environment, MSW | Every change |
 | **End-to-end** | Journeys across admin, API, worker and storefront | Playwright | Smoke set on every change; full set on `main` and nightly |
 | **Accessibility** | WCAG rules on real pages | axe via Playwright; manual audit before GA | With end-to-end tests |
@@ -35,7 +35,8 @@
 | Authorization | Permission resolution | Role × endpoint matrix | Restricted staff navigation |
 | Tenant isolation | — | The isolation suite (§5.1) | Two-store smoke check |
 | Repositories and SQL | — | Against real PostgreSQL with row-level security active | — |
-| Events and jobs | Handler logic | Outbox to consumer, including crash and retry | Email arrives after an order |
+| Events and jobs | Handler logic; delivery decisions; the relay loop | Outbox to consumer, including crash and retry (`runtime/events/events.int.test.ts`) | Email arrives after an order |
+| Audit log | Entry columns; use cases record their entries | Every audited route leaves its entry (`audit.int.test.ts`) | — |
 | Payment adapters | Mapping logic | Conformance suite against sandbox and fake provider | Card, 3-D Secure, decline, manual methods |
 | Theme SDK and templates | Schema inference, validation, defaults, migration | — | Theme playground visual and accessibility checks |
 | Admin screens | Component behavior and validation | — | Key journeys only |
@@ -65,6 +66,7 @@ These suites protect the properties the business cannot afford to lose. They are
 - **Database-layer proof:** a test removes the application-level store filter from a repository and shows that row-level security still returns nothing.
 - **Other channels:** cache keys, search queries, background jobs, exports and emails are each tested for cross-store leakage.
 - **Completeness gate:** the build fails if a tenant route exists that the suite did not exercise, or if a tenant table lacks its policy.
+- **Where:** `apps/api/src/test-support/isolation-cases.ts` generates the cases, and `apps/api/src/isolation.int.test.ts` runs them, the database-layer proof and the job channel. A path attempt must answer `404`, and `401` without a session. Each route also gets a control case, the victim on its own store, which must answer neither `401` nor `404`, so a route that refuses everyone does not pass. The gate runs twice: as a unit test, a route whose identifiers the two-store fixture does not provide fails `pnpm test`; as an integration test, a route that was not exercised fails the run.
 
 ### 5.2 Money and totals — from P4 (types from P0)
 
@@ -91,9 +93,10 @@ These suites protect the properties the business cannot afford to lose. They are
 
 ### 5.5 Authorization — from P1
 
-- A matrix of every system role and staff preset against representative endpoints of every permission.
-- A build check that every admin route declares a permission.
+- A matrix of every system role and staff preset against representative endpoints of every permission. `apps/api/src/authorization.int.test.ts` discovers every route of a store from the contracts and calls each as a staff member in each role, every one joined through an invitation: a role without the route's permission gets `403` with nothing of the store; a role with it gets past authorization. Requests use unknown identifiers and bodies the contract refuses, so an allowed call changes nothing. A completeness test fails when a route or a role was not exercised, so new routes join the matrix without a new test.
+- A build check that every admin route declares a permission: `defineRoute` refuses a route without one (API design §5), so the contracts do not load, and `routes.test.ts` checks the whole catalog.
 - Entitlement gates: a feature outside the plan is refused with the documented error.
+- The audit log is complete. `apps/api/src/audit.int.test.ts` calls every route whose contract declares an audit action, discovered from the contracts, once successfully over HTTP. It then finds the entry under the request's identifier, with its action, actor and address, in the store's or the platform's log. A failed change leaves no entry. A completeness test fails when an audited route has no scenario.
 
 ### 5.6 Security corpora — from P2
 

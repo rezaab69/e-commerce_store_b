@@ -7,6 +7,7 @@ import { z } from 'zod';
 declare global {
   interface ImportMetaEnv {
     readonly VITE_API_BASE_URL?: string;
+    readonly VITE_STORES_DOMAIN?: string;
   }
 }
 
@@ -16,6 +17,11 @@ const adminEnvSchema = z.object({
     .string()
     .regex(/^(\/[^/]|https?:\/\/)/, { error: 'must be a path such as /api or an http(s) URL' })
     .default('/api'),
+  /** Where stores get their free address, `<handle>.<domain>`: the API's `STORES_DOMAIN`. */
+  VITE_STORES_DOMAIN: z
+    .string()
+    .regex(/^[a-z0-9.-]+$/, { error: 'must be a domain such as stores.example.com' })
+    .default('stores.localhost'),
 });
 
 export type AdminEnv = Readonly<z.output<typeof adminEnvSchema>>;
@@ -25,4 +31,5 @@ export type AdminEnv = Readonly<z.output<typeof adminEnvSchema>>;
  */
 export const env: AdminEnv = validateEnv(adminEnvSchema, {
   VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+  VITE_STORES_DOMAIN: import.meta.env.VITE_STORES_DOMAIN,
 });

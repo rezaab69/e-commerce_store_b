@@ -33,10 +33,12 @@ const updateSettings = defineRoute({
   method: 'PUT',
   path: '/admin/v1/stores/{storeId}/settings',
   summary: 'Replace the settings',
+  permission: 'settings:write',
+  audit: 'settings.changed',
   params: z.object({ storeId: z.string().meta({ description: 'The store.' }) }),
   query: z.object({ dryRun: z.stringbool().optional(), reason: z.string() }),
   body: Settings,
-  responses: { 200: Settings, 404: Problem, 422: Problem },
+  responses: { 200: Settings, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
 });
 
 describe('buildOpenApiDocument', () => {
@@ -159,6 +161,8 @@ describe('buildOpenApiDocument', () => {
       method: 'POST',
       path: '/admin/v1/tags',
       summary: 'Create a tag',
+      permission: 'account',
+      audit: 'tag.changed',
       body: Tag,
       responses: { 201: Tag },
     });
@@ -178,6 +182,8 @@ describe('buildOpenApiDocument', () => {
       method: 'POST',
       path: '/admin/v1/touch',
       summary: 'Touch',
+      permission: 'account',
+      audit: 'touch.changed',
       body: z.object({ note: z.string() }).optional(),
       responses: { 204: null },
     });
@@ -191,7 +197,13 @@ describe('buildOpenApiDocument', () => {
   it('documents only the routes of the requested surface', () => {
     const document = buildOpenApiDocument('admin', [...ROUTE_CONTRACTS, updateSettings], options);
 
-    expect(Object.keys(document.paths as object)).toEqual(['/admin/v1/stores/{storeId}/settings']);
+    const paths = Object.keys(document.paths as object);
+    expect(paths).toContain('/admin/v1/stores/{storeId}/settings');
+    expect(paths.every((path) => path.startsWith('/admin/v1/'))).toBe(true);
+    expect(paths).not.toContain('/healthz');
+    expect(paths).not.toContain('/auth/v1/login');
+    expect(JSON.stringify(document.paths)).toContain('"x-permission":"settings:write"');
+    expect(JSON.stringify(document.paths)).toContain('"x-audit":"settings.changed"');
   });
 
   it('rejects two schemas that claim the same id', () => {
@@ -204,6 +216,7 @@ describe('buildOpenApiDocument', () => {
         method: 'GET',
         path: '/admin/v1/first',
         summary: 'First',
+        permission: 'account',
         responses: { 200: First },
       }),
       defineRoute({
@@ -212,6 +225,7 @@ describe('buildOpenApiDocument', () => {
         method: 'GET',
         path: '/admin/v1/second',
         summary: 'Second',
+        permission: 'account',
         responses: { 200: Second },
       }),
     ];
@@ -226,6 +240,7 @@ describe('buildOpenApiDocument', () => {
       method: 'GET',
       path: '/admin/v1/when',
       summary: 'When',
+      permission: 'account',
       responses: { 200: z.object({ at: z.date() }) },
     });
 
@@ -248,6 +263,7 @@ describe('buildOpenApiDocuments', () => {
   it('builds one document per surface that has routes', () => {
     const documents = buildOpenApiDocuments([...ROUTE_CONTRACTS, updateSettings], options);
 
-    expect(Object.keys(documents)).toEqual(['system', 'admin']);
+    // The registered system and auth routes, plus the admin route of this test.
+    expect(Object.keys(documents)).toEqual(['system', 'auth', 'admin']);
   });
 });

@@ -2,32 +2,84 @@
 // the route and its success status; a global interceptor validates the request against the
 // contract before the handler runs and serializes the handler's result through the contract's
 // response schema, so undeclared fields never leave the API.
+//
+// The same interceptor is the tenant interceptor (system architecture §7.3; P1.3.1). For a route
+// under `/admin/v1/stores/{storeId}` it first decides whether the caller may act on the store:
+// no session answers 401, and a store that does not exist or that the caller is not a member of
+// answers 404, before the input is even validated, so a stranger learns nothing about the store
+// (P1.3.6). A member whose role lacks the route's permission gets 403 (API design §5; P1.4.2),
+// also before validation: the default is deny. The handler then runs in a unit of work of the
+// store (`withStore`), with the store context available through `@CurrentStore()`; the unit
+// commits after the response is built.
+//
+// It also applies API design §6.2: a request's `Idempotency-Key` is claimed before the handler
+// runs, and its response stored after (in the store's unit of work) or the claim released; a
+// retry gets the stored response. A versioned resource's response carries its `ETag`; a change to
+// one receives `If-Match` as `expectedVersion`, and a `versionConflict` becomes 412.
 import {
   applyDecorators,
   type CallHandler,
   createParamDecorator,
   type ExecutionContext,
   HttpCode,
+  Inject,
   Injectable,
   type NestInterceptor,
+  Optional,
   RequestMapping,
   RequestMethod,
   SetMetadata,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
+  ETAG_HEADER,
+  etagOf,
   type HttpMethod,
   type HttpStatus,
+  IDEMPOTENCY_KEY_HEADER,
+  IDEMPOTENT_REPLAYED_HEADER,
+  IF_MATCH_HEADER,
+  isPermission,
   parseRouteInput,
   type RouteContract,
   type RouteReplyBody,
   serializeResponse,
+  storeScopeOf,
 } from '@sb/contracts';
-import { invariant } from '@sb/core';
-import type { FastifyRequest } from 'fastify';
-import { map, type Observable, throwError } from 'rxjs';
+import {
+  type Clock,
+  decodeTypeId,
+  encodeTypeId,
+  ID_PREFIXES,
+  invariant,
+  notFoundError,
+  type Uuid,
+} from '@sb/core';
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { defer, lastValueFrom, type Observable } from 'rxjs';
 
-import { AppErrorException } from './problem-filter.ts';
+import type { AuditActor, AuditSummary } from '../audit/audit-log.ts';
+import { collectAuditNotes } from '../audit/audit-notes.ts';
+import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
+import { annotateCorrelation } from '../correlation.ts';
+import { UnitOfWork } from '../database/unit-of-work.ts';
+import {
+  permissionDenied,
+  permits,
+  type StoreAccess,
+  type StoreContext,
+} from '../tenant/store-context.ts';
+import { CLOCK, IDEMPOTENCY_STORE, STORE_ACCESS } from '../tokens.ts';
+import { VersionConflictException, versionConflictProblem, versionOf } from './concurrency.ts';
+import {
+  decideOnRecord,
+  idempotencyKeyOf,
+  idempotencyScopeOf,
+  type IdempotencyStore,
+  requestHashOf,
+} from './idempotency.ts';
+import { AppErrorException, orProblem } from './problem-filter.ts';
+import { sessionTokenOf } from './session-token.ts';
 
 const ROUTE_CONTRACT = Symbol('sb:route-contract');
 
@@ -41,6 +93,9 @@ const NEST_METHODS: Readonly<Record<HttpMethod, RequestMethod>> = {
 
 /** The validated input of each request, for `@ContractInput()`. */
 const inputs = new WeakMap<FastifyRequest, unknown>();
+
+/** The store context of each request to a store route, for `@CurrentStore()`. */
+const stores = new WeakMap<FastifyRequest, StoreContext>();
 
 /** `/stores/{storeId}` → `/stores/:storeId`, the path syntax of the router. */
 export function toRouterPath(path: string): string {
@@ -73,6 +128,14 @@ export const ContractInput = createParamDecorator((_data: unknown, context: Exec
   return inputs.get(request);
 });
 
+/** The `StoreContext` of a request to a route under `/admin/v1/stores/{storeId}`. */
+export const CurrentStore = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const request = context.switchToHttp().getRequest<FastifyRequest>();
+  const store = stores.get(request);
+  invariant(store !== undefined, '@CurrentStore() is only available on a route of a store');
+  return store;
+});
+
 const REPLY = Symbol('sb:reply');
 
 /** A response with a status other than the route's success status. */
@@ -95,12 +158,58 @@ function isReply(value: unknown): value is Reply {
   return typeof value === 'object' && value !== null && REPLY in value;
 }
 
+const STORE_NOT_FOUND = notFoundError('Store');
+
+/** The store a request addresses; a malformed identifier names no store, so it is `not_found`. */
+function storeIdOf(request: FastifyRequest): Uuid {
+  const { params } = request;
+  const raw: unknown =
+    typeof params === 'object' && params !== null ? Reflect.get(params, 'storeId') : undefined;
+  const decoded = typeof raw === 'string' ? decodeTypeId(ID_PREFIXES.store, raw) : undefined;
+  if (decoded?.ok !== true) throw new AppErrorException(STORE_NOT_FOUND);
+  return decoded.value;
+}
+
+/** A route's response, serialized: what is sent, and what an idempotency key stores. */
+interface Settled {
+  readonly status: HttpStatus;
+  /** The serialized body; `undefined` for a response without one. */
+  readonly body: unknown;
+}
+
+/** The key a request claimed, and whose it is. */
+interface KeyClaim {
+  readonly scope: string;
+  readonly key: string;
+}
+
 @Injectable()
 export class EndpointInterceptor implements NestInterceptor {
   readonly #reflector: Reflector;
+  readonly #access: StoreAccess | undefined;
+  readonly #units: Pick<UnitOfWork, 'run'> | undefined;
+  readonly #audit: Pick<StoreAuditTrail, 'record'> | undefined;
+  readonly #clock: Clock | undefined;
+  readonly #keys: IdempotencyStore | undefined;
 
-  constructor(reflector: Reflector) {
+  /**
+   * An application without routes of a store, such as a module's test, needs no store access;
+   * one without the idempotency store keeps no keys.
+   */
+  constructor(
+    reflector: Reflector,
+    @Optional() @Inject(STORE_ACCESS) access?: StoreAccess,
+    @Optional() @Inject(UnitOfWork) units?: Pick<UnitOfWork, 'run'>,
+    @Optional() @Inject(StoreAuditTrail) audit?: Pick<StoreAuditTrail, 'record'>,
+    @Optional() @Inject(CLOCK) clock?: Clock,
+    @Optional() @Inject(IDEMPOTENCY_STORE) keys?: IdempotencyStore,
+  ) {
     this.#reflector = reflector;
+    this.#access = access;
+    this.#units = units;
+    this.#audit = audit;
+    this.#clock = clock;
+    this.#keys = keys;
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -109,26 +218,241 @@ export class EndpointInterceptor implements NestInterceptor {
       route !== undefined,
       `${context.getClass().name}.${context.getHandler().name} is not bound to a contract`,
     );
-    const request = context.switchToHttp().getRequest<FastifyRequest>();
+    const http = context.switchToHttp();
+    const request = http.getRequest<FastifyRequest>();
+    const response = http.getResponse<FastifyReply>();
+    return defer(() => this.#handle(route, request, response, next));
+  }
+
+  async #handle(
+    route: RouteContract,
+    request: FastifyRequest,
+    response: FastifyReply,
+    next: CallHandler,
+  ): Promise<unknown> {
+    const store =
+      storeScopeOf(route) === 'store-path' ? await this.#admit(route, request) : undefined;
     const input = parseRouteInput(route, {
       params: request.params,
       query: request.query,
       body: request.body,
+      ifMatch: singleHeader(request.headers[IF_MATCH_HEADER]),
     });
-    if (!input.ok) return throwError(() => new AppErrorException(input.error));
+    if (!input.ok) throw new AppErrorException(input.error);
     inputs.set(request, input.value);
-    return next.handle().pipe(map((result: unknown) => toResponse(route, result)));
+    const claim = this.#keyOf(route, request, store);
+    if (claim !== null) {
+      const replay = await this.#claim(route, request, claim);
+      if (replay !== null) return render(route, response, replay, true);
+    }
+    const handle = async (): Promise<Settled> => settle(route, await lastValueFrom(next.handle()));
+    try {
+      const settled =
+        store === undefined
+          ? await this.#complete(claim, await handle())
+          : await this.#runInStore(route, request, store, handle, claim);
+      return render(route, response, settled, false);
+    } catch (error) {
+      // The change did not happen: the key may be used again.
+      if (claim !== null) await this.#keys?.release(claim.scope, claim.key);
+      if (error instanceof VersionConflictException) throw versionConflictProblem(route, error);
+      throw error;
+    }
+  }
+
+  /**
+   * The handler in a unit of work of the store, with the route's audit entry (security §12) and
+   * the stored response of its idempotency key, which commit or roll back with the change.
+   */
+  async #runInStore(
+    route: RouteContract,
+    request: FastifyRequest,
+    store: StoreContext,
+    handle: () => Promise<Settled>,
+    claim: KeyClaim | null,
+  ): Promise<Settled> {
+    stores.set(request, store);
+    if (store.actor.kind === 'user') {
+      annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.user, store.actor.userId) });
+    }
+    invariant(this.#units !== undefined, 'A route of a store needs the UnitOfWork');
+    const { audit } = route;
+    return this.#units.run(store, async () => {
+      if (audit === undefined) return this.#complete(claim, await handle());
+      const { result, notes } = await collectAuditNotes(handle);
+      await this.#recordAudit(
+        audit,
+        store,
+        { params: request.params, body: request.body },
+        result.body,
+        notes,
+      );
+      return this.#complete(claim, result);
+    });
+  }
+
+  /** The request's idempotency key and its scope, or `null` when it keeps none. */
+  #keyOf(
+    route: RouteContract,
+    request: FastifyRequest,
+    store: StoreContext | undefined,
+  ): KeyClaim | null {
+    const key = orProblem(idempotencyKeyOf(route, request.headers[IDEMPOTENCY_KEY_HEADER]));
+    if (key === null || this.#keys === undefined) return null;
+    const scope = idempotencyScopeOf(route, {
+      ...(store === undefined ? {} : { storeId: store.storeId }),
+      ...(store?.actor.kind === 'user' ? { userId: store.actor.userId } : {}),
+      ...withSession(sessionTokenOf(request.headers.cookie)),
+    });
+    return scope === null ? null : { scope, key };
+  }
+
+  /** Claims the key; the stored response to replay, if the same request already succeeded. */
+  async #claim(
+    route: RouteContract,
+    request: FastifyRequest,
+    claim: KeyClaim,
+  ): Promise<Settled | null> {
+    invariant(this.#keys !== undefined && this.#clock !== undefined, 'Keys need their store');
+    // The request as sent, not as parsed: the same key with any other payload is a conflict.
+    const requestHash = requestHashOf(route, {
+      params: request.params,
+      query: request.query,
+      body: request.body,
+    });
+    const { record } = await this.#keys.claim({ ...claim, requestHash, now: this.#clock.now() });
+    if (record === null) return null;
+    const decision = decideOnRecord(record, requestHash);
+    if (decision.kind === 'refuse') throw new AppErrorException(decision.error);
+    return {
+      status: decision.response.status as HttpStatus,
+      body: decision.response.body ?? undefined,
+    };
+  }
+
+  /** Stores a successful response under the request's key, in the current unit if any. */
+  async #complete(claim: KeyClaim | null, settled: Settled): Promise<Settled> {
+    if (claim === null || settled.status >= 300) return settled;
+    invariant(this.#keys !== undefined && this.#clock !== undefined, 'Keys need their store');
+    await this.#keys.complete(
+      claim.scope,
+      claim.key,
+      { status: settled.status, body: settled.body ?? null },
+      this.#clock.now(),
+    );
+    return settled;
+  }
+
+  /**
+   * The route's audit entry (security §12), in the unit of work of the change: it commits with it
+   * and rolls back with it. The resource is the one the response names, else the last one of the
+   * path; the summary names the fields the body set, and what the handler noted.
+   */
+  async #recordAudit(
+    action: string,
+    store: StoreContext,
+    input: { readonly params: unknown; readonly body: unknown },
+    result: unknown,
+    notes: AuditSummary,
+  ): Promise<void> {
+    invariant(
+      this.#audit !== undefined && this.#clock !== undefined,
+      'An audited route of a store needs the StoreAuditTrail and the clock',
+    );
+    const resourceId = identifierIn(result) ?? lastIdentifierIn(input.params) ?? null;
+    const fields = isRecord(input.body) ? Object.keys(input.body) : [];
+    await this.#audit.record({
+      action,
+      actor: auditActorOf(store),
+      resourceType: action.slice(0, action.indexOf('.')),
+      resourceId,
+      summary: { ...(fields.length === 0 ? {} : { fields }), ...notes },
+      occurredAt: this.#clock.now(),
+    });
+  }
+
+  /** The context of a request to a route of a store, or the problem that refuses it. */
+  async #admit(route: RouteContract, request: FastifyRequest): Promise<StoreContext> {
+    invariant(this.#access !== undefined, 'A route of a store needs STORE_ACCESS');
+    const context = orProblem(await this.#access.resolve(request, storeIdOf(request)));
+    const { permission } = route;
+    // defineRoute guarantees a permission of the catalog; anything else is refused all the same.
+    invariant(
+      permission !== undefined && isPermission(permission),
+      `Route ${route.operationId} of a store declares no permission of the catalog`,
+    );
+    if (!permits(context, permission)) throw new AppErrorException(permissionDenied(permission));
+    return context;
   }
 }
 
-function toResponse(route: RouteContract, result: unknown): unknown {
-  if (!isReply(result)) return serializeResponse(route, route.successStatus, result);
+function singleHeader(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value.join(', ') : value;
+}
+
+function withSession(token: string | undefined): { sessionToken?: string } {
+  return token === undefined ? {} : { sessionToken: token };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const PREFIXES: ReadonlySet<string> = new Set(Object.values(ID_PREFIXES));
+
+/** The UUID of a TypeID of any entity, such as `inv_01h…`; undefined for anything else. */
+function uuidOfTypeId(value: unknown): Uuid | undefined {
+  if (typeof value !== 'string') return undefined;
+  const prefix = value.slice(0, value.lastIndexOf('_'));
+  if (!PREFIXES.has(prefix)) return undefined;
+  const decoded = decodeTypeId(prefix as (typeof ID_PREFIXES)[keyof typeof ID_PREFIXES], value);
+  return decoded.ok ? decoded.value : undefined;
+}
+
+/** The identifier a response body names as its `id`. */
+function identifierIn(result: unknown): Uuid | undefined {
+  return isRecord(result) ? uuidOfTypeId(result.id) : undefined;
+}
+
+/** The last identifier among the path's parameters: the resource the route acts on. */
+function lastIdentifierIn(params: unknown): Uuid | undefined {
+  if (!isRecord(params)) return undefined;
+  return Object.values(params)
+    .map(uuidOfTypeId)
+    .findLast((id) => id !== undefined);
+}
+
+function auditActorOf(store: StoreContext): AuditActor {
+  const { actor } = store;
+  return actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null };
+}
+
+/** The handler's result, serialized through the contract's schema of its status. */
+function settle(route: RouteContract, result: unknown): Settled {
+  return isReply(result)
+    ? { status: result.status, body: serializeResponse(route, result.status, result.body) }
+    : { status: route.successStatus, body: serializeResponse(route, route.successStatus, result) };
+}
+
+/**
+ * Sends a settled response: the resource's `ETag` when it is versioned, and `Idempotent-Replayed`
+ * when it is a stored one.
+ */
+function render(
+  route: RouteContract,
+  reply: FastifyReply,
+  { status, body }: Settled,
+  replayed: boolean,
+): unknown {
+  const version = route.versioned === true ? versionOf(body) : undefined;
+  if (version !== undefined) void reply.header(ETAG_HEADER, etagOf(version));
+  if (replayed) void reply.header(IDEMPOTENT_REPLAYED_HEADER, 'true');
+  if (status === route.successStatus) return body;
   // NestJS sends a returned Web Response with its own status, overriding the route's default.
-  const body = serializeResponse(route, result.status, result.body);
   return body === undefined
-    ? new Response(null, { status: result.status })
+    ? new Response(null, { status })
     : new Response(JSON.stringify(body), {
-        status: result.status,
+        status,
         headers: { 'content-type': 'application/json; charset=utf-8' },
       });
 }
