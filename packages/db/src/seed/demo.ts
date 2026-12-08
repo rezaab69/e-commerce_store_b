@@ -25,6 +25,7 @@ import { defineSeed, type SeedStep } from './seed.ts';
 export const DEMO_PASSWORD = 'storebuilder-demo';
 
 /** DEMO_PASSWORD as Argon2id with the identity module's current parameters (m=19456, t=3, p=1). */
+// nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the hash of the published demo password above
 export const DEMO_PASSWORD_HASH =
   '$argon2id$v=19$m=19456,t=3,p=1$xFVFIO0rg7ouK2IEpINs2A$B7gpP3x8yakEUy74690R/Ao6BIL3jWUD0SGeR8vXcg4';
 
