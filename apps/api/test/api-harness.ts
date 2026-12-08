@@ -60,6 +60,8 @@ export interface Harness {
   readonly sent: readonly EmailMessage[];
   /** Calls as the admin's browser does; every response is checked against its contract. */
   call(method: string, path: string, options?: CallOptions): Promise<Reply>;
+  /** Signs an existing account in, as the admin's sign-in page does. */
+  signIn(email: string, password: string): Promise<Person>;
   /** Signs a new merchant up and in, and creates a store. */
   merchantWithStore(label: string): Promise<Merchant>;
   /** Invites a new address to the merchant's store with `roleKey`; it accepts and signs in. */
@@ -240,6 +242,7 @@ export async function startHarness(): Promise<Harness> {
     url,
     sent,
     call,
+    signIn,
     merchantWithStore,
     staff,
     invitationToken,

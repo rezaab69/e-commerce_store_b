@@ -1,0 +1,93 @@
+# Runbook: platform operations CLI
+
+> **Status:** P1-WP9 · **Date:** 2026-12-08 · Covers the runbook "store suspension and reinstatement" of [infrastructure §12](../architecture/08-infrastructure-and-operations.md#12-runbooks), until the platform console exists (PLT-001…003, P7).
+
+`pnpm platform` is how platform staff find organizations and stores, look at one store, change a store's status and manage platform staff. Every command, a look-up included, is recorded in `platform.audit_logs` with the operator's name. Its code is in `apps/api/scripts/platform.ts` and `apps/api/src/system/`.
+
+## Before you start
+
+- **Who may run it.** The CLI has no sign-in. Its authority is the database credentials it runs with, so whoever runs it acts with every staff role. In staging and production it is run only under the just-in-time, approved and logged database access of [security §13](../architecture/07-security-and-compliance.md#13-platform-staff-access). The role a task needs is stated below; run only what your role allows. The platform console (P7) enforces the roles.
+- **Who you are.** The audit log names the operating-system user that runs the command (`summary.operator`, actor `system`). Use your own account, never a shared one.
+- **Settings.** The CLI reads `apps/api/.env` like the API, or the environment.
+
+| Setting | Used for |
+| --- | --- |
+| `DATABASE_URL` (`sb_runtime`) | Finding, showing and changing stores; row-level security applies |
+| `SYSTEM_DATABASE_URL` (`sb_system`) | The `staff` commands only: nothing else may write `platform.platform_staff` |
+| `VALKEY_URL` | Telling running processes that a staff member changed |
+| `STORES_DOMAIN` | The stores' platform hostnames |
+
+In development and test the local services are the defaults (`pnpm infra:up`). Exit codes: `0` done, `1` refused (nothing found, a transition the lifecycle forbids, an unknown account), `2` the command was not understood (it prints its usage).
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `pnpm platform organizations find <text>` | Organizations by TypeID (`org_…`), by name (contains, case ignored) or by a member's exact email address; at most 20 |
+| `pnpm platform stores find <text>` | Stores by TypeID (`store_…`), handle or name (contains), exact hostname, or their organization's TypeID; at most 20 |
+| `pnpm platform stores show <store>` | One store, named by TypeID, handle or hostname: status and since when, organization and owner, plan and trial, locale and currency, dates, domains, member counts |
+| `pnpm platform stores set-status <store> <status> --reason <text>` | Moves the store along its lifecycle; the reason is required and kept in the audit log |
+| `pnpm platform staff list` | Platform staff, revoked members included |
+| `pnpm platform staff grant <email> <role>` | Makes an existing account staff with `support`, `finance`, `trust_safety` or `admin`; changes the role of existing staff; restores access after a revocation |
+| `pnpm platform staff revoke <email>` | Ends staff access; the row stays, inactive, so the audit trail keeps pointing at it |
+
+Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role) and `platform_staff.revoked`. The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
+
+## Store suspension and reinstatement
+
+**Role:** Trust & safety (security §14).
+
+**Symptoms.** An abuse report, a fraud or chargeback signal, a legal request, or a store breaching the acceptable-use policy.
+
+**Checks.**
+
+1. Find the store: `pnpm platform stores find <handle, name or hostname>`.
+2. Look at it: `pnpm platform stores show <store>`. Check the organization and owner, the current status and since when, and that the hostname in the report is one of the store's domains.
+3. Record the case in the review queue with its reference; the reason you give below points at it.
+
+**Actions.**
+
+- Suspend: `pnpm platform stores set-status <store> suspended --reason "<case reference and cause>"`. The output shows the transition, for example `Demo Lamps  store_…: trial → suspended.`
+- Reinstate after review or a successful appeal: `pnpm platform stores set-status <store> active --reason "<case reference and outcome>"`.
+- Close for good: `pnpm platform stores set-status <store> closed --reason "…"`. A closed store can be reopened within 30 days.
+
+The lifecycle (system architecture §7.7) decides what is allowed: `suspended` goes only to `active` or `closed`. A refused change prints, for example, `A suspended store cannot become past_due.`, exits with 1 and changes nothing.
+
+**What it does today.** The status changes at once and `GET /admin/v1/me` shows it. Taking the storefront offline with an unavailable page (security §14) follows when the storefront serves stores (P2–P3); the `store.status_changed` event is what it will react to.
+
+**Escalation.** A store suspended in error, or one whose suspension is contested by its owner, goes to the Trust & safety lead. Suspected cross-tenant exposure follows its own runbook instead.
+
+## Managing platform staff
+
+**Role:** Admin.
+
+1. The person signs up in the admin with their own address and verifies it; staff accounts are ordinary accounts.
+2. `pnpm platform staff grant <email> <role>`, with the least role their work needs (security §13).
+3. To change the role, grant the new one. To end access, `pnpm platform staff revoke <email>`.
+
+Every running API and worker drops its cached answer for that user at once (the `platform.staff` topic on Valkey), so staff-only feature flags follow without a restart. If Valkey is unreachable the command says so, and processes follow within 60 seconds.
+
+Feature flags have their own command, `pnpm flags` (PLT-005).
+
+## Demo data
+
+`pnpm db:seed` (after `pnpm db:migrate`) creates the demo organization **Demo Company**, for local development and end-to-end tests only; it is never run against staging or production.
+
+| Store | Hostname | Country, currency |
+| --- | --- | --- |
+| Demo Lamps (`demo-lamps`) | `demo-lamps.stores.localhost` | US, USD |
+| Demo Tees (`demo-tees`) | `demo-tees.stores.localhost` | DE, EUR |
+
+Every user signs in with the password `storebuilder-demo`. The owner owns both stores; the others are staff of Demo Lamps.
+
+| Address | Role |
+| --- | --- |
+| `owner@demo.example` | Owner (organization owner) |
+| `admin@demo.example` | Admin |
+| `catalog@demo.example` | Catalog manager |
+| `fulfillment@demo.example` | Order fulfiller |
+| `marketing@demo.example` | Marketer |
+| `design@demo.example` | Designer |
+| `analyst@demo.example` | Analyst (read-only) |
+
+The stores are provisioned as the API provisions them: a verified platform domain, a trial on the latest growth plan, their settings and counters. They were created at the seed's fixed instant (2026-01-01), so their trials have formally ended; trial expiry takes effect with billing (P7). The seed is idempotent: a second run changes nothing. The hostnames follow `STORES_DOMAIN` in the repository's `.env` (default `stores.localhost`); set it to the API's value if you changed that. No platform staff are seeded: grant a role to a demo user with `pnpm platform staff grant` if you need one.

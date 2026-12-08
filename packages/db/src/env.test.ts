@@ -19,6 +19,7 @@ describe('loadDbCommandUrls', () => {
     expect(loadDbCommandUrls({ envFile: missing, source: {} })).toEqual({
       migrator: 'postgres://sb_migrator:sb-migrator-local-only@127.0.0.1:5432/storebuilder',
       system: 'postgres://sb_system:sb-system-local-only@127.0.0.1:5432/storebuilder',
+      storesDomain: 'stores.localhost',
     });
   });
 
@@ -37,18 +38,23 @@ describe('loadDbCommandUrls', () => {
       source: {
         MIGRATOR_DATABASE_URL: 'postgres://migrator@db.internal/storebuilder',
         SYSTEM_DATABASE_URL: 'postgresql://system@db.internal/storebuilder',
+        STORES_DOMAIN: 'stores.example.test',
       },
     });
 
     expect(urls).toEqual({
       migrator: 'postgres://migrator@db.internal/storebuilder',
       system: 'postgresql://system@db.internal/storebuilder',
+      storesDomain: 'stores.example.test',
     });
   });
 
   it('refuses an invalid setting', () => {
     expect(() =>
       loadDbCommandUrls({ envFile: missing, source: { MIGRATOR_DATABASE_URL: 'mysql://x/y' } }),
+    ).toThrow(EnvValidationError);
+    expect(() =>
+      loadDbCommandUrls({ envFile: missing, source: { STORES_DOMAIN: 'Stores.Example' } }),
     ).toThrow(EnvValidationError);
   });
 });

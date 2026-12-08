@@ -9,6 +9,7 @@
     "dev": "node scripts/dev.ts",
     "events": "node scripts/events.ts",
     "flags": "node scripts/flags.ts",
+    "platform": "node scripts/platform.ts",
     "lint": "eslint .",
     "openapi": "node scripts/openapi.ts",
     "start": "node --enable-source-maps --import ./dist/telemetry.js dist/main.js",

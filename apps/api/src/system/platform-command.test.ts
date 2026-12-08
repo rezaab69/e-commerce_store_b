@@ -1,0 +1,335 @@
+import { appError, encodeTypeId, notFoundError, ok, type Uuid, validationError } from '@sb/core';
+import { describe, expect, it, vi } from 'vitest';
+
+import {
+  PLATFORM_USAGE,
+  type PlatformCommandDependencies,
+  runPlatformCommand,
+} from './platform-command.ts';
+import { SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
+import type { StatusChange } from './store-status.ts';
+
+const orgId = '0193c0a0-0000-7000-8000-0000000000b1' as Uuid;
+const storeId = '0193c0a0-0000-7000-8000-0000000000c1' as Uuid;
+const ada = '0193c0a0-0000-7000-8000-0000000000a1' as Uuid;
+const AT = new Date('2026-12-08T10:00:00.000Z');
+const ORG = encodeTypeId('org', orgId);
+const STORE = encodeTypeId('store', storeId);
+
+const DETAILS: StoreDetails = {
+  id: storeId,
+  handle: 'northwind',
+  name: 'Northwind Lamps',
+  status: 'trial',
+  statusChangedAt: AT,
+  countryCode: 'DE',
+  currencyCode: 'EUR',
+  timezone: 'Europe/Berlin',
+  defaultLocale: 'de',
+  createdAt: AT,
+  provisionedAt: AT,
+  closedAt: null,
+  organization: { id: orgId, name: 'Northwind', status: 'active', ownerEmail: 'ada@example.com' },
+  subscription: {
+    status: 'trialing',
+    planCode: 'growth',
+    planVersion: 1,
+    trialEndsAt: new Date('2026-12-22T10:00:00.000Z'),
+  },
+  domains: [
+    {
+      hostname: 'northwind.stores.localhost',
+      kind: 'platform',
+      isPrimary: true,
+      verificationStatus: 'verified',
+      tlsStatus: 'active',
+    },
+  ],
+  storeMemberCount: 2,
+  organizationMemberCount: 1,
+};
+
+function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
+  const lines: string[] = [];
+  const deps: PlatformCommandDependencies = {
+    directory: {
+      findOrganizations: vi.fn(() =>
+        Promise.resolve([
+          {
+            id: orgId,
+            name: 'Northwind',
+            status: 'active',
+            ownerEmail: 'ada@example.com',
+            storeCount: 2,
+          },
+        ]),
+      ),
+      findStores: vi.fn(() =>
+        Promise.resolve([
+          {
+            id: storeId,
+            handle: 'northwind',
+            name: 'Northwind Lamps',
+            status: 'trial',
+            organizationName: 'Northwind',
+          },
+        ]),
+      ),
+      resolveStore: vi.fn((reference: string) =>
+        Promise.resolve(reference === 'northwind' ? storeId : null),
+      ),
+      showStore: vi.fn(() => Promise.resolve(DETAILS)),
+    },
+    statuses: {
+      change: vi.fn((change: StatusChange) =>
+        Promise.resolve(
+          ok({
+            id: storeId,
+            organizationId: orgId,
+            handle: 'northwind',
+            name: 'Northwind Lamps',
+            status: change.to,
+            from: 'trial' as const,
+            countryCode: 'DE',
+            currencyCode: 'EUR',
+            timezone: 'Europe/Berlin',
+            defaultLocale: 'de',
+            provisionedAt: AT,
+            launchedAt: null,
+            closedAt: null,
+            statusChangedAt: AT,
+            createdAt: AT,
+          }),
+        ),
+      ),
+    },
+    staff: {
+      list: vi.fn(() =>
+        Promise.resolve([
+          {
+            userId: ada,
+            email: 'ada@example.com',
+            name: 'Ada Lovelace',
+            role: 'admin' as const,
+            isActive: true,
+            updatedAt: AT,
+          },
+        ]),
+      ),
+      // Every grant in these tests is of `admin`; StaffAdmin's own tests cover the rest.
+      grant: vi.fn(({ email }: { email: string }) =>
+        Promise.resolve(
+          ok({
+            userId: ada,
+            email,
+            name: 'Ada',
+            role: 'admin' as const,
+            isActive: true,
+            updatedAt: AT,
+          }),
+        ),
+      ),
+      revoke: vi.fn(({ email }: { email: string }) =>
+        Promise.resolve(
+          ok({
+            userId: ada,
+            email,
+            name: 'Ada',
+            role: 'admin' as const,
+            isActive: false,
+            updatedAt: AT,
+          }),
+        ),
+      ),
+    },
+    operator: 'ops',
+    print: (line) => {
+      lines.push(line);
+    },
+    ...overrides,
+  };
+  return { deps, lines };
+}
+
+describe('runPlatformCommand', () => {
+  it('finds organizations, naming the operator for the audit log', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['organizations', 'find', 'north'], deps)).toBe(0);
+    expect(deps.directory.findOrganizations).toHaveBeenCalledWith('north', 'ops');
+    expect(lines).toEqual([`${ORG}  Northwind  active  owner ada@example.com  2 store(s)`]);
+  });
+
+  it('finds stores, and says when nothing matches', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['stores', 'find', 'north'], deps)).toBe(0);
+    vi.mocked(deps.directory.findStores).mockResolvedValueOnce([]);
+    expect(await runPlatformCommand(['stores', 'find', 'nothing'], deps)).toBe(0);
+
+    expect(lines).toEqual([
+      `${STORE}  northwind  trial  Northwind Lamps  (Northwind)`,
+      'No store matches "nothing".',
+    ]);
+  });
+
+  it('says when a search reaches its limit', async () => {
+    const { deps, lines } = setup();
+    const many = Array.from({ length: SEARCH_LIMIT }, (_, index) => ({
+      id: storeId,
+      handle: `store-${String(index)}`,
+      name: 'Store',
+      status: 'trial',
+      organizationName: 'Northwind',
+    }));
+    vi.mocked(deps.directory.findStores).mockResolvedValueOnce(many);
+
+    expect(await runPlatformCommand(['stores', 'find', 'store'], deps)).toBe(0);
+    expect(lines).toHaveLength(SEARCH_LIMIT + 1);
+    expect(lines.at(-1)).toBe('Only the first 20 matches are listed: narrow the search.');
+  });
+
+  it('shows a store by handle, TypeID or hostname', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['stores', 'show', 'northwind'], deps)).toBe(0);
+    expect(deps.directory.showStore).toHaveBeenCalledWith(storeId, 'ops');
+    expect(lines).toEqual([
+      `Northwind Lamps  ${STORE}`,
+      '  handle         northwind',
+      '  status         trial since 2026-12-08T10:00:00.000Z',
+      `  organization   Northwind  ${ORG}  active, owner ada@example.com`,
+      '  plan           growth v1, trialing until 2026-12-22T10:00:00.000Z',
+      '  locale         DE  EUR  Europe/Berlin  de',
+      '  created        2026-12-08T10:00:00.000Z, provisioned 2026-12-08T10:00:00.000Z',
+      '  domain         northwind.stores.localhost  platform, primary, verified, TLS active',
+      '  members        2 store member(s), 1 organization member(s)',
+    ]);
+  });
+
+  it('reports a store it cannot find, with exit code 1', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['stores', 'show', 'elsewhere'], deps)).toBe(1);
+    expect(lines).toEqual(['No store is named "elsewhere" (TypeID, handle or hostname).']);
+    expect(deps.directory.showStore).not.toHaveBeenCalled();
+  });
+
+  it('changes a store’s status with a reason', async () => {
+    const { deps, lines } = setup();
+
+    const code = await runPlatformCommand(
+      ['stores', 'set-status', 'northwind', 'suspended', '--reason', 'Abuse report 42'],
+      deps,
+    );
+
+    expect(code).toBe(0);
+    expect(deps.statuses.change).toHaveBeenCalledWith({
+      storeId,
+      to: 'suspended',
+      reason: 'Abuse report 42',
+      operator: 'ops',
+    });
+    expect(lines).toEqual([`Northwind Lamps  ${STORE}: trial → suspended.`]);
+  });
+
+  it('requires a reason and a known status before changing anything', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['stores', 'set-status', 'northwind', 'suspended'], deps)).toBe(
+      2,
+    );
+    expect(
+      await runPlatformCommand(
+        ['stores', 'set-status', 'northwind', 'paused', '--reason', 'x'],
+        deps,
+      ),
+    ).toBe(2);
+    expect(
+      await runPlatformCommand(
+        ['stores', 'set-status', 'northwind', 'suspended', '--reason', ' '],
+        deps,
+      ),
+    ).toBe(2);
+
+    expect(lines).toEqual([
+      'set-status needs --reason <text>: it is kept in the audit log.',
+      'Unknown status paused: one of trial, active, past_due, suspended, closed.',
+      'set-status needs --reason <text>: it is kept in the audit log.',
+    ]);
+    expect(deps.statuses.change).not.toHaveBeenCalled();
+  });
+
+  it('reports a transition the lifecycle refuses, with exit code 1', async () => {
+    const { deps, lines } = setup();
+    vi.mocked(deps.statuses.change).mockResolvedValueOnce({
+      ok: false,
+      error: appError('conflict', 'A closed store cannot become suspended.'),
+    });
+
+    const code = await runPlatformCommand(
+      ['stores', 'set-status', 'northwind', 'suspended', '--reason', 'x'],
+      deps,
+    );
+
+    expect(code).toBe(1);
+    expect(lines).toEqual(['A closed store cannot become suspended.']);
+  });
+
+  it('lists, grants and revokes platform staff', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['staff', 'list'], deps)).toBe(0);
+    expect(await runPlatformCommand(['staff', 'grant', 'ada@example.com', 'admin'], deps)).toBe(0);
+    expect(await runPlatformCommand(['staff', 'revoke', 'ada@example.com'], deps)).toBe(0);
+
+    expect(deps.staff?.grant).toHaveBeenCalledWith({
+      email: 'ada@example.com',
+      role: 'admin',
+      operator: 'ops',
+    });
+    expect(lines).toEqual([
+      'ada@example.com  admin  active  Ada Lovelace',
+      'ada@example.com is platform staff: admin.',
+      'ada@example.com no longer has platform staff access.',
+    ]);
+  });
+
+  it('prints why a staff change is refused, with exit code 1', async () => {
+    const { deps, lines } = setup();
+    vi.mocked(deps.staff!.grant).mockResolvedValueOnce({
+      ok: false,
+      error: validationError([
+        { path: 'role', code: 'unknown_role', message: 'The role must be one of support.' },
+      ]),
+    });
+    vi.mocked(deps.staff!.revoke).mockResolvedValueOnce({
+      ok: false,
+      error: notFoundError('Account'),
+    });
+
+    expect(await runPlatformCommand(['staff', 'grant', 'ada@example.com', 'owner'], deps)).toBe(1);
+    expect(await runPlatformCommand(['staff', 'revoke', 'nobody@example.com'], deps)).toBe(1);
+
+    expect(lines).toEqual(['role: The role must be one of support.', 'Account not found.']);
+  });
+
+  it('needs the system role for staff commands', async () => {
+    const { deps, lines } = setup({ staff: undefined });
+
+    expect(await runPlatformCommand(['staff', 'list'], deps)).toBe(1);
+    expect(lines).toEqual([
+      'Staff commands need SYSTEM_DATABASE_URL, the address of the sb_system role.',
+    ]);
+  });
+
+  it('prints its usage for anything else, with exit code 2', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand([], deps)).toBe(2);
+    expect(await runPlatformCommand(['stores', 'delete', 'northwind'], deps)).toBe(2);
+    expect(await runPlatformCommand(['staff', 'grant', 'ada@example.com'], deps)).toBe(2);
+
+    expect(lines).toEqual([PLATFORM_USAGE, PLATFORM_USAGE, PLATFORM_USAGE]);
+  });
+});

@@ -224,6 +224,8 @@ Failed sign-ins that the attempt limits refuse are not recorded, so an attack ca
 
 Rules: least privilege by default; single sign-on and MFA; no shared accounts; production database access is just-in-time, approved and logged. **Impersonation** requires a reason, lasts at most 60 minutes, is read-only unless explicitly elevated, shows a persistent banner, cannot reach billing payment methods, provider credentials or security settings, and is visible to the merchant in their audit log (PLT-002).
 
+Until the platform console (P7), staff are granted, changed and revoked, and stores suspended and reinstated, with `pnpm platform` ([runbook](../operations/platform-cli.md)). It has no sign-in: its authority is the database credentials it runs with, so it runs only under the access above, and every command is audited with the operator's name.
+
 ## 14. Trust and safety
 
 - An acceptable-use policy defines prohibited stores and products.

@@ -9,10 +9,10 @@ The database package ([ADR-004](../../docs/adr/0001-foundational-decisions.md), 
 | `pnpm db:generate` | Writes a migration from the schema changes (drizzle-kit). Review and edit it before committing |
 | `pnpm db:check` | drizzle-kit's consistency check and the migration lint; part of `pnpm lint` |
 | `pnpm db:migrate` | Applies pending migrations as `sb_migrator` |
-| `pnpm db:seed` | Runs the seed steps as `sb_system` |
+| `pnpm db:seed` | Runs the seed steps as `sb_system`: the demo organization with two stores and a user for each store role, for local development and end-to-end tests only (accounts and password: [runbook](../../docs/operations/platform-cli.md#demo-data)) |
 | `pnpm --filter @sb/db test` · `test:integration` | Unit tests; integration tests against PostgreSQL in Docker |
 
-Locally the commands connect to the services of `pnpm infra:up`, built from the same `SB_*` settings (the repository's `.env`). CI and the pre-deploy job set `MIGRATOR_DATABASE_URL` and `SYSTEM_DATABASE_URL`.
+Locally the commands connect to the services of `pnpm infra:up`, built from the same `SB_*` settings (the repository's `.env`). CI and the pre-deploy job set `MIGRATOR_DATABASE_URL` and `SYSTEM_DATABASE_URL`. The seed names the demo stores' hostnames with `STORES_DOMAIN` (default `stores.localhost`, the API's local default).
 
 ## Writing a migration
 
@@ -31,4 +31,4 @@ Migrations are never edited after they ran: the runner refuses a changed file. T
 
 - `createDatabase(options)` is the runtime data source (`sb_runtime`). Tenant queries run in `withStore(db, storeId, fn)`, whose first statement sets `app.store_id` for the transaction; the policies read it through `tenant.current_store_id()` and fail closed without it.
 - `@sb/db/system` (`createSystemDatabase`) is the system data source (`sb_system`, bypasses row-level security). Only `apps/api/src/system/`, `tools/` and the database and testing packages may import it; dependency-cruiser enforces it.
-- Seed steps (`defineSeed`) are idempotent and get a fixed clock and a seeded random source each, so they create the same ids on every run. Phases add theirs to `src/seed/steps.ts`.
+- Seed steps (`defineSeed`) are idempotent and get a fixed clock and a seeded random source each, so they create the same ids on every run. Phases add theirs to `seedSteps` in `src/seed/steps.ts`. A step writes what the API would, directly: this package cannot import the API's modules.

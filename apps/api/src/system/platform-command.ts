@@ -1,0 +1,217 @@
+// `pnpm platform`: what platform operators do from a terminal until the platform console exists
+// (PLT-001…003 in P7; security §13). Every command is audited with the operator's name.
+import { encodeTypeId } from '@sb/core';
+
+import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
+import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
+import type { StoreStatusChanger } from './store-status.ts';
+
+export const PLATFORM_USAGE = `Usage: pnpm platform <command>
+  organizations find <text>        by TypeID, name, or a member's exact email address
+  stores find <text>               by TypeID, handle, name, hostname, or organization TypeID
+  stores show <store>              one store in detail (TypeID, handle or hostname)
+  stores set-status <store> <status> --reason <text>
+                                   trial, active, past_due, suspended or closed, as the
+                                   lifecycle allows; the reason is kept in the audit log
+  staff list                       platform staff, revoked members included
+  staff grant <email> <role>       makes an existing account staff: support, finance,
+                                   trust_safety or admin; also changes the role
+  staff revoke <email>             ends an account's staff access
+Every command is recorded in the platform audit log with your name.`;
+
+export interface PlatformCommandDependencies {
+  readonly directory: Pick<
+    PlatformDirectory,
+    'findOrganizations' | 'findStores' | 'resolveStore' | 'showStore'
+  >;
+  readonly statuses: Pick<StoreStatusChanger, 'change'>;
+  /** Absent without the system data source, which alone may write platform staff. */
+  readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
+  /** Who runs the command, for the audit log. */
+  readonly operator: string;
+  readonly print: (line: string) => void;
+}
+
+const STATUSES = Object.keys(STORE_TRANSITIONS) as StoreStatus[];
+
+function isStatus(value: string): value is StoreStatus {
+  return (STATUSES as string[]).includes(value);
+}
+
+function describeStore(store: StoreDetails): string[] {
+  const { organization, subscription } = store;
+  const plan =
+    subscription === null
+      ? 'none'
+      : `${subscription.planCode} v${String(subscription.planVersion)}, ${subscription.status}` +
+        (subscription.trialEndsAt === null
+          ? ''
+          : ` until ${subscription.trialEndsAt.toISOString()}`);
+  const dates = [
+    store.createdAt.toISOString(),
+    ...(store.provisionedAt === null ? [] : [`provisioned ${store.provisionedAt.toISOString()}`]),
+    ...(store.closedAt === null ? [] : [`closed ${store.closedAt.toISOString()}`]),
+  ];
+  return [
+    `${store.name}  ${encodeTypeId('store', store.id)}`,
+    `  handle         ${store.handle}`,
+    `  status         ${store.status} since ${store.statusChangedAt.toISOString()}`,
+    `  organization   ${organization.name}  ${encodeTypeId('org', organization.id)}  ${organization.status}, owner ${organization.ownerEmail}`,
+    `  plan           ${plan}`,
+    `  locale         ${store.countryCode}  ${store.currencyCode}  ${store.timezone}  ${store.defaultLocale}`,
+    `  created        ${dates.join(', ')}`,
+    ...store.domains.map(
+      (domain) =>
+        `  domain         ${domain.hostname}  ${domain.kind}${domain.isPrimary ? ', primary' : ''}, ${domain.verificationStatus}, TLS ${domain.tlsStatus}`,
+    ),
+    `  members        ${String(store.storeMemberCount)} store member(s), ${String(store.organizationMemberCount)} organization member(s)`,
+  ];
+}
+
+function printLimitHint(found: number, print: (line: string) => void): void {
+  if (found >= SEARCH_LIMIT) {
+    print(`Only the first ${String(SEARCH_LIMIT)} matches are listed: narrow the search.`);
+  }
+}
+
+/** The text after `--reason`, or undefined when there is none. */
+function reasonOf(options: readonly string[]): string | undefined {
+  if (options.length !== 2 || options[0] !== '--reason') return undefined;
+  const reason = options[1]?.trim();
+  return reason === undefined || reason === '' ? undefined : reason;
+}
+
+async function storesCommand(
+  [action, reference, ...rest]: readonly string[],
+  deps: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  const { directory, statuses, operator, print } = deps;
+  if (action === 'find' && reference !== undefined && rest.length === 0) {
+    const found = await directory.findStores(reference, operator);
+    if (found.length === 0) print(`No store matches "${reference}".`);
+    for (const store of found) {
+      print(
+        `${encodeTypeId('store', store.id)}  ${store.handle}  ${store.status}  ${store.name}  (${store.organizationName})`,
+      );
+    }
+    printLimitHint(found.length, print);
+    return 0;
+  }
+  const isShow = action === 'show' && rest.length === 0;
+  const isSetStatus = action === 'set-status' && rest.length >= 1;
+  if (reference === undefined || !(isShow || isSetStatus)) return undefined;
+  let status: StoreStatus | undefined;
+  let reason: string | undefined;
+  if (isSetStatus) {
+    const [to = '', ...options] = rest;
+    if (!isStatus(to)) {
+      print(`Unknown status ${to}: one of ${STATUSES.join(', ')}.`);
+      return 2;
+    }
+    reason = reasonOf(options);
+    if (reason === undefined) {
+      print('set-status needs --reason <text>: it is kept in the audit log.');
+      return 2;
+    }
+    status = to;
+  }
+  const storeId = await directory.resolveStore(reference);
+  if (storeId === null) {
+    print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+    return 1;
+  }
+  if (status === undefined || reason === undefined) {
+    const details = await directory.showStore(storeId, operator);
+    if (details === null) {
+      print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+      return 1;
+    }
+    for (const line of describeStore(details)) print(line);
+    return 0;
+  }
+  const changed = await statuses.change({ storeId, to: status, reason, operator });
+  if (!changed.ok) {
+    print(changed.error.message);
+    return 1;
+  }
+  const store = changed.value;
+  print(`${store.name}  ${encodeTypeId('store', store.id)}: ${store.from} → ${store.status}.`);
+  return 0;
+}
+
+async function staffCommand(
+  [action, email, ...rest]: readonly string[],
+  deps: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  const { staff, operator, print } = deps;
+  const known =
+    (action === 'list' && email === undefined) ||
+    (action === 'grant' && email !== undefined && rest.length === 1) ||
+    (action === 'revoke' && email !== undefined && rest.length === 0);
+  if (!known) return undefined;
+  if (staff === undefined) {
+    print('Staff commands need SYSTEM_DATABASE_URL, the address of the sb_system role.');
+    return 1;
+  }
+  if (action === 'list' || email === undefined) {
+    const members = await staff.list();
+    if (members.length === 0) print('No platform staff.');
+    for (const member of members) {
+      print(
+        `${member.email}  ${member.role}  ${member.isActive ? 'active' : 'revoked'}  ${member.name}`,
+      );
+    }
+    return 0;
+  }
+  const result =
+    action === 'grant'
+      ? await staff.grant({ email, role: rest[0] ?? '', operator })
+      : await staff.revoke({ email, operator });
+  if (!result.ok) {
+    if (result.error.issues.length === 0) print(result.error.message);
+    for (const issue of result.error.issues) print(`${issue.path}: ${issue.message}`);
+    return 1;
+  }
+  const member = result.value;
+  print(
+    member.isActive
+      ? `${member.email} is platform staff: ${member.role}.`
+      : `${member.email} no longer has platform staff access.`,
+  );
+  return 0;
+}
+
+/** Runs one command; returns the process's exit code: 0 done, 1 refused, 2 not understood. */
+export async function runPlatformCommand(
+  args: readonly string[],
+  deps: PlatformCommandDependencies,
+): Promise<number> {
+  const [group, ...rest] = args;
+  let code: number | undefined;
+  if (
+    group === 'organizations' &&
+    rest[0] === 'find' &&
+    rest.length === 2 &&
+    rest[1] !== undefined
+  ) {
+    const found = await deps.directory.findOrganizations(rest[1], deps.operator);
+    if (found.length === 0) deps.print(`No organization matches "${rest[1]}".`);
+    for (const organization of found) {
+      deps.print(
+        `${encodeTypeId('org', organization.id)}  ${organization.name}  ${organization.status}  owner ${organization.ownerEmail}  ${String(organization.storeCount)} store(s)`,
+      );
+    }
+    printLimitHint(found.length, deps.print);
+    code = 0;
+  } else if (group === 'stores') {
+    code = await storesCommand(rest, deps);
+  } else if (group === 'staff') {
+    code = await staffCommand(rest, deps);
+  }
+  if (code === undefined) {
+    deps.print(PLATFORM_USAGE);
+    return 2;
+  }
+  return code;
+}

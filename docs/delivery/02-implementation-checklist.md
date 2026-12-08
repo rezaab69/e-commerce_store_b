@@ -21,7 +21,7 @@ This is the working document of the project: every work package of phases P0–P
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 8 | In progress |
+| P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 0 | Not started |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
@@ -29,7 +29,7 @@ This is the working document of the project: every work package of phases P0–P
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **15** | |
+| | **Total** | **82** | **16** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -748,9 +748,44 @@ Follow-ups:
 
 **Depends on:** P1-WP5 · **Spec:** [Security §13][sec]
 
-- [ ] P1.9.1 — `tools/platform-cli`: find organizations and stores, show a store, change a store's status, create platform staff — through the system data source, every action audited
-- [ ] P1.9.2 — Seed: a demo organization, two demo stores, and a user for each role
-- [ ] Verify — the commands are covered by integration tests and described in a runbook
+- [x] P1.9.1 — `tools/platform-cli`: find organizations and stores, show a store, change a store's status, create platform staff — through the system data source, every action audited
+- [x] P1.9.2 — Seed: a demo organization, two demo stores, and a user for each role
+- [x] Verify — the commands are covered by integration tests and described in a runbook
+
+Notes: Completed 2026-12-08 on Linux. `pnpm platform` (runbook: [platform operations CLI](../operations/platform-cli.md)) finds organizations and stores, shows a store, changes its status with a reason, and lists, grants and revokes platform staff. Every command is recorded in `platform.audit_logs`, look-ups included, with actor `system` and the operating-system user as `summary.operator`. `pnpm db:seed` creates Demo Company with Demo Lamps (US, USD) and Demo Tees (DE, EUR), and a user for each of the seven store roles.
+
+- **Placement: `apps/api/scripts/platform.ts`, not `tools/platform-cli`.** The tools may not import the API, so a separate tool would have duplicated the store lifecycle, its event, the audit writer and the cache invalidation. The CLI follows `pnpm flags` instead (root `pnpm platform` → `node scripts/platform.ts`). Its code is system code in `apps/api/src/system/`, the one place in the API that may open the system data source (`db-system-data-source-restricted`).
+- **Data sources, least privilege.** Only the staff commands use the system data source (`SYSTEM_DATABASE_URL`, `sb_system`): nothing else may write `platform.platform_staff`. Look-ups and status changes use the runtime role, as the API does, so row-level security still applies to them. In development and test the system URL has its local default, so the CLI's message for a missing one appears only in staging and production (covered by a unit test).
+- **A status change is the tenancy module's `ChangeStoreStatus`**, run in a control transaction that the CLI opens and the store adapter joins. The lifecycle's rules, the `store.status_changed` event and the audit entry (from, to, reason, operator) therefore commit together. To make this possible:
+  - The use case moved to `tenancy/application/store-status.ts`, unchanged. `stores.ts` imports a value from the billing module's `index.ts`, which loads its NestJS module, and Node.js cannot run its decorators.
+  - `ChangeStoreStatus` takes only `store` and `clock`, and `PostgresTenancyStore` only `controlTransaction` of the unit of work.
+- **Staff administration** is `StaffAdmin` in the platform module (`domain/staff-roles.ts` holds the four roles, tested equal to the table's). Granting needs an existing account. It creates staff, changes their role (`platform_staff.role_changed`, with the previous role) or restores access. Revoking keeps the row, inactive, so the audit trail keeps pointing at it. After each change the CLI publishes the `platform.staff` invalidation for that user (the P1-WP7 follow-up), and the running API follows at once. `pnpm flags` stays a command of its own.
+- **Search** uses `strpos(lower(…))`, not `LIKE`, so the operator's text needs no escaping. It returns at most 20 matches and says when it reached the limit.
+- **The CLI has no sign-in.** Its authority is the database credentials it runs with. The runbook states which staff role each task needs; the platform console (P7) enforces the roles. In staging and production it runs under the just-in-time database access of security §13.
+- **The seed writes the rows directly** through `sb_system` (`packages/db/src/seed/demo.ts`): `@sb/db` cannot import the API's modules. It writes what the API would write: the organization with its owner and members, the stores with a verified platform domain, a trial on the latest growth plan, settings and counters, and store members with the preset roles. It records no events, since nothing subscribes to them in P1.
+  - The password `storebuilder-demo` is stored as a precomputed Argon2id hash with the current parameters. A unit test derives it again; the integration test signs every demo user in.
+  - The stores' hostnames use `STORES_DOMAIN`, a new optional setting of the `db:*` commands (default `stores.localhost`).
+  - `SEED_STEPS` became `seedSteps(settings)`.
+  - The seed's fixed clock (2026-01-01) leaves the demo trials formally ended; trial expiry takes effect in P7.
+  - No platform staff are seeded.
+- **Integration-only code** (the CLI's database side in `src/system/` and the seed's rows) is excluded from unit coverage, like the other adapters of real connections. The integration tests cover it.
+- **Runbooks** have a home now: `docs/operations/`, linked from infrastructure §12 and the documentation map. This one covers "store suspension and reinstatement".
+- The test harness exposes `signIn`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages); `@sb/api` 511 tests in 70 files, `@sb/db` 65 |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.12 % lines, 81.86 % functions; `@sb/db` 96.27 % lines, 87.95 % functions |
+  | `pnpm test:integration` | Passed; API 203 tests in 13 files (`platform-cli.int.test.ts` 9), `@sb/db` 53 (`seed-demo.int.test.ts` 2), `@sb/testing` 5 |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
+  | Local database | `pnpm db:seed` twice (the second run changed nothing); `pnpm platform stores show demo-lamps` and `stores find` by hostname against it |
+  | `pnpm build`, `pnpm test:e2e`, `pnpm api:diff` | Not run: no admin, storefront or API contract changed |
+
+Follow-ups:
+
+- P2–P3: the storefront takes a suspended store offline (security §14), reacting to `store.status_changed`.
+- P7 (PLT-001…003): the platform console, with sign-in, single sign-on and the staff roles enforced, replaces the CLI for everyday work.
 
 ---
 

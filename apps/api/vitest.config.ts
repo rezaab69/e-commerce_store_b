@@ -24,6 +24,11 @@ export default defineConfig({
         'src/runtime/valkey/**',
         'src/runtime/events/delivery-store.ts',
         'src/system/system.module.ts',
+        // The platform CLI's database side (platform-cli.int.test.ts); its command is unit-tested.
+        'src/system/platform-cli.ts',
+        'src/system/platform-directory.ts',
+        'src/system/staff-repository.ts',
+        'src/system/store-status.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

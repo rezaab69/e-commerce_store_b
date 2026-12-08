@@ -223,6 +223,8 @@ Each runbook states symptoms, checks, actions and escalation. Required before GA
 
 Deploy and rollback · failed migration · database failover and point-in-time restore · Valkey loss and outbox re-publication · search rebuild · queue backlog · payment provider outage · email provider outage · custom-domain and certificate problems · traffic spike or denial of service · leaked credential · suspected cross-tenant exposure · store suspension and reinstatement.
 
+Runbooks live in `docs/operations/`. Written so far: [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
+
 ## 13. Cost management
 
 - Cost is tracked per service and, approximately, per store (requests, storage, email, compute time), so pricing and fair-use limits rest on data.
