@@ -59,6 +59,16 @@ export const DEMO_STORES = Object.freeze([
     defaultLocale: 'de',
     weightUnit: 'kg',
   },
+  // The large store of testing strategy §7; the `large-catalog` step fills it.
+  {
+    handle: 'demo-large',
+    name: 'Demo Large Store',
+    countryCode: 'US',
+    currencyCode: 'USD',
+    timezone: 'America/Chicago',
+    defaultLocale: 'en',
+    weightUnit: 'lb',
+  },
 ] as const);
 
 const TRIAL_DAYS = 14;

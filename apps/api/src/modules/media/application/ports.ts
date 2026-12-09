@@ -75,6 +75,18 @@ export interface MediaChanges {
 export interface MediaRepository {
   insert(media: NewMedia): Promise<MediaRecord>;
   find(id: Uuid): Promise<MediaRecord | null>;
+  /**
+   * The record, locked until the unit ends (`FOR UPDATE`): another module attaching it waits, and
+   * then sees it deleted.
+   */
+  lock(id: Uuid): Promise<MediaRecord | null>;
+  /** The records of `ids` that are not deleted, in no particular order. */
+  findMany(ids: readonly Uuid[]): Promise<readonly MediaRecord[]>;
+  /**
+   * The ready images of `ids`, locked against deletion until the unit ends (`FOR SHARE`), so that
+   * another module can refer to them.
+   */
+  lockReady(ids: readonly Uuid[]): Promise<readonly MediaRecord[]>;
   list(query: MediaListQuery): Promise<readonly MediaRecord[]>;
   /** `pending` → `processing`; `null` when the record is not pending. */
   startProcessing(id: Uuid, now: Date): Promise<MediaRecord | null>;
@@ -150,6 +162,8 @@ export interface SvgSanitizer {
  */
 export interface MediaReferences {
   usesOf(mediaId: Uuid): Promise<number>;
+  /** Removes every reference to the media, in the current unit: it is being deleted. */
+  release(mediaId: Uuid): Promise<void>;
 }
 
 /** Asks the worker to inspect a file, once the current unit has committed. */

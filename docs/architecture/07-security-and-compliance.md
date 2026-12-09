@@ -93,7 +93,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 ### 6.1 Input and output
 
 - Every request is validated at the boundary against its contract. Unknown fields are rejected on writes. Bodies, strings and arrays have size limits.
-- Rich text is sanitized **on write** against an allow-list of tags, attributes and URL schemes, and rendered through one audited component.
+- Rich text is sanitized **on write** against an allow-list of tags, attributes and URL schemes, and rendered through one audited component. Since P2-WP2 the API's `DomPurifyRichTextSanitizer` (`apps/api/src/runtime/security/rich-text.ts`, DOMPurify on jsdom) keeps `p`, `br`, `h2`–`h6`, `strong`, `b`, `em`, `i`, `u`, `s`, `sub`, `sup`, `code`, `pre`, `blockquote`, `hr`, `ul`, `ol`, `li`, `a`, and tables (`table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`). It keeps the attributes `href`, `title`, `colspan` and `rowspan`. Links go to `https:`, `http:`, `mailto:` and `tel:`, or relative to the store (`/`, `#`, `?`). Other elements are dropped but their text stays. Scripts, styles, event handlers, `id`, `class`, `style`, `target`, data attributes, images and embedded content are always removed. Plain-text fields (titles, tags, SEO texts) are stored as given and escaped on output.
 - Output is escaped by the framework by default. Raw HTML rendering exists in exactly one place.
 - The admin, a high-privilege surface, never renders merchant-authored HTML unsanitized.
 - Redirect targets are validated against an allow-list to prevent open redirects.

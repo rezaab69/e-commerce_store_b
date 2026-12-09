@@ -174,8 +174,8 @@ beforeEach(async () => {
 
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
- * invitation and a fresh media upload, so that a route that revokes or deletes one leaves the next
- * route its own.
+ * invitation, a fresh media upload and a fresh product, so that a route that revokes or deletes
+ * one leaves the next route its own.
  */
 async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
@@ -193,11 +193,17 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     body: { filename: 'lamp.png', contentType: 'image/png', byteSize: 1_000 },
   });
   expect(upload.status).toBe(201);
+  const product = await call('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
+    cookie: merchant.cookie,
+    body: { title: 'Desk lamp' },
+  });
+  expect(product.status, product.text).toBe(201);
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
     mediaId: (upload.body.media as { id: string }).id,
+    productId: String(product.body.id),
   };
 }
 

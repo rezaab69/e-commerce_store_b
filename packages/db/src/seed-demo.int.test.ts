@@ -1,9 +1,11 @@
-// The demo seed (P1.9.2) against a migrated database: a demo organization with two provisioned
-// stores and a user for each store role, and nothing new on a second run.
+// The demo seed (P1.9.2) against a migrated database: a demo organization with three provisioned
+// stores and a user for each store role, the large store's 10,000 products (P2.2.6), and nothing
+// new on a second run.
 import { sql } from 'drizzle-orm';
 import { afterAll, describe, expect, inject, it } from 'vitest';
 
 import { DEMO_PASSWORD_HASH, DEMO_STORES, DEMO_USERS } from './seed/demo.ts';
+import { LARGE_CATALOG_SIZE, LARGE_STORE_HANDLE } from './seed/large-catalog.ts';
 import { runSeeds } from './seed/seed.ts';
 import { seedSteps } from './seed/steps.ts';
 import { createSystemDatabase } from './system.ts';
@@ -30,7 +32,9 @@ async function snapshot(): Promise<unknown[]> {
     select o.id as organization, s.id as store, s.handle, d.hostname, sub.status as subscription,
            (select count(*) from platform.store_members m where m.store_id = s.id) as members,
            (select count(*) from tenant.store_settings x where x.store_id = s.id) as settings,
-           (select count(*) from tenant.store_counters c where c.store_id = s.id) as counters
+           (select count(*) from tenant.store_counters c where c.store_id = s.id) as counters,
+           (select count(*) from tenant.products p where p.store_id = s.id) as products,
+           (select count(*) from tenant.product_variants v where v.store_id = s.id) as variants
       from platform.organizations o
       join platform.stores s on s.organization_id = o.id
       join platform.domains d on d.store_id = s.id
@@ -40,20 +44,27 @@ async function snapshot(): Promise<unknown[]> {
 }
 
 describe('the demo seed', () => {
-  it('creates the demo organization with two provisioned stores, once', async () => {
+  it('creates the demo organization with three provisioned stores, once', async () => {
     await runSeeds(steps, system.db);
     const first = await snapshot();
     await runSeeds(steps, system.db);
 
     expect(first).toMatchObject(
-      DEMO_STORES.map(({ handle }, index) => ({
-        handle,
-        hostname: `${handle}.stores.example.test`,
-        subscription: 'trialing',
-        members: index === 0 ? String(DEMO_USERS.length) : '1',
-        settings: '1',
-        counters: '2',
-      })),
+      // In the snapshot's order: by handle.
+      DEMO_STORES.map(({ handle }) => handle)
+        .sort()
+        .map((handle) => ({
+          handle,
+          hostname: `${handle}.stores.example.test`,
+          subscription: 'trialing',
+          // The staff work in the first store.
+          members: handle === DEMO_STORES[0].handle ? String(DEMO_USERS.length) : '1',
+          settings: '1',
+          counters: '2',
+          // A quarter of the large store's products have six variants, the rest one.
+          products: handle === LARGE_STORE_HANDLE ? String(LARGE_CATALOG_SIZE) : '0',
+          variants: handle === LARGE_STORE_HANDLE ? '22500' : '0',
+        })),
     );
     expect(await snapshot()).toEqual(first);
   });

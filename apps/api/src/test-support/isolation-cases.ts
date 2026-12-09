@@ -17,9 +17,9 @@ import { z } from 'zod';
 
 /**
  * The identifiers the two-store fixture provides for each store, by parameter name: the store, a
- * member of it (its owner), an open invitation to it and a media file of its library.
+ * member of it (its owner), an open invitation to it, a media file of its library and a product.
  */
-const FIXTURE_IDENTIFIERS = ['storeId', 'userId', 'invitationId', 'mediaId'] as const;
+const FIXTURE_IDENTIFIERS = ['storeId', 'userId', 'invitationId', 'mediaId', 'productId'] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
 

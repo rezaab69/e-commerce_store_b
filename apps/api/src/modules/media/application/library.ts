@@ -167,7 +167,9 @@ export class DeleteMedia extends MediaUseCase {
     confirmed: boolean,
   ): Promise<Result<MediaDeletion, AppError>> {
     const repository = this.deps.media();
-    const current = await repository.find(mediaId);
+    // Locked first: a product attaching the media now waits, then finds it deleted; one that
+    // attached it before is counted below.
+    const current = await repository.lock(mediaId);
     if (current === null) return { ok: false, error: MEDIA_NOT_FOUND };
     if (current.version !== expectedVersion) {
       return ok({ kind: 'conflict', current: this.view(current) });
@@ -181,6 +183,9 @@ export class DeleteMedia extends MediaUseCase {
         }),
       };
     }
+    // Whatever refers to the media lets go of it in this unit, deleted products included, so
+    // that the cleanup can remove the row.
+    await this.deps.references.release(mediaId);
     if (await repository.softDelete(mediaId, expectedVersion, this.deps.clock.now())) {
       return ok({ kind: 'deleted' });
     }

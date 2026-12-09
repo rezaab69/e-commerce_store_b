@@ -2,6 +2,7 @@
 // its payload schema, by the work package that first emits it.
 import { z } from 'zod';
 
+import { PRODUCT_STATUSES } from '../catalog.ts';
 import { typeIdSchema } from '../ids.ts';
 import { STORE_STATUSES } from '../tenancy.ts';
 import { defineEvent, type EventDefinition } from './envelope.ts';
@@ -30,9 +31,49 @@ export const storeStatusChanged = defineEvent({
   }),
 });
 
+const PRODUCT_STATUS = z.enum(PRODUCT_STATUSES);
+
+/** A product was created, also as a duplicate (P2-WP2). */
+export const productCreated = defineEvent({
+  type: 'product.created',
+  version: 1,
+  aggregate: 'product',
+  data: z.object({
+    productId: typeIdSchema('product'),
+    handle: z.string(),
+    status: PRODUCT_STATUS,
+  }),
+});
+
+/**
+ * A product, its options, variants or media changed (P2-WP2); also when an image it showed was
+ * deleted from the media library. Consumers read the product for the rest.
+ */
+export const productUpdated = defineEvent({
+  type: 'product.updated',
+  version: 1,
+  aggregate: 'product',
+  data: z.object({
+    productId: typeIdSchema('product'),
+    handle: z.string(),
+    status: PRODUCT_STATUS,
+  }),
+});
+
+/** A product left the catalog (P2-WP2). */
+export const productDeleted = defineEvent({
+  type: 'product.deleted',
+  version: 1,
+  aggregate: 'product',
+  data: z.object({ productId: typeIdSchema('product'), handle: z.string() }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
+  productCreated,
+  productUpdated,
+  productDeleted,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

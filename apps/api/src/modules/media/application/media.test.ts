@@ -16,6 +16,7 @@ import {
   WEBP_IMAGE,
 } from '../test-support/corpus.ts';
 import { type MediaTestbed, mediaTestbed, TEST_STORE } from '../test-support/testbed.ts';
+import { MediaReferenceRegistry } from './references.ts';
 import { createMediaUseCases, type MediaUseCases } from './use-cases.ts';
 
 interface World {
@@ -427,9 +428,12 @@ describe('deleting media', () => {
       error: { code: 'conflict', meta: { reason: 'in_use', uses: 2 } },
     });
     expect((await stored(w, id)).id).toBe(id);
+    expect(w.bed.released).toEqual([]);
     expect(valueOf(await w.useCases.deleteMedia.execute(id, version, true))).toEqual({
       kind: 'deleted',
     });
+    // Whatever showed it lets go of it, so the cleanup can remove the row.
+    expect(w.bed.released).toEqual([id]);
   });
 
   it('answers a stale version with the media as it is now', async () => {
@@ -437,6 +441,50 @@ describe('deleting media', () => {
     const id = await upload(w, pngImage(4, 4));
     const outcome = valueOf(await w.useCases.deleteMedia.execute(id, 1, true));
     expect(outcome).toEqual({ kind: 'conflict', current: await stored(w, id) });
+  });
+});
+
+describe('media for other modules (MED-003)', () => {
+  it('offers ready images to show, with their URLs, and views of what still exists', async () => {
+    const w = world();
+    const ready = await upload(w, pngImage(4, 4));
+    const pending = valueOf(
+      await w.useCases.createUpload.execute(TEST_STORE, {
+        filename: 'later.png',
+        contentType: 'image/png',
+        byteSize: 10,
+      }),
+    ).media.id;
+    const missing = '0193a9c4-0000-7000-8000-000000000001' as Uuid;
+
+    const usable = await w.useCases.access.usableImages([ready, ready, pending, missing]);
+    expect([...usable.keys()]).toEqual([ready]);
+    expect(usable.get(ready)?.image?.thumbnailUrl).toBeTypeOf('string');
+
+    const views = await w.useCases.access.views([ready, pending, missing]);
+    expect([...views.keys()].sort()).toEqual([ready, pending].sort());
+    expect(views.get(pending)?.image).toBeNull();
+    expect((await w.useCases.access.views([])).size).toBe(0);
+  });
+
+  it('counts uses across every registered module, and has each release them', async () => {
+    const registry = new MediaReferenceRegistry();
+    const released: string[] = [];
+    const counter = (name: string, uses: number) => ({
+      usesOf: () => Promise.resolve(uses),
+      release: (id: Uuid) => {
+        released.push(`${name}:${id}`);
+        return Promise.resolve();
+      },
+    });
+    const id = '0193a9c4-0000-7000-8000-000000000002' as Uuid;
+    expect(await registry.usesOf(id)).toBe(0);
+
+    registry.register(counter('products', 2));
+    registry.register(counter('collections', 1));
+    expect(await registry.usesOf(id)).toBe(3);
+    await registry.release(id);
+    expect(released).toEqual([`products:${id}`, `collections:${id}`]);
   });
 });
 

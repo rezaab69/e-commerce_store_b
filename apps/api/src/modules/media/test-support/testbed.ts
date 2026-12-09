@@ -54,6 +54,28 @@ class InMemoryMediaRepository implements MediaRepository {
     return Promise.resolve(row?.deletedAt === null ? row : null);
   }
 
+  lock(id: Uuid): Promise<MediaRecord | null> {
+    return this.find(id);
+  }
+
+  findMany(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {
+    return Promise.resolve(
+      ids.flatMap((id) => {
+        const row = this.rows.get(id);
+        return row?.deletedAt === null ? [row] : [];
+      }),
+    );
+  }
+
+  lockReady(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {
+    return Promise.resolve(
+      [...new Set(ids)].flatMap((id) => {
+        const row = this.rows.get(id);
+        return row?.deletedAt === null && row.status === 'ready' ? [row] : [];
+      }),
+    );
+  }
+
   list(query: MediaListQuery): Promise<readonly MediaRecord[]> {
     const { field, direction } = query.sort;
     const keyOf = (row: MediaRecord): string =>
@@ -225,6 +247,8 @@ export interface MediaTestbed {
   readonly inspections: Uuid[];
   /** How many uses the references report for each media. */
   readonly uses: Map<Uuid, number>;
+  /** Media whose references were released, in order. */
+  readonly released: Uuid[];
   /** Runs a step as a unit of work would; here, with nothing around it. */
   readonly inStore: InStore;
 }
@@ -237,12 +261,14 @@ export function mediaTestbed(): MediaTestbed {
   const storage = new InMemoryObjectStorage();
   const inspections: Uuid[] = [];
   const uses = new Map<Uuid, number>();
+  const released: Uuid[] = [];
   return {
     clock,
     repository,
     storage,
     inspections,
     uses,
+    released,
     inStore: (fn) => fn(),
     deps: {
       clock,
@@ -252,7 +278,14 @@ export function mediaTestbed(): MediaTestbed {
       images: describingTransformer,
       probe: new ImageSizeProbe(),
       sanitizer: new DomPurifySvgSanitizer(),
-      references: { usesOf: (id) => Promise.resolve(uses.get(id) ?? 0) },
+      references: {
+        usesOf: (id) => Promise.resolve(uses.get(id) ?? 0),
+        release: (id) => {
+          released.push(id);
+          uses.delete(id);
+          return Promise.resolve();
+        },
+      },
       inspections: {
         request: (id) => {
           inspections.push(id);

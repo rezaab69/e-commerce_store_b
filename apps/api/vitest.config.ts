@@ -32,6 +32,8 @@ export default defineConfig({
         // The media module's database and object storage (media.int.test.ts).
         'src/modules/media/infrastructure/postgres-media-repository.ts',
         'src/modules/media/infrastructure/s3-object-storage.ts',
+        // The catalog's database (catalog.int.test.ts, catalog-performance.int.test.ts).
+        'src/modules/catalog/infrastructure/postgres-product-repository.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

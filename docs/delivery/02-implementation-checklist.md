@@ -22,7 +22,7 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 1 | In progress |
+| P2 | Catalog, media and inventory | 7 | 2 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
@@ -832,7 +832,7 @@ Notes:
 
 Follow-ups:
 
-- P2-WP2: products count their media in `MediaReferences`, so deleting media in use asks for confirmation.
+- ~~P2-WP2: products count their media in `MediaReferences`, so deleting media in use asks for confirmation.~~ Done in P2-WP2.
 - P2 admin screens: the media library and picker upload with the slot, then poll until the media settles.
 - P7: enforce `storage.max_bytes` against `media_storage_usage` when a slot is requested.
 
@@ -840,14 +840,44 @@ Follow-ups:
 
 **Covers:** CAT-001, CAT-002, CAT-003, CAT-009 · **Depends on:** P2-WP1 · **Spec:** [Data model §4][data] · [API design §10.2][api]
 
-- [ ] P2.2.1 — Schema: `products`, `product_options`, `product_variants`, `product_media`
-- [ ] P2.2.2 — Contracts and validation: handle rules, at most three options, variant limit, option and variant consistency, non-negative prices
-- [ ] P2.2.3 — Use cases: create, update with optimistic concurrency, change status, duplicate, soft-delete; default variant for products without options
-- [ ] P2.2.4 — Variant matrix generation from options, preserving existing variants when options change
-- [ ] P2.2.5 — Rich-text sanitization on write; cross-site-scripting corpus in tests
-- [ ] P2.2.6 — Admin API with list filters, search, sorting and cursor pagination; indexes checked against the large seeded store
-- [ ] P2.2.7 — Events `product.created`, `product.updated`, `product.deleted`
-- [ ] Verify — contract, isolation and property tests (matrix generation) pass; list queries meet NFR-PERF-04 on 10,000 products
+- [x] P2.2.1 — Schema: `products`, `product_options`, `product_variants`, `product_media`
+- [x] P2.2.2 — Contracts and validation: handle rules, at most three options, variant limit, option and variant consistency, non-negative prices
+- [x] P2.2.3 — Use cases: create, update with optimistic concurrency, change status, duplicate, soft-delete; default variant for products without options
+- [x] P2.2.4 — Variant matrix generation from options, preserving existing variants when options change
+- [x] P2.2.5 — Rich-text sanitization on write; cross-site-scripting corpus in tests
+- [x] P2.2.6 — Admin API with list filters, search, sorting and cursor pagination; indexes checked against the large seeded store
+- [x] P2.2.7 — Events `product.created`, `product.updated`, `product.deleted`
+- [x] Verify — contract, isolation and property tests (matrix generation) pass; list queries meet NFR-PERF-04 on 10,000 products
+
+Notes:
+
+- **Variant limit** is the API setting `CATALOG_VARIANTS_MAX` (default 100, at most 1,000), not a plan entitlement: a new entitlement would need a plan data migration. Contracts accept up to `PRODUCT_VARIANTS_CEILING` (1,000) variants in a request; the use case answers `422 too_big` at `variants` (listed) or `options` (generated) beyond the setting.
+- **One versioned resource.** Status changes are a `PATCH` of `status`, with no route of their own. `options` without `variants` regenerate the matrix (`followOptions`): each existing variant is kept where its values continue. Values and option names compare case aside; a renamed one follows by position; a new option gives existing variants its first value; colliding variants keep the first. New variants take the first variant's selling terms. Listed `variants` replace the set; those left out are soft-deleted. `published_at` is set the first time the product becomes `active` and kept.
+- **Handles** are Unicode lowercase letters and digits of any script in hyphenated words (`HANDLE_PATTERN`). One generated from the title takes `-2`, `-3`… when taken. A taken handle the merchant gives answers `409` (`issues[0].path = handle`). A race for one answers `409` too: the insert uses `on conflict do nothing`, the update a savepoint.
+- **Media references** (the P2-WP1 follow-up). The media module exports `MediaAccess` (ready images locked `FOR SHARE` while a product starts to show them; views for responses) and `MediaReferenceRegistry`, where the catalog registers its products. The media module imports no other module. `DeleteMedia` locks the media row (`FOR UPDATE`) before counting uses. After `confirm=true` it always releases: product and variant references go, deleted products included, so the cleanup can remove the row. Each live product changed records `product.updated`.
+- **Rich text** is sanitized by a runtime adapter shared by modules (`runtime/security/rich-text.ts`; allow-list in security §6.1). The jsdom declaration moved next to it. The cross-site-scripting corpus is `runtime/security/xss-corpus.ts` (45 payloads).
+- **No GIN or trigram indexes** (deviation from data model §4, which named a GIN index on `tags` and a trigram index on `title`). Under forced row-level security `ILIKE` and `@>` are not leakproof, so PostgreSQL never uses them as index conditions. Checked with `EXPLAIN` as `sb_runtime`: even with sequential scans off, the trigram index was read only for `store_id`. Search (titles and SKUs), tag, vendor and type filters therefore read the store's rows through the `(store_id, <sort>, id)` index. Data model §1.5 now states the rule. Migration 0008 was changed before it left this branch.
+- **Large store.** `pnpm db:seed` gains the `demo-large` store and the `large-catalog` step: 10,000 products and 22,500 variants, generated in SQL with UUIDv8 identifiers derived from the store and the number. Plain `md5()::uuid` identifiers failed the cursor's UUID check.
+- **Gates.** The isolation fixture provides a `productId` (a product per call), the role matrix covers `{productId}`, and the audit suite has scenarios for the four audited product routes (`product.created`, `product.updated`, `product.deleted`, `product.duplicated`).
+- **Not in this package:** video by URL (CAT-003, with the media module's video support), `template_suffix` (P3) and `publish_at` (P6), collection and stock filters of the list (P2-WP4, P2-WP3), `POST /products/bulk` (P2-WP7). The product repository is excluded from unit coverage like the other adapters of real connections.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages). `@sb/api` has 683 tests in 78 files, 9 of them the catalog's (domain with fast-check properties of the variant matrix, use cases, controller, adapters) and `rich-text.test.ts` with the XSS corpus. `@sb/contracts` has 141 tests, `@sb/db` 67. `flag-rules.test.ts` (platform) once timed out at 5 s under the load of the full parallel run, then passed alone and in every later run |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.69 % lines, 83.88 % branches, 84.12 % functions; `@sb/db` 81.44 % functions |
+  | `pnpm test:integration` | Passed; API 337 tests in 16 files (`catalog.int.test.ts` 9, `catalog-performance.int.test.ts` 12), `@sb/db` 53 (the seed makes 10,000 products and 22,500 variants, nothing new on a second run), `@sb/testing` 5 |
+  | Verify | Contract tests (`catalog.test.ts`), the isolation suite with `productId`, and the matrix property tests pass. On 10,000 products through the API, p95 of 30 calls each: newest first 52.6 ms, by title 49.0, second page 101.1, title search 97.6, SKU search 90.4, tag 51.2, status and vendor 76.7, type 63.7, with variants and media 55.8, search with no match 100.6; budget 300 ms. Plans as `sb_runtime`: the sorts use `products_store_id_updated_at_id_idx` and `products_store_id_title_id_idx`. On the local seeded `demo-large`, `EXPLAIN ANALYZE`: a sorted page 0.3–0.6 ms, search 33 ms, tag and vendor 6 ms |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm security:code`, `security:secrets`, `security:licenses`, `security:audit` | `security:licenses` and `security:audit` passed (the audit's moderate `glob` and `minimatch` advisories were there before); `security:code` and `security:secrets` after the commit: passed (Semgrep 0 findings, the new catalog, media and rich-text sources among the files scanned; gitleaks no leaks in 37 commits) |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the product routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2 admin screens: the product editor and list on these routes (P2-WP6).
+- Search at the plan limits above 10,000 products: a store-bounded scan grows with the store; NFR-PERF-04 is measured at 10,000. Revisit (a search engine query for admin lists, or normalized leakproof columns) if larger stores near the budget.
+- P3: the storefront renders `description_html` through the one audited component.
 
 ### P2-WP3 — Inventory
 

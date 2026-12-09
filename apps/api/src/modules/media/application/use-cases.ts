@@ -8,6 +8,7 @@ import {
   ListMedia,
   UpdateMedia,
 } from './library.ts';
+import { MediaAccess } from './media-access.ts';
 import type { MediaDependencies } from './ports.ts';
 
 export interface MediaUseCases {
@@ -19,6 +20,8 @@ export interface MediaUseCases {
   readonly deleteMedia: DeleteMedia;
   readonly inspectMedia: InspectMedia;
   readonly cleanUpMedia: CleanUpMedia;
+  /** For other modules: the images they may show. */
+  readonly access: MediaAccess;
 }
 
 export function createMediaUseCases(deps: MediaDependencies): MediaUseCases {
@@ -31,5 +34,6 @@ export function createMediaUseCases(deps: MediaDependencies): MediaUseCases {
     deleteMedia: new DeleteMedia(deps),
     inspectMedia: new InspectMedia(deps),
     cleanUpMedia: new CleanUpMedia(deps),
+    access: new MediaAccess(deps),
   };
 }

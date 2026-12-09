@@ -5,4 +5,7 @@ export {
   MediaCleanupScheduleProcessor,
   MediaInspectionProcessor,
 } from './interface/media-jobs.processor.ts';
+export { MediaAccess } from './application/media-access.ts';
+export type { MediaView } from './application/views.ts';
+export { type MediaReferenceCounter, MediaReferenceRegistry } from './application/references.ts';
 export { MediaModule, MediaWorkerModule } from './media.module.ts';

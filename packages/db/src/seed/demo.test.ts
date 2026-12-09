@@ -3,6 +3,7 @@ import { argon2Sync, timingSafeEqual } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 
 import { DEMO_PASSWORD, DEMO_PASSWORD_HASH, DEMO_STORES, DEMO_USERS } from './demo.ts';
+import { LARGE_STORE_HANDLE } from './large-catalog.ts';
 import { seedSteps } from './steps.ts';
 
 describe('the demo seed', () => {
@@ -26,15 +27,20 @@ describe('the demo seed', () => {
     expect(timingSafeEqual(derived, expected)).toBe(true);
   });
 
-  it('has distinct users and two stores', () => {
+  it('has distinct users and three stores, the large one among them', () => {
     expect(new Set(DEMO_USERS.map(({ email }) => email)).size).toBe(DEMO_USERS.length);
     expect(new Set(DEMO_USERS.map(({ role }) => role)).size).toBe(DEMO_USERS.length);
-    expect(DEMO_STORES).toHaveLength(2);
+    expect(DEMO_STORES.map(({ handle }) => handle)).toEqual([
+      'demo-lamps',
+      'demo-tees',
+      LARGE_STORE_HANDLE,
+    ]);
   });
 
-  it('is the first step of pnpm db:seed', () => {
+  it('are the steps of pnpm db:seed', () => {
     expect(seedSteps({ storesDomain: 'stores.localhost' }).map(({ name }) => name)).toEqual([
       'demo-organization',
+      'large-catalog',
     ]);
   });
 });

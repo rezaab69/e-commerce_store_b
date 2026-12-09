@@ -9,7 +9,9 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
-import type { MediaDependencies, MediaReferences } from './application/ports.ts';
+import { MediaAccess } from './application/media-access.ts';
+import type { MediaDependencies } from './application/ports.ts';
+import { MediaReferenceRegistry } from './application/references.ts';
 import { createMediaUseCases, type MediaUseCases } from './application/use-cases.ts';
 import { DomPurifySvgSanitizer } from './infrastructure/dompurify-svg-sanitizer.ts';
 import { ImageSizeProbe } from './infrastructure/image-size-probe.ts';
@@ -26,12 +28,6 @@ import { MediaController } from './interface/media.controller.ts';
 import { MEDIA_QUEUE, MEDIA_USE_CASES } from './media.tokens.ts';
 
 const MEDIA_STORAGE = Symbol('MEDIA_STORAGE');
-
-/**
- * Nothing refers to media yet: products (P2-WP2), collections and themes will answer how often
- * they show a file, so that deleting it asks for confirmation.
- */
-const NO_REFERENCES: MediaReferences = { usesOf: () => Promise.resolve(0) };
 
 function storageOf(env: ApiEnv): S3ObjectStorage {
   return new S3ObjectStorage({
@@ -72,6 +68,7 @@ const useCasesProvider = {
     MEDIA_QUEUE,
     LOGGER,
     ERROR_REPORTER,
+    MediaReferenceRegistry,
   ],
   useFactory: (
     env: ApiEnv,
@@ -82,6 +79,7 @@ const useCasesProvider = {
     queue: Queue,
     logger: Logger,
     errors: ErrorReporter,
+    references: MediaReferenceRegistry,
   ): MediaUseCases => {
     const deps: MediaDependencies = {
       clock,
@@ -96,7 +94,7 @@ const useCasesProvider = {
       }),
       probe: new ImageSizeProbe(),
       sanitizer: new DomPurifySvgSanitizer(),
-      references: NO_REFERENCES,
+      references,
       inspections: new QueuedInspectionRequests(queue, units, (error) => {
         logger.error(
           { event: 'media.inspection_not_queued', err: error },
@@ -107,6 +105,21 @@ const useCasesProvider = {
     };
     return createMediaUseCases(deps);
   },
+};
+
+/**
+ * Modules that show media register how they use it (`MediaReferenceRegistry.register`), so that
+ * deleting media in use asks for confirmation and then releases it.
+ */
+const referencesProvider = {
+  provide: MediaReferenceRegistry,
+  useFactory: (): MediaReferenceRegistry => new MediaReferenceRegistry(),
+};
+
+const accessProvider = {
+  provide: MediaAccess,
+  inject: [MEDIA_USE_CASES],
+  useFactory: (useCases: MediaUseCases): MediaAccess => useCases.access,
 };
 
 @Injectable()
@@ -125,10 +138,22 @@ class MediaResources implements OnApplicationShutdown {
   }
 }
 
-/** The media module of the HTTP process; its responsibility is its row in system architecture §6.1. */
+/**
+ * The media module of the HTTP process; its responsibility is its row in system architecture §6.1.
+ * Other modules use media through `MediaAccess` and register their uses with
+ * `MediaReferenceRegistry`.
+ */
 @Module({
   controllers: [MediaController],
-  providers: [queueProvider('sb-api-media'), storageProvider, useCasesProvider, MediaResources],
+  providers: [
+    queueProvider('sb-api-media'),
+    storageProvider,
+    referencesProvider,
+    useCasesProvider,
+    accessProvider,
+    MediaResources,
+  ],
+  exports: [MediaAccess, MediaReferenceRegistry],
 })
 export class MediaModule {}
 
@@ -138,6 +163,7 @@ export class MediaModule {}
   providers: [
     queueProvider('sb-worker-media'),
     storageProvider,
+    referencesProvider,
     useCasesProvider,
     MediaResources,
     MediaInspectionProcessor,

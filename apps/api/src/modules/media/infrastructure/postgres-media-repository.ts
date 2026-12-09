@@ -79,6 +79,42 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
     return row === undefined ? null : recordOf(row);
   }
 
+  async lock(id: Uuid): Promise<MediaRecord | null> {
+    const [row] = await this.tx
+      .select()
+      .from(media)
+      .where(this.#visible(eq(media.id, id)))
+      .for('update');
+    return row === undefined ? null : recordOf(row);
+  }
+
+  async findMany(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.tx
+      .select()
+      .from(media)
+      .where(this.#visible(inArray(media.id, [...ids])));
+    return rows.map(recordOf);
+  }
+
+  async lockReady(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.tx
+      .select()
+      .from(media)
+      .where(
+        this.#visible(
+          inArray(media.id, [...ids]),
+          eq(media.status, 'ready'),
+          eq(media.kind, 'image'),
+        ),
+      )
+      // One order for every locker, so that two of them never wait for each other.
+      .orderBy(media.id)
+      .for('share');
+    return rows.map(recordOf);
+  }
+
   async list(query: MediaListQuery): Promise<readonly MediaRecord[]> {
     const { field, direction } = query.sort;
     const sortColumn = field === 'createdAt' ? media.createdAt : media.originalFilename;

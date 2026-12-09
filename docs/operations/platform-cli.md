@@ -77,8 +77,9 @@ Feature flags have their own command, `pnpm flags` (PLT-005).
 | --- | --- | --- |
 | Demo Lamps (`demo-lamps`) | `demo-lamps.stores.localhost` | US, USD |
 | Demo Tees (`demo-tees`) | `demo-tees.stores.localhost` | DE, EUR |
+| Demo Large Store (`demo-large`) | `demo-large.stores.localhost` | US, USD; 10,000 products and 22,500 variants (step `large-catalog`), for query plans and performance checks (testing strategy §7) |
 
-Every user signs in with the password `storebuilder-demo`. The owner owns both stores; the others are staff of Demo Lamps.
+Every user signs in with the password `storebuilder-demo`. The owner owns every store; the others are staff of Demo Lamps.
 
 | Address | Role |
 | --- | --- |

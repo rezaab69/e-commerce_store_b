@@ -69,6 +69,16 @@ async function mediaSlot(): Promise<{ id: string; version: number }> {
   return created.body.media as { id: string; version: number };
 }
 
+/** A fresh product of the merchant's store. */
+async function product(): Promise<{ id: string; version: number }> {
+  const created = await as(merchant.cookie)(
+    'POST',
+    `/admin/v1/stores/${merchant.storeId}/products`,
+    { title: 'Audited lamp' },
+  );
+  return created.body as unknown as { id: string; version: number };
+}
+
 /** One successful call of each audited route, by operationId. */
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateOrganization: () =>
@@ -144,6 +154,31 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       body: { alt: 'A desk lamp' },
     });
   },
+  createProduct: () =>
+    as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
+      title: 'Desk lamp',
+    }),
+  updateProduct: async () => {
+    const created = await product();
+    return harness.call('PATCH', `/admin/v1/stores/${merchant.storeId}/products/${created.id}`, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(created.version)}"` },
+      body: { status: 'active' },
+    });
+  },
+  deleteProduct: async () => {
+    const created = await product();
+    return harness.call('DELETE', `/admin/v1/stores/${merchant.storeId}/products/${created.id}`, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(created.version)}"` },
+    });
+  },
+  duplicateProduct: async () =>
+    as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/products/${(await product()).id}/duplicate`,
+      {},
+    ),
   deleteMedia: async () => {
     const slot = await mediaSlot();
     return harness.call('DELETE', `/admin/v1/stores/${merchant.storeId}/media/${slot.id}`, {

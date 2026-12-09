@@ -352,8 +352,10 @@ describe('the demo seed (P1.9.2)', () => {
       design: 'designer',
       analyst: 'analyst',
     });
+    // The owner owns every demo store, the large one included (P2-WP2).
     expect((await me(owner)).stores.map(({ handle }) => handle).sort()).toEqual([
       'demo-lamps',
+      'demo-large',
       'demo-tees',
     ]);
     const shown = await platform(['stores', 'show', `demo-tees.${harness.env.STORES_DOMAIN}`]);

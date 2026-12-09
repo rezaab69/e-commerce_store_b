@@ -82,6 +82,11 @@ const apiEnvSchema = z.object({
   /** imgproxy's `IMGPROXY_KEY` and `IMGPROXY_SALT`, which sign delivery URLs: hexadecimal. */
   IMGPROXY_KEY: envHex({ minBytes: 32 }),
   IMGPROXY_SALT: envHex({ minBytes: 32 }),
+  /**
+   * The most variants a product may have (CAT-002). The platform's setting, not a plan's: 100
+   * unless configured, at most the contracts' ceiling of 1,000.
+   */
+  CATALOG_VARIANTS_MAX: envInteger({ min: 1, max: 1000 }).default(100),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
