@@ -7,16 +7,23 @@ import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts'
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { MediaAccess, MediaModule, MediaReferenceRegistry } from '../media/index.ts';
+import { CollectionMembership } from './application/collection-membership.ts';
+import { CollectionStockRegistry } from './application/collection-stock.ts';
+import { type CollectionUseCases, createCollectionUseCases } from './application/collections.ts';
 import { type CatalogUseCases, createCatalogUseCases } from './application/products.ts';
 import { VariantListenerRegistry } from './application/variant-listeners.ts';
-import { CATALOG_USE_CASES } from './catalog.tokens.ts';
+import { CATALOG_USE_CASES, COLLECTION_USE_CASES } from './catalog.tokens.ts';
 import {
   EntitlementProductLimits,
   MediaLibraryImages,
+  OutboxCollectionEvents,
   OutboxProductEvents,
 } from './infrastructure/catalog-adapters.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
+import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
+import { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
+import { CollectionsController } from './interface/collections.controller.ts';
 import { ProductsController } from './interface/products.controller.ts';
 
 const useCasesProvider = {
@@ -52,32 +59,65 @@ const useCasesProvider = {
     }),
 };
 
-/** Tells the media library where products show its images (MED-003). */
+const collectionUseCasesProvider = {
+  provide: COLLECTION_USE_CASES,
+  inject: [CLOCK, ID_GENERATOR, UnitOfWork, MediaAccess, CollectionStockRegistry],
+  useFactory: (
+    clock: Clock,
+    ids: IdGenerator,
+    units: UnitOfWork,
+    media: MediaAccess,
+    stock: CollectionStockRegistry,
+  ): CollectionUseCases =>
+    createCollectionUseCases({
+      clock,
+      ids,
+      collections: collectionRepositoryOf(units),
+      media: new MediaLibraryImages(media),
+      richText: new DomPurifyRichTextSanitizer(),
+      events: new OutboxCollectionEvents(units),
+      stock,
+    }),
+};
+
+/** Modules above the catalog provide the stock of collection rules here (in the worker). */
+const stockProvider = {
+  provide: CollectionStockRegistry,
+  useFactory: () => new CollectionStockRegistry(),
+};
+
+/** Tells the media library where products and collections show its images (MED-003). */
 @Injectable()
-class ProductMediaRegistration implements OnModuleInit {
-  readonly #useCases: CatalogUseCases;
+class CatalogMediaRegistration implements OnModuleInit {
+  readonly #products: CatalogUseCases;
+  readonly #collections: CollectionUseCases;
   readonly #registry: MediaReferenceRegistry;
 
   constructor(
-    @Inject(CATALOG_USE_CASES) useCases: CatalogUseCases,
+    @Inject(CATALOG_USE_CASES) products: CatalogUseCases,
+    @Inject(COLLECTION_USE_CASES) collections: CollectionUseCases,
     @Inject(MediaReferenceRegistry) registry: MediaReferenceRegistry,
   ) {
-    this.#useCases = useCases;
+    this.#products = products;
+    this.#collections = collections;
     this.#registry = registry;
   }
 
   onModuleInit(): void {
-    this.#registry.register(this.#useCases.mediaReferences);
+    this.#registry.register(this.#products.mediaReferences);
+    this.#registry.register(this.#collections.mediaReferences);
   }
 }
 
 /** The catalog module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [BillingModule, MediaModule],
-  controllers: [ProductsController],
+  controllers: [ProductsController, CollectionsController],
   providers: [
     useCasesProvider,
-    ProductMediaRegistration,
+    collectionUseCasesProvider,
+    stockProvider,
+    CatalogMediaRegistration,
     // Modules that keep something per variant register with it (`VariantListenerRegistry.register`).
     { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
     {
@@ -89,3 +129,37 @@ class ProductMediaRegistration implements OnModuleInit {
   exports: [VariantListenerRegistry, CatalogVariants],
 })
 export class CatalogModule {}
+
+/**
+ * The catalog module of the worker: the matching of automated collections (CAT-005). The inventory
+ * module provides the stock of variants (`CollectionStockRegistry.provide`).
+ */
+@Module({
+  providers: [
+    stockProvider,
+    {
+      provide: CollectionMembershipSubscriber,
+      inject: [CLOCK, UnitOfWork, CollectionStockRegistry],
+      useFactory: (
+        clock: Clock,
+        units: UnitOfWork,
+        stock: CollectionStockRegistry,
+      ): CollectionMembershipSubscriber =>
+        new CollectionMembershipSubscriber(
+          new CollectionMembership({
+            clock,
+            collections: collectionRepositoryOf(units),
+            events: new OutboxCollectionEvents(units),
+            stock,
+          }),
+        ),
+    },
+    {
+      provide: CatalogVariants,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new CatalogVariants(units),
+    },
+  ],
+  exports: [CollectionMembershipSubscriber, CollectionStockRegistry, CatalogVariants],
+})
+export class CatalogWorkerModule {}

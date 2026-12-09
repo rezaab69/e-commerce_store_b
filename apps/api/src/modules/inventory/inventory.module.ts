@@ -3,7 +3,13 @@ import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
-import { CatalogModule, CatalogVariants, VariantListenerRegistry } from '../catalog/index.ts';
+import {
+  CatalogModule,
+  CatalogVariants,
+  CatalogWorkerModule,
+  CollectionStockRegistry,
+  VariantListenerRegistry,
+} from '../catalog/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
 import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
@@ -72,3 +78,29 @@ class InventoryRegistrations implements OnModuleInit {
   providers: [useCasesProvider, InventoryRegistrations],
 })
 export class InventoryModule {}
+
+/** Gives the catalog's collection rules the stock of variants (CAT-005). */
+@Injectable()
+class CollectionStockProvision implements OnModuleInit {
+  readonly #useCases: InventoryUseCases;
+  readonly #registry: CollectionStockRegistry;
+
+  constructor(
+    @Inject(INVENTORY_USE_CASES) useCases: InventoryUseCases,
+    @Inject(CollectionStockRegistry) registry: CollectionStockRegistry,
+  ) {
+    this.#useCases = useCases;
+    this.#registry = registry;
+  }
+
+  onModuleInit(): void {
+    this.#registry.provide(this.#useCases.availableStock);
+  }
+}
+
+/** The inventory module of the worker: the stock that automated collections match on. */
+@Module({
+  imports: [CatalogWorkerModule],
+  providers: [useCasesProvider, CollectionStockProvision],
+})
+export class InventoryWorkerModule {}

@@ -3,6 +3,7 @@ import type { ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from './env.ts';
+import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
 import {
   AccountEmailProcessor,
   CredentialCleanupProcessor,
@@ -14,6 +15,7 @@ import {
   MediaInspectionProcessor,
   MediaWorkerModule,
 } from './modules/media/index.ts';
+import { InventoryWorkerModule } from './modules/inventory/index.ts';
 import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
@@ -27,12 +29,6 @@ import { RuntimeModule } from './runtime/runtime.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { SystemWorkerModule } from './system/system.module.ts';
-
-/**
- * The event subscribers of the modules (system architecture §10.1). None so far: the first
- * consumers (search, cache, notifications) arrive with their modules.
- */
-const SUBSCRIBERS: readonly EventSubscriber[] = [];
 
 /**
  * The root module of the worker process: no HTTP server; job processors, the outbox relay, and
@@ -50,10 +46,18 @@ export class WorkerModule {
         IdentityWorkerModule,
         TenancyWorkerModule,
         MediaWorkerModule,
+        CatalogWorkerModule,
+        InventoryWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
-        { provide: EVENT_SUBSCRIBERS, useValue: SUBSCRIBERS },
+        {
+          // The event subscribers of the modules (system architecture §10.1).
+          provide: EVENT_SUBSCRIBERS,
+          inject: [CollectionMembershipSubscriber],
+          useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
+            subscribers,
+        },
         PostgresDeliveryStore,
         EventDeliveryProcessor,
         OutboxRelay,

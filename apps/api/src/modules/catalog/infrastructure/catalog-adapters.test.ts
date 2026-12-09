@@ -15,6 +15,7 @@ import type { MediaAccess, MediaView } from '../../media/index.ts';
 import {
   EntitlementProductLimits,
   MediaLibraryImages,
+  OutboxCollectionEvents,
   OutboxProductEvents,
 } from './catalog-adapters.ts';
 
@@ -89,6 +90,50 @@ describe('product events in the outbox (API design §11.2)', () => {
       NOW,
     );
     expect(rows[0]).toMatchObject({ actorType: 'system', actorId: null });
+  });
+});
+
+describe('collection events in the outbox (API design §11.2)', () => {
+  it('name the collection, its handle and kind, and who acted: the merchant or the worker', async () => {
+    const merchant = unitOf({
+      storeId: STORE,
+      actor: {
+        kind: 'user',
+        userId: USER,
+        organizationRole: 'owner',
+        storeRoleId: null,
+        permissions: new Set(),
+      },
+    });
+    const worker = unitOf({
+      storeId: STORE,
+      actor: { kind: 'job', job: 'events.deliver', jobId: '1' },
+    });
+    const collection = { id: PRODUCT, handle: 'summer', kind: 'automated' } as const;
+
+    await new OutboxCollectionEvents(merchant.units).record('created', collection, NOW);
+    await new OutboxCollectionEvents(merchant.units).record('deleted', collection, NOW);
+    await new OutboxCollectionEvents(worker.units).record('updated', collection, NOW);
+
+    const payload = {
+      collectionId: encodeTypeId(ID_PREFIXES.collection, PRODUCT),
+      handle: 'summer',
+      kind: 'automated',
+    };
+    expect(merchant.rows).toEqual([
+      expect.objectContaining({
+        type: 'collection.created',
+        aggregateType: 'collection',
+        aggregateId: PRODUCT,
+        actorType: 'user',
+        actorId: USER,
+        payload,
+      }),
+      expect.objectContaining({ type: 'collection.deleted', payload }),
+    ]);
+    expect(worker.rows).toEqual([
+      expect.objectContaining({ type: 'collection.updated', actorType: 'system', actorId: null }),
+    ]);
   });
 });
 

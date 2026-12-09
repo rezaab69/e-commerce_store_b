@@ -1,7 +1,14 @@
 // The catalog's adapters to the platform: `product.*` events into the outbox of the current unit of
 // work, the store's plan through billing's `EntitlementsService`, and the media library through
 // media's `MediaAccess` (each module only through the other's index).
-import { productCreated, productDeleted, productUpdated } from '@sb/contracts';
+import {
+  collectionCreated,
+  collectionDeleted,
+  collectionUpdated,
+  productCreated,
+  productDeleted,
+  productUpdated,
+} from '@sb/contracts';
 import {
   type AppError,
   encodeTypeId,
@@ -15,6 +22,11 @@ import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { EntitlementsService } from '../../billing/index.ts';
 import type { MediaAccess, MediaView } from '../../media/index.ts';
+import type {
+  CollectionEventKind,
+  CollectionEvents,
+  CollectionRef,
+} from '../application/collection-ports.ts';
 import type {
   CatalogImage,
   CatalogMedia,
@@ -59,6 +71,45 @@ export class OutboxProductEvents implements ProductEvents {
     await recordEvent(transaction, kind === 'created' ? productCreated : productUpdated, {
       ...common,
       data: { productId, handle: product.handle, status: product.status },
+    });
+  }
+}
+
+const COLLECTION_EVENTS = {
+  created: collectionCreated,
+  updated: collectionUpdated,
+  deleted: collectionDeleted,
+} as const;
+
+export class OutboxCollectionEvents implements CollectionEvents {
+  readonly #units: Pick<UnitOfWork, 'context' | 'controlTransaction'>;
+
+  constructor(units: Pick<UnitOfWork, 'context' | 'controlTransaction'>) {
+    this.#units = units;
+  }
+
+  async record(
+    kind: CollectionEventKind,
+    collection: CollectionRef,
+    occurredAt: Date,
+  ): Promise<void> {
+    const transaction = this.#units.controlTransaction();
+    invariant(transaction !== undefined, 'Collection events are recorded in a unit of work');
+    const { context } = this.#units;
+    await recordEvent(transaction, COLLECTION_EVENTS[kind], {
+      aggregateId: collection.id,
+      storeId: context.storeId,
+      // The merchant who acted; the worker's matching is the system's.
+      actor:
+        context.actor.kind === 'user'
+          ? { type: 'user', id: context.actor.userId }
+          : { type: 'system', id: null },
+      occurredAt,
+      data: {
+        collectionId: encodeTypeId(ID_PREFIXES.collection, collection.id),
+        handle: collection.handle,
+        kind: collection.kind,
+      },
     });
   }
 }

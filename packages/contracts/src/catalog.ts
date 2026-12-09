@@ -317,6 +317,9 @@ export const listProducts = defineRoute({
       .optional()
       .meta({ description: 'Exactly this product type, case aside.' }),
     tag: ShortText.min(1).optional().meta({ description: 'Products with this tag.' }),
+    collectionId: typeIdSchema('collection')
+      .optional()
+      .meta({ description: 'Products of this collection.' }),
     expand: expandParam(['variants', 'media']),
   }),
   responses: { 200: ProductList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },

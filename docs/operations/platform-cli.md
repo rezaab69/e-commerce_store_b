@@ -27,11 +27,12 @@ In development and test the local services are the defaults (`pnpm infra:up`). E
 | `pnpm platform stores find <text>` | Stores by TypeID (`store_…`), handle or name (contains), exact hostname, or their organization's TypeID; at most 20 |
 | `pnpm platform stores show <store>` | One store, named by TypeID, handle or hostname: status and since when, organization and owner, plan and trial, locale and currency, dates, domains, member counts |
 | `pnpm platform stores set-status <store> <status> --reason <text>` | Moves the store along its lifecycle; the reason is required and kept in the audit log |
+| `pnpm platform collections rebuild <store>` | Marks every automated collection of the store stale and announces it (`collection.updated`); the worker matches each again within moments, and `membershipPending` shows on a collection until it has. For memberships that drifted, for example after a restore |
 | `pnpm platform staff list` | Platform staff, revoked members included |
 | `pnpm platform staff grant <email> <role>` | Makes an existing account staff with `support`, `finance`, `trust_safety` or `admin`; changes the role of existing staff; restores access after a revocation |
 | `pnpm platform staff revoke <email>` | Ends staff access; the row stays, inactive, so the audit trail keeps pointing at it |
 
-Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role) and `platform_staff.revoked`. The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
+Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role), `platform_staff.revoked` and `collections.rebuild_requested` (the number of collections, the operator). The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
 
 ## Store suspension and reinstatement
 

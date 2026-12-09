@@ -7,6 +7,7 @@ import { createSystemDatabase } from '@sb/db/system';
 
 import type { ApiEnv } from '../env.ts';
 import { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import { CollectionRebuilder } from './collection-rebuild.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
 import { PlatformDirectory } from './platform-directory.ts';
 import { SystemStaffRepository } from './staff-repository.ts';
@@ -44,6 +45,7 @@ export function openPlatformCli(
     dependencies: {
       directory: new PlatformDirectory(runtime.db, clock),
       statuses: new StoreStatusChanger(runtime.db, env.STORES_DOMAIN, clock),
+      collections: new CollectionRebuilder(runtime.db, clock),
       staff:
         system === undefined
           ? undefined

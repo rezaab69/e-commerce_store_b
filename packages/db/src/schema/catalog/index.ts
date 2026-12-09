@@ -1,7 +1,8 @@
 // Tables of the catalog module's products (data model §4; CAT-001 to CAT-003, CAT-009): products,
 // their options, variants and media. Every reference between them carries the store (composite
 // foreign keys, data model §1.3). Timestamps have no database default: the writer sets them from
-// its injected clock (engineering standards §3). Collections arrive in P2-WP4.
+// its injected clock (engineering standards §3). Collections (CAT-004, CAT-005) arrived with
+// P2-WP4.
 import { sql } from 'drizzle-orm';
 import {
   bigint,
@@ -10,6 +11,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -193,5 +195,118 @@ export const productMedia = tenantTable(
     // Where a media file is used, when it is deleted (MED-003).
     index('product_media_store_id_media_id_idx').on(table.storeId, table.mediaId),
     check('product_media_position_check', sql`position >= 1`),
+  ],
+);
+
+export const COLLECTION_KINDS = ['manual', 'automated'] as const;
+export const COLLECTION_RULES_MATCH = ['all', 'any'] as const;
+/** `manual` is the merchant's order, which only manual collections have. */
+export const COLLECTION_SORT_ORDERS = [
+  'manual',
+  'title_asc',
+  'title_desc',
+  'price_asc',
+  'price_desc',
+  'created_desc',
+  'created_asc',
+] as const;
+/** How a product is in a collection: picked by the merchant, or matched by the rules. */
+export const COLLECTION_MEMBERSHIP_SOURCES = ['manual', 'rule'] as const;
+
+export const collections = tenantTable(
+  'collections',
+  {
+    title: text().notNull(),
+    /** The collection's address in the storefront: unique in the store. */
+    handle: citext().notNull(),
+    /** Sanitized when written (security §6.1). */
+    descriptionHtml: text().notNull().default(''),
+    kind: text({ enum: COLLECTION_KINDS }).notNull(),
+    /** The rules of an automated collection, as the contract's `CollectionRule`; `[]` otherwise. */
+    rules: jsonb()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    rulesMatch: text({ enum: COLLECTION_RULES_MATCH }).notNull().default('all'),
+    sortOrder: text({ enum: COLLECTION_SORT_ORDERS }).notNull(),
+    imageMediaId: uuid(),
+    seoTitle: text(),
+    seoDescription: text(),
+    /** When it was last published; `null` while unpublished. */
+    publishedAt: timestamp({ withTimezone: true }),
+    /** Moves with every change of the rules; 0 for a manual collection. */
+    rulesRevision: integer().notNull().default(0),
+    /** The rules revision the rule membership was matched to; behind it, the worker rebuilds. */
+    membershipRevision: integer().notNull().default(0),
+    version: integer().notNull().default(1),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'collections_image_media_fk',
+      columns: [table.storeId, table.imageMediaId],
+      foreignColumns: [media.storeId, media.id],
+    }),
+    unique('collections_store_id_handle_key').on(table.storeId, table.handle),
+    // The list's sorts (API design §6.1).
+    index('collections_store_id_updated_at_id_idx').on(table.storeId, table.updatedAt, table.id),
+    index('collections_store_id_created_at_id_idx').on(table.storeId, table.createdAt, table.id),
+    index('collections_store_id_title_id_idx').on(table.storeId, table.title, table.id),
+    // Where a media file is used, when it is deleted (MED-003).
+    index('collections_store_id_image_media_id_idx')
+      .on(table.storeId, table.imageMediaId)
+      .where(sql`image_media_id is not null`),
+    check('collections_kind_check', sql`kind in ('manual', 'automated')`),
+    check('collections_rules_match_check', sql`rules_match in ('all', 'any')`),
+    check(
+      'collections_sort_order_check',
+      sql`sort_order in ('manual', 'title_asc', 'title_desc', 'price_asc', 'price_desc', 'created_desc', 'created_asc')`,
+    ),
+    check(
+      'collections_rules_check',
+      sql`jsonb_typeof(rules) = 'array' and (kind = 'automated' or rules = '[]'::jsonb)`,
+    ),
+    check('collections_manual_order_check', sql`kind = 'manual' or sort_order <> 'manual'`),
+    check(
+      'collections_revisions_check',
+      sql`membership_revision >= 0 and membership_revision <= rules_revision`,
+    ),
+    check('collections_version_check', sql`version >= 1`),
+  ],
+);
+
+export const collectionProducts = tenantTable(
+  'collection_products',
+  {
+    collectionId: uuid().notNull(),
+    productId: uuid().notNull(),
+    source: text({ enum: COLLECTION_MEMBERSHIP_SOURCES }).notNull(),
+    /** The merchant's order, from 1, for picked products; `null` for matched ones. */
+    position: integer(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'collection_products_collection_fk',
+      columns: [table.storeId, table.collectionId],
+      foreignColumns: [collections.storeId, collections.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'collection_products_product_fk',
+      columns: [table.storeId, table.productId],
+      foreignColumns: [products.storeId, products.id],
+    }),
+    unique('collection_products_store_id_collection_id_product_id_key').on(
+      table.storeId,
+      table.collectionId,
+      table.productId,
+    ),
+    // The collections of a product: membership changes and the product list's filter.
+    index('collection_products_store_id_product_id_idx').on(table.storeId, table.productId),
+    check('collection_products_source_check', sql`source in ('manual', 'rule')`),
+    check(
+      'collection_products_position_check',
+      sql`(source = 'manual') = (position is not null) and (position is null or position >= 1)`,
+    ),
   ],
 );

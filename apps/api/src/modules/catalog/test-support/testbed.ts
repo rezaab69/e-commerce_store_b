@@ -33,6 +33,8 @@ interface StoredProduct extends ProductRecord {
 
 class InMemoryProductRepository implements ProductRepository {
   readonly rows = new Map<Uuid, StoredProduct>();
+  /** The products of a collection, for the list's filter; the collections testbed sets it. */
+  membersOf: (collectionId: Uuid) => ReadonlySet<Uuid> = () => new Set();
 
   #live(): StoredProduct[] {
     return [...this.rows.values()].filter(({ deletedAt }) => deletedAt === null);
@@ -61,7 +63,8 @@ class InMemoryProductRepository implements ProductRepository {
           (query.vendor === null || row.vendor?.toLowerCase() === query.vendor.toLowerCase()) &&
           (query.productType === null ||
             row.productType?.toLowerCase() === query.productType.toLowerCase()) &&
-          (query.tag === null || row.tags.includes(query.tag)),
+          (query.tag === null || row.tags.includes(query.tag)) &&
+          (query.collectionId === null || this.membersOf(query.collectionId).has(row.id)),
       )
       .sort(compare);
     const { after } = query;

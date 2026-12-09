@@ -89,6 +89,8 @@ export interface ProductListQuery {
   readonly vendor: string | null;
   readonly productType: string | null;
   readonly tag: string | null;
+  /** Products of this collection. */
+  readonly collectionId: Uuid | null;
 }
 
 /** A product whose references to a deleted image were removed. */

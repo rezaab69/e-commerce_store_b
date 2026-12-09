@@ -41,14 +41,17 @@ const POSITIONS = {
   title: z.tuple([z.string(), z.uuid()]),
 };
 
+const ENTITY_NAMES = {
+  product: 'Product',
+  variant: 'Variant',
+  media: 'Media',
+  collection: 'Collection',
+} as const;
+
 /** The UUID of a TypeID the contract has checked; one of another kind is not found. */
-function uuidOf(entity: 'product' | 'variant' | 'media', id: string): Uuid {
+function uuidOf(entity: keyof typeof ENTITY_NAMES, id: string): Uuid {
   const decoded = decodeTypeId(ID_PREFIXES[entity], id);
-  if (!decoded.ok) {
-    throw new AppErrorException(
-      notFoundError(entity === 'product' ? 'Product' : entity === 'media' ? 'Media' : 'Variant'),
-    );
-  }
+  if (!decoded.ok) throw new AppErrorException(notFoundError(ENTITY_NAMES[entity]));
   return decoded.value;
 }
 
@@ -226,6 +229,8 @@ export class ProductsController {
         vendor: query.vendor ?? null,
         productType: query.productType ?? null,
         tag: query.tag ?? null,
+        collectionId:
+          query.collectionId === undefined ? null : uuidOf('collection', query.collectionId),
       },
       { variants: query.expand.includes('variants'), media: query.expand.includes('media') },
     );

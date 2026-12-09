@@ -3,6 +3,7 @@
 import { z } from 'zod';
 
 import { PRODUCT_STATUSES } from '../catalog.ts';
+import { COLLECTION_KINDS } from '../collections.ts';
 import { typeIdSchema } from '../ids.ts';
 import { STORE_STATUSES } from '../tenancy.ts';
 import { defineEvent, type EventDefinition } from './envelope.ts';
@@ -84,6 +85,39 @@ export const inventoryLevelChanged = defineEvent({
   }),
 });
 
+const collectionData = z.object({
+  collectionId: typeIdSchema('collection'),
+  handle: z.string(),
+  kind: z.enum(COLLECTION_KINDS),
+});
+
+/** A collection was created (P2-WP4). */
+export const collectionCreated = defineEvent({
+  type: 'collection.created',
+  version: 1,
+  aggregate: 'collection',
+  data: collectionData,
+});
+
+/**
+ * A collection or its products changed (P2-WP4): the merchant's change, or the worker's matching
+ * of an automated collection's products. Consumers read the collection for the rest.
+ */
+export const collectionUpdated = defineEvent({
+  type: 'collection.updated',
+  version: 1,
+  aggregate: 'collection',
+  data: collectionData,
+});
+
+/** A collection was deleted (P2-WP4); its products stay. */
+export const collectionDeleted = defineEvent({
+  type: 'collection.deleted',
+  version: 1,
+  aggregate: 'collection',
+  data: collectionData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -91,6 +125,9 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   productUpdated,
   productDeleted,
   inventoryLevelChanged,
+  collectionCreated,
+  collectionUpdated,
+  collectionDeleted,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */
