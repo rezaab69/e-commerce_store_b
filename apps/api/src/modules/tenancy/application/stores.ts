@@ -16,7 +16,6 @@ import {
 
 import { planLimitExceeded } from '../../billing/index.ts';
 import { handleIssues, normalizeHandle } from '../domain/handle.ts';
-import { type StoreStatus, transitionStore } from '../domain/lifecycle.ts';
 import { OWNER } from '../domain/staff.ts';
 import { storeProfileIssues } from '../domain/store-profile.ts';
 import { effectiveAccess } from './access.ts';
@@ -277,41 +276,6 @@ export class UpdateStore {
       const updated = await stores.find(storeId);
       if (updated === null) return { ok: false, error: STORE_NOT_FOUND };
       return ok(await view(domains, updated));
-    });
-  }
-}
-
-export class ChangeStoreStatus {
-  readonly #deps: TenancyDependencies;
-
-  constructor(deps: TenancyDependencies) {
-    this.#deps = deps;
-  }
-
-  /** For billing (P7), platform staff and store closure; announces `store.status_changed`. */
-  execute(storeId: Uuid, to: StoreStatus): Promise<Result<Store, AppError>> {
-    const now = this.#deps.clock.now();
-    return this.#deps.store.transaction(async ({ stores, events }) => {
-      const found = await stores.find(storeId);
-      if (found === null) return { ok: false, error: STORE_NOT_FOUND };
-      const change = transitionStore(found, to, now);
-      if (!change.ok) {
-        return {
-          ok: false,
-          error: appError('conflict', `A ${found.status} store cannot become ${to}.`, {
-            meta: { from: found.status, to, reason: change.error },
-          }),
-        };
-      }
-      await stores.setLifecycle(storeId, change.value);
-      const updated: Store = { ...found, ...change.value };
-      await events.record({
-        type: 'store.status_changed',
-        store: updated,
-        from: found.status,
-        occurredAt: now,
-      });
-      return ok(updated);
     });
   }
 }

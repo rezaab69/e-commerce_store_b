@@ -21,15 +21,15 @@ This is the working document of the project: every work package of phases P0–P
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
-| P1 | Identity, tenancy and admin shell | 9 | 8 | In progress |
-| P2 | Catalog, media and inventory | 7 | 0 | Not started |
+| P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
+| P2 | Catalog, media and inventory | 7 | 3 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **15** | |
+| | **Total** | **82** | **19** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -748,9 +748,44 @@ Follow-ups:
 
 **Depends on:** P1-WP5 · **Spec:** [Security §13][sec]
 
-- [ ] P1.9.1 — `tools/platform-cli`: find organizations and stores, show a store, change a store's status, create platform staff — through the system data source, every action audited
-- [ ] P1.9.2 — Seed: a demo organization, two demo stores, and a user for each role
-- [ ] Verify — the commands are covered by integration tests and described in a runbook
+- [x] P1.9.1 — `tools/platform-cli`: find organizations and stores, show a store, change a store's status, create platform staff — through the system data source, every action audited
+- [x] P1.9.2 — Seed: a demo organization, two demo stores, and a user for each role
+- [x] Verify — the commands are covered by integration tests and described in a runbook
+
+Notes: Completed 2026-12-08 on Linux. `pnpm platform` (runbook: [platform operations CLI](../operations/platform-cli.md)) finds organizations and stores, shows a store, changes its status with a reason, and lists, grants and revokes platform staff. Every command is recorded in `platform.audit_logs`, look-ups included, with actor `system` and the operating-system user as `summary.operator`. `pnpm db:seed` creates Demo Company with Demo Lamps (US, USD) and Demo Tees (DE, EUR), and a user for each of the seven store roles.
+
+- **Placement: `apps/api/scripts/platform.ts`, not `tools/platform-cli`.** The tools may not import the API, so a separate tool would have duplicated the store lifecycle, its event, the audit writer and the cache invalidation. The CLI follows `pnpm flags` instead (root `pnpm platform` → `node scripts/platform.ts`). Its code is system code in `apps/api/src/system/`, the one place in the API that may open the system data source (`db-system-data-source-restricted`).
+- **Data sources, least privilege.** Only the staff commands use the system data source (`SYSTEM_DATABASE_URL`, `sb_system`): nothing else may write `platform.platform_staff`. Look-ups and status changes use the runtime role, as the API does, so row-level security still applies to them. In development and test the system URL has its local default, so the CLI's message for a missing one appears only in staging and production (covered by a unit test).
+- **A status change is the tenancy module's `ChangeStoreStatus`**, run in a control transaction that the CLI opens and the store adapter joins. The lifecycle's rules, the `store.status_changed` event and the audit entry (from, to, reason, operator) therefore commit together. To make this possible:
+  - The use case moved to `tenancy/application/store-status.ts`, unchanged. `stores.ts` imports a value from the billing module's `index.ts`, which loads its NestJS module, and Node.js cannot run its decorators.
+  - `ChangeStoreStatus` takes only `store` and `clock`, and `PostgresTenancyStore` only `controlTransaction` of the unit of work.
+- **Staff administration** is `StaffAdmin` in the platform module (`domain/staff-roles.ts` holds the four roles, tested equal to the table's). Granting needs an existing account. It creates staff, changes their role (`platform_staff.role_changed`, with the previous role) or restores access. Revoking keeps the row, inactive, so the audit trail keeps pointing at it. After each change the CLI publishes the `platform.staff` invalidation for that user (the P1-WP7 follow-up), and the running API follows at once. `pnpm flags` stays a command of its own.
+- **Search** uses `strpos(lower(…))`, not `LIKE`, so the operator's text needs no escaping. It returns at most 20 matches and says when it reached the limit.
+- **The CLI has no sign-in.** Its authority is the database credentials it runs with. The runbook states which staff role each task needs; the platform console (P7) enforces the roles. In staging and production it runs under the just-in-time database access of security §13.
+- **The seed writes the rows directly** through `sb_system` (`packages/db/src/seed/demo.ts`): `@sb/db` cannot import the API's modules. It writes what the API would write: the organization with its owner and members, the stores with a verified platform domain, a trial on the latest growth plan, settings and counters, and store members with the preset roles. It records no events, since nothing subscribes to them in P1.
+  - The password `storebuilder-demo` is stored as a precomputed Argon2id hash with the current parameters. A unit test derives it again; the integration test signs every demo user in.
+  - The stores' hostnames use `STORES_DOMAIN`, a new optional setting of the `db:*` commands (default `stores.localhost`).
+  - `SEED_STEPS` became `seedSteps(settings)`.
+  - The seed's fixed clock (2026-01-01) leaves the demo trials formally ended; trial expiry takes effect in P7.
+  - No platform staff are seeded.
+- **Integration-only code** (the CLI's database side in `src/system/` and the seed's rows) is excluded from unit coverage, like the other adapters of real connections. The integration tests cover it.
+- **Runbooks** have a home now: `docs/operations/`, linked from infrastructure §12 and the documentation map. This one covers "store suspension and reinstatement".
+- The test harness exposes `signIn`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages); `@sb/api` 511 tests in 70 files, `@sb/db` 65 |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.12 % lines, 81.86 % functions; `@sb/db` 96.27 % lines, 87.95 % functions |
+  | `pnpm test:integration` | Passed; API 203 tests in 13 files (`platform-cli.int.test.ts` 9), `@sb/db` 53 (`seed-demo.int.test.ts` 2), `@sb/testing` 5 |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
+  | Local database | `pnpm db:seed` twice (the second run changed nothing); `pnpm platform stores show demo-lamps` and `stores find` by hostname against it |
+  | `pnpm build`, `pnpm test:e2e`, `pnpm api:diff` | Not run: no admin, storefront or API contract changed |
+
+Follow-ups:
+
+- P2–P3: the storefront takes a suspended store offline (security §14), reacting to `store.status_changed`.
+- P7 (PLT-001…003): the platform console, with sign-in, single sign-on and the staff roles enforced, replaces the CLI for everyday work.
 
 ---
 
@@ -762,38 +797,130 @@ Goal: merchants build a real catalog and keep stock that is correct under concur
 
 **Covers:** MED-001, MED-002, MED-003 · **Depends on:** P1 · **Spec:** [Architecture §12][arch] · [Security §6.4][sec]
 
-- [ ] P2.1.1 — Schema `media`; `ObjectStorage` port with an S3 adapter
-- [ ] P2.1.2 — Upload flow: request a slot (declared type and size validated) → direct upload → complete (type sniffed, dimensions read, SVG sanitized)
-- [ ] P2.1.3 — `ImageTransformer` port with an imgproxy adapter: signed URLs for resize, format and focal-point crop
-- [ ] P2.1.4 — Media API: list, search, update alt text and focal point, delete with a usage check
-- [ ] P2.1.5 — Cleanup job for abandoned uploads and deleted media; storage-usage counter per store
-- [ ] P2.1.6 — Upload security corpus in tests
-- [ ] Verify — valid images upload and render in several sizes; a scripted SVG and a type-spoofed file are rejected or sanitized
+- [x] P2.1.1 — Schema `media`; `ObjectStorage` port with an S3 adapter
+- [x] P2.1.2 — Upload flow: request a slot (declared type and size validated) → direct upload → complete (type sniffed, dimensions read, SVG sanitized)
+- [x] P2.1.3 — `ImageTransformer` port with an imgproxy adapter: signed URLs for resize, format and focal-point crop
+- [x] P2.1.4 — Media API: list, search, update alt text and focal point, delete with a usage check
+- [x] P2.1.5 — Cleanup job for abandoned uploads and deleted media; storage-usage counter per store
+- [x] P2.1.6 — Upload security corpus in tests
+- [x] Verify — valid images upload and render in several sizes; a scripted SVG and a type-spoofed file are rejected or sanitized
+
+Notes:
+
+- **Completion is asynchronous.** `POST /media/{id}/complete` answers `202` with the media `processing`; the worker's `media.inspect` job reads and judges the file, so no transaction stays open while object storage is read or written (the rule of CLAUDE.md). The status `processing` and the column `failure_reason` are new in the data model; the client polls `GET /media/{id}` until the media is `ready` or `failed`.
+- **Stepped tenant jobs.** `SteppedTenantJobProcessor` (`runtime/queue/tenant-job.ts`) runs each step of a job in its own unit of work under the job's store, and nothing between the steps. Inspection and cleanup use it.
+- **Cleanup fans out per store.** The nightly `scheduled.media_cleanup` (04:20 UTC) lists stores through the tenancy module's new `StoreDirectory` (exported by `TenancyWorkerModule`) and queues one `media.cleanup` per store, one per store and day, so every query keeps row-level security. Deleted media is purged at the next run; abandoned and failed uploads after a day; inspections waiting an hour are asked for again.
+- **WebP only.** imgproxy's open-source image cannot write AVIF (tech stack §3.14): delivery asks for WebP. AVIF uploads are accepted.
+- **Limits.** 20 MiB a file (SVG 2 MiB), 50 megapixels, 16,384 pixels a side, checked from the header without decoding. `media_storage_usage` counts the bytes and files of ready media; the plan limit `storage.max_bytes` is not enforced until billing (P7).
+- **Usage check.** `MediaReferences` always answers 0 until products can show media (P2-WP2), which supplies the real count; the `409` with `confirm=true` is in place and tested with a fake.
+- **SVG** is checked to be an SVG document without a document type before DOMPurify sanitizes it (security §6.4); the clean file replaces the upload.
+- **Test services.** `@sb/testing` starts RustFS and imgproxy on a Docker network of their own when asked (`createTestServicesSetup(prepare, { media: true })`); the API's integration run does, and the harness configures the API for them. The isolation fixture provides a `mediaId`; the role matrix, the isolation suite and the audit suite cover the six media routes.
+- **New settings** of the API: `STORAGE_ENDPOINT`, `STORAGE_PUBLIC_ENDPOINT`, `STORAGE_REGION`, `STORAGE_BUCKET`, `STORAGE_ACCESS_KEY_ID`, `STORAGE_SECRET_ACCESS_KEY`, `STORAGE_FORCE_PATH_STYLE`, `IMGPROXY_URL`, `IMGPROXY_KEY`, `IMGPROXY_SALT`, defaulting locally to the services of `pnpm infra:up` (`apps/api/.env.example`); the container smoke test sets them.
+- **Integration-only code** (`postgres-media-repository.ts`, `s3-object-storage.ts`, and `@sb/testing`'s `media.ts`) is excluded from unit coverage, like the other adapters of real connections.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages); `@sb/api` 583 tests in 73 files, 71 of them in the media module |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.64 % lines, 81.93 % functions; `@sb/testing` 100 % |
+  | `pnpm test:integration` | Passed; API 264 tests in 14 files (`media.int.test.ts` 9), `@sb/db` 53, `@sb/testing` 5 |
+  | Verify | `media.int.test.ts`: a PNG uploads with the pre-signed URL and renders through imgproxy at 320 and 640 pixels and as a 320-pixel thumbnail; a scripted SVG is sanitized and rendered; an HTML page declared as PNG and a decompression-bomb header fail and their files are removed; a different type or size is refused by storage (403); originals and tampered URLs are refused (403) |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm security:code`, `security:secrets`, `security:licenses`, `security:audit` | Passed; the audit reports moderate advisories of `glob` 10 and `minimatch` 9, which come through testcontainers and were there before |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the media routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- ~~P2-WP2: products count their media in `MediaReferences`, so deleting media in use asks for confirmation.~~ Done in P2-WP2.
+- P2 admin screens: the media library and picker upload with the slot, then poll until the media settles.
+- P7: enforce `storage.max_bytes` against `media_storage_usage` when a slot is requested.
 
 ### P2-WP2 — Product core
 
 **Covers:** CAT-001, CAT-002, CAT-003, CAT-009 · **Depends on:** P2-WP1 · **Spec:** [Data model §4][data] · [API design §10.2][api]
 
-- [ ] P2.2.1 — Schema: `products`, `product_options`, `product_variants`, `product_media`
-- [ ] P2.2.2 — Contracts and validation: handle rules, at most three options, variant limit, option and variant consistency, non-negative prices
-- [ ] P2.2.3 — Use cases: create, update with optimistic concurrency, change status, duplicate, soft-delete; default variant for products without options
-- [ ] P2.2.4 — Variant matrix generation from options, preserving existing variants when options change
-- [ ] P2.2.5 — Rich-text sanitization on write; cross-site-scripting corpus in tests
-- [ ] P2.2.6 — Admin API with list filters, search, sorting and cursor pagination; indexes checked against the large seeded store
-- [ ] P2.2.7 — Events `product.created`, `product.updated`, `product.deleted`
-- [ ] Verify — contract, isolation and property tests (matrix generation) pass; list queries meet NFR-PERF-04 on 10,000 products
+- [x] P2.2.1 — Schema: `products`, `product_options`, `product_variants`, `product_media`
+- [x] P2.2.2 — Contracts and validation: handle rules, at most three options, variant limit, option and variant consistency, non-negative prices
+- [x] P2.2.3 — Use cases: create, update with optimistic concurrency, change status, duplicate, soft-delete; default variant for products without options
+- [x] P2.2.4 — Variant matrix generation from options, preserving existing variants when options change
+- [x] P2.2.5 — Rich-text sanitization on write; cross-site-scripting corpus in tests
+- [x] P2.2.6 — Admin API with list filters, search, sorting and cursor pagination; indexes checked against the large seeded store
+- [x] P2.2.7 — Events `product.created`, `product.updated`, `product.deleted`
+- [x] Verify — contract, isolation and property tests (matrix generation) pass; list queries meet NFR-PERF-04 on 10,000 products
+
+Notes:
+
+- **Variant limit** is the API setting `CATALOG_VARIANTS_MAX` (default 100, at most 1,000), not a plan entitlement: a new entitlement would need a plan data migration. Contracts accept up to `PRODUCT_VARIANTS_CEILING` (1,000) variants in a request; the use case answers `422 too_big` at `variants` (listed) or `options` (generated) beyond the setting.
+- **One versioned resource.** Status changes are a `PATCH` of `status`, with no route of their own. `options` without `variants` regenerate the matrix (`followOptions`): each existing variant is kept where its values continue. Values and option names compare case aside; a renamed one follows by position; a new option gives existing variants its first value; colliding variants keep the first. New variants take the first variant's selling terms. Listed `variants` replace the set; those left out are soft-deleted. `published_at` is set the first time the product becomes `active` and kept.
+- **Handles** are Unicode lowercase letters and digits of any script in hyphenated words (`HANDLE_PATTERN`). One generated from the title takes `-2`, `-3`… when taken. A taken handle the merchant gives answers `409` (`issues[0].path = handle`). A race for one answers `409` too: the insert uses `on conflict do nothing`, the update a savepoint.
+- **Media references** (the P2-WP1 follow-up). The media module exports `MediaAccess` (ready images locked `FOR SHARE` while a product starts to show them; views for responses) and `MediaReferenceRegistry`, where the catalog registers its products. The media module imports no other module. `DeleteMedia` locks the media row (`FOR UPDATE`) before counting uses. After `confirm=true` it always releases: product and variant references go, deleted products included, so the cleanup can remove the row. Each live product changed records `product.updated`.
+- **Rich text** is sanitized by a runtime adapter shared by modules (`runtime/security/rich-text.ts`; allow-list in security §6.1). The jsdom declaration moved next to it. The cross-site-scripting corpus is `runtime/security/xss-corpus.ts` (45 payloads).
+- **No GIN or trigram indexes** (deviation from data model §4, which named a GIN index on `tags` and a trigram index on `title`). Under forced row-level security `ILIKE` and `@>` are not leakproof, so PostgreSQL never uses them as index conditions. Checked with `EXPLAIN` as `sb_runtime`: even with sequential scans off, the trigram index was read only for `store_id`. Search (titles and SKUs), tag, vendor and type filters therefore read the store's rows through the `(store_id, <sort>, id)` index. Data model §1.5 now states the rule. Migration 0008 was changed before it left this branch.
+- **Large store.** `pnpm db:seed` gains the `demo-large` store and the `large-catalog` step: 10,000 products and 22,500 variants, generated in SQL with UUIDv8 identifiers derived from the store and the number. Plain `md5()::uuid` identifiers failed the cursor's UUID check.
+- **Gates.** The isolation fixture provides a `productId` (a product per call), the role matrix covers `{productId}`, and the audit suite has scenarios for the four audited product routes (`product.created`, `product.updated`, `product.deleted`, `product.duplicated`).
+- **Not in this package:** video by URL (CAT-003, with the media module's video support), `template_suffix` (P3) and `publish_at` (P6), collection and stock filters of the list (P2-WP4, P2-WP3), `POST /products/bulk` (P2-WP7). The product repository is excluded from unit coverage like the other adapters of real connections.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages). `@sb/api` has 683 tests in 78 files, 9 of them the catalog's (domain with fast-check properties of the variant matrix, use cases, controller, adapters) and `rich-text.test.ts` with the XSS corpus. `@sb/contracts` has 141 tests, `@sb/db` 67. `flag-rules.test.ts` (platform) once timed out at 5 s under the load of the full parallel run, then passed alone and in every later run |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.69 % lines, 83.88 % branches, 84.12 % functions; `@sb/db` 81.44 % functions |
+  | `pnpm test:integration` | Passed; API 337 tests in 16 files (`catalog.int.test.ts` 9, `catalog-performance.int.test.ts` 12), `@sb/db` 53 (the seed makes 10,000 products and 22,500 variants, nothing new on a second run), `@sb/testing` 5 |
+  | Verify | Contract tests (`catalog.test.ts`), the isolation suite with `productId`, and the matrix property tests pass. On 10,000 products through the API, p95 of 30 calls each: newest first 52.6 ms, by title 49.0, second page 101.1, title search 97.6, SKU search 90.4, tag 51.2, status and vendor 76.7, type 63.7, with variants and media 55.8, search with no match 100.6; budget 300 ms. Plans as `sb_runtime`: the sorts use `products_store_id_updated_at_id_idx` and `products_store_id_title_id_idx`. On the local seeded `demo-large`, `EXPLAIN ANALYZE`: a sorted page 0.3–0.6 ms, search 33 ms, tag and vendor 6 ms |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm security:code`, `security:secrets`, `security:licenses`, `security:audit` | `security:licenses` and `security:audit` passed (the audit's moderate `glob` and `minimatch` advisories were there before); `security:code` and `security:secrets` after the commit: passed (Semgrep 0 findings, the new catalog, media and rich-text sources among the files scanned; gitleaks no leaks in 37 commits) |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the product routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2 admin screens: the product editor and list on these routes (P2-WP6).
+- Search at the plan limits above 10,000 products: a store-bounded scan grows with the store; NFR-PERF-04 is measured at 10,000. Revisit (a search engine query for admin lists, or normalized leakproof columns) if larger stores near the budget.
+- P3: the storefront renders `description_html` through the one audited component.
 
 ### P2-WP3 — Inventory
 
 **Covers:** INV-001, INV-002, INV-003 · **Depends on:** P2-WP2 · **Spec:** [Commerce flows §6][flows] · [Testing §5.3][test]
 
-- [ ] P2.3.1 — Schema: `locations` (a default created at provisioning), `inventory_levels`, `inventory_movements`, `inventory_reservations`
-- [ ] P2.3.2 — Atomic operations `adjust` and `set`, each writing its ledger row in the same transaction
-- [ ] P2.3.3 — Tracking flag and out-of-stock policy per variant; computed availability
-- [ ] P2.3.4 — Admin API: levels, single and bulk adjustments, movement history
-- [ ] P2.3.5 — Event `inventory.level_changed`
-- [ ] P2.3.6 — Concurrency and property tests for the invariants
-- [ ] Verify — of 100 concurrent decrements against 10 units of a "stop selling" variant, exactly 10 succeed; the ledger sums to the level
+- [x] P2.3.1 — Schema: `locations` (a default created at provisioning), `inventory_levels`, `inventory_movements`, `inventory_reservations`
+- [x] P2.3.2 — Atomic operations `adjust` and `set`, each writing its ledger row in the same transaction
+- [x] P2.3.3 — Tracking flag and out-of-stock policy per variant; computed availability
+- [x] P2.3.4 — Admin API: levels, single and bulk adjustments, movement history
+- [x] P2.3.5 — Event `inventory.level_changed`
+- [x] P2.3.6 — Concurrency and property tests for the invariants
+- [x] Verify — of 100 concurrent decrements against 10 units of a "stop selling" variant, exactly 10 succeed; the ledger sums to the level
+
+Notes:
+
+- **Hooks between modules are synchronous registries, not event subscribers.** Inventory registers a provisioning step (`default-location`) with tenancy's new `ProvisioningSteps`, and a `VariantListener` with the catalog's new `VariantListenerRegistry`. Both run in the transaction of the change: a store is never provisioned without its default location, and a variant never exists without its level. Registries follow the pattern of the media module's `MediaReferenceRegistry` (P2-WP2). The worker's provisioning steps stay tenancy's own, since the worker creates no stores.
+- **Levels exist for every live variant at the default location.** They come from the migration's backfill for existing stores (`0009_inventory.sql`: one default location per store and a zero level per live variant, set per store because the migrator is subject to row-level security), the catalog listener for new variants, and an upsert on adjustment. The demo seed writes the default locations, and `largeCatalogLevelsStatement` the large store's 22,500 zero levels; zero keeps the empty ledger summing to them.
+- **Adjustments lock rather than use one conditional `UPDATE`.** Commerce flows §6.3 specifies a single statement for reservations (P4). A staff adjustment carries up to 100 changes that must apply all or none, so it locks the variants' settings (`FOR SHARE`) and then their levels (`FOR UPDATE`, in variant order, which prevents deadlocks), decides every change, and only then writes. Commerce flows §6.2 now describes this.
+- **The reason is an enum.** `correction`, `received`, `returned`, `damaged`, `theft_or_loss`, `promotion`, `other`; the table requires it exactly for `adjustment` movements. The data model had left reasons open.
+- **Reservation index** is the partial `(store_id, expires_at) WHERE status = 'active'` instead of the data model's `(status, expires_at)`, because every tenant index starts with `store_id` (the migration lint). Data model §4 is updated.
+- **Actors.** Movements accept `staff`, which nothing writes before platform staff act in stores (P7); the module's actor type and the outbox use `user`, `shopper`, `app` and `system`. Movement identifiers are not exposed, so there is no TypeID prefix for them.
+- **The default location is named `Default location`** in English, as the store's data rather than interface text; renaming it comes with locations management (P9).
+- **The verify step runs through the use cases, not HTTP.** The Admin API allows 20 requests a second per session (burst 40), so 100 concurrent HTTP calls would mostly answer `429`. The test runs 100 adjustments concurrently, each in its own unit of work of the API's `UnitOfWork`, as a request does. A 12-request HTTP burst separately proves the `409` path.
+- **Progress table:** the total read 16 after P2-WP2 though the phases' rows summed to 18; it now reads 19.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages) on the second run. `@sb/api` has 713 tests in 81 files: inventory's `domain/stock.test.ts` (13, with fast-check properties) and `application/inventory.test.ts`, the catalog's listener tests and tenancy's `provisioning-steps.test.ts`. `@sb/db` has 74 tests, the inventory schema's rules among them. In the first full run `flag-rules.test.ts` (platform) timed out at 5 s under load again, as noted for P2-WP2; it passed alone three times and in the rerun |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.71 % lines, 82.01 % branches, 82.31 % functions; `@sb/db` 82.35 % functions |
+  | `pnpm test:integration` | Passed; API 380 tests in 17 files (`inventory.int.test.ts` 10; the isolation suite and the role × endpoint matrix cover the four new routes; the audit suite has an `adjustInventory` scenario), `@sb/db` 53 (the seed writes 3 default locations and 22,500 levels, nothing new on a second run), `@sb/testing` 5 |
+  | Verify | Of 100 concurrent decrements of 1 against 10 units of a "stop selling" variant, exactly 10 succeed and 90 answer `insufficient_stock`. On hand ends at 0, the ledger sums to 0, and there are 11 movements (737 ms). A property test of 15 runs of up to 30 random concurrent changes over three variants keeps every level equal to its ledger and never below zero. 20 adjustments of two variants in opposite orders do not deadlock. A 12-request HTTP burst against 5 units answers 5 × `200` and 7 × `409` |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0009_inventory.sql` is applied locally: 24 stores got default locations, and 22,500 live variants got levels |
+  | `pnpm security:licenses`, `security:audit` | Passed (no dependency changed; the moderate `glob` and `minimatch` advisories were there before) |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed (Semgrep 0 findings in 466 files, the inventory module's among them; gitleaks no leaks in 38 commits) |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the inventory routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2-WP6: the editor's inventory section and the adjustment dialog on these routes.
+- P4: reservations, sales, fulfillments, cancellations and restocks write their movements through this module, the reservation as the single conditional statement of commerce flows §6.3.
+- P2-WP4 and P2-WP5: automated collections and the search indexer subscribe to `inventory.level_changed`.
 
 ### P2-WP4 — Collections
 

@@ -1,0 +1,56 @@
+// Builds what `pnpm platform` runs on: the runtime role for lookups and store changes, and the
+// system role (`SYSTEM_DATABASE_URL`) for platform staff only, which nothing else may write. The
+// script in apps/api/scripts calls this, because only system code may open the system role.
+import { type Clock, systemClock } from '@sb/core';
+import { createDatabase } from '@sb/db';
+import { createSystemDatabase } from '@sb/db/system';
+
+import type { ApiEnv } from '../env.ts';
+import { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import type { PlatformCommandDependencies } from './platform-command.ts';
+import { PlatformDirectory } from './platform-directory.ts';
+import { SystemStaffRepository } from './staff-repository.ts';
+import { StoreStatusChanger } from './store-status.ts';
+
+const APPLICATION_NAME = 'sb-platform-command';
+
+export interface PlatformCli {
+  readonly dependencies: Omit<PlatformCommandDependencies, 'operator' | 'print'>;
+  close(): Promise<void>;
+}
+
+/** `publish` tells every process to drop its cached entry `key` of `topic`. */
+export function openPlatformCli(
+  env: ApiEnv,
+  publish: (topic: string, key: string) => Promise<void>,
+  clock: Clock = systemClock,
+): PlatformCli {
+  const runtime = createDatabase({
+    url: env.DATABASE_URL,
+    applicationName: APPLICATION_NAME,
+    maxConnections: 1,
+    onIdleError: () => undefined,
+  });
+  const system =
+    env.SYSTEM_DATABASE_URL === undefined
+      ? undefined
+      : createSystemDatabase({
+          url: env.SYSTEM_DATABASE_URL,
+          applicationName: APPLICATION_NAME,
+          maxConnections: 1,
+          onIdleError: () => undefined,
+        });
+  return {
+    dependencies: {
+      directory: new PlatformDirectory(runtime.db, clock),
+      statuses: new StoreStatusChanger(runtime.db, env.STORES_DOMAIN, clock),
+      staff:
+        system === undefined
+          ? undefined
+          : new StaffAdmin(new SystemStaffRepository(system.db), clock, publish),
+    },
+    async close() {
+      await Promise.all([runtime.close(), system?.close()]);
+    },
+  };
+}

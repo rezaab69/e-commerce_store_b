@@ -16,6 +16,8 @@ export default defineConfig({
         'src/system.ts',
         'src/migrations/runner.ts',
         'src/tenant-tables.ts',
+        // The demo data's rows (seed-demo.int.test.ts); its constants are tested here too.
+        'src/seed/demo.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

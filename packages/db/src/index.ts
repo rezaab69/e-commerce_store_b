@@ -16,6 +16,11 @@ export {
 export { type LintIssue, lintMigrations } from './migrations/lint.ts';
 export { applyMigrations, type MigrationReport } from './migrations/runner.ts';
 export * from './schema/index.ts';
+export {
+  LARGE_CATALOG_SIZE,
+  LARGE_STORE_HANDLE,
+  largeCatalogStatements,
+} from './seed/large-catalog.ts';
 export { defineSeed, SEED_EPOCH, type SeedContext, type SeedStep } from './seed/seed.ts';
 export {
   STORE_ISOLATION_POLICY,

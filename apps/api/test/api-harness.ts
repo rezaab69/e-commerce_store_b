@@ -9,6 +9,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
+import type { TestMediaServices } from '@sb/testing';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
 import { inject } from 'vitest';
@@ -60,6 +61,8 @@ export interface Harness {
   readonly sent: readonly EmailMessage[];
   /** Calls as the admin's browser does; every response is checked against its contract. */
   call(method: string, path: string, options?: CallOptions): Promise<Reply>;
+  /** Signs an existing account in, as the admin's sign-in page does. */
+  signIn(email: string, password: string): Promise<Person>;
   /** Signs a new merchant up and in, and creates a store. */
   merchantWithStore(label: string): Promise<Merchant>;
   /** Invites a new address to the merchant's store with `roleKey`; it accepts and signs in. */
@@ -74,14 +77,29 @@ export interface Harness {
 // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the password of throwaway accounts in a test database
 const PASSWORD = 'correct horse battery';
 
+/** The API's settings for the test run's object storage and imgproxy. */
+function mediaSettings(media: TestMediaServices): Record<string, string> {
+  return {
+    STORAGE_ENDPOINT: media.storageUrl,
+    STORAGE_BUCKET: media.bucket,
+    STORAGE_ACCESS_KEY_ID: media.accessKeyId,
+    STORAGE_SECRET_ACCESS_KEY: media.secretAccessKey,
+    STORAGE_FORCE_PATH_STYLE: 'true',
+    IMGPROXY_URL: media.imgproxyUrl,
+    IMGPROXY_KEY: media.imgproxyKey,
+    IMGPROXY_SALT: media.imgproxySalt,
+  };
+}
+
 export async function startHarness(): Promise<Harness> {
-  const { database, valkeyUrl } = inject('testServices');
+  const { database, valkeyUrl, media } = inject('testServices');
   const env = loadApiEnv({
     overrides: {
       APP_ENV: 'test',
       DATABASE_URL: database.runtime,
       SYSTEM_DATABASE_URL: database.system,
       VALKEY_URL: valkeyUrl,
+      ...(media === undefined ? {} : mediaSettings(media)),
     },
   });
   const logger = createLogger({
@@ -240,6 +258,7 @@ export async function startHarness(): Promise<Harness> {
     url,
     sent,
     call,
+    signIn,
     merchantWithStore,
     staff,
     invitationToken,

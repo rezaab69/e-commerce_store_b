@@ -2,7 +2,9 @@
 // beside the job's own data. The producer does not name the store: it is taken from the unit of
 // work the producer runs in, so a job acts only on the store whose request or job enqueued it.
 // The worker restores the store with `TenantJobProcessor`, which runs the job in a unit of work
-// of that store, so row-level security applies to everything the job does.
+// of that store, so row-level security applies to everything the job does. A job that calls the
+// network extends `SteppedTenantJobProcessor` instead, whose steps are units of their own: no
+// transaction stays open across a network call.
 import { isUuid, type Uuid } from '@sb/core';
 import type { JobsOptions } from 'bullmq';
 import { z } from 'zod';
@@ -96,4 +98,42 @@ export abstract class TenantJobProcessor<D extends z.ZodType> implements JobProc
   }
 
   protected abstract processInStore(data: z.output<D>, context: JobContext): Promise<unknown>;
+}
+
+/** Runs one step of a stepped job in a unit of work of the job's store, committed when it ends. */
+export type StoreStep = <T>(fn: () => Promise<T>) => Promise<T>;
+
+/**
+ * The base of a tenant job that calls the network, such as object storage: it runs in no unit of
+ * work of its own. `processSteps` reads and writes its store's tables only inside `inStore`, one
+ * short unit per step, and calls the network between steps, never inside one. Row-level security
+ * applies to every step, with the job as the actor.
+ */
+export abstract class SteppedTenantJobProcessor<D extends z.ZodType> implements JobProcessor<
+  TenantJobDefinition<D>
+> {
+  abstract readonly job: TenantJobDefinition<D>;
+  readonly #units: TenantUnits;
+
+  protected constructor(units: TenantUnits) {
+    this.#units = units;
+  }
+
+  process(
+    envelope: { readonly storeId: Uuid; readonly data: z.output<D> },
+    context: JobContext,
+  ): Promise<unknown> {
+    const store: StoreContext = {
+      storeId: envelope.storeId,
+      actor: { kind: 'job', job: this.job.name, jobId: context.jobId },
+    };
+    const inStore: StoreStep = (fn) => this.#units.run(store, fn);
+    return this.processSteps(envelope.data, { store, inStore }, context);
+  }
+
+  protected abstract processSteps(
+    data: z.output<D>,
+    steps: { readonly store: StoreContext; readonly inStore: StoreStep },
+    context: JobContext,
+  ): Promise<unknown>;
 }

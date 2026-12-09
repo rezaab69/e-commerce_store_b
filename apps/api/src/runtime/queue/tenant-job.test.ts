@@ -11,6 +11,8 @@ import type { JobQueue } from './job.ts';
 import {
   defineTenantJob,
   enqueueTenantJob,
+  SteppedTenantJobProcessor,
+  type StoreStep,
   TenantJobProcessor,
   type TenantUnits,
 } from './tenant-job.ts';
@@ -65,6 +67,42 @@ class RecountProcessor extends TenantJobProcessor<typeof recountJob.data> {
       attempt: context.attempt,
     });
     return Promise.resolve({ recounted: data.productId });
+  }
+}
+
+/** Records which steps ran inside a unit, and that the network call between them ran outside. */
+class SteppedRecountProcessor extends SteppedTenantJobProcessor<typeof recountJob.data> {
+  readonly job = recountJob;
+  readonly trace: string[] = [];
+  readonly #units: FakeUnits;
+
+  constructor(units: FakeUnits) {
+    super(units);
+    this.#units = units;
+  }
+
+  protected async processSteps(
+    data: { productId: string },
+    { inStore }: { readonly inStore: StoreStep },
+  ): Promise<string> {
+    await inStore(() => {
+      this.trace.push(`read in ${this.#units.context.storeId}`);
+      return Promise.resolve();
+    });
+    this.trace.push(this.#isOpen() ? 'network inside a unit' : 'network outside a unit');
+    await inStore(() => {
+      this.trace.push(`write in ${this.#units.context.storeId}`);
+      return Promise.resolve();
+    });
+    return data.productId;
+  }
+
+  #isOpen(): boolean {
+    try {
+      return this.#units.context.storeId.length > 0;
+    } catch {
+      return false;
+    }
   }
 }
 
@@ -159,5 +197,28 @@ describe('tenant jobs (P1.3.3)', () => {
       }),
     ).rejects.toThrow(UnrecoverableError);
     expect(units.contexts).toEqual([]);
+  });
+
+  it('runs a stepped job in one unit per step, and nothing between the steps', async () => {
+    const units = new FakeUnits();
+    const processor = new SteppedRecountProcessor(units);
+    const dispatch = createJobDispatcher([processor], silentLogger());
+
+    await expect(
+      dispatch({
+        id: '9',
+        name: 'sample.recount',
+        data: { storeId: STORE, data: { productId: 'p1' } },
+        queueName: 'sample',
+        attemptsMade: 0,
+      }),
+    ).resolves.toBe('p1');
+    expect(processor.trace).toEqual([
+      `read in ${STORE}`,
+      'network outside a unit',
+      `write in ${STORE}`,
+    ]);
+    const asJob = { storeId: STORE, actor: { kind: 'job', job: 'sample.recount', jobId: '9' } };
+    expect(units.contexts).toEqual([asJob, asJob]);
   });
 });

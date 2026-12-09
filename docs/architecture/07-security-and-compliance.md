@@ -93,7 +93,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 ### 6.1 Input and output
 
 - Every request is validated at the boundary against its contract. Unknown fields are rejected on writes. Bodies, strings and arrays have size limits.
-- Rich text is sanitized **on write** against an allow-list of tags, attributes and URL schemes, and rendered through one audited component.
+- Rich text is sanitized **on write** against an allow-list of tags, attributes and URL schemes, and rendered through one audited component. Since P2-WP2 the API's `DomPurifyRichTextSanitizer` (`apps/api/src/runtime/security/rich-text.ts`, DOMPurify on jsdom) keeps `p`, `br`, `h2`–`h6`, `strong`, `b`, `em`, `i`, `u`, `s`, `sub`, `sup`, `code`, `pre`, `blockquote`, `hr`, `ul`, `ol`, `li`, `a`, and tables (`table`, `thead`, `tbody`, `tfoot`, `tr`, `th`, `td`). It keeps the attributes `href`, `title`, `colspan` and `rowspan`. Links go to `https:`, `http:`, `mailto:` and `tel:`, or relative to the store (`/`, `#`, `?`). Other elements are dropped but their text stays. Scripts, styles, event handlers, `id`, `class`, `style`, `target`, data attributes, images and embedded content are always removed. Plain-text fields (titles, tags, SEO texts) are stored as given and escaped on output.
 - Output is escaped by the framework by default. Raw HTML rendering exists in exactly one place.
 - The admin, a high-privilege surface, never renders merchant-authored HTML unsanitized.
 - Redirect targets are validated against an allow-list to prevent open redirects.
@@ -119,6 +119,14 @@ The API applies this to every request other than `GET` to the Auth and Admin API
 ### 6.4 Uploads
 
 Declared type and size are checked before an upload slot is issued; after upload the real content type is sniffed, images are measured, and SVG is sanitized. Originals are private. Public delivery is through signed transform URLs on a separate domain. Anything that is not an image is served as a download.
+
+As built in P2-WP1:
+
+- **Slots.** JPEG, PNG, GIF, WebP, AVIF and SVG; at most 20 MiB (SVG 2 MiB). The pre-signed URL signs the content type and length, so storage refuses any other.
+- **Inspection** trusts only the bytes: the real type replaces the declared one, a file that is no accepted image fails, and so does a file of another size than declared. Dimensions come from the header; more than 50 megapixels or a side over 16,384 pixels fails without decoding, which stops decompression bombs. imgproxy's own limit (`IMGPROXY_MAX_SRC_RESOLUTION`, 50 megapixels by default) is the second line.
+- **SVG** must be UTF-8, must not declare a document type or entities, and must be an SVG document rather than a page that contains one. DOMPurify (SVG profiles) then removes scripts, event handlers, `foreignObject`, animation of links and handlers, every link that does not point inside the file, and styles that load anything (`url()` of another file, `@import`). The clean file replaces the upload; one with no SVG root left fails. Shoppers see SVG only rasterized by imgproxy.
+- **Failed files** are deleted from storage at once; their records stay a day so the merchant can read why.
+- The corpus of hostile files is `apps/api/src/modules/media/test-support/corpus.ts`, run by the unit and integration tests.
 
 ### 6.5 Outbound requests to user-supplied addresses
 
@@ -223,6 +231,8 @@ Failed sign-ins that the attempt limits refuse are not recorded, so an attack ca
 | Admin | Manage staff, flags, plans and the theme catalog |
 
 Rules: least privilege by default; single sign-on and MFA; no shared accounts; production database access is just-in-time, approved and logged. **Impersonation** requires a reason, lasts at most 60 minutes, is read-only unless explicitly elevated, shows a persistent banner, cannot reach billing payment methods, provider credentials or security settings, and is visible to the merchant in their audit log (PLT-002).
+
+Until the platform console (P7), staff are granted, changed and revoked, and stores suspended and reinstated, with `pnpm platform` ([runbook](../operations/platform-cli.md)). It has no sign-in: its authority is the database credentials it runs with, so it runs only under the access above, and every command is audited with the operator's name.
 
 ## 14. Trust and safety
 

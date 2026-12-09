@@ -31,6 +31,13 @@ backend_settings=(
   --env VALKEY_URL=redis://127.0.0.1:1
   --env SMTP_URL=smtp://127.0.0.1:1
   --env 'EMAIL_FROM=StoreBuilder <no-reply@storebuilder.example>'
+  --env STORAGE_ENDPOINT=http://127.0.0.1:1
+  --env STORAGE_BUCKET=storebuilder-media
+  --env STORAGE_ACCESS_KEY_ID=smoke
+  --env STORAGE_SECRET_ACCESS_KEY=smoke-secret-smoke
+  --env IMGPROXY_URL=https://cdn.stores.storebuilder.example
+  --env IMGPROXY_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow (the public development key)
+  --env IMGPROXY_SALT=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 )
 
 # Waits until the URL answers 200, for at most 60 seconds.

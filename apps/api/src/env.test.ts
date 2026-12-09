@@ -43,6 +43,14 @@ const production = {
   SMTP_URL: 'smtps://mailer:secret@smtp.internal:465',
   EMAIL_FROM: 'Example <no-reply@example.com>',
   STORES_DOMAIN: 'example-stores.com',
+  STORAGE_ENDPOINT: 'https://s3.eu-central-1.amazonaws.com',
+  STORAGE_REGION: 'eu-central-1',
+  STORAGE_BUCKET: 'example-media',
+  STORAGE_ACCESS_KEY_ID: 'AKIAEXAMPLE',
+  STORAGE_SECRET_ACCESS_KEY: 'a-long-enough-secret-key',
+  IMGPROXY_URL: 'https://cdn.example-stores.com',
+  IMGPROXY_KEY: 'ab'.repeat(32),
+  IMGPROXY_SALT: 'cd'.repeat(32),
 };
 
 describe('loadApiEnv', () => {
@@ -67,7 +75,13 @@ describe('loadApiEnv', () => {
       ADMIN_URL: 'http://localhost:5173',
       SMTP_URL: 'smtp://127.0.0.1:1025',
       EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
+      STORAGE_ENDPOINT: 'http://127.0.0.1:9000',
+      STORAGE_REGION: 'us-east-1',
+      STORAGE_BUCKET: 'storebuilder-media',
+      STORAGE_FORCE_PATH_STYLE: true,
+      IMGPROXY_URL: 'http://localhost:8080',
     });
+    expect(env.STORAGE_PUBLIC_ENDPOINT).toBeUndefined();
     expect(env.RELEASE_COMMIT).toBeUndefined();
     expect(Object.isFrozen(env)).toBe(true);
   });
@@ -110,8 +124,15 @@ describe('loadApiEnv', () => {
         { variable: 'DATABASE_URL', message: 'is required' },
         { variable: 'EMAIL_FROM', message: 'is required' },
         { variable: 'HOST', message: 'is required' },
+        { variable: 'IMGPROXY_KEY', message: 'is required' },
+        { variable: 'IMGPROXY_SALT', message: 'is required' },
+        { variable: 'IMGPROXY_URL', message: 'is required' },
         { variable: 'PLATFORM_DOMAIN', message: 'is required' },
         { variable: 'SMTP_URL', message: 'is required' },
+        { variable: 'STORAGE_ACCESS_KEY_ID', message: 'is required' },
+        { variable: 'STORAGE_BUCKET', message: 'is required' },
+        { variable: 'STORAGE_ENDPOINT', message: 'is required' },
+        { variable: 'STORAGE_SECRET_ACCESS_KEY', message: 'is required' },
         { variable: 'STORES_DOMAIN', message: 'is required' },
         { variable: 'VALKEY_URL', message: 'is required' },
       ]);
@@ -137,6 +158,7 @@ describe('loadApiEnv', () => {
 
     expect(env.APP_ENV).toBe('production');
     expect(env.RELEASE_COMMIT).toBe('0a1b2c3d4e5f');
+    expect(env.STORAGE_FORCE_PATH_STYLE).toBe(false);
   });
 
   it('lists every invalid value at once, naming variables but never values', () => {

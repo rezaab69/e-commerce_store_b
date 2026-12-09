@@ -162,29 +162,48 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters.
-  const keys = await valkey.keys('ratelimit:auth:*');
+  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters, and with
+  // full Admin API buckets, since each case makes the fixture's requests in both stores and a fast
+  // runner would otherwise spend the burst (API design §8) within a few cases.
+  const keys = [
+    ...(await valkey.keys('ratelimit:auth:*')),
+    ...(await valkey.keys('ratelimit:admin:*')),
+  ];
   if (keys.length > 0) await valkey.del(...keys);
 });
 
 /**
- * The merchant's identifiers for the fixture: the store, its owner as the member, and a fresh
- * open invitation, so that a route that revokes one leaves the next route its own.
+ * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
+ * invitation, a fresh media upload and a fresh product, so that a route that revokes or deletes
+ * one leaves the next route its own.
  */
 async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
     cookie: merchant.cookie,
   });
+  expect(roles.status, roles.text).toBe(200);
   const [role] = roles.body.data as { id: string }[];
   const invited = await call('POST', `/admin/v1/stores/${merchant.storeId}/invitations`, {
     cookie: merchant.cookie,
     body: { email: `invitee-${randomUUID()}@example.com`, roleId: role?.id },
   });
   expect(invited.status).toBe(201);
+  const upload = await call('POST', `/admin/v1/stores/${merchant.storeId}/media/uploads`, {
+    cookie: merchant.cookie,
+    body: { filename: 'lamp.png', contentType: 'image/png', byteSize: 1_000 },
+  });
+  expect(upload.status).toBe(201);
+  const product = await call('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
+    cookie: merchant.cookie,
+    body: { title: 'Desk lamp' },
+  });
+  expect(product.status, product.text).toBe(201);
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
+    mediaId: (upload.body.media as { id: string }).id,
+    productId: String(product.body.id),
   };
 }
 

@@ -24,6 +24,14 @@ const dbCommandEnvSchema = z.object({
     .default('storebuilder'),
   SB_MIGRATOR_PASSWORD: z.string().min(1).default('sb-migrator-local-only'),
   SB_SYSTEM_PASSWORD: z.string().min(1).default('sb-system-local-only'),
+  /** The API's STORES_DOMAIN, for the demo stores' addresses; the local default is the same. */
+  STORES_DOMAIN: z
+    .string()
+    .regex(
+      /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/,
+      { error: 'must be a lowercase domain name' },
+    )
+    .default('stores.localhost'),
 });
 
 export interface DbCommandUrls {
@@ -31,6 +39,8 @@ export interface DbCommandUrls {
   readonly migrator: string;
   /** `sb_system`, for `db:seed`. */
   readonly system: string;
+  /** Where the demo stores are served, `<handle>.<storesDomain>`. */
+  readonly storesDomain: string;
 }
 
 export interface LoadDbCommandUrlsOptions {
@@ -52,5 +62,6 @@ export function loadDbCommandUrls(options: LoadDbCommandUrlsOptions = {}): DbCom
   return {
     migrator: env.MIGRATOR_DATABASE_URL ?? local('sb_migrator', env.SB_MIGRATOR_PASSWORD),
     system: env.SYSTEM_DATABASE_URL ?? local('sb_system', env.SB_SYSTEM_PASSWORD),
+    storesDomain: env.STORES_DOMAIN,
   };
 }

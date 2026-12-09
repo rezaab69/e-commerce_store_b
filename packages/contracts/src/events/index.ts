@@ -1,4 +1,13 @@
-export { EVENT_CATALOG, eventDefinition, storeCreated, storeStatusChanged } from './catalog.ts';
+export {
+  EVENT_CATALOG,
+  eventDefinition,
+  inventoryLevelChanged,
+  productCreated,
+  productDeleted,
+  productUpdated,
+  storeCreated,
+  storeStatusChanged,
+} from './catalog.ts';
 export {
   defineEvent,
   EVENT_ACTOR_TYPES,

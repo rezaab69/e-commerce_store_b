@@ -37,7 +37,8 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | MFA and passkeys | `otplib` (P7), `@simplewebauthn/server` (P8) | 13.x / 14.x | Small audited primitives, not an auth framework ([ADR-007](../adr/0001-foundational-decisions.md)) |
 | Email templates | React Email | 6.x | Rendered in the worker |
 | Feature flags | OpenFeature server SDK | 1.x | Database-backed provider first |
-| Object storage client | AWS SDK v3 S3 client | 3.x | Works with any S3-compatible store |
+| Object storage client | AWS SDK v3 S3 client and pre-signer | 3.x | Works with any S3-compatible store |
+| Upload inspection and rich text | image-size; DOMPurify on jsdom | 2.x; 3.x on 31.x | Type and dimensions from the header, without decoding; SVG sanitized (security §6.4); rich text sanitized on write (security §6.1, from P2-WP2) |
 | Payments (reference adapter) | Stripe SDK | 23.x | Behind `PaymentProvider` and `BillingProvider` |
 
 ### Data and infrastructure services
@@ -48,7 +49,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Cache, rate limits, queues | Valkey | 9.x | Redis-protocol compatible and permissively licensed; Redis 8.x is an acceptable substitute |
 | Search | Meilisearch | 1.5x | Typo tolerance, facets, simple operations |
 | Object storage | S3-compatible | — | Managed in production; RustFS 1.x locally — see §3.7 |
-| Image transforms | imgproxy | 4.x | Signed URLs, AVIF and WebP |
+| Image transforms | imgproxy | 4.x | Signed URLs; WebP output (the open-source build cannot write AVIF, §3.14) |
 | Local email capture | Mailpit | 1.x | Development only |
 
 ### Front ends
@@ -254,6 +255,27 @@ Added: React Hook Form 7.93.0 and `@hookform/resolvers` 7.0.12 (both MIT). The r
 | TanStack Router's `useBlocker` takes its condition from the latest render, which can still hold unsaved changes when a mutation's success navigates | A navigation after a successful save passes `ignoreBlocker` |
 | `Intl.DisplayNames` names retired region codes too (DD as Germany, UK as the United Kingdom) | The country list keeps only codes that `Intl.Locale` does not canonicalize to another |
 | Radix Select renders a native `<select>` with every option for forms; with every time zone, component tests in jsdom are slow under the load of a full `pnpm test` | The admin's test timeout is 20 s; the wizard's tests have 60 s |
+
+### 3.14 Findings when the media service was built (P2-WP1, 2026-12-08)
+
+Added to the API: `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` 3.1180.0 (Apache-2.0), `image-size` 2.3.0 (MIT, no dependencies), DOMPurify 3.5.1 (MPL-2.0 or Apache-2.0, no dependencies) and jsdom 31.0.1 (MIT, already the admin's). `@sb/testing` adds the S3 client, to create the test bucket.
+
+| Finding | Consequence |
+| --- | --- |
+| imgproxy 4.0.24's open-source image cannot write AVIF: asked for it, it answered with JPEG | Delivery URLs ask for WebP explicitly (`f:webp`); AVIF uploads are accepted and read |
+| image-size recognizes SVG by a pattern in the first characters, so an HTML page that contains `<svg>` measures as SVG | Inspection also requires the text to be an SVG document (`domain/svg-document.ts`): an optional XML declaration, comments, then the `svg` root; no document type |
+| DOMPurify's XML mode (`PARSER_MEDIA_TYPE: 'application/xhtml+xml'`) drops camel-case SVG names such as `viewBox` and `linearGradient` | The sanitizer parses as HTML with the SVG profiles, returns the DOM and serializes the `svg` root with `XMLSerializer`; hooks drop outside links and styles that load anything |
+| jsdom ships no type declarations, and `@types/jsdom` brings the browser's DOM types into the whole API | A local declaration of the part used (`apps/api/src/runtime/security/jsdom.d.ts`, shared by the SVG and rich-text sanitizers) |
+| The pre-signer can sign `content-length` too | Upload URLs sign both content type and length; storage refuses another size (403), checked against RustFS |
+| PostgreSQL checks a row's constraints before `ON CONFLICT` resolves it, so an upsert of a negative change fails a non-negative check | The usage counter's release is a plain `UPDATE`; only the first ready file inserts |
+| The RustFS image runs as user 10001 | A tmpfs for its data in tests is mounted with `uid=10001,gid=10001` |
+
+P2-WP2 adds no dependency: the rich-text sanitizer is DOMPurify on jsdom as above.
+
+| Finding | Consequence |
+| --- | --- |
+| DOMPurify tests every allowed attribute that is not on its URI-safe list against `ALLOWED_URI_REGEXP`, so `colspan="2"` fails a pattern meant for links | The rich-text sanitizer adds `colspan` and `rowspan` to the URI-safe attributes (`ADD_URI_SAFE_ATTR`) |
+| Under forced row-level security, PostgreSQL 18 uses no index for `ILIKE` or `@>`: they are not leakproof, so they are never evaluated ahead of the policy. A trigram or GIN index is then read only for its `store_id` | The products list has no such index; search and tag filters read the store's rows through its sort index (data model §1.5) |
 
 ## 4. Developer machine prerequisites
 

@@ -12,7 +12,9 @@ import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
  * The queues in use. System architecture §10.2 lists the rest; each is added with its first job.
  * `sample` is the queue of the runtime's own tests: no process consumes it.
  */
-export type QueueName = 'email' | 'events' | 'scheduled' | 'sample';
+export const QUEUE_NAMES = ['email', 'events', 'media', 'scheduled', 'sample'] as const;
+
+export type QueueName = (typeof QUEUE_NAMES)[number];
 
 /** Queue keys start with this; Valkey also holds caches and rate limits. */
 export const QUEUE_PREFIX = 'queue';

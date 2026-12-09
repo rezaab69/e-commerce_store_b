@@ -20,6 +20,7 @@
     "dev": "turbo run dev",
     "events": "pnpm --filter @sb/api events",
     "flags": "pnpm --filter @sb/api flags",
+    "platform": "pnpm --filter @sb/api platform",
     "format": "prettier --write .",
     "gen:module": "node tools/generators/src/cli.ts module",
     "infra:bootstrap": "node tools/infra/src/cli.ts bootstrap",

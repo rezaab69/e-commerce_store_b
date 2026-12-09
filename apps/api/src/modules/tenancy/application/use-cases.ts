@@ -24,8 +24,8 @@ import {
   ListRoles,
   RemoveMember,
 } from './staff.ts';
+import { ChangeStoreStatus } from './store-status.ts';
 import {
-  ChangeStoreStatus,
   CreateStore,
   GetStore,
   ListStores,

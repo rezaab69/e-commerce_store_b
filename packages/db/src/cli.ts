@@ -7,7 +7,7 @@ import { readMigrations } from './migrations/files.ts';
 import { lintMigrations } from './migrations/lint.ts';
 import { applyMigrations } from './migrations/runner.ts';
 import { runSeeds } from './seed/seed.ts';
-import { SEED_STEPS } from './seed/steps.ts';
+import { seedSteps } from './seed/steps.ts';
 import { createSystemDatabase } from './system.ts';
 
 function print(text: string): void {
@@ -35,15 +35,16 @@ async function main(command: string): Promise<number> {
       return 0;
     }
     case 'seed': {
+      const urls = loadDbCommandUrls();
       const { db, close } = createSystemDatabase({
-        url: loadDbCommandUrls().system,
+        url: urls.system,
         applicationName: 'sb-seed',
         onIdleError: (error) => {
           process.stderr.write(`${error.message}\n`);
         },
       });
       try {
-        const names = await runSeeds(SEED_STEPS, db);
+        const names = await runSeeds(seedSteps({ storesDomain: urls.storesDomain }), db);
         print(names.length === 0 ? 'No seed steps yet.' : `Seeded: ${names.join(', ')}`);
       } finally {
         await close();

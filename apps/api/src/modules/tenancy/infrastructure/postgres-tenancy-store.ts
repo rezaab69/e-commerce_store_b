@@ -191,13 +191,14 @@ export class PostgresTenancyStore implements TenancyStore {
   readonly #db: RuntimeDatabase;
   readonly #domains: PlatformDomains;
   readonly #subscriptions: Pick<BillingSubscriptions, 'startTrial'>;
-  readonly #units: UnitOfWork;
+  readonly #units: Pick<UnitOfWork, 'controlTransaction'>;
 
+  /** `units` gives the open control transaction to join; outside a request there is none. */
   constructor(
     db: RuntimeDatabase,
     domains: PlatformDomains,
     subscriptions: Pick<BillingSubscriptions, 'startTrial'>,
-    units: UnitOfWork,
+    units: Pick<UnitOfWork, 'controlTransaction'>,
   ) {
     this.#db = db;
     this.#domains = domains;

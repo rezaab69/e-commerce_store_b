@@ -39,7 +39,7 @@ pnpm typecheck
 pnpm test               # unit tests
 pnpm infra:up           # local services: start, wait until healthy, bootstrap
 pnpm db:migrate         # apply the database migrations
-pnpm test:integration   # tests against PostgreSQL and Valkey containers (needs Docker)
+pnpm test:integration   # tests against PostgreSQL, Valkey, object storage and imgproxy containers (needs Docker)
 pnpm dev                # the API, the worker, the admin and the storefront, reloaded on change
 pnpm --filter @sb/e2e install-browsers   # once: Chromium for the end-to-end tests
 pnpm test:e2e           # end-to-end smoke tests with accessibility checks

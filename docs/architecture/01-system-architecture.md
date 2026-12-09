@@ -327,7 +327,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `email` | Rendering and sending | Rate-limited per provider |
 | `search-index` | Index updates, batched | Rebuildable from the database |
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
-| `media` | File inspection, cleanup | — |
+| `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports, exports, bulk edits | Per-store concurrency cap; resumable |
 | `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
@@ -337,6 +337,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
+- `scheduled.media_cleanup` (daily at 04:20 UTC): pages through the stores and queues one `media.cleanup` job for each (§12).
 
 ### 10.3 Job rules
 
@@ -358,12 +359,12 @@ When a job fails for good, the worker reports it to error tracking and copies it
 
 ## 12. Media
 
-1. The client asks the API for an upload slot and receives a pre-signed URL.
+1. The client asks the API for an upload slot (`POST /media/uploads`): the declared type and size are checked, a `pending` media record is created, and the answer holds a pre-signed `PUT` URL valid for 15 minutes. The signature covers the content type and length, so the upload cannot carry another type or size.
 2. The browser uploads directly to object storage.
-3. The client confirms; the API inspects the file (real type, dimensions; SVG sanitized) and marks the media ready.
-4. Images are served through the CDN from imgproxy, which resizes and converts on demand using signed URLs; originals are never public.
+3. The client confirms (`POST /media/{id}/complete`). The media becomes `processing` and the API answers `202` at once; the worker's `media.inspect` job inspects the file outside any transaction: it reads at most the size limit, sniffs the real type, measures the image (refusing more than 50 megapixels or a side over 16,384 pixels, read from the header, without decoding), and sanitizes SVG, writing the clean file back. The media becomes `ready`, with its real type, dimensions and SHA-256 checksum, or `failed` with a reason, and a refused file is removed at once. The client polls the media until it settles.
+4. Images are served through the CDN from imgproxy, which resizes and converts on demand using signed URLs; originals are never public. A ready image offers a 320-pixel square thumbnail, cropped around its focal point, and widths of 320 to 2,560 pixels up to its own width (vector images up to 1,280), all as WebP.
 
-Storage layout: `stores/{store_id}/media/{media_id}/original`. Per-store usage is counted for plan limits.
+Storage layout: `stores/{store_id}/media/{media_id}/original`. Deleting media hides it at once; the nightly cleanup (§10.2) removes the files of deleted media, then their rows, together with uploads abandoned for a day and failed uploads older than a day, and asks again for inspections that have waited an hour. Per-store usage (bytes and files of ready media) is counted in `media_storage_usage` for plan limits.
 
 ## 13. Integration ports
 

@@ -8,6 +8,12 @@ import {
   CredentialCleanupProcessor,
   IdentityWorkerModule,
 } from './modules/identity/index.ts';
+import {
+  MediaCleanupProcessor,
+  MediaCleanupScheduleProcessor,
+  MediaInspectionProcessor,
+  MediaWorkerModule,
+} from './modules/media/index.ts';
 import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
@@ -43,6 +49,7 @@ export class WorkerModule {
         EmailModule,
         IdentityWorkerModule,
         TenancyWorkerModule,
+        MediaWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -58,6 +65,9 @@ export class WorkerModule {
             CredentialCleanupProcessor,
             IdempotencyCleanupProcessor,
             InvitationEmailProcessor,
+            MediaInspectionProcessor,
+            MediaCleanupProcessor,
+            MediaCleanupScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

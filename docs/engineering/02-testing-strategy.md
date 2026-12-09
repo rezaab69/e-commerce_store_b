@@ -100,8 +100,8 @@ These suites protect the properties the business cannot afford to lose. They are
 
 ### 5.6 Security corpora — from P2
 
-- Cross-site-scripting payloads through every rich-text and text field: stored content never executes in admin or storefront.
-- Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images.
+- Cross-site-scripting payloads through every rich-text and text field: stored content never executes in admin or storefront. Since P2-WP2 the corpus is `apps/api/src/runtime/security/xss-corpus.ts`. `rich-text.test.ts` runs each payload through the sanitizer: the result has no dangerous markup, a browser parses only allowed elements, attributes and links from it, and sanitizing it again changes nothing. `catalog.int.test.ts` checks what reaches the database through the products API. The storefront's rendering joins in P3.
+- Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images. Since P2-WP1 in `apps/api/src/modules/media/test-support/corpus.ts`, run through inspection by the media module's unit tests and end to end, against RustFS and imgproxy, by `media.int.test.ts`.
 - Request-forgery corpus for the outbound fetcher: private, loopback, link-local and metadata addresses; redirects into them; DNS that changes between resolution and connection.
 - Log redaction: secrets and personal data never appear in emitted logs.
 
@@ -152,7 +152,7 @@ End-to-end tests use stable, role-based selectors, never timing-based waits. Eac
 - **Factories** in `packages/testing` build valid entities with sensible defaults and explicit overrides. Tests state only what matters to them.
 - **Isolation between tests:** each integration test runs in its own store, or in a transaction rolled back at the end. No test depends on another's data.
 - **Deterministic inputs:** injected clock and identifier generator; seeded random data; property tests print the seed needed to reproduce a failure.
-- **Seed data** (`pnpm db:seed`) creates demo stores for development and for end-to-end tests, including a **large store** (10,000 products) used for query plans and performance checks.
+- **Seed data** (`pnpm db:seed`) creates demo stores for development and for end-to-end tests, including a **large store** (10,000 products) used for query plans and performance checks. Since P2-WP2 the large store is `demo-large`. The `large-catalog` step generates its catalog in the database (`packages/db/src/seed/large-catalog.ts`): a quarter of the products have six variants, 22,500 variants in all. `catalog-performance.int.test.ts` generates the same catalog in a test store and holds the product list to NFR-PERF-04.
 - **No production data** in any test environment, ever.
 - **External providers:** unit and integration tests use fakes implementing the port; conformance and nightly runs use provider sandboxes.
 

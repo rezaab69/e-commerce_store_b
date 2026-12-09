@@ -24,6 +24,16 @@ export default defineConfig({
         'src/runtime/valkey/**',
         'src/runtime/events/delivery-store.ts',
         'src/system/system.module.ts',
+        // The platform CLI's database side (platform-cli.int.test.ts); its command is unit-tested.
+        'src/system/platform-cli.ts',
+        'src/system/platform-directory.ts',
+        'src/system/staff-repository.ts',
+        'src/system/store-status.ts',
+        // The media module's database and object storage (media.int.test.ts).
+        'src/modules/media/infrastructure/postgres-media-repository.ts',
+        'src/modules/media/infrastructure/s3-object-storage.ts',
+        // The catalog's database (catalog.int.test.ts, catalog-performance.int.test.ts).
+        'src/modules/catalog/infrastructure/postgres-product-repository.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],
