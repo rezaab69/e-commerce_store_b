@@ -5,6 +5,7 @@ export * from './billing/index.ts';
 export * from './domains/index.ts';
 export * from './identity/index.ts';
 export * from './infrastructure/index.ts';
+export * from './media/index.ts';
 export * from './platform/index.ts';
 export * from './tenancy/index.ts';
 export { platformSchema, tenantSchema } from './schemas.ts';

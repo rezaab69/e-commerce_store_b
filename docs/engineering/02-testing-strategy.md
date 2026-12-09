@@ -101,7 +101,7 @@ These suites protect the properties the business cannot afford to lose. They are
 ### 5.6 Security corpora — from P2
 
 - Cross-site-scripting payloads through every rich-text and text field: stored content never executes in admin or storefront.
-- Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images.
+- Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images. Since P2-WP1 in `apps/api/src/modules/media/test-support/corpus.ts`, run through inspection by the media module's unit tests and end to end, against RustFS and imgproxy, by `media.int.test.ts`.
 - Request-forgery corpus for the outbound fetcher: private, loopback, link-local and metadata addresses; redirects into them; DNS that changes between resolution and connection.
 - Log redaction: secrets and personal data never appear in emitted logs.
 

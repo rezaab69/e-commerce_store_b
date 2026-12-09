@@ -120,6 +120,14 @@ The API applies this to every request other than `GET` to the Auth and Admin API
 
 Declared type and size are checked before an upload slot is issued; after upload the real content type is sniffed, images are measured, and SVG is sanitized. Originals are private. Public delivery is through signed transform URLs on a separate domain. Anything that is not an image is served as a download.
 
+As built in P2-WP1:
+
+- **Slots.** JPEG, PNG, GIF, WebP, AVIF and SVG; at most 20 MiB (SVG 2 MiB). The pre-signed URL signs the content type and length, so storage refuses any other.
+- **Inspection** trusts only the bytes: the real type replaces the declared one, a file that is no accepted image fails, and so does a file of another size than declared. Dimensions come from the header; more than 50 megapixels or a side over 16,384 pixels fails without decoding, which stops decompression bombs. imgproxy's own limit (`IMGPROXY_MAX_SRC_RESOLUTION`, 50 megapixels by default) is the second line.
+- **SVG** must be UTF-8, must not declare a document type or entities, and must be an SVG document rather than a page that contains one. DOMPurify (SVG profiles) then removes scripts, event handlers, `foreignObject`, animation of links and handlers, every link that does not point inside the file, and styles that load anything (`url()` of another file, `@import`). The clean file replaces the upload; one with no SVG root left fails. Shoppers see SVG only rasterized by imgproxy.
+- **Failed files** are deleted from storage at once; their records stay a day so the merchant can read why.
+- The corpus of hostile files is `apps/api/src/modules/media/test-support/corpus.ts`, run by the unit and integration tests.
+
 ### 6.5 Outbound requests to user-supplied addresses
 
 All such requests — importing images by URL, verifying domains, delivering webhooks (P8) — use one fetcher that:

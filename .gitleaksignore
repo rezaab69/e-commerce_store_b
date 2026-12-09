@@ -8,3 +8,12 @@ f5980da9dc6a8ec08783f29d2ff8dfd1ca028620:.env.example:generic-api-key:35
 
 # A test input that is one character too short for a Meilisearch master key.
 f5980da9dc6a8ec08783f29d2ff8dfd1ca028620:tools/infra/src/env.test.ts:generic-api-key:82
+
+# The public development imgproxy key and test keys of P2-WP1, as first pushed for review (PR #20).
+# Those lines now end in an inline `gitleaks:allow`, which keeps holding after the squash merge,
+# when this commit no longer exists on main; these five entries can then be removed.
+7ac0b237ec78d3ca2bc99a282796153de96d19af:.github/scripts/smoke-test-image.sh:generic-api-key:39
+7ac0b237ec78d3ca2bc99a282796153de96d19af:apps/api/.env.example:generic-api-key:63
+7ac0b237ec78d3ca2bc99a282796153de96d19af:apps/api/src/env.ts:generic-api-key:110
+7ac0b237ec78d3ca2bc99a282796153de96d19af:apps/api/src/modules/media/infrastructure/adapters.test.ts:generic-api-key:12
+7ac0b237ec78d3ca2bc99a282796153de96d19af:packages/testing/src/media.ts:generic-api-key:24

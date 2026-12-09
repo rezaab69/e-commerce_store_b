@@ -35,8 +35,8 @@ Application processes run on the host with hot reload; backing services run in c
 | PostgreSQL 18 | `localhost:5432` | Roles and extensions created by the bootstrap script |
 | Valkey | `localhost:6379` | — |
 | Meilisearch | `localhost:7700` | — |
-| Object storage emulator | `localhost:9000`, console `localhost:9001` | RustFS, S3-compatible, path-style addressing; bucket and its CORS rule created by the bootstrap script |
-| imgproxy | `localhost:8080` | Signed URLs with a development key |
+| Object storage emulator | `localhost:9000`, console `localhost:9001` | RustFS, S3-compatible, path-style addressing; bucket and its CORS rule created by the bootstrap script. The API's `STORAGE_*` settings default to it (`apps/api/.env.example`) |
+| imgproxy | `localhost:8080` | Signed URLs with a development key; the API's `IMGPROXY_*` settings default to it |
 | Mailpit | SMTP `localhost:1025`, inbox `http://localhost:8025` | Catches every outgoing email |
 | Telemetry (optional profile) | Viewer `http://localhost:16686`, OTLP `http://localhost:4318`, metrics `http://localhost:8889/metrics` | Jaeger 2 as collector and trace viewer, started with `SB_TELEMETRY=true`; the apps export to it when `OTEL_EXPORTER_OTLP_ENDPOINT` points there |
 

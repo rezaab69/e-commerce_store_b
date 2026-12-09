@@ -59,6 +59,16 @@ async function invitation(): Promise<string> {
   return String(created.body.id);
 }
 
+/** A fresh upload slot of the merchant's store: its media, pending. */
+async function mediaSlot(): Promise<{ id: string; version: number }> {
+  const created = await as(merchant.cookie)(
+    'POST',
+    `/admin/v1/stores/${merchant.storeId}/media/uploads`,
+    { filename: 'audited.png', contentType: 'image/png', byteSize: 1_000 },
+  );
+  return created.body.media as { id: string; version: number };
+}
+
 /** One successful call of each audited route, by operationId. */
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateOrganization: () =>
@@ -115,6 +125,32 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       'DELETE',
       `/admin/v1/stores/${merchant.storeId}/invitations/${await invitation()}`,
     ),
+  createMediaUpload: () =>
+    as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/media/uploads`, {
+      filename: 'lamp.png',
+      contentType: 'image/png',
+      byteSize: 1_000,
+    }),
+  completeMediaUpload: async () =>
+    as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/media/${(await mediaSlot()).id}/complete`,
+    ),
+  updateMedia: async () => {
+    const slot = await mediaSlot();
+    return harness.call('PATCH', `/admin/v1/stores/${merchant.storeId}/media/${slot.id}`, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(slot.version)}"` },
+      body: { alt: 'A desk lamp' },
+    });
+  },
+  deleteMedia: async () => {
+    const slot = await mediaSlot();
+    return harness.call('DELETE', `/admin/v1/stores/${merchant.storeId}/media/${slot.id}`, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(slot.version)}"` },
+    });
+  },
 };
 
 interface Entry {
