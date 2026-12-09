@@ -1001,7 +1001,7 @@ Notes:
   | Verify | Through the API with the worker running, against Meilisearch 1.56.2: a product was in the index within 357–894 ms of each change (created, renamed, stocked, added to a collection, its collection deleted, deleted) over three runs (bound 5 s). Another store's search, document count and identifiers return nothing, also for a filter value that tries to close its quotes. A store's reindex and the hourly check restore a damaged store; a reindex of every store keeps the product searchable throughout and swaps its index in |
   | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0011_search_index_queue.sql` is applied locally |
   | `pnpm security:licenses`, `security:audit` | Passed; `meilisearch` 0.63.0 is MIT with no dependencies. The audit lists the moderate `glob` and `minimatch` advisories seen before and a low, development-only `minimatch` 11.0.8 advisory, none from this change |
-  | `pnpm security:code`, `security:secrets` | Run after the commit |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed (Semgrep 0 findings in 497 files, the search sources among them; gitleaks no leaks in 42 commits) |
   | `pnpm api:diff` | No change (no route was added) |
   | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
 
