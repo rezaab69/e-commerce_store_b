@@ -36,7 +36,7 @@ backend_settings=(
   --env STORAGE_ACCESS_KEY_ID=smoke
   --env STORAGE_SECRET_ACCESS_KEY=smoke-secret-smoke
   --env IMGPROXY_URL=https://cdn.stores.storebuilder.example
-  --env IMGPROXY_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  --env IMGPROXY_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow (the public development key)
   --env IMGPROXY_SALT=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
 )
 

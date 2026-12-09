@@ -9,7 +9,7 @@ import { ImageSizeProbe } from './image-size-probe.ts';
 import { ImgproxyImageTransformer } from './imgproxy-image-transformer.ts';
 import { QueuedInspectionRequests } from './media-jobs.ts';
 
-const KEY = '0123456789abcdef'.repeat(4);
+const KEY = '0123456789abcdef'.repeat(4); // gitleaks:allow -- a test key
 const SALT = 'fedcba9876543210'.repeat(4);
 
 const transformer = new ImgproxyImageTransformer({

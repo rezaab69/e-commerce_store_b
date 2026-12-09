@@ -107,7 +107,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   STORAGE_SECRET_ACCESS_KEY: 'storebuilder-local-secret',
   STORAGE_FORCE_PATH_STYLE: 'true',
   IMGPROXY_URL: 'http://localhost:8080',
-  IMGPROXY_KEY: '0123456789abcdef'.repeat(4),
+  IMGPROXY_KEY: '0123456789abcdef'.repeat(4), // gitleaks:allow -- the public development key
   IMGPROXY_SALT: 'fedcba9876543210'.repeat(4),
 });
 

@@ -162,8 +162,13 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters.
-  const keys = await valkey.keys('ratelimit:auth:*');
+  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters, and with
+  // full Admin API buckets, since each case makes the fixture's requests in both stores and a fast
+  // runner would otherwise spend the burst (API design §8) within a few cases.
+  const keys = [
+    ...(await valkey.keys('ratelimit:auth:*')),
+    ...(await valkey.keys('ratelimit:admin:*')),
+  ];
   if (keys.length > 0) await valkey.del(...keys);
 });
 
@@ -176,6 +181,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
     cookie: merchant.cookie,
   });
+  expect(roles.status, roles.text).toBe(200);
   const [role] = roles.body.data as { id: string }[];
   const invited = await call('POST', `/admin/v1/stores/${merchant.storeId}/invitations`, {
     cookie: merchant.cookie,

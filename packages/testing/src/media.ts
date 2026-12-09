@@ -21,7 +21,7 @@ export interface TestMediaServices {
 
 const CREDENTIALS = { accessKeyId: 'sb-test-storage', secretAccessKey: 'sb-test-storage-secret' };
 const BUCKET = 'storebuilder-media-test';
-const IMGPROXY_KEY = '00112233445566778899aabbccddeeff'.repeat(2);
+const IMGPROXY_KEY = '00112233445566778899aabbccddeeff'.repeat(2); // gitleaks:allow -- a test key
 const IMGPROXY_SALT = 'ffeeddccbbaa99887766554433221100'.repeat(2);
 
 /** Starts both services and creates the private bucket; `stop` removes them and their data. */
