@@ -29,8 +29,8 @@ import { PartitionMaintenanceProcessor } from '../../system/partition-maintenanc
 import { WorkerModule } from '../../worker.module.ts';
 import { asControlTransaction } from '../database/control-transaction.ts';
 import { createLogger } from '../logging/logger.ts';
-import { DeadLetterInspector } from '../queue/dead-letters.ts';
-import { QUEUE_PREFIX, queueConnection } from '../queue/job.ts';
+import { DEAD_LETTER_QUEUE, DeadLetterInspector } from '../queue/dead-letters.ts';
+import { QUEUE_NAMES, QUEUE_PREFIX, queueConnection } from '../queue/job.ts';
 import { DATABASE, EVENT_SUBSCRIBERS } from '../tokens.ts';
 import { outboxStatus } from './events-command.ts';
 import { OutboxPublisher } from './outbox-publisher.ts';
@@ -108,7 +108,9 @@ beforeAll(async () => {
       type text not null
     );
     grant select, insert on platform.test_ledger to sb_runtime;`);
-  for (const name of ['events', 'dead-letter', 'scheduled']) {
+  // The worker below consumes every queue: jobs that earlier files left in any of them (such as
+  // media inspections without their files) would fail here and become dead letters of this test.
+  for (const name of [...QUEUE_NAMES, DEAD_LETTER_QUEUE]) {
     const queue = new Queue(name, {
       connection: queueConnection(env, 'sb-test-cleanup'),
       prefix: QUEUE_PREFIX,
