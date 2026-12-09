@@ -95,7 +95,22 @@ export function largeCatalogStatements(storeId: string, count = LARGE_CATALOG_SI
   ];
 }
 
-/** Fills the demo's large store (created by the demo step) with its catalog. */
+/**
+ * A level of zero at the store's default location for each variant without one, as the catalog's
+ * saves give them through inventory (P2-WP3); zero, so that the empty ledger sums to it.
+ */
+export function largeCatalogLevelsStatement(storeId: string): SQL {
+  return sql`
+      insert into tenant.inventory_levels (store_id, variant_id, location_id, on_hand, committed,
+        reserved, created_at, updated_at)
+      select v.store_id, v.id, l.id, 0, 0, 0, ${SEED_EPOCH}::timestamptz, ${SEED_EPOCH}::timestamptz
+      from tenant.product_variants v
+      join tenant.locations l on l.store_id = v.store_id and l.is_default
+      where v.store_id = ${storeId}::uuid and v.deleted_at is null
+      on conflict do nothing`;
+}
+
+/** Fills the demo's large store (created by the demo step) with its catalog and its levels. */
 export function largeCatalogSeed(): SeedStep {
   return defineSeed({
     name: 'large-catalog',
@@ -107,6 +122,7 @@ export function largeCatalogSeed(): SeedStep {
       if (store === undefined) throw new Error(`The ${LARGE_STORE_HANDLE} store is not seeded`);
       await db.transaction(async (tx) => {
         for (const statement of largeCatalogStatements(store.id)) await tx.execute(statement);
+        await tx.execute(largeCatalogLevelsStatement(store.id));
       });
     },
   });

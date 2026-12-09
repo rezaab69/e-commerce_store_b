@@ -68,12 +68,29 @@ export const productDeleted = defineEvent({
   data: z.object({ productId: typeIdSchema('product'), handle: z.string() }),
 });
 
+/**
+ * A variant's stock at a location changed: on hand, committed or reserved (P2-WP3). One event per
+ * level and change; consumers that need more read the level.
+ */
+export const inventoryLevelChanged = defineEvent({
+  type: 'inventory.level_changed',
+  version: 1,
+  aggregate: 'variant',
+  data: z.object({
+    variantId: typeIdSchema('variant'),
+    locationId: typeIdSchema('location'),
+    onHand: z.int(),
+    available: z.int(),
+  }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
   productCreated,
   productUpdated,
   productDeleted,
+  inventoryLevelChanged,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

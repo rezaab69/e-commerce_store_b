@@ -28,6 +28,7 @@ import type {
   FlagsReader,
   InvitationEmailRequests,
   InvitationEmailSender,
+  ProvisioningStep,
   StoreEntitlementsReader,
   TenancyDependencies,
 } from './application/ports.ts';
@@ -41,6 +42,7 @@ import { storeSettingsOf } from './infrastructure/postgres-store-settings.ts';
 import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
+import { ProvisioningSteps } from './application/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
 import { InvitationAcceptanceController } from './interface/invitation-acceptance.controller.ts';
 import { InvitationEmailProcessor } from './interface/invitation-email.processor.ts';
@@ -76,6 +78,7 @@ function dependencies(
     readonly requests: InvitationEmailRequests;
     readonly sender: InvitationEmailSender;
   },
+  provisioning: Iterable<ProvisioningStep>,
 ): TenancyDependencies {
   return {
     store: new PostgresTenancyStore(db, domains, plans.subscriptions, units),
@@ -84,7 +87,7 @@ function dependencies(
     flags: plans.flags,
     clock,
     ids,
-    provisioning: [settingsStep(units, clock), countersStep(units)],
+    provisioning,
     cellId: CELL_ID,
     accounts,
     tokens: new RandomSecretTokens(),
@@ -155,6 +158,7 @@ class InvitationQueueCloser implements OnApplicationShutdown {
         INVITATION_QUEUE,
         LOGGER,
         ERROR_REPORTER,
+        ProvisioningSteps,
       ],
       useFactory: (
         env: ApiEnv,
@@ -170,6 +174,7 @@ class InvitationQueueCloser implements OnApplicationShutdown {
         queue: Queue,
         logger: Logger,
         errors: ErrorReporter,
+        provisioning: ProvisioningSteps,
       ): TenancyUseCases =>
         createTenancyUseCases(
           dependencies(
@@ -191,14 +196,21 @@ class InvitationQueueCloser implements OnApplicationShutdown {
               }),
               sender: { send: notInThisProcess('Sending email') },
             },
+            provisioning,
           ),
         ),
+    },
+    {
+      provide: ProvisioningSteps,
+      inject: [UnitOfWork, CLOCK],
+      useFactory: (units: UnitOfWork, clock: Clock): ProvisioningSteps =>
+        new ProvisioningSteps([settingsStep(units, clock), countersStep(units)]),
     },
     AccountOrganizationHook,
     // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
     { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
   ],
-  exports: [STORE_ACCESS],
+  exports: [STORE_ACCESS, ProvisioningSteps],
 })
 export class TenancyModule {}
 
@@ -229,10 +241,22 @@ export class TenancyModule {}
         email: EmailProvider,
       ): TenancyUseCases =>
         createTenancyUseCases(
-          dependencies(env, db, clock, ids, domains, units, accounts, WORKER_PLANS, {
-            requests: { request: notInThisProcess('Queueing email') },
-            sender: new LocalizedInvitationEmailSender(email),
-          }),
+          dependencies(
+            env,
+            db,
+            clock,
+            ids,
+            domains,
+            units,
+            accounts,
+            WORKER_PLANS,
+            {
+              requests: { request: notInThisProcess('Queueing email') },
+              sender: new LocalizedInvitationEmailSender(email),
+            },
+            // The worker creates no store, so it never provisions one.
+            [],
+          ),
         ),
     },
     InvitationEmailProcessor,

@@ -210,6 +210,8 @@ Untracked variants skip all of this.
 
 Every change to `on_hand` or `committed` writes an `inventory_movements` row in the same transaction; the ledger always sums to the level (NFR-DATA-03).
 
+A staff adjustment (P2-WP3) is a delta or a count; a count records the difference, and a count that matches records nothing. One request may change up to 100 variants at one location, all or none: it locks the variants' settings and then their levels (`FOR UPDATE`, in variant order, so that two requests cannot deadlock), decides every change, and only then writes the levels, their movements and an `inventory.level_changed` event each. For a "stop selling" variant a decrease may not take `available` below zero; a "continue selling" variant may go negative. Untracked variants cannot be adjusted.
+
 ### 6.3 No overselling
 
 Reservation is one atomic statement. If it updates no row, there is not enough stock:

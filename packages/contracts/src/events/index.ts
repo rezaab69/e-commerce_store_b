@@ -1,6 +1,7 @@
 export {
   EVENT_CATALOG,
   eventDefinition,
+  inventoryLevelChanged,
   productCreated,
   productDeleted,
   productUpdated,

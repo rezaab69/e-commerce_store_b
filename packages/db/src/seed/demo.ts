@@ -1,13 +1,14 @@
 // The demo organization (P1.9.2): two stores and a user for each store role, all signing in with
 // DEMO_PASSWORD. It writes what creating an organization and its stores, inviting staff and
-// provisioning would write (tenancy, domains, billing): a platform domain, a trial on the latest
-// growth plan, the store's settings and counters. No events are recorded: nothing subscribes to
+// provisioning would write (tenancy, domains, billing, inventory): a platform domain, a trial on the
+// latest growth plan, the store's settings and counters, and its default location. No events are recorded: nothing subscribes to
 // them in P1, and a seed has no request to answer. For local development and end-to-end tests only.
 import type { Uuid } from '@sb/core';
 import { desc, eq, isNull } from 'drizzle-orm';
 
 import {
   domains,
+  locations,
   organizationMembers,
   organizations,
   plans,
@@ -225,6 +226,18 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
               { storeId, key: 'order_number', value: 1000 },
               { storeId, key: 'invoice_number', value: 0 },
             ])
+            .onConflictDoNothing();
+          // Inventory's provisioning step: the default location (P2.3.1); one per store.
+          await tx
+            .insert(locations)
+            .values({
+              storeId,
+              name: 'Default location',
+              isDefault: true,
+              isActive: true,
+              createdAt: now,
+              updatedAt: now,
+            })
             .onConflictDoNothing();
           // The owner owns every store; the staff work in the first one.
           const members = demoUsers

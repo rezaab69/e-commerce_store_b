@@ -200,6 +200,8 @@ export interface CatalogTestbed {
   /** Ready images of the media library, by identifier. */
   readonly images: Map<Uuid, CatalogImage>;
   readonly events: RecordedEvent[];
+  /** What the variant listeners heard, one list of variant ids per save. */
+  readonly savedVariants: Uuid[][];
   /** The store's product limit; `null` without one. */
   limit: number | null;
   /** A new ready image of the library. */
@@ -214,6 +216,7 @@ export function catalogTestbed(options: { maxVariants?: number } = {}): CatalogT
   const products = new InMemoryProductRepository();
   const images = new Map<Uuid, CatalogImage>();
   const events: RecordedEvent[] = [];
+  const savedVariants: Uuid[][] = [];
   const pick = (wanted: readonly Uuid[]): ReadonlyMap<Uuid, CatalogImage> =>
     new Map(
       wanted.flatMap((id) => {
@@ -226,6 +229,7 @@ export function catalogTestbed(options: { maxVariants?: number } = {}): CatalogT
     products,
     images,
     events,
+    savedVariants,
     limit: null,
     addImage: () => {
       const id = ids.next();
@@ -271,6 +275,12 @@ export function catalogTestbed(options: { maxVariants?: number } = {}): CatalogT
                 }
               : ok(undefined),
           ),
+      },
+      variantListeners: {
+        saved: (variantIds) => {
+          savedVariants.push([...variantIds]);
+          return Promise.resolve();
+        },
       },
       maxVariants: options.maxVariants ?? 100,
     } satisfies CatalogDependencies),

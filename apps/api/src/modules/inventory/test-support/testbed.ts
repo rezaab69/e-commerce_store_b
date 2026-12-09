@@ -1,0 +1,237 @@
+// In-memory adapters of the inventory ports, for the use-case unit tests (testing strategy §7).
+// Row locks, constraints, the outbox and row-level security are proven by the integration tests
+// against PostgreSQL.
+import { createUuidV7Generator, type ManualClock, manualClock, type Uuid } from '@sb/core';
+
+import type {
+  CreatedPosition,
+  InventoryActor,
+  InventoryRepository,
+  LevelRecord,
+  LocationRecord,
+  MovementRecord,
+  VariantSettings,
+} from '../application/ports.ts';
+import { createInventoryUseCases, type InventoryUseCases } from '../application/inventory.ts';
+import type { InventoryPolicy } from '../domain/stock.ts';
+
+function newerFirst(a: CreatedPosition, b: CreatedPosition): number {
+  return b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+}
+
+class InMemoryInventory implements InventoryRepository {
+  readonly locations = new Map<Uuid, LocationRecord>();
+  readonly levels = new Map<string, LevelRecord>();
+  readonly movements: MovementRecord[] = [];
+  readonly #ids: () => Uuid;
+
+  constructor(ids: () => Uuid) {
+    this.#ids = ids;
+  }
+
+  level(variantId: Uuid, locationId: Uuid): LevelRecord | undefined {
+    return this.levels.get(`${variantId}:${locationId}`);
+  }
+
+  defaultLocation(): Promise<LocationRecord | null> {
+    return Promise.resolve([...this.locations.values()].find(({ isDefault }) => isDefault) ?? null);
+  }
+
+  findLocation(id: Uuid): Promise<LocationRecord | null> {
+    return Promise.resolve(this.locations.get(id) ?? null);
+  }
+
+  listLocations(after: CreatedPosition | null, limit: number): Promise<readonly LocationRecord[]> {
+    const sorted = [...this.locations.values()].sort((a, b) => -newerFirst(a, b));
+    return Promise.resolve(
+      sorted.filter((row) => after === null || -newerFirst(row, after) > 0).slice(0, limit),
+    );
+  }
+
+  async ensureDefaultLocation(location: { id: Uuid; name: string }, now: Date): Promise<void> {
+    if ((await this.defaultLocation()) !== null) return;
+    this.locations.set(location.id, {
+      id: location.id,
+      name: location.name,
+      isDefault: true,
+      isActive: true,
+      createdAt: now,
+    });
+  }
+
+  ensureLevels(locationId: Uuid, variantIds: readonly Uuid[], now: Date): Promise<void> {
+    for (const variantId of variantIds) {
+      if (this.level(variantId, locationId) !== undefined) continue;
+      this.levels.set(`${variantId}:${locationId}`, {
+        id: this.#ids(),
+        variantId,
+        locationId,
+        onHand: 0,
+        committed: 0,
+        reserved: 0,
+        updatedAt: now,
+      });
+    }
+    return Promise.resolve();
+  }
+
+  lockLevels(
+    locationId: Uuid,
+    variantIds: readonly Uuid[],
+  ): Promise<ReadonlyMap<Uuid, LevelRecord>> {
+    return Promise.resolve(
+      new Map(
+        variantIds.flatMap((variantId) => {
+          const level = this.level(variantId, locationId);
+          return level === undefined ? [] : [[variantId, level] as const];
+        }),
+      ),
+    );
+  }
+
+  setOnHand(levelId: Uuid, onHand: number, now: Date): Promise<void> {
+    for (const [key, level] of this.levels) {
+      if (level.id === levelId) this.levels.set(key, { ...level, onHand, updatedAt: now });
+    }
+    return Promise.resolve();
+  }
+
+  recordMovement(movement: MovementRecord): Promise<void> {
+    this.movements.push(movement);
+    return Promise.resolve();
+  }
+
+  listLevels(query: {
+    locationId: Uuid;
+    variantIds: readonly Uuid[] | null;
+    after: Uuid | null;
+    limit: number;
+  }): Promise<readonly LevelRecord[]> {
+    return Promise.resolve(
+      [...this.levels.values()]
+        .filter(
+          (level) =>
+            level.locationId === query.locationId &&
+            (query.variantIds === null || query.variantIds.includes(level.variantId)) &&
+            (query.after === null || level.variantId > query.after),
+        )
+        .sort((a, b) => (a.variantId < b.variantId ? -1 : 1))
+        .slice(0, query.limit),
+    );
+  }
+
+  listMovements(query: {
+    locationId: Uuid | null;
+    variantIds: readonly Uuid[] | null;
+    after: CreatedPosition | null;
+    limit: number;
+  }): Promise<readonly MovementRecord[]> {
+    return Promise.resolve(
+      [...this.movements]
+        .sort(newerFirst)
+        .filter(
+          (movement) =>
+            (query.locationId === null || movement.locationId === query.locationId) &&
+            (query.variantIds === null || query.variantIds.includes(movement.variantId)) &&
+            (query.after === null || newerFirst(query.after, movement) > 0),
+        )
+        .slice(0, query.limit),
+    );
+  }
+}
+
+interface TestVariant extends VariantSettings {
+  removed: boolean;
+}
+
+interface RecordedLevelEvent {
+  readonly variantId: Uuid;
+  readonly onHand: number;
+  readonly actor: InventoryActor;
+}
+
+export interface InventoryTestbed {
+  readonly useCases: InventoryUseCases;
+  readonly clock: ManualClock;
+  readonly inventory: InMemoryInventory;
+  readonly variants: Map<Uuid, TestVariant>;
+  readonly events: RecordedLevelEvent[];
+  /** Whether the last `settings` call asked to lock the variants. */
+  readonly locked: boolean[];
+  /** A new variant of `productId`, tracked with `policy` unless told otherwise. */
+  addVariant(
+    productId: Uuid,
+    options?: { readonly policy?: InventoryPolicy; readonly tracked?: boolean },
+  ): Uuid;
+  newId(): Uuid;
+}
+
+export const STAFF: InventoryActor = {
+  type: 'user',
+  id: '0193a9c4-1a2b-7c3d-8e4f-000000000001' as Uuid,
+};
+
+export function inventoryTestbed(): InventoryTestbed {
+  const clock = manualClock(new Date('2026-12-09T10:00:00.000Z'));
+  const generator = createUuidV7Generator({ clock });
+  const newId = (): Uuid => generator.next();
+  const inventory = new InMemoryInventory(newId);
+  const variants = new Map<Uuid, TestVariant>();
+  const events: RecordedLevelEvent[] = [];
+  const locked: boolean[] = [];
+  return {
+    clock,
+    inventory,
+    variants,
+    events,
+    locked,
+    newId,
+    addVariant: (productId, options = {}) => {
+      const id = newId();
+      variants.set(id, {
+        id,
+        productId,
+        tracked: options.tracked ?? true,
+        policy: options.policy ?? 'deny',
+        removed: false,
+      });
+      return id;
+    },
+    useCases: createInventoryUseCases({
+      clock,
+      ids: generator,
+      inventory: () => inventory,
+      variants: {
+        settings: (ids, { lock }) => {
+          locked.push(lock);
+          return Promise.resolve(
+            new Map(
+              ids.flatMap((id) => {
+                const variant = variants.get(id);
+                return variant === undefined || variant.removed
+                  ? []
+                  : [[id, { ...variant }] as const];
+              }),
+            ),
+          );
+        },
+        idsOfProduct: (productId, { includeRemoved }) =>
+          Promise.resolve(
+            [...variants.values()]
+              .filter(
+                (variant) =>
+                  variant.productId === productId && (includeRemoved || !variant.removed),
+              )
+              .map(({ id }) => id)
+              .sort(),
+          ),
+      },
+      events: {
+        record: (level, actor) => {
+          events.push({ variantId: level.variantId, onHand: level.onHand, actor });
+          return Promise.resolve();
+        },
+      },
+    }),
+  };
+}

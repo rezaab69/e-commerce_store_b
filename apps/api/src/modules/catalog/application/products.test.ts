@@ -501,3 +501,41 @@ describe('products showing media that is deleted (MED-003)', () => {
     expect(bed.events.at(-1)).toMatchObject({ kind: 'updated', productId: product.id });
   });
 });
+
+describe('telling other modules about saved variants (P2-WP3)', () => {
+  it('passes the live variants of a created, changed or duplicated product to every listener', async () => {
+    const bed = catalogTestbed();
+    const created = valueOf(
+      await bed.useCases.createProduct.execute(TEST_STORE, {
+        ...SHIRT,
+        options: [{ name: 'Size', values: ['S', 'M'] }],
+      }),
+    );
+    const changed = updated(
+      valueOf(
+        await bed.useCases.updateProduct.execute(created.id, created.version, {
+          options: [{ name: 'Size', values: ['S', 'M', 'L'] }],
+        }),
+      ),
+    );
+    const copy = valueOf(
+      await bed.useCases.duplicateProduct.execute(TEST_STORE, created.id, { status: 'draft' }),
+    );
+
+    expect(bed.savedVariants).toEqual([
+      created.variants.map(({ id }) => id),
+      changed.variants.map(({ id }) => id),
+      copy.variants.map(({ id }) => id),
+    ]);
+    expect(changed.variants).toHaveLength(3);
+  });
+
+  it('tells nobody about a refused change', async () => {
+    const bed = catalogTestbed();
+    const created = valueOf(await bed.useCases.createProduct.execute(TEST_STORE, SHIRT));
+
+    await bed.useCases.updateProduct.execute(created.id, created.version + 1, { title: 'Late' });
+
+    expect(bed.savedVariants).toHaveLength(1);
+  });
+});

@@ -166,6 +166,22 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       body: { status: 'active' },
     });
   },
+  adjustInventory: async () => {
+    const created = await as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/products`,
+      { title: 'Counted lamp' },
+    );
+    const [variant] = created.body.variants as { id: string }[];
+    return as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/inventory/adjustments`,
+      {
+        reason: 'received',
+        changes: [{ variantId: variant?.id, onHand: 4 }],
+      },
+    );
+  },
   deleteProduct: async () => {
     const created = await product();
     return harness.call('DELETE', `/admin/v1/stores/${merchant.storeId}/products/${created.id}`, {

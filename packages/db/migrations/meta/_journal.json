@@ -64,6 +64,13 @@
       "when": 1796824041598,
       "tag": "0008_catalog_products",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796839766952,
+      "tag": "0009_inventory",
+      "breakpoints": true
     }
   ]
 }

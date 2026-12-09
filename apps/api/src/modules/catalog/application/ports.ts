@@ -4,6 +4,7 @@
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { OptionSpec } from '../domain/variant-matrix.ts';
+import type { VariantListener } from './variant-listeners.ts';
 
 export type ProductStatus = 'draft' | 'active' | 'archived';
 export type InventoryPolicy = 'deny' | 'continue';
@@ -173,6 +174,8 @@ export interface CatalogDependencies {
   readonly richText: RichTextSanitizer;
   readonly events: ProductEvents;
   readonly limits: ProductLimits;
+  /** Other modules that keep something per variant (`VariantListenerRegistry`). */
+  readonly variantListeners: VariantListener;
   /** The most variants a product may have (CAT-002): 100 unless configured. */
   readonly maxVariants: number;
 }

@@ -8,18 +8,28 @@ import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { MediaAccess, MediaModule, MediaReferenceRegistry } from '../media/index.ts';
 import { type CatalogUseCases, createCatalogUseCases } from './application/products.ts';
+import { VariantListenerRegistry } from './application/variant-listeners.ts';
 import { CATALOG_USE_CASES } from './catalog.tokens.ts';
 import {
   EntitlementProductLimits,
   MediaLibraryImages,
   OutboxProductEvents,
 } from './infrastructure/catalog-adapters.ts';
+import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
 import { ProductsController } from './interface/products.controller.ts';
 
 const useCasesProvider = {
   provide: CATALOG_USE_CASES,
-  inject: [API_ENV, CLOCK, ID_GENERATOR, UnitOfWork, EntitlementsService, MediaAccess],
+  inject: [
+    API_ENV,
+    CLOCK,
+    ID_GENERATOR,
+    UnitOfWork,
+    EntitlementsService,
+    MediaAccess,
+    VariantListenerRegistry,
+  ],
   useFactory: (
     env: ApiEnv,
     clock: Clock,
@@ -27,6 +37,7 @@ const useCasesProvider = {
     units: UnitOfWork,
     entitlements: EntitlementsService,
     media: MediaAccess,
+    variantListeners: VariantListenerRegistry,
   ): CatalogUseCases =>
     createCatalogUseCases({
       clock,
@@ -36,6 +47,7 @@ const useCasesProvider = {
       richText: new DomPurifyRichTextSanitizer(),
       events: new OutboxProductEvents(units),
       limits: new EntitlementProductLimits(entitlements),
+      variantListeners,
       maxVariants: env.CATALOG_VARIANTS_MAX,
     }),
 };
@@ -63,6 +75,17 @@ class ProductMediaRegistration implements OnModuleInit {
 @Module({
   imports: [BillingModule, MediaModule],
   controllers: [ProductsController],
-  providers: [useCasesProvider, ProductMediaRegistration],
+  providers: [
+    useCasesProvider,
+    ProductMediaRegistration,
+    // Modules that keep something per variant register with it (`VariantListenerRegistry.register`).
+    { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
+    {
+      provide: CatalogVariants,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new CatalogVariants(units),
+    },
+  ],
+  exports: [VariantListenerRegistry, CatalogVariants],
 })
 export class CatalogModule {}

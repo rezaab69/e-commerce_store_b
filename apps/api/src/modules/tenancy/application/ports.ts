@@ -279,7 +279,8 @@ export interface TenancyStore {
 /**
  * One step of provisioning (P1.2.4): creates part of a new store's own data, in the store's
  * tenant transaction. Steps are idempotent, so the pipeline can run again after a failure.
- * Later phases add theirs (location, menus, theme).
+ * Other modules register theirs with `ProvisioningSteps` (inventory's default location; menus and a
+ * theme later).
  */
 export interface ProvisioningStep {
   readonly key: string;
@@ -388,7 +389,8 @@ export interface TenancyDependencies {
   readonly flags: FlagsReader;
   readonly clock: Clock;
   readonly ids: IdGenerator;
-  readonly provisioning: readonly ProvisioningStep[];
+  /** Run in order for each new store; `ProvisioningSteps` lets other modules add theirs. */
+  readonly provisioning: Iterable<ProvisioningStep>;
   /** The cell new stores are placed in (system architecture §7.6). */
   readonly cellId: string;
   readonly accounts: Accounts;

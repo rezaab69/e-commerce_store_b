@@ -34,7 +34,10 @@ async function snapshot(): Promise<unknown[]> {
            (select count(*) from tenant.store_settings x where x.store_id = s.id) as settings,
            (select count(*) from tenant.store_counters c where c.store_id = s.id) as counters,
            (select count(*) from tenant.products p where p.store_id = s.id) as products,
-           (select count(*) from tenant.product_variants v where v.store_id = s.id) as variants
+           (select count(*) from tenant.product_variants v where v.store_id = s.id) as variants,
+           (select count(*) from tenant.locations l
+             where l.store_id = s.id and l.is_default) as locations,
+           (select count(*) from tenant.inventory_levels i where i.store_id = s.id) as levels
       from platform.organizations o
       join platform.stores s on s.organization_id = o.id
       join platform.domains d on d.store_id = s.id
@@ -64,6 +67,9 @@ describe('the demo seed', () => {
           // A quarter of the large store's products have six variants, the rest one.
           products: handle === LARGE_STORE_HANDLE ? String(LARGE_CATALOG_SIZE) : '0',
           variants: handle === LARGE_STORE_HANDLE ? '22500' : '0',
+          // Every store has its default location, and every variant a level there.
+          locations: '1',
+          levels: handle === LARGE_STORE_HANDLE ? '22500' : '0',
         })),
     );
     expect(await snapshot()).toEqual(first);

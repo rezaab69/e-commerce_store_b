@@ -87,6 +87,15 @@ abstract class CatalogUseCase {
     return record === null ? { ok: false, error: PRODUCT_NOT_FOUND } : ok(await this.view(record));
   }
 
+  /** The product as just saved, after telling the variant listeners about its variants. */
+  protected async saved(productId: Uuid): Promise<Result<ProductView, AppError>> {
+    const product = await this.found(productId);
+    if (product.ok) {
+      await this.deps.variantListeners.saved(product.value.variants.map(({ id }) => id));
+    }
+    return product;
+  }
+
   /**
    * Problems with media a product starts to show: each must be a ready image of the library. Those
    * that are stay locked against deletion until the unit ends.
@@ -133,7 +142,7 @@ abstract class CatalogUseCase {
       const outcome = await repository.insert(id, { ...state, handle: chosen }, now);
       if (outcome === 'saved') {
         await this.deps.events.record('created', { id, handle: chosen, status: state.status }, now);
-        return this.found(id);
+        return this.saved(id);
       }
       if (handle !== undefined) break;
     }
@@ -234,7 +243,7 @@ class UpdateProduct extends CatalogUseCase {
         : ok({ kind: 'conflict', current: await this.view(latest) });
     }
     await this.deps.events.record('updated', { id: productId, handle, status: state.status }, now);
-    const product = await this.found(productId);
+    const product = await this.saved(productId);
     return product.ok ? ok({ kind: 'updated', product: product.value }) : product;
   }
 }

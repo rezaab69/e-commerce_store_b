@@ -22,14 +22,14 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 2 | In progress |
+| P2 | Catalog, media and inventory | 7 | 3 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **16** | |
+| | **Total** | **82** | **19** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -883,13 +883,44 @@ Follow-ups:
 
 **Covers:** INV-001, INV-002, INV-003 · **Depends on:** P2-WP2 · **Spec:** [Commerce flows §6][flows] · [Testing §5.3][test]
 
-- [ ] P2.3.1 — Schema: `locations` (a default created at provisioning), `inventory_levels`, `inventory_movements`, `inventory_reservations`
-- [ ] P2.3.2 — Atomic operations `adjust` and `set`, each writing its ledger row in the same transaction
-- [ ] P2.3.3 — Tracking flag and out-of-stock policy per variant; computed availability
-- [ ] P2.3.4 — Admin API: levels, single and bulk adjustments, movement history
-- [ ] P2.3.5 — Event `inventory.level_changed`
-- [ ] P2.3.6 — Concurrency and property tests for the invariants
-- [ ] Verify — of 100 concurrent decrements against 10 units of a "stop selling" variant, exactly 10 succeed; the ledger sums to the level
+- [x] P2.3.1 — Schema: `locations` (a default created at provisioning), `inventory_levels`, `inventory_movements`, `inventory_reservations`
+- [x] P2.3.2 — Atomic operations `adjust` and `set`, each writing its ledger row in the same transaction
+- [x] P2.3.3 — Tracking flag and out-of-stock policy per variant; computed availability
+- [x] P2.3.4 — Admin API: levels, single and bulk adjustments, movement history
+- [x] P2.3.5 — Event `inventory.level_changed`
+- [x] P2.3.6 — Concurrency and property tests for the invariants
+- [x] Verify — of 100 concurrent decrements against 10 units of a "stop selling" variant, exactly 10 succeed; the ledger sums to the level
+
+Notes:
+
+- **Hooks between modules are synchronous registries, not event subscribers.** Inventory registers a provisioning step (`default-location`) with tenancy's new `ProvisioningSteps`, and a `VariantListener` with the catalog's new `VariantListenerRegistry`. Both run in the transaction of the change: a store is never provisioned without its default location, and a variant never exists without its level. Registries follow the pattern of the media module's `MediaReferenceRegistry` (P2-WP2). The worker's provisioning steps stay tenancy's own, since the worker creates no stores.
+- **Levels exist for every live variant at the default location.** They come from the migration's backfill for existing stores (`0009_inventory.sql`: one default location per store and a zero level per live variant, set per store because the migrator is subject to row-level security), the catalog listener for new variants, and an upsert on adjustment. The demo seed writes the default locations, and `largeCatalogLevelsStatement` the large store's 22,500 zero levels; zero keeps the empty ledger summing to them.
+- **Adjustments lock rather than use one conditional `UPDATE`.** Commerce flows §6.3 specifies a single statement for reservations (P4). A staff adjustment carries up to 100 changes that must apply all or none, so it locks the variants' settings (`FOR SHARE`) and then their levels (`FOR UPDATE`, in variant order, which prevents deadlocks), decides every change, and only then writes. Commerce flows §6.2 now describes this.
+- **The reason is an enum.** `correction`, `received`, `returned`, `damaged`, `theft_or_loss`, `promotion`, `other`; the table requires it exactly for `adjustment` movements. The data model had left reasons open.
+- **Reservation index** is the partial `(store_id, expires_at) WHERE status = 'active'` instead of the data model's `(status, expires_at)`, because every tenant index starts with `store_id` (the migration lint). Data model §4 is updated.
+- **Actors.** Movements accept `staff`, which nothing writes before platform staff act in stores (P7); the module's actor type and the outbox use `user`, `shopper`, `app` and `system`. Movement identifiers are not exposed, so there is no TypeID prefix for them.
+- **The default location is named `Default location`** in English, as the store's data rather than interface text; renaming it comes with locations management (P9).
+- **The verify step runs through the use cases, not HTTP.** The Admin API allows 20 requests a second per session (burst 40), so 100 concurrent HTTP calls would mostly answer `429`. The test runs 100 adjustments concurrently, each in its own unit of work of the API's `UnitOfWork`, as a request does. A 12-request HTTP burst separately proves the `409` path.
+- **Progress table:** the total read 16 after P2-WP2 though the phases' rows summed to 18; it now reads 19.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages) on the second run. `@sb/api` has 713 tests in 81 files: inventory's `domain/stock.test.ts` (13, with fast-check properties) and `application/inventory.test.ts`, the catalog's listener tests and tenancy's `provisioning-steps.test.ts`. `@sb/db` has 74 tests, the inventory schema's rules among them. In the first full run `flag-rules.test.ts` (platform) timed out at 5 s under load again, as noted for P2-WP2; it passed alone three times and in the rerun |
+  | `pnpm coverage:report` | Passed; `@sb/api` 87.71 % lines, 82.01 % branches, 82.31 % functions; `@sb/db` 82.35 % functions |
+  | `pnpm test:integration` | Passed; API 380 tests in 17 files (`inventory.int.test.ts` 10; the isolation suite and the role × endpoint matrix cover the four new routes; the audit suite has an `adjustInventory` scenario), `@sb/db` 53 (the seed writes 3 default locations and 22,500 levels, nothing new on a second run), `@sb/testing` 5 |
+  | Verify | Of 100 concurrent decrements of 1 against 10 units of a "stop selling" variant, exactly 10 succeed and 90 answer `insufficient_stock`. On hand ends at 0, the ledger sums to 0, and there are 11 movements (737 ms). A property test of 15 runs of up to 30 random concurrent changes over three variants keeps every level equal to its ledger and never below zero. 20 adjustments of two variants in opposite orders do not deadlock. A 12-request HTTP burst against 5 units answers 5 × `200` and 7 × `409` |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0009_inventory.sql` is applied locally: 24 stores got default locations, and 22,500 live variants got levels |
+  | `pnpm security:licenses`, `security:audit` | Passed (no dependency changed; the moderate `glob` and `minimatch` advisories were there before) |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed (Semgrep 0 findings in 466 files, the inventory module's among them; gitleaks no leaks in 38 commits) |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the inventory routes) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2-WP6: the editor's inventory section and the adjustment dialog on these routes.
+- P4: reservations, sales, fulfillments, cancellations and restocks write their movements through this module, the reservation as the single conditional statement of commerce flows §6.3.
+- P2-WP4 and P2-WP5: automated collections and the search indexer subscribe to `inventory.level_changed`.
 
 ### P2-WP4 — Collections
 
