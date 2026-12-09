@@ -1,5 +1,5 @@
-// The Valkey client of the API process: caches and rate limits come later; today it backs the
-// readiness check. The API starts and serves without Valkey (system architecture §15), so the
+// The Valkey client of the API and worker processes: caches, rate limits, the readiness check,
+// and the search index's reindex flag in the worker. The API starts and serves without Valkey (system architecture §15), so the
 // connection is opened in the background and retried, and commands fail fast while it is down.
 import {
   Global,

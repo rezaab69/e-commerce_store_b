@@ -10,6 +10,7 @@ import type { TestProject } from 'vitest/node';
 
 import { POSTGRES_IMAGE, VALKEY_IMAGE } from './images.ts';
 import { startMediaServices, type TestMediaServices } from './media.ts';
+import { startSearchServices, type TestSearchServices } from './search.ts';
 
 /** Connection URLs of the test database, one per role of data model §1.1. */
 export interface TestDatabaseUrls {
@@ -28,11 +29,15 @@ export interface TestServices {
   readonly valkeyUrl: string;
   /** Object storage and imgproxy, when the setup asked for them. */
   readonly media?: TestMediaServices;
+  /** Meilisearch, when the setup asked for it. */
+  readonly search?: TestSearchServices;
 }
 
 export interface TestServicesOptions {
   /** Also start object storage and imgproxy (`TestServices.media`). */
   readonly media?: boolean;
+  /** Also start Meilisearch (`TestServices.search`). */
+  readonly search?: boolean;
 }
 
 declare module 'vitest' {
@@ -121,17 +126,24 @@ async function startValkey(): Promise<{ container: StartedTestContainer; url: st
 export async function startTestServices(
   options: TestServicesOptions = {},
 ): Promise<TestServices & { stop: () => Promise<void> }> {
-  const [postgres, valkey, media] = await Promise.all([
+  const [postgres, valkey, media, search] = await Promise.all([
     startPostgres(),
     startValkey(),
     options.media === true ? startMediaServices() : Promise.resolve(undefined),
+    options.search === true ? startSearchServices() : Promise.resolve(undefined),
   ]);
   return {
     database: postgres.urls,
     valkeyUrl: valkey.url,
     ...(media === undefined ? {} : { media }),
+    ...(search === undefined ? {} : { search }),
     stop: async () => {
-      await Promise.all([postgres.container.stop(), valkey.container.stop(), media?.stop()]);
+      await Promise.all([
+        postgres.container.stop(),
+        valkey.container.stop(),
+        media?.stop(),
+        search?.stop(),
+      ]);
     },
   };
 }
@@ -163,7 +175,7 @@ export function createTestServicesSetup(
       const services = await startTestServices(options);
       stop = services.stop;
       await prepare(services);
-      const { media } = services;
+      const { media, search } = services;
       project.provide('testServices', {
         database: services.database,
         valkeyUrl: services.valkeyUrl,
@@ -180,6 +192,9 @@ export function createTestServicesSetup(
                 imgproxySalt: media.imgproxySalt,
               },
             }),
+        ...(search === undefined
+          ? {}
+          : { search: { url: search.url, masterKey: search.masterKey } }),
       });
     },
     teardown: async () => {

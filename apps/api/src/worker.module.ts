@@ -16,6 +16,16 @@ import {
   MediaWorkerModule,
 } from './modules/media/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
+import {
+  ProductIndexSubscriber,
+  SearchCheckProcessor,
+  SearchConsistencyScheduleProcessor,
+  SearchReindexAllProcessor,
+  SearchReindexBuildProcessor,
+  SearchReindexStoreProcessor,
+  SearchSyncProcessor,
+  SearchWorkerModule,
+} from './modules/search/index.ts';
 import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
@@ -26,6 +36,7 @@ import { IdempotencyCleanupProcessor } from './runtime/http/idempotency-cleanup.
 import type { EventSubscriber } from './runtime/events/subscriber.ts';
 import { type JobProcessor, WorkerHost } from './runtime/queue/worker-host.ts';
 import { RuntimeModule } from './runtime/runtime.module.ts';
+import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { SystemWorkerModule } from './system/system.module.ts';
@@ -42,19 +53,22 @@ export class WorkerModule {
       imports: [
         RuntimeModule.forRoot(env, logger, errors),
         DatabaseModule,
+        // The search index's reindex flag (P2-WP5).
+        ValkeyModule,
         EmailModule,
         IdentityWorkerModule,
         TenancyWorkerModule,
         MediaWorkerModule,
         CatalogWorkerModule,
         InventoryWorkerModule,
+        SearchWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
         {
           // The event subscribers of the modules (system architecture §10.1).
           provide: EVENT_SUBSCRIBERS,
-          inject: [CollectionMembershipSubscriber],
+          inject: [CollectionMembershipSubscriber, ProductIndexSubscriber],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
         },
@@ -72,6 +86,12 @@ export class WorkerModule {
             MediaInspectionProcessor,
             MediaCleanupProcessor,
             MediaCleanupScheduleProcessor,
+            SearchSyncProcessor,
+            SearchReindexStoreProcessor,
+            SearchReindexAllProcessor,
+            SearchReindexBuildProcessor,
+            SearchCheckProcessor,
+            SearchConsistencyScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

@@ -28,11 +28,13 @@ In development and test the local services are the defaults (`pnpm infra:up`). E
 | `pnpm platform stores show <store>` | One store, named by TypeID, handle or hostname: status and since when, organization and owner, plan and trial, locale and currency, dates, domains, member counts |
 | `pnpm platform stores set-status <store> <status> --reason <text>` | Moves the store along its lifecycle; the reason is required and kept in the audit log |
 | `pnpm platform collections rebuild <store>` | Marks every automated collection of the store stale and announces it (`collection.updated`); the worker matches each again within moments, and `membershipPending` shows on a collection until it has. For memberships that drifted, for example after a restore |
+| `pnpm platform search reindex <store>` | Rewrites the store's products in the search index from the database, page by page, then removes documents whose products are gone; results stay available throughout. For a store whose search results are wrong |
+| `pnpm platform search reindex --all` | Builds a new search index of every store beside the live one, then swaps them at once and drops the old one; changes made meanwhile reach both. For new index settings, or an index that was lost. One at a time: a second is refused by the worker while the first runs |
 | `pnpm platform staff list` | Platform staff, revoked members included |
 | `pnpm platform staff grant <email> <role>` | Makes an existing account staff with `support`, `finance`, `trust_safety` or `admin`; changes the role of existing staff; restores access after a revocation |
 | `pnpm platform staff revoke <email>` | Ends staff access; the row stays, inactive, so the audit trail keeps pointing at it |
 
-Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role), `platform_staff.revoked` and `collections.rebuild_requested` (the number of collections, the operator). The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
+Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role), `platform_staff.revoked`, `collections.rebuild_requested` (the number of collections, the operator) and `search.reindex_requested` (`scope` `store` or `all`, the reindex's `run`, the operator). The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
 
 ## Store suspension and reinstatement
 
@@ -57,6 +59,25 @@ The lifecycle (system architecture §7.7) decides what is allowed: `suspended` g
 **What it does today.** The status changes at once and `GET /admin/v1/me` shows it. Taking the storefront offline with an unavailable page (security §14) follows when the storefront serves stores (P2–P3); the `store.status_changed` event is what it will react to.
 
 **Escalation.** A store suspended in error, or one whose suspension is contested by its owner, goes to the Trust & safety lead. Suspected cross-tenant exposure follows its own runbook instead.
+
+## Search results that are wrong or missing
+
+**Role:** Platform engineering.
+
+**Symptoms.** A merchant reports that a product is missing from search, or shows an old title, price or stock state, for more than a minute; or the metric `sb.search.consistency.checks` reports `drift` (infrastructure §8).
+
+**Checks.**
+
+1. Find the store: `pnpm platform stores find <handle, name or hostname>`.
+2. `pnpm events status` and `pnpm events dead-letters`: failed `search-index` jobs (an unreachable engine, a rejected key) show there with their reason. Retry them once the cause is fixed: `pnpm events retry --all`.
+3. The worker's log: `search.sync_not_queued` means a sync could not be asked for; the hourly check asks again, so a store catches up within the hour by itself.
+
+**Actions.**
+
+- One store: `pnpm platform search reindex <store>`. Results stay available throughout.
+- Every store, for new index settings or a lost index: `pnpm platform search reindex --all`. The live index keeps answering until the swap. The worker refuses a second while one runs; one that stopped expires an hour after its last page.
+
+**Escalation.** Drift that comes back after a reindex points at an event the indexer does not follow: platform engineering.
 
 ## Managing platform staff
 

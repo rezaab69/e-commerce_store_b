@@ -365,6 +365,9 @@ catalogs:
     lucide-react:
       specifier: 1.84.0
       version: 1.84.0
+    meilisearch:
+      specifier: 0.63.0
+      version: 0.63.0
     next:
       specifier: 16.4.6
       version: 16.4.6
@@ -647,6 +650,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 31.0.1
+      meilisearch:
+        specifier: 'catalog:'
+        version: 0.63.0
       nodemailer:
         specifier: 'catalog:'
         version: 10.6.1
@@ -5590,6 +5596,10 @@ packages:
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
+
+  meilisearch@0.63.0:
+    resolution: {integrity: sha512-gpVdo4dpoma7MMVN4vbfZrWZWp1vIyKWRDKNJsHvB+z6+ykc3E210yb2lvbsTrRTNSM1hfq3vmXu4DRO00IDkA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
 
   merge2@1.4.1:
     resolution: {integrity: sha512-8q7VEgMJW4J8tcfVPy8g09NcQwZdbwFEqhe/WZkoIzjn/3TGDwtOCYtXGxA3O8tPzpczCCDgv+P2P5y00ZJOOg==}
@@ -10810,6 +10820,8 @@ snapshots:
       '@babel/parser': 7.29.14
       '@babel/types': 7.29.14
       source-map-js: 1.2.2
+
+  meilisearch@0.63.0: {}
 
   merge2@1.4.1: {}
 

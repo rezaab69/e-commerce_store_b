@@ -327,7 +327,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | --- | --- | --- |
 | `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate (§10.1); 8 attempts, exponential backoff from 2 s |
 | `email` | Rendering and sending | Rate-limited per provider |
-| `search-index` | Index updates, batched | Rebuildable from the database |
+| `search-index` | Syncs of each store's queued changes (`search-index.sync`), reindexes of a store (`search-index.reindex_store`) and of every store (`search-index.reindex_all`, `search-index.reindex_build`), consistency checks (`search-index.check`) | One job at a time across every worker (BullMQ global concurrency 1), so that index writes never overtake each other; long work is a chain of short jobs; rebuildable from the database (§11) |
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports, exports, bulk edits | Per-store concurrency cap; resumable |
@@ -340,6 +340,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 - `scheduled.media_cleanup` (daily at 04:20 UTC): pages through the stores and queues one `media.cleanup` job for each (§12).
+- `scheduled.search_consistency` (hourly at :35): pages through the stores and queues one `search-index.check` job for each (§11).
 
 ### 10.3 Job rules
 
@@ -356,7 +357,13 @@ When a job fails for good, the worker reports it to error tracking and copies it
 
 - Storefront search and collection filtering are served by the search engine; admin list screens query PostgreSQL directly, where strong consistency matters.
 - One shared index per document type, with `store_id` as a filterable attribute. Every query has the store filter injected on the server; clients never query the engine directly.
-- The indexer subscribes to product, inventory and collection events, batches updates, and can rebuild any store's documents from the database with a zero-downtime index swap.
+- The indexer subscribes to product, inventory and collection events, batches updates, and can rebuild any store's documents from the database with no moment without results.
+- **Index.** `<SEARCH_INDEX_PREFIX>_products` (default `sb_products`), one document per live product, keyed by the product's UUID: title, handle, status, vendor, type, tags, options and their values, the lowest and highest price of its live variants (minor units), whether any variant can be bought (inventory's rule), its collections (TypeIDs), its first image, and its dates. The settings are code (`search/domain/index-settings.ts`); the worker applies them when the engine's differ. The worker uses an application key limited to documents, indexes, settings, search, stats and tasks, never the master key.
+- **Store filter.** Reads go through the `SearchEngine` port, whose every method that reads documents takes the store and puts `store_id = "<store>"` first in the filter; callers pass typed criteria, never filter text, and every value is quoted and escaped.
+- **Following changes.** The subscriber `search.index_products` records each changed product or collection (a variant's change as its product's) in the store's `tenant.search_index_queue`, in the event's transaction, and once that commits asks for a sync of the store a moment later (BullMQ deduplication, so requests while a sync waits are one job, and a request while it runs is kept as one more). A sync reads the oldest queued changes, builds the documents in short units of work, writes them (and removes those of deleted products) between units, waits until the engine has applied the write, and only then removes the queued rows at the revision it read: a change made meanwhile stays queued. A changed collection rewrites only the products whose membership the index has wrong (held but not named, or named but no longer held).
+- **Reindexing.** A store is reindexed in place, page by page, then its documents whose products are gone are pruned. Every store is reindexed into a new index `<index>_<run>` with the same settings: a flag in Valkey names it, every sync also writes to it while the flag is set, and at the end the engine swaps the two indexes atomically and the old one is dropped. The flag is also the lock (one reindex of every store at a time), expires an hour after its last page, and a run that lost it stops without swapping. Operators start reindexes with `pnpm platform search reindex <store> | --all` (audited).
+- **Consistency.** Hourly, each store's live product count is compared with its document count. A store with queued changes gets its sync requested again (a lost request is found within the hour); a store whose counts differ with nothing queued has drifted and is reindexed. Metrics: `sb.search.consistency.checks` by `outcome` (`consistent`, `drift`, `pending`) and `sb.search.consistency.drifted_documents`.
+- The HTTP side (storefront search and filtered collection pages, and the database fallback) comes with the storefront (P3).
 - If the engine is unavailable, collection pages fall back to a database-backed listing without facets, and search shows a temporary notice.
 
 ## 12. Media

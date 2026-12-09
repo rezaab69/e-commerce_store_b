@@ -29,6 +29,7 @@ import {
   DEFAULT_JOB_OPTIONS,
   type JobDefinition,
   producerQueueOptions,
+  QUEUE_GLOBAL_CONCURRENCY,
   QUEUE_PREFIX,
   queueConnection,
   type QueueName,
@@ -288,10 +289,11 @@ export class WorkerHost implements OnApplicationBootstrap, OnModuleDestroy {
       const outage = outageReporter(this.#logger, queue);
       connection.on('ready', outage.onReady);
       this.#connections.push(connection);
+      const limit = QUEUE_GLOBAL_CONCURRENCY[queue];
       const worker = new Worker(queue, dispatch, {
         connection,
         prefix: QUEUE_PREFIX,
-        concurrency: this.#env.WORKER_CONCURRENCY,
+        concurrency: Math.min(this.#env.WORKER_CONCURRENCY, limit ?? Number.POSITIVE_INFINITY),
         telemetry: queueTelemetry(),
       });
       worker.on('failed', (job, error) => {
@@ -309,12 +311,12 @@ export class WorkerHost implements OnApplicationBootstrap, OnModuleDestroy {
       });
       worker.on('error', outage.onError);
       this.#workers.push(worker);
-      this.#observedQueues.push(
-        new Queue(queue, {
-          connection: queueConnection(this.#env, `sb-metrics-${queue}`),
-          prefix: QUEUE_PREFIX,
-        }),
-      );
+      const observed = new Queue(queue, {
+        connection: queueConnection(this.#env, `sb-metrics-${queue}`),
+        prefix: QUEUE_PREFIX,
+      });
+      this.#observedQueues.push(observed);
+      if (limit !== undefined) this.#limitGlobally(observed, limit);
     }
     this.#observedQueues.push(
       new Queue(DEAD_LETTER_QUEUE, {
@@ -342,6 +344,20 @@ export class WorkerHost implements OnApplicationBootstrap, OnModuleDestroy {
       },
       'Processing jobs',
     );
+  }
+
+  /**
+   * Limits the queue across every worker process, in the background like the schedules: the
+   * worker's own concurrency already holds the limit within this process meanwhile, and Valkey
+   * keeps it once set.
+   */
+  #limitGlobally(queue: Queue, limit: number): void {
+    queue.setGlobalConcurrency(limit).catch((error: unknown) => {
+      this.#logger.error(
+        { event: 'worker.global_concurrency_failed', queue: queue.name, err: error },
+        'The global concurrency of a queue could not be set',
+      );
+    });
   }
 
   /**

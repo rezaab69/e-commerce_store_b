@@ -3,7 +3,13 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { IMGPROXY_IMAGE, POSTGRES_IMAGE, STORAGE_IMAGE, VALKEY_IMAGE } from './images.ts';
+import {
+  IMGPROXY_IMAGE,
+  POSTGRES_IMAGE,
+  SEARCH_IMAGE,
+  STORAGE_IMAGE,
+  VALKEY_IMAGE,
+} from './images.ts';
 
 const compose = readFileSync(
   join(import.meta.dirname, '..', '..', '..', 'infra', 'docker', 'compose.yaml'),
@@ -16,5 +22,6 @@ describe('the test images', () => {
     expect(compose).toContain(`image: ${VALKEY_IMAGE}\n`);
     expect(compose).toContain(`image: ${STORAGE_IMAGE}\n`);
     expect(compose).toContain(`image: ${IMGPROXY_IMAGE}\n`);
+    expect(compose).toContain(`image: ${SEARCH_IMAGE}\n`);
   });
 });

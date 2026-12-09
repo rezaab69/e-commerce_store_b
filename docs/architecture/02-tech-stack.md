@@ -38,6 +38,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Email templates | React Email | 6.x | Rendered in the worker |
 | Feature flags | OpenFeature server SDK | 1.x | Database-backed provider first |
 | Object storage client | AWS SDK v3 S3 client and pre-signer | 3.x | Works with any S3-compatible store |
+| Search client | meilisearch-js | 0.63.x | Behind the `SearchEngine` port (from P2-WP5) |
 | Upload inspection and rich text | image-size; DOMPurify on jsdom | 2.x; 3.x on 31.x | Type and dimensions from the header, without decoding; SVG sanitized (security §6.4); rich text sanitized on write (security §6.1, from P2-WP2) |
 | Payments (reference adapter) | Stripe SDK | 23.x | Behind `PaymentProvider` and `BillingProvider` |
 
@@ -276,6 +277,18 @@ P2-WP2 adds no dependency: the rich-text sanitizer is DOMPurify on jsdom as abov
 | --- | --- |
 | DOMPurify tests every allowed attribute that is not on its URI-safe list against `ALLOWED_URI_REGEXP`, so `colspan="2"` fails a pattern meant for links | The rich-text sanitizer adds `colspan` and `rowspan` to the URI-safe attributes (`ADD_URI_SAFE_ATTR`) |
 | Under forced row-level security, PostgreSQL 18 uses no index for `ILIKE` or `@>`: they are not leakproof, so they are never evaluated ahead of the policy. A trigram or GIN index is then read only for its `store_id` | The products list has no such index; search and tag filters read the store's rows through its sort index (data model §1.5) |
+
+### 3.15 Findings when search indexing was built (P2-WP5, 2026-12-09)
+
+Added to the API: `meilisearch` (meilisearch-js) 0.63.0 (MIT, no dependencies), which supports Meilisearch 1.x. `@sb/testing` starts Meilisearch 1.56.2 for the API's integration tests, with a master key of its own.
+
+| Finding | Consequence |
+| --- | --- |
+| Every write to Meilisearch is a task applied later; the client's `waitTask` resolves when the task ends, failed ones included, and waits 5 s by default | The adapter waits up to 60 s and throws unless the task succeeded, so a sync forgets a change only once the index holds it |
+| A search's total stops at the pagination limit (1,000 by default); the documents route counts exactly | The consistency check counts with `getDocuments` filtered by store and `limit: 1` |
+| BullMQ's simple deduplication drops a job added while the first runs, which would lose a change committed after a sync read the queue | Sync requests use `deduplication: { keepLastIfActive: true }`: while a sync runs, one more is kept and added when it ends |
+| A worker's `concurrency` holds only in its own process | The worker host sets BullMQ's global concurrency (`Queue.setGlobalConcurrency`) of queues that need it (`QUEUE_GLOBAL_CONCURRENCY`; `search-index` 1) and caps its own concurrency there too |
+| Meilisearch creates an index on its first document write | A full reindex whose index was dropped would recreate it: the reindex flag is also a lock, and a run that lost it writes and swaps nothing |
 
 ## 4. Developer machine prerequisites
 

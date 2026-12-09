@@ -12,9 +12,24 @@ import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
  * The queues in use. System architecture §10.2 lists the rest; each is added with its first job.
  * `sample` is the queue of the runtime's own tests: no process consumes it.
  */
-export const QUEUE_NAMES = ['email', 'events', 'media', 'scheduled', 'sample'] as const;
+export const QUEUE_NAMES = [
+  'email',
+  'events',
+  'media',
+  'scheduled',
+  'search-index',
+  'sample',
+] as const;
 
 export type QueueName = (typeof QUEUE_NAMES)[number];
+
+/**
+ * Queues whose jobs run no more than this many at a time across every worker process. The search
+ * index's writes must not overtake each other (P2-WP5): one at a time.
+ */
+export const QUEUE_GLOBAL_CONCURRENCY: Readonly<Partial<Record<QueueName, number>>> = Object.freeze(
+  { 'search-index': 1 },
+);
 
 /** Queue keys start with this; Valkey also holds caches and rate limits. */
 export const QUEUE_PREFIX = 'queue';

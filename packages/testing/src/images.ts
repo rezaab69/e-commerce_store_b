@@ -8,3 +8,5 @@ export const VALKEY_IMAGE = 'valkey/valkey:9.1.3-trixie';
 export const STORAGE_IMAGE = 'rustfs/rustfs:1.0.5';
 
 export const IMGPROXY_IMAGE = 'darthsim/imgproxy:v4.0.24';
+
+export const SEARCH_IMAGE = 'getmeili/meilisearch:v1.56.2';

@@ -165,11 +165,17 @@ export class MediaModule {}
     storageProvider,
     referencesProvider,
     useCasesProvider,
+    accessProvider,
     MediaResources,
     MediaInspectionProcessor,
     MediaCleanupProcessor,
     MediaCleanupScheduleProcessor,
   ],
-  exports: [MediaInspectionProcessor, MediaCleanupProcessor, MediaCleanupScheduleProcessor],
+  exports: [
+    MediaInspectionProcessor,
+    MediaCleanupProcessor,
+    MediaCleanupScheduleProcessor,
+    MediaAccess,
+  ],
 })
 export class MediaWorkerModule {}

@@ -1,0 +1,27 @@
+# The search module
+
+What this module owns is its row in the [module map of system architecture §6.1](../../../../../docs/architecture/01-system-architecture.md#61-module-map): the product search index, kept in step with the catalog, the stock and the media library (system architecture §11, from P2-WP5). Storefront search over it comes with P3.
+
+| Folder            | Holds                                                             | Must not                                          |
+| ----------------- | ----------------------------------------------------------------- | ------------------------------------------------- |
+| `domain/`         | Entities, value objects, domain services, events, invariants      | Import frameworks, the ORM, or anything doing I/O |
+| `application/`    | One use case per command or query; the ports the module needs     | Know about HTTP or SQL                            |
+| `infrastructure/` | Repositories and provider adapters                                | Contain business rules                            |
+| `interface/`      | Controllers bound to contracts, job processors, event subscribers | Contain business rules                            |
+
+Other modules import only `index.ts`. These rules are engineering standards §4, and `pnpm lint` checks them.
+
+## How it works
+
+| Concern | Where | Rule |
+| --- | --- | --- |
+| Document | `domain/product-document.ts` | One per live product, keyed by its UUID: titles, options and their values, lowest and highest live variant price (minor units), whether any variant can be bought (inventory's `InventoryAvailability`), collections (TypeIDs), the first image (`MediaAccess`), dates |
+| Store filter | `domain/search-filter.ts`, `infrastructure/meilisearch-engine.ts` | Every read of documents names the store; `store_id = "…"` comes first, and every value is quoted and escaped. Callers pass typed criteria, never filter text |
+| Index settings | `domain/index-settings.ts` | Code; applied by the worker when the engine's differ. Index `<SEARCH_INDEX_PREFIX>_products` |
+| Following changes | `interface/product-index.subscriber.ts`, `infrastructure/postgres-index-queue.ts` | `search.index_products` queues each changed product or collection in `tenant.search_index_queue` in the event's transaction, and asks for a sync of the store after commit |
+| Syncs | `application/indexing.ts`, `interface/search-jobs.processor.ts` | Read the oldest queued changes, build documents in short units of work, write between them, wait for the engine, then remove the rows at the revision read. A collection rewrites only products whose membership the index has wrong |
+| Reindexes | same, `infrastructure/search-jobs.ts`, `system/search-reindex.ts` | A store in place, then pruned; every store into a new index, written to by syncs too while a Valkey flag names it, then swapped in. The flag is also the lock |
+| Consistency | `SearchCheckProcessor` | Hourly per store: queued changes → the sync is asked for again; counts differ with nothing queued → reindexed. Metrics `sb.search.consistency.checks`, `sb.search.consistency.drifted_documents` |
+| Ordering | `runtime/queue/job.ts` (`QUEUE_GLOBAL_CONCURRENCY`) | The `search-index` queue runs one job at a time across every worker, so writes never overtake each other |
+
+Tests: `domain/search-domain.test.ts` (the document, the filter's escaping with a fast-check property, the settings), `application/indexing.test.ts` (syncs, reindexes, the lock and the check on the in-memory test bed), `interface/*.test.ts` and `infrastructure/search-jobs.test.ts` (the subscriber, the job chains, the producers). `search.int.test.ts` runs it all against Meilisearch, PostgreSQL and Valkey: the Verify step, a cross-store search, both reindexes and the check.
