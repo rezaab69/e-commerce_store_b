@@ -103,6 +103,9 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
         ),
       ),
     },
+    collections: {
+      rebuild: vi.fn(() => Promise.resolve(2)),
+    },
     staff: {
       list: vi.fn(() =>
         Promise.resolve([
@@ -274,6 +277,24 @@ describe('runPlatformCommand', () => {
 
     expect(code).toBe(1);
     expect(lines).toEqual(['A closed store cannot become suspended.']);
+  });
+
+  it('queues a rebuild of a store’s automated collections, naming the operator', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['collections', 'rebuild', 'northwind'], deps)).toBe(0);
+    vi.mocked(deps.collections.rebuild).mockResolvedValueOnce(0);
+    expect(await runPlatformCommand(['collections', 'rebuild', 'northwind'], deps)).toBe(0);
+    expect(await runPlatformCommand(['collections', 'rebuild', 'nowhere'], deps)).toBe(1);
+    expect(await runPlatformCommand(['collections', 'rebuild'], deps)).toBe(2);
+
+    const store = encodeTypeId('store', storeId);
+    expect(lines.slice(0, 3)).toEqual([
+      `${store}: 2 automated collection(s) queued for a rebuild.`,
+      `${store} has no automated collections.`,
+      'No store is named "nowhere" (TypeID, handle or hostname).',
+    ]);
+    expect(deps.collections.rebuild).toHaveBeenCalledWith({ storeId, operator: deps.operator });
   });
 
   it('lists, grants and revokes platform staff', async () => {

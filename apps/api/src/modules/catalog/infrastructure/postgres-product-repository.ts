@@ -4,7 +4,13 @@
 // version, then its options, variants and media. Variants keep their rows (and identifiers) while
 // they continue; those that leave are soft-deleted, since orders may refer to them.
 import type { Uuid } from '@sb/core';
-import { productMedia, productOptions, products, productVariants } from '@sb/db';
+import {
+  collectionProducts,
+  productMedia,
+  productOptions,
+  products,
+  productVariants,
+} from '@sb/db';
 import {
   and,
   asc,
@@ -33,33 +39,12 @@ import type {
   VariantRecord,
 } from '../application/ports.ts';
 import type { OptionSpec } from '../domain/variant-matrix.ts';
+import { containing, violates } from './sql-helpers.ts';
 
 type ProductRow = typeof products.$inferSelect;
 type VariantRow = typeof productVariants.$inferSelect;
 
 const HANDLE_KEY = 'products_store_id_handle_key';
-
-/** Whether `error` (or what it wraps) is a violation of the unique index `constraint`. */
-function violates(error: unknown, constraint: string): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 3 && current instanceof Error; depth += 1) {
-    if (
-      'code' in current &&
-      current.code === '23505' &&
-      'constraint' in current &&
-      current.constraint === constraint
-    ) {
-      return true;
-    }
-    current = current.cause;
-  }
-  return false;
-}
-
-/** A `LIKE` pattern that finds `text` anywhere: `%`, `_` and `\` in it match themselves. */
-function containing(text: string): string {
-  return `%${text.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
-}
 
 function variantOf(row: VariantRow): VariantRecord {
   return {
@@ -203,6 +188,17 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
     }
     if (query.tag !== null) {
       conditions.push(sql`${products.tags} @> array[${query.tag}]::text[]`);
+    }
+    if (query.collectionId !== null) {
+      conditions.push(
+        sql`${products.id} in (
+          select ${collectionProducts.productId} from ${collectionProducts}
+          where ${and(
+            this.ofStore(collectionProducts.storeId),
+            eq(collectionProducts.collectionId, query.collectionId),
+          )}
+        )`,
+      );
     }
     const rows = await this.tx
       .select()

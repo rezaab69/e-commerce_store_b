@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
+import { etagOf, ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
 import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
 import { storeCounters } from '@sb/db';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
@@ -75,13 +75,14 @@ let attacker: Merchant;
 async function call(
   method: string,
   path: string,
-  options: { body?: unknown; cookie?: string } = {},
+  options: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; text: string; body: Record<string, unknown> }> {
   const response = await apiFetch(`${url}${path}`, {
     method,
     headers: {
       ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
+      ...options.headers,
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   });
@@ -198,12 +199,30 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     body: { title: 'Desk lamp' },
   });
   expect(product.status, product.text).toBe(201);
+  const collection = await call('POST', `/admin/v1/stores/${merchant.storeId}/collections`, {
+    cookie: merchant.cookie,
+    body: { title: 'Lamps' },
+  });
+  expect(collection.status, collection.text).toBe(201);
+  const [productId, collectionId] = [String(product.body.id), String(collection.body.id)];
+  // The collection holds the product, so its products and the product list's filter show them.
+  const filled = await call(
+    'PUT',
+    `/admin/v1/stores/${merchant.storeId}/collections/${collectionId}/products`,
+    {
+      cookie: merchant.cookie,
+      headers: { 'if-match': etagOf(Number(collection.body.version)) },
+      body: { productIds: [productId] },
+    },
+  );
+  expect(filled.status, filled.text).toBe(200);
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
     mediaId: (upload.body.media as { id: string }).id,
-    productId: String(product.body.id),
+    productId,
+    collectionId,
   };
 }
 

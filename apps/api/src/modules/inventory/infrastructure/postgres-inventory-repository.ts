@@ -4,7 +4,7 @@
 // ledger row is written in the same transaction; the runtime role cannot change a ledger row.
 import type { Uuid } from '@sb/core';
 import { inventoryLevels, inventoryMovements, locations } from '@sb/db';
-import { and, eq, gt, inArray, type SQL } from 'drizzle-orm';
+import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
@@ -169,6 +169,24 @@ class PostgresInventoryRepository extends TenantRepository implements InventoryR
       .update(inventoryLevels)
       .set({ onHand, updatedAt: now })
       .where(and(this.ofStore(inventoryLevels.storeId), eq(inventoryLevels.id, levelId)));
+  }
+
+  async availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>> {
+    if (variantIds.length === 0) return new Map();
+    const rows = await this.tx
+      .select({
+        variantId: inventoryLevels.variantId,
+        available: sql<number>`sum(${inventoryLevels.onHand} - ${inventoryLevels.committed} - ${inventoryLevels.reserved})::int`,
+      })
+      .from(inventoryLevels)
+      .where(
+        and(
+          this.ofStore(inventoryLevels.storeId),
+          inArray(inventoryLevels.variantId, [...variantIds]),
+        ),
+      )
+      .groupBy(inventoryLevels.variantId);
+    return new Map(rows.map(({ variantId, available }) => [variantId as Uuid, available]));
   }
 
   async recordMovement(movement: MovementRecord): Promise<void> {

@@ -79,6 +79,16 @@ async function product(): Promise<{ id: string; version: number }> {
   return created.body as unknown as { id: string; version: number };
 }
 
+/** A fresh manual collection of the merchant's store. */
+async function collection(): Promise<{ id: string; version: number }> {
+  const created = await as(merchant.cookie)(
+    'POST',
+    `/admin/v1/stores/${merchant.storeId}/collections`,
+    { title: 'Audited lamps' },
+  );
+  return created.body as unknown as { id: string; version: number };
+}
+
 /** One successful call of each audited route, by operationId. */
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateOrganization: () =>
@@ -195,6 +205,38 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       `/admin/v1/stores/${merchant.storeId}/products/${(await product()).id}/duplicate`,
       {},
     ),
+  createCollection: () =>
+    as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/collections`, {
+      title: 'Desk lamps',
+    }),
+  updateCollection: async () => {
+    const created = await collection();
+    return harness.call('PATCH', `/admin/v1/stores/${merchant.storeId}/collections/${created.id}`, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(created.version)}"` },
+      body: { published: true },
+    });
+  },
+  deleteCollection: async () => {
+    const created = await collection();
+    return harness.call(
+      'DELETE',
+      `/admin/v1/stores/${merchant.storeId}/collections/${created.id}`,
+      { cookie: merchant.cookie, headers: { 'if-match': `"${String(created.version)}"` } },
+    );
+  },
+  setCollectionProducts: async () => {
+    const created = await collection();
+    return harness.call(
+      'PUT',
+      `/admin/v1/stores/${merchant.storeId}/collections/${created.id}/products`,
+      {
+        cookie: merchant.cookie,
+        headers: { 'if-match': `"${String(created.version)}"` },
+        body: { productIds: [(await product()).id] },
+      },
+    );
+  },
   deleteMedia: async () => {
     const slot = await mediaSlot();
     return harness.call('DELETE', `/admin/v1/stores/${merchant.storeId}/media/${slot.id}`, {

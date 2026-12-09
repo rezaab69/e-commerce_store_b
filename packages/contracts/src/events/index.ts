@@ -1,4 +1,7 @@
 export {
+  collectionCreated,
+  collectionDeleted,
+  collectionUpdated,
   EVENT_CATALOG,
   eventDefinition,
   inventoryLevelChanged,

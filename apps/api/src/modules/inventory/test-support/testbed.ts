@@ -89,6 +89,18 @@ class InMemoryInventory implements InventoryRepository {
     );
   }
 
+  availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>> {
+    const available = new Map<Uuid, number>();
+    for (const level of this.levels.values()) {
+      if (!variantIds.includes(level.variantId)) continue;
+      available.set(
+        level.variantId,
+        (available.get(level.variantId) ?? 0) + level.onHand - level.committed - level.reserved,
+      );
+    }
+    return Promise.resolve(available);
+  }
+
   setOnHand(levelId: Uuid, onHand: number, now: Date): Promise<void> {
     for (const [key, level] of this.levels) {
       if (level.id === levelId) this.levels.set(key, { ...level, onHand, updatedAt: now });

@@ -71,6 +71,8 @@ export interface InventoryRepository {
     variantIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, LevelRecord>>;
   setOnHand(levelId: Uuid, onHand: number, now: Date): Promise<void>;
+  /** What each variant has available, summed over its locations; variants without levels absent. */
+  availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>>;
   recordMovement(movement: MovementRecord): Promise<void>;
   /** In variant order, after the variant `after`; only `variantIds` when given. */
   listLevels(query: {

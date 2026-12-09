@@ -22,14 +22,14 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 3 | In progress |
+| P2 | Catalog, media and inventory | 7 | 4 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **19** | |
+| | **Total** | **82** | **20** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -926,11 +926,47 @@ Follow-ups:
 
 **Covers:** CAT-004, CAT-005 · **Depends on:** P2-WP2 · **Spec:** [Data model §4][data]
 
-- [ ] P2.4.1 — Schema: `collections`, `collection_products`
-- [ ] P2.4.2 — Manual collections: add, remove, reorder; sort orders
-- [ ] P2.4.3 — Automated collections: rule schema, evaluator, membership job triggered by product and inventory events, full-rebuild command
-- [ ] P2.4.4 — Admin API; events `collection.created`, `collection.updated`, `collection.deleted`
-- [ ] Verify — rule-evaluator unit tests pass; membership reflects a product change within five seconds
+- [x] P2.4.1 — Schema: `collections`, `collection_products`
+- [x] P2.4.2 — Manual collections: add, remove, reorder; sort orders
+- [x] P2.4.3 — Automated collections: rule schema, evaluator, membership job triggered by product and inventory events, full-rebuild command
+- [x] P2.4.4 — Admin API; events `collection.created`, `collection.updated`, `collection.deleted`
+- [x] Verify — rule-evaluator unit tests pass; membership reflects a product change within five seconds
+
+Notes:
+
+- **Membership is an event subscriber, not a separate job queue.** `catalog.collection_membership` is the platform's first subscriber (system architecture §10.1). It handles `product.created`, `product.updated`, `product.deleted`, `inventory.level_changed`, `collection.created` and `collection.updated`. The outbox already delivers once per subscriber, in order per aggregate, with retries and dead letters; a queue of its own would repeat that. The worker's `EVENT_SUBSCRIBERS` now come from the modules' worker modules.
+- **Revisions instead of a rebuild flag.** `collections.rules_revision` moves when the rules or `rules_match` change, and `membership_revision` records the revision last matched. A `collection.*` event rebuilds a collection only while they differ, so the rebuild's own `collection.updated` ends the chain. The Admin API shows `membershipPending`. The full-rebuild command marks every automated collection stale and announces it: `pnpm platform collections rebuild <store>`, audited as `collections.rebuild_requested`.
+- **Locks.** Matching one product locks the store's automated collections `FOR SHARE`, then the product `FOR UPDATE`; a rebuild locks its collection `FOR UPDATE`. A product's matching and a rebuild of the same collection therefore never interleave, and a product change waits for neither.
+- **Stock through a registry.** The catalog cannot import inventory (inventory depends on it), so inventory's `InventoryWorkerModule` provides `CollectionStockRegistry` with available stock summed over locations, the pattern of `VariantListenerRegistry` (P2-WP3). A `stock` rule counts tracked variants only.
+- **Rules.** `tag` (`equals`, `not_equals`), `title`, `vendor` and `productType` (`equals`, `not_equals`, `contains`, `not_contains`, `starts_with`, `ends_with`, case ignored), `price` and `stock` (`greater_than`, `less_than`, met by some variant); 1 to 60 per automated collection, `all` or `any`. The data model had left the rule schema open; data model §4 and API design §10.2 now describe it.
+- **Sort orders:** `manual` (manual collections only), `title_asc`, `title_desc`, `price_asc`, `price_desc` (the lowest live variant price), `created_desc` (the default of an automated collection), `created_asc`.
+- **Manual products are replaced as a whole.** `PUT …/products` takes the ordered list, at most 5,000, at the collection's version (`If-Match`): add, remove and reorder are one request, as the editor's drag and drop sends them. Positions start at 1 and exist exactly for manual rows.
+- **Deleted products.** Reads leave deleted products out at once, and `product.deleted` removes their rows in every collection with a `collection.updated` each. A manual collection's version does not move then.
+- **Collections are deleted outright** (their rows cascade); nothing refers to a collection yet. Discounts (P5) and menus (P3) will need to handle deletion when they refer to collections.
+- **The image is a media reference** (MED-003): the catalog registers `CollectionMediaReferences`, so deleting an image a collection shows asks for confirmation and then clears it (`collection.updated`).
+- **Defaults:** a new collection is unpublished unless `published` is given. `template_suffix` comes with themes (P3).
+- **The product list filters by `collectionId`** (deferred from P2-WP2). Its stock filter, deferred to P2-WP3, was not built there: it needs inventory's levels in the catalog's query, and is a follow-up below.
+- **Shared SQL helpers.** `violates` and `containing` moved from the product repository to `infrastructure/sql-helpers.ts` for both repositories.
+- **The rebuild command opens its own store transaction** (`system/collection-rebuild.ts`, with `withStore` and a tenant scope), as `store-status.ts` does: `pnpm platform` runs under Node's type stripping, which cannot load the decorated `UnitOfWork`. The first full integration run caught this: every `platform-cli.int.test.ts` test failed because the script could not start. `platform-cli.int.test.ts` now also runs `collections rebuild` through the script.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages). `@sb/api` has 762 tests in 86 files: the rule evaluator (`domain/collection-rules.test.ts`, with fast-check properties: `all` and `any`, negation, case and order independence), the collection use cases and matching on the in-memory test bed, the collections controller, the subscriber, the stock registry, the outbox adapter and the CLI command. `@sb/contracts` has 148 (`collections.test.ts`), `@sb/db` 74 |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.14 % lines, 81.97 % branches, 83.1 % functions; `@sb/db` 80.76 % functions. The collection repository and the CLI's rebuild join the database adapters excluded from unit coverage, and are covered by the integration tests |
+  | `pnpm test:integration` | Passed on the second run; API 450 tests in 18 files (`collections.int.test.ts` 9; the isolation suite and the role × endpoint matrix with a `collectionId`; four audit scenarios; `platform-cli.int.test.ts` with `collections rebuild`), `@sb/db` 53, `@sb/testing` 5. The first run failed in `platform-cli.int.test.ts` (8 tests): the script could not load the decorated `UnitOfWork` (see the notes) |
+  | Verify | The rule-evaluator unit tests pass. Through the API with the worker running, an automated collection gained a product within 429–685 ms of its creation, and lost it within 405–546 ms of a change of its tags, over six runs (bound 5 s). Stock rules follow an inventory adjustment, a change of rules rebuilds the collection, and the operator's rebuild restores memberships deleted behind the platform's back |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0010_collections.sql` is applied locally |
+  | `pnpm security:licenses`, `security:audit` | Passed (no dependency changed; the moderate `glob` and `minimatch` advisories were there before) |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed (Semgrep 0 findings in 478 files, the collection sources among them; gitleaks no leaks in 41 commits) |
+  | `pnpm api:diff` | No breaking change (the Admin API gains the collection routes and the product list's `collectionId`) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P2-WP6: the collection screens (list, editor with the rule builder, the product picker with drag and drop) on these routes; the product list's stock filter, which needs inventory's levels.
+- P2-WP5: the search indexer subscribes to `collection.*` and reads memberships for the product documents.
+- P3: storefront collection pages and `template_suffix`; P3 menus and P5 discounts must handle a deleted collection.
 
 ### P2-WP5 — Search indexing
 

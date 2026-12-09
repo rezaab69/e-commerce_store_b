@@ -183,6 +183,18 @@ describe('finding and showing (P1.9.1)', () => {
     ]);
   });
 
+  it('queues a rebuild of a store’s automated collections, audited', SPAWNING, async () => {
+    const outcome = await platform(['collections', 'rebuild', handle]);
+    expect(outcome).toEqual({
+      code: 0,
+      stdout: `${merchant.storeId} has no automated collections.\n`,
+    });
+    const [entry, ...more] = await audit('collections.rebuild_requested', merchant.storeUuid);
+    expect(more).toEqual([]);
+    expect(entry?.summary.collections).toBe(0);
+    expect(typeof entry?.summary.operator).toBe('string');
+  });
+
   it('reports a store it cannot find with exit code 1', SPAWNING, async () => {
     expect(await platform(['stores', 'show', `missing-${randomUUID().slice(0, 8)}`])).toMatchObject(
       {

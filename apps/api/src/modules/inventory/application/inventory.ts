@@ -322,6 +322,13 @@ class ListMovements extends InventoryUseCase {
   }
 }
 
+/** What variants have available across locations: the stock of collection rules (CAT-005). */
+class AvailableStock extends InventoryUseCase {
+  availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>> {
+    return this.deps.inventory().availableOf(variantIds);
+  }
+}
+
 export interface InventoryUseCases {
   readonly provisionDefaultLocation: ProvisionDefaultLocation;
   readonly variantsSaved: VariantsSaved;
@@ -329,6 +336,7 @@ export interface InventoryUseCases {
   readonly listLevels: ListLevels;
   readonly adjustInventory: AdjustInventory;
   readonly listMovements: ListMovements;
+  readonly availableStock: AvailableStock;
 }
 
 export function createInventoryUseCases(deps: InventoryDependencies): InventoryUseCases {
@@ -339,5 +347,6 @@ export function createInventoryUseCases(deps: InventoryDependencies): InventoryU
     listLevels: new ListLevels(deps),
     adjustInventory: new AdjustInventory(deps),
     listMovements: new ListMovements(deps),
+    availableStock: new AvailableStock(deps),
   };
 }

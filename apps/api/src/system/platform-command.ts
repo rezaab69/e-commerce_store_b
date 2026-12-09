@@ -3,6 +3,7 @@
 import { encodeTypeId } from '@sb/core';
 
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import type { CollectionRebuilder } from './collection-rebuild.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { StoreStatusChanger } from './store-status.ts';
@@ -14,6 +15,8 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
   stores set-status <store> <status> --reason <text>
                                    trial, active, past_due, suspended or closed, as the
                                    lifecycle allows; the reason is kept in the audit log
+  collections rebuild <store>      matches every automated collection of the store again; the
+                                   worker does it within moments
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
@@ -26,6 +29,7 @@ export interface PlatformCommandDependencies {
     'findOrganizations' | 'findStores' | 'resolveStore' | 'showStore'
   >;
   readonly statuses: Pick<StoreStatusChanger, 'change'>;
+  readonly collections: Pick<CollectionRebuilder, 'rebuild'>;
   /** Absent without the system data source, which alone may write platform staff. */
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
   /** Who runs the command, for the audit log. */
@@ -140,6 +144,25 @@ async function storesCommand(
   return 0;
 }
 
+async function collectionsCommand(
+  [action, reference, ...rest]: readonly string[],
+  { directory, collections, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'rebuild' || reference === undefined || rest.length > 0) return undefined;
+  const storeId = await directory.resolveStore(reference);
+  if (storeId === null) {
+    print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+    return 1;
+  }
+  const count = await collections.rebuild({ storeId, operator });
+  print(
+    count === 0
+      ? `${encodeTypeId('store', storeId)} has no automated collections.`
+      : `${encodeTypeId('store', storeId)}: ${String(count)} automated collection(s) queued for a rebuild.`,
+  );
+  return 0;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -206,6 +229,8 @@ export async function runPlatformCommand(
     code = 0;
   } else if (group === 'stores') {
     code = await storesCommand(rest, deps);
+  } else if (group === 'collections') {
+    code = await collectionsCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }
