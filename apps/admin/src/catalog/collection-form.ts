@@ -106,6 +106,7 @@ export function rulesOf(
       issues.push({ path: at('relation'), code: 'invalid_value' });
       return [];
     }
+    // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- STOCK is anchored, without nested repetition, at most 11 characters
     const text = rule.value.trim();
     if (text === '') {
       issues.push({ path: at('value'), code: 'required' });

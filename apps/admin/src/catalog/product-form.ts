@@ -297,6 +297,7 @@ export function requestOf(
     const unchanged = variant.weight === weightTextOf(variant.weightGrams, weightUnit, locale);
     const grams = unchanged ? variant.weightGrams : gramsOf(variant.weight, weightUnit, locale);
     if (grams === undefined) issues.push({ path: at('weight'), code: 'invalid_weight' });
+    // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- QUANTITY is anchored, without nested repetition, at most 10 digits
     if (variant.onHand.trim() !== '' && !QUANTITY.test(variant.onHand.trim())) {
       issues.push({ path: at('onHand'), code: 'invalid_quantity' });
     }
