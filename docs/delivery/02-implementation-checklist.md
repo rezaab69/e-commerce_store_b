@@ -1052,7 +1052,7 @@ Notes:
   | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
   | `pnpm build`, `pnpm check:budgets` | Passed; the admin's initial JavaScript is 203.1 kB of 300 kB gzip. Tiptap is in a chunk of its own (129.8 kB gzip) that only the editors load |
   | `pnpm security:licenses`, `security:audit` | Passed; 816 packages, every license permitted. The audit lists only moderate and low advisories (`glob`, `minimatch`, and `esbuild` in development) |
-  | `pnpm security:code`, `security:secrets` | RESULT_SCANS |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed. Semgrep first flagged the stock and quantity patterns of the catalog forms (regular-expression denial of service); both are anchored, without nested repetition and at most 11 characters, so they carry a reviewed `nosemgrep`. Then 0 findings in 529 files; gitleaks no leaks in 48 commits |
   | `pnpm api:diff` | No breaking change; the admin surface gains `previewCollectionRules`, the `stock` filter and the level names |
 
 Follow-ups:
