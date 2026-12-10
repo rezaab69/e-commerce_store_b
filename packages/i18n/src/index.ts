@@ -1,4 +1,10 @@
 export {
+  amountInputOf,
+  decimalInputOf,
+  parseAmountInput,
+  parseDecimalInput,
+} from './amount-input.ts';
+export {
   type Messages,
   MESSAGES,
   SOURCE_LOCALE,

@@ -32,6 +32,7 @@ import type {
   CollectionRecord,
   CollectionState,
 } from './collection-ports.ts';
+import { matchingProducts } from './collection-membership.ts';
 import type { CatalogImage } from './ports.ts';
 
 const COLLECTION_NOT_FOUND = notFoundError('Collection');
@@ -341,6 +342,19 @@ class ListCollectionProducts extends CollectionUseCase {
   }
 }
 
+class PreviewCollectionRules extends CollectionUseCase {
+  /**
+   * Behind `collections:read`: how many products the rules match now, for the rule builder's live
+   * count (P2.6.3). It saves nothing; the worker matches a saved collection the same way.
+   */
+  async execute(
+    rules: readonly CollectionRule[],
+    rulesMatch: RulesMatch,
+  ): Promise<{ readonly count: number }> {
+    return { count: (await matchingProducts(this.deps, rules, rulesMatch)).size };
+  }
+}
+
 /**
  * Where collections show media (MED-003), registered with the media library: deleting an image a
  * collection shows asks for confirmation, then takes it off, each recording `collection.updated`.
@@ -371,6 +385,7 @@ export interface CollectionUseCases {
   readonly deleteCollection: DeleteCollection;
   readonly setCollectionProducts: SetCollectionProducts;
   readonly listCollectionProducts: ListCollectionProducts;
+  readonly previewCollectionRules: PreviewCollectionRules;
   readonly mediaReferences: CollectionMediaReferences;
 }
 
@@ -383,6 +398,7 @@ export function createCollectionUseCases(deps: CollectionDependencies): Collecti
     deleteCollection: new DeleteCollection(deps),
     setCollectionProducts: new SetCollectionProducts(deps),
     listCollectionProducts: new ListCollectionProducts(deps),
+    previewCollectionRules: new PreviewCollectionRules(deps),
     mediaReferences: new CollectionMediaReferences(deps),
   };
 }

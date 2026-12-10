@@ -390,6 +390,44 @@ export const setCollectionProducts = defineRoute({
   },
 });
 
+/** The longest `rules` a preview takes, as JSON: about 30 rules of long text, or 60 short ones. */
+export const COLLECTION_RULES_QUERY_MAX_LENGTH = 8_192;
+
+export const CollectionRuleMatches = z
+  .object({ count: z.int().nonnegative() })
+  .meta({ id: 'CollectionRuleMatches' });
+
+export const previewCollectionRules = defineRoute({
+  operationId: 'previewCollectionRules',
+  surface: 'admin',
+  method: 'GET',
+  path: `${COLLECTIONS_PATH}/rule-matches`,
+  summary: 'Count the products rules match',
+  description:
+    'How many products, not deleted, the rules match now: the live count of the rule builder. ' +
+    'Nothing is saved; a saved automated collection is matched the same way by the worker.',
+  tags,
+  permission: 'collections:read',
+  params: storeParams,
+  query: z.object({
+    rules: z
+      .string()
+      .max(COLLECTION_RULES_QUERY_MAX_LENGTH)
+      .transform((text, context) => {
+        try {
+          return JSON.parse(text) as unknown;
+        } catch {
+          context.addIssue({ code: 'custom', message: 'Not JSON' });
+          return z.NEVER;
+        }
+      })
+      .pipe(writableFields.rules)
+      .meta({ description: 'The rules as a JSON array of `CollectionRule`, at most 60.' }),
+    rulesMatch: writableFields.rulesMatch.default('all'),
+  }),
+  responses: { 200: CollectionRuleMatches, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
+});
+
 export const COLLECTION_ROUTES = Object.freeze([
   listCollections,
   createCollection,
@@ -398,4 +436,5 @@ export const COLLECTION_ROUTES = Object.freeze([
   deleteCollection,
   listCollectionProducts,
   setCollectionProducts,
+  previewCollectionRules,
 ] as const);

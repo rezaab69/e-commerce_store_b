@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { getCollection, previewCollectionRules } from './collections.ts';
 import { checkResponse, findRouteContract } from './contract-check.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -72,6 +73,16 @@ describe('findRouteContract', () => {
     );
     expect(findRouteContract(ROUTES, 'GET', '/admin/v1/stores/s/products')).toBeUndefined();
     expect(findRouteContract(ROUTES, 'GET', '/admin/v1/stores/s/products/p/x')).toBeUndefined();
+  });
+
+  it('prefers a static segment to a parameter, as the server’s router does', () => {
+    const routes = [getCollection, previewCollectionRules];
+    expect(findRouteContract(routes, 'GET', '/admin/v1/stores/s/collections/rule-matches')).toBe(
+      previewCollectionRules,
+    );
+    expect(findRouteContract(routes, 'GET', '/admin/v1/stores/s/collections/col_1')).toBe(
+      getCollection,
+    );
   });
 });
 

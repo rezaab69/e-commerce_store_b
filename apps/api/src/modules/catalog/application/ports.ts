@@ -91,6 +91,11 @@ export interface ProductListQuery {
   readonly tag: string | null;
   /** Products of this collection. */
   readonly collectionId: Uuid | null;
+  /**
+   * `in_stock`: some live tracked variant has stock available over all locations;
+   * `out_of_stock`: it has live tracked variants, and none has. Untracked variants count for neither.
+   */
+  readonly stock: 'in_stock' | 'out_of_stock' | null;
 }
 
 /** A product whose references to a deleted image were removed. */

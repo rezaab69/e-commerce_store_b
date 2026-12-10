@@ -8,13 +8,17 @@ import {
   CatalogVariants,
   CatalogWorkerModule,
   CollectionStockRegistry,
+  StockedVariantsRegistry,
   VariantListenerRegistry,
 } from '../catalog/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
 import { InventoryAvailability } from './application/availability.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
 import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
-import { inventoryRepositoryOf } from './infrastructure/postgres-inventory-repository.ts';
+import {
+  inventoryRepositoryOf,
+  stockedVariants,
+} from './infrastructure/postgres-inventory-repository.ts';
 import { InventoryController } from './interface/inventory.controller.ts';
 import { INVENTORY_USE_CASES } from './inventory.tokens.ts';
 
@@ -46,17 +50,20 @@ class InventoryRegistrations implements OnModuleInit {
   readonly #units: UnitOfWork;
   readonly #steps: ProvisioningSteps;
   readonly #listeners: VariantListenerRegistry;
+  readonly #stocked: StockedVariantsRegistry;
 
   constructor(
     @Inject(INVENTORY_USE_CASES) useCases: InventoryUseCases,
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(ProvisioningSteps) steps: ProvisioningSteps,
     @Inject(VariantListenerRegistry) listeners: VariantListenerRegistry,
+    @Inject(StockedVariantsRegistry) stocked: StockedVariantsRegistry,
   ) {
     this.#useCases = useCases;
     this.#units = units;
     this.#steps = steps;
     this.#listeners = listeners;
+    this.#stocked = stocked;
   }
 
   onModuleInit(): void {
@@ -69,18 +76,13 @@ class InventoryRegistrations implements OnModuleInit {
         ),
     });
     this.#listeners.register(this.#useCases.variantsSaved);
+    // The product list's stock filter (CAT-006).
+    this.#stocked.provide(stockedVariants);
   }
 }
 
-/** The inventory module; its responsibility is its row in system architecture §6.1. */
-@Module({
-  imports: [TenancyModule, CatalogModule],
-  controllers: [InventoryController],
-  providers: [useCasesProvider, InventoryRegistrations],
-})
-export class InventoryModule {}
-
-/** Gives the catalog's collection rules the stock of variants (CAT-005). */
+/** Gives the catalog's collection rules the stock of variants (CAT-005): in the worker
+ * for matching, in the API for the rule builder's preview (P2.6.3). */
 @Injectable()
 class CollectionStockProvision implements OnModuleInit {
   readonly #useCases: InventoryUseCases;
@@ -98,6 +100,14 @@ class CollectionStockProvision implements OnModuleInit {
     this.#registry.provide(this.#useCases.availableStock);
   }
 }
+
+/** The inventory module; its responsibility is its row in system architecture §6.1. */
+@Module({
+  imports: [TenancyModule, CatalogModule],
+  controllers: [InventoryController],
+  providers: [useCasesProvider, InventoryRegistrations, CollectionStockProvision],
+})
+export class InventoryModule {}
 
 /** The inventory module of the worker: the stock that automated collections match on. */
 @Module({

@@ -8,6 +8,7 @@ import {
   CollectionRule,
   CreateCollectionRequest,
   listCollections,
+  previewCollectionRules,
   SetCollectionProductsRequest,
   UpdateCollectionRequest,
 } from './collections.ts';
@@ -32,6 +33,7 @@ describe('the collection routes (API design §10.2)', () => {
       ['DELETE', `${base}/{collectionId}`, 'collections:delete'],
       ['GET', `${base}/{collectionId}/products`, 'collections:read'],
       ['PUT', `${base}/{collectionId}/products`, 'collections:write'],
+      ['GET', `${base}/rule-matches`, 'collections:read'],
     ]);
     expect(COLLECTION_ROUTES.map(requiresIfMatch)).toEqual([
       false,
@@ -41,6 +43,7 @@ describe('the collection routes (API design §10.2)', () => {
       true,
       false,
       true,
+      false,
     ]);
     expect(COLLECTION_ROUTES.map((route) => ('audit' in route ? route.audit : undefined))).toEqual([
       undefined,
@@ -50,6 +53,7 @@ describe('the collection routes (API design §10.2)', () => {
       'collection.deleted',
       undefined,
       'collection.products_set',
+      undefined,
     ]);
     expect(ROUTE_CONTRACTS).toEqual(expect.arrayContaining([...COLLECTION_ROUTES]));
   });
@@ -128,6 +132,23 @@ describe('collection requests', () => {
     );
     // Like every request, unknown fields are dropped: the kind cannot change.
     expect(UpdateCollectionRequest.parse({ kind: 'automated' })).toEqual({});
+  });
+});
+
+describe('the rule builder’s preview (P2.6.3)', () => {
+  const query = previewCollectionRules.query;
+
+  it('reads the rules from JSON, and matches all of them by default', () => {
+    expect(
+      query.parse({ rules: JSON.stringify([{ field: 'tag', relation: 'equals', value: 'x' }]) }),
+    ).toEqual({ rules: [{ field: 'tag', relation: 'equals', value: 'x' }], rulesMatch: 'all' });
+  });
+
+  it('refuses text that is not JSON, rules that are not rules, and too many', () => {
+    expect(query.safeParse({ rules: '[{' }).success).toBe(false);
+    expect(query.safeParse({ rules: '[{"field":"colour"}]' }).success).toBe(false);
+    const rule = { field: 'tag', relation: 'equals', value: 'x' };
+    expect(query.safeParse({ rules: JSON.stringify(Array(61).fill(rule)) }).success).toBe(false);
   });
 });
 

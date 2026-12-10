@@ -9,6 +9,7 @@ import {
   messageKeyOf,
   problemCodeOf,
   problemMeta,
+  sortKeyOf,
 } from './errors.ts';
 
 describe('reading a failed call', () => {
@@ -37,6 +38,18 @@ describe('reading a failed call', () => {
     expect(messageKeyOf('too_small')).toBe('tooSmall');
     expect(messageKeyOf('weight_unit_mismatch')).toBe('weightUnitMismatch');
     expect(messageKeyOf('taken')).toBe('taken');
+  });
+
+  it('types the key it makes, so a typed catalog call checks it', () => {
+    const key: 'outOfStock' = messageKeyOf('out_of_stock');
+    expect(key).toBe('outOfStock');
+  });
+
+  it('turns list sorts into catalog keys, descending ones with Desc', () => {
+    const descending: 'updatedAtDesc' = sortKeyOf('-updatedAt');
+    expect(descending).toBe('updatedAtDesc');
+    expect(sortKeyOf('title')).toBe('title');
+    expect(sortKeyOf('-title')).toBe('titleDesc');
   });
 });
 

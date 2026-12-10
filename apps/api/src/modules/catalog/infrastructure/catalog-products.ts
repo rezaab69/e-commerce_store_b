@@ -58,50 +58,46 @@ class ProductReader extends TenantRepository {
       .orderBy(asc(products.id));
     if (rows.length === 0) return [];
     const found = rows.map(({ id }) => id);
-    const [options, variants, media, memberships] = await Promise.all([
-      this.tx
-        .select({
-          productId: productOptions.productId,
-          name: productOptions.name,
-          values: productOptions.values,
-        })
-        .from(productOptions)
-        .where(and(this.ofStore(productOptions.storeId), inArray(productOptions.productId, found)))
-        .orderBy(asc(productOptions.position)),
-      this.tx
-        .select({
-          productId: productVariants.productId,
-          id: productVariants.id,
-          priceAmount: productVariants.priceAmount,
-        })
-        .from(productVariants)
-        .where(
-          and(
-            this.ofStore(productVariants.storeId),
-            inArray(productVariants.productId, found),
-            isNull(productVariants.deletedAt),
-          ),
-        )
-        .orderBy(asc(productVariants.position)),
-      this.tx
-        .select({ productId: productMedia.productId, mediaId: productMedia.mediaId })
-        .from(productMedia)
-        .where(and(this.ofStore(productMedia.storeId), inArray(productMedia.productId, found)))
-        .orderBy(asc(productMedia.position)),
-      this.tx
-        .select({
-          productId: collectionProducts.productId,
-          collectionId: collectionProducts.collectionId,
-        })
-        .from(collectionProducts)
-        .where(
-          and(
-            this.ofStore(collectionProducts.storeId),
-            inArray(collectionProducts.productId, found),
-          ),
-        )
-        .orderBy(asc(collectionProducts.collectionId)),
-    ]);
+    // One after the other: a transaction is one connection, which runs one query at a time.
+    const options = await this.tx
+      .select({
+        productId: productOptions.productId,
+        name: productOptions.name,
+        values: productOptions.values,
+      })
+      .from(productOptions)
+      .where(and(this.ofStore(productOptions.storeId), inArray(productOptions.productId, found)))
+      .orderBy(asc(productOptions.position));
+    const variants = await this.tx
+      .select({
+        productId: productVariants.productId,
+        id: productVariants.id,
+        priceAmount: productVariants.priceAmount,
+      })
+      .from(productVariants)
+      .where(
+        and(
+          this.ofStore(productVariants.storeId),
+          inArray(productVariants.productId, found),
+          isNull(productVariants.deletedAt),
+        ),
+      )
+      .orderBy(asc(productVariants.position));
+    const media = await this.tx
+      .select({ productId: productMedia.productId, mediaId: productMedia.mediaId })
+      .from(productMedia)
+      .where(and(this.ofStore(productMedia.storeId), inArray(productMedia.productId, found)))
+      .orderBy(asc(productMedia.position));
+    const memberships = await this.tx
+      .select({
+        productId: collectionProducts.productId,
+        collectionId: collectionProducts.collectionId,
+      })
+      .from(collectionProducts)
+      .where(
+        and(this.ofStore(collectionProducts.storeId), inArray(collectionProducts.productId, found)),
+      )
+      .orderBy(asc(collectionProducts.collectionId));
     const [optionsOf, variantsOf, mediaOf, collectionsOf] = [
       grouped(options),
       grouped(variants),

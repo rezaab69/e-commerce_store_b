@@ -263,3 +263,14 @@ class PostgresInventoryRepository extends TenantRepository implements InventoryR
 export function inventoryRepositoryOf(units: UnitOfWork): () => InventoryRepository {
   return () => new PostgresInventoryRepository(units.scope);
 }
+
+/**
+ * The store's variants with stock available, summed over its locations: the subquery of the
+ * catalog's stock filter (CAT-006), provided through `StockedVariantsRegistry`.
+ */
+export function stockedVariants(storeId: Uuid): SQL {
+  return sql`select ${inventoryLevels.variantId} from ${inventoryLevels}
+    where ${inventoryLevels.storeId} = ${storeId}
+    group by ${inventoryLevels.variantId}
+    having sum(${inventoryLevels.onHand} - ${inventoryLevels.committed} - ${inventoryLevels.reserved}) > 0`;
+}

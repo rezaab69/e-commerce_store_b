@@ -32,6 +32,7 @@ import type {
   LevelRecord,
   LocationRecord,
   MovementRecord,
+  VariantLabel,
 } from './ports.ts';
 
 /** The name of the location every store starts with; the merchant renames it from P9. */
@@ -255,8 +256,13 @@ interface LevelListQuery {
   readonly limit: number;
 }
 
+/** A level as the list shows it: with the names of its variant (P2.6.4). */
+export interface LabelledLevel extends LevelView {
+  readonly label: VariantLabel;
+}
+
 interface LevelPage {
-  readonly levels: readonly LevelView[];
+  readonly levels: readonly LabelledLevel[];
   readonly hasMore: boolean;
   /** The last level read, from which the next page starts; levels of removed variants are read but not shown. */
   readonly last: Uuid | null;
@@ -276,14 +282,16 @@ class ListLevels extends InventoryUseCase {
       limit: query.limit + 1,
     });
     const page = rows.slice(0, query.limit);
-    const variants = await this.deps.variants.settings(
-      page.map(({ variantId }) => variantId),
-      { lock: false },
-    );
+    const ids = page.map(({ variantId }) => variantId);
+    const variants = await this.deps.variants.settings(ids, { lock: false });
+    const labels = await this.deps.variants.labels(ids);
     return ok({
       levels: page.flatMap((level) => {
         const variant = variants.get(level.variantId);
-        return variant === undefined ? [] : [viewOf(level, variant)];
+        const label = labels.get(level.variantId);
+        return variant === undefined || label === undefined
+          ? []
+          : [{ ...viewOf(level, variant), label }];
       }),
       hasMore: rows.length > query.limit,
       last: page.at(-1)?.variantId ?? null,

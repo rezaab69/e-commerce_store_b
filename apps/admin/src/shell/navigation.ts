@@ -6,13 +6,29 @@ import type { FeatureKey, Permission } from '@sb/contracts';
 
 import type { MeStore } from '../api.ts';
 
-type NavigationLabel = 'home' | 'settings' | 'settingsGeneral' | 'settingsStaff';
+type NavigationLabel =
+  | 'home'
+  | 'products'
+  | 'allProducts'
+  | 'collections'
+  | 'inventory'
+  | 'content'
+  | 'mediaLibrary'
+  | 'settings'
+  | 'settingsGeneral'
+  | 'settingsStaff'
+  | 'settingsLocations';
 
 type NavigationPath =
   | '/stores/$storeId'
+  | '/stores/$storeId/products'
+  | '/stores/$storeId/collections'
+  | '/stores/$storeId/inventory'
+  | '/stores/$storeId/content/media'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
-  | '/stores/$storeId/settings/staff';
+  | '/stores/$storeId/settings/staff'
+  | '/stores/$storeId/settings/locations';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -34,9 +50,30 @@ export interface VisibleEntry {
   readonly children: readonly VisibleEntry[];
 }
 
-/** UX §3 as far as P1 builds it: Home, and Settings with General and Staff & permissions. */
+/**
+ * UX §3 as far as P2 builds it: Home; Products with All products, Collections and Inventory;
+ * Content with the Media library; Settings with General, Staff & permissions and Locations.
+ */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
+  {
+    label: 'products',
+    to: '/stores/$storeId/products',
+    permission: 'products:read',
+    children: [
+      { label: 'allProducts', to: '/stores/$storeId/products', permission: 'products:read' },
+      { label: 'collections', to: '/stores/$storeId/collections', permission: 'collections:read' },
+      { label: 'inventory', to: '/stores/$storeId/inventory', permission: 'inventory:read' },
+    ],
+  },
+  {
+    label: 'content',
+    to: '/stores/$storeId/content/media',
+    permission: 'media:read',
+    children: [
+      { label: 'mediaLibrary', to: '/stores/$storeId/content/media', permission: 'media:read' },
+    ],
+  },
   {
     label: 'settings',
     to: '/stores/$storeId/settings',
@@ -48,6 +85,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         permission: 'settings:read',
       },
       { label: 'settingsStaff', to: '/stores/$storeId/settings/staff', permission: 'staff:manage' },
+      {
+        label: 'settingsLocations',
+        to: '/stores/$storeId/settings/locations',
+        permission: 'inventory:read',
+      },
     ],
   },
 ];

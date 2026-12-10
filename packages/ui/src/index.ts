@@ -11,8 +11,23 @@ export {
   DialogTitle,
   DialogTrigger,
 } from './components/dialog.tsx';
+export { Checkbox, type CheckboxProps } from './components/checkbox.tsx';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.tsx';
 export {
+  BulkActionBar,
+  type BulkActionBarProps,
+  DataTable,
+  type DataTableColumn,
+  dataTableColumns,
+  type DataTableProps,
+  type DataTableSelection,
+  Pagination,
+  type PaginationProps,
+  type RowSelectionState,
+} from './components/data-table.tsx';
+export {
+  CheckboxField,
+  type CheckboxFieldProps,
   type DescribeError,
   Form,
   type FieldControlProps,
@@ -22,10 +37,12 @@ export {
   SelectField,
   type SelectFieldOption,
   type SelectFieldProps,
+  TextareaField,
+  type TextareaFieldProps,
   TextField,
   type TextFieldProps,
 } from './components/form.tsx';
-export { Input, Label } from './components/input.tsx';
+export { Input, Label, Textarea } from './components/input.tsx';
 export {
   Badge,
   type BadgeProps,
@@ -66,6 +83,12 @@ export {
   SelectTrigger,
   SelectValue,
 } from './components/select.tsx';
+export {
+  type PickerItem,
+  ResourcePicker,
+  type ResourcePickerLabels,
+  type ResourcePickerProps,
+} from './components/resource-picker.tsx';
 export { Skeleton } from './components/skeleton.tsx';
 export {
   Table,

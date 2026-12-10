@@ -23,6 +23,21 @@ export function Input({
   );
 }
 
+/** A multi-line text field. Give it a `Label`. */
+export function Textarea({ className, ...props }: ComponentProps<'textarea'>): JSX.Element {
+  return (
+    <textarea
+      data-slot="textarea"
+      className={cn(
+        FIELD_CLASSES,
+        'h-auto min-h-20 py-2 placeholder:text-fg-muted pointer-coarse:h-auto',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 /** The visible label of a control; `htmlFor` names the control's `id`. */
 export function Label({
   className,

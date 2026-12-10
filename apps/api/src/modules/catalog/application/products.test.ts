@@ -451,6 +451,7 @@ describe('listing products (CAT-006)', () => {
       productType: null,
       tag: null,
       collectionId: null,
+      stock: null,
     };
     const titles = async (query: Partial<ProductListQuery>) =>
       (

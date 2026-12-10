@@ -14,7 +14,8 @@ import {
 } from 'react-hook-form';
 
 import { cn } from '../cn.ts';
-import { Input, Label } from './input.tsx';
+import { Checkbox } from './checkbox.tsx';
+import { Input, Label, Textarea } from './input.tsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select.tsx';
 
 /** Turns a field's error into the message shown under it. */
@@ -130,6 +131,75 @@ export function TextField({
     >
       {(control) => <Input {...input} {...control} {...register(name)} />}
     </FormField>
+  );
+}
+
+export interface TextareaFieldProps
+  extends
+    Omit<ComponentProps<'textarea'>, 'name' | 'id' | 'children'>,
+    Pick<FormFieldProps, 'name' | 'label' | 'description'> {
+  readonly fieldClassName?: string;
+}
+
+/** A multi-line text field of the form. */
+export function TextareaField({
+  name,
+  label,
+  description,
+  fieldClassName,
+  ...textarea
+}: TextareaFieldProps): JSX.Element {
+  const { register } = useFormContext();
+  return (
+    <FormField
+      name={name}
+      label={label}
+      description={description}
+      {...(fieldClassName === undefined ? {} : { className: fieldClassName })}
+    >
+      {(control) => <Textarea {...textarea} {...control} {...register(name)} />}
+    </FormField>
+  );
+}
+
+export interface CheckboxFieldProps extends Omit<
+  ComponentProps<'input'>,
+  'name' | 'id' | 'children' | 'type' | 'ref'
+> {
+  readonly name: string;
+  readonly label: string;
+  readonly description?: ReactNode;
+}
+
+/** A yes-or-no field of the form: the box before its label, its help below. */
+export function CheckboxField({
+  name,
+  label,
+  description,
+  className,
+  ...input
+}: CheckboxFieldProps): JSX.Element {
+  const id = useId();
+  const { register } = useFormContext();
+  const descriptionId = description === undefined ? undefined : `${id}-description`;
+  return (
+    <div data-slot="checkbox-field" className={cn('flex gap-2', className)}>
+      <Checkbox
+        id={id}
+        className="mt-0.5"
+        aria-describedby={descriptionId}
+        {...input}
+        {...register(name)}
+      />
+      <div className="flex flex-col gap-0.5">
+        <Label htmlFor={id}>{label}</Label>
+        {description === undefined ? null : (
+          <p id={descriptionId} className="text-sm text-fg-muted">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 

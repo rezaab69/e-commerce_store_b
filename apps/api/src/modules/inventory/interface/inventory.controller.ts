@@ -18,11 +18,12 @@ import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/end
 import { decodeCursor, encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
-import type { InventoryUseCases, LevelView } from '../application/inventory.ts';
+import type { InventoryUseCases, LabelledLevel, LevelView } from '../application/inventory.ts';
 import type { InventoryActor, LocationRecord, MovementRecord } from '../application/ports.ts';
 import { INVENTORY_USE_CASES } from '../inventory.tokens.ts';
 
-type LevelBody = RouteReplyBody<typeof listInventoryLevels, 200>['data'][number];
+type LevelBody = RouteReplyBody<typeof adjustInventory, 200>['levels'][number];
+type LevelListItemBody = RouteReplyBody<typeof listInventoryLevels, 200>['data'][number];
 type MovementBody = RouteReplyBody<typeof listInventoryMovements, 200>['data'][number];
 type LocationBody = RouteReplyBody<typeof listLocations, 200>['data'][number];
 
@@ -79,6 +80,17 @@ function levelBody(level: LevelView): LevelBody {
     inventoryPolicy: level.policy,
     availableForSale: level.availableForSale,
     updatedAt: level.updatedAt.toISOString(),
+  };
+}
+
+function levelListItemBody(level: LabelledLevel): LevelListItemBody {
+  return {
+    ...levelBody(level),
+    product: {
+      id: encodeTypeId(ID_PREFIXES.product, level.label.productId),
+      title: level.label.productTitle,
+    },
+    variant: { title: level.label.title, sku: level.label.sku },
   };
 }
 
@@ -154,7 +166,7 @@ export class InventoryController {
     const nextCursor =
       page.hasMore && page.last !== null ? encodeCursor(LEVEL_SORT, [page.last]) : null;
     return {
-      data: page.levels.map(levelBody),
+      data: page.levels.map(levelListItemBody),
       page: { nextCursor, hasMore: nextCursor !== null },
     };
   }

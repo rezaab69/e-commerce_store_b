@@ -15,6 +15,14 @@ export interface VariantStockSettings {
   readonly policy: 'deny' | 'continue';
 }
 
+/** What people call a variant (the inventory table, P2.6.4). */
+export interface VariantLabel {
+  readonly productId: Uuid;
+  readonly productTitle: string;
+  readonly title: string;
+  readonly sku: string | null;
+}
+
 class VariantReader extends TenantRepository {
   async settings(
     variantIds: readonly Uuid[],
@@ -42,6 +50,40 @@ class VariantReader extends TenantRepository {
       rows.map((row) => [
         row.id as Uuid,
         { ...row, id: row.id as Uuid, productId: row.productId as Uuid },
+      ]),
+    );
+  }
+
+  async labels(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, VariantLabel>> {
+    if (variantIds.length === 0) return new Map();
+    const rows = await this.tx
+      .select({
+        id: productVariants.id,
+        productId: productVariants.productId,
+        productTitle: products.title,
+        title: productVariants.title,
+        sku: productVariants.sku,
+      })
+      .from(productVariants)
+      .innerJoin(
+        products,
+        and(
+          eq(products.storeId, productVariants.storeId),
+          eq(products.id, productVariants.productId),
+        ),
+      )
+      .where(
+        and(
+          this.ofStore(productVariants.storeId),
+          inArray(productVariants.id, [...variantIds]),
+          isNull(productVariants.deletedAt),
+          isNull(products.deletedAt),
+        ),
+      );
+    return new Map(
+      rows.map(({ id, productId, ...label }) => [
+        id as Uuid,
+        { ...label, productId: productId as Uuid },
       ]),
     );
   }
@@ -87,6 +129,11 @@ export class CatalogVariants {
     options: { readonly lock: boolean },
   ): Promise<ReadonlyMap<Uuid, VariantStockSettings>> {
     return new VariantReader(this.#units.scope).settings(variantIds, options.lock);
+  }
+
+  /** The live variants among `variantIds` with their product's title, their title and SKU. */
+  labels(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, VariantLabel>> {
+    return new VariantReader(this.#units.scope).labels(variantIds);
   }
 
   /**

@@ -290,6 +290,16 @@ Added to the API: `meilisearch` (meilisearch-js) 0.63.0 (MIT, no dependencies), 
 | A worker's `concurrency` holds only in its own process | The worker host sets BullMQ's global concurrency (`Queue.setGlobalConcurrency`) of queues that need it (`QUEUE_GLOBAL_CONCURRENCY`; `search-index` 1) and caps its own concurrency there too |
 | Meilisearch creates an index on its first document write | A full reindex whose index was dropped would recreate it: the reindex flag is also a lock, and a run that lost it writes and swaps nothing |
 
+### 3.16 Findings when the admin catalog screens were built (P2-WP6, 2026-12-10)
+
+Added to `@sb/ui`: `@tanstack/react-table` 9.3.1 and `@tiptap/core`, `@tiptap/pm`, `@tiptap/react` and `@tiptap/starter-kit` 3.35.2, all MIT, the libraries §3 names for admin tables and rich text. The rich-text editor is exported on its own path (`@sb/ui/rich-text`), so only the screens that edit rich text load Tiptap.
+
+| Finding | Consequence |
+| --- | --- |
+| TanStack Table 9 declares its features: `useTable({ features: tableFeatures({ rowSelectionFeature }), … })`, and column helpers take the features as a type parameter | `DataTable` declares row selection only; its rows are typed `TData extends RowData` |
+| Tiptap 3's StarterKit includes Link and Underline, and its trailing-node extension leaves an empty paragraph at the end of every document | The editor configures Link through StarterKit (no `target` or `rel`, which the API's sanitizer drops anyway), keeps what its toolbar offers (paragraphs, headings 2 and 3, bold, italic, lists, links) and turns the rest off: code, code blocks, quotes, rules, underline and strikethrough are allowed by the API but not offered, so a pasted one is not kept. It removes a trailing `<p></p>` from what it reports |
+| Tiptap measures the page through `getClientRects`, `getBoundingClientRect` and `elementFromPoint`, which jsdom lacks | The test setups of `@sb/ui` and the admin stub them, alike |
+
 ## 4. Developer machine prerequisites
 
 | Tool | Requirement | Purpose |

@@ -19,7 +19,14 @@
       "settings": "Settings",
       "settingsGeneral": "General",
       "settingsStaff": "Staff & permissions",
-      "upgrade": "Upgrade"
+      "upgrade": "Upgrade",
+      "products": "Products",
+      "allProducts": "All products",
+      "collections": "Collections",
+      "inventory": "Inventory",
+      "content": "Content",
+      "mediaLibrary": "Media library",
+      "settingsLocations": "Locations"
     },
     "home": {
       "title": "Home",
@@ -78,7 +85,13 @@
       "invalidFormat": "Check the format of this value.",
       "invalidValue": "Choose one of the options.",
       "invalidType": "Fill this in.",
-      "invalidUnion": "Check the format of this value."
+      "invalidUnion": "Check the format of this value.",
+      "required": "Fill this in.",
+      "duplicate": "This is already in the list.",
+      "invalidAmount": "Enter an amount, such as 19.99.",
+      "invalidWeight": "Enter a weight of zero or more.",
+      "invalidQuantity": "Enter a whole number of zero or more.",
+      "taken": "This is already in use. Choose another."
     },
     "unsavedChanges": {
       "title": "Leave without saving?",
@@ -285,7 +298,8 @@
       "title": "Settings",
       "summaries": {
         "settingsGeneral": "Name, contact details, business address, units and order numbers.",
-        "settingsStaff": "Who can open this store, and what each person may do."
+        "settingsStaff": "Who can open this store, and what each person may do.",
+        "settingsLocations": "Where the store keeps its stock."
       },
       "general": {
         "title": "General",
@@ -444,6 +458,561 @@
         },
         "removeWho": "{name} from the store",
         "invitationTo": "invitation to {email}"
+      },
+      "locations": {
+        "title": "Locations",
+        "description": "Where the store keeps its stock. Stock is counted at each location.",
+        "loading": "Loading locations",
+        "columns": {
+          "name": "Location",
+          "status": "Status",
+          "created": "Added"
+        },
+        "default": "Default",
+        "active": "Active",
+        "inactive": "Inactive",
+        "more": "Every store has a default location. Adding more locations comes in a later release."
+      }
+    },
+    "lists": {
+      "activeFilters": "Active filters",
+      "removeFilter": "Remove filter: {filter}",
+      "clearFilters": "Clear filters",
+      "previous": "Previous page",
+      "next": "Next page",
+      "loadFailed": "This list could not be loaded",
+      "retry": "Try again",
+      "moreFilters": "More filters",
+      "cancel": "Cancel",
+      "applyFilters": "Apply filters",
+      "selected": "{count, plural, one {# selected} other {# selected}}",
+      "clearSelection": "Clear selection",
+      "loadMore": "Load more"
+    },
+    "richText": {
+      "toolbar": "Formatting",
+      "bold": "Bold",
+      "italic": "Italic",
+      "heading2": "Heading",
+      "heading3": "Subheading",
+      "bulletList": "Bulleted list",
+      "orderedList": "Numbered list",
+      "link": "Link",
+      "unlink": "Remove link",
+      "undo": "Undo",
+      "redo": "Redo",
+      "linkTitle": "Link",
+      "linkDescription": "The address the selected text links to.",
+      "linkAddress": "Address",
+      "linkApply": "Apply",
+      "linkCancel": "Cancel",
+      "linkInvalid": "Enter an address that starts with https://, mailto:, tel: or /."
+    },
+    "products": {
+      "title": "Products",
+      "add": "Add product",
+      "search": "Search products",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "stock": "Stock",
+      "anyStock": "Any stock",
+      "sort": "Sort by",
+      "statuses": {
+        "active": "Active",
+        "draft": "Draft",
+        "archived": "Archived"
+      },
+      "stocks": {
+        "inStock": "In stock",
+        "outOfStock": "Out of stock"
+      },
+      "sorts": {
+        "updatedAtDesc": "Last updated",
+        "updatedAt": "Least recently updated",
+        "createdAtDesc": "Newest",
+        "createdAt": "Oldest",
+        "title": "Title A–Z",
+        "titleDesc": "Title Z–A"
+      },
+      "chips": {
+        "status": "Status: {status}",
+        "vendor": "Vendor: {value}",
+        "productType": "Type: {value}",
+        "tag": "Tag: {value}"
+      },
+      "filters": {
+        "vendor": "Vendor",
+        "productType": "Product type",
+        "tag": "Tag"
+      },
+      "loading": "Loading products",
+      "noMatchTitle": "No products match",
+      "noMatchDescription": "Try other words or fewer filters.",
+      "emptyTitle": "Add your first product",
+      "emptyDescription": "Products are what your store sells: with their images, prices, variants and stock.",
+      "pages": "Product pages",
+      "columns": {
+        "product": "Product",
+        "status": "Status",
+        "variants": "Variants",
+        "price": "Price",
+        "vendor": "Vendor",
+        "updated": "Updated"
+      },
+      "priceRange": "{min} – {max}",
+      "selectProduct": "Select {title}",
+      "selectPage": "Select every product on this page",
+      "bulk": {
+        "done": {
+          "active": "{count, plural, one {# product set to active} other {# products set to active}}",
+          "draft": "{count, plural, one {# product set to draft} other {# products set to draft}}",
+          "archived": "{count, plural, one {# product archived} other {# products archived}}",
+          "delete": "{count, plural, one {# product deleted} other {# products deleted}}"
+        },
+        "partlyDone": "{done} done, {failed} not changed",
+        "progress": "{done} of {total} done",
+        "set": {
+          "active": "Set as active",
+          "draft": "Set as draft",
+          "archived": "Archive"
+        },
+        "delete": "Delete",
+        "deleteTitle": "Delete {count, plural, one {# product} other {# products}}?",
+        "deleteDescription": "They leave the store and its collections. This cannot be undone.",
+        "deleteConfirm": "Delete {count, plural, one {# product} other {# products}}"
+      },
+      "picker": {
+        "search": "Search products",
+        "confirm": "{count, plural, =0 {Add products} one {Add # product} other {Add # products}}",
+        "cancel": "Cancel",
+        "empty": "There are no products yet.",
+        "noMatch": "No products match.",
+        "loading": "Loading products",
+        "loadMore": "Load more",
+        "alreadyAdded": "Already added"
+      },
+      "editor": {
+        "loading": "Loading the product",
+        "newTitle": "Add product",
+        "back": "Products",
+        "created": "Product created",
+        "saved": "Product saved",
+        "saveFailed": "The product was not saved",
+        "stockFailed": "The product was saved, but its stock was not",
+        "conflictTitle": "Someone else changed this product",
+        "conflictDescription": "It was saved elsewhere as “{title}” while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
+        "readOnly": "You can view this product, but your role does not let you change it.",
+        "details": "Details",
+        "fields": {
+          "title": "Title",
+          "description": "Description",
+          "status": "Status",
+          "vendor": "Vendor",
+          "productType": "Product type",
+          "tags": "Tags",
+          "price": "Price ({currency})",
+          "compareAtPrice": "Compare-at price ({currency})",
+          "cost": "Cost per item ({currency})",
+          "taxable": "Charge tax on this product",
+          "sku": "SKU",
+          "barcode": "Barcode",
+          "tracked": "Track stock",
+          "onHand": "Quantity on hand",
+          "continueSelling": "Keep selling when out of stock",
+          "requiresShipping": "This is a physical product that ships",
+          "weight": "Weight ({unit})"
+        },
+        "status": "Status",
+        "statusHelp": {
+          "active": "Shown in the store and sold.",
+          "draft": "Hidden from the store until you make it active.",
+          "archived": "Hidden from the store and from your lists, kept for records."
+        },
+        "organization": "Organization",
+        "tagsHelp": "Separated by commas.",
+        "unsavedNew": "New product, not saved",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "create": "Create product",
+        "save": "Save",
+        "media": {
+          "title": "Images",
+          "description": "The first image is the featured one, shown in lists and when the product is shared.",
+          "add": "Add images",
+          "empty": "No images yet.",
+          "imageName": "Image {position}",
+          "featured": "Featured",
+          "moveEarlier": "Move {name} earlier",
+          "moveLater": "Move {name} later",
+          "remove": "Remove {name}",
+          "pickerTitle": "Choose images",
+          "pickerConfirm": "{count, plural, =0 {Use no images} one {Use # image} other {Use # images}}"
+        },
+        "optionsTitle": "Options",
+        "optionsDescription": "Such as size or color: each combination of values becomes a variant.",
+        "optionName": "Option {position} name",
+        "optionValues": "Option {position} values",
+        "optionValuesHelp": "Separated by commas. {count, plural, =0 {No values yet.} one {# value.} other {# values.}}",
+        "removeOption": "Remove option {position}",
+        "addOptions": "Add options such as size or color",
+        "addOption": "Add another option",
+        "variantsTitle": "{count, plural, one {# variant} other {# variants}}",
+        "columns": {
+          "variant": "Variant",
+          "price": "Price",
+          "sku": "SKU",
+          "onHand": "On hand",
+          "more": "More"
+        },
+        "priceOf": "Price of {variant}",
+        "skuOf": "SKU of {variant}",
+        "onHandOf": "Quantity on hand of {variant}",
+        "notTracked": "Not tracked",
+        "editVariant": "Edit {variant}",
+        "edit": "Edit",
+        "pricing": "Pricing",
+        "inventory": "Inventory",
+        "shipping": "Shipping",
+        "compareAtHelp": "The earlier price, shown crossed out when it is higher.",
+        "costHelp": "Not shown to customers.",
+        "onHandHelp": "At the default location.",
+        "continueSellingHelp": "Customers can buy it while none is in stock.",
+        "variantTitle": "Variant {variant}",
+        "done": "Done",
+        "allPrices": "Price for every variant",
+        "applyPrice": "Apply",
+        "allQuantities": "Quantity for every variant",
+        "applyQuantity": "Apply",
+        "seo": {
+          "title": "Search engine listing",
+          "description": "How the product can appear in search results.",
+          "preview": "Search result preview",
+          "untitled": "Untitled product",
+          "noDescription": "Add a description to show here.",
+          "fields": {
+            "title": "Page title",
+            "description": "Meta description",
+            "handle": "URL handle"
+          },
+          "titleHelp": "The product’s title when empty.",
+          "descriptionHelp": "The start of the description when empty.",
+          "handleHelp": "The last part of the product’s address; made from the title when empty."
+        },
+        "duplicate": "Duplicate",
+        "duplicated": "Product duplicated as a draft",
+        "duplicateFailed": "The product was not duplicated",
+        "delete": "Delete",
+        "deleted": "“{title}” deleted",
+        "deleteFailed": "The product was not deleted",
+        "deleteTitle": "Delete “{title}”?",
+        "deleteDescription": "It leaves the store and its collections. This cannot be undone.",
+        "deleteConfirm": "Delete product",
+        "cancel": "Cancel",
+        "errors": {
+          "title": {
+            "required": "Give the product a title."
+          },
+          "handle": {
+            "taken": "Another product has this handle. Choose another."
+          }
+        }
+      }
+    },
+    "collections": {
+      "title": "Collections",
+      "add": "Add collection",
+      "search": "Search collections",
+      "kind": "Type",
+      "anyKind": "Any type",
+      "kinds": {
+        "manual": "Manual",
+        "automated": "Automated"
+      },
+      "sort": "Sort by",
+      "sorts": {
+        "updatedAtDesc": "Last updated",
+        "title": "Title A–Z",
+        "titleDesc": "Title Z–A",
+        "createdAtDesc": "Newest",
+        "createdAt": "Oldest"
+      },
+      "loading": "Loading collections",
+      "noMatchTitle": "No collections match",
+      "noMatchDescription": "Try other words or fewer filters.",
+      "emptyTitle": "Group your products into collections",
+      "emptyDescription": "Choose the products yourself, or let rules such as a tag or a price choose them.",
+      "pages": "Collection pages",
+      "columns": {
+        "collection": "Collection",
+        "kind": "Type",
+        "products": "Products",
+        "visibility": "Visibility",
+        "updated": "Updated"
+      },
+      "updating": "{count, number} (updating)",
+      "published": "Visible",
+      "hidden": "Hidden",
+      "editor": {
+        "loading": "Loading the collection",
+        "newTitle": "Add collection",
+        "back": "Collections",
+        "created": "Collection created",
+        "saved": "Collection saved",
+        "saveFailed": "The collection was not saved",
+        "conflictTitle": "Someone else changed this collection",
+        "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
+        "readOnly": "You can view this collection, but your role does not let you change it.",
+        "details": "Details",
+        "fields": {
+          "title": "Title",
+          "description": "Description",
+          "kind": "Type",
+          "seoTitle": "Page title",
+          "seoDescription": "Meta description",
+          "handle": "URL handle",
+          "published": "Visible in the store",
+          "sortOrder": "Order of products",
+          "rulesMatch": "Products must match"
+        },
+        "kindTitle": "Type",
+        "kinds": {
+          "manual": "Manual",
+          "automated": "Automated"
+        },
+        "kindHelp": {
+          "manual": "You choose the products and their order.",
+          "automated": "Products that match the rules join and leave on their own."
+        },
+        "seoTitle": "Search engine listing",
+        "seoDescription": "How the collection can appear in search results.",
+        "handleHelp": "The last part of the collection’s address; made from the title when empty.",
+        "visibility": "Visibility",
+        "publishedHelp": "Hidden collections are kept, but not shown to customers.",
+        "order": "Order",
+        "sortOrders": {
+          "manual": "As you arrange them",
+          "titleAsc": "Title A–Z",
+          "titleDesc": "Title Z–A",
+          "priceAsc": "Price, low to high",
+          "priceDesc": "Price, high to low",
+          "createdDesc": "Newest first",
+          "createdAsc": "Oldest first"
+        },
+        "productsAfterCreate": "Create the collection first, then add its products.",
+        "unsavedNew": "New collection, not saved",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "create": "Create collection",
+        "save": "Save",
+        "rulesTitle": "Rules",
+        "rulesDescription": "Products that match join the collection on their own, within moments of a change.",
+        "rulesMatches": {
+          "all": "Every rule",
+          "any": "Any rule"
+        },
+        "addRule": "Add rule",
+        "matchesIncomplete": "Complete the rules to see how many products match.",
+        "matchesUnknown": "The number of matching products is not available right now.",
+        "matchesCounting": "Counting matching products…",
+        "matches": "{count, plural, =0 {No products match now} one {# product matches now} other {# products match now}}",
+        "ruleField": "Rule {position} field",
+        "ruleRelation": "Rule {position} condition",
+        "ruleValue": "Rule {position} value",
+        "removeRule": "Remove rule {position}",
+        "ruleFields": {
+          "tag": "Tag",
+          "title": "Title",
+          "vendor": "Vendor",
+          "productType": "Product type",
+          "price": "Price",
+          "stock": "Stock"
+        },
+        "relations": {
+          "equals": "is",
+          "notEquals": "is not",
+          "contains": "contains",
+          "notContains": "does not contain",
+          "startsWith": "starts with",
+          "endsWith": "ends with",
+          "greaterThan": "is greater than",
+          "lessThan": "is less than"
+        },
+        "image": "Image",
+        "chooseImage": "Choose image",
+        "replaceImage": "Replace image",
+        "removeImage": "Remove image",
+        "useImage": "Use image",
+        "delete": "Delete",
+        "deleted": "“{title}” deleted",
+        "deleteFailed": "The collection was not deleted",
+        "deleteTitle": "Delete “{title}”?",
+        "deleteDescription": "Its products stay in the store. This cannot be undone.",
+        "deleteConfirm": "Delete collection",
+        "cancel": "Cancel",
+        "errors": {
+          "title": {
+            "required": "Give the collection a title."
+          },
+          "rules": {
+            "required": "Add at least one rule."
+          },
+          "handle": {
+            "taken": "Another collection has this handle. Choose another."
+          }
+        },
+        "products": {
+          "title": "{count, plural, =0 {Products} one {# product} other {# products}}",
+          "description": "In the order customers see them when the collection is arranged by hand.",
+          "add": "Add products",
+          "discard": "Discard order",
+          "save": "Save products",
+          "saved": "Products saved",
+          "saveFailed": "The products were not saved",
+          "empty": "No products yet.",
+          "moveEarlier": "Move {title} earlier",
+          "moveLater": "Move {title} later",
+          "remove": "Remove {title}",
+          "pickerTitle": "Add products"
+        }
+      }
+    },
+    "inventory": {
+      "title": "Inventory",
+      "description": "What is on hand, committed to orders and available to sell, by variant.",
+      "allProducts": "Show every product",
+      "location": "Location",
+      "pending": "{count, plural, one {# count changed} other {# counts changed}}",
+      "discard": "Discard",
+      "save": "Save counts",
+      "loading": "Loading stock",
+      "emptyTitle": "No stock to show",
+      "emptyDescription": "Products appear here once they have variants.",
+      "toProducts": "Go to products",
+      "pages": "Stock pages",
+      "columns": {
+        "variant": "Product",
+        "sku": "SKU",
+        "committed": "Committed",
+        "available": "Available",
+        "onHand": "On hand",
+        "history": "History"
+      },
+      "notTracked": "Not tracked",
+      "onHandOf": "Quantity on hand of {variant}",
+      "invalidCount": "Enter a whole number of zero or more.",
+      "historyOf": "Stock history of {variant}",
+      "saved": "{count, plural, one {# count saved} other {# counts saved}}",
+      "saveFailed": "The counts were not saved",
+      "insufficientStock": "A count is below what is committed to orders. Check the counts and try again.",
+      "rejected": "Some variants no longer track stock. Reload the page and try again.",
+      "reasonTitle": "Save {count, plural, one {# count} other {# counts}}",
+      "reasonDescription": "The reason is kept in each variant’s history.",
+      "reason": "Reason",
+      "reasons": {
+        "correction": "Correction",
+        "received": "Received",
+        "returned": "Returned",
+        "damaged": "Damaged",
+        "theftOrLoss": "Theft or loss",
+        "promotion": "Promotion",
+        "other": "Other"
+      },
+      "cancel": "Cancel",
+      "confirm": "Save",
+      "closeHistory": "Close history",
+      "historyTitle": "History of {variant}",
+      "noHistory": "No changes yet.",
+      "kinds": {
+        "adjustment": "Adjustment",
+        "sale": "Sale",
+        "fulfillment": "Fulfillment",
+        "cancel": "Cancellation",
+        "restock": "Restock"
+      },
+      "by": "{when} · {actor}",
+      "actors": {
+        "user": "Staff",
+        "staff": "Platform staff",
+        "app": "App",
+        "system": "System",
+        "shopper": "Customer"
+      }
+    },
+    "media": {
+      "uploads": {
+        "title": "Uploads",
+        "refused": {
+          "unsupportedType": "Not a supported image type",
+          "tooLarge": "Too large to upload"
+        },
+        "rejected": "The file could not be used",
+        "uploading": "Uploading…",
+        "processing": "Processing…",
+        "ready": "Ready"
+      },
+      "picker": {
+        "description": "Choose ready images from the library, or upload new ones.",
+        "search": "Search images",
+        "cancel": "Cancel",
+        "empty": "The library is empty.",
+        "noMatch": "No images match.",
+        "loading": "Loading images",
+        "loadMore": "Load more",
+        "upload": "Upload images"
+      },
+      "library": {
+        "title": "Media library",
+        "description": "Images for products, collections and pages, in one place.",
+        "upload": "Upload images",
+        "search": "Search by file name or alternative text",
+        "status": "Status",
+        "anyStatus": "Any status",
+        "statuses": {
+          "pending": "Waiting for upload",
+          "processing": "Processing",
+          "ready": "Ready",
+          "failed": "Failed"
+        },
+        "loading": "Loading media",
+        "noMatchTitle": "No files match",
+        "noMatchDescription": "Try other words or fewer filters.",
+        "emptyTitle": "Upload your first images",
+        "emptyDescription": "JPEG, PNG, WebP, GIF, AVIF and SVG images.",
+        "noAlt": "No alternative text",
+        "pages": "Media pages",
+        "saved": "Alternative text saved",
+        "saveFailed": "The alternative text was not saved",
+        "deleted": "“{filename}” deleted",
+        "deleteFailed": "The file was not deleted",
+        "statusLabel": "Status",
+        "failures": {
+          "missing": "The upload did not arrive.",
+          "tooLarge": "The file is too large.",
+          "sizeMismatch": "The file is not the size announced.",
+          "unsupportedType": "The file is not a supported image.",
+          "unreadable": "The image could not be read.",
+          "dimensionsTooLarge": "The image has too many pixels.",
+          "unsafeSvg": "The SVG holds content that is not allowed."
+        },
+        "type": "Type",
+        "size": "Size",
+        "dimensions": "Dimensions",
+        "pixels": "{width} × {height} px",
+        "uploaded": "Uploaded",
+        "alt": "Alternative text",
+        "altHelp": "Describes the image for people who cannot see it.",
+        "delete": "Delete",
+        "saveAlt": "Save",
+        "deleteTitle": "Delete “{filename}”?",
+        "deleteDescription": "The file is removed from the library. This cannot be undone.",
+        "deleteInUse": "It is shown in {count, plural, one {# place} other {# places}}, such as a product. Deleting it removes it there too.",
+        "deleteAnyway": "Delete anyway",
+        "deleteConfirm": "Delete file",
+        "cancel": "Cancel"
       }
     }
   },

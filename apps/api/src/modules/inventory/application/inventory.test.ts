@@ -259,6 +259,28 @@ describe('listing levels (P2.3.3, P2.3.4)', () => {
     expect(page.hasMore).toBe(false);
   });
 
+  it('names each level’s product and variant, as the inventory table shows them (P2.6.4)', async () => {
+    const { bed, variants } = await stocked(1, 2);
+    const [variant] = [...variants] as [Uuid];
+    const stored = bed.variants.get(variant);
+    if (stored === undefined) throw new Error('no variant');
+    bed.variants.set(variant, { ...stored, productTitle: 'Lamp', title: 'Large', sku: 'L-1' });
+
+    const page = valueOf(
+      await bed.useCases.listLevels.execute({
+        locationId: null,
+        productId: PRODUCT,
+        variantId: null,
+        after: null,
+        limit: 10,
+      }),
+    );
+
+    expect(page.levels.map(({ label }) => label)).toEqual([
+      { productId: PRODUCT, productTitle: 'Lamp', title: 'Large', sku: 'L-1' },
+    ]);
+  });
+
   it('pages by the last level read, even when the page lost a removed variant', async () => {
     const { bed, variants } = await stocked(3, 1);
     const sorted = [...variants].sort() as [Uuid, Uuid, Uuid];

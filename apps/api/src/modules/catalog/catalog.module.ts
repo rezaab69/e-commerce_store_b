@@ -23,6 +23,7 @@ import { CatalogProducts } from './infrastructure/catalog-products.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
+import { StockedVariantsRegistry } from './infrastructure/stocked-variants.ts';
 import { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
 import { CollectionsController } from './interface/collections.controller.ts';
 import { ProductsController } from './interface/products.controller.ts';
@@ -37,6 +38,7 @@ const useCasesProvider = {
     EntitlementsService,
     MediaAccess,
     VariantListenerRegistry,
+    StockedVariantsRegistry,
   ],
   useFactory: (
     env: ApiEnv,
@@ -46,11 +48,12 @@ const useCasesProvider = {
     entitlements: EntitlementsService,
     media: MediaAccess,
     variantListeners: VariantListenerRegistry,
+    stocked: StockedVariantsRegistry,
   ): CatalogUseCases =>
     createCatalogUseCases({
       clock,
       ids,
-      products: productRepositoryOf(units),
+      products: productRepositoryOf(units, stocked),
       media: new MediaLibraryImages(media),
       richText: new DomPurifyRichTextSanitizer(),
       events: new OutboxProductEvents(units),
@@ -121,13 +124,20 @@ class CatalogMediaRegistration implements OnModuleInit {
     CatalogMediaRegistration,
     // Modules that keep something per variant register with it (`VariantListenerRegistry.register`).
     { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
+    // Inventory provides the product list's stock filter (`StockedVariantsRegistry.provide`).
+    { provide: StockedVariantsRegistry, useFactory: () => new StockedVariantsRegistry() },
     {
       provide: CatalogVariants,
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
   ],
-  exports: [VariantListenerRegistry, CatalogVariants],
+  exports: [
+    VariantListenerRegistry,
+    StockedVariantsRegistry,
+    CollectionStockRegistry,
+    CatalogVariants,
+  ],
 })
 export class CatalogModule {}
 

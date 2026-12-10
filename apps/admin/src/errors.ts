@@ -66,16 +66,41 @@ export function applyFieldIssues<T extends FieldValues>(
 }
 
 type Translator = ReturnType<typeof useTranslations>;
-type MessageKey = Parameters<Translator['has']>[0];
+
+/** The translator for a key known only at run time; `has` checks it first. */
+interface RuntimeTranslator {
+  (key: string): string;
+  has: (key: string) => boolean;
+}
 
 /** A message of the catalog by a key built at run time, or `null` when there is none. */
 export function optionalMessage(t: Translator, key: string): string | null {
-  return t.has(key as MessageKey) ? t(key as MessageKey) : null;
+  // Verified boundary: the typed keys are a union too large to spell out; `has` guards the call.
+  const runtime = t as unknown as RuntimeTranslator;
+  return runtime.has(key) ? runtime(key) : null;
 }
 
+/** A snake-case code as a camel-case catalog key, as a type: `'too_small'` → `'tooSmall'`. */
+export type MessageKeyOf<Code extends string> = Code extends `${infer Head}_${infer Tail}`
+  ? `${Head}${Capitalize<MessageKeyOf<Tail>>}`
+  : Code;
+
 /** A code of the API or of Zod as a catalog key: `too_small` → `tooSmall`. */
-export function messageKeyOf(code: string): string {
-  return code.replace(/_([a-z])/g, (_match, letter: string) => letter.toUpperCase());
+export function messageKeyOf<Code extends string>(code: Code): MessageKeyOf<Code> {
+  // Verified boundary: the replacement is what `MessageKeyOf` spells out for the type.
+  return code.replace(/_([a-z])/g, (_match, letter: string) =>
+    letter.toUpperCase(),
+  ) as MessageKeyOf<Code>;
+}
+
+/** A sort of a list as a catalog key: `title` stays, `-title` (descending) is `titleDesc`. */
+export function sortKeyOf<Sort extends string>(
+  sort: Sort,
+): Sort extends `-${infer Field}` ? `${Field}Desc` : Sort {
+  // Verified boundary: the same rule as the return type.
+  return (sort.startsWith('-') ? `${sort.slice(1)}Desc` : sort) as Sort extends `-${infer Field}`
+    ? `${Field}Desc`
+    : Sort;
 }
 
 /**

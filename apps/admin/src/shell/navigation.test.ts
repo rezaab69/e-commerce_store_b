@@ -12,10 +12,20 @@ const labels = (entries: ReturnType<typeof visibleNavigation>) =>
   }));
 
 describe('visibleNavigation', () => {
-  it('shows an owner everything P1 builds', () => {
+  it('shows an owner everything P2 builds', () => {
     expect(labels(visibleNavigation(storeOfMe()))).toEqual([
       { label: 'home', locked: false, children: [] },
-      { label: 'settings', locked: false, children: ['settingsGeneral', 'settingsStaff'] },
+      {
+        label: 'products',
+        locked: false,
+        children: ['allProducts', 'collections', 'inventory'],
+      },
+      { label: 'content', locked: false, children: ['mediaLibrary'] },
+      {
+        label: 'settings',
+        locked: false,
+        children: ['settingsGeneral', 'settingsStaff', 'settingsLocations'],
+      },
     ]);
   });
 

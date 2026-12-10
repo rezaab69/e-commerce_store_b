@@ -395,6 +395,41 @@ describe('the products of an automated collection (CAT-005)', () => {
   });
 });
 
+describe('previewing rules: the live match count of the rule builder (P2.6.3)', () => {
+  it('counts the products the rules match now, with stock, without saving anything', async () => {
+    const bed = collectionsTestbed();
+    await product(bed, { title: 'Summer shirt', tags: ['summer'] });
+    await product(bed, { title: 'Summer hat', tags: ['Summer'], vendor: 'Acme' });
+    await product(bed, { title: 'Coat', tags: ['winter'], vendor: 'Acme' });
+    const lamp = valueOf(
+      await bed.catalog.useCases.createProduct.execute(TEST_STORE, { title: 'Lamp' }),
+    );
+    const [variant] = lamp.variants;
+    if (variant === undefined) throw new Error('no variant');
+    bed.stock.set(variant.id, 3);
+    const count = async (rules: readonly CollectionRule[], rulesMatch: 'all' | 'any' = 'all') =>
+      (await bed.useCases.previewCollectionRules.execute(rules, rulesMatch)).count;
+
+    expect(await count([SUMMER])).toBe(2);
+    expect(await count([SUMMER, { field: 'vendor', relation: 'equals', value: 'acme' }])).toBe(1);
+    expect(
+      await count([SUMMER, { field: 'vendor', relation: 'equals', value: 'acme' }], 'any'),
+    ).toBe(3);
+    expect(await count([{ field: 'stock', relation: 'greater_than', value: 0 }])).toBe(1);
+    expect(await count([])).toBe(0);
+    expect(bed.collections.rows.size).toBe(0);
+    expect(bed.events).toEqual([]);
+  });
+
+  it('counts past one batch of products', async () => {
+    const bed = collectionsTestbed();
+    for (let index = 0; index < 501; index += 1) {
+      await product(bed, { title: `Shirt ${String(index)}`, tags: ['summer'] });
+    }
+    expect((await bed.useCases.previewCollectionRules.execute([SUMMER], 'all')).count).toBe(501);
+  });
+});
+
 describe('collection images and the media library (MED-003)', () => {
   it('counts a collection that shows an image, and takes it off when the image is deleted', async () => {
     const bed = collectionsTestbed();

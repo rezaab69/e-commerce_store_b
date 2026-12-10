@@ -26,7 +26,7 @@ import {
 } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
-import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
+import { TenantRepository, type TenantScope } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
   ProductListQuery,
@@ -40,6 +40,7 @@ import type {
 } from '../application/ports.ts';
 import type { OptionSpec } from '../domain/variant-matrix.ts';
 import { containing, violates } from './sql-helpers.ts';
+import type { StockedVariantsRegistry } from './stocked-variants.ts';
 
 type ProductRow = typeof products.$inferSelect;
 type VariantRow = typeof productVariants.$inferSelect;
@@ -124,6 +125,13 @@ function productColumns(state: ProductState) {
 }
 
 class PostgresProductRepository extends TenantRepository implements ProductRepository {
+  readonly #stocked: StockedVariantsRegistry;
+
+  constructor(scope: TenantScope, stocked: StockedVariantsRegistry) {
+    super(scope);
+    this.#stocked = stocked;
+  }
+
   #live(...conditions: (SQL | undefined)[]): SQL | undefined {
     return and(this.ofStore(products.storeId), isNull(products.deletedAt), ...conditions);
   }
@@ -198,6 +206,23 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
             eq(collectionProducts.collectionId, query.collectionId),
           )}
         )`,
+      );
+    }
+    if (query.stock !== null) {
+      const tracked = (stocked: boolean) => sql`select ${productVariants.productId}
+        from ${productVariants}
+        where ${and(
+          this.ofStore(productVariants.storeId),
+          isNull(productVariants.deletedAt),
+          eq(productVariants.inventoryTracked, true),
+          stocked
+            ? sql`${productVariants.id} in (${this.#stocked.subquery(this.storeId)})`
+            : undefined,
+        )}`;
+      conditions.push(
+        query.stock === 'in_stock'
+          ? sql`${products.id} in (${tracked(true)})`
+          : sql`${products.id} in (${tracked(false)}) and ${products.id} not in (${tracked(true)})`,
       );
     }
     const rows = await this.tx
@@ -604,6 +629,9 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
   }
 }
 
-export function productRepositoryOf(units: UnitOfWork): () => ProductRepository {
-  return () => new PostgresProductRepository(units.scope);
+export function productRepositoryOf(
+  units: UnitOfWork,
+  stocked: StockedVariantsRegistry,
+): () => ProductRepository {
+  return () => new PostgresProductRepository(units.scope, stocked);
 }
