@@ -7,7 +7,13 @@
 // `collection.updated`.
 import type { Uuid } from '@sb/core';
 
-import { matchesRules, type RuleSubject, rulesNeedStock } from '../domain/collection-rules.ts';
+import {
+  type CollectionRule,
+  matchesRules,
+  type RuleSubject,
+  type RulesMatch,
+  rulesNeedStock,
+} from '../domain/collection-rules.ts';
 import type {
   CollectionDependencies,
   CollectionRef,
@@ -81,7 +87,7 @@ export class CollectionMembership {
       return;
     }
     const needsStock = collections.some(({ rules }) => rulesNeedStock(rules));
-    const [product] = await this.#ruleSubjects([subject], needsStock);
+    const [product] = await ruleSubjects(this.#deps, [subject], needsStock);
     if (product === undefined) return;
     const matched = await repository.matchedCollectionsOf(productId);
     const now = this.#deps.clock.now();
@@ -96,25 +102,7 @@ export class CollectionMembership {
 
   async #rebuild(collection: MatchingCollection): Promise<void> {
     const repository = this.#deps.collections();
-    const needsStock = rulesNeedStock(collection.rules);
-    const matches = new Set<Uuid>();
-    let after: Uuid | null = null;
-    for (;;) {
-      const batch = await repository.subjects(after, REBUILD_BATCH);
-      const products = await this.#ruleSubjects(batch, needsStock);
-      batch.forEach(({ id }, index) => {
-        const product = products[index];
-        if (
-          product !== undefined &&
-          matchesRules(product, collection.rules, collection.rulesMatch)
-        ) {
-          matches.add(id);
-        }
-      });
-      const last = batch.at(-1);
-      if (last === undefined || batch.length < REBUILD_BATCH) break;
-      after = last.id;
-    }
+    const matches = await matchingProducts(this.#deps, collection.rules, collection.rulesMatch);
     const current = await repository.matchedProducts(collection.id);
     const added = [...matches].filter((id) => !current.has(id));
     const removed = [...current].filter((id) => !matches.has(id));
@@ -126,26 +114,55 @@ export class CollectionMembership {
       await this.#deps.events.record('updated', collection, now);
     }
   }
+}
 
-  /** The products as rules read them, in order, with their tracked variants' stock if needed. */
-  async #ruleSubjects(
-    subjects: readonly ProductSubject[],
-    needsStock: boolean,
-  ): Promise<readonly RuleSubject[]> {
-    const tracked = needsStock
-      ? subjects.flatMap(({ variants }) => variants.filter((v) => v.tracked).map(({ id }) => id))
-      : [];
-    const stock =
-      tracked.length === 0 ? new Map<Uuid, number>() : await this.#deps.stock.availableOf(tracked);
-    return subjects.map((subject) => ({
-      title: subject.title,
-      vendor: subject.vendor,
-      productType: subject.productType,
-      tags: subject.tags,
-      variants: subject.variants.map((variant) => ({
-        priceAmount: variant.priceAmount,
-        available: variant.tracked ? (stock.get(variant.id) ?? 0) : null,
-      })),
-    }));
+/**
+ * The store's products, not deleted, that `rules` match now: every product is read in batches and
+ * evaluated as the domain says. A rebuild and the rule builder's preview both match this way.
+ */
+export async function matchingProducts(
+  deps: Pick<CollectionDependencies, 'collections' | 'stock'>,
+  rules: readonly CollectionRule[],
+  rulesMatch: RulesMatch,
+): Promise<Set<Uuid>> {
+  const matches = new Set<Uuid>();
+  if (rules.length === 0) return matches;
+  const repository = deps.collections();
+  const needsStock = rulesNeedStock(rules);
+  let after: Uuid | null = null;
+  for (;;) {
+    const batch = await repository.subjects(after, REBUILD_BATCH);
+    const products = await ruleSubjects(deps, batch, needsStock);
+    batch.forEach(({ id }, index) => {
+      const product = products[index];
+      if (product !== undefined && matchesRules(product, rules, rulesMatch)) matches.add(id);
+    });
+    const last = batch.at(-1);
+    if (last === undefined || batch.length < REBUILD_BATCH) break;
+    after = last.id;
   }
+  return matches;
+}
+
+/** The products as rules read them, in order, with their tracked variants' stock if needed. */
+async function ruleSubjects(
+  deps: Pick<CollectionDependencies, 'stock'>,
+  subjects: readonly ProductSubject[],
+  needsStock: boolean,
+): Promise<readonly RuleSubject[]> {
+  const tracked = needsStock
+    ? subjects.flatMap(({ variants }) => variants.filter((v) => v.tracked).map(({ id }) => id))
+    : [];
+  const stock =
+    tracked.length === 0 ? new Map<Uuid, number>() : await deps.stock.availableOf(tracked);
+  return subjects.map((subject) => ({
+    title: subject.title,
+    vendor: subject.vendor,
+    productType: subject.productType,
+    tags: subject.tags,
+    variants: subject.variants.map((variant) => ({
+      priceAmount: variant.priceAmount,
+      available: variant.tracked ? (stock.get(variant.id) ?? 0) : null,
+    })),
+  }));
 }

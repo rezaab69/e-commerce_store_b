@@ -380,6 +380,40 @@ describe('automated collections (CAT-005, P2-WP4 Verify)', () => {
   });
 });
 
+describe('the rule builder’s live count (P2.6.3)', () => {
+  it('counts the products rules match now, with stock, and refuses rules that are not', async () => {
+    const vendor = `Preview ${randomUUID()}`;
+    const lamp = await createProduct({ title: 'Preview lamp', vendor });
+    await createProduct({ title: 'Preview shade', vendor, tags: ['shade'] });
+    const count = async (rules: unknown, rulesMatch = 'all') => {
+      const query = new URLSearchParams({ rules: JSON.stringify(rules), rulesMatch });
+      const answer = await call('GET', `/collections/rule-matches?${query.toString()}`);
+      expect(answer.status, answer.text).toBe(200);
+      return answer.body.count;
+    };
+    const byVendor = { field: 'vendor', relation: 'equals', value: vendor };
+    const inStock = { field: 'stock', relation: 'greater_than', value: 0 };
+
+    expect(await count([byVendor])).toBe(2);
+    expect(await count([byVendor, { field: 'tag', relation: 'equals', value: 'SHADE' }])).toBe(1);
+    expect(await count([byVendor, inStock])).toBe(0);
+    const [variant] = lamp.variants as { id: string }[];
+    const adjusted = await call('POST', '/inventory/adjustments', {
+      body: { reason: 'received', changes: [{ variantId: variant?.id, onHand: 1 }] },
+    });
+    expect(adjusted.status, adjusted.text).toBe(200);
+    expect(await count([byVendor, inStock])).toBe(1);
+
+    for (const rules of ['[{"field":"colour"}]', 'not json']) {
+      const refused = await call(
+        'GET',
+        `/collections/rule-matches?${new URLSearchParams({ rules }).toString()}`,
+      );
+      expect(refused.status, refused.text).toBe(422);
+    }
+  });
+});
+
 describe('collection events (API design §11)', () => {
   it('announce creation, changes and deletion in the outbox', async () => {
     const collection = await createCollection({ title: `Announced ${randomUUID()}` });

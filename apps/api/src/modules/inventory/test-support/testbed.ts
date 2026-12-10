@@ -154,6 +154,9 @@ class InMemoryInventory implements InventoryRepository {
 
 interface TestVariant extends VariantSettings {
   removed: boolean;
+  readonly productTitle?: string;
+  readonly title?: string;
+  readonly sku?: string | null;
 }
 
 interface RecordedLevelEvent {
@@ -214,6 +217,27 @@ export function inventoryTestbed(): InventoryTestbed {
       ids: generator,
       inventory: () => inventory,
       variants: {
+        labels: (ids) =>
+          Promise.resolve(
+            new Map(
+              ids.flatMap((id) => {
+                const variant = variants.get(id);
+                return variant === undefined || variant.removed
+                  ? []
+                  : [
+                      [
+                        id,
+                        {
+                          productId: variant.productId,
+                          productTitle: variant.productTitle ?? 'Product',
+                          title: variant.title ?? 'Default',
+                          sku: variant.sku ?? null,
+                        },
+                      ] as const,
+                    ];
+              }),
+            ),
+          ),
         settings: (ids, { lock }) => {
           locked.push(lock);
           return Promise.resolve(

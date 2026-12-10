@@ -1,6 +1,7 @@
-// Journeys J1 and J7 (testing strategy §6; UX §9), on each viewport. They run as one serial flow:
-// the merchant who signs up in J1 invites the staff member of J7. Sharing the account keeps the
-// sign-ins within the Auth API's limit of 5 a minute per IP and action (API design §8).
+// Journeys J1, J2 and J7 (testing strategy §6; UX §9), on each viewport. They run as one serial
+// flow: the merchant who signs up in J1 creates the product of J2 and invites the staff member of
+// J7. Sharing the account keeps the sign-ins within the Auth API's limit of 5 a minute per IP and
+// action (API design §8).
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
@@ -26,14 +27,45 @@ async function signIn(page: Page, email: string): Promise<void> {
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
+/** Text as the Pseudo-Bidi locale shows it: each word forced right to left on its own. */
+function bidi(text: string): string {
+  return text
+    .split(' ')
+    .map((word) => `\u202e${word}\u202c`)
+    .join(' ');
+}
+
 /** The main navigation: in the drawer on a narrow screen, beside the page on a wide one. */
-async function openNavigation(page: Page, isMobile: boolean) {
+async function openNavigation(page: Page, isMobile: boolean, rtl = false) {
   if (isMobile) {
-    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await page
+      .getByRole('button', { name: rtl ? bidi('Open navigation') : 'Open navigation' })
+      .click();
     return page.getByRole('dialog').getByRole('navigation', { name: 'Main' });
   }
   return page.getByRole('navigation', { name: 'Main' });
 }
+
+/** A small PNG; the worker inspects each upload as an image (MED-002). */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/**
+ * The screens P2 adds to the admin (P2.6.6): the navigation link that opens each, and the page's
+ * heading; the editors open from their lists. Moving within the admin keeps the chosen language,
+ * which the development switch holds in memory only.
+ */
+const CATALOG_SCREENS = [
+  { link: 'All products', heading: 'Products' },
+  { link: 'All products', then: 'Add product', heading: 'Add product' },
+  { link: 'Collections', heading: 'Collections' },
+  { link: 'Collections', then: 'Add collection', heading: 'Add collection' },
+  { link: 'Inventory', heading: 'Inventory' },
+  { link: 'Media library', heading: 'Media library' },
+  { link: 'Locations', heading: 'Locations' },
+] as const satisfies readonly { link: string; then?: string; heading: string }[];
 
 async function newPage(browser: Browser, isMobile: boolean): Promise<Page> {
   const viewport = isMobile ? { width: 412, height: 839 } : { width: 1280, height: 720 };
@@ -142,6 +174,125 @@ test.describe.serial('journeys', () => {
     await page.screenshot({ path: test.info().outputPath('admin-shell-rtl.png'), fullPage: true });
 
     await page.getByRole('combobox', { name: /Language and direction|‮/ }).click();
+    await page.getByRole('option', { name: 'English', exact: true }).click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  });
+
+  test('J2: create an active product with options, variants and images; it is in the list', async ({
+    isMobile,
+  }) => {
+    const page = owner;
+    const navigation = await openNavigation(page, isMobile);
+    await navigation.getByRole('link', { name: 'All products' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
+    await expect(page.getByText('Add your first product')).toBeVisible();
+    await expectAccessible(page);
+
+    // Details: the header's link; the empty state offers the same.
+    await page.getByRole('link', { name: 'Add product' }).first().click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Add product' })).toBeVisible();
+    await page.getByLabel('Title', { exact: true }).fill('Paper lantern');
+    await page
+      .getByRole('textbox', { name: 'Description', exact: true })
+      .fill('Folded from rice paper.');
+
+    // Options: three sizes in four colors make twelve variants, one price and quantity for all.
+    await page.getByRole('button', { name: 'Add options such as size or color' }).click();
+    await page.getByLabel('Option 1 name').fill('Size');
+    await page.getByLabel('Option 1 values').fill('S, M, L');
+    await page.getByRole('button', { name: 'Add another option' }).click();
+    await page.getByLabel('Option 2 name').fill('Color');
+    await page.getByLabel('Option 2 values').fill('Red, Green, Blue, Black');
+    await expect(page.getByRole('heading', { name: '12 variants' })).toBeVisible();
+    await page.getByLabel('Price for every variant').fill('24.00');
+    await page.getByRole('button', { name: 'Apply' }).first().click();
+    await page.getByLabel('Quantity for every variant').fill('5');
+    await page.getByRole('button', { name: 'Apply' }).nth(1).click();
+    await expect(page.getByLabel('Price of L / Black')).toHaveValue('24.00');
+    await expectAccessible(page);
+
+    // Five images, uploaded in the picker; each joins the choice once the worker has inspected it.
+    await page.getByRole('button', { name: 'Add images' }).click();
+    const picker = page.getByRole('dialog', { name: 'Choose images' });
+    await picker.getByLabel('Upload images').setInputFiles(
+      [1, 2, 3, 4, 5].map((n) => ({
+        name: `lantern-${String(n)}.png`,
+        mimeType: 'image/png',
+        buffer: PNG,
+      })),
+    );
+    await expect(picker.getByRole('list', { name: 'Uploads' }).getByText('Ready')).toHaveCount(5, {
+      timeout: 30_000,
+    });
+    await expectAccessible(page);
+    await picker.getByRole('button', { name: 'Use 5 images' }).click();
+    await expect(page.getByRole('button', { name: 'Remove Image 5' })).toBeVisible();
+    await expect(page.getByText('Featured', { exact: true })).toBeVisible();
+
+    // Saved as active (UX §7), not as the draft a new product starts as.
+    await page.getByRole('combobox', { name: 'Status' }).click();
+    await page.getByRole('option', { name: 'Active', exact: true }).click();
+    await page.getByRole('button', { name: 'Create product' }).click();
+    await expect(page.getByText('Product created', { exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Paper lantern' })).toBeVisible();
+    // Stock was counted at the default location after the product was saved.
+    await expect(page.getByLabel('Quantity on hand of S / Red')).toHaveValue('5');
+    await expectAccessible(page);
+
+    // The product is in the list, with its twelve variants and its price.
+    // The editor's link back, not the navigation's.
+    await page.getByRole('main').getByRole('link', { name: 'Products', exact: true }).click();
+    const row = page.getByRole('row', { name: /Paper lantern/ });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('cell', { name: '12', exact: true })).toBeVisible();
+    await expect(row.getByRole('cell', { name: '€24.00' })).toBeVisible();
+    await expect(row.getByText('Active', { exact: true })).toBeVisible();
+    await expectAccessible(page);
+  });
+
+  test('P2: the catalog screens pass axe, and lay out right to left', async ({ isMobile }) => {
+    const page = owner;
+    const visit = async (screen: (typeof CATALOG_SCREENS)[number], rtl: boolean) => {
+      const text = (words: string) => (rtl ? bidi(words) : words);
+      const navigation = await openNavigation(page, isMobile, rtl);
+      await navigation.getByRole('link', { name: text(screen.link), exact: true }).click();
+      if ('then' in screen) {
+        await page
+          .getByRole('main')
+          .getByRole('link', { name: text(screen.then), exact: true })
+          .first()
+          .click();
+      }
+    };
+
+    for (const screen of CATALOG_SCREENS) {
+      await visit(screen, false);
+      await expect(page.getByRole('heading', { level: 1, name: screen.heading })).toBeVisible();
+      await expectAccessible(page);
+    }
+
+    await page.getByRole('combobox', { name: 'Language and direction' }).click();
+    await page.getByRole('option', { name: /Pseudo-Bidi/ }).click();
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    for (const screen of CATALOG_SCREENS) {
+      await visit(screen, true);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(bidi(screen.heading));
+      // Wide tables scroll inside their own container, never the page.
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      ).toBe(0);
+      await expectAccessible(page);
+      await page.screenshot({
+        path: test
+          .info()
+          .outputPath(`rtl-${screen.heading.toLowerCase().replaceAll(' ', '-')}.png`),
+        fullPage: true,
+      });
+    }
+
+    await page.getByRole('combobox', { name: /Language and direction|\u202e/ }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });

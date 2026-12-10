@@ -20,6 +20,15 @@ export const IDS = {
   analystRole: `role_${SUFFIX}4q`,
   viewerRole: `role_${SUFFIX}5q`,
   invitation: `inv_${SUFFIX}2q`,
+  product: `prod_${SUFFIX}2q`,
+  otherProduct: `prod_${SUFFIX}3q`,
+  variant: `var_${SUFFIX}2q`,
+  otherVariant: `var_${SUFFIX}3q`,
+  collection: `col_${SUFFIX}2q`,
+  automatedCollection: `col_${SUFFIX}3q`,
+  location: `loc_${SUFFIX}2q`,
+  media: `med_${SUFFIX}2q`,
+  otherMedia: `med_${SUFFIX}3q`,
 } as const;
 
 const OWNER = { id: IDS.ownerRole, key: 'owner', name: 'Owner' };
@@ -27,7 +36,7 @@ const ANALYST = { id: IDS.analystRole, key: 'analyst', name: 'Analyst' };
 /** The Analyst preset's permissions, as the API grants them: every `read` permission. */
 const ANALYST_PERMISSIONS = ROLE_DEFINITIONS.analyst.permissions;
 
-/** Every permission the Owner role has in P1. */
+/** Every permission the Owner role has in P2. */
 const OWNER_PERMISSIONS = [
   'store:read',
   'store:manage',
@@ -35,6 +44,16 @@ const OWNER_PERMISSIONS = [
   'settings:read',
   'settings:write',
   'staff:manage',
+  'products:read',
+  'products:write',
+  'products:delete',
+  'collections:read',
+  'collections:write',
+  'collections:delete',
+  'inventory:read',
+  'inventory:write',
+  'media:read',
+  'media:write',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {
@@ -184,6 +203,150 @@ const CODES_BY_STATUS: Readonly<Record<number, Problem['code']>> = {
   500: 'internal_error',
 };
 
+const IMAGE = {
+  thumbnailUrl: 'https://img.example/thumb.webp',
+  sizes: [{ width: 640, url: 'https://img.example/640.webp' }],
+};
+
+export const MEDIA: Answer<'getMedia'> = {
+  id: IDS.media,
+  kind: 'image',
+  status: 'ready',
+  failureReason: null,
+  filename: 'brass-lamp.jpg',
+  mimeType: 'image/jpeg',
+  byteSize: 245_000,
+  width: 1200,
+  height: 1200,
+  alt: null,
+  focalPoint: null,
+  image: IMAGE,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+  version: 1,
+};
+
+const VARIANT: Answer<'getProduct'>['variants'][number] = {
+  id: IDS.variant,
+  title: 'Default',
+  optionValues: [],
+  position: 1,
+  sku: 'LAMP-1',
+  barcode: null,
+  price: { amount: 4900 },
+  compareAtPrice: null,
+  cost: null,
+  taxable: true,
+  requiresShipping: true,
+  weightGrams: 1200,
+  inventoryTracked: true,
+  inventoryPolicy: 'deny',
+  lowStockThreshold: null,
+  mediaId: null,
+};
+
+/** A product without options: one variant, tracked, with one image. */
+export const PRODUCT: Answer<'getProduct'> = {
+  id: IDS.product,
+  title: 'Brass desk lamp',
+  handle: 'brass-desk-lamp',
+  descriptionHtml: '<p>Warm light.</p>',
+  status: 'active',
+  vendor: 'Northwind',
+  productType: 'Lamp',
+  tags: ['brass'],
+  seo: { title: null, description: null },
+  publishedAt: '2026-12-01T10:00:00.000Z',
+  options: [],
+  variants: [VARIANT],
+  media: [{ id: IDS.media, position: 1, alt: null, width: 1200, height: 1200, image: IMAGE }],
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-02T10:00:00.000Z',
+  version: 4,
+};
+
+/** A product as lists show it. */
+function summaryOf(product: Answer<'getProduct'>): Answer<'listProducts'>['data'][number] {
+  const amounts = product.variants.map(({ price }) => price.amount);
+  const { variants, media, ...fields } = product;
+  return {
+    ...fields,
+    variantCount: variants.length,
+    priceRange: { min: { amount: Math.min(...amounts) }, max: { amount: Math.max(...amounts) } },
+    featuredMedia: media[0] ?? null,
+  };
+}
+
+export const OTHER_PRODUCT: Answer<'getProduct'> = {
+  ...PRODUCT,
+  id: IDS.otherProduct,
+  title: 'Linen shade',
+  handle: 'linen-shade',
+  status: 'draft',
+  variants: [{ ...VARIANT, id: IDS.otherVariant, sku: 'SHADE-1', price: { amount: 1500 } }],
+  media: [],
+  version: 2,
+};
+
+export const COLLECTION: Answer<'getCollection'> = {
+  id: IDS.collection,
+  title: 'Desk lamps',
+  handle: 'desk-lamps',
+  descriptionHtml: '',
+  kind: 'manual',
+  rules: [],
+  rulesMatch: 'all',
+  sortOrder: 'manual',
+  image: null,
+  seo: { title: null, description: null },
+  published: true,
+  publishedAt: '2026-12-01T10:00:00.000Z',
+  productsCount: 1,
+  membershipPending: false,
+  createdAt: '2026-12-01T10:00:00.000Z',
+  updatedAt: '2026-12-01T10:00:00.000Z',
+  version: 3,
+};
+
+export const AUTOMATED_COLLECTION: Answer<'getCollection'> = {
+  ...COLLECTION,
+  id: IDS.automatedCollection,
+  title: 'Brass',
+  handle: 'brass',
+  kind: 'automated',
+  rules: [{ field: 'tag', relation: 'equals', value: 'brass' }],
+  sortOrder: 'title_asc',
+  productsCount: 12,
+};
+
+const LOCATION: Answer<'listLocations'>['data'][number] = {
+  id: IDS.location,
+  name: 'Main warehouse',
+  isDefault: true,
+  isActive: true,
+  createdAt: '2026-12-01T09:00:00.000Z',
+};
+
+export const LEVEL: Answer<'listInventoryLevels'>['data'][number] = {
+  variantId: IDS.variant,
+  locationId: IDS.location,
+  onHand: 8,
+  committed: 1,
+  reserved: 0,
+  available: 7,
+  tracked: true,
+  inventoryPolicy: 'deny',
+  availableForSale: true,
+  updatedAt: '2026-12-02T10:00:00.000Z',
+  product: { id: IDS.product, title: 'Brass desk lamp' },
+  variant: { title: 'Default', sku: 'LAMP-1' },
+};
+
+const page = <T>(data: readonly T[]) => ({
+  data: [...data],
+  page: { nextCursor: null, hasMore: false },
+});
+
 /** The error the typed client raises for a problem response. */
 export function problem(
   status: number,
@@ -235,6 +398,26 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     listInvitations: () =>
       Promise.resolve({ data: [INVITATION], page: { nextCursor: null, hasMore: false } }),
     signOut: () => Promise.resolve(undefined),
+    listProducts: () => Promise.resolve(page([summaryOf(PRODUCT), summaryOf(OTHER_PRODUCT)])),
+    getProduct: () => Promise.resolve(PRODUCT),
+    listCollections: () => Promise.resolve(page([COLLECTION, AUTOMATED_COLLECTION])),
+    getCollection: () => Promise.resolve(COLLECTION),
+    listCollectionProducts: () =>
+      Promise.resolve(
+        page([
+          {
+            id: IDS.product,
+            title: PRODUCT.title,
+            handle: PRODUCT.handle,
+            status: 'active',
+            position: 1,
+          },
+        ]),
+      ),
+    listLocations: () => Promise.resolve(page([LOCATION])),
+    listInventoryLevels: () => Promise.resolve(page([LEVEL])),
+    listInventoryMovements: () => Promise.resolve(page([])),
+    listMedia: () => Promise.resolve(page([MEDIA])),
   };
 }
 

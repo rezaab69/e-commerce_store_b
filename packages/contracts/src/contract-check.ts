@@ -27,22 +27,34 @@ function pathPattern(path: string): RegExp {
 
 const patterns = new WeakMap<RouteContract, RegExp>();
 
-/** The route that answers `method` on a concrete path (without the query string), if any. */
+/** How many path parameters a route has: the fewer, the more specific. */
+function parametersOf(route: RouteContract): number {
+  return route.path.split('{').length - 1;
+}
+
+/**
+ * The route that answers `method` on a concrete path (without the query string), if any. As the
+ * server's router does, a static segment wins over a parameter: `/collections/rule-matches` is
+ * not `/collections/{collectionId}`.
+ */
 export function findRouteContract(
   routes: readonly RouteContract[],
   method: string,
   pathname: string,
 ): RouteContract | undefined {
   const upper = method.toUpperCase();
-  return routes.find((route) => {
-    if (route.method !== upper) return false;
+  let found: RouteContract | undefined;
+  for (const route of routes) {
+    if (route.method !== upper) continue;
     let pattern = patterns.get(route);
     if (pattern === undefined) {
       pattern = pathPattern(route.path);
       patterns.set(route, pattern);
     }
-    return pattern.test(pathname);
-  });
+    if (!pattern.test(pathname)) continue;
+    if (found === undefined || parametersOf(route) < parametersOf(found)) found = route;
+  }
+  return found;
 }
 
 const JSON_TYPE = /^application\/json\b/;

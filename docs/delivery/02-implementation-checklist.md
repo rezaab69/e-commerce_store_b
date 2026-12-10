@@ -1016,13 +1016,52 @@ Follow-ups:
 
 **Covers:** CAT-006, CAT-007, MED-003 · **Depends on:** P2-WP2, P2-WP3, P2-WP4 · **Spec:** [UX §4–5][ux]
 
-- [ ] P2.6.1 — Product list: search, filters, sort, pagination, bulk actions, state in the URL
-- [ ] P2.6.2 — Product editor: details, rich text, media manager, pricing, inventory, shipping, options and variants, SEO preview, status, conflict handling
-- [ ] P2.6.3 — Collections: list; editor with product picker and ordering, or rule builder with a live match count
-- [ ] P2.6.4 — Inventory table with inline editing, adjustment reasons and history
-- [ ] P2.6.5 — Media library and reusable media picker; Settings → Locations
-- [ ] P2.6.6 — Accessibility and right-to-left checks on every screen
+- [x] P2.6.1 — Product list: search, filters, sort, pagination, bulk actions, state in the URL
+- [x] P2.6.2 — Product editor: details, rich text, media manager, pricing, inventory, shipping, options and variants, SEO preview, status, conflict handling
+- [x] P2.6.3 — Collections: list; editor with product picker and ordering, or rule builder with a live match count
+- [x] P2.6.4 — Inventory table with inline editing, adjustment reasons and history
+- [x] P2.6.5 — Media library and reusable media picker; Settings → Locations
+- [x] P2.6.6 — Accessibility and right-to-left checks on every screen
 - [ ] Verify — journey J2 passes end to end; in a walkthrough, a 3 × 4 variant product with five images is created in under five minutes
+
+Notes:
+
+- **Not finished: the walkthrough of Verify.** Journey J2 passes end to end, but a person still has to create a 3 × 4 variant product with five images and time it (budget five minutes). The automated J2 is not that measure. Verify stays unticked until then, and the progress table counts P2-WP6 as open.
+- **Screens.** Products: list and editor (new, edit, duplicate, delete). Collections: list and editor, manual or automated. Inventory. Content → Media library. Settings → Locations. The navigation shows each by permission. List filters, sort and cursor live in the URL (`lists/pages.ts`).
+- **API additions** (backward compatible; API design §10.2):
+  - the product list's `stock` filter, a subquery the inventory module provides through the catalog's `StockedVariantsRegistry`;
+  - `GET /collections/rule-matches`, the rule builder's live count. It is a GET because a non-GET admin route must declare an audit action; the rules travel as JSON in the query, at most 8,192 characters;
+  - names of the product and variant on each inventory level, read through `CatalogVariants.labels`.
+  - The contract checker of the tests now prefers a route's static segments, so `/collections/rule-matches` is not read as `/collections/{id}`.
+- **Bulk actions** (status, delete) run as one request per product, four at a time (`runBulk`), until bulk jobs (P2-WP7). Products that fail stay selected with the reason.
+- **Reordering** of images and of a manual collection's products uses move up and down buttons, which work with a keyboard and a screen reader; drag and drop is not built.
+- **Settings → Locations is read-only**: the API has no route to create or change a location yet. Stock is adjusted on the inventory screen with a reason, and the editor saves counted quantities after the product (`received` for a new product, `correction` otherwise).
+- **Uploads** go from the browser straight to the pre-signed storage URL (`media/upload.ts`); this is the admin's one `fetch` outside the typed client (admin README).
+- **Amounts** are typed in the store's locale and read digit by digit into minor units (`@sb/i18n` `parseAmountInput`), with no floating-point arithmetic.
+- **Fixed while finishing.** Message keys made from API values (`in_stock`, `-updatedAt`, `theft_or_loss`, 28 in all) broke the catalog's camelCase rule. They are now converted by typed helpers (`messageKeyOf`, `sortKeyOf`), so the compiler still checks each key. J2 now saves the product as active, as UX §7 has it, and checks the list shows it so.
+- **Data table column visibility** (UX §9 composites) is not built; the lists show fixed columns.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed in every package; in the full parallel run one API test (`http-app.test.ts`, liveness) timed out at 7 s under load, and the API passed alone (797 tests in 93 files). `@sb/admin` 128 tests in 14 files, `@sb/ui` 52, `@sb/i18n` 854, `@sb/contracts` 151 |
+  | `pnpm coverage:report` | Passed; `@sb/admin` 87.39 % statements, 71.93 % branches (floor 70 %); `@sb/ui` 84.21 % branches; `@sb/i18n` 98.78 % branches (the unreachable limit check in `parseAmountInput` was removed, and the ASCII-digit and fallback paths tested); `@sb/api` 88.74 % statements |
+  | `pnpm test:integration` | Passed; API 467 tests in 19 files (the stock filter, the live rule count and the role × endpoint matrix with the new route among them), `@sb/db` 53, `@sb/testing` 5 |
+  | `pnpm test:e2e` | Passed; 26 tests on desktop and mobile, including J2 and a pass over every catalog screen with axe, left to right and right to left |
+  | Verify | J2 passed end to end on desktop (19.7 s) and mobile (23.1 s): a product with 3 sizes × 4 colors, a price and quantity for all twelve variants, five images uploaded and inspected by the worker, saved as active, then shown in the list with its twelve variants, price and status. **The walkthrough was not run**: it needs a person |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm build`, `pnpm check:budgets` | Passed; the admin's initial JavaScript is 203.1 kB of 300 kB gzip. Tiptap is in a chunk of its own (129.8 kB gzip) that only the editors load |
+  | `pnpm security:licenses`, `security:audit` | Passed; 816 packages, every license permitted. The audit lists only moderate and low advisories (`glob`, `minimatch`, and `esbuild` in development) |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed. Semgrep first flagged the stock and quantity patterns of the catalog forms (regular-expression denial of service); both are anchored, without nested repetition and at most 11 characters, so they carry a reviewed `nosemgrep`. Then 0 findings in 529 files; gitleaks no leaks in 48 commits |
+  | `pnpm api:diff` | No breaking change; the admin surface gains `previewCollectionRules`, the `stock` filter and the level names |
+
+Follow-ups:
+
+- The walkthrough of Verify (above).
+- The live rule count scans every product of the store, 500 at a time, on each change of the rules (debounced). Measure it on the 10,000-product store before stores that size use the rule builder.
+- Settings → Locations: create, rename and deactivate locations, with their API routes.
+- Data table column visibility; drag and drop reordering as an addition to the buttons.
+- P2-WP7: bulk actions through bulk jobs instead of one request per product.
 
 ### P2-WP7 — Import and export
 

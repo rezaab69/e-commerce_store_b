@@ -91,7 +91,17 @@ export const InventoryLevel = z
       'stocked there has a level of zero.',
   });
 
-export const InventoryLevelList = listOf(InventoryLevel).meta({ id: 'InventoryLevelList' });
+export const InventoryLevelListItem = InventoryLevel.extend({
+  product: z.object({ id: ProductId, title: z.string() }),
+  variant: z.object({
+    title: z.string().meta({ description: 'The option values joined, or `Default`.' }),
+    sku: z.string().nullable(),
+  }),
+}).meta({ id: 'InventoryLevelListItem', description: 'A level with the names of its variant.' });
+
+export const InventoryLevelList = listOf(InventoryLevelListItem).meta({
+  id: 'InventoryLevelList',
+});
 
 const Quantity = z.int().min(-INVENTORY_QUANTITY_MAX).max(INVENTORY_QUANTITY_MAX);
 

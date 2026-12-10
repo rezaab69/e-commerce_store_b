@@ -9,6 +9,7 @@ import {
   getCollection,
   listCollectionProducts,
   listCollections,
+  previewCollectionRules,
   type RouteInput,
   type RouteReplyBody,
   setCollectionProducts,
@@ -196,6 +197,13 @@ export class CollectionsController {
       ),
     );
     if (outcome.kind === 'conflict') versionConflict(collectionBody(outcome.current));
+  }
+
+  @Endpoint(previewCollectionRules)
+  async previewCollectionRules(
+    @ContractInput() { query }: RouteInput<typeof previewCollectionRules>,
+  ): Promise<RouteReplyBody<typeof previewCollectionRules, 200>> {
+    return this.#useCases.previewCollectionRules.execute(query.rules, query.rulesMatch);
   }
 
   @Endpoint(listCollectionProducts)

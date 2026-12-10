@@ -320,6 +320,14 @@ export const listProducts = defineRoute({
     collectionId: typeIdSchema('collection')
       .optional()
       .meta({ description: 'Products of this collection.' }),
+    stock: z
+      .enum(['in_stock', 'out_of_stock'])
+      .optional()
+      .meta({
+        description:
+          '`in_stock`: some tracked variant has stock available over all locations; ' +
+          '`out_of_stock`: it has tracked variants and none has. Untracked variants count for neither.',
+      }),
     expand: expandParam(['variants', 'media']),
   }),
   responses: { 200: ProductList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },

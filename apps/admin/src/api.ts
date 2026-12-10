@@ -4,6 +4,10 @@
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
   AUTH_ROUTES,
+  CATALOG_ROUTES,
+  COLLECTION_ROUTES,
+  INVENTORY_ROUTES,
+  MEDIA_ROUTES,
   SETTINGS_ROUTES,
   STAFF_ROUTES,
   SYSTEM_ROUTES,
@@ -24,6 +28,10 @@ const ADMIN_ROUTES = [
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,
   ...SETTINGS_ROUTES,
+  ...CATALOG_ROUTES,
+  ...COLLECTION_ROUTES,
+  ...INVENTORY_ROUTES,
+  ...MEDIA_ROUTES,
 ] as const;
 
 export type AdminApi = ApiClient<typeof ADMIN_ROUTES>;
@@ -119,5 +127,145 @@ export function rolesQuery(
     queryKey: ['stores', storeId, 'roles'] as const,
     queryFn: ({ signal }) => api.listRoles({ params: { storeId } }, { signal }),
     staleTime: 5 * 60_000,
+  });
+}
+
+/** The query of an operation that lists: what its `query` takes. */
+export type ListQuery<K extends keyof AdminApi> =
+  NonNullable<Parameters<AdminApi[K]>[0]> extends {
+    query?: infer Q;
+  }
+    ? NonNullable<Q>
+    : never;
+
+export type Product = Answer<'getProduct'>;
+export type ProductSummary = Answer<'listProducts'>['data'][number];
+export type Collection = Answer<'getCollection'>;
+export type Media = Answer<'getMedia'>;
+export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
+
+/** A page of the store's products (CAT-006), as the product list asks for it. */
+export function productsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listProducts'>,
+): AdminQuery<
+  Answer<'listProducts'>,
+  readonly ['stores', string, 'products', 'list', ListQuery<'listProducts'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'products', 'list', query] as const,
+    queryFn: ({ signal }) => api.listProducts({ params: { storeId }, query }, { signal }),
+    // The page stays on screen while the next one loads (UX §5 "Loading").
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function productQuery(
+  api: AdminApi,
+  storeId: string,
+  productId: string,
+): AdminQuery<Product, readonly ['stores', string, 'products', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'products', productId] as const,
+    queryFn: ({ signal }) => api.getProduct({ params: { storeId, productId } }, { signal }),
+  });
+}
+
+export function collectionsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listCollections'>,
+): AdminQuery<
+  Answer<'listCollections'>,
+  readonly ['stores', string, 'collections', 'list', ListQuery<'listCollections'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'collections', 'list', query] as const,
+    queryFn: ({ signal }) => api.listCollections({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function collectionQuery(
+  api: AdminApi,
+  storeId: string,
+  collectionId: string,
+): AdminQuery<Collection, readonly ['stores', string, 'collections', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'collections', collectionId] as const,
+    queryFn: ({ signal }) => api.getCollection({ params: { storeId, collectionId } }, { signal }),
+  });
+}
+
+/** Every product of a manual collection, in its order: at most 5,000, read page by page. */
+export function collectionProductsQuery(
+  api: AdminApi,
+  storeId: string,
+  collectionId: string,
+): AdminQuery<
+  Answer<'listCollectionProducts'>['data'],
+  readonly ['stores', string, 'collections', string, 'products']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'collections', collectionId, 'products'] as const,
+    queryFn: async ({ signal }) => {
+      const products: Answer<'listCollectionProducts'>['data'][number][] = [];
+      let cursor: string | undefined;
+      do {
+        const page = await api.listCollectionProducts(
+          {
+            params: { storeId, collectionId },
+            query: { limit: 100, ...(cursor === undefined ? {} : { cursor }) },
+          },
+          { signal },
+        );
+        products.push(...page.data);
+        cursor = page.page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      return products;
+    },
+  });
+}
+
+export function locationsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listLocations'>, readonly ['stores', string, 'locations']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'locations'] as const,
+    queryFn: ({ signal }) =>
+      api.listLocations({ params: { storeId }, query: { limit: 100 } }, { signal }),
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function inventoryLevelsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listInventoryLevels'>,
+): AdminQuery<
+  Answer<'listInventoryLevels'>,
+  readonly ['stores', string, 'inventory', 'levels', ListQuery<'listInventoryLevels'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'inventory', 'levels', query] as const,
+    queryFn: ({ signal }) => api.listInventoryLevels({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function mediaListQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listMedia'>,
+): AdminQuery<
+  Answer<'listMedia'>,
+  readonly ['stores', string, 'media', 'list', ListQuery<'listMedia'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'media', 'list', query] as const,
+    queryFn: ({ signal }) => api.listMedia({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
   });
 }

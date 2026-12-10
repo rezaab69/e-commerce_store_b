@@ -90,7 +90,7 @@ export function createFormatters({ locale, timeZone }: FormatterOptions): Format
  * formats such a string exactly, which a float such as `123.45` does not guarantee for large
  * amounts. Only digits move, so no arithmetic is done on the amount.
  */
-function toDecimalString(amount: number, exponent: number): `${number}` {
+export function toDecimalString(amount: number, exponent: number): `${number}` {
   const sign = amount < 0 ? '-' : '';
   const digits = String(amount)
     .replace('-', '')

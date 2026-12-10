@@ -154,6 +154,8 @@ describe('the default location and levels (P2.3.1)', () => {
           tracked: true,
           inventoryPolicy: 'deny',
           availableForSale: false,
+          product: { id: created.productId, title: expect.stringMatching(/^Lamp /u) as unknown },
+          variant: { title: expect.stringMatching(/^Size \d$/u) as unknown, sku: null },
         }),
       ),
     );
@@ -272,6 +274,52 @@ describe('adjustments (P2.3.2, P2.3.4, P2.3.5)', () => {
     expect(statuses.filter((status) => status === 200)).toHaveLength(5);
     expect(statuses.filter((status) => status === 409)).toHaveLength(7);
     expect(await stock(nth(created.variantUuids, 0))).toEqual({ onHand: 0, ledger: 0 });
+  });
+});
+
+describe('the product list’s stock filter (CAT-006, P2-WP6)', () => {
+  it('lists products with stock, and products whose tracked variants have none', async () => {
+    const owner = await harness.merchantWithStore('inventory-filter');
+    const create = async (title: string, variants: readonly Record<string, unknown>[]) => {
+      const values = variants.map((_, index) => `V${String(index + 1)}`);
+      const created = await harness.call('POST', `/admin/v1/stores/${owner.storeId}/products`, {
+        cookie: owner.cookie,
+        body: {
+          title,
+          options: [{ name: 'Size', values }],
+          variants: variants.map((variant, index) => ({
+            optionValues: [values[index]],
+            ...variant,
+          })),
+        },
+      });
+      expect(created.status, created.text).toBe(201);
+      return (created.body.variants as { id: string }[]).map(({ id }) => id);
+    };
+    const [stocked] = await create('Stocked', [{}, {}]);
+    await create('Empty', [{}]);
+    await create('Untracked', [{ inventoryTracked: false }]);
+    const adjusted = await harness.call(
+      'POST',
+      `/admin/v1/stores/${owner.storeId}/inventory/adjustments`,
+      {
+        cookie: owner.cookie,
+        body: { reason: 'received', changes: [{ variantId: stocked, onHand: 2 }] },
+      },
+    );
+    expect(adjusted.status, adjusted.text).toBe(200);
+
+    const titles = async (stock: string) => {
+      const listed = await harness.call(
+        'GET',
+        `/admin/v1/stores/${owner.storeId}/products?stock=${stock}&sort=title`,
+        { cookie: owner.cookie },
+      );
+      expect(listed.status, listed.text).toBe(200);
+      return (listed.body.data as { title: string }[]).map(({ title }) => title);
+    };
+    expect(await titles('in_stock')).toEqual(['Stocked']);
+    expect(await titles('out_of_stock')).toEqual(['Empty']);
   });
 });
 

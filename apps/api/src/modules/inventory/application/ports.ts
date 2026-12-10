@@ -98,7 +98,17 @@ export interface VariantSettings {
   readonly policy: InventoryPolicy;
 }
 
+/** What people call a variant: its product's title, its own title and its SKU. */
+export interface VariantLabel {
+  readonly productId: Uuid;
+  readonly productTitle: string;
+  readonly title: string;
+  readonly sku: string | null;
+}
+
 interface InventoryVariants {
+  /** The live variants among `variantIds` with their names, missing ones left out. */
+  labels(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, VariantLabel>>;
   settings(
     variantIds: readonly Uuid[],
     options: { readonly lock: boolean },

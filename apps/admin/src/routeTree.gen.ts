@@ -21,8 +21,17 @@ import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email
 import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
 import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
 import { Route as AppStoresStoreIdIndexRouteImport } from './routes/_app/stores/$storeId/index';
+import { Route as AppStoresStoreIdCollectionsIndexRouteImport } from './routes/_app/stores/$storeId/collections/index';
+import { Route as AppStoresStoreIdCollectionsCollectionIdRouteImport } from './routes/_app/stores/$storeId/collections/$collectionId';
+import { Route as AppStoresStoreIdCollectionsNewRouteImport } from './routes/_app/stores/$storeId/collections/new';
+import { Route as AppStoresStoreIdContentMediaRouteImport } from './routes/_app/stores/$storeId/content/media';
+import { Route as AppStoresStoreIdInventoryIndexRouteImport } from './routes/_app/stores/$storeId/inventory/index';
+import { Route as AppStoresStoreIdProductsIndexRouteImport } from './routes/_app/stores/$storeId/products/index';
+import { Route as AppStoresStoreIdProductsProductIdRouteImport } from './routes/_app/stores/$storeId/products/$productId';
+import { Route as AppStoresStoreIdProductsNewRouteImport } from './routes/_app/stores/$storeId/products/new';
 import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app/stores/$storeId/settings/index';
 import { Route as AppStoresStoreIdSettingsGeneralRouteImport } from './routes/_app/stores/$storeId/settings/general';
+import { Route as AppStoresStoreIdSettingsLocationsRouteImport } from './routes/_app/stores/$storeId/settings/locations';
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
 
 const AppRoute = AppRouteImport.update({
@@ -83,6 +92,54 @@ const AppStoresStoreIdIndexRoute = AppStoresStoreIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppStoresStoreIdRouteRoute,
 } as any);
+const AppStoresStoreIdCollectionsIndexRoute =
+  AppStoresStoreIdCollectionsIndexRouteImport.update({
+    id: '/collections/',
+    path: '/collections/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdCollectionsCollectionIdRoute =
+  AppStoresStoreIdCollectionsCollectionIdRouteImport.update({
+    id: '/collections/$collectionId',
+    path: '/collections/$collectionId',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdCollectionsNewRoute =
+  AppStoresStoreIdCollectionsNewRouteImport.update({
+    id: '/collections/new',
+    path: '/collections/new',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentMediaRoute =
+  AppStoresStoreIdContentMediaRouteImport.update({
+    id: '/content/media',
+    path: '/content/media',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdInventoryIndexRoute =
+  AppStoresStoreIdInventoryIndexRouteImport.update({
+    id: '/inventory/',
+    path: '/inventory/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdProductsIndexRoute =
+  AppStoresStoreIdProductsIndexRouteImport.update({
+    id: '/products/',
+    path: '/products/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdProductsProductIdRoute =
+  AppStoresStoreIdProductsProductIdRouteImport.update({
+    id: '/products/$productId',
+    path: '/products/$productId',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdProductsNewRoute =
+  AppStoresStoreIdProductsNewRouteImport.update({
+    id: '/products/new',
+    path: '/products/new',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsIndexRoute =
   AppStoresStoreIdSettingsIndexRouteImport.update({
     id: '/settings/',
@@ -93,6 +150,12 @@ const AppStoresStoreIdSettingsGeneralRoute =
   AppStoresStoreIdSettingsGeneralRouteImport.update({
     id: '/settings/general',
     path: '/settings/general',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsLocationsRoute =
+  AppStoresStoreIdSettingsLocationsRouteImport.update({
+    id: '/settings/locations',
+    path: '/settings/locations',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdSettingsStaffRoute =
@@ -113,8 +176,17 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/stores/new': typeof AppStoresNewRoute;
   '/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
+  '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
+  '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
+  '/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
+  '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
+  '/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/stores/$storeId/products/': typeof AppStoresStoreIdProductsIndexRoute;
   '/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRoutesByTo {
@@ -127,8 +199,17 @@ export interface FileRoutesByTo {
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/new': typeof AppStoresNewRoute;
   '/stores/$storeId': typeof AppStoresStoreIdIndexRoute;
+  '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
+  '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
+  '/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
+  '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/collections': typeof AppStoresStoreIdCollectionsIndexRoute;
+  '/stores/$storeId/inventory': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/stores/$storeId/products': typeof AppStoresStoreIdProductsIndexRoute;
   '/stores/$storeId/settings': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRoutesById {
@@ -145,8 +226,17 @@ export interface FileRoutesById {
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/_app/stores/new': typeof AppStoresNewRoute;
   '/_app/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
+  '/_app/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
+  '/_app/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
+  '/_app/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/_app/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
+  '/_app/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/_app/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
+  '/_app/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
   '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/_app/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
+  '/_app/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/_app/stores/$storeId/products/': typeof AppStoresStoreIdProductsIndexRoute;
   '/_app/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
 }
 export interface FileRouteTypes {
@@ -162,8 +252,17 @@ export interface FileRouteTypes {
     | '/stores/$storeId'
     | '/stores/new'
     | '/stores/$storeId/'
+    | '/stores/$storeId/collections/$collectionId'
+    | '/stores/$storeId/collections/new'
+    | '/stores/$storeId/content/media'
+    | '/stores/$storeId/products/$productId'
+    | '/stores/$storeId/products/new'
     | '/stores/$storeId/settings/general'
+    | '/stores/$storeId/settings/locations'
     | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/collections/'
+    | '/stores/$storeId/inventory/'
+    | '/stores/$storeId/products/'
     | '/stores/$storeId/settings/';
   fileRoutesByTo: FileRoutesByTo;
   to:
@@ -176,8 +275,17 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/stores/new'
     | '/stores/$storeId'
+    | '/stores/$storeId/collections/$collectionId'
+    | '/stores/$storeId/collections/new'
+    | '/stores/$storeId/content/media'
+    | '/stores/$storeId/products/$productId'
+    | '/stores/$storeId/products/new'
     | '/stores/$storeId/settings/general'
+    | '/stores/$storeId/settings/locations'
     | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/collections'
+    | '/stores/$storeId/inventory'
+    | '/stores/$storeId/products'
     | '/stores/$storeId/settings';
   id:
     | '__root__'
@@ -193,8 +301,17 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId'
     | '/_app/stores/new'
     | '/_app/stores/$storeId/'
+    | '/_app/stores/$storeId/collections/$collectionId'
+    | '/_app/stores/$storeId/collections/new'
+    | '/_app/stores/$storeId/content/media'
+    | '/_app/stores/$storeId/products/$productId'
+    | '/_app/stores/$storeId/products/new'
     | '/_app/stores/$storeId/settings/general'
+    | '/_app/stores/$storeId/settings/locations'
     | '/_app/stores/$storeId/settings/staff'
+    | '/_app/stores/$storeId/collections/'
+    | '/_app/stores/$storeId/inventory/'
+    | '/_app/stores/$storeId/products/'
     | '/_app/stores/$storeId/settings/';
   fileRoutesById: FileRoutesById;
 }
@@ -289,6 +406,62 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdIndexRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/collections/': {
+      id: '/_app/stores/$storeId/collections/';
+      path: '/collections';
+      fullPath: '/stores/$storeId/collections/';
+      preLoaderRoute: typeof AppStoresStoreIdCollectionsIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/collections/$collectionId': {
+      id: '/_app/stores/$storeId/collections/$collectionId';
+      path: '/collections/$collectionId';
+      fullPath: '/stores/$storeId/collections/$collectionId';
+      preLoaderRoute: typeof AppStoresStoreIdCollectionsCollectionIdRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/collections/new': {
+      id: '/_app/stores/$storeId/collections/new';
+      path: '/collections/new';
+      fullPath: '/stores/$storeId/collections/new';
+      preLoaderRoute: typeof AppStoresStoreIdCollectionsNewRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/media': {
+      id: '/_app/stores/$storeId/content/media';
+      path: '/content/media';
+      fullPath: '/stores/$storeId/content/media';
+      preLoaderRoute: typeof AppStoresStoreIdContentMediaRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/inventory/': {
+      id: '/_app/stores/$storeId/inventory/';
+      path: '/inventory';
+      fullPath: '/stores/$storeId/inventory/';
+      preLoaderRoute: typeof AppStoresStoreIdInventoryIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/products/': {
+      id: '/_app/stores/$storeId/products/';
+      path: '/products';
+      fullPath: '/stores/$storeId/products/';
+      preLoaderRoute: typeof AppStoresStoreIdProductsIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/products/$productId': {
+      id: '/_app/stores/$storeId/products/$productId';
+      path: '/products/$productId';
+      fullPath: '/stores/$storeId/products/$productId';
+      preLoaderRoute: typeof AppStoresStoreIdProductsProductIdRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/products/new': {
+      id: '/_app/stores/$storeId/products/new';
+      path: '/products/new';
+      fullPath: '/stores/$storeId/products/new';
+      preLoaderRoute: typeof AppStoresStoreIdProductsNewRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/': {
       id: '/_app/stores/$storeId/settings/';
       path: '/settings';
@@ -303,6 +476,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsGeneralRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/locations': {
+      id: '/_app/stores/$storeId/settings/locations';
+      path: '/settings/locations';
+      fullPath: '/stores/$storeId/settings/locations';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsLocationsRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/staff': {
       id: '/_app/stores/$storeId/settings/staff';
       path: '/settings/staff';
@@ -315,15 +495,36 @@ declare module '@tanstack/react-router' {
 
 interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdIndexRoute: typeof AppStoresStoreIdIndexRoute;
+  AppStoresStoreIdCollectionsCollectionIdRoute: typeof AppStoresStoreIdCollectionsCollectionIdRoute;
+  AppStoresStoreIdCollectionsNewRoute: typeof AppStoresStoreIdCollectionsNewRoute;
+  AppStoresStoreIdContentMediaRoute: typeof AppStoresStoreIdContentMediaRoute;
+  AppStoresStoreIdProductsProductIdRoute: typeof AppStoresStoreIdProductsProductIdRoute;
+  AppStoresStoreIdProductsNewRoute: typeof AppStoresStoreIdProductsNewRoute;
   AppStoresStoreIdSettingsGeneralRoute: typeof AppStoresStoreIdSettingsGeneralRoute;
+  AppStoresStoreIdSettingsLocationsRoute: typeof AppStoresStoreIdSettingsLocationsRoute;
   AppStoresStoreIdSettingsStaffRoute: typeof AppStoresStoreIdSettingsStaffRoute;
+  AppStoresStoreIdCollectionsIndexRoute: typeof AppStoresStoreIdCollectionsIndexRoute;
+  AppStoresStoreIdInventoryIndexRoute: typeof AppStoresStoreIdInventoryIndexRoute;
+  AppStoresStoreIdProductsIndexRoute: typeof AppStoresStoreIdProductsIndexRoute;
   AppStoresStoreIdSettingsIndexRoute: typeof AppStoresStoreIdSettingsIndexRoute;
 }
 
 const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdIndexRoute: AppStoresStoreIdIndexRoute,
+  AppStoresStoreIdCollectionsCollectionIdRoute:
+    AppStoresStoreIdCollectionsCollectionIdRoute,
+  AppStoresStoreIdCollectionsNewRoute: AppStoresStoreIdCollectionsNewRoute,
+  AppStoresStoreIdContentMediaRoute: AppStoresStoreIdContentMediaRoute,
+  AppStoresStoreIdProductsProductIdRoute:
+    AppStoresStoreIdProductsProductIdRoute,
+  AppStoresStoreIdProductsNewRoute: AppStoresStoreIdProductsNewRoute,
   AppStoresStoreIdSettingsGeneralRoute: AppStoresStoreIdSettingsGeneralRoute,
+  AppStoresStoreIdSettingsLocationsRoute:
+    AppStoresStoreIdSettingsLocationsRoute,
   AppStoresStoreIdSettingsStaffRoute: AppStoresStoreIdSettingsStaffRoute,
+  AppStoresStoreIdCollectionsIndexRoute: AppStoresStoreIdCollectionsIndexRoute,
+  AppStoresStoreIdInventoryIndexRoute: AppStoresStoreIdInventoryIndexRoute,
+  AppStoresStoreIdProductsIndexRoute: AppStoresStoreIdProductsIndexRoute,
   AppStoresStoreIdSettingsIndexRoute: AppStoresStoreIdSettingsIndexRoute,
 };
 

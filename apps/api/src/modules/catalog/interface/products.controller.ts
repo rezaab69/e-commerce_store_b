@@ -231,6 +231,7 @@ export class ProductsController {
         tag: query.tag ?? null,
         collectionId:
           query.collectionId === undefined ? null : uuidOf('collection', query.collectionId),
+        stock: query.stock ?? null,
       },
       { variants: query.expand.includes('variants'), media: query.expand.includes('media') },
     );
