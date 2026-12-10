@@ -18,8 +18,8 @@ export function RichText({ html, className }: RichTextProps): JSX.Element | null
       {...(className === undefined ? {} : { className })}
       // The value is sanitized HTML by construction (RichTextHtml); this is the one place themes
       // render markup (security §6.4).
-      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml -- see above
-      dangerouslySetInnerHTML={{ __html: html }}
+      // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- RichTextHtml is made only by the runtime's trustedHtml, from HTML sanitized on write
+      dangerouslySetInnerHTML={{ __html: html }} // eslint-disable-line @eslint-react/dom-no-dangerously-set-innerhtml -- see above
     />
   );
 }

@@ -1151,7 +1151,8 @@ Notes:
   | Verify | `pnpm --filter @sb/theme-sdk test`: the type-level tests (`src/inference.test-d.ts`) pass with no type errors; the corpus's 7 valid documents are accepted unchanged and its 24 invalid ones rejected with their exact issues, and a test checks that it covers every issue code. 126 tests; 100 % lines, functions and statements, 98.31 % branches (floor 90 %) |
   | `pnpm test` | All 16 packages passed (`@sb/theme-sdk` 126, `@sb/config` 57, `@sb/api` 967, `@sb/admin` 140); `pnpm coverage:report` passed. The first run failed: the manifest command's three tests, each starting Node.js processes, timed out at Vitest's 5 s while every package ran at once; they now have 30 s, their assertions unchanged |
   | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
-  | Not run | `pnpm test:integration`, `pnpm test:e2e`, `pnpm build` and the security gates: the change adds a package nothing imports yet and touches no app; the pull request's checks run them |
+  | `pnpm security:code` | The pull request's first run found two blocking Semgrep findings in the SDK. The first was a possible regular-expression denial of service on the section-type check: its pattern is anchored, each repetition starts with a hyphen, and the input is the theme author's. The second was `dangerouslySetInnerHTML` in `RichText`, which accepts only `RichTextHtml`. Both now carry a `nosemgrep` comment with its reason; Semgrep then found 0 in 596 files |
+  | Not run locally | `pnpm test:integration`, `pnpm test:e2e`, `pnpm build` and the other security gates: the change adds a package nothing imports yet and touches no app. They passed in the pull request's checks |
 
 Follow-ups:
 

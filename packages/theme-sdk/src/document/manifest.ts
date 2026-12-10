@@ -189,6 +189,7 @@ function sectionManifest(
   problems: Problems,
 ): SectionManifest {
   const where = `sections.${section.type}`;
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- TOKEN is anchored, and each repetition starts with a hyphen, so it cannot backtrack; the type is the theme author's
   if (!TOKEN.test(section.type)) problems.add(where, 'a type is lowercase words joined by hyphens');
   for (const [name, value] of [
     ['maxBlocks', section.maxBlocks],
