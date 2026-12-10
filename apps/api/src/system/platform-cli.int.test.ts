@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { decodeTypeId, type Uuid } from '@sb/core';
+import { Queue } from 'bullmq';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
@@ -193,6 +194,38 @@ describe('finding and showing (P1.9.1)', () => {
     expect(more).toEqual([]);
     expect(entry?.summary.collections).toBe(0);
     expect(typeof entry?.summary.operator).toBe('string');
+  });
+
+  it('queues a reindex of a store’s products, and of every store, audited', SPAWNING, async () => {
+    const store = await platform(['search', 'reindex', handle]);
+    expect(store.code).toBe(0);
+    expect(store.stdout).toMatch(
+      new RegExp(`^${merchant.storeId}: reindex [a-z0-9]+ queued\\.\n$`, 'u'),
+    );
+    const [entry] = await audit('search.reindex_requested', merchant.storeUuid);
+    expect(entry?.summary).toMatchObject({ scope: 'store' });
+    expect(entry?.store_id).toBe(merchant.storeUuid);
+
+    const all = await platform(['search', 'reindex', '--all']);
+    expect(all.code).toBe(0);
+    const entries = await audit('search.reindex_requested', null);
+    expect(entries.at(-1)?.summary).toMatchObject({ scope: 'all' });
+
+    // The worker swaps the new index in; later files' reindexes must not find this one running.
+    const reindex = /^Reindex ([a-z0-9]+) /u.exec(all.stdout)?.[1];
+    const queue = new Queue('search-index', {
+      connection: { url: services.valkeyUrl },
+      prefix: 'queue',
+    });
+    try {
+      for (;;) {
+        const finish = await queue.getJob(`search-reindex-all-${String(reindex)}-finish`);
+        if ((await finish?.getState()) === 'completed') break;
+        await sleep(200);
+      }
+    } finally {
+      await queue.close();
+    }
   });
 
   it('reports a store it cannot find with exit code 1', SPAWNING, async () => {

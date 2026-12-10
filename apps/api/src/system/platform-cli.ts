@@ -4,12 +4,15 @@
 import { type Clock, systemClock } from '@sb/core';
 import { createDatabase } from '@sb/db';
 import { createSystemDatabase } from '@sb/db/system';
+import { Queue } from 'bullmq';
 
 import type { ApiEnv } from '../env.ts';
 import { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import { producerQueueOptions } from '../runtime/queue/job.ts';
 import { CollectionRebuilder } from './collection-rebuild.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
 import { PlatformDirectory } from './platform-directory.ts';
+import { SearchReindexer } from './search-reindex.ts';
 import { SystemStaffRepository } from './staff-repository.ts';
 import { StoreStatusChanger } from './store-status.ts';
 
@@ -41,18 +44,21 @@ export function openPlatformCli(
           maxConnections: 1,
           onIdleError: () => undefined,
         });
+  // Reindexes are queued for the worker (P2.5.4).
+  const searchQueue = new Queue('search-index', producerQueueOptions(env, APPLICATION_NAME));
   return {
     dependencies: {
       directory: new PlatformDirectory(runtime.db, clock),
       statuses: new StoreStatusChanger(runtime.db, env.STORES_DOMAIN, clock),
       collections: new CollectionRebuilder(runtime.db, clock),
+      search: new SearchReindexer(runtime.db, searchQueue, clock),
       staff:
         system === undefined
           ? undefined
           : new StaffAdmin(new SystemStaffRepository(system.db), clock, publish),
     },
     async close() {
-      await Promise.all([runtime.close(), system?.close()]);
+      await Promise.all([runtime.close(), system?.close(), searchQueue.close()]);
     },
   };
 }

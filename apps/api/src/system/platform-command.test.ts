@@ -106,6 +106,9 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
     collections: {
       rebuild: vi.fn(() => Promise.resolve(2)),
     },
+    search: {
+      reindex: vi.fn(() => Promise.resolve('mj3k2a')),
+    },
     staff: {
       list: vi.fn(() =>
         Promise.resolve([
@@ -295,6 +298,26 @@ describe('runPlatformCommand', () => {
       'No store is named "nowhere" (TypeID, handle or hostname).',
     ]);
     expect(deps.collections.rebuild).toHaveBeenCalledWith({ storeId, operator: deps.operator });
+  });
+
+  it('queues a reindex of a store’s products, or of every store, naming the operator', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['search', 'reindex', 'northwind'], deps)).toBe(0);
+    expect(await runPlatformCommand(['search', 'reindex', '--all'], deps)).toBe(0);
+    expect(await runPlatformCommand(['search', 'reindex', 'nowhere'], deps)).toBe(1);
+    expect(await runPlatformCommand(['search', 'reindex'], deps)).toBe(2);
+    expect(await runPlatformCommand(['search', 'rebuild', 'northwind'], deps)).toBe(2);
+
+    expect(lines.slice(0, 3)).toEqual([
+      `${encodeTypeId('store', storeId)}: reindex mj3k2a queued.`,
+      'Reindex mj3k2a of every store queued; the worker swaps the new index in at the end.',
+      'No store is named "nowhere" (TypeID, handle or hostname).',
+    ]);
+    expect(vi.mocked(deps.search.reindex).mock.calls).toEqual([
+      [{ storeId, operator: deps.operator }],
+      [{ storeId: null, operator: deps.operator }],
+    ]);
   });
 
   it('lists, grants and revokes platform staff', async () => {

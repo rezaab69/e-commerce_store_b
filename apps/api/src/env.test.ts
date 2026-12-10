@@ -51,6 +51,8 @@ const production = {
   IMGPROXY_URL: 'https://cdn.example-stores.com',
   IMGPROXY_KEY: 'ab'.repeat(32),
   IMGPROXY_SALT: 'cd'.repeat(32),
+  MEILISEARCH_URL: 'https://search.internal:7700',
+  MEILISEARCH_API_KEY: 'a-long-enough-search-key',
 };
 
 describe('loadApiEnv', () => {
@@ -80,6 +82,9 @@ describe('loadApiEnv', () => {
       STORAGE_BUCKET: 'storebuilder-media',
       STORAGE_FORCE_PATH_STYLE: true,
       IMGPROXY_URL: 'http://localhost:8080',
+      MEILISEARCH_URL: 'http://127.0.0.1:7700',
+      MEILISEARCH_API_KEY: LOCAL_DEFAULTS.MEILISEARCH_API_KEY,
+      SEARCH_INDEX_PREFIX: 'sb',
     });
     expect(env.STORAGE_PUBLIC_ENDPOINT).toBeUndefined();
     expect(env.RELEASE_COMMIT).toBeUndefined();
@@ -127,6 +132,8 @@ describe('loadApiEnv', () => {
         { variable: 'IMGPROXY_KEY', message: 'is required' },
         { variable: 'IMGPROXY_SALT', message: 'is required' },
         { variable: 'IMGPROXY_URL', message: 'is required' },
+        { variable: 'MEILISEARCH_API_KEY', message: 'is required' },
+        { variable: 'MEILISEARCH_URL', message: 'is required' },
         { variable: 'PLATFORM_DOMAIN', message: 'is required' },
         { variable: 'SMTP_URL', message: 'is required' },
         { variable: 'STORAGE_ACCESS_KEY_ID', message: 'is required' },

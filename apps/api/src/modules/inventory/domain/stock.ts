@@ -48,12 +48,20 @@ export function availableOf(level: StockLevel): number {
   return level.onHand - level.committed - level.reserved;
 }
 
+/** Whether shoppers can buy a variant of which `available` units are available (P2.3.3). */
+export function sellable(
+  available: number,
+  variant: { readonly tracked: boolean; readonly policy: InventoryPolicy },
+): boolean {
+  return !variant.tracked || variant.policy === 'continue' || available > 0;
+}
+
 /** Whether shoppers can buy the variant here (P2.3.3). */
 export function availableForSale(
   level: StockLevel,
   variant: { readonly tracked: boolean; readonly policy: InventoryPolicy },
 ): boolean {
-  return !variant.tracked || variant.policy === 'continue' || availableOf(level) > 0;
+  return sellable(availableOf(level), variant);
 }
 
 /**

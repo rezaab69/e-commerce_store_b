@@ -4,6 +4,7 @@ import { encodeTypeId } from '@sb/core';
 
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import type { CollectionRebuilder } from './collection-rebuild.ts';
+import type { SearchReindexer } from './search-reindex.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { StoreStatusChanger } from './store-status.ts';
@@ -17,6 +18,8 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
                                    lifecycle allows; the reason is kept in the audit log
   collections rebuild <store>      matches every automated collection of the store again; the
                                    worker does it within moments
+  search reindex <store>           rewrites the store's products in the search index
+  search reindex --all             builds a new search index of every store and swaps it in
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
@@ -30,6 +33,7 @@ export interface PlatformCommandDependencies {
   >;
   readonly statuses: Pick<StoreStatusChanger, 'change'>;
   readonly collections: Pick<CollectionRebuilder, 'rebuild'>;
+  readonly search: Pick<SearchReindexer, 'reindex'>;
   /** Absent without the system data source, which alone may write platform staff. */
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
   /** Who runs the command, for the audit log. */
@@ -163,6 +167,26 @@ async function collectionsCommand(
   return 0;
 }
 
+async function searchCommand(
+  [action, reference, ...rest]: readonly string[],
+  { directory, search, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'reindex' || reference === undefined || rest.length > 0) return undefined;
+  if (reference === '--all') {
+    const run = await search.reindex({ storeId: null, operator });
+    print(`Reindex ${run} of every store queued; the worker swaps the new index in at the end.`);
+    return 0;
+  }
+  const storeId = await directory.resolveStore(reference);
+  if (storeId === null) {
+    print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+    return 1;
+  }
+  const run = await search.reindex({ storeId, operator });
+  print(`${encodeTypeId('store', storeId)}: reindex ${run} queued.`);
+  return 0;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -231,6 +255,8 @@ export async function runPlatformCommand(
     code = await storesCommand(rest, deps);
   } else if (group === 'collections') {
     code = await collectionsCommand(rest, deps);
+  } else if (group === 'search') {
+    code = await searchCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }

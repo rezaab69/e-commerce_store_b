@@ -47,6 +47,7 @@
     "intl-messageformat": "catalog:",
     "ioredis": "catalog:",
     "jsdom": "catalog:",
+    "meilisearch": "catalog:",
     "nodemailer": "catalog:",
     "pg": "catalog:",
     "pino": "catalog:",

@@ -82,6 +82,17 @@ const apiEnvSchema = z.object({
   /** imgproxy's `IMGPROXY_KEY` and `IMGPROXY_SALT`, which sign delivery URLs: hexadecimal. */
   IMGPROXY_KEY: envHex({ minBytes: 32 }),
   IMGPROXY_SALT: envHex({ minBytes: 32 }),
+  /** Meilisearch (P2-WP5): its address, and the application key, never the master key. */
+  MEILISEARCH_URL: envUrl({ protocols: ['http', 'https'] }),
+  MEILISEARCH_API_KEY: envSecret({ minLength: 16 }),
+  /**
+   * Starts the names of the platform's indexes (`<prefix>_products`), so that environments or
+   * test runs can share one Meilisearch: lowercase letters, digits and `_`.
+   */
+  SEARCH_INDEX_PREFIX: z
+    .string()
+    .regex(/^[a-z][a-z0-9_]{0,31}$/, { error: 'must be lowercase letters, digits and _' })
+    .default('sb'),
   /**
    * The most variants a product may have (CAT-002). The platform's setting, not a plan's: 100
    * unless configured, at most the contracts' ceiling of 1,000.
@@ -114,6 +125,10 @@ export const LOCAL_DEFAULTS = Object.freeze({
   IMGPROXY_URL: 'http://localhost:8080',
   IMGPROXY_KEY: '0123456789abcdef'.repeat(4), // gitleaks:allow -- the public development key
   IMGPROXY_SALT: 'fedcba9876543210'.repeat(4),
+  // Meilisearch of `pnpm infra:up`: the application key the bootstrap derives from the root
+  // .env.example's master key (HMAC-SHA256 of the key's fixed uid), the same on every machine.
+  MEILISEARCH_URL: 'http://127.0.0.1:7700',
+  MEILISEARCH_API_KEY: '25980c2790c2445a8c854300b472f9d41c9c0941d03384604ec4bc310164cb8b', // gitleaks:allow -- the public development key
 });
 
 const LOCAL_ENVIRONMENTS: ReadonlySet<string> = new Set<AppEnvironment>(['development', 'test']);

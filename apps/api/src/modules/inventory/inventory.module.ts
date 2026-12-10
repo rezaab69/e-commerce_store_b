@@ -11,6 +11,7 @@ import {
   VariantListenerRegistry,
 } from '../catalog/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import { InventoryAvailability } from './application/availability.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
 import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
 import { inventoryRepositoryOf } from './infrastructure/postgres-inventory-repository.ts';
@@ -101,6 +102,17 @@ class CollectionStockProvision implements OnModuleInit {
 /** The inventory module of the worker: the stock that automated collections match on. */
 @Module({
   imports: [CatalogWorkerModule],
-  providers: [useCasesProvider, CollectionStockProvision],
+  providers: [
+    useCasesProvider,
+    CollectionStockProvision,
+    {
+      // Whether variants can be bought, for the search index (P2-WP5).
+      provide: InventoryAvailability,
+      inject: [CatalogVariants, UnitOfWork],
+      useFactory: (variants: CatalogVariants, units: UnitOfWork) =>
+        new InventoryAvailability(variants, inventoryRepositoryOf(units)),
+    },
+  ],
+  exports: [InventoryAvailability],
 })
 export class InventoryWorkerModule {}

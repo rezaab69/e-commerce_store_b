@@ -92,7 +92,7 @@ function mediaSettings(media: TestMediaServices): Record<string, string> {
 }
 
 export async function startHarness(): Promise<Harness> {
-  const { database, valkeyUrl, media } = inject('testServices');
+  const { database, valkeyUrl, media, search } = inject('testServices');
   const env = loadApiEnv({
     overrides: {
       APP_ENV: 'test',
@@ -100,6 +100,10 @@ export async function startHarness(): Promise<Harness> {
       SYSTEM_DATABASE_URL: database.system,
       VALKEY_URL: valkeyUrl,
       ...(media === undefined ? {} : mediaSettings(media)),
+      // The master key: the test container has no application key.
+      ...(search === undefined
+        ? {}
+        : { MEILISEARCH_URL: search.url, MEILISEARCH_API_KEY: search.masterKey }),
     },
   });
   const logger = createLogger({

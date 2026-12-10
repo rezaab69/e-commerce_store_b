@@ -8,6 +8,7 @@ import {
   applyStockChange,
   availableOf,
   availableForSale,
+  sellable,
   QUANTITY_MAX,
   type StockChange,
   type StockLevel,
@@ -28,6 +29,8 @@ describe('availability (commerce flows §6.1)', () => {
     expect(availableForSale(empty, { tracked: true, policy: 'continue' })).toBe(true);
     expect(availableForSale(empty, { tracked: true, policy: 'deny' })).toBe(false);
     expect(availableForSale({ ...empty, onHand: 2 }, { tracked: true, policy: 'deny' })).toBe(true);
+    expect(sellable(0, { tracked: true, policy: 'deny' })).toBe(false);
+    expect(sellable(-1, { tracked: true, policy: 'continue' })).toBe(true);
   });
 });
 

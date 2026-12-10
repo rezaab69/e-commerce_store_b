@@ -19,6 +19,7 @@ import {
   OutboxCollectionEvents,
   OutboxProductEvents,
 } from './infrastructure/catalog-adapters.ts';
+import { CatalogProducts } from './infrastructure/catalog-products.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
@@ -159,7 +160,18 @@ export class CatalogModule {}
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
+    {
+      // The products as the search index reads them (P2-WP5).
+      provide: CatalogProducts,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new CatalogProducts(units),
+    },
   ],
-  exports: [CollectionMembershipSubscriber, CollectionStockRegistry, CatalogVariants],
+  exports: [
+    CollectionMembershipSubscriber,
+    CollectionStockRegistry,
+    CatalogVariants,
+    CatalogProducts,
+  ],
 })
 export class CatalogWorkerModule {}

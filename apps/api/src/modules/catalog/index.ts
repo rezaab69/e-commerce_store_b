@@ -5,3 +5,4 @@ export { CollectionStockRegistry } from './application/collection-stock.ts';
 export { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
 export { VariantListenerRegistry } from './application/variant-listeners.ts';
 export { CatalogVariants } from './infrastructure/catalog-variants.ts';
+export { CatalogProducts } from './infrastructure/catalog-products.ts';

@@ -24,13 +24,15 @@ export default defineConfig({
         'src/runtime/valkey/**',
         'src/runtime/events/delivery-store.ts',
         'src/system/system.module.ts',
-        // The platform CLI's database side (platform-cli.int.test.ts, collections.int.test.ts); its
+        // The platform CLI's database side (platform-cli.int.test.ts, collections.int.test.ts,
+        // search.int.test.ts); its
         // command is unit-tested.
         'src/system/platform-cli.ts',
         'src/system/platform-directory.ts',
         'src/system/staff-repository.ts',
         'src/system/store-status.ts',
         'src/system/collection-rebuild.ts',
+        'src/system/search-reindex.ts',
         // The media module's database and object storage (media.int.test.ts).
         'src/modules/media/infrastructure/postgres-media-repository.ts',
         'src/modules/media/infrastructure/s3-object-storage.ts',
@@ -38,6 +40,10 @@ export default defineConfig({
         // collections.int.test.ts).
         'src/modules/catalog/infrastructure/postgres-product-repository.ts',
         'src/modules/catalog/infrastructure/postgres-collection-repository.ts',
+        'src/modules/catalog/infrastructure/catalog-products.ts',
+        // The search module's engine and queue table (search.int.test.ts).
+        'src/modules/search/infrastructure/meilisearch-engine.ts',
+        'src/modules/search/infrastructure/postgres-index-queue.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

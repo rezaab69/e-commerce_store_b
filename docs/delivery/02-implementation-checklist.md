@@ -22,14 +22,14 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 4 | In progress |
+| P2 | Catalog, media and inventory | 7 | 5 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **20** | |
+| | **Total** | **82** | **21** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -972,12 +972,45 @@ Follow-ups:
 
 **Depends on:** P2-WP3, P2-WP4 · **Spec:** [Architecture §11][arch]
 
-- [ ] P2.5.1 — `SearchEngine` port and Meilisearch adapter; index settings as code
-- [ ] P2.5.2 — Product search document and builder: titles, options, prices, availability, collections, image
-- [ ] P2.5.3 — Indexer subscribed to product, inventory and collection events, with batching and retry; store filter injected into every query
-- [ ] P2.5.4 — Reindex command for one store and for all, with a zero-downtime swap
-- [ ] P2.5.5 — Consistency job comparing database and index counts, with a metric
-- [ ] Verify — changes appear in the index within five seconds; a cross-store search returns nothing
+- [x] P2.5.1 — `SearchEngine` port and Meilisearch adapter; index settings as code
+- [x] P2.5.2 — Product search document and builder: titles, options, prices, availability, collections, image
+- [x] P2.5.3 — Indexer subscribed to product, inventory and collection events, with batching and retry; store filter injected into every query
+- [x] P2.5.4 — Reindex command for one store and for all, with a zero-downtime swap
+- [x] P2.5.5 — Consistency job comparing database and index counts, with a metric
+- [x] Verify — changes appear in the index within five seconds; a cross-store search returns nothing
+
+Notes:
+
+- **A durable queue table between the events and the engine.** The subscriber `search.index_products` (product, `inventory.level_changed` and `collection.*` events) records the changed product or collection in `tenant.search_index_queue` in the event's transaction: no network call in it (engineering standards §4.2). After commit it asks for a sync of the store, deduplicated by BullMQ (`keepLastIfActive`), a moment later; the batching is the queue's. A sync writes, waits until Meilisearch has applied the task, and only then deletes the rows at the revision it read, so a change made meanwhile stays queued. Retries are BullMQ's (5 attempts); the rows survive them. Data model §4 has the table.
+- **One `search-index` job at a time across every worker.** A sync that read older data must not overwrite a newer write. The worker host sets BullMQ's global concurrency of the queue to 1 (`QUEUE_GLOBAL_CONCURRENCY`) and caps its own there too; long work is a chain of short jobs, so syncs run between the links. The throughput limit this sets is a follow-up below.
+- **Collections.** A changed or deleted collection rewrites only the products whose membership the index has wrong (held by the collection but not named by their documents, or the reverse); members that changed otherwise come with their own events. The catalog's subscriber announces each change of an automated collection's members with `collection.updated` (P2-WP4), so automated memberships reach the index too.
+- **Two kinds of reindex.** "A zero-downtime swap" is the reindex of every store: a new index `<index>_<run>`, written by its job chain and by every sync while a Valkey flag names it, swapped in atomically (`swapIndexes`), then dropped. The flag is also the lock (a second reindex is refused while one runs, and a run whose flag expired or was replaced stops without swapping); it expires an hour after the last page. A store's reindex rewrites its documents in place and then prunes those whose products are gone: no swap, and no moment without results either, since a shared index cannot be swapped per store.
+- **`pnpm platform search reindex <store> | --all`** records `search.reindex_requested` and queues the first job; the worker does the rest. The CLI cannot load decorated classes, so the job definitions are plain (`infrastructure/search-jobs.ts`).
+- **Consistency.** `scheduled.search_consistency` (hourly at :35) queues `search-index.check` per store. Queued changes: the sync is asked for again, which also recovers a lost request. Counts differ with nothing queued: the store is reindexed. Metrics `sb.search.consistency.checks` (`outcome`) and `sb.search.consistency.drifted_documents` (infrastructure §8).
+- **Exports for other modules.** The catalog's `CatalogProducts` (snapshots of live products), inventory's `InventoryAvailability` (the sale rule, factored as `sellable` in `domain/stock.ts` so that per-location and summed checks share it), and `MediaAccess` in the worker. The worker now imports `ValkeyModule` for the flag.
+- **No search HTTP endpoint yet.** The engine port's `search` (store filter first, values escaped) is what storefront search will call in P3; the integration test exercises it, including a value that tries to close its quotes.
+- **Settings.** `MEILISEARCH_URL`, `MEILISEARCH_API_KEY` (the application key from the bootstrap; locally its derived value is a default) and `SEARCH_INDEX_PREFIX` (default `sb`) in `apps/api/env.ts`; staging and production must set the first two. `@sb/testing` starts Meilisearch for the API's integration tests.
+- **Found while testing.** Two overlapping reindexes of every store would have swapped an incomplete index in: the second's start dropped the first's index as left behind, Meilisearch created it again on the first's next write, and the first then swapped it. The flag became the lock described above, with unit tests. `platform-cli.int.test.ts` waits for the reindex it queues to finish, so that later files never find one running.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | `pnpm test` | Passed (15 packages). `@sb/api` has 793 tests in 92 files: the document, the filter's escaping (a fast-check property) and the settings; syncs, collections, both reindexes, the lock and the check on the in-memory test bed; the subscriber, the job chains and producers; inventory's availability; the CLI command. `@sb/db` 75 (the queue table's schema) |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.76 % lines, 82.52 % branches, 83.65 % functions. The Meilisearch adapter, the queue repository, `CatalogProducts` and the CLI's reindex join the adapters excluded from unit coverage, and are covered by the integration tests; `@sb/testing` excludes its Meilisearch starter like its media one |
+  | `pnpm test:integration` | Passed on the first run; API 457 tests in 19 files (`search.int.test.ts` 6; `platform-cli.int.test.ts` with `search reindex`), `@sb/db` 53, `@sb/testing` 5 |
+  | Verify | Through the API with the worker running, against Meilisearch 1.56.2: a product was in the index within 357–894 ms of each change (created, renamed, stocked, added to a collection, its collection deleted, deleted) over three runs (bound 5 s). Another store's search, document count and identifiers return nothing, also for a filter value that tries to close its quotes. A store's reindex and the hourly check restore a damaged store; a reindex of every store keeps the product searchable throughout and swaps its index in |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0011_search_index_queue.sql` is applied locally |
+  | `pnpm security:licenses`, `security:audit` | Passed; `meilisearch` 0.63.0 is MIT with no dependencies. The audit lists the moderate `glob` and `minimatch` advisories seen before and a low, development-only `minimatch` 11.0.8 advisory, none from this change |
+  | `pnpm security:code`, `security:secrets` | After the commit: passed (Semgrep 0 findings in 497 files, the search sources among them; gitleaks no leaks in 42 commits) |
+  | `pnpm api:diff` | No change (no route was added) |
+  | `pnpm build`, `pnpm test:e2e` | Not run: no admin or storefront change |
+
+Follow-ups:
+
+- P3: storefront search and filtered collection pages through `SearchEngine.search`, with the database fallback when the engine is down (system architecture §11).
+- Throughput: one `search-index` job at a time across the platform keeps writes in order but bounds indexing for all stores together; measure under the M1 load profile, and order per store instead (for example BullMQ groups) if it falls behind.
+- P2-WP7: imports change many products at once; check that their events batch into few syncs.
+- P0-WP8: staging needs `MEILISEARCH_URL` and `MEILISEARCH_API_KEY`, and an alert on `sb.search.consistency.checks` with `outcome=drift`.
 
 ### P2-WP6 — Admin catalog screens
 
