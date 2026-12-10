@@ -111,7 +111,7 @@ These suites protect the properties the business cannot afford to lose. They are
 - Automated accessibility checks pass on every template.
 - Visual regression against approved baselines.
 - Performance budgets (NFR-PERF-06) per template.
-- Template validation corpus: valid documents pass; each class of invalid document is rejected with a path-level error.
+- Template validation corpus: valid documents pass; each class of invalid document is rejected with a path-level error. Since P3-WP1 in `packages/theme-sdk/test/corpus.ts`, against the fixture theme of `packages/theme-sdk/test/fixture-theme/`; `validate.test.ts` checks each invalid document's exact issues and that the corpus covers every issue code. Type-level tests of setting inference are in `packages/theme-sdk/src/inference.test-d.ts`.
 - Manifest-diff check: a patch or minor theme release is additive.
 
 ### 5.8 Migrations — from P0

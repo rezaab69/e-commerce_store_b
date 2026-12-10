@@ -1,0 +1,69 @@
+// `@sb/theme-sdk/document`: the template document model without React — its schema, manifests,
+// validation, default resolution and migrations — for the API (P3-WP2), the editor and the
+// storefront runtime.
+export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
+export {
+  type BlockManifest,
+  buildManifest,
+  MANIFEST_VERSION,
+  type PresetManifest,
+  type SectionManifest,
+  serializeManifest,
+  type SettingsManifest,
+  type ThemeManifest,
+} from './manifest.ts';
+export { type MigrateInstanceOptions, migrateInstance, type MigrationIssue } from './migrate.ts';
+export {
+  linkKey,
+  NO_REFERENCES,
+  type ReferenceRequest,
+  type References,
+  referencesOf,
+  type ResolvedBlock,
+  type ResolvedSection,
+  type ResolvedTemplate,
+  resolveSettings,
+  resolveTemplate,
+  resolveThemeSettings,
+  type SkippedInstance,
+} from './resolve.ts';
+export {
+  type BlockInstanceDocument,
+  emptyTemplate,
+  INSTANCE_KEY,
+  isTemplateKey,
+  SECTION_GROUPS,
+  type SectionGroup,
+  type SectionInstanceDocument,
+  TEMPLATE_SCHEMA_VERSION,
+  TEMPLATE_TYPES,
+  type TemplateDocument,
+  templateDocumentSchema,
+  type TemplateKey,
+  type TemplateType,
+  templateTypeOf,
+  type TemplateUpgrade,
+  upgradeTemplate,
+} from './template.ts';
+export {
+  pointer,
+  type TemplateIssue,
+  type TemplateIssueCode,
+  type ValidateTemplateOptions,
+  validateTemplate,
+  validateThemeSettings,
+} from './validate.ts';
+export type { ThemeInstanceData, ThemeMigration } from '../definitions.ts';
+// The descriptors an editor renders inputs for (P3-WP4).
+export type {
+  ChoiceOption,
+  LinkDescriptor,
+  LinkedResource,
+  NumberDescriptor,
+  ResourceDescriptor,
+  SettingDescriptor,
+  SettingKind,
+  TextDescriptor,
+  VisibleIf,
+} from '../settings.ts';
+export { checkValue, isResourceId, type ValueContext, type ValueProblem } from '../values.ts';

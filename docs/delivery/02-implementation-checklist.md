@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 0 | Not started |
+| P3 | Storefront and theme engine | 10 | 1 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **22** | |
+| | **Total** | **82** | **23** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1124,13 +1124,40 @@ Goal: every store has a fast, themed, searchable storefront at its own address.
 
 **Covers:** THM-002, THM-014 · **Depends on:** P2 · **Spec:** [Storefront §3–5][theme]
 
-- [ ] P3.1.1 — `packages/theme-sdk`: `defineTheme`, `defineSection`, `defineBlock`, and setting builders with inferred types
-- [ ] P3.1.2 — Template document schema; validation against a manifest; default resolution; limits
-- [ ] P3.1.3 — Manifest extraction at build time
-- [ ] P3.1.4 — Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`; section and block wrappers carrying editor attributes
-- [ ] P3.1.5 — Loader contract and the tagged `storefront` data-client interface
-- [ ] P3.1.6 — Document migration hooks; lint rule restricting theme imports to the SDK
-- [ ] Verify — type-level tests for setting inference pass; a corpus of valid and invalid documents is accepted and rejected as expected
+- [x] P3.1.1 — `packages/theme-sdk`: `defineTheme`, `defineSection`, `defineBlock`, and setting builders with inferred types
+- [x] P3.1.2 — Template document schema; validation against a manifest; default resolution; limits
+- [x] P3.1.3 — Manifest extraction at build time
+- [x] P3.1.4 — Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`; section and block wrappers carrying editor attributes
+- [x] P3.1.5 — Loader contract and the tagged `storefront` data-client interface
+- [x] P3.1.6 — Document migration hooks; lint rule restricting theme imports to the SDK
+- [x] Verify — type-level tests for setting inference pass; a corpus of valid and invalid documents is accepted and rejected as expected
+
+Notes:
+
+- **Three entries** ([storefront §3.2][theme], `packages/theme-sdk/README.md`): `@sb/theme-sdk` for themes; `@sb/theme-sdk/document`, without React, for the API, the editor and the runtime (manifest, validation, resolution, migrations); `@sb/theme-sdk/runtime` for the storefront only (render context, loaders, the tagging client, `trustedHtml`, `SectionFrame`).
+- **Settings** are frozen, serializable descriptors with a phantom type, so the manifest is plain JSON and a component's `settings` are inferred: a setting with a default is never null, choices are unions of their options, images and links arrive resolved, resource settings stay identifiers. `defineTheme` checks the whole theme (keys, bounds, defaults, `visibleIf`, block and section types, places, presets, limits, migrations) and throws `ThemeDefinitionError` with every problem.
+- **Template documents**: a strict Zod schema; `validateTemplate` reports every problem with a JSON Pointer path and a code (storefront §5 rules 7–9, added). Limits come from `DEFAULT_TEMPLATE_LIMITS` (25 sections, 50 blocks; NFR-SCAL-06) and are a parameter, so a plan can lower them. `resolveTemplate` applies defaults and skips disabled, unknown and misplaced sections, reporting them.
+- **Migrations**: document format upgrades (`TEMPLATE_UPGRADES`, none yet) run inside validation; a theme's `migrations` map instances between majors (`migrateInstance`), and the result is validated.
+- **Manifest at build time**: `sb-theme-manifest <entry> <out> [--check]` loads the theme through Vite's experimental `runnerImport` ([tech stack §3.17][stack]); a test runs it in a child process.
+- **Primitives** read a render context the runtime registers (`configureRenderContext`), because server components cannot read React context. `Link` renders an unsafe address as text and carries the preview token in draft mode; `RichText` takes only the `RichTextHtml` brand that `trustedHtml` makes.
+- **Loader contract**: `runLoader` gives `loaded`, `failed` or `timed_out` (2 s by default, aborting the loader's signal); a component's `data` is `null` unless loaded. `tagStorefrontClient` records `product:`, `collection:`, `menu:` and `page:` tags for what a page read, a missing resource's by the identifier asked for (none when it was asked for by handle).
+- **Lint rule** (P3.1.6): `createThemeConfig` in `@sb/config/eslint` allows a theme's source only `@sb/theme-sdk`, `react`, `react-dom` and relative imports; `packages/config/src/theme-imports.test.ts` runs it through ESLint. dependency-cruiser's theme rules are unchanged.
+- **Found while testing**: `sourceWidths` listed 2,048 twice in the source set of an image wider than 2,048 px.
+- **Deviations.** `s.color` stores hex only; references to a scheme's colors come with the base theme's color schemes (storefront §4 updated). `s.font` checks the format of an identifier until the curated catalog (P3.8.5). The data types (`StorefrontProduct`, …) are the SDK's own until the Storefront API contracts exist (P3-WP3). Sections and themes are named exports, since default exports are forbidden (storefront §3.1 updated). Prettier wrote the SDK's `src` and `test` folders once while the package was new.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `pnpm --filter @sb/theme-sdk test`: the type-level tests (`src/inference.test-d.ts`) pass with no type errors; the corpus's 7 valid documents are accepted unchanged and its 24 invalid ones rejected with their exact issues, and a test checks that it covers every issue code. 126 tests; 100 % lines, functions and statements, 98.31 % branches (floor 90 %) |
+  | `pnpm test` | All 16 packages passed (`@sb/theme-sdk` 126, `@sb/config` 57, `@sb/api` 967, `@sb/admin` 140); `pnpm coverage:report` passed. The first run failed: the manifest command's three tests, each starting Node.js processes, timed out at Vitest's 5 s while every package ran at once; they now have 30 s, their assertions unchanged |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
+  | Not run | `pnpm test:integration`, `pnpm test:e2e`, `pnpm build` and the security gates: the change adds a package nothing imports yet and touches no app; the pull request's checks run them |
+
+Follow-ups:
+
+- P3-WP2: sanitize `richtext` settings on write, store manifests per theme version, and validate every template write with `validateTemplate`.
+- P3-WP3: replace the SDK's data types with the Storefront API contracts, and implement `StorefrontClient` over them.
+- P3.8.5: check `s.font` values against the curated font catalog; scheme color references for `s.color` with the base theme's color schemes.
 
 ### P3-WP2 — Theme persistence and provisioning
 
