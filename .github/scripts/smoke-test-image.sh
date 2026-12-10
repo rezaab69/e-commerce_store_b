@@ -38,6 +38,8 @@ backend_settings=(
   --env IMGPROXY_URL=https://cdn.stores.storebuilder.example
   --env IMGPROXY_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow (the public development key)
   --env IMGPROXY_SALT=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210
+  --env MEILISEARCH_URL=http://127.0.0.1:1
+  --env MEILISEARCH_API_KEY=smoke-search-key-smoke
 )
 
 # Waits until the URL answers 200, for at most 60 seconds.
