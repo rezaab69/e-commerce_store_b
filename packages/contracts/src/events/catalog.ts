@@ -118,6 +118,23 @@ export const collectionDeleted = defineEvent({
   data: collectionData,
 });
 
+/**
+ * A theme instance became, or replaced, what shoppers see (P3-WP2; storefront §12.4): a draft was
+ * published in place of the store's theme, or the published theme's working copy was published.
+ */
+export const themePublished = defineEvent({
+  type: 'theme.published',
+  version: 1,
+  aggregate: 'themeInstance',
+  data: z.object({
+    themeInstanceId: typeIdSchema('themeInstance'),
+    themeId: typeIdSchema('theme'),
+    major: z.int().min(0),
+    /** The instance published before, when a draft replaced it; null when its copy was published. */
+    previousThemeInstanceId: typeIdSchema('themeInstance').nullable(),
+  }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -128,6 +145,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   collectionCreated,
   collectionUpdated,
   collectionDeleted,
+  themePublished,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

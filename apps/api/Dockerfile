@@ -30,8 +30,8 @@ RUN pnpm install --frozen-lockfile --offline --ignore-scripts --filter @sb/api..
  && pnpm --filter @sb/api build
 # A fresh production install from the store: `pnpm fetch` put every package of the lockfile into
 # node_modules/.pnpm, and a filtered install links what it needs without removing the rest.
-RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules tools/*/node_modules \
-      e2e/node_modules \
+RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules themes/*/node_modules \
+      tools/*/node_modules e2e/node_modules \
  && pnpm install --frozen-lockfile --offline --ignore-scripts --prod --filter @sb/api...
 
 # ---- Runtime --------------------------------------------------------------------------------
@@ -48,6 +48,8 @@ WORKDIR /app
 # read-only for the process.
 COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/packages ./packages
+# The first-party themes: the API validates templates against their manifests (P3-WP2).
+COPY --from=build /repo/themes ./themes
 COPY --from=build /repo/apps/api/package.json ./apps/api/package.json
 COPY --from=build /repo/apps/api/node_modules ./apps/api/node_modules
 COPY --from=build /repo/apps/api/dist ./apps/api/dist

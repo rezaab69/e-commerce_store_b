@@ -2,7 +2,7 @@
 // a plain, serializable descriptor, so a theme's manifest is data that the API can validate
 // documents against without loading theme code; the value a component receives is carried as a
 // type only (`~resolved`), so settings infer their TypeScript types from the declaration.
-import type { StorefrontImage } from './data/types.ts';
+import type { RichTextHtml, StorefrontImage } from './data/types.ts';
 
 /** Where a setting is offered: text alignment along the inline axis. */
 export const ALIGNMENTS = ['start', 'center', 'end'] as const;
@@ -241,6 +241,18 @@ function textBuilder(kind: TextKind) {
   return build;
 }
 
+const richtextOf = textBuilder('richtext');
+
+// A component receives a `richtext` value as `RichTextHtml`: the API sanitizes it when a document
+// or the theme settings are written (P3-WP2), so `RichText` may render it.
+function richtext(
+  options: TextOptions & WithDefault<string>,
+): Setting<TextDescriptor, RichTextHtml>;
+function richtext(options: TextOptions): Setting<TextDescriptor, RichTextHtml | null>;
+function richtext(options: TextOptions & { readonly default?: string }): Setting<TextDescriptor> {
+  return richtextOf(options);
+}
+
 function tokenBuilder(kind: TokenDescriptor['kind']) {
   function build(options: Base & WithDefault<string>): Setting<TokenDescriptor, string>;
   function build(options: Base): Setting<TokenDescriptor, string | null>;
@@ -310,7 +322,7 @@ export const s = Object.freeze({
   text: textBuilder('text'),
   textarea: textBuilder('textarea'),
   /** Sanitized HTML from a restricted tag set, rendered with `RichText`. */
-  richtext: textBuilder('richtext'),
+  richtext,
   /** Markup the runtime renders in a sandboxed frame (storefront §15); never in the page. */
   html: textBuilder('html'),
   number,

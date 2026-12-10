@@ -237,6 +237,55 @@ describe('finding and showing (P1.9.1)', () => {
   });
 });
 
+describe('installing the default theme (P3.2.3)', () => {
+  it(
+    'installs it in a store that has none, once, and audits the request and the install',
+    SPAWNING,
+    async () => {
+      const merchant = await harness.merchantWithStore('cli-themes');
+      // A store from before themes: the provisioning step installed one, so it goes.
+      await system.query('delete from tenant.theme_instances where store_id = $1', [
+        merchant.storeUuid,
+      ]);
+      const handle = (await me(merchant)).stores[0]?.handle ?? '';
+
+      const installed = await platform(['themes', 'install-default', handle]);
+      expect(installed).toEqual({
+        code: 0,
+        stdout: `${merchant.storeId}: the default theme is installed and published.\n`,
+      });
+      const { rows } = await system.query<{ name: string; role: string; templates: number }>(
+        `select i.name, i.role, count(t.key)::int as templates
+           from tenant.theme_instances i
+           join tenant.theme_templates t on t.store_id = i.store_id and t.theme_instance_id = i.id
+          where i.store_id = $1 group by i.id`,
+        [merchant.storeUuid],
+      );
+      expect(rows).toEqual([{ name: 'Base', role: 'published', templates: 14 }]);
+      expect(await audit('themes.install_default_requested', merchant.storeUuid)).toEqual([
+        expect.objectContaining({ summary: { scope: 'store', operator: OPERATOR } }),
+      ]);
+      expect(await audit('themes.default_installed', merchant.storeUuid)).toEqual([
+        expect.objectContaining({ summary: { operator: OPERATOR }, store_id: merchant.storeUuid }),
+      ]);
+
+      const again = await platform(['themes', 'install-default', handle]);
+      expect(again).toEqual({
+        code: 0,
+        stdout: `${merchant.storeId} has a published theme already.\n`,
+      });
+      const all = await platform(['themes', 'install-default', '--all']);
+      expect(all.code).toBe(0);
+      expect(all.stdout).toMatch(/^Default theme installed in \d+ of \d+ store\(s\)\.\n$/u);
+      expect(await audit('themes.default_installed', merchant.storeUuid)).toHaveLength(1);
+      expect((await audit('themes.install_default_requested', null)).at(-1)?.summary).toEqual({
+        scope: 'all',
+        operator: OPERATOR,
+      });
+    },
+  );
+});
+
 describe('changing a store’s status (P1.9.1)', () => {
   it(
     'suspends and reinstates through the lifecycle, with the reason in the audit log',

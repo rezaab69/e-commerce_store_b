@@ -109,6 +109,9 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
     search: {
       reindex: vi.fn(() => Promise.resolve('mj3k2a')),
     },
+    themes: {
+      installDefault: vi.fn(() => Promise.resolve({ stores: 1, installed: 1 })),
+    },
     staff: {
       list: vi.fn(() =>
         Promise.resolve([
@@ -280,6 +283,32 @@ describe('runPlatformCommand', () => {
 
     expect(code).toBe(1);
     expect(lines).toEqual(['A closed store cannot become suspended.']);
+  });
+
+  it('installs the default theme in a store or in every store, naming the operator', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['themes', 'install-default', 'northwind'], deps)).toBe(0);
+    vi.mocked(deps.themes.installDefault).mockResolvedValueOnce({ stores: 1, installed: 0 });
+    expect(await runPlatformCommand(['themes', 'install-default', 'northwind'], deps)).toBe(0);
+    vi.mocked(deps.themes.installDefault).mockResolvedValueOnce({ stores: 40, installed: 3 });
+    expect(await runPlatformCommand(['themes', 'install-default', '--all'], deps)).toBe(0);
+    expect(await runPlatformCommand(['themes', 'install-default', 'nowhere'], deps)).toBe(1);
+    expect(await runPlatformCommand(['themes', 'install-default'], deps)).toBe(2);
+    expect(await runPlatformCommand(['themes', 'install', 'northwind'], deps)).toBe(2);
+
+    const store = encodeTypeId('store', storeId);
+    expect(lines.slice(0, 4)).toEqual([
+      `${store}: the default theme is installed and published.`,
+      `${store} has a published theme already.`,
+      'Default theme installed in 3 of 40 store(s).',
+      'No store is named "nowhere" (TypeID, handle or hostname).',
+    ]);
+    expect(deps.themes.installDefault).toHaveBeenCalledWith({ storeId, operator: deps.operator });
+    expect(deps.themes.installDefault).toHaveBeenCalledWith({
+      storeId: null,
+      operator: deps.operator,
+    });
   });
 
   it('queues a rebuild of a store’s automated collections, naming the operator', async () => {

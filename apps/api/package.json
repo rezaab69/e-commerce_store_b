@@ -36,6 +36,8 @@
     "@sb/db": "workspace:*",
     "@sb/i18n": "workspace:*",
     "@sb/telemetry": "workspace:*",
+    "@sb/theme-base": "workspace:*",
+    "@sb/theme-sdk": "workspace:*",
     "@scalar/fastify-api-reference": "catalog:",
     "bullmq": "catalog:",
     "bullmq-otel": "catalog:",

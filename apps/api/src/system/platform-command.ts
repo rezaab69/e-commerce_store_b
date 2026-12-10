@@ -5,6 +5,7 @@ import { encodeTypeId } from '@sb/core';
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import type { CollectionRebuilder } from './collection-rebuild.ts';
 import type { SearchReindexer } from './search-reindex.ts';
+import type { ThemeBackfill } from './theme-backfill.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { StoreStatusChanger } from './store-status.ts';
@@ -20,6 +21,9 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
                                    worker does it within moments
   search reindex <store>           rewrites the store's products in the search index
   search reindex --all             builds a new search index of every store and swaps it in
+  themes install-default <store>   installs and publishes the default theme in a store that
+                                   has no published theme
+  themes install-default --all     the same in every store that has none
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
@@ -34,6 +38,7 @@ export interface PlatformCommandDependencies {
   readonly statuses: Pick<StoreStatusChanger, 'change'>;
   readonly collections: Pick<CollectionRebuilder, 'rebuild'>;
   readonly search: Pick<SearchReindexer, 'reindex'>;
+  readonly themes: Pick<ThemeBackfill, 'installDefault'>;
   /** Absent without the system data source, which alone may write platform staff. */
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
   /** Who runs the command, for the audit log. */
@@ -187,6 +192,34 @@ async function searchCommand(
   return 0;
 }
 
+async function themesCommand(
+  [action, reference, ...rest]: readonly string[],
+  { directory, themes, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'install-default' || reference === undefined || rest.length > 0) {
+    return undefined;
+  }
+  if (reference === '--all') {
+    const done = await themes.installDefault({ storeId: null, operator });
+    print(
+      `Default theme installed in ${String(done.installed)} of ${String(done.stores)} store(s).`,
+    );
+    return 0;
+  }
+  const storeId = await directory.resolveStore(reference);
+  if (storeId === null) {
+    print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+    return 1;
+  }
+  const done = await themes.installDefault({ storeId, operator });
+  print(
+    done.installed === 0
+      ? `${encodeTypeId('store', storeId)} has a published theme already.`
+      : `${encodeTypeId('store', storeId)}: the default theme is installed and published.`,
+  );
+  return 0;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -257,6 +290,8 @@ export async function runPlatformCommand(
     code = await collectionsCommand(rest, deps);
   } else if (group === 'search') {
     code = await searchCommand(rest, deps);
+  } else if (group === 'themes') {
+    code = await themesCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }

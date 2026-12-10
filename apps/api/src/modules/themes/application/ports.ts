@@ -1,0 +1,187 @@
+// What the themes module's use cases need from the outside: the store's theme instances and their
+// templates (`tenant.theme_*`), the catalog of themes the platform ships, the plan's limit, the
+// rich-text sanitizer and the outbox.
+import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
+import type { ThemeManifest } from '@sb/theme-sdk/document';
+
+import type { Sanitize } from './documents.ts';
+
+type InstanceRole = 'published' | 'draft';
+
+export type JsonObject = Readonly<Record<string, unknown>>;
+
+export interface InstanceRecord {
+  readonly id: Uuid;
+  readonly themeId: Uuid;
+  readonly major: number;
+  readonly name: string;
+  readonly role: InstanceRole;
+  /** Set for a working copy: the instance it edits. */
+  readonly workingCopyOf: Uuid | null;
+  readonly settings: JsonObject;
+  readonly version: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+/** An instance of the library, and whether it has a working copy. */
+export interface LibraryInstance extends InstanceRecord {
+  readonly hasWorkingCopy: boolean;
+}
+
+export interface TemplateRecord {
+  readonly key: string;
+  readonly document: JsonObject;
+  readonly version: number;
+  readonly updatedAt: Date;
+}
+
+interface NewTemplate {
+  readonly key: string;
+  readonly document: JsonObject;
+}
+
+export interface CreatedPosition {
+  readonly createdAt: Date;
+  readonly id: Uuid;
+}
+
+export interface NewInstance {
+  readonly id: Uuid;
+  readonly themeId: Uuid;
+  readonly major: number;
+  readonly name: string;
+  readonly role: InstanceRole;
+  readonly settings: JsonObject;
+  readonly templates: readonly NewTemplate[];
+  readonly now: Date;
+}
+
+export interface PublishedState {
+  readonly settings: JsonObject;
+  readonly templates: readonly TemplateRecord[];
+}
+
+/** The store's theme instances, through the open unit of work. */
+export interface ThemeRepository {
+  /** The library, working copies left out, from `after` on. */
+  list(after: CreatedPosition | null, limit: number): Promise<LibraryInstance[]>;
+  /** How many instances the library holds, working copies left out. */
+  count(): Promise<number>;
+  find(id: Uuid): Promise<LibraryInstance | null>;
+  /** The store's published instance. */
+  published(): Promise<InstanceRecord | null>;
+  /** The working copy of `id`, if it has one. */
+  workingCopyOf(id: Uuid): Promise<InstanceRecord | null>;
+  insert(instance: NewInstance): Promise<void>;
+  /**
+   * Creates the working copy of the instance `of`, with its settings, templates and versions,
+   * unless it has one already. Returns the working copy.
+   */
+  createWorkingCopy(of: InstanceRecord, id: Uuid, now: Date): Promise<InstanceRecord>;
+  /** Changes the name while the instance has `expectedVersion`; null when it has another. */
+  rename(
+    id: Uuid,
+    expectedVersion: number,
+    name: string,
+    now: Date,
+  ): Promise<InstanceRecord | null>;
+  /** Deletes a draft that has `expectedVersion`; false when it has another, or is published. */
+  deleteDraft(id: Uuid, expectedVersion: number): Promise<boolean>;
+  /** Replaces the settings while the instance has `expectedVersion`; null otherwise. */
+  replaceSettings(
+    id: Uuid,
+    expectedVersion: number,
+    settings: JsonObject,
+    now: Date,
+  ): Promise<InstanceRecord | null>;
+  templates(instanceId: Uuid): Promise<TemplateRecord[]>;
+  template(instanceId: Uuid, key: string): Promise<TemplateRecord | null>;
+  /** Replaces a template's document while it has `expectedVersion`; null otherwise. */
+  replaceTemplate(
+    instanceId: Uuid,
+    key: string,
+    expectedVersion: number,
+    document: JsonObject,
+    now: Date,
+  ): Promise<TemplateRecord | null>;
+  /**
+   * Locks the store's published instance (`FOR UPDATE`): every publish takes this lock first, so
+   * publishes of one store happen one after another.
+   */
+  lockPublished(): Promise<InstanceRecord | null>;
+  /** Locks an instance against concurrent publishes and edits; null when it is gone. */
+  lock(id: Uuid): Promise<InstanceRecord | null>;
+  /** Locks an instance for an edit (`FOR SHARE`), so that a publish waits for it; null when gone. */
+  lockForEdit(id: Uuid): Promise<InstanceRecord | null>;
+  /**
+   * Gives `target` the settings and templates of `state`: a template whose document changed gets
+   * a new version, one `state` lacks is removed. Bumps the instance's version.
+   */
+  overwrite(target: Uuid, state: PublishedState, now: Date): Promise<InstanceRecord>;
+  /** Makes `id` the published instance and the one published before, if any, a draft. */
+  swapPublished(id: Uuid, previous: Uuid | null, now: Date): Promise<InstanceRecord>;
+  deleteInstance(id: Uuid): Promise<void>;
+  addRevision(revision: {
+    readonly id: Uuid;
+    readonly instanceId: Uuid;
+    readonly kind: 'publish';
+    readonly snapshot: JsonObject;
+    readonly createdBy: Uuid | null;
+    readonly now: Date;
+  }): Promise<void>;
+}
+
+/** A theme of the catalog, with the package of each major version the platform ships. */
+export interface CatalogEntry {
+  readonly id: Uuid;
+  readonly slug: string;
+  readonly name: string;
+  readonly author: string;
+  /** By major version, newest major last. */
+  readonly majors: readonly CatalogMajor[];
+}
+
+export interface CatalogMajor {
+  readonly major: number;
+  readonly version: string;
+  readonly manifest: ThemeManifest;
+  /** The default document of every template type and section group, by key. */
+  readonly templates: JsonObject;
+}
+
+/** The theme catalog (`platform.themes`, `theme_versions`), as the API process knows it. */
+export interface ThemeCatalog {
+  entries(): Promise<readonly CatalogEntry[]>;
+  entry(themeId: Uuid): Promise<CatalogEntry | null>;
+  bySlug(slug: string): Promise<CatalogEntry | null>;
+}
+
+/** The store's plan: whether it may keep `adding` more instances (`themes.max_instances`). */
+export interface ThemeLimits {
+  allowsMore(storeId: Uuid, instances: number, adding: number): Promise<Result<void, AppError>>;
+}
+
+export interface PublishedEvent {
+  readonly instance: InstanceRecord;
+  readonly previous: Uuid | null;
+  readonly occurredAt: Date;
+}
+
+export interface ThemeEvents {
+  published(event: PublishedEvent): Promise<void>;
+}
+
+/** Who acts: a user of the store, or the system (provisioning, the platform CLI). */
+export type ThemeActor = { readonly type: 'user'; readonly id: Uuid } | { readonly type: 'system' };
+
+export interface ThemesDependencies {
+  readonly clock: Clock;
+  readonly ids: IdGenerator;
+  /** The repository of the open unit's store; outside a unit it throws. */
+  readonly themes: () => ThemeRepository;
+  readonly catalog: ThemeCatalog;
+  readonly limits: ThemeLimits;
+  readonly sanitize: Sanitize;
+  readonly events: ThemeEvents;
+}

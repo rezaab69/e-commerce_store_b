@@ -103,7 +103,74 @@ async function collection(): Promise<{ id: string; version: number }> {
 }
 
 /** One successful call of each audited route, by operationId. */
+function themesPath(suffix = ''): string {
+  return `/admin/v1/stores/${merchant.storeId}/themes${suffix}`;
+}
+
+/** The store's published theme, as the Admin API shows it. */
+async function publishedTheme(): Promise<{ id: string; version: number }> {
+  const list = await as(merchant.cookie)('GET', themesPath());
+  const found = (list.body.data as { id: string; role: string; version: number }[]).find(
+    ({ role }) => role === 'published',
+  );
+  if (found === undefined) throw new Error(list.text);
+  return found;
+}
+
+async function installedTheme(): Promise<{ id: string; version: number }> {
+  const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
+  const [theme] = catalog.body.data as { id: string }[];
+  const installed = await as(merchant.cookie)('POST', themesPath(), { themeId: theme?.id });
+  return { id: String(installed.body.id), version: Number(installed.body.version) };
+}
+
+/** Changes the settings of the store's published theme, in its working copy. */
+async function changeThemeSettings(): Promise<{ id: string; reply: Reply }> {
+  const { id } = await publishedTheme();
+  const current = await as(merchant.cookie)('GET', themesPath(`/${id}/settings`));
+  const reply = await harness.call('PUT', themesPath(`/${id}/settings`), {
+    cookie: merchant.cookie,
+    headers: { 'if-match': `"${String(current.body.version)}"` },
+    body: { settings: { colorAccent: `#${randomUUID().slice(0, 6)}` } },
+  });
+  return { id, reply };
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
+  installTheme: async () => {
+    const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
+    const [theme] = catalog.body.data as { id: string }[];
+    return as(merchant.cookie)('POST', themesPath(), { themeId: theme?.id, name: 'Audited' });
+  },
+  updateTheme: async () => {
+    const theme = await publishedTheme();
+    return harness.call('PATCH', themesPath(`/${theme.id}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(theme.version)}"` },
+      body: { name: 'Main' },
+    });
+  },
+  deleteTheme: async () => {
+    const theme = await installedTheme();
+    return harness.call('DELETE', themesPath(`/${theme.id}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(theme.version)}"` },
+    });
+  },
+  updateThemeSettings: async () => (await changeThemeSettings()).reply,
+  updateThemeTemplate: async () => {
+    const { id } = await publishedTheme();
+    const current = await as(merchant.cookie)('GET', themesPath(`/${id}/templates/index`));
+    return harness.call('PUT', themesPath(`/${id}/templates/index`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(current.body.version)}"` },
+      body: { document: current.body.document },
+    });
+  },
+  publishTheme: async () => {
+    const { id } = await changeThemeSettings();
+    return as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
+  },
   updateOrganization: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/organizations/${merchant.organizationId}`, {
       name: 'Audited Lamps Ltd',

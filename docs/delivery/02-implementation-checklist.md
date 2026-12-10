@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 1 | In progress |
+| P3 | Storefront and theme engine | 10 | 2 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **23** | |
+| | **Total** | **82** | **24** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1156,7 +1156,6 @@ Notes:
 
 Follow-ups:
 
-- P3-WP2: sanitize `richtext` settings on write, store manifests per theme version, and validate every template write with `validateTemplate`.
 - P3-WP3: replace the SDK's data types with the Storefront API contracts, and implement `StorefrontClient` over them.
 - P3.8.5: check `s.font` values against the curated font catalog; scheme color references for `s.color` with the base theme's color schemes.
 
@@ -1164,12 +1163,33 @@ Follow-ups:
 
 **Covers:** THM-001, THM-003 · **Depends on:** P3-WP1 · **Spec:** [Data model §8][data]
 
-- [ ] P3.2.1 — Schema: `themes`, `theme_versions`, `theme_instances`, `theme_templates`, `theme_revisions`
-- [ ] P3.2.2 — Theme registry synchronization on deploy: versions and manifests
-- [ ] P3.2.3 — Provisioning step: install the default theme with its templates and section groups; backfill command
-- [ ] P3.2.4 — Admin API: catalog, instances, settings and templates (validated and versioned), publish
-- [ ] P3.2.5 — Event `theme.published`
-- [ ] Verify — an invalid template is rejected with path-level errors; publishing is atomic under concurrent requests
+- [x] P3.2.1 — Schema: `themes`, `theme_versions`, `theme_instances`, `theme_templates`, `theme_revisions`
+- [x] P3.2.2 — Theme registry synchronization on deploy: versions and manifests
+- [x] P3.2.3 — Provisioning step: install the default theme with its templates and section groups; backfill command
+- [x] P3.2.4 — Admin API: catalog, instances, settings and templates (validated and versioned), publish
+- [x] P3.2.5 — Event `theme.published`
+- [x] Verify — an invalid template is rejected with path-level errors; publishing is atomic under concurrent requests
+
+Notes:
+
+- **Schema** (migration `0014_themes.sql`; [data model §3, §8][data] updated): `platform.themes` and `theme_versions` (with `default_templates`), which the runtime role may read and insert but never change; `tenant.theme_instances`, `theme_templates` and `theme_revisions` with forced row-level security and composite foreign keys. A working copy is a `draft` with `working_copy_of`, at most one per instance, deleted with it.
+- **Registry sync** (P3.2.2): first-party themes are workspace packages of the build, so a process records each theme and version it ships (insert or nothing) the first time it needs the catalog, once; `pnpm platform themes install-default` does it first. A released version recorded with another manifest is logged and kept. Validation uses the packages the process ships, not the stored copy.
+- **`themes/base` now, minimal**: a theme had to exist for provisioning, so `@sb/theme-base` 1.0.0 has four global settings, a header, a footer and a rich-text section, and every template type and section group as a document (`index` holds one section, the others none). P3-WP5 builds it out. `checkThemePackage` (`@sb/theme-sdk/document`) checks that a package has every template and that each is valid, and the catalog refuses one that is not. The package's `./package` entry has no React, for the API.
+- **Admin API** ([API design §10.2][api] updated): the catalog, the library (install within `themes.max_instances`, which counts the library and not working copies; rename; delete a draft), settings and templates by `PUT` with `If-Match`, and publish. Problems come back with a path each (`settings.pageWidth`, `document.sections.hero.settings.alignment`, `templates.index.order[0]` when publishing). Rich text is sanitized on write. The published instance is edited only through its working copy, created on the first change with the instance's versions, so the `ETag` a client read stays valid ([storefront §12.4][theme] updated).
+- **Atomic publishing**: every publish locks the store's published row first. Under READ COMMITTED, a publisher that waited for that lock finds no row when the publish before it made that row a draft, so it asks again on a new snapshot. Edits lock what they write for share. An edit of a draft that a publish made the published instance meanwhile is refused (`409`): the unit tests found that a template edit would otherwise have written into the published theme. `theme.published` and a `publish` revision commit with the change.
+- **Backfill** (P3.2.3): `pnpm platform themes install-default <store> | --all`, audited (`themes.install_default_requested`, and `themes.default_installed` per store; [runbook][platform-cli] updated).
+- **Deviations.** `DELETE /themes/{id}/templates/{key}` waits for alternate templates (P5, THM-010): without them every template is required. The registry sync runs in the process on first use, not as a separate deploy step, since the themes ship inside the API's build; not at start-up either, because no module reads the database before its first request (the HTTP tests start the API without one). `@sb/theme-sdk` declares `react` and `vite` as optional peer dependencies, so the API's production install does not pull in the manifest command's Vite. The document rules live in the module's `application/`, because domain code may import only `@sb/core`. The API image copies `themes/`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `themes.int.test.ts` (7 tests, PostgreSQL): a template with four problems answers `422` with `document.sections.hero.settings.alignment`, `document.sections.top.type`, `document.sections.gone.type` and `document.order[3]`, and stores nothing. Twelve concurrent publishes of two drafts leave exactly one published instance, with one `theme.published` per publish that happened. Eight concurrent publishes of one working copy: one succeeds, seven answer `409`, and the published settings are the working copy's |
+  | `pnpm test` | All 17 packages passed (`@sb/api` 992, `@sb/theme-sdk` 128, `@sb/db` 81, `@sb/theme-base` 2); `pnpm coverage:report` passed (`@sb/db` functions 80.53 %, floor 80 %). Two earlier runs failed and were fixed: `@sb/db` fell below its functions floor until the theme tables got their schema test, and 70 API tests failed because the registry sync ran when the application started, which the HTTP tests do without a database |
+  | `pnpm test:integration` | `@sb/db` 53 and `@sb/testing` 5 passed; `@sb/api` 627 of 628. The isolation suite, the role × endpoint matrix and the audit suite cover the 12 new routes; the platform CLI's test runs the backfill. The failure was the search suite's "within five seconds of product, stock and collection changes", which missed its five seconds under the full suite's load. It does not involve themes, and the search suite run alone passed twice |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm api:diff` | No breaking change; the admin document differs by the new routes |
+  | `pnpm security:code`, `pnpm security:secrets` | Semgrep: 0 findings in 618 files; gitleaks: no leaks |
+  | Not run locally | `pnpm test:e2e`, `pnpm build`, the container images (the Dockerfile now copies `themes/`) and the other security gates: no screen changed. They run in the pull request's checks |
 
 ### P3-WP3 — Storefront API: reading
 
@@ -1880,6 +1900,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 [data]: ../architecture/03-data-model.md
 [api]: ../architecture/04-api-design.md
 [theme]: ../architecture/05-storefront-and-theme-engine.md
+[platform-cli]: ../operations/platform-cli.md
 [flows]: ../architecture/06-commerce-flows.md
 [sec]: ../architecture/07-security-and-compliance.md
 [infra]: ../architecture/08-infrastructure-and-operations.md

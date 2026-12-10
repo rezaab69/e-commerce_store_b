@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "intro": {
+      "type": "rich-text",
+      "settings": {
+        "alignment": "center"
+      }
+    }
+  },
+  "order": ["intro"]
+}

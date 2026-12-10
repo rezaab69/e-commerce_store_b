@@ -176,7 +176,8 @@ beforeEach(async () => {
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
  * invitation, a fresh media upload, a fresh product and a fresh export, so that a route that
- * revokes, deletes or cancels one leaves the next route its own.
+ * revokes, deletes or cancels one leaves the next route its own; and its published theme, which
+ * no route deletes, with the template of its home page.
  */
 async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
@@ -222,6 +223,14 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     },
   );
   expect(filled.status, filled.text).toBe(200);
+  const themes = await call('GET', `/admin/v1/stores/${merchant.storeId}/themes`, {
+    cookie: merchant.cookie,
+  });
+  expect(themes.status, themes.text).toBe(200);
+  const published = (themes.body.data as { id: string; role: string }[]).find(
+    ({ role }) => role === 'published',
+  );
+  expect(published, 'the store was provisioned with a published theme').toBeDefined();
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
@@ -230,6 +239,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     productId,
     collectionId,
     jobId: (job.body.job as { id: string }).id,
+    themeId: published?.id ?? '',
+    key: 'index',
   };
 }
 

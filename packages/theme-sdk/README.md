@@ -7,7 +7,7 @@ The theme SDK (P3-WP1; [storefront §3–5](../../docs/architecture/05-storefron
 | Import | For | Holds |
 | --- | --- | --- |
 | `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Block`; the storefront data types |
-| `@sb/theme-sdk/document` | The API, the editor and the storefront runtime; no React | The manifest and its types; `validateTemplate`, `validateThemeSettings`; `resolveTemplate`, `resolveSettings`, `referencesOf`; `upgradeTemplate`, `migrateInstance`; the limits |
+| `@sb/theme-sdk/document` | The API, the editor and the storefront runtime; no React | The manifest and its types; `validateTemplate`, `validateThemeSettings`; `resolveTemplate`, `resolveSettings`, `referencesOf`; `upgradeTemplate`, `migrateInstance`; the limits; `ThemePackage` and `checkThemePackage`, which checks that a theme's package has a valid document for every template type and section group |
 | `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `tagStorefrontClient`, `cacheTags`, `trustedHtml`, `SectionFrame` |
 
 A theme imports only the first. `createThemeConfig` in `@sb/config/eslint` refuses any other import in a theme's source, `/document` and `/runtime` included.
@@ -64,7 +64,7 @@ The builders and what each stores are in storefront §4. Builders return frozen,
 - `s.color` stores a hex color (`#rrggbb` or `#rrggbbaa`); references to a scheme's colors come with the color schemes of the base theme.
 - `s.font` stores a kebab-case identifier; checking it against the curated catalog comes with P3.8.5.
 - `s.text`, `s.textarea`, `s.richtext` and `s.html` have maximum lengths of 500, 5,000, 20,000 and 50,000 characters unless the theme sets one; product and collection lists hold at most 50 identifiers.
-- `richtext` values are sanitized when they are written (the API, P3-WP2); `RichText` renders only HTML the runtime marked with `trustedHtml`.
+- `richtext` values are sanitized when they are written (the API, P3-WP2), and a component receives them as `RichTextHtml` (`null` when empty and without a default), which `RichText` renders; it renders nothing else.
 
 ## Template documents
 

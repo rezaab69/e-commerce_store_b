@@ -2,6 +2,7 @@
 // validation, default resolution and migrations — for the API (P3-WP2), the editor and the
 // storefront runtime.
 export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
+export { checkThemePackage, type ThemePackage, type ThemePackageIssue } from './package.ts';
 export {
   type BlockManifest,
   buildManifest,
