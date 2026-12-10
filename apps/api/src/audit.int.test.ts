@@ -80,6 +80,19 @@ async function product(): Promise<{ id: string; version: number }> {
 }
 
 /** A fresh manual collection of the merchant's store. */
+/** A new export, queued; or a new import waiting for its file. */
+async function bulkJob(kind: 'product_export' | 'product_import'): Promise<{ id: string }> {
+  const created = await harness.call('POST', `/admin/v1/stores/${merchant.storeId}/bulk-jobs`, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body:
+      kind === 'product_export'
+        ? { kind, filters: {} }
+        : { kind, file: { filename: 'products.csv', byteSize: 10 }, dryRun: false },
+  });
+  return (created.body as unknown as { job: { id: string } }).job;
+}
+
 async function collection(): Promise<{ id: string; version: number }> {
   const created = await as(merchant.cookie)(
     'POST',
@@ -235,6 +248,26 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
         headers: { 'if-match': `"${String(created.version)}"` },
         body: { productIds: [(await product()).id] },
       },
+    );
+  },
+  createBulkJob: () =>
+    harness.call('POST', `/admin/v1/stores/${merchant.storeId}/bulk-jobs`, {
+      cookie: merchant.cookie,
+      headers: { 'idempotency-key': randomUUID() },
+      body: { kind: 'product_export', filters: {} },
+    }),
+  startBulkJob: async () => {
+    const job = await bulkJob('product_import');
+    return as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/bulk-jobs/${job.id}/start`,
+    );
+  },
+  cancelBulkJob: async () => {
+    const job = await bulkJob('product_import');
+    return as(merchant.cookie)(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/bulk-jobs/${job.id}/cancel`,
     );
   },
   deleteMedia: async () => {

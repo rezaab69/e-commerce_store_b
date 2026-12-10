@@ -2,6 +2,7 @@
 // file to generate migrations; the data sources type their queries with it.
 export * from './audit/index.ts';
 export * from './billing/index.ts';
+export * from './bulk/index.ts';
 export * from './catalog/index.ts';
 export * from './domains/index.ts';
 export * from './identity/index.ts';

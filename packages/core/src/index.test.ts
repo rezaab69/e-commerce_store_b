@@ -32,6 +32,7 @@ describe('the public interface of @sb/core', () => {
       'moneyEquals',
       'notFoundError',
       'ok',
+      'omit',
       'parseCurrencyCode',
       'parseMoney',
       'parseTypeId',

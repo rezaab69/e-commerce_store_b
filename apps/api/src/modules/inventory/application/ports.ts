@@ -117,6 +117,8 @@ interface InventoryVariants {
     productId: Uuid,
     options: { readonly includeRemoved: boolean },
   ): Promise<readonly Uuid[]>;
+  /** The live variants of live products with each SKU. */
+  idsBySku(skus: readonly string[]): Promise<ReadonlyMap<string, readonly Uuid[]>>;
 }
 
 /** `inventory.level_changed`, written to the outbox in the change's transaction. */

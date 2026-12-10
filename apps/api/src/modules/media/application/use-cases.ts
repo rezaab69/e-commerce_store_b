@@ -1,4 +1,5 @@
 import { CleanUpMedia } from './cleanup.ts';
+import { MediaImports } from './imports.ts';
 import { InspectMedia } from './inspection.ts';
 import {
   CompleteUpload,
@@ -22,6 +23,8 @@ export interface MediaUseCases {
   readonly cleanUpMedia: CleanUpMedia;
   /** For other modules: the images they may show. */
   readonly access: MediaAccess;
+  /** For imports: images from bytes. */
+  readonly imports: MediaImports;
 }
 
 export function createMediaUseCases(deps: MediaDependencies): MediaUseCases {
@@ -35,5 +38,6 @@ export function createMediaUseCases(deps: MediaDependencies): MediaUseCases {
     inspectMedia: new InspectMedia(deps),
     cleanUpMedia: new CleanUpMedia(deps),
     access: new MediaAccess(deps),
+    imports: new MediaImports(deps),
   };
 }

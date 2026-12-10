@@ -5,7 +5,7 @@
 // twice. The counter changes in the same statement batch, inside the same transaction.
 import type { Uuid } from '@sb/core';
 import { media, mediaStorageUsage } from '@sb/db';
-import { and, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -95,6 +95,16 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
       .from(media)
       .where(this.#visible(inArray(media.id, [...ids])));
     return rows.map(recordOf);
+  }
+
+  async findReadyByChecksum(checksum: string): Promise<MediaRecord | null> {
+    const [row] = await this.tx
+      .select()
+      .from(media)
+      .where(this.#visible(eq(media.checksum, checksum), eq(media.status, 'ready')))
+      .orderBy(asc(media.createdAt), asc(media.id))
+      .limit(1);
+    return row === undefined ? null : recordOf(row);
   }
 
   async lockReady(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {

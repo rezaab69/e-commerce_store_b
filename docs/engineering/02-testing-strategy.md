@@ -102,7 +102,7 @@ These suites protect the properties the business cannot afford to lose. They are
 
 - Cross-site-scripting payloads through every rich-text and text field: stored content never executes in admin or storefront. Since P2-WP2 the corpus is `apps/api/src/runtime/security/xss-corpus.ts`. `rich-text.test.ts` runs each payload through the sanitizer: the result has no dangerous markup, a browser parses only allowed elements, attributes and links from it, and sanitizing it again changes nothing. `catalog.int.test.ts` checks what reaches the database through the products API. The storefront's rendering joins in P3.
 - Upload corpus: scripted SVG, type-spoofed files, oversized and decompression-bomb images. Since P2-WP1 in `apps/api/src/modules/media/test-support/corpus.ts`, run through inspection by the media module's unit tests and end to end, against RustFS and imgproxy, by `media.int.test.ts`.
-- Request-forgery corpus for the outbound fetcher: private, loopback, link-local and metadata addresses; redirects into them; DNS that changes between resolution and connection.
+- Request-forgery corpus for the outbound fetcher: private, loopback, link-local and metadata addresses; redirects into them; DNS that changes between resolution and connection. Since P2-WP7 in `apps/api/src/runtime/security/outbound-corpus.ts`: `outbound-fetcher.test.ts` runs every address and URL of it, and against a local server the redirects, the limits and a name that resolves elsewhere after the check; `bulk.int.test.ts` imports images at the loopback and metadata addresses through the worker and finds them refused in the error report.
 - Log redaction: secrets and personal data never appear in emitted logs.
 
 ### 5.7 Themes — from P3

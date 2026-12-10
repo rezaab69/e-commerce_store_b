@@ -70,6 +70,10 @@ export const media = tenantTable(
     index('media_store_id_original_filename_id_idx')
       .on(table.storeId, table.originalFilename, table.id)
       .where(sql`deleted_at is null`),
+    // Imports reuse a ready image with the same content (P2-WP7).
+    index('media_store_id_checksum_idx')
+      .on(table.storeId, table.checksum)
+      .where(sql`status = 'ready' and deleted_at is null`),
     // What the cleanup job looks for: deleted media, and uploads that never became ready.
     index('media_store_id_cleanup_idx')
       .on(table.storeId, table.updatedAt)

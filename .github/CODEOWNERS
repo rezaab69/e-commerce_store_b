@@ -15,8 +15,10 @@
 /apps/api/src/modules/billing/ @rezaab69
 /packages/pricing/ @rezaab69
 
-# The hardened outbound fetcher (security and compliance §6.5, §15) joins this file when P2-WP7
-# creates it.
+# The hardened outbound fetcher (security and compliance §6.5, §15) and its request-forgery corpus.
+/apps/api/src/runtime/security/outbound-fetcher.ts @rezaab69
+/apps/api/src/runtime/security/outbound-corpus.ts @rezaab69
+/apps/api/src/runtime/security/outbound-fetcher.test.ts @rezaab69
 
 # Row-level security helpers, the system data source and migrations.
 /packages/db/src/tenant.ts @rezaab69

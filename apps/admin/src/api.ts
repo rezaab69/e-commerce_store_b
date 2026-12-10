@@ -4,6 +4,7 @@
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
   AUTH_ROUTES,
+  BULK_ROUTES,
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
   INVENTORY_ROUTES,
@@ -32,6 +33,7 @@ const ADMIN_ROUTES = [
   ...COLLECTION_ROUTES,
   ...INVENTORY_ROUTES,
   ...MEDIA_ROUTES,
+  ...BULK_ROUTES,
 ] as const;
 
 export type AdminApi = ApiClient<typeof ADMIN_ROUTES>;
@@ -143,6 +145,7 @@ export type ProductSummary = Answer<'listProducts'>['data'][number];
 export type Collection = Answer<'getCollection'>;
 export type Media = Answer<'getMedia'>;
 export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
+export type BulkJob = Answer<'getBulkJob'>;
 
 /** A page of the store's products (CAT-006), as the product list asks for it. */
 export function productsQuery(
@@ -267,5 +270,48 @@ export function mediaListQuery(
     queryKey: ['stores', storeId, 'media', 'list', query] as const,
     queryFn: ({ signal }) => api.listMedia({ params: { storeId }, query }, { signal }),
     placeholderData: (previous) => previous,
+  });
+}
+
+/** How often the job list asks again while a job is queued or running. */
+const BULK_POLL_MS = 2_000;
+
+/** Whether a job may still change: the job list follows it until it has ended. */
+export function isBulkJobActive(job: Pick<BulkJob, 'status'>): boolean {
+  return job.status === 'awaiting_file' || job.status === 'queued' || job.status === 'running';
+}
+
+/** A page of the store's imports and exports, newest first (CAT-008, INV-006). */
+export function bulkJobsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listBulkJobs'>,
+): AdminQuery<
+  Answer<'listBulkJobs'>,
+  readonly ['stores', string, 'bulk-jobs', 'list', ListQuery<'listBulkJobs'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'bulk-jobs', 'list', query] as const,
+    queryFn: ({ signal }) => api.listBulkJobs({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+    // Jobs run in the background: the list follows them while any is queued or running.
+    refetchInterval: ({ state }) =>
+      state.data?.data.some((job) => job.status === 'queued' || job.status === 'running') === true
+        ? BULK_POLL_MS
+        : false,
+  });
+}
+
+/** One job, followed until it has ended (the import wizard's check). */
+export function bulkJobQuery(
+  api: AdminApi,
+  storeId: string,
+  jobId: string,
+): AdminQuery<BulkJob, readonly ['stores', string, 'bulk-jobs', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'bulk-jobs', jobId] as const,
+    queryFn: ({ signal }) => api.getBulkJob({ params: { storeId, jobId } }, { signal }),
+    refetchInterval: ({ state }) =>
+      state.data === undefined || isBulkJobActive(state.data) ? BULK_POLL_MS : false,
   });
 }

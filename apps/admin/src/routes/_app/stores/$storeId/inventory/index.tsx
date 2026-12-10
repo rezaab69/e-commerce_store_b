@@ -48,6 +48,8 @@ import {
   locationsQuery,
   type MeStore,
 } from '../../../../../api.ts';
+import { ExportDialog } from '../../../../../bulk/export-dialog.tsx';
+import { ImportWizard } from '../../../../../bulk/import-wizard.tsx';
 import { messageKeyOf, problemCodeOf, useDescribeFailure } from '../../../../../errors.ts';
 import { countsOf } from '../../../../../inventory/counts.ts';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
@@ -117,6 +119,9 @@ function Inventory(): JSX.Element {
   const [invalid, setInvalid] = useState<ReadonlySet<string>>(() => new Set());
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<InventoryLevel | null>(null);
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const tBulk = useTranslations('admin.bulk');
   const counted = countsOf(edits, before, locale);
   const changes = counted.ok ? counted.changes : [];
   const active = (locations.data?.data ?? []).filter((location) => location.isActive);
@@ -140,7 +145,44 @@ function Inventory(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-4 pb-24">
-      <PageHeader title={t('title')} description={t('description')} />
+      <PageHeader
+        title={t('title')}
+        description={t('description')}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setExporting(true);
+              }}
+            >
+              {tBulk('exportStock')}
+            </Button>
+            {editable ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setImporting(true);
+                }}
+              >
+                {tBulk('importStock')}
+              </Button>
+            ) : null}
+          </>
+        }
+      />
+      <ImportWizard
+        store={store}
+        kind="inventory_import"
+        open={importing}
+        onOpenChange={setImporting}
+      />
+      <ExportDialog
+        store={store}
+        kind="inventory_export"
+        open={exporting}
+        onOpenChange={setExporting}
+      />
       <div className="flex flex-wrap items-end gap-3">
         {active.length > 1 ? (
           <LocationSelect

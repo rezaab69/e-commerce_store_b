@@ -7,3 +7,11 @@ export { VariantListenerRegistry } from './application/variant-listeners.ts';
 export { CatalogVariants } from './infrastructure/catalog-variants.ts';
 export { CatalogProducts } from './infrastructure/catalog-products.ts';
 export { StockedVariantsRegistry } from './infrastructure/stocked-variants.ts';
+export { CatalogTransfer } from './application/catalog-transfer.ts';
+export type {
+  ExportedProduct,
+  ExportFilters,
+  ImportedVariant,
+  ImportOutcome,
+  ProductImport,
+} from './application/product-transfer.ts';

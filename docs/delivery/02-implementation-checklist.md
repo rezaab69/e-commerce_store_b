@@ -22,14 +22,14 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 5 | In progress |
+| P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 0 | Not started |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **21** | |
+| | **Total** | **82** | **22** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -203,7 +203,7 @@ Follow-ups:
 
 - P0.8.2: push the images of `main` with the bill of materials attached as a registry attestation; run migrations from the API image.
 - P0.8.3: leave `.vite/manifest.json` out of the deployed admin files.
-- P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.
+- ~~P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.~~ Done in P2-WP7.
 - P0.7.2: while Valkey is unreachable, the worker logs a `worker.error` line on every reconnection attempt, about one a second; the API reports such an outage once and its recovery once.
 - P3-WP10: the storefront's budgets join `BUDGETS` in `tools/ci/src/policy.ts`.
 - When a second maintainer joins: remove the administrators' bypass from `main: review`.
@@ -1009,7 +1009,7 @@ Follow-ups:
 
 - P3: storefront search and filtered collection pages through `SearchEngine.search`, with the database fallback when the engine is down (system architecture §11).
 - Throughput: one `search-index` job at a time across the platform keeps writes in order but bounds indexing for all stores together; measure under the M1 load profile, and order per store instead (for example BullMQ groups) if it falls behind.
-- P2-WP7: imports change many products at once; check that their events batch into few syncs.
+- ~~P2-WP7: imports change many products at once; check that their events batch into few syncs.~~ Checked in P2-WP7 by reading the code, not measured: see its notes.
 - P0-WP8: staging needs `MEILISEARCH_URL` and `MEILISEARCH_API_KEY`, and an alert on `sb.search.consistency.checks` with `outcome=drift`.
 
 ### P2-WP6 — Admin catalog screens
@@ -1061,19 +1061,57 @@ Follow-ups:
 - The live rule count scans every product of the store, 500 at a time, on each change of the rules (debounced). Measure it on the 10,000-product store before stores that size use the rule builder.
 - Settings → Locations: create, rename and deactivate locations, with their API routes.
 - Data table column visibility; drag and drop reordering as an addition to the buttons.
-- P2-WP7: bulk actions through bulk jobs instead of one request per product.
+- Bulk actions through bulk jobs instead of one request per product: not done in P2-WP7; see its follow-ups.
 
 ### P2-WP7 — Import and export
 
 **Covers:** CAT-008, INV-006 · **Depends on:** P2-WP6 · **Spec:** [API design §6.2][api] · [Security §6.5][sec]
 
-- [ ] P2.7.1 — Bulk-job framework: `bulk_jobs`, progress, cancellation, result and error files, retention, concurrency cap per store
-- [ ] P2.7.2 — Product CSV format with a documented template; streaming parser; row validation; dry run
-- [ ] P2.7.3 — Importer: upsert by handle and SKU; images by URL through the hardened outbound fetcher; partial-failure report
-- [ ] P2.7.4 — Product export with filters; inventory export and import
-- [ ] P2.7.5 — Admin: import wizard, export dialog, job list
-- [ ] P2.7.6 — Request-forgery corpus for the fetcher
-- [ ] Verify — 1,000 products with 3,000 variants import in under two minutes locally; re-importing creates no duplicates; private addresses are refused
+- [x] P2.7.1 — Bulk-job framework: `bulk_jobs`, progress, cancellation, result and error files, retention, concurrency cap per store
+- [x] P2.7.2 — Product CSV format with a documented template; streaming parser; row validation; dry run
+- [x] P2.7.3 — Importer: upsert by handle and SKU; images by URL through the hardened outbound fetcher; partial-failure report
+- [x] P2.7.4 — Product export with filters; inventory export and import
+- [x] P2.7.5 — Admin: import wizard, export dialog, job list
+- [x] P2.7.6 — Request-forgery corpus for the fetcher
+- [x] Verify — 1,000 products with 3,000 variants import in under two minutes locally; re-importing creates no duplicates; private addresses are refused
+
+Notes:
+
+- **The `bulk` module** owns `tenant.bulk_jobs` (`0012_bulk_jobs.sql`) and its files in object storage, and reaches products, media and stock only through `CatalogTransfer`, `MediaImports` with `MediaAccess`, and `InventoryTransfer`, each exported by its module's `index.ts` and provided by its worker module. The S3 adapter moved from the media module to `runtime/storage/s3-object-storage.ts`, which both modules use; it gained streamed reads and multipart writes. The format and the job's life are in `apps/api/src/modules/bulk/README.md`.
+- **Routes.** `POST /bulk-jobs` (idempotency key required) answers `201` with the job, and for an import a pre-signed `PUT` for the file; `POST /bulk-jobs/{id}/start` answers `202`. API design §6.2 said `202` for the creation itself and had no `start`; it is updated. Each kind needs its own permission (`products:write` to import products, `inventory:write` to import stock, the `read` permissions to export); the routes need `products:read`.
+- **Concurrency cap and resuming.** A job is claimed under a per-store advisory lock, at most two running per store; one over the cap is enqueued again 15 s later. An import records its position in the unit of work of each product it writes, so a retry starts after it; an export starts again. A cancelled running job stops between products. No transaction stays open while a job streams its file or fetches an image: each step is its own unit of work.
+- **Dry run** writes each product in a unit of work that is rolled back, so it reports what the import would do, plan limit and handle conflicts included; images are fetched and checked but not stored.
+- **Images.** An image already in the library is reused, by checksum (`0013_media_checksum_index.sql`, built concurrently in its own migration as the migration lint requires). `Image IDs` name library images directly. URLs go through the hardened fetcher (`http` allowed for imports only); a refusal is reported on the row with its reason. Image inspection is shared with uploads (`media/application/judgement.ts`).
+- **No duplicates on re-import.** Products are found by handle, variants by SKU, then by option values; a product that would not change is not written (`unchanged`), so it sends no events and moves no versions.
+- **Exports** start with a byte order mark; a cell a spreadsheet would run as a formula gets a leading apostrophe, which an import takes back. The template is the header row, built in the admin from `PRODUCT_CSV_COLUMNS` and `INVENTORY_CSV_COLUMNS` in `@sb/contracts`; a test keeps them equal to the parser's columns.
+- **Retention.** `scheduled.bulk_cleanup` (daily, 04:40 UTC) queues `bulk.cleanup` per store: jobs and their files are deleted 7 days after creation, a running job that has not moved for an hour is failed (`internal_error`), and a job queued for an hour is enqueued again, in case its first enqueue was lost.
+- **The worker** now loads the catalog's use cases (with `BillingModule` and `CacheModule` for the plan limit), the catalog's variant listeners and stock filter, and inventory's registrations, so variants an import creates get their levels, as through the API.
+- **Search.** An import changes many products; their events become one queue row per product (upserted), and the sync job is deduplicated per store with a 250 ms delay and reads up to 2,000 rows per run. That is from reading the code; the number of syncs per import was not measured.
+- **Deviations.** The error report's problem texts are English sentences written by the API, not ICU messages; the admin's own text is externalized. `bulk_job.finished` (API design §11.2) is not emitted yet; it joins with its first consumer, notifications. `POST /products/bulk` was not built: the admin's bulk actions still send one request per product.
+- **`@sb/core` gained `omit`**, used where an object drops fields, instead of unused destructured names.
+- **Found while testing.** The job list's cells were rebuilt when the store's formatters loaded, which replaced the row's buttons under a click; the columns now depend only on the translations, and each cell reads its own hooks.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `bulk.int.test.ts`, through the API and the worker against PostgreSQL, Valkey and RustFS: 1,000 products with 3,000 variants imported in 53.3 s, 53.7 s and 50.3 s over three runs (bound 120 s). Importing the same file again: 1,000 `unchanged`, still 1,000 products and 3,000 variants. Images at `http://127.0.0.1/…` and `http://169.254.169.254/…` were refused, and their rows are in the error report |
+  | `pnpm test` | 15 of 16 packages passed. In `@sb/api`, `flag-rules.test.ts` ("is on for a stable share of stores", outside this change) timed out at 5 s while every package ran at once on a 3.8 GB machine; it passed alone three times, and `pnpm --filter @sb/api test` then passed 967 tests in 102 files. `@sb/admin` 139 tests; `@sb/core` 150 |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.5 % lines, 81.97 % branches, 83.78 % functions; `@sb/admin` 87.42 % lines, 72.58 % branches. The bulk module's repository joins the database adapters excluded from unit coverage (`bulk.int.test.ts` covers it). The exclusion of the S3 adapter still named its old path in the media module; it now names `runtime/storage/`. The modules' READMEs are excluded too: the coverage tool tried to parse them and logged an error for each |
+  | `pnpm test:integration` | Passed; API 518 tests in 20 files (`bulk.int.test.ts` 8; the isolation, role × endpoint and audit suites cover the five new routes), `@sb/db` 53, `@sb/testing` 5 |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0012_bulk_jobs.sql` and `0013_media_checksum_index.sql` are applied locally |
+  | `pnpm build`, `pnpm check:budgets` | Passed; the admin's initial JavaScript is 206.2 kB of 300 kB gzip |
+  | `pnpm test:e2e` | 26 passed |
+  | `pnpm api:diff` | No breaking change; the admin document has the new routes |
+  | `pnpm security:audit`, `security:licenses`, `security:workflows` | Passed; the audit lists the `minimatch` advisories seen before, none from this change |
+  | `pnpm security:code`, `security:secrets` | After the commit: Semgrep 0 findings in 567 files, after a `nosemgrep` with its reason on a test bed's user identifier that a hardcoded-username rule matched; gitleaks no leaks in 51 commits |
+
+Follow-ups:
+
+- `POST /products/bulk`: the admin's bulk actions (status, delete) as bulk jobs instead of one request per product.
+- `bulk_job.finished` with notifications (P6): email the user who started a long import when it ends.
+- The error report's problem texts in the store's language: rows carry codes, and the report is written from the message catalog.
+- Measure how many search syncs a 1,000-product import causes, with the search-index throughput follow-up of P2-WP5.
+- Imports of images by URL fetch one image at a time; fetch a few at once if large imports with images are slow.
 
 ---
 

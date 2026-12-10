@@ -88,6 +88,35 @@ class VariantReader extends TenantRepository {
     );
   }
 
+  async idsBySku(skus: readonly string[]): Promise<ReadonlyMap<string, readonly Uuid[]>> {
+    if (skus.length === 0) return new Map();
+    const rows = await this.tx
+      .select({ id: productVariants.id, sku: productVariants.sku })
+      .from(productVariants)
+      .innerJoin(
+        products,
+        and(
+          eq(products.storeId, productVariants.storeId),
+          eq(products.id, productVariants.productId),
+        ),
+      )
+      .where(
+        and(
+          this.ofStore(productVariants.storeId),
+          inArray(productVariants.sku, [...skus]),
+          isNull(productVariants.deletedAt),
+          isNull(products.deletedAt),
+        ),
+      )
+      .orderBy(productVariants.id);
+    const found = new Map<string, Uuid[]>();
+    for (const { id, sku } of rows) {
+      if (sku === null) continue;
+      found.set(sku, [...(found.get(sku) ?? []), id as Uuid]);
+    }
+    return found;
+  }
+
   async idsOfProduct(productId: Uuid, includeRemoved: boolean): Promise<readonly Uuid[]> {
     const rows = await this.tx
       .select({ id: productVariants.id })
@@ -134,6 +163,11 @@ export class CatalogVariants {
   /** The live variants among `variantIds` with their product's title, their title and SKU. */
   labels(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, VariantLabel>> {
     return new VariantReader(this.#units.scope).labels(variantIds);
+  }
+
+  /** The live variants of live products with each SKU, exactly as written (P2-WP7). */
+  idsBySku(skus: readonly string[]): Promise<ReadonlyMap<string, readonly Uuid[]>> {
+    return new VariantReader(this.#units.scope).idsBySku(skus);
   }
 
   /**

@@ -1,4 +1,5 @@
 import { AUTH_ROUTES } from './auth.ts';
+import { BULK_ROUTES } from './bulk.ts';
 import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
@@ -23,4 +24,5 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CATALOG_ROUTES,
   ...INVENTORY_ROUTES,
   ...COLLECTION_ROUTES,
+  ...BULK_ROUTES,
 ]);

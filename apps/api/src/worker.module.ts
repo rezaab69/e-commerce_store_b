@@ -3,6 +3,12 @@ import type { ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from './env.ts';
+import {
+  BulkCleanupProcessor,
+  BulkCleanupScheduleProcessor,
+  BulkRunProcessor,
+  BulkWorkerModule,
+} from './modules/bulk/index.ts';
 import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
 import {
   AccountEmailProcessor,
@@ -35,6 +41,7 @@ import { OutboxRelay } from './runtime/events/outbox-relay.ts';
 import { IdempotencyCleanupProcessor } from './runtime/http/idempotency-cleanup.processor.ts';
 import type { EventSubscriber } from './runtime/events/subscriber.ts';
 import { type JobProcessor, WorkerHost } from './runtime/queue/worker-host.ts';
+import { CacheModule } from './runtime/cache/cache.module.ts';
 import { RuntimeModule } from './runtime/runtime.module.ts';
 import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
@@ -55,6 +62,8 @@ export class WorkerModule {
         DatabaseModule,
         // The search index's reindex flag (P2-WP5).
         ValkeyModule,
+        // Entitlements of imported products follow invalidations (P2-WP7).
+        CacheModule,
         EmailModule,
         IdentityWorkerModule,
         TenancyWorkerModule,
@@ -62,6 +71,7 @@ export class WorkerModule {
         CatalogWorkerModule,
         InventoryWorkerModule,
         SearchWorkerModule,
+        BulkWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -92,6 +102,9 @@ export class WorkerModule {
             SearchReindexBuildProcessor,
             SearchCheckProcessor,
             SearchConsistencyScheduleProcessor,
+            BulkRunProcessor,
+            BulkCleanupProcessor,
+            BulkCleanupScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

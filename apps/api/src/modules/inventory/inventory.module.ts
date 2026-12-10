@@ -13,7 +13,9 @@ import {
 } from '../catalog/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
 import { InventoryAvailability } from './application/availability.ts';
+import { InventoryTransfer } from './application/inventory-transfer.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
+import type { InventoryDependencies } from './application/ports.ts';
 import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
 import {
   inventoryRepositoryOf,
@@ -22,22 +24,29 @@ import {
 import { InventoryController } from './interface/inventory.controller.ts';
 import { INVENTORY_USE_CASES } from './inventory.tokens.ts';
 
-const useCasesProvider = {
-  provide: INVENTORY_USE_CASES,
+const INVENTORY_DEPENDENCIES = Symbol('INVENTORY_DEPENDENCIES');
+
+const dependenciesProvider = {
+  provide: INVENTORY_DEPENDENCIES,
   inject: [CLOCK, ID_GENERATOR, UnitOfWork, CatalogVariants],
   useFactory: (
     clock: Clock,
     ids: IdGenerator,
     units: UnitOfWork,
     variants: CatalogVariants,
-  ): InventoryUseCases =>
-    createInventoryUseCases({
-      clock,
-      ids,
-      inventory: inventoryRepositoryOf(units),
-      variants,
-      events: new OutboxLevelEvents(units),
-    }),
+  ): InventoryDependencies => ({
+    clock,
+    ids,
+    inventory: inventoryRepositoryOf(units),
+    variants,
+    events: new OutboxLevelEvents(units),
+  }),
+};
+
+const useCasesProvider = {
+  provide: INVENTORY_USE_CASES,
+  inject: [INVENTORY_DEPENDENCIES],
+  useFactory: createInventoryUseCases,
 };
 
 /**
@@ -105,16 +114,58 @@ class CollectionStockProvision implements OnModuleInit {
 @Module({
   imports: [TenancyModule, CatalogModule],
   controllers: [InventoryController],
-  providers: [useCasesProvider, InventoryRegistrations, CollectionStockProvision],
+  providers: [
+    dependenciesProvider,
+    useCasesProvider,
+    InventoryRegistrations,
+    CollectionStockProvision,
+  ],
 })
 export class InventoryModule {}
 
-/** The inventory module of the worker: the stock that automated collections match on. */
+/**
+ * Variants the catalog saves in the worker, as imports do (P2-WP7), get their levels too, and the
+ * product export's stock filter works there.
+ */
+@Injectable()
+class WorkerVariantRegistrations implements OnModuleInit {
+  readonly #useCases: InventoryUseCases;
+  readonly #listeners: VariantListenerRegistry;
+  readonly #stocked: StockedVariantsRegistry;
+
+  constructor(
+    @Inject(INVENTORY_USE_CASES) useCases: InventoryUseCases,
+    @Inject(VariantListenerRegistry) listeners: VariantListenerRegistry,
+    @Inject(StockedVariantsRegistry) stocked: StockedVariantsRegistry,
+  ) {
+    this.#useCases = useCases;
+    this.#listeners = listeners;
+    this.#stocked = stocked;
+  }
+
+  onModuleInit(): void {
+    this.#listeners.register(this.#useCases.variantsSaved);
+    this.#stocked.provide(stockedVariants);
+  }
+}
+
+/**
+ * The inventory module of the worker: the stock that automated collections match on, and the
+ * inventory of imports and exports (`InventoryTransfer`, P2-WP7).
+ */
 @Module({
   imports: [CatalogWorkerModule],
   providers: [
+    dependenciesProvider,
     useCasesProvider,
     CollectionStockProvision,
+    WorkerVariantRegistrations,
+    {
+      provide: InventoryTransfer,
+      inject: [INVENTORY_DEPENDENCIES, INVENTORY_USE_CASES],
+      useFactory: (deps: InventoryDependencies, useCases: InventoryUseCases) =>
+        new InventoryTransfer(deps, useCases),
+    },
     {
       // Whether variants can be bought, for the search index (P2-WP5).
       provide: InventoryAvailability,
@@ -123,6 +174,6 @@ export class InventoryModule {}
         new InventoryAvailability(variants, inventoryRepositoryOf(units)),
     },
   ],
-  exports: [InventoryAvailability],
+  exports: [InventoryAvailability, InventoryTransfer],
 })
 export class InventoryWorkerModule {}

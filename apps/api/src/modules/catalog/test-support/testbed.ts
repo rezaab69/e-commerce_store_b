@@ -103,6 +103,12 @@ class InMemoryProductRepository implements ProductRepository {
     );
   }
 
+  idOfHandle(handle: string): Promise<Uuid | null> {
+    return Promise.resolve(
+      this.#live().find((row) => row.handle.toLowerCase() === handle.toLowerCase())?.id ?? null,
+    );
+  }
+
   handleTaken(handle: string, except: Uuid | null): Promise<boolean> {
     return Promise.resolve(
       this.#live().some(
