@@ -26,7 +26,8 @@ describe('Imports & exports (P2.7.5)', () => {
     if (running === undefined || done === undefined) throw new Error('two jobs expected');
     expect(within(running).getByText('Product export')).toBeTruthy();
     expect(within(running).getByText('Running')).toBeTruthy();
-    expect(within(running).getByText('100 rows')).toBeTruthy();
+    // A product export counts products, each of which spans several rows of its file.
+    expect(within(running).getByText('100 products')).toBeTruthy();
     expect(within(done).getByText('lamps.csv')).toBeTruthy();
     expect(
       within(done).getByText('12 created · 3 updated · 0 unchanged · 2 with problems'),
@@ -36,6 +37,38 @@ describe('Imports & exports (P2.7.5)', () => {
         .getByRole('link', { name: 'Download the error report of Product import' })
         .getAttribute('href'),
     ).toBe(IMPORT_JOB.errorReport?.url);
+  });
+
+  it('counts a finished product export in products, and a stock export in rows', async () => {
+    const finished = {
+      ...EXPORT_JOB,
+      status: 'succeeded' as const,
+      progress: { current: 1, total: 1 },
+      summary: { created: 1, updated: 0, unchanged: 0, failed: 0 },
+    };
+    const api = fakeApi({
+      listBulkJobs: () =>
+        Promise.resolve({
+          data: [
+            finished,
+            {
+              ...finished,
+              id: IDS.job,
+              kind: 'inventory_export' as const,
+              summary: { created: 12, updated: 0, unchanged: 0, failed: 0 },
+            },
+          ],
+          page: { nextCursor: null, hasMore: false },
+        }),
+    });
+    renderAdmin(`${STORE}/bulk-jobs`, api);
+
+    const table = await screen.findByRole('table', { name: 'Imports & exports' });
+    const [, products, stock] = within(table).getAllByRole('row');
+    if (products === undefined || stock === undefined) throw new Error('two jobs expected');
+    expect(within(products).getByText('1 product')).toBeTruthy();
+    expect(within(stock).getByText('Stock export')).toBeTruthy();
+    expect(within(stock).getByText('12 rows')).toBeTruthy();
   });
 
   it('cancels a running job', async () => {

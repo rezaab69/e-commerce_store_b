@@ -1053,9 +1053,12 @@
       "cancelling": "Stopping",
       "progress": "{current, number} of {total, number} rows",
       "progressUnknown": "{current, number} rows",
+      "productProgress": "{current, number} of {total, number} products",
+      "productProgressUnknown": "{current, plural, one {# product} other {# products}}",
       "importSummary": "{created, number} created · {updated, number} updated · {unchanged, number} unchanged · {failed, number} with problems",
       "dryRunSummary": "Would create {created, number} · would update {updated, number} · {unchanged, number} unchanged · {failed, number} with problems",
-      "exportSummary": "{created, plural, one {# row} other {# rows}}",
+      "productExportSummary": "{created, plural, one {# product} other {# products}}",
+      "inventoryExportSummary": "{created, plural, one {# row} other {# rows}}",
       "failures": {
         "fileMissing": "The file did not arrive. Import it again.",
         "fileTooLarge": "The file is larger than {megabytes, number} MB. Split it and import each part.",

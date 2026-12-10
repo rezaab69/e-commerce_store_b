@@ -52,12 +52,27 @@ const PNG = Buffer.from(
   'base64',
 );
 
+/** A page, opened by a navigation link and, for an editor, then a link in the page. */
+interface PageScreen {
+  readonly link: string;
+  readonly then?: string;
+  readonly heading: string;
+}
+
+/** A dialog, opened by a button of the page a navigation link opens. */
+interface DialogScreen {
+  readonly link: string;
+  readonly open: string;
+  readonly dialog: string;
+}
+
 /**
- * The screens P2 adds to the admin (P2.6.6): the navigation link that opens each, and the page's
- * heading; the editors open from their lists. Moving within the admin keeps the chosen language,
- * which the development switch holds in memory only.
+ * The screens P2 adds to the admin (P2.6.6, P2.7.5): the navigation link that opens each, and the
+ * page's heading; the editors open from their lists, and the import wizards and export dialogs
+ * from the buttons of their pages. Moving within the admin keeps the chosen language, which the
+ * development switch holds in memory only.
  */
-const CATALOG_SCREENS = [
+const CATALOG_SCREENS: readonly (PageScreen | DialogScreen)[] = [
   { link: 'All products', heading: 'Products' },
   { link: 'All products', then: 'Add product', heading: 'Add product' },
   { link: 'Collections', heading: 'Collections' },
@@ -65,7 +80,17 @@ const CATALOG_SCREENS = [
   { link: 'Inventory', heading: 'Inventory' },
   { link: 'Media library', heading: 'Media library' },
   { link: 'Locations', heading: 'Locations' },
-] as const satisfies readonly { link: string; then?: string; heading: string }[];
+  { link: 'Imports & exports', heading: 'Imports & exports' },
+  { link: 'All products', open: 'Import', dialog: 'Import products' },
+  { link: 'All products', open: 'Export', dialog: 'Export products' },
+  { link: 'Inventory', open: 'Import', dialog: 'Import stock' },
+  { link: 'Inventory', open: 'Export', dialog: 'Export stock' },
+];
+
+/** The heading a screen shows: its page's, or its dialog's title. */
+function titleOf(screen: PageScreen | DialogScreen): string {
+  return 'dialog' in screen ? screen.dialog : screen.heading;
+}
 
 async function newPage(browser: Browser, isMobile: boolean): Promise<Page> {
   const viewport = isMobile ? { width: 412, height: 839 } : { width: 1280, height: 720 };
@@ -250,25 +275,147 @@ test.describe.serial('journeys', () => {
     await expectAccessible(page);
   });
 
+  test('P2: export the products; import a product CSV, then again without duplicates', async ({
+    isMobile,
+  }) => {
+    const page = owner;
+    const toProducts = async () => {
+      const navigation = await openNavigation(page, isMobile);
+      await navigation.getByRole('link', { name: 'All products', exact: true }).click();
+      await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
+    };
+    const jobRow = (summary: string) => page.getByRole('row').filter({ hasText: summary });
+    await toProducts();
+
+    // The list has no filters, so the dialog exports every product without asking which.
+    await page.getByRole('main').getByRole('button', { name: 'Export', exact: true }).click();
+    const exporting = page.getByRole('dialog', { name: 'Export products' });
+    await expect(exporting).toBeVisible();
+    await expectAccessible(page);
+    await exporting.getByRole('button', { name: 'Export', exact: true }).click();
+
+    // The job list follows the export until the worker has written its file.
+    await expect(page.getByRole('heading', { level: 1, name: 'Imports & exports' })).toBeVisible();
+    const exported = page.getByRole('row', { name: /Product export/ });
+    await expect(exported.getByText('Done', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(exported.getByText('1 product', { exact: true })).toBeVisible();
+    await expectAccessible(page);
+    const href = await exported
+      .getByRole('link', { name: 'Download the file of Product export' })
+      .getAttribute('href');
+    expect(href).not.toBeNull();
+    const response = await page.request.get(href ?? '');
+    expect(response.ok()).toBe(true);
+    // A header, then a row per variant: J2's lantern in twelve variants, its handle first.
+    const exportedText = (await response.body()).toString('utf8');
+    const lines = exportedText.trimEnd().split(/\r?\n/u);
+    expect(lines).toHaveLength(13);
+    expect(lines[1]).toContain('Paper lantern');
+    const handle = lines[1]?.split(',')[0] ?? '';
+    expect(handle).not.toBe('');
+
+    // The same product under a new handle and title is a new product, with the same images.
+    const file = Buffer.from(
+      exportedText.replaceAll(handle, 'paper-lamp').replaceAll('Paper lantern', 'Paper lamp'),
+    );
+    const chooseFile = async () => {
+      await page.getByRole('main').getByRole('button', { name: 'Import', exact: true }).click();
+      const wizard = page.getByRole('dialog', { name: 'Import products' });
+      await expect(wizard).toBeVisible();
+      return wizard;
+    };
+
+    // The wizard asks for a file first, then checks it without changing anything.
+    const importing = await chooseFile();
+    await expectAccessible(page);
+    await importing.getByRole('button', { name: 'Check file' }).click();
+    await expect(importing.getByRole('alert')).toHaveText('Choose a file first.');
+    await importing
+      .getByLabel('CSV file')
+      .setInputFiles({ name: 'lamps.csv', mimeType: 'text/csv', buffer: file });
+    await importing.getByRole('button', { name: 'Check file' }).click();
+    await expect(importing.getByText('Every row can be imported.')).toBeVisible({
+      timeout: 30_000,
+    });
+    await expect(
+      importing.getByText('Would create 1 · would update 0 · 0 unchanged · 0 with problems'),
+    ).toBeVisible();
+    await expectAccessible(page);
+
+    // The import itself runs in the background; the wizard hands over to the job list.
+    await importing.getByRole('button', { name: 'Import', exact: true }).click();
+    await expect(page.getByText('Import started', { exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 1, name: 'Imports & exports' })).toBeVisible();
+    await expect(
+      page.getByRole('row', { name: /Product import/ }).filter({ hasText: 'Check only' }),
+    ).toContainText('lamps.csv');
+    await expect(
+      jobRow('1 created · 0 updated · 0 unchanged · 0 with problems').getByText('Done', {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expectAccessible(page);
+
+    // The product exists, with its twelve variants and its price.
+    await toProducts();
+    const lamp = page.getByRole('row', { name: /Paper lamp/ });
+    await expect(lamp).toHaveCount(1);
+    await expect(lamp.getByRole('cell', { name: '12', exact: true })).toBeVisible();
+    await expect(lamp.getByRole('cell', { name: '€24.00' })).toBeVisible();
+
+    // Importing the same file again, this time without the check, changes nothing.
+    const again = await chooseFile();
+    await again
+      .getByLabel('CSV file')
+      .setInputFiles({ name: 'lamps.csv', mimeType: 'text/csv', buffer: file });
+    await again.getByRole('button', { name: 'Import without checking' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Imports & exports' })).toBeVisible();
+    await expect(
+      jobRow('0 created · 0 updated · 1 unchanged · 0 with problems').getByText('Done', {
+        exact: true,
+      }),
+    ).toBeVisible({ timeout: 30_000 });
+    await toProducts();
+    await expect(page.getByRole('row', { name: /Paper lantern/ })).toHaveCount(1);
+    await expect(page.getByRole('row', { name: /Paper lamp/ })).toHaveCount(1);
+  });
+
   test('P2: the catalog screens pass axe, and lay out right to left', async ({ isMobile }) => {
     const page = owner;
-    const visit = async (screen: (typeof CATALOG_SCREENS)[number], rtl: boolean) => {
+    /** Opens the screen and waits for its heading, a page's or a dialog's. */
+    const visit = async (screen: PageScreen | DialogScreen, rtl: boolean) => {
       const text = (words: string) => (rtl ? bidi(words) : words);
       const navigation = await openNavigation(page, isMobile, rtl);
       await navigation.getByRole('link', { name: text(screen.link), exact: true }).click();
-      if ('then' in screen) {
+      if ('dialog' in screen) {
+        await page
+          .getByRole('main')
+          .getByRole('button', { name: text(screen.open), exact: true })
+          .click();
+        await expect(page.getByRole('dialog', { name: text(screen.dialog) })).toBeVisible();
+        return;
+      }
+      if (screen.then !== undefined) {
         await page
           .getByRole('main')
           .getByRole('link', { name: text(screen.then), exact: true })
           .first()
           .click();
       }
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(text(screen.heading));
+    };
+    /** Closes a dialog the visit opened, so the navigation can be reached again. */
+    const leave = async (screen: PageScreen | DialogScreen) => {
+      if (!('dialog' in screen)) return;
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
     };
 
     for (const screen of CATALOG_SCREENS) {
       await visit(screen, false);
-      await expect(page.getByRole('heading', { level: 1, name: screen.heading })).toBeVisible();
       await expectAccessible(page);
+      await leave(screen);
     }
 
     await page.getByRole('combobox', { name: 'Language and direction' }).click();
@@ -276,7 +423,6 @@ test.describe.serial('journeys', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     for (const screen of CATALOG_SCREENS) {
       await visit(screen, true);
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText(bidi(screen.heading));
       // Wide tables scroll inside their own container, never the page.
       expect(
         await page.evaluate(
@@ -287,9 +433,10 @@ test.describe.serial('journeys', () => {
       await page.screenshot({
         path: test
           .info()
-          .outputPath(`rtl-${screen.heading.toLowerCase().replaceAll(' ', '-')}.png`),
+          .outputPath(`rtl-${titleOf(screen).toLowerCase().replaceAll(/\W+/gu, '-')}.png`),
         fullPage: true,
       });
+      await leave(screen);
     }
 
     await page.getByRole('combobox', { name: /Language and direction|\u202e/ }).click();

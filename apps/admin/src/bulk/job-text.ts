@@ -29,7 +29,7 @@ function isImport(job: Pick<BulkJob, 'kind'>): boolean {
 export interface JobText {
   readonly kind: (job: Pick<BulkJob, 'kind'>) => string;
   readonly status: (job: Pick<BulkJob, 'status' | 'cancelRequested'>) => string;
-  readonly progress: (job: Pick<BulkJob, 'progress'>) => string;
+  readonly progress: (job: Pick<BulkJob, 'kind' | 'progress'>) => string;
   readonly summary: (job: Pick<BulkJob, 'kind' | 'dryRun' | 'summary'>) => string;
   readonly failure: (reason: NonNullable<BulkJob['failureReason']>) => string;
 }
@@ -47,16 +47,26 @@ export function useJobText(): JobText {
         : t(`statuses.${messageKeyOf(job.status)}`),
     [t],
   );
+  // A product export counts the products it wrote, which span several rows each; every other
+  // job counts rows (`BulkJobSummary`).
   const progress = useCallback(
-    ({ progress: { current, total } }: Pick<BulkJob, 'progress'>) =>
-      total === null ? t('progressUnknown', { current }) : t('progress', { current, total }),
+    ({ kind: jobKind, progress: { current, total } }: Pick<BulkJob, 'kind' | 'progress'>) => {
+      if (jobKind === 'product_export') {
+        return total === null
+          ? t('productProgressUnknown', { current })
+          : t('productProgress', { current, total });
+      }
+      return total === null ? t('progressUnknown', { current }) : t('progress', { current, total });
+    },
     [t],
   );
   const summary = useCallback(
     (job: Pick<BulkJob, 'kind' | 'dryRun' | 'summary'>) =>
-      !isImport(job)
-        ? t('exportSummary', { created: job.summary.created })
-        : t(job.dryRun ? 'dryRunSummary' : 'importSummary', { ...job.summary }),
+      isImport(job)
+        ? t(job.dryRun ? 'dryRunSummary' : 'importSummary', { ...job.summary })
+        : t(job.kind === 'product_export' ? 'productExportSummary' : 'inventoryExportSummary', {
+            created: job.summary.created,
+          }),
     [t],
   );
   const failure = useCallback(
