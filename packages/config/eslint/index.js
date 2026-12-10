@@ -14,6 +14,24 @@ const LOGICAL =
   'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s, rounded-s) ' +
   'so the layout mirrors in right-to-left locales (UX §10).';
 
+const THEME_IMPORTS =
+  'A theme imports only @sb/theme-sdk, React and its own files (engineering standards §1, ' +
+  'storefront §3): the SDK is the whole of what themes may rely on.';
+
+/**
+ * The imports a theme may make (P3.1.6): `@sb/theme-sdk` (its main entry only, not `/document`
+ * or `/runtime`), `react`, `react-dom`, and relative paths. `no-restricted-imports` refuses every
+ * other import, export-from and type import; dependency-cruiser checks the resolved files too.
+ */
+export const THEME_IMPORT_RESTRICTIONS = {
+  patterns: [
+    {
+      regex: '^(?!(?:@sb/theme-sdk|react|react-dom)$)(?!\\.{1,2}/)',
+      message: THEME_IMPORTS,
+    },
+  ],
+};
+
 /** The syntax every package forbids (engineering standards §3). */
 const BASE_RESTRICTED_SYNTAX = [
   {
@@ -187,4 +205,20 @@ export function createReactConfig({ tsconfigRootDir }) {
       },
     },
   );
+}
+
+/**
+ * The configuration of a theme package (`themes/*`): everything of `createReactConfig`, and only
+ * the imports of `THEME_IMPORT_RESTRICTIONS` in its source. Its tests may import test tools.
+ *
+ * @param {{ tsconfigRootDir: string }} options See `createConfig`.
+ */
+export function createThemeConfig({ tsconfigRootDir }) {
+  return defineConfig(createReactConfig({ tsconfigRootDir }), {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': ['error', THEME_IMPORT_RESTRICTIONS],
+    },
+  });
 }

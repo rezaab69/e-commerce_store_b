@@ -7,7 +7,7 @@ Shared configuration for every workspace package: TypeScript compiler presets, t
 | Tool | In a package | Notes |
 | --- | --- | --- |
 | TypeScript | `"extends": "@sb/config/tsconfig/library.json"` in `tsconfig.json` | `base.json` holds the strictness and module settings every preset shares |
-| ESLint | `export default createConfig({ tsconfigRootDir: import.meta.dirname });` in `eslint.config.js`, with `createConfig` imported from `@sb/config/eslint`; packages with React code use `createReactConfig` instead | Type-aware rules through the TypeScript project service |
+| ESLint | `export default createConfig({ tsconfigRootDir: import.meta.dirname });` in `eslint.config.js`, with `createConfig` imported from `@sb/config/eslint`; packages with React code use `createReactConfig` instead, and themes `createThemeConfig` | Type-aware rules through the TypeScript project service |
 | Prettier | Nothing: the root `prettier.config.js` applies to the whole repository | Markdown is excluded; markdownlint checks it |
 | Environment | `import { validateEnv } from '@sb/config/env';` in the process's `env.ts` | See below |
 
@@ -60,6 +60,10 @@ The `nest-app.json` build emits only the app's own files: the workspace packages
 
 Tests and tool configuration may contain literal text.
 
+## Themes
+
+`createThemeConfig` is `createReactConfig` plus one rule for a theme's `src/` (engineering standards §1, storefront §3): it may import only `@sb/theme-sdk` (its main entry, not `/document` or `/runtime`), `react`, `react-dom` and its own files, by relative path. Any other import, type import or re-export is an error; its tests may import test tools. The rule is `no-restricted-imports` with the pattern `THEME_IMPORT_RESTRICTIONS`, which `src/theme-imports.test.ts` runs through ESLint.
+
 ## Conventions these presets establish
 
 - **ES modules everywhere.** Every package sets `"type": "module"`.
@@ -76,4 +80,4 @@ Tests and tool configuration may contain literal text.
 | --- | --- |
 | `pnpm --filter @sb/config lint` | Lints this package |
 | `pnpm --filter @sb/config typecheck` | Type-checks the TypeScript, and the JavaScript through its JSDoc annotations |
-| `pnpm --filter @sb/config test` | Tests the environment helpers, with a 95% coverage floor |
+| `pnpm --filter @sb/config test` | Tests the environment helpers and the theme import rule, with a 95% coverage floor |

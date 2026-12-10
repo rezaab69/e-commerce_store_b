@@ -1,0 +1,46 @@
+{
+  "name": "@sb/theme-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The theme SDK: section, block and theme definitions with typed settings, the template document model and its validator, primitives, the loader contract and the storefront data client.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./document": "./src/document/index.ts",
+    "./runtime": "./src/runtime/index.ts"
+  },
+  "bin": {
+    "sb-theme-manifest": "./src/cli/manifest.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/core": "workspace:*",
+    "@sb/i18n": "workspace:*",
+    "vite": "catalog:",
+    "zod": "catalog:"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
