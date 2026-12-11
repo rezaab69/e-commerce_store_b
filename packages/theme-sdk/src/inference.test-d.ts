@@ -2,7 +2,7 @@
 // them; `@ts-expect-error` marks declarations that must not compile.
 import { describe, expectTypeOf, test } from 'vitest';
 
-import type { StorefrontImage, StorefrontProductSummary } from './data/types.ts';
+import type { RichTextHtml, StorefrontImage, StorefrontProductSummary } from './data/types.ts';
 import { defineBlock, defineSection, defineTheme } from './define.ts';
 import type { BlockAttributes, NoSettings } from './definitions.ts';
 import {
@@ -29,7 +29,12 @@ describe('setting values', () => {
       resolvedOf(s.text({ label: 'Heading', default: 'Hello' })),
     ).toEqualTypeOf<string>();
     expectTypeOf(resolvedOf(s.text({ label: 'Heading' }))).toEqualTypeOf<string | null>();
-    expectTypeOf<ResolvedSetting<ReturnType<typeof s.richtext>>>().toEqualTypeOf<string | null>();
+    expectTypeOf<
+      ResolvedSetting<ReturnType<typeof s.richtext>>
+    >().toEqualTypeOf<RichTextHtml | null>();
+    expectTypeOf(
+      resolvedOf(s.richtext({ label: 'Body', default: '<p>Hi</p>' })),
+    ).toEqualTypeOf<RichTextHtml>();
   });
 
   test('numbers, ranges and checkboxes', () => {

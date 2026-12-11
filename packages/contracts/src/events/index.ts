@@ -10,6 +10,7 @@ export {
   productUpdated,
   storeCreated,
   storeStatusChanged,
+  themePublished,
 } from './catalog.ts';
 export {
   defineEvent,

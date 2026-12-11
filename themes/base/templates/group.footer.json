@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "footer": {
+      "type": "footer"
+    }
+  },
+  "order": ["footer"]
+}

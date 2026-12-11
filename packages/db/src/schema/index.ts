@@ -12,4 +12,5 @@ export * from './media/index.ts';
 export * from './platform/index.ts';
 export * from './search/index.ts';
 export * from './tenancy/index.ts';
+export * from './themes/index.ts';
 export { platformSchema, tenantSchema } from './schemas.ts';

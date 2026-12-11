@@ -23,6 +23,8 @@ const victim: StoreIdentifiers = {
   productId: 'prod_victim',
   collectionId: 'col_victim',
   jobId: 'job_victim',
+  themeId: 'thi_victim',
+  key: 'index',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -32,6 +34,8 @@ const attacker: StoreIdentifiers = {
   productId: 'prod_attacker',
   collectionId: 'col_attacker',
   jobId: 'job_attacker',
+  themeId: 'thi_attacker',
+  key: 'index',
 };
 
 const getThing = defineRoute({

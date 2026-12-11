@@ -21,11 +21,19 @@
   "dependencies": {
     "@sb/core": "workspace:*",
     "@sb/i18n": "workspace:*",
-    "vite": "catalog:",
     "zod": "catalog:"
   },
   "peerDependencies": {
-    "react": "catalog:"
+    "react": "catalog:",
+    "vite": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@sb/config": "workspace:*",
@@ -41,6 +49,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

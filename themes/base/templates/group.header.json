@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "header": {
+      "type": "header"
+    }
+  },
+  "order": ["header"]
+}
