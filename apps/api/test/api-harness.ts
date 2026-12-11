@@ -71,6 +71,11 @@ export interface Harness {
   invitationToken(to: string): Promise<string>;
   /** Forgets the attempt counters of the Auth API, which all requests from 127.0.0.1 share. */
   resetAttempts(): Promise<void>;
+  /**
+   * Refills the rate-limit buckets of the Auth and Admin APIs, which all requests from 127.0.0.1
+   * share, for a suite whose requests would spend the burst (API design §8) on a fast runner.
+   */
+  resetRateLimits(): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -150,6 +155,14 @@ export async function startHarness(): Promise<Harness> {
 
   async function resetAttempts(): Promise<void> {
     const keys = await valkey.keys('ratelimit:auth:*');
+    if (keys.length > 0) await valkey.del(...keys);
+  }
+
+  async function resetRateLimits(): Promise<void> {
+    const keys = [
+      ...(await valkey.keys('ratelimit:auth:*')),
+      ...(await valkey.keys('ratelimit:admin:*')),
+    ];
     if (keys.length > 0) await valkey.del(...keys);
   }
 
@@ -267,6 +280,7 @@ export async function startHarness(): Promise<Harness> {
     staff,
     invitationToken,
     resetAttempts,
+    resetRateLimits,
     close: async () => {
       await Promise.all([api.close(), worker.close()]);
       valkey.disconnect();

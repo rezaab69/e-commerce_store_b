@@ -50,9 +50,6 @@ function templateOf(row: TemplateRow): TemplateRecord {
   };
 }
 
-/** Publishes one after another rarely make a publisher ask for the lock more than twice. */
-const LOCK_ATTEMPTS = 10;
-
 const LIBRARY_ORDER = [themeInstances.createdAt, themeInstances.id];
 
 /**
@@ -277,22 +274,19 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
   }
 
   async lockPublished(): Promise<InstanceRecord | null> {
-    // Under READ COMMITTED a publisher that waited for this lock re-reads only the row it waited
-    // for: when the publish before it made that row a draft, the statement returns nothing, though
-    // another row is published now. A new statement has a new snapshot, so the lock is asked for
-    // again until the row it returns is still the published one, or no row is published.
-    for (let attempt = 1; ; attempt += 1) {
-      const [row] = await this.tx
-        .select()
-        .from(themeInstances)
-        .where(and(this.ofStore(themeInstances.storeId), eq(themeInstances.role, 'published')))
-        .for('update');
-      if (row !== undefined) return instanceOf(row);
-      if ((await this.published()) === null) return null;
-      if (attempt === LOCK_ATTEMPTS) {
-        throw new Error('The published theme changed on every attempt to lock it');
-      }
-    }
+    // Publishes of a store take a lock of their own first, so they run one after another. Locking
+    // the published row alone is not enough: under READ COMMITTED a publisher that waited for that
+    // row keeps its lock after the publish before it made the row a draft, and would ask for the
+    // newly published one while holding a draft that another publisher waits for (a deadlock).
+    await this.tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`theme-publish:${this.storeId}`}, 0))`,
+    );
+    const [row] = await this.tx
+      .select()
+      .from(themeInstances)
+      .where(and(this.ofStore(themeInstances.storeId), eq(themeInstances.role, 'published')))
+      .for('update');
+    return row === undefined ? null : instanceOf(row);
   }
 
   async lock(id: Uuid): Promise<InstanceRecord | null> {

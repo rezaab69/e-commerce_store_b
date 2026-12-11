@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
 import { decodeTypeId, systemClock } from '@sb/core';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
 
@@ -27,6 +27,12 @@ beforeAll(async () => {
 afterAll(async () => {
   await harness.close();
   await system.end();
+});
+
+// Each scenario makes several Admin API requests from 127.0.0.1: without fresh buckets a fast
+// runner spends the burst within the suite and a route answers 429.
+beforeEach(async () => {
+  await harness.resetRateLimits();
 });
 
 const AUDITED: readonly RouteContract[] = ROUTE_CONTRACTS.filter(

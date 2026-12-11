@@ -106,8 +106,8 @@ export interface ThemeRepository {
     now: Date,
   ): Promise<TemplateRecord | null>;
   /**
-   * Locks the store's published instance (`FOR UPDATE`): every publish takes this lock first, so
-   * publishes of one store happen one after another.
+   * Takes the store's publish lock, so publishes of one store happen one after another, then locks
+   * its published instance (`FOR UPDATE`). Every publish calls this first.
    */
   lockPublished(): Promise<InstanceRecord | null>;
   /** Locks an instance against concurrent publishes and edits; null when it is gone. */
