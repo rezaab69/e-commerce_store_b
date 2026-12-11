@@ -13,6 +13,7 @@ import { queueTelemetry } from '../telemetry/queue-telemetry.ts';
  * `sample` is the queue of the runtime's own tests: no process consumes it.
  */
 export const QUEUE_NAMES = [
+  'bulk',
   'email',
   'events',
   'media',

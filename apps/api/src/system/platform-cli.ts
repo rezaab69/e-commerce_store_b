@@ -15,6 +15,7 @@ import { PlatformDirectory } from './platform-directory.ts';
 import { SearchReindexer } from './search-reindex.ts';
 import { SystemStaffRepository } from './staff-repository.ts';
 import { StoreStatusChanger } from './store-status.ts';
+import { ThemeBackfill } from './theme-backfill.ts';
 
 const APPLICATION_NAME = 'sb-platform-command';
 
@@ -52,6 +53,7 @@ export function openPlatformCli(
       statuses: new StoreStatusChanger(runtime.db, env.STORES_DOMAIN, clock),
       collections: new CollectionRebuilder(runtime.db, clock),
       search: new SearchReindexer(runtime.db, searchQueue, clock),
+      themes: new ThemeBackfill(runtime.db, clock),
       staff:
         system === undefined
           ? undefined

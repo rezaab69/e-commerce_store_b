@@ -21,6 +21,7 @@ import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email
 import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
 import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
 import { Route as AppStoresStoreIdIndexRouteImport } from './routes/_app/stores/$storeId/index';
+import { Route as AppStoresStoreIdBulkJobsRouteImport } from './routes/_app/stores/$storeId/bulk-jobs';
 import { Route as AppStoresStoreIdCollectionsIndexRouteImport } from './routes/_app/stores/$storeId/collections/index';
 import { Route as AppStoresStoreIdCollectionsCollectionIdRouteImport } from './routes/_app/stores/$storeId/collections/$collectionId';
 import { Route as AppStoresStoreIdCollectionsNewRouteImport } from './routes/_app/stores/$storeId/collections/new';
@@ -92,6 +93,12 @@ const AppStoresStoreIdIndexRoute = AppStoresStoreIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppStoresStoreIdRouteRoute,
 } as any);
+const AppStoresStoreIdBulkJobsRoute =
+  AppStoresStoreIdBulkJobsRouteImport.update({
+    id: '/bulk-jobs',
+    path: '/bulk-jobs',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdCollectionsIndexRoute =
   AppStoresStoreIdCollectionsIndexRouteImport.update({
     id: '/collections/',
@@ -175,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/stores/new': typeof AppStoresNewRoute;
+  '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
   '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
@@ -198,6 +206,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof AuthSignUpRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/new': typeof AppStoresNewRoute;
+  '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/stores/$storeId': typeof AppStoresStoreIdIndexRoute;
   '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
@@ -225,6 +234,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute;
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/_app/stores/new': typeof AppStoresNewRoute;
+  '/_app/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/_app/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
   '/_app/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/_app/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
@@ -251,6 +261,7 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/stores/$storeId'
     | '/stores/new'
+    | '/stores/$storeId/bulk-jobs'
     | '/stores/$storeId/'
     | '/stores/$storeId/collections/$collectionId'
     | '/stores/$storeId/collections/new'
@@ -274,6 +285,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verify-email'
     | '/stores/new'
+    | '/stores/$storeId/bulk-jobs'
     | '/stores/$storeId'
     | '/stores/$storeId/collections/$collectionId'
     | '/stores/$storeId/collections/new'
@@ -300,6 +312,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/stores/$storeId'
     | '/_app/stores/new'
+    | '/_app/stores/$storeId/bulk-jobs'
     | '/_app/stores/$storeId/'
     | '/_app/stores/$storeId/collections/$collectionId'
     | '/_app/stores/$storeId/collections/new'
@@ -406,6 +419,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdIndexRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/bulk-jobs': {
+      id: '/_app/stores/$storeId/bulk-jobs';
+      path: '/bulk-jobs';
+      fullPath: '/stores/$storeId/bulk-jobs';
+      preLoaderRoute: typeof AppStoresStoreIdBulkJobsRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/collections/': {
       id: '/_app/stores/$storeId/collections/';
       path: '/collections';
@@ -494,6 +514,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppStoresStoreIdRouteRouteChildren {
+  AppStoresStoreIdBulkJobsRoute: typeof AppStoresStoreIdBulkJobsRoute;
   AppStoresStoreIdIndexRoute: typeof AppStoresStoreIdIndexRoute;
   AppStoresStoreIdCollectionsCollectionIdRoute: typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   AppStoresStoreIdCollectionsNewRoute: typeof AppStoresStoreIdCollectionsNewRoute;
@@ -510,6 +531,7 @@ interface AppStoresStoreIdRouteRouteChildren {
 }
 
 const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
+  AppStoresStoreIdBulkJobsRoute: AppStoresStoreIdBulkJobsRoute,
   AppStoresStoreIdIndexRoute: AppStoresStoreIdIndexRoute,
   AppStoresStoreIdCollectionsCollectionIdRoute:
     AppStoresStoreIdCollectionsCollectionIdRoute,

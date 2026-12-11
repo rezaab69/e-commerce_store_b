@@ -6,6 +6,10 @@
       "entry": ["src/main.ts", "src/worker.ts", "src/telemetry.ts", "scripts/*.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
     },
+    "packages/theme-sdk": {
+      "entry": ["src/**/*.test-d.ts"],
+      "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]
+    },
     "packages/*": {},
     "tools/*": {}
   }

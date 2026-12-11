@@ -31,6 +31,8 @@ import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 
 import { type AdminApi, type ProductSummary, productsQuery } from '../../../../../api.ts';
+import { ExportDialog } from '../../../../../bulk/export-dialog.tsx';
+import { ImportWizard } from '../../../../../bulk/import-wizard.tsx';
 import { messageKeyOf, sortKeyOf, useDescribeFailure } from '../../../../../errors.ts';
 import {
   type ActiveFilter,
@@ -99,11 +101,14 @@ function ProductsPage(): JSX.Element {
 function Products(): JSX.Element {
   const t = useTranslations('admin.products');
   const tLists = useTranslations('admin.lists');
+  const tBulk = useTranslations('admin.bulk');
   const store = useCurrentStore();
   const { api } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const [selected, setSelected] = useState<RowSelectionState>({});
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const query = {
     limit: PAGE_SIZE,
@@ -173,14 +178,54 @@ function Products(): JSX.Element {
       <PageHeader
         title={t('title')}
         actions={
-          can(store, 'products:write') ? (
-            <Button asChild>
-              <Link to="/stores/$storeId/products/new" params={{ storeId: store.id }}>
-                {t('add')}
-              </Link>
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setExporting(true);
+              }}
+            >
+              {tBulk('exportProducts')}
             </Button>
-          ) : null
+            {can(store, 'products:write') ? (
+              <>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setImporting(true);
+                  }}
+                >
+                  {tBulk('importProducts')}
+                </Button>
+                <Button asChild>
+                  <Link to="/stores/$storeId/products/new" params={{ storeId: store.id }}>
+                    {t('add')}
+                  </Link>
+                </Button>
+              </>
+            ) : null}
+          </>
         }
+      />
+      <ImportWizard
+        store={store}
+        kind="product_import"
+        open={importing}
+        onOpenChange={setImporting}
+      />
+      <ExportDialog
+        store={store}
+        kind="product_export"
+        filters={{
+          q: search.q,
+          status: search.status,
+          stock: search.stock,
+          vendor: search.vendor,
+          productType: search.productType,
+          tag: search.tag,
+        }}
+        open={exporting}
+        onOpenChange={setExporting}
       />
       <search className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">

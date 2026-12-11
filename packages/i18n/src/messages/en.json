@@ -26,7 +26,8 @@
       "inventory": "Inventory",
       "content": "Content",
       "mediaLibrary": "Media library",
-      "settingsLocations": "Locations"
+      "settingsLocations": "Locations",
+      "importsAndExports": "Imports & exports"
     },
     "home": {
       "title": "Home",
@@ -1012,6 +1013,108 @@
         "deleteInUse": "It is shown in {count, plural, one {# place} other {# places}}, such as a product. Deleting it removes it there too.",
         "deleteAnyway": "Delete anyway",
         "deleteConfirm": "Delete file",
+        "cancel": "Cancel"
+      }
+    },
+    "bulk": {
+      "title": "Imports & exports",
+      "description": "CSV files of products and stock, imported and exported in the last 7 days.",
+      "importProducts": "Import",
+      "exportProducts": "Export",
+      "importStock": "Import",
+      "exportStock": "Export",
+      "loading": "Loading imports and exports",
+      "emptyTitle": "No imports or exports yet",
+      "emptyDescription": "Import products or stock from a CSV file, or export them to one. Each job and its files are kept for 7 days.",
+      "toProducts": "Go to products",
+      "pages": "Pages of imports and exports",
+      "columns": {
+        "job": "Job",
+        "status": "Status",
+        "result": "Result",
+        "created": "Created",
+        "files": "Files"
+      },
+      "kinds": {
+        "productImport": "Product import",
+        "productExport": "Product export",
+        "inventoryImport": "Stock import",
+        "inventoryExport": "Stock export"
+      },
+      "dryRun": "Check only",
+      "statuses": {
+        "awaitingFile": "Waiting for the file",
+        "queued": "Queued",
+        "running": "Running",
+        "succeeded": "Done",
+        "failed": "Failed",
+        "cancelled": "Cancelled"
+      },
+      "cancelling": "Stopping",
+      "progress": "{current, number} of {total, number} rows",
+      "progressUnknown": "{current, number} rows",
+      "productProgress": "{current, number} of {total, number} products",
+      "productProgressUnknown": "{current, plural, one {# product} other {# products}}",
+      "importSummary": "{created, number} created · {updated, number} updated · {unchanged, number} unchanged · {failed, number} with problems",
+      "dryRunSummary": "Would create {created, number} · would update {updated, number} · {unchanged, number} unchanged · {failed, number} with problems",
+      "productExportSummary": "{created, plural, one {# product} other {# products}}",
+      "inventoryExportSummary": "{created, plural, one {# row} other {# rows}}",
+      "failures": {
+        "fileMissing": "The file did not arrive. Import it again.",
+        "fileTooLarge": "The file is larger than {megabytes, number} MB. Split it and import each part.",
+        "notCsv": "The file is not a CSV file in UTF-8. Save it as “CSV UTF-8” and import it again.",
+        "invalidHeader": "The first row is not a header this import knows. Start from the template.",
+        "tooManyRows": "The file has more than {rows, number} rows. Split it and import each part.",
+        "internalError": "Something went wrong on our side. Import the file again; if it fails again, contact support."
+      },
+      "download": "Download",
+      "downloadOf": "Download the file of {job}",
+      "errorReport": "Error report",
+      "errorReportOf": "Download the error report of {job}",
+      "cancel": "Cancel",
+      "cancelOf": "Cancel {job}",
+      "cancelRequested": "The job stops after the rows it is working on.",
+      "cancelFailed": "The job was not cancelled",
+      "wizard": {
+        "productsTitle": "Import products",
+        "inventoryTitle": "Import stock",
+        "productsDescription": "Add or update products from a CSV file. Products are matched by handle, and variants by SKU.",
+        "inventoryDescription": "Set quantities on hand from a CSV file. Rows are matched by variant ID or SKU, at the location named or the default location.",
+        "file": "CSV file",
+        "fileHelp": "UTF-8, up to {megabytes, number} MB and {rows, number} rows.",
+        "template": "Download the template",
+        "refusals": {
+          "notCsv": "Choose a .csv file.",
+          "empty": "The file is empty. Choose another file.",
+          "tooLarge": "The file is larger than {megabytes, number} MB. Split it and import each part."
+        },
+        "chooseFile": "Choose a file first.",
+        "check": "Check file",
+        "importNow": "Import without checking",
+        "checking": "Checking {filename}",
+        "checkingDescription": "Every row is checked, images included. Nothing is changed.",
+        "checkedClean": "Every row can be imported.",
+        "checkedProblems": "{failed, plural, one {# item has problems} other {# items have problems}} and will be left out. The error report says why.",
+        "checkFailed": "The file cannot be imported",
+        "chooseAnother": "Choose another file",
+        "import": "Import",
+        "started": "Import started",
+        "startedDescription": "It continues if you leave this page.",
+        "uploadFailed": "The file was not sent",
+        "cancel": "Cancel"
+      },
+      "exportDialog": {
+        "productsTitle": "Export products",
+        "inventoryTitle": "Export stock",
+        "scope": "Products",
+        "currentView": "The products in the current view",
+        "allProducts": "All products",
+        "location": "Location",
+        "allLocations": "All locations",
+        "submit": "Export",
+        "started": "Export started",
+        "startedDescription": "Download the file here once it is ready.",
+        "failed": "The export was not started",
         "cancel": "Cancel"
       }
     }

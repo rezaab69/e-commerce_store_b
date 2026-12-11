@@ -114,6 +114,8 @@ export interface ProductRepository {
   variantsOf(productIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, readonly VariantRecord[]>>;
   /** The media of each product, in order. */
   mediaOf(productIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, readonly Uuid[]>>;
+  /** The product not deleted that has the handle, case aside. */
+  idOfHandle(handle: string): Promise<Uuid | null>;
   /** Whether a product that is not deleted has the handle, case aside, other than `except`. */
   handleTaken(handle: string, except: Uuid | null): Promise<boolean>;
   /** The handles that are `base` or `base-<number>`, case aside, of products not deleted. */

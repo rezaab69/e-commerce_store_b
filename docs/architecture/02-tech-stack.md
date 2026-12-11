@@ -300,6 +300,18 @@ Added to `@sb/ui`: `@tanstack/react-table` 9.3.1 and `@tiptap/core`, `@tiptap/pm
 | Tiptap 3's StarterKit includes Link and Underline, and its trailing-node extension leaves an empty paragraph at the end of every document | The editor configures Link through StarterKit (no `target` or `rel`, which the API's sanitizer drops anyway), keeps what its toolbar offers (paragraphs, headings 2 and 3, bold, italic, lists, links) and turns the rest off: code, code blocks, quotes, rules, underline and strikethrough are allowed by the API but not offered, so a pasted one is not kept. It removes a trailing `<p></p>` from what it reports |
 | Tiptap measures the page through `getClientRects`, `getBoundingClientRect` and `elementFromPoint`, which jsdom lacks | The test setups of `@sb/ui` and the admin stub them, alike |
 
+### 3.17 Findings when the theme SDK was built (P3-WP1, 2026-12-10)
+
+Nothing new was added: `@sb/theme-sdk` depends on the catalog's Zod 4.6.7 for the template schema and Vite 8.4.0 for its manifest command, with React 19.3.1 as a peer dependency.
+
+| Finding | Consequence |
+| --- | --- |
+| React Server Components cannot read React context | The primitives read the request's render context through a getter the runtime registers once (`configureRenderContext`); rendering without one fails with a message that says so |
+| Vite 8 loads a TypeScript module with its dependencies through `runnerImport`, which is still experimental | `sb-theme-manifest` imports a theme's entry with it (`configFile: false`), so a theme's build needs no bundler configuration of its own; a test runs the command in a child process against the fixture theme, so a change in Vite shows there |
+| Vitest 5's typecheck mode runs `*.test-d.ts` files through `tsc` with the other tests and reports type errors in sources too | The type-level tests of setting inference run in `pnpm test`; `@ts-expect-error` marks what must not compile |
+| ESLint 10's `no-restricted-imports` accepts `regex` patterns | `createThemeConfig` allows exactly `@sb/theme-sdk`, `react`, `react-dom` and relative paths with one negative pattern, type imports and re-exports included; dependency-cruiser's rules check the resolved files as before |
+| Zod 4 reports unknown keys of a strict object as one `unrecognized_keys` issue | The validator reports one `unknown_key` issue per key, at the key's own JSON Pointer path |
+
 ## 4. Developer machine prerequisites
 
 | Tool | Requirement | Purpose |

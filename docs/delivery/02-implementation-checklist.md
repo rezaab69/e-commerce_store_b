@@ -22,14 +22,14 @@ This is the working document of the project: every work package of phases P0–P
 | --- | --- | --- | --- | --- |
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
-| P2 | Catalog, media and inventory | 7 | 5 | In progress |
-| P3 | Storefront and theme engine | 10 | 0 | Not started |
+| P2 | Catalog, media and inventory | 7 | 6 | In progress |
+| P3 | Storefront and theme engine | 10 | 2 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **21** | |
+| | **Total** | **82** | **24** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -203,7 +203,7 @@ Follow-ups:
 
 - P0.8.2: push the images of `main` with the bill of materials attached as a registry attestation; run migrations from the API image.
 - P0.8.3: leave `.vite/manifest.json` out of the deployed admin files.
-- P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.
+- ~~P2-WP7: add the hardened fetcher's path to `.github/CODEOWNERS`.~~ Done in P2-WP7.
 - P0.7.2: while Valkey is unreachable, the worker logs a `worker.error` line on every reconnection attempt, about one a second; the API reports such an outage once and its recovery once.
 - P3-WP10: the storefront's budgets join `BUDGETS` in `tools/ci/src/policy.ts`.
 - When a second maintainer joins: remove the administrators' bypass from `main: review`.
@@ -1009,7 +1009,7 @@ Follow-ups:
 
 - P3: storefront search and filtered collection pages through `SearchEngine.search`, with the database fallback when the engine is down (system architecture §11).
 - Throughput: one `search-index` job at a time across the platform keeps writes in order but bounds indexing for all stores together; measure under the M1 load profile, and order per store instead (for example BullMQ groups) if it falls behind.
-- P2-WP7: imports change many products at once; check that their events batch into few syncs.
+- ~~P2-WP7: imports change many products at once; check that their events batch into few syncs.~~ Checked in P2-WP7 by reading the code, not measured: see its notes.
 - P0-WP8: staging needs `MEILISEARCH_URL` and `MEILISEARCH_API_KEY`, and an alert on `sb.search.consistency.checks` with `outcome=drift`.
 
 ### P2-WP6 — Admin catalog screens
@@ -1061,19 +1061,58 @@ Follow-ups:
 - The live rule count scans every product of the store, 500 at a time, on each change of the rules (debounced). Measure it on the 10,000-product store before stores that size use the rule builder.
 - Settings → Locations: create, rename and deactivate locations, with their API routes.
 - Data table column visibility; drag and drop reordering as an addition to the buttons.
-- P2-WP7: bulk actions through bulk jobs instead of one request per product.
+- Bulk actions through bulk jobs instead of one request per product: not done in P2-WP7; see its follow-ups.
 
 ### P2-WP7 — Import and export
 
 **Covers:** CAT-008, INV-006 · **Depends on:** P2-WP6 · **Spec:** [API design §6.2][api] · [Security §6.5][sec]
 
-- [ ] P2.7.1 — Bulk-job framework: `bulk_jobs`, progress, cancellation, result and error files, retention, concurrency cap per store
-- [ ] P2.7.2 — Product CSV format with a documented template; streaming parser; row validation; dry run
-- [ ] P2.7.3 — Importer: upsert by handle and SKU; images by URL through the hardened outbound fetcher; partial-failure report
-- [ ] P2.7.4 — Product export with filters; inventory export and import
-- [ ] P2.7.5 — Admin: import wizard, export dialog, job list
-- [ ] P2.7.6 — Request-forgery corpus for the fetcher
-- [ ] Verify — 1,000 products with 3,000 variants import in under two minutes locally; re-importing creates no duplicates; private addresses are refused
+- [x] P2.7.1 — Bulk-job framework: `bulk_jobs`, progress, cancellation, result and error files, retention, concurrency cap per store
+- [x] P2.7.2 — Product CSV format with a documented template; streaming parser; row validation; dry run
+- [x] P2.7.3 — Importer: upsert by handle and SKU; images by URL through the hardened outbound fetcher; partial-failure report
+- [x] P2.7.4 — Product export with filters; inventory export and import
+- [x] P2.7.5 — Admin: import wizard, export dialog, job list
+- [x] P2.7.6 — Request-forgery corpus for the fetcher
+- [x] Verify — 1,000 products with 3,000 variants import in under two minutes locally; re-importing creates no duplicates; private addresses are refused
+
+Notes:
+
+- **The `bulk` module** owns `tenant.bulk_jobs` (`0012_bulk_jobs.sql`) and its files in object storage, and reaches products, media and stock only through `CatalogTransfer`, `MediaImports` with `MediaAccess`, and `InventoryTransfer`, each exported by its module's `index.ts` and provided by its worker module. The S3 adapter moved from the media module to `runtime/storage/s3-object-storage.ts`, which both modules use; it gained streamed reads and multipart writes. The format and the job's life are in `apps/api/src/modules/bulk/README.md`.
+- **Routes.** `POST /bulk-jobs` (idempotency key required) answers `201` with the job, and for an import a pre-signed `PUT` for the file; `POST /bulk-jobs/{id}/start` answers `202`. API design §6.2 said `202` for the creation itself and had no `start`; it is updated. Each kind needs its own permission (`products:write` to import products, `inventory:write` to import stock, the `read` permissions to export); the routes need `products:read`.
+- **Concurrency cap and resuming.** A job is claimed under a per-store advisory lock, at most two running per store; one over the cap is enqueued again 15 s later. An import records its position in the unit of work of each product it writes, so a retry starts after it; an export starts again. A cancelled running job stops between products. No transaction stays open while a job streams its file or fetches an image: each step is its own unit of work.
+- **Dry run** writes each product in a unit of work that is rolled back, so it reports what the import would do, plan limit and handle conflicts included; images are fetched and checked but not stored.
+- **Images.** An image already in the library is reused, by checksum (`0013_media_checksum_index.sql`, built concurrently in its own migration as the migration lint requires). `Image IDs` name library images directly. URLs go through the hardened fetcher (`http` allowed for imports only); a refusal is reported on the row with its reason. Image inspection is shared with uploads (`media/application/judgement.ts`).
+- **No duplicates on re-import.** Products are found by handle, variants by SKU, then by option values; a product that would not change is not written (`unchanged`), so it sends no events and moves no versions.
+- **Exports** start with a byte order mark; a cell a spreadsheet would run as a formula gets a leading apostrophe, which an import takes back. The template is the header row, built in the admin from `PRODUCT_CSV_COLUMNS` and `INVENTORY_CSV_COLUMNS` in `@sb/contracts`; a test keeps them equal to the parser's columns.
+- **Retention.** `scheduled.bulk_cleanup` (daily, 04:40 UTC) queues `bulk.cleanup` per store: jobs and their files are deleted 7 days after creation, a running job that has not moved for an hour is failed (`internal_error`), and a job queued for an hour is enqueued again, in case its first enqueue was lost.
+- **The worker** now loads the catalog's use cases (with `BillingModule` and `CacheModule` for the plan limit), the catalog's variant listeners and stock filter, and inventory's registrations, so variants an import creates get their levels, as through the API.
+- **Search.** An import changes many products; their events become one queue row per product (upserted), and the sync job is deduplicated per store with a 250 ms delay and reads up to 2,000 rows per run. That is from reading the code; the number of syncs per import was not measured.
+- **Deviations.** The error report's problem texts are English sentences written by the API, not ICU messages; the admin's own text is externalized. `bulk_job.finished` (API design §11.2) is not emitted yet; it joins with its first consumer, notifications. `POST /products/bulk` was not built: the admin's bulk actions still send one request per product.
+- **`@sb/core` gained `omit`**, used where an object drops fields, instead of unused destructured names.
+- **Found while testing.** The job list's cells were rebuilt when the store's formatters loaded, which replaced the row's buttons under a click; the columns now depend only on the translations, and each cell reads its own hooks.
+- **End-to-end** (testing strategy §6, "Import a product CSV"). A step of the journeys exports J2's product from the list and downloads the file: a header and twelve rows. It gives the product a new handle and title in the file. It checks the file in the import wizard (`Would create 1`), imports it, and finds the new product in the list with its twelve variants and price. It then imports the same file again without the check (`1 unchanged`), and the list still has one of each product. The job list follows every job to `Done`, and every step runs axe. The pass over the catalog screens now includes the job list and the four dialogs (product and stock imports and exports), with axe in both directions and right-to-left screenshots. These tests found that a product export's count said "rows" while counting products, which span a row per variant. Product exports now say "products"; stock exports, which write a row per level, still say "rows". The screen test that expected "100 rows" for a running product export now expects "100 products".
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `bulk.int.test.ts`, through the API and the worker against PostgreSQL, Valkey and RustFS: 1,000 products with 3,000 variants imported in 53.3 s, 53.7 s and 50.3 s over three runs (bound 120 s). Importing the same file again: 1,000 `unchanged`, still 1,000 products and 3,000 variants. Images at `http://127.0.0.1/…` and `http://169.254.169.254/…` were refused, and their rows are in the error report |
+  | `pnpm test` | 15 of 16 packages passed. In `@sb/api`, `flag-rules.test.ts` ("is on for a stable share of stores", outside this change) timed out at 5 s while every package ran at once on a 3.8 GB machine; it passed alone three times, and `pnpm --filter @sb/api test` then passed 967 tests in 102 files. `@sb/admin` 139 tests (140 after the export count fix, run alone); `@sb/core` 150 |
+  | `pnpm coverage:report` | Passed; `@sb/api` 88.5 % lines, 81.97 % branches, 83.78 % functions; `@sb/admin` 87.42 % lines, 72.58 % branches. The bulk module's repository joins the database adapters excluded from unit coverage (`bulk.int.test.ts` covers it). The exclusion of the S3 adapter still named its old path in the media module; it now names `runtime/storage/`. The modules' READMEs are excluded too: the coverage tool tried to parse them and logged an error for each |
+  | `pnpm test:integration` | Passed; API 518 tests in 20 files (`bulk.int.test.ts` 8; the isolation, role × endpoint and audit suites cover the five new routes), `@sb/db` 53, `@sb/testing` 5 |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. `0012_bulk_jobs.sql` and `0013_media_checksum_index.sql` are applied locally |
+  | `pnpm build`, `pnpm check:budgets` | Passed; the admin's initial JavaScript is 206.2 kB of 300 kB gzip |
+  | `pnpm test:e2e` | 28 passed, on desktop and mobile. This includes the step that exports, imports and imports again and the pass over the new screens, with axe in both directions |
+  | `pnpm api:diff` | No breaking change; the admin document has the new routes |
+  | `pnpm security:audit`, `security:licenses`, `security:workflows` | Passed; the audit lists the `minimatch` advisories seen before, none from this change |
+  | `pnpm security:code`, `security:secrets` | After the commit: Semgrep 0 findings in 567 files, after a `nosemgrep` with its reason on a test bed's user identifier that a hardcoded-username rule matched; gitleaks no leaks in 51 commits |
+
+Follow-ups:
+
+- `POST /products/bulk`: the admin's bulk actions (status, delete) as bulk jobs instead of one request per product.
+- `bulk_job.finished` with notifications (P6): email the user who started a long import when it ends.
+- The error report's problem texts in the store's language: rows carry codes, and the report is written from the message catalog.
+- Measure how many search syncs a 1,000-product import causes, with the search-index throughput follow-up of P2-WP5.
+- Imports of images by URL fetch one image at a time; fetch a few at once if large imports with images are slow.
 
 ---
 
@@ -1085,24 +1124,72 @@ Goal: every store has a fast, themed, searchable storefront at its own address.
 
 **Covers:** THM-002, THM-014 · **Depends on:** P2 · **Spec:** [Storefront §3–5][theme]
 
-- [ ] P3.1.1 — `packages/theme-sdk`: `defineTheme`, `defineSection`, `defineBlock`, and setting builders with inferred types
-- [ ] P3.1.2 — Template document schema; validation against a manifest; default resolution; limits
-- [ ] P3.1.3 — Manifest extraction at build time
-- [ ] P3.1.4 — Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`; section and block wrappers carrying editor attributes
-- [ ] P3.1.5 — Loader contract and the tagged `storefront` data-client interface
-- [ ] P3.1.6 — Document migration hooks; lint rule restricting theme imports to the SDK
-- [ ] Verify — type-level tests for setting inference pass; a corpus of valid and invalid documents is accepted and rejected as expected
+- [x] P3.1.1 — `packages/theme-sdk`: `defineTheme`, `defineSection`, `defineBlock`, and setting builders with inferred types
+- [x] P3.1.2 — Template document schema; validation against a manifest; default resolution; limits
+- [x] P3.1.3 — Manifest extraction at build time
+- [x] P3.1.4 — Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`; section and block wrappers carrying editor attributes
+- [x] P3.1.5 — Loader contract and the tagged `storefront` data-client interface
+- [x] P3.1.6 — Document migration hooks; lint rule restricting theme imports to the SDK
+- [x] Verify — type-level tests for setting inference pass; a corpus of valid and invalid documents is accepted and rejected as expected
+
+Notes:
+
+- **Three entries** ([storefront §3.2][theme], `packages/theme-sdk/README.md`): `@sb/theme-sdk` for themes; `@sb/theme-sdk/document`, without React, for the API, the editor and the runtime (manifest, validation, resolution, migrations); `@sb/theme-sdk/runtime` for the storefront only (render context, loaders, the tagging client, `trustedHtml`, `SectionFrame`).
+- **Settings** are frozen, serializable descriptors with a phantom type, so the manifest is plain JSON and a component's `settings` are inferred: a setting with a default is never null, choices are unions of their options, images and links arrive resolved, resource settings stay identifiers. `defineTheme` checks the whole theme (keys, bounds, defaults, `visibleIf`, block and section types, places, presets, limits, migrations) and throws `ThemeDefinitionError` with every problem.
+- **Template documents**: a strict Zod schema; `validateTemplate` reports every problem with a JSON Pointer path and a code (storefront §5 rules 7–9, added). Limits come from `DEFAULT_TEMPLATE_LIMITS` (25 sections, 50 blocks; NFR-SCAL-06) and are a parameter, so a plan can lower them. `resolveTemplate` applies defaults and skips disabled, unknown and misplaced sections, reporting them.
+- **Migrations**: document format upgrades (`TEMPLATE_UPGRADES`, none yet) run inside validation; a theme's `migrations` map instances between majors (`migrateInstance`), and the result is validated.
+- **Manifest at build time**: `sb-theme-manifest <entry> <out> [--check]` loads the theme through Vite's experimental `runnerImport` ([tech stack §3.17][stack]); a test runs it in a child process.
+- **Primitives** read a render context the runtime registers (`configureRenderContext`), because server components cannot read React context. `Link` renders an unsafe address as text and carries the preview token in draft mode; `RichText` takes only the `RichTextHtml` brand that `trustedHtml` makes.
+- **Loader contract**: `runLoader` gives `loaded`, `failed` or `timed_out` (2 s by default, aborting the loader's signal); a component's `data` is `null` unless loaded. `tagStorefrontClient` records `product:`, `collection:`, `menu:` and `page:` tags for what a page read, a missing resource's by the identifier asked for (none when it was asked for by handle).
+- **Lint rule** (P3.1.6): `createThemeConfig` in `@sb/config/eslint` allows a theme's source only `@sb/theme-sdk`, `react`, `react-dom` and relative imports; `packages/config/src/theme-imports.test.ts` runs it through ESLint. dependency-cruiser's theme rules are unchanged.
+- **Found while testing**: `sourceWidths` listed 2,048 twice in the source set of an image wider than 2,048 px.
+- **Deviations.** `s.color` stores hex only; references to a scheme's colors come with the base theme's color schemes (storefront §4 updated). `s.font` checks the format of an identifier until the curated catalog (P3.8.5). The data types (`StorefrontProduct`, …) are the SDK's own until the Storefront API contracts exist (P3-WP3). Sections and themes are named exports, since default exports are forbidden (storefront §3.1 updated). Prettier wrote the SDK's `src` and `test` folders once while the package was new.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `pnpm --filter @sb/theme-sdk test`: the type-level tests (`src/inference.test-d.ts`) pass with no type errors; the corpus's 7 valid documents are accepted unchanged and its 24 invalid ones rejected with their exact issues, and a test checks that it covers every issue code. 126 tests; 100 % lines, functions and statements, 98.31 % branches (floor 90 %) |
+  | `pnpm test` | All 16 packages passed (`@sb/theme-sdk` 126, `@sb/config` 57, `@sb/api` 967, `@sb/admin` 140); `pnpm coverage:report` passed. The first run failed: the manifest command's three tests, each starting Node.js processes, timed out at Vitest's 5 s while every package ran at once; they now have 30 s, their assertions unchanged |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed |
+  | `pnpm security:code` | The pull request's first run found two blocking Semgrep findings in the SDK. The first was a possible regular-expression denial of service on the section-type check: its pattern is anchored, each repetition starts with a hyphen, and the input is the theme author's. The second was `dangerouslySetInnerHTML` in `RichText`, which accepts only `RichTextHtml`. Both now carry a `nosemgrep` comment with its reason; Semgrep then found 0 in 596 files |
+  | Not run locally | `pnpm test:integration`, `pnpm test:e2e`, `pnpm build` and the other security gates: the change adds a package nothing imports yet and touches no app. They passed in the pull request's checks |
+
+Follow-ups:
+
+- P3-WP3: replace the SDK's data types with the Storefront API contracts, and implement `StorefrontClient` over them.
+- P3.8.5: check `s.font` values against the curated font catalog; scheme color references for `s.color` with the base theme's color schemes.
 
 ### P3-WP2 — Theme persistence and provisioning
 
 **Covers:** THM-001, THM-003 · **Depends on:** P3-WP1 · **Spec:** [Data model §8][data]
 
-- [ ] P3.2.1 — Schema: `themes`, `theme_versions`, `theme_instances`, `theme_templates`, `theme_revisions`
-- [ ] P3.2.2 — Theme registry synchronization on deploy: versions and manifests
-- [ ] P3.2.3 — Provisioning step: install the default theme with its templates and section groups; backfill command
-- [ ] P3.2.4 — Admin API: catalog, instances, settings and templates (validated and versioned), publish
-- [ ] P3.2.5 — Event `theme.published`
-- [ ] Verify — an invalid template is rejected with path-level errors; publishing is atomic under concurrent requests
+- [x] P3.2.1 — Schema: `themes`, `theme_versions`, `theme_instances`, `theme_templates`, `theme_revisions`
+- [x] P3.2.2 — Theme registry synchronization on deploy: versions and manifests
+- [x] P3.2.3 — Provisioning step: install the default theme with its templates and section groups; backfill command
+- [x] P3.2.4 — Admin API: catalog, instances, settings and templates (validated and versioned), publish
+- [x] P3.2.5 — Event `theme.published`
+- [x] Verify — an invalid template is rejected with path-level errors; publishing is atomic under concurrent requests
+
+Notes:
+
+- **Schema** (migration `0014_themes.sql`; [data model §3, §8][data] updated): `platform.themes` and `theme_versions` (with `default_templates`), which the runtime role may read and insert but never change; `tenant.theme_instances`, `theme_templates` and `theme_revisions` with forced row-level security and composite foreign keys. A working copy is a `draft` with `working_copy_of`, at most one per instance, deleted with it.
+- **Registry sync** (P3.2.2): first-party themes are workspace packages of the build, so a process records each theme and version it ships (insert or nothing) the first time it needs the catalog, once; `pnpm platform themes install-default` does it first. A released version recorded with another manifest is logged and kept. Validation uses the packages the process ships, not the stored copy.
+- **`themes/base` now, minimal**: a theme had to exist for provisioning, so `@sb/theme-base` 1.0.0 has four global settings, a header, a footer and a rich-text section, and every template type and section group as a document (`index` holds one section, the others none). P3-WP5 builds it out. `checkThemePackage` (`@sb/theme-sdk/document`) checks that a package has every template and that each is valid, and the catalog refuses one that is not. The package's `./package` entry has no React, for the API.
+- **Admin API** ([API design §10.2][api] updated): the catalog, the library (install within `themes.max_instances`, which counts the library and not working copies; rename; delete a draft), settings and templates by `PUT` with `If-Match`, and publish. Problems come back with a path each (`settings.pageWidth`, `document.sections.hero.settings.alignment`, `templates.index.order[0]` when publishing). Rich text is sanitized on write. The published instance is edited only through its working copy, created on the first change with the instance's versions, so the `ETag` a client read stays valid ([storefront §12.4][theme] updated).
+- **Atomic publishing**: every publish takes a per-store advisory lock, then locks the published row and the instance it publishes. Locking the published row alone deadlocked in the pull request's checks: under READ COMMITTED a publisher that waited for the row keeps its lock after the publish before it made the row a draft, and asked for the new published row while another publisher waited for that draft. Edits lock what they write for share. An edit of a draft that a publish made the published instance meanwhile is refused (`409`): the unit tests found that a template edit would otherwise have written into the published theme. `theme.published` and a `publish` revision commit with the change.
+- **Backfill** (P3.2.3): `pnpm platform themes install-default <store> | --all`, audited (`themes.install_default_requested`, and `themes.default_installed` per store; [runbook][platform-cli] updated).
+- **Deviations.** `DELETE /themes/{id}/templates/{key}` waits for alternate templates (P5, THM-010): without them every template is required. The registry sync runs in the process on first use, not as a separate deploy step, since the themes ship inside the API's build; not at start-up either, because no module reads the database before its first request (the HTTP tests start the API without one). `@sb/theme-sdk` declares `react` and `vite` as optional peer dependencies, so the API's production install does not pull in the manifest command's Vite. The document rules live in the module's `application/`, because domain code may import only `@sb/core`. The API image copies `themes/`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `themes.int.test.ts` (7 tests, PostgreSQL): a template with four problems answers `422` with `document.sections.hero.settings.alignment`, `document.sections.top.type`, `document.sections.gone.type` and `document.order[3]`, and stores nothing. Twelve concurrent publishes of two drafts leave exactly one published instance, with one `theme.published` per publish that happened. Eight concurrent publishes of one working copy: one succeeds, seven answer `409`, and the published settings are the working copy's |
+  | `pnpm test` | All 17 packages passed (`@sb/api` 992, `@sb/theme-sdk` 128, `@sb/db` 81, `@sb/theme-base` 2); `pnpm coverage:report` passed (`@sb/db` functions 80.53 %, floor 80 %). Two earlier runs failed and were fixed: `@sb/db` fell below its functions floor until the theme tables got their schema test, and 70 API tests failed because the registry sync ran when the application started, which the HTTP tests do without a database |
+  | `pnpm test:integration` | `@sb/db` 53 and `@sb/testing` 5 passed; `@sb/api` 627 of 628. The isolation suite, the role × endpoint matrix and the audit suite cover the 12 new routes; the platform CLI's test runs the backfill. The failure was the search suite's "within five seconds of product, stock and collection changes", which missed its five seconds under the full suite's load. It does not involve themes, and the search suite run alone passed twice. The pull request's first checks failed twice over: the publish deadlock (see Atomic publishing), and the audit suite, whose new scenarios spent the Admin API burst on the faster runner (`429`), so it now refills the buckets before each test as the isolation suite does. After the fixes, the themes and audit suites passed together, and the themes suite five more times |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm api:diff` | No breaking change; the admin document differs by the new routes |
+  | `pnpm security:code`, `pnpm security:secrets` | Semgrep: 0 findings in 618 files; gitleaks: no leaks |
+  | Not run locally | `pnpm test:e2e`, `pnpm build`, the container images (the Dockerfile now copies `themes/`) and the other security gates: no screen changed. They run in the pull request's checks |
 
 ### P3-WP3 — Storefront API: reading
 
@@ -1813,6 +1900,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 [data]: ../architecture/03-data-model.md
 [api]: ../architecture/04-api-design.md
 [theme]: ../architecture/05-storefront-and-theme-engine.md
+[platform-cli]: ../operations/platform-cli.md
 [flows]: ../architecture/06-commerce-flows.md
 [sec]: ../architecture/07-security-and-compliance.md
 [infra]: ../architecture/08-infrastructure-and-operations.md

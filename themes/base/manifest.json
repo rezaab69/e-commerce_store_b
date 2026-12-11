@@ -1,0 +1,125 @@
+{
+  "manifestVersion": 1,
+  "name": "base",
+  "version": "1.0.0",
+  "major": 1,
+  "settings": {
+    "colorBackground": {
+      "kind": "color",
+      "label": "settings.colorBackground",
+      "group": "colors",
+      "default": "#ffffff"
+    },
+    "colorText": {
+      "kind": "color",
+      "label": "settings.colorText",
+      "group": "colors",
+      "default": "#111827"
+    },
+    "colorAccent": {
+      "kind": "color",
+      "label": "settings.colorAccent",
+      "group": "colors",
+      "default": "#1d4ed8"
+    },
+    "pageWidth": {
+      "kind": "range",
+      "label": "settings.pageWidth",
+      "group": "layout",
+      "min": 60,
+      "max": 120,
+      "step": 10,
+      "unit": "rem",
+      "default": 80
+    }
+  },
+  "stylePresets": [],
+  "colorSchemes": null,
+  "sections": {
+    "header": {
+      "name": "sections.header.name",
+      "settings": {
+        "logo": {
+          "kind": "image",
+          "label": "sections.header.settings.logo",
+          "group": "brand"
+        },
+        "logoWidth": {
+          "kind": "range",
+          "label": "sections.header.settings.logoWidth",
+          "group": "brand",
+          "min": 40,
+          "max": 320,
+          "step": 10,
+          "unit": "px",
+          "default": 120
+        },
+        "sticky": {
+          "kind": "checkbox",
+          "label": "sections.header.settings.sticky",
+          "default": true
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "group.header"
+      ],
+      "presets": [],
+      "loader": false
+    },
+    "footer": {
+      "name": "sections.footer.name",
+      "settings": {
+        "text": {
+          "kind": "text",
+          "label": "sections.footer.settings.text",
+          "maxLength": 500
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "group.footer"
+      ],
+      "presets": [],
+      "loader": false
+    },
+    "rich-text": {
+      "name": "sections.richText.name",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "sections.richText.settings.heading",
+          "maxLength": 500
+        },
+        "body": {
+          "kind": "richtext",
+          "label": "sections.richText.settings.body",
+          "maxLength": 20000
+        },
+        "alignment": {
+          "kind": "alignment",
+          "label": "sections.richText.settings.alignment",
+          "default": "start"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": null,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.richText.name",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
+    }
+  },
+  "blocks": {},
+  "migrations": []
+}

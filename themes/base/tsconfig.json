@@ -1,0 +1,7 @@
+{
+  "extends": "@sb/config/tsconfig/react.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src", "templates", "package.ts", "vitest.config.ts"]
+}

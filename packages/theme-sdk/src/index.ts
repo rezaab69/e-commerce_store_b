@@ -1,0 +1,68 @@
+// `@sb/theme-sdk`: everything a theme imports (storefront §3). Themes may import only this entry,
+// React and their own files (engineering standards §1).
+/** An amount in integer minor units with its currency, as data carries prices. */
+export type { Money as MoneyValue } from '@sb/core';
+
+export type { ListOptions, Reference, StorefrontClient } from './data/client.ts';
+export type {
+  RichTextHtml,
+  StorefrontCollection,
+  StorefrontImage,
+  StorefrontMenu,
+  StorefrontMenuItem,
+  StorefrontPage,
+  StorefrontProduct,
+  StorefrontProductSummary,
+  StorefrontVariant,
+} from './data/types.ts';
+export {
+  defineBlock,
+  defineSection,
+  defineTheme,
+  type ThemeDefinition,
+  ThemeDefinitionError,
+} from './define.ts';
+export type {
+  AnySectionDefinition,
+  BlockAttributes,
+  BlockDefinition,
+  BlockInstance,
+  Loader,
+  LoaderArgs,
+  PresetBlock,
+  RouteContext,
+  RouteResource,
+  SectionComponent,
+  SectionDefinition,
+  SectionPreset,
+  SectionProps,
+  ThemeInstanceData,
+  ThemeMigration,
+} from './definitions.ts';
+export type { TemplateKey } from './document/template.ts';
+export {
+  Block,
+  type BlockElement,
+  blockAttributes,
+  type BlockProps,
+} from './primitives/editor.tsx';
+export { Image, type ImageProps } from './primitives/image.tsx';
+export { Link, type LinkProps } from './primitives/link.tsx';
+export { Money, type MoneyProps, Price, type PriceProps } from './primitives/money.tsx';
+export { RichText, type RichTextProps } from './primitives/rich-text.tsx';
+export {
+  ALIGNMENTS,
+  type Alignment,
+  type ImageValue,
+  type LinkValue,
+  type ResolvedLink,
+  type ResolvedSetting,
+  type ResolvedSettings,
+  s,
+  type Setting,
+  type SettingsSchema,
+  SPACING_SCALE,
+  type Spacing,
+  type StoredSetting,
+  type StoredSettings,
+} from './settings.ts';

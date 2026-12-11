@@ -175,8 +175,9 @@ beforeEach(async () => {
 
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
- * invitation, a fresh media upload and a fresh product, so that a route that revokes or deletes
- * one leaves the next route its own.
+ * invitation, a fresh media upload, a fresh product and a fresh export, so that a route that
+ * revokes, deletes or cancels one leaves the next route its own; and its published theme, which
+ * no route deletes, with the template of its home page.
  */
 async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const roles = await call('GET', `/admin/v1/stores/${merchant.storeId}/roles`, {
@@ -204,6 +205,12 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     body: { title: 'Lamps' },
   });
   expect(collection.status, collection.text).toBe(201);
+  const job = await call('POST', `/admin/v1/stores/${merchant.storeId}/bulk-jobs`, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body: { kind: 'product_export', filters: {} },
+  });
+  expect(job.status, job.text).toBe(201);
   const [productId, collectionId] = [String(product.body.id), String(collection.body.id)];
   // The collection holds the product, so its products and the product list's filter show them.
   const filled = await call(
@@ -216,6 +223,14 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     },
   );
   expect(filled.status, filled.text).toBe(200);
+  const themes = await call('GET', `/admin/v1/stores/${merchant.storeId}/themes`, {
+    cookie: merchant.cookie,
+  });
+  expect(themes.status, themes.text).toBe(200);
+  const published = (themes.body.data as { id: string; role: string }[]).find(
+    ({ role }) => role === 'published',
+  );
+  expect(published, 'the store was provisioned with a published theme').toBeDefined();
   return {
     storeId: merchant.storeId,
     userId: merchant.userId,
@@ -223,6 +238,9 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     mediaId: (upload.body.media as { id: string }).id,
     productId,
     collectionId,
+    jobId: (job.body.job as { id: string }).id,
+    themeId: published?.id ?? '',
+    key: 'index',
   };
 }
 
@@ -238,7 +256,11 @@ const exercised = new Set<string>();
 async function attempt(testCase: IsolationCase): Promise<void> {
   const { route, channel, url: path, body } = testCase;
   const label = `${route.operationId} by ${channel}`;
-  const options = body === undefined ? {} : { body };
+  const options = {
+    ...(body === undefined ? {} : { body }),
+    // A route that requires a key gets a fresh one, so that the tenant's answer is what counts.
+    ...(route.idempotency === 'required' ? { headers: { 'idempotency-key': randomUUID() } } : {}),
+  };
   if (channel === 'own') {
     const own = await call(route.method, path, { ...options, cookie: victim.cookie });
     expect([401, 404], `${label}: the victim reaches its own store`).not.toContain(own.status);

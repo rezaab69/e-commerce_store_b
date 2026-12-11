@@ -1,0 +1,317 @@
+// Imports and exports end to end (P2-WP7 Verify): HTTP into the API, the file put straight into
+// object storage with the pre-signed URL, the job run by the worker through the catalog, media
+// and inventory modules, and the result and error files downloaded with their pre-signed links,
+// with PostgreSQL, Valkey and RustFS in containers. Tables are read as the system role.
+import { randomUUID } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+import { Pool } from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+
+import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
+
+interface Download {
+  readonly url: string;
+  readonly filename: string;
+}
+
+interface JobBody {
+  readonly id: string;
+  readonly kind: string;
+  readonly status: string;
+  readonly dryRun: boolean;
+  readonly progress: { readonly current: number; readonly total: number | null };
+  readonly summary: {
+    readonly created: number;
+    readonly updated: number;
+    readonly unchanged: number;
+    readonly failed: number;
+  };
+  readonly issueCount: number;
+  readonly failureReason: string | null;
+  readonly result: Download | null;
+  readonly errorReport: Download | null;
+}
+
+interface CreatedBody {
+  readonly job: JobBody;
+  readonly upload: {
+    readonly method: string;
+    readonly url: string;
+    readonly headers: Record<string, string>;
+  } | null;
+}
+
+const { database } = inject('testServices');
+
+/** How often a test asks for a job until it has ended. */
+const POLL_MS = 200;
+
+/** P2-WP7 Verify: 1,000 products with 3,000 variants import in under two minutes. */
+const LARGE_IMPORT_BUDGET_MS = 120_000;
+
+let harness: Harness;
+let system: Pool;
+let merchant: Merchant;
+
+beforeAll(async () => {
+  harness = await startHarness();
+  system = new Pool({ connectionString: database.system });
+  merchant = await harness.merchantWithStore('bulk');
+});
+
+afterAll(async () => {
+  await harness.close();
+  await system.end();
+});
+
+function path(suffix = ''): string {
+  return `/admin/v1/stores/${merchant.storeId}/bulk-jobs${suffix}`;
+}
+
+async function create(body: Record<string, unknown>): Promise<CreatedBody> {
+  const reply = await harness.call('POST', path(), {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body,
+  });
+  expect(reply.status, reply.text).toBe(201);
+  return reply.body as unknown as CreatedBody;
+}
+
+/** The job once the worker has finished it. */
+async function finished(id: string, timeoutMs = 60_000): Promise<JobBody> {
+  for (let waited = 0; waited < timeoutMs; waited += POLL_MS) {
+    const reply = await harness.call('GET', path(`/${id}`), { cookie: merchant.cookie });
+    expect(reply.status, reply.text).toBe(200);
+    const job = reply.body as unknown as JobBody;
+    if (['succeeded', 'failed', 'cancelled'].includes(job.status)) return job;
+    await sleep(POLL_MS);
+  }
+  throw new Error(`bulk job ${id} did not finish`);
+}
+
+/** An import as the admin makes it: the job, the PUT a browser makes, the start, the wait. */
+async function importFile(
+  kind: 'product_import' | 'inventory_import',
+  csv: string,
+  options: { readonly dryRun?: boolean; readonly timeoutMs?: number } = {},
+): Promise<JobBody> {
+  const bytes = new TextEncoder().encode(csv);
+  const created = await create({
+    kind,
+    file: { filename: 'file.csv', byteSize: bytes.length },
+    dryRun: options.dryRun ?? false,
+  });
+  expect(created.job.status).toBe('awaiting_file');
+  const upload = created.upload;
+  if (upload === null) throw new Error('an import has an upload');
+  const put = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: bytes,
+  });
+  expect(put.status, await put.text()).toBe(200);
+  const started = await harness.call('POST', path(`/${created.job.id}/start`), {
+    cookie: merchant.cookie,
+  });
+  expect(started.status, started.text).toBe(202);
+  return finished(created.job.id, options.timeoutMs);
+}
+
+async function downloaded(file: Download | null): Promise<string> {
+  if (file === null) throw new Error('no file to download');
+  const response = await fetch(file.url);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('content-disposition')).toContain(file.filename);
+  return new TextDecoder('utf-8', { ignoreBOM: true }).decode(await response.arrayBuffer());
+}
+
+async function count(sql: string, ...params: unknown[]): Promise<number> {
+  const { rows } = await system.query<{ count: string }>(sql, [merchant.storeUuid, ...params]);
+  return Number(rows[0]?.count ?? 0);
+}
+
+function liveProducts(handlePrefix: string): Promise<number> {
+  return count(
+    'select count(*) from tenant.products where store_id = $1 and deleted_at is null and handle like $2',
+    `${handlePrefix}%`,
+  );
+}
+
+function liveVariants(handlePrefix: string): Promise<number> {
+  return count(
+    `select count(*) from tenant.product_variants v join tenant.products p
+       on p.store_id = v.store_id and p.id = v.product_id
+     where v.store_id = $1 and v.deleted_at is null and p.deleted_at is null and p.handle like $2`,
+    `${handlePrefix}%`,
+  );
+}
+
+const HEADER =
+  'Handle,Title,Status,Vendor,Option1 Name,Option1 Value,Variant SKU,Variant Price,Image URLs';
+
+describe('product imports (P2.7.2, P2.7.3)', () => {
+  const csv = [
+    HEADER,
+    'lamp-a,Desk lamp,active,Lumen,Colour,Red,LAMP-A-RED,12.50,',
+    'lamp-a,,,,,Blue,LAMP-A-BLUE,12.50,',
+    'lamp-a,,,,,Green,LAMP-A-GREEN,13.00,',
+    'lamp-b,Floor lamp,draft,Lumen,,,LAMP-B,40.00,',
+    'lamp-c,Broken price,draft,,,,LAMP-C,twelve,',
+    // The loopback and the cloud metadata address: refused by the hardened fetcher (security §6.5).
+    'lamp-d,Private image,draft,,,,LAMP-D,5.00,http://127.0.0.1/lamp.png',
+    'lamp-e,Metadata image,draft,,,,LAMP-E,5.00,http://169.254.169.254/latest/meta-data/',
+  ].join('\r\n');
+
+  it('imports the valid products and reports the rest with why', async () => {
+    const job = await importFile('product_import', csv);
+
+    expect(job).toMatchObject({
+      status: 'succeeded',
+      summary: { created: 2, updated: 0, unchanged: 0, failed: 3 },
+      issueCount: 3,
+    });
+    expect(await liveProducts('lamp-')).toBe(2);
+    expect(await liveVariants('lamp-')).toBe(4);
+    const report = await downloaded(job.errorReport);
+    expect(report.startsWith('﻿Line,Item,Column,Problem\r\n')).toBe(true);
+    expect(report).toContain('lamp-c');
+    expect(report).toContain('Variant Price');
+    expect(report).toMatch(/lamp-d.*Image URLs/);
+    expect(report).toMatch(/lamp-e.*Image URLs/);
+  });
+
+  it('creates no duplicates when the same file is imported again', async () => {
+    const job = await importFile('product_import', csv);
+
+    expect(job.summary).toEqual({ created: 0, updated: 0, unchanged: 2, failed: 3 });
+    expect(await liveProducts('lamp-')).toBe(2);
+    expect(await liveVariants('lamp-')).toBe(4);
+  });
+
+  it('updates by handle and SKU, and changes nothing in a dry run', async () => {
+    const changed = [HEADER, 'lamp-b,Floor lamp,active,Lumen,,,LAMP-B,45.00,'].join('\r\n');
+
+    const dry = await importFile('product_import', changed, { dryRun: true });
+    expect(dry).toMatchObject({ status: 'succeeded', dryRun: true });
+    expect(dry.summary).toEqual({ created: 0, updated: 1, unchanged: 0, failed: 0 });
+    expect(
+      await count(
+        "select count(*) from tenant.products where store_id = $1 and handle = 'lamp-b' and status = 'draft'",
+      ),
+    ).toBe(1);
+
+    const job = await importFile('product_import', changed);
+    expect(job.summary).toEqual({ created: 0, updated: 1, unchanged: 0, failed: 0 });
+    expect(
+      await count(
+        "select count(*) from tenant.products where store_id = $1 and handle = 'lamp-b' and status = 'active'",
+      ),
+    ).toBe(1);
+    expect(await liveVariants('lamp-b')).toBe(1);
+  });
+
+  it('fails a file without a handle column as a whole', async () => {
+    const job = await importFile('product_import', 'Title,Status\r\nLamp,draft\r\n');
+
+    expect(job).toMatchObject({ status: 'failed', failureReason: 'invalid_header' });
+  });
+});
+
+describe('product exports (P2.7.4)', () => {
+  it('exports the filtered products, and the export imports back unchanged', async () => {
+    const created = await create({ kind: 'product_export', filters: { vendor: 'Lumen' } });
+    const job = await finished(created.job.id);
+
+    expect(job).toMatchObject({ status: 'succeeded', summary: { created: 2 } });
+    const csv = await downloaded(job.result);
+    expect(csv.startsWith('﻿Handle,Title,')).toBe(true);
+    expect(csv).toContain('LAMP-A-BLUE');
+    expect(csv).toContain('LAMP-B');
+    expect(csv).not.toContain('lamp-c');
+
+    const again = await importFile('product_import', csv.slice(1));
+    expect(again.summary).toEqual({ created: 0, updated: 0, unchanged: 2, failed: 0 });
+  });
+});
+
+describe('inventory exports and imports (P2.7.4)', () => {
+  it('sets on-hand quantities by SKU and exports them', async () => {
+    const job = await importFile(
+      'inventory_import',
+      ['SKU,On Hand', 'LAMP-A-RED,7', 'LAMP-A-BLUE,3', 'NO-SUCH-SKU,1'].join('\r\n'),
+    );
+
+    expect(job.summary).toEqual({ created: 0, updated: 2, unchanged: 0, failed: 1 });
+    expect(await downloaded(job.errorReport)).toContain('NO-SUCH-SKU');
+
+    const exported = await create({ kind: 'inventory_export' });
+    const csv = await downloaded((await finished(exported.job.id)).result);
+    expect(csv).toMatch(/LAMP-A-RED,[^,]*,7,/);
+    expect(csv).toMatch(/LAMP-A-BLUE,[^,]*,3,/);
+
+    const again = await importFile('inventory_import', 'SKU,On Hand\r\nLAMP-A-RED,7\r\n');
+    expect(again.summary).toEqual({ created: 0, updated: 0, unchanged: 1, failed: 0 });
+  });
+});
+
+describe('the job list and cancellation (P2.7.1)', () => {
+  it('lists the store’s jobs newest first and cancels one that waits for its file', async () => {
+    const created = await create({
+      kind: 'product_import',
+      file: { filename: 'later.csv', byteSize: 10 },
+      dryRun: false,
+    });
+    const cancelled = await harness.call('POST', path(`/${created.job.id}/cancel`), {
+      cookie: merchant.cookie,
+    });
+    expect(cancelled.status, cancelled.text).toBe(202);
+    expect((cancelled.body as unknown as JobBody).status).toBe('cancelled');
+
+    const list = await harness.call('GET', path('?limit=2'), { cookie: merchant.cookie });
+    expect(list.status, list.text).toBe(200);
+    const page = list.body as unknown as { data: JobBody[]; page: { nextCursor: string | null } };
+    expect(page.data[0]?.id).toBe(created.job.id);
+    expect(page.page.nextCursor).not.toBeNull();
+  });
+});
+
+describe('a large import (P2-WP7 Verify)', () => {
+  it('imports 1,000 products with 3,000 variants in under two minutes, and again without duplicates', async ({
+    annotate,
+  }) => {
+    const rows = [
+      'Handle,Title,Status,Vendor,Product Type,Tags,Option1 Name,Option1 Value,Variant SKU,Variant Price',
+    ];
+    for (let product = 0; product < 1_000; product += 1) {
+      const handle = `bulk-${String(product).padStart(4, '0')}`;
+      ['Small', 'Medium', 'Large'].forEach((size, index) => {
+        rows.push(
+          index === 0
+            ? `${handle},Product ${String(product)},active,Maker,Lamp,"bulk, test",Size,${size},${handle}-${size},${String(10 + index)}.00`
+            : `${handle},,,,,,,${size},${handle}-${size},${String(10 + index)}.00`,
+        );
+      });
+    }
+    const csv = rows.join('\r\n');
+
+    const started = performance.now();
+    const job = await importFile('product_import', csv, { timeoutMs: 180_000 });
+    const elapsed = performance.now() - started;
+
+    expect(job).toMatchObject({ status: 'succeeded', issueCount: 0 });
+    expect(job.summary).toEqual({ created: 1_000, updated: 0, unchanged: 0, failed: 0 });
+    expect(await liveProducts('bulk-')).toBe(1_000);
+    expect(await liveVariants('bulk-')).toBe(3_000);
+    await annotate(
+      `1,000 products with 3,000 variants imported in ${(elapsed / 1_000).toFixed(1)} s`,
+    );
+    expect(elapsed).toBeLessThan(LARGE_IMPORT_BUDGET_MS);
+
+    const again = await importFile('product_import', csv, { timeoutMs: 180_000 });
+    expect(again.summary).toEqual({ created: 0, updated: 0, unchanged: 1_000, failed: 0 });
+    expect(await liveProducts('bulk-')).toBe(1_000);
+    expect(await liveVariants('bulk-')).toBe(3_000);
+  }, 420_000);
+});

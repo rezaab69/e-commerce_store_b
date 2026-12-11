@@ -12,6 +12,7 @@ type NavigationLabel =
   | 'allProducts'
   | 'collections'
   | 'inventory'
+  | 'importsAndExports'
   | 'content'
   | 'mediaLibrary'
   | 'settings'
@@ -24,6 +25,7 @@ type NavigationPath =
   | '/stores/$storeId/products'
   | '/stores/$storeId/collections'
   | '/stores/$storeId/inventory'
+  | '/stores/$storeId/bulk-jobs'
   | '/stores/$storeId/content/media'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
@@ -51,7 +53,8 @@ export interface VisibleEntry {
 }
 
 /**
- * UX §3 as far as P2 builds it: Home; Products with All products, Collections and Inventory;
+ * UX §3 as far as P2 builds it: Home; Products with All products, Collections, Inventory and
+ * Imports & exports;
  * Content with the Media library; Settings with General, Staff & permissions and Locations.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
@@ -64,6 +67,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
       { label: 'allProducts', to: '/stores/$storeId/products', permission: 'products:read' },
       { label: 'collections', to: '/stores/$storeId/collections', permission: 'collections:read' },
       { label: 'inventory', to: '/stores/$storeId/inventory', permission: 'inventory:read' },
+      {
+        label: 'importsAndExports',
+        to: '/stores/$storeId/bulk-jobs',
+        permission: 'products:read',
+      },
     ],
   },
   {

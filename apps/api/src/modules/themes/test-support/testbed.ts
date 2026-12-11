@@ -1,0 +1,357 @@
+// In-memory adapters of the themes ports, for the use-case unit tests (testing strategy §7). Row
+// locks, constraints, the outbox and row-level security are proven by the integration tests
+// against PostgreSQL.
+import { createUuidV7Generator, err, type ManualClock, manualClock, ok, type Uuid } from '@sb/core';
+import { BASE_THEME } from '@sb/theme-base/package';
+import type { ThemePackage } from '@sb/theme-sdk/document';
+
+import { planLimitExceeded } from '../../billing/index.ts';
+import type {
+  CatalogEntry,
+  CreatedPosition,
+  InstanceRecord,
+  JsonObject,
+  LibraryInstance,
+  NewInstance,
+  PublishedEvent,
+  PublishedState,
+  TemplateRecord,
+  ThemeCatalog,
+  ThemeRepository,
+} from '../application/ports.ts';
+import { ThemeUseCases } from '../application/themes.ts';
+
+interface StoredRevision {
+  readonly instanceId: Uuid;
+  readonly snapshot: JsonObject;
+  readonly createdBy: Uuid | null;
+}
+
+function byCreation(a: CreatedPosition, b: CreatedPosition): number {
+  return a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+}
+
+class InMemoryThemes implements ThemeRepository {
+  readonly instances = new Map<Uuid, InstanceRecord>();
+  /** By instance, then key. */
+  readonly documents = new Map<Uuid, Map<string, TemplateRecord>>();
+  readonly revisions: StoredRevision[] = [];
+  /** Instances a concurrent publish deleted before an edit locked them. */
+  readonly vanishOnLock = new Set<Uuid>();
+  /** Drafts a concurrent publish made the published instance before an edit locked them. */
+  readonly publishOnLock = new Set<Uuid>();
+
+  #library(instance: InstanceRecord): LibraryInstance {
+    const hasWorkingCopy = [...this.instances.values()].some(
+      ({ workingCopyOf }) => workingCopyOf === instance.id,
+    );
+    return { ...instance, hasWorkingCopy };
+  }
+
+  list(after: CreatedPosition | null, limit: number): Promise<LibraryInstance[]> {
+    return Promise.resolve(
+      [...this.instances.values()]
+        .filter(({ workingCopyOf }) => workingCopyOf === null)
+        .sort(byCreation)
+        .filter((row) => after === null || byCreation(row, after) > 0)
+        .slice(0, limit)
+        .map((row) => this.#library(row)),
+    );
+  }
+
+  count(): Promise<number> {
+    return Promise.resolve(
+      [...this.instances.values()].filter(({ workingCopyOf }) => workingCopyOf === null).length,
+    );
+  }
+
+  find(id: Uuid): Promise<LibraryInstance | null> {
+    const instance = this.instances.get(id);
+    return Promise.resolve(instance === undefined ? null : this.#library(instance));
+  }
+
+  published(): Promise<InstanceRecord | null> {
+    return Promise.resolve(
+      [...this.instances.values()].find(({ role }) => role === 'published') ?? null,
+    );
+  }
+
+  workingCopyOf(id: Uuid): Promise<InstanceRecord | null> {
+    return Promise.resolve(
+      [...this.instances.values()].find(({ workingCopyOf }) => workingCopyOf === id) ?? null,
+    );
+  }
+
+  insert(instance: NewInstance): Promise<void> {
+    this.instances.set(instance.id, {
+      id: instance.id,
+      themeId: instance.themeId,
+      major: instance.major,
+      name: instance.name,
+      role: instance.role,
+      workingCopyOf: null,
+      settings: instance.settings,
+      version: 1,
+      createdAt: instance.now,
+      updatedAt: instance.now,
+    });
+    this.documents.set(
+      instance.id,
+      new Map(
+        instance.templates.map(({ key, document }) => [
+          key,
+          { key, document, version: 1, updatedAt: instance.now },
+        ]),
+      ),
+    );
+    return Promise.resolve();
+  }
+
+  async createWorkingCopy(of: InstanceRecord, id: Uuid, now: Date): Promise<InstanceRecord> {
+    const existing = await this.workingCopyOf(of.id);
+    if (existing !== null) return existing;
+    const copy: InstanceRecord = {
+      ...of,
+      id,
+      role: 'draft',
+      workingCopyOf: of.id,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.instances.set(id, copy);
+    this.documents.set(id, new Map(this.documents.get(of.id)));
+    return copy;
+  }
+
+  #change(
+    id: Uuid,
+    expectedVersion: number,
+    change: Partial<InstanceRecord>,
+    now: Date,
+  ): InstanceRecord | null {
+    const instance = this.instances.get(id);
+    if (instance?.version !== expectedVersion) return null;
+    const changed = { ...instance, ...change, version: instance.version + 1, updatedAt: now };
+    this.instances.set(id, changed);
+    return changed;
+  }
+
+  rename(
+    id: Uuid,
+    expectedVersion: number,
+    name: string,
+    now: Date,
+  ): Promise<InstanceRecord | null> {
+    return Promise.resolve(this.#change(id, expectedVersion, { name }, now));
+  }
+
+  deleteDraft(id: Uuid, expectedVersion: number): Promise<boolean> {
+    const instance = this.instances.get(id);
+    if (instance?.role !== 'draft' || instance.version !== expectedVersion) {
+      return Promise.resolve(false);
+    }
+    this.#delete(id);
+    return Promise.resolve(true);
+  }
+
+  replaceSettings(
+    id: Uuid,
+    expectedVersion: number,
+    settings: JsonObject,
+    now: Date,
+  ): Promise<InstanceRecord | null> {
+    return Promise.resolve(this.#change(id, expectedVersion, { settings }, now));
+  }
+
+  templates(instanceId: Uuid): Promise<TemplateRecord[]> {
+    return Promise.resolve(
+      [...(this.documents.get(instanceId)?.values() ?? [])].sort((a, b) =>
+        a.key < b.key ? -1 : 1,
+      ),
+    );
+  }
+
+  template(instanceId: Uuid, key: string): Promise<TemplateRecord | null> {
+    return Promise.resolve(this.documents.get(instanceId)?.get(key) ?? null);
+  }
+
+  replaceTemplate(
+    instanceId: Uuid,
+    key: string,
+    expectedVersion: number,
+    document: JsonObject,
+    now: Date,
+  ): Promise<TemplateRecord | null> {
+    const templates = this.documents.get(instanceId);
+    const template = templates?.get(key);
+    if (templates === undefined || template?.version !== expectedVersion) {
+      return Promise.resolve(null);
+    }
+    const replaced = { key, document, version: template.version + 1, updatedAt: now };
+    templates.set(key, replaced);
+    return Promise.resolve(replaced);
+  }
+
+  lockPublished(): Promise<InstanceRecord | null> {
+    return this.published();
+  }
+
+  lock(id: Uuid): Promise<InstanceRecord | null> {
+    return Promise.resolve(this.instances.get(id) ?? null);
+  }
+
+  lockForEdit(id: Uuid): Promise<InstanceRecord | null> {
+    if (this.vanishOnLock.has(id)) this.#delete(id);
+    const instance = this.instances.get(id);
+    if (this.publishOnLock.has(id) && instance !== undefined) {
+      this.instances.set(id, { ...instance, role: 'published', version: instance.version + 1 });
+    }
+    return this.lock(id);
+  }
+
+  overwrite(target: Uuid, state: PublishedState, now: Date): Promise<InstanceRecord> {
+    const instance = this.instances.get(target);
+    if (instance === undefined) throw new Error(`No instance ${target}`);
+    const before = this.documents.get(target) ?? new Map<string, TemplateRecord>();
+    const after = new Map<string, TemplateRecord>();
+    for (const { key, document } of state.templates) {
+      const old = before.get(key);
+      const same = old !== undefined && JSON.stringify(old.document) === JSON.stringify(document);
+      after.set(
+        key,
+        same ? old : { key, document, version: (old?.version ?? 0) + 1, updatedAt: now },
+      );
+    }
+    this.documents.set(target, after);
+    const changed = {
+      ...instance,
+      settings: state.settings,
+      version: instance.version + 1,
+      updatedAt: now,
+    };
+    this.instances.set(target, changed);
+    return Promise.resolve(changed);
+  }
+
+  swapPublished(id: Uuid, previous: Uuid | null, now: Date): Promise<InstanceRecord> {
+    const bump = (instanceId: Uuid, role: 'published' | 'draft'): InstanceRecord => {
+      const instance = this.instances.get(instanceId);
+      if (instance === undefined) throw new Error(`No instance ${instanceId}`);
+      const changed = { ...instance, role, version: instance.version + 1, updatedAt: now };
+      this.instances.set(instanceId, changed);
+      return changed;
+    };
+    if (previous !== null) bump(previous, 'draft');
+    return Promise.resolve(bump(id, 'published'));
+  }
+
+  deleteInstance(id: Uuid): Promise<void> {
+    this.#delete(id);
+    return Promise.resolve();
+  }
+
+  addRevision(revision: {
+    readonly instanceId: Uuid;
+    readonly snapshot: JsonObject;
+    readonly createdBy: Uuid | null;
+  }): Promise<void> {
+    this.revisions.push({
+      instanceId: revision.instanceId,
+      snapshot: revision.snapshot,
+      createdBy: revision.createdBy,
+    });
+    return Promise.resolve();
+  }
+
+  #delete(id: Uuid): void {
+    for (const instance of [...this.instances.values()]) {
+      if (instance.workingCopyOf === id) this.#delete(instance.id);
+    }
+    this.instances.delete(id);
+    this.documents.delete(id);
+  }
+}
+
+/** A catalog of the given packages, one major each, with fixed identifiers. */
+function catalogOf(
+  packages: readonly ThemePackage[],
+  ids: readonly Uuid[],
+): ThemeCatalog & { readonly entriesList: readonly CatalogEntry[] } {
+  const entriesList = packages.map((pkg, index): CatalogEntry => {
+    const id = ids[index];
+    if (id === undefined) throw new Error('One identifier per package');
+    return {
+      id,
+      slug: pkg.slug,
+      name: pkg.name,
+      author: pkg.author,
+      majors: [
+        {
+          major: pkg.manifest.major,
+          version: pkg.manifest.version,
+          manifest: pkg.manifest,
+          templates: pkg.templates,
+        },
+      ],
+    };
+  });
+  return {
+    entriesList,
+    entries: () => Promise.resolve(entriesList),
+    entry: (themeId) => Promise.resolve(entriesList.find(({ id }) => id === themeId) ?? null),
+    bySlug: (slug) => Promise.resolve(entriesList.find((entry) => entry.slug === slug) ?? null),
+  };
+}
+
+export interface ThemesTestbed {
+  readonly useCases: ThemeUseCases;
+  readonly themes: InMemoryThemes;
+  readonly clock: ManualClock;
+  readonly events: PublishedEvent[];
+  readonly baseThemeId: Uuid;
+  readonly storeId: Uuid;
+  /** The plan's `themes.max_instances`; null for unlimited. */
+  maxInstances: number | null;
+}
+
+export function createThemesTestbed(): ThemesTestbed {
+  const clock = manualClock(new Date('2026-12-10T10:00:00.000Z'));
+  const ids = createUuidV7Generator({ clock });
+  const baseThemeId = ids.next();
+  const storeId = ids.next();
+  const themes = new InMemoryThemes();
+  const events: PublishedEvent[] = [];
+  const testbed: { -readonly [K in keyof ThemesTestbed]: ThemesTestbed[K] } = {
+    themes,
+    clock,
+    events,
+    baseThemeId,
+    storeId,
+    maxInstances: null,
+    useCases: undefined as unknown as ThemeUseCases,
+  };
+  testbed.useCases = new ThemeUseCases({
+    clock,
+    ids,
+    themes: () => themes,
+    catalog: catalogOf([BASE_THEME], [baseThemeId]),
+    limits: {
+      allowsMore: (_storeId, instances, adding) => {
+        const limit = testbed.maxInstances;
+        return Promise.resolve(
+          limit === null || instances + adding <= limit
+            ? ok(undefined)
+            : err(planLimitExceeded('themes.max_instances', limit)),
+        );
+      },
+    },
+    sanitize: (html) => html.replaceAll(/<script.*?<\/script>/g, ''),
+    events: {
+      published: (event) => {
+        events.push(event);
+        return Promise.resolve();
+      },
+    },
+  });
+  return testbed;
+}

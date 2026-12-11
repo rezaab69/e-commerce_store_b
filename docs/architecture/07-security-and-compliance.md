@@ -138,6 +138,8 @@ All such requests — importing images by URL, verifying domains, delivering web
 4. re-validates on every redirect, with a redirect limit;
 5. enforces response size and time limits.
 
+The fetcher is `apps/api/src/runtime/security/outbound-fetcher.ts` (P2-WP7). It refuses an address in any of the IANA special-purpose ranges of IPv4 and IPv6 — so also IPv4-mapped, NAT64 and 6to4 forms of private addresses — and any IPv6 address outside global unicast; URLs with credentials, a port other than the scheme's own, or a host that resolves to any refused address; and redirects beyond five. A request has 20 seconds in all, redirects included, and a body over its limit is cut off as it streams. Every refusal has a reason (`scheme`, `port`, `credentials`, `address`, `redirects`, `status`, `too_large`, `timeout`, …), which an import's error report shows. The request-forgery corpus (`outbound-corpus.ts`) lists the addresses, encodings and redirects that must be refused, and the tests run every entry; code owners review the fetcher and its corpus (§15).
+
 ### 6.6 Rate limiting and bots
 
 Edge rules protect against volumetric attacks; application limits are per store and per client ([API design §8](04-api-design.md#8-rate-limiting)). Sign-up, sign-in, password reset, one-time codes, contact forms and newsletter sign-up are bot-protected.

@@ -9,6 +9,7 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
+import { MediaImports } from './application/imports.ts';
 import { MediaAccess } from './application/media-access.ts';
 import type { MediaDependencies } from './application/ports.ts';
 import { MediaReferenceRegistry } from './application/references.ts';
@@ -18,7 +19,7 @@ import { ImageSizeProbe } from './infrastructure/image-size-probe.ts';
 import { ImgproxyImageTransformer } from './infrastructure/imgproxy-image-transformer.ts';
 import { QueuedInspectionRequests } from './infrastructure/media-jobs.ts';
 import { mediaRepositoryOf } from './infrastructure/postgres-media-repository.ts';
-import { S3ObjectStorage } from './infrastructure/s3-object-storage.ts';
+import { S3ObjectStorage, storageSettingsOf } from '../../runtime/storage/s3-object-storage.ts';
 import {
   MediaCleanupProcessor,
   MediaCleanupScheduleProcessor,
@@ -30,15 +31,7 @@ import { MEDIA_QUEUE, MEDIA_USE_CASES } from './media.tokens.ts';
 const MEDIA_STORAGE = Symbol('MEDIA_STORAGE');
 
 function storageOf(env: ApiEnv): S3ObjectStorage {
-  return new S3ObjectStorage({
-    endpoint: env.STORAGE_ENDPOINT,
-    publicEndpoint: env.STORAGE_PUBLIC_ENDPOINT ?? env.STORAGE_ENDPOINT,
-    region: env.STORAGE_REGION,
-    bucket: env.STORAGE_BUCKET,
-    accessKeyId: env.STORAGE_ACCESS_KEY_ID,
-    secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY,
-    forcePathStyle: env.STORAGE_FORCE_PATH_STYLE,
-  });
+  return new S3ObjectStorage(storageSettingsOf(env));
 }
 
 /** The media queue's producer, under a connection name of the process. */
@@ -122,6 +115,12 @@ const accessProvider = {
   useFactory: (useCases: MediaUseCases): MediaAccess => useCases.access,
 };
 
+const importsProvider = {
+  provide: MediaImports,
+  inject: [MEDIA_USE_CASES],
+  useFactory: (useCases: MediaUseCases): MediaImports => useCases.imports,
+};
+
 @Injectable()
 class MediaResources implements OnApplicationShutdown {
   readonly #queue: Queue;
@@ -166,6 +165,7 @@ export class MediaModule {}
     referencesProvider,
     useCasesProvider,
     accessProvider,
+    importsProvider,
     MediaResources,
     MediaInspectionProcessor,
     MediaCleanupProcessor,
@@ -176,6 +176,7 @@ export class MediaModule {}
     MediaCleanupProcessor,
     MediaCleanupScheduleProcessor,
     MediaAccess,
+    MediaImports,
   ],
 })
 export class MediaWorkerModule {}

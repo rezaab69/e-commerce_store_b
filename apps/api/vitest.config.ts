@@ -13,6 +13,8 @@ export default defineConfig({
       include: ['src'],
       exclude: [
         'src/**/*.test.ts',
+        // The modules' READMEs are not code.
+        'src/**/*.md',
         // Entry points: they wire real connections and signals; the integration tests and
         // `pnpm dev` run them.
         'src/main.ts',
@@ -33,9 +35,10 @@ export default defineConfig({
         'src/system/store-status.ts',
         'src/system/collection-rebuild.ts',
         'src/system/search-reindex.ts',
-        // The media module's database and object storage (media.int.test.ts).
+        // The media module's database, and the object storage it shares with the bulk module
+        // (media.int.test.ts, bulk.int.test.ts).
         'src/modules/media/infrastructure/postgres-media-repository.ts',
-        'src/modules/media/infrastructure/s3-object-storage.ts',
+        'src/runtime/storage/s3-object-storage.ts',
         // The catalog's database (catalog.int.test.ts, catalog-performance.int.test.ts,
         // collections.int.test.ts).
         'src/modules/catalog/infrastructure/postgres-product-repository.ts',
@@ -44,6 +47,8 @@ export default defineConfig({
         // The search module's engine and queue table (search.int.test.ts).
         'src/modules/search/infrastructure/meilisearch-engine.ts',
         'src/modules/search/infrastructure/postgres-index-queue.ts',
+        // The bulk module's database (bulk.int.test.ts).
+        'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

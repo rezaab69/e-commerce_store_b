@@ -2,33 +2,13 @@
 // file's own bytes decide: its real type is sniffed, it is measured, and an SVG is sanitized and
 // written back in place of what was uploaded. Each database step is a unit of its own and the
 // storage calls happen between them, so no transaction waits on the network.
-import { createHash } from 'node:crypto';
-
 import type { Uuid } from '@sb/core';
 
-import { svgDocumentVerdict } from '../domain/svg-document.ts';
-import {
-  type FailureReason,
-  judgeFile,
-  MAX_BYTES,
-  SVG_MIME_TYPE,
-  type Verdict,
-} from '../domain/upload-rules.ts';
-import type { InStore, MediaDependencies, ReadyFacts } from './ports.ts';
+import { MAX_BYTES } from '../domain/upload-rules.ts';
+import { type Accepted, judgeImage, type Refused } from './judgement.ts';
+import type { InStore, MediaDependencies } from './ports.ts';
 
 export type InspectionOutcome = 'ready' | 'failed' | 'skipped';
-
-interface Accepted {
-  readonly ok: true;
-  readonly facts: ReadyFacts;
-}
-
-interface Refused {
-  readonly ok: false;
-  readonly reason: FailureReason;
-}
-
-const utf8 = new TextDecoder('utf-8', { fatal: true });
 
 export class InspectMedia {
   readonly #deps: MediaDependencies;
@@ -68,46 +48,10 @@ export class InspectMedia {
     bytes: Uint8Array,
     declaredByteSize: number,
   ): Promise<Accepted | Refused> {
-    const verdict = judgeFile(this.#deps.probe.probe(bytes), bytes.length, declaredByteSize);
-    if (!verdict.ok) return verdict;
-    if (verdict.mimeType !== SVG_MIME_TYPE) return accepted(verdict, bytes);
-
-    const safe = this.#sanitizeSvg(bytes);
-    if (!safe.ok) return safe;
-    const rewritten = judgeFile(this.#deps.probe.probe(safe.bytes), safe.bytes.length, null);
-    if (!rewritten.ok || rewritten.mimeType !== SVG_MIME_TYPE) {
-      return { ok: false, reason: 'unsafe_svg' };
+    const verdict = judgeImage(this.#deps, bytes, declaredByteSize);
+    if (verdict.ok && verdict.rewritten) {
+      await this.#deps.storage.write(storageKey, verdict.bytes, verdict.facts.mimeType);
     }
-    await this.#deps.storage.write(storageKey, safe.bytes, SVG_MIME_TYPE);
-    return accepted(rewritten, safe.bytes);
+    return verdict;
   }
-
-  #sanitizeSvg(bytes: Uint8Array): { readonly ok: true; readonly bytes: Uint8Array } | Refused {
-    let text: string;
-    try {
-      text = utf8.decode(bytes);
-    } catch {
-      return { ok: false, reason: 'unreadable' };
-    }
-    const document = svgDocumentVerdict(text);
-    if (document === 'not_svg') return { ok: false, reason: 'unsupported_type' };
-    if (document === 'unsafe') return { ok: false, reason: 'unsafe_svg' };
-    const sanitized = this.#deps.sanitizer.sanitize(text);
-    return sanitized === null
-      ? { ok: false, reason: 'unsafe_svg' }
-      : { ok: true, bytes: new TextEncoder().encode(sanitized) };
-  }
-}
-
-function accepted(verdict: Verdict & { readonly ok: true }, bytes: Uint8Array): Accepted {
-  return {
-    ok: true,
-    facts: {
-      mimeType: verdict.mimeType,
-      byteSize: bytes.length,
-      width: verdict.width,
-      height: verdict.height,
-      checksum: createHash('sha256').update(bytes).digest('hex'),
-    },
-  };
 }

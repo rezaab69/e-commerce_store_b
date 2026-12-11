@@ -44,7 +44,7 @@ Dependency rules, enforced by dependency-cruiser:
 
 - `apps/*` may depend on `packages/*`; packages never depend on apps.
 - `packages/core`, `packages/contracts` and `packages/pricing` depend on nothing in the workspace except each other in that order.
-- `themes/*` may import only `@sb/theme-sdk` and React.
+- `themes/*` may import only `@sb/theme-sdk` (its main entry, not `/document` or `/runtime`), React and their own files: `createThemeConfig` in `@sb/config/eslint` and dependency-cruiser enforce it.
 - Inside `apps/api`, a module imports another module only through its `index.ts` ([System architecture §6.3](../architecture/01-system-architecture.md#63-rules-between-modules)).
 - Only designated system code may import the system data source.
 

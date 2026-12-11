@@ -51,11 +51,10 @@ Themes may import only `@sb/theme-sdk`, React, and their own files. This is enfo
 ### 3.1 Defining a section
 
 ```tsx
-// themes/base/sections/featured-collection.tsx — illustrative; the final API is fixed in P3-WP1
-import { defineSection, s } from '@sb/theme-sdk';
-import { ProductCard } from '../components/product-card';
+// themes/base/src/sections/featured-collection.tsx
+import { defineSection, Link, Price, s } from '@sb/theme-sdk';
 
-export default defineSection({
+export const featuredCollection = defineSection({
   type: 'featured-collection',
   name: 'sections.featuredCollection.name', // translation key
   maxPerTemplate: 5,
@@ -69,29 +68,33 @@ export default defineSection({
 
   presets: [{ name: 'Featured collection' }],
 
-  // Runs on the server. Declares the data the section needs; calls are cached and tagged.
+  // Runs on the server, within a time budget (2 s by default). Calls are cached and tagged.
   async loader({ settings, storefront }) {
-    if (!settings.collection) return { products: [] };
+    if (settings.collection === null) return { products: [] };
     return {
       products: await storefront.collections.products(settings.collection, { limit: settings.count }),
     };
   },
 
-  // A server component by default. Settings and data are fully typed from the schema and loader.
-  Component({ settings, data }) {
-    return (
-      <section aria-labelledby="featured-heading">
-        <h2 id="featured-heading">{settings.heading}</h2>
-        <ul className="product-grid" data-columns={settings.columns}>
-          {data.products.map((product) => (
-            <li key={product.id}><ProductCard product={product} /></li>
-          ))}
-        </ul>
-      </section>
-    );
-  },
+  // A server component by default. Settings and data are typed from the schema and the loader;
+  // `data` is null when the loader failed or ran out of time, and the section renders its empty state.
+  Component: ({ settings, data }) => (
+    <section>
+      <h2>{settings.heading}</h2>
+      <ul data-columns={settings.columns}>
+        {(data?.products ?? []).map((product) => (
+          <li key={product.id}>
+            <Link to={`/products/${product.handle}`}>{product.title}</Link>
+            <Price price={product.price} compareAtPrice={product.compareAtPrice} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  ),
 });
 ```
+
+Sections, blocks and the theme are named exports (the repository forbids default exports); the theme's entry module exports the result of `defineTheme` as `theme`. A setting with a default always has a value (`settings.heading` is `string`); one without may be empty (`settings.collection` is `string | null`). Image and link settings reach the component resolved (`StorefrontImage | null`, `ResolvedLink | null`); resource settings stay identifiers for the loader. `defineTheme` checks the whole theme and builds its manifest, the JSON the platform stores per theme version; a theme's build writes it with `sb-theme-manifest` (`packages/theme-sdk/README.md`).
 
 ### 3.2 What the SDK provides
 
@@ -99,11 +102,12 @@ export default defineSection({
 | --- | --- |
 | `defineTheme`, `defineSection`, `defineBlock` | Declare schemas with inferred TypeScript types |
 | Setting builders (`s.text`, `s.image`, …) | The catalog in §4 |
-| Template schema and validator | Validates documents against a manifest; resolves defaults; migrates between schema versions |
+| Template schema and validator | Validates documents against a manifest; resolves defaults; migrates between schema versions. In `@sb/theme-sdk/document`, which has no React and serves the API and the editor too |
 | Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`, `Form` | Correct by construction: responsive images, locale-aware money, preview-aware links, sanitized rich text |
 | Commerce hooks: `useCart`, `AddToCartButton`, `useCustomer` | The only way themes touch dynamic shopper state |
 | `storefront` data client | Typed, cached, tagged access to the Storefront API for loaders |
 | Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them |
+| Runtime (`@sb/theme-sdk/runtime`) | For the storefront only: the render context the primitives read, running loaders within their budget, the tagging data client, marking sanitized HTML. Themes may not import it |
 
 ## 4. Setting types
 
@@ -114,9 +118,9 @@ export default defineSection({
 | `number`, `range` | Number within bounds | Field, slider | Depends on use |
 | `checkbox` | Boolean | Switch | No |
 | `select`, `segmented` | One of the declared options | Dropdown, segmented control | No |
-| `color` | Color value, or a reference to a scheme color | Picker with contrast warning | Yes |
+| `color` | Hex color (`#rrggbb` or `#rrggbbaa`); references to a scheme color come with the base theme's color schemes | Picker with contrast warning | Yes |
 | `color_scheme` | Scheme identifier | Scheme picker | Yes |
-| `font` | Identifier from the curated font catalog | Font picker | Yes |
+| `font` | Identifier from the curated font catalog (checked against it from P3.8.5; until then, its format) | Font picker | Yes |
 | `alignment`, `spacing` | Token from a scale | Segmented control, slider | Yes |
 | `image` | Media reference with alt text and focal point | Media picker | No |
 | `video_url` | URL from allow-listed hosts | URL field | No |
@@ -126,6 +130,8 @@ export default defineSection({
 | `html` | Markup rendered in a sandbox (§15) | Code field | No |
 
 "Instant preview" settings are applied in the browser immediately (text nodes and CSS variables); all others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
+
+Limits on values: `text`, `textarea`, `richtext` and `html` hold at most 500, 5,000, 20,000 and 50,000 characters unless the setting declares a lower maximum; lists hold at most 50 identifiers; link addresses are store paths or `http`, `https`, `mailto` and `tel` addresses of at most 2,048 characters; videos come from YouTube or Vimeo over HTTPS.
 
 ## 5. Template documents
 
@@ -162,6 +168,9 @@ Rules:
 4. **Unknown types are skipped** at render and flagged in the editor.
 5. **Validation on every write** against the theme manifest: types, value ranges, allowed blocks, and the limits in NFR-SCAL-06. An invalid document cannot be saved as published (THM-014).
 6. **Section groups** (`group.header`, `group.footer`) use the same document shape and are rendered around every template.
+7. **Where sections may go.** A section lists the template types (`product`, …) and groups it may appear in; one that lists none may appear in every template but in no group. Alternate templates (`product.gift`) count as their type.
+8. **Issues are addressable.** Validation returns every problem at once, each with a JSON Pointer path (RFC 6901) to the offending value and a stable code (`unknown_section`, `too_many_blocks`, `not_on_step`, …), so the editor can mark the exact field.
+9. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
 
 ## 6. Rendering pipeline
 
@@ -266,6 +275,7 @@ Messages are exchanged with `postMessage`, carry a protocol version, and are acc
 - Editing never touches what shoppers see. Opening the published theme in the editor edits its **working copy** — a draft theme instance linked to the published one, created on first edit.
 - **Autosave** persists every change to the working copy. **Discard** deletes the working copy.
 - **Publish** copies the working copy over the published instance in one database transaction, records a revision, emits `theme.published`, and removes the working copy. Publishing a different theme from the library swaps the `published` role in one transaction.
+- Since P3-WP2 the Admin API does this: a working copy starts with its instance's settings, templates and their versions, so a client's `ETag` stays valid across its creation, and the instance's settings and templates are read and written through it from then on. Every publish takes a per-store advisory lock first, so publishes of a store happen one after another, then locks the published row and the instance it publishes; an edit locks what it writes for share, so a publish waits for the edits in flight, and an edit that finds its working copy published meanwhile answers `409`. Publishing a draft that has a working copy (a theme that was published and edited, then replaced) publishes the working copy's state.
 - **Revisions** are snapshots taken at each publish (and on demand). Restoring a revision loads it into the working copy for review; it goes live only when published.
 - **Undo and redo** operate on the session's patch history (bounded) and flow through the same save and preview path.
 

@@ -1,0 +1,65 @@
+import { describe, expect, it } from 'vitest';
+
+import { RESOURCE_LIST_MAX, s, TEXT_MAX_LENGTHS } from './settings.ts';
+
+describe('setting builders', () => {
+  it('declare plain, frozen descriptors', () => {
+    const heading = s.text({ label: 'Heading', default: 'Hello', group: 'content' });
+    expect(heading).toEqual({
+      kind: 'text',
+      label: 'Heading',
+      default: 'Hello',
+      group: 'content',
+      maxLength: 500,
+    });
+    expect(Object.isFrozen(heading)).toBe(true);
+    expect(JSON.parse(JSON.stringify(heading))).toEqual(heading);
+  });
+
+  it('give each kind of text its maximum length, unless the theme sets one', () => {
+    expect(s.textarea({ label: 'T' }).maxLength).toBe(TEXT_MAX_LENGTHS.textarea);
+    expect(s.richtext({ label: 'T' }).maxLength).toBe(20_000);
+    expect(s.html({ label: 'T' }).maxLength).toBe(50_000);
+    expect(s.text({ label: 'T', maxLength: 80 }).maxLength).toBe(80);
+  });
+
+  it('give settings that always hold a value their default', () => {
+    expect(s.checkbox({ label: 'C' }).default).toBe(false);
+    expect(s.checkbox({ label: 'C', default: true }).default).toBe(true);
+    expect(s.alignment({ label: 'A' }).default).toBe('start');
+    expect(s.spacing({ label: 'S' }).default).toBe('md');
+    expect(s.range({ label: 'R', min: 0, max: 4, default: 2 }).step).toBe(1);
+    expect(s.productList({ label: 'P' }).max).toBe(RESOURCE_LIST_MAX);
+    expect(s.collectionList({ label: 'C', max: 6 })).toEqual({
+      kind: 'collection_list',
+      label: 'C',
+      max: 6,
+    });
+  });
+
+  it('normalize choice options, defaulting to the first', () => {
+    expect(s.select({ label: 'S', options: ['a', { value: 'b', label: 'Bee' }] })).toEqual({
+      kind: 'select',
+      label: 'S',
+      options: [
+        { value: 'a', label: 'a' },
+        { value: 'b', label: 'Bee' },
+      ],
+      default: 'a',
+    });
+    expect(s.segmented({ label: 'S', options: ['x', 'y'], default: 'y' }).default).toBe('y');
+  });
+
+  it('declare tokens, media, links and references by kind', () => {
+    expect(s.number({ label: 'N', min: 1 })).toEqual({ kind: 'number', label: 'N', min: 1 });
+    expect(s.color({ label: 'C', default: '#000000' }).kind).toBe('color');
+    expect(s.colorScheme({ label: 'C' }).kind).toBe('color_scheme');
+    expect(s.font({ label: 'F' }).kind).toBe('font');
+    expect(s.image({ label: 'I' }).kind).toBe('image');
+    expect(s.videoUrl({ label: 'V' }).kind).toBe('video_url');
+    expect(s.link({ label: 'L' }).kind).toBe('link');
+    expect(
+      [s.product, s.collection, s.page, s.blog, s.menu].map((build) => build({ label: 'R' }).kind),
+    ).toEqual(['product', 'collection', 'page', 'blog', 'menu']);
+  });
+});

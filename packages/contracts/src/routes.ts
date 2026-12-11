@@ -1,4 +1,5 @@
 import { AUTH_ROUTES } from './auth.ts';
+import { BULK_ROUTES } from './bulk.ts';
 import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
@@ -8,6 +9,7 @@ import { SETTINGS_ROUTES } from './settings.ts';
 import { STAFF_ROUTES } from './staff.ts';
 import { SYSTEM_ROUTES } from './system.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
+import { THEME_ROUTES } from './themes.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -23,4 +25,6 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CATALOG_ROUTES,
   ...INVENTORY_ROUTES,
   ...COLLECTION_ROUTES,
+  ...BULK_ROUTES,
+  ...THEME_ROUTES,
 ]);

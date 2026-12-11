@@ -11,6 +11,7 @@ import type {
   LocationRecord,
   MovementRecord,
   VariantSettings,
+  InventoryDependencies,
 } from '../application/ports.ts';
 import { createInventoryUseCases, type InventoryUseCases } from '../application/inventory.ts';
 import type { InventoryPolicy } from '../domain/stock.ts';
@@ -166,6 +167,7 @@ interface RecordedLevelEvent {
 }
 
 export interface InventoryTestbed {
+  readonly deps: InventoryDependencies;
   readonly useCases: InventoryUseCases;
   readonly clock: ManualClock;
   readonly inventory: InMemoryInventory;
@@ -176,7 +178,11 @@ export interface InventoryTestbed {
   /** A new variant of `productId`, tracked with `policy` unless told otherwise. */
   addVariant(
     productId: Uuid,
-    options?: { readonly policy?: InventoryPolicy; readonly tracked?: boolean },
+    options?: {
+      readonly policy?: InventoryPolicy;
+      readonly tracked?: boolean;
+      readonly sku?: string;
+    },
   ): Uuid;
   newId(): Uuid;
 }
@@ -194,6 +200,73 @@ export function inventoryTestbed(): InventoryTestbed {
   const variants = new Map<Uuid, TestVariant>();
   const events: RecordedLevelEvent[] = [];
   const locked: boolean[] = [];
+  const deps: InventoryDependencies = {
+    clock,
+    ids: generator,
+    inventory: () => inventory,
+    variants: {
+      labels: (ids) =>
+        Promise.resolve(
+          new Map(
+            ids.flatMap((id) => {
+              const variant = variants.get(id);
+              return variant === undefined || variant.removed
+                ? []
+                : [
+                    [
+                      id,
+                      {
+                        productId: variant.productId,
+                        productTitle: variant.productTitle ?? 'Product',
+                        title: variant.title ?? 'Default',
+                        sku: variant.sku ?? null,
+                      },
+                    ] as const,
+                  ];
+            }),
+          ),
+        ),
+      settings: (ids, { lock }) => {
+        locked.push(lock);
+        return Promise.resolve(
+          new Map(
+            ids.flatMap((id) => {
+              const variant = variants.get(id);
+              return variant === undefined || variant.removed
+                ? []
+                : [[id, { ...variant }] as const];
+            }),
+          ),
+        );
+      },
+      idsOfProduct: (productId, { includeRemoved }) =>
+        Promise.resolve(
+          [...variants.values()]
+            .filter(
+              (variant) => variant.productId === productId && (includeRemoved || !variant.removed),
+            )
+            .map(({ id }) => id)
+            .sort(),
+        ),
+      idsBySku: (skus) =>
+        Promise.resolve(
+          new Map(
+            skus.map((sku) => [
+              sku,
+              [...variants.values()]
+                .filter((variant) => variant.sku === sku && !variant.removed)
+                .map(({ id }) => id),
+            ]),
+          ),
+        ),
+    },
+    events: {
+      record: (level, actor) => {
+        events.push({ variantId: level.variantId, onHand: level.onHand, actor });
+        return Promise.resolve();
+      },
+    },
+  };
   return {
     clock,
     inventory,
@@ -209,65 +282,11 @@ export function inventoryTestbed(): InventoryTestbed {
         tracked: options.tracked ?? true,
         policy: options.policy ?? 'deny',
         removed: false,
+        ...(options.sku === undefined ? {} : { sku: options.sku }),
       });
       return id;
     },
-    useCases: createInventoryUseCases({
-      clock,
-      ids: generator,
-      inventory: () => inventory,
-      variants: {
-        labels: (ids) =>
-          Promise.resolve(
-            new Map(
-              ids.flatMap((id) => {
-                const variant = variants.get(id);
-                return variant === undefined || variant.removed
-                  ? []
-                  : [
-                      [
-                        id,
-                        {
-                          productId: variant.productId,
-                          productTitle: variant.productTitle ?? 'Product',
-                          title: variant.title ?? 'Default',
-                          sku: variant.sku ?? null,
-                        },
-                      ] as const,
-                    ];
-              }),
-            ),
-          ),
-        settings: (ids, { lock }) => {
-          locked.push(lock);
-          return Promise.resolve(
-            new Map(
-              ids.flatMap((id) => {
-                const variant = variants.get(id);
-                return variant === undefined || variant.removed
-                  ? []
-                  : [[id, { ...variant }] as const];
-              }),
-            ),
-          );
-        },
-        idsOfProduct: (productId, { includeRemoved }) =>
-          Promise.resolve(
-            [...variants.values()]
-              .filter(
-                (variant) =>
-                  variant.productId === productId && (includeRemoved || !variant.removed),
-              )
-              .map(({ id }) => id)
-              .sort(),
-          ),
-      },
-      events: {
-        record: (level, actor) => {
-          events.push({ variantId: level.variantId, onHand: level.onHand, actor });
-          return Promise.resolve();
-        },
-      },
-    }),
+    deps,
+    useCases: createInventoryUseCases(deps),
   };
 }

@@ -131,7 +131,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports | — |
-| `bulk` | Data | Background import and export jobs | `bulk_job.finished` |
+| `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
@@ -330,7 +330,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `search-index` | Syncs of each store's queued changes (`search-index.sync`), reindexes of a store (`search-index.reindex_store`) and of every store (`search-index.reindex_all`, `search-index.reindex_build`), consistency checks (`search-index.check`) | One job at a time across every worker (BullMQ global concurrency 1), so that index writes never overtake each other; long work is a chain of short jobs; rebuildable from the database (§11) |
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
-| `bulk` | Imports, exports, bulk edits | Per-store concurrency cap; resumable |
+| `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
 | `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
 | `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
@@ -341,6 +341,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 - `scheduled.media_cleanup` (daily at 04:20 UTC): pages through the stores and queues one `media.cleanup` job for each (§12).
 - `scheduled.search_consistency` (hourly at :35): pages through the stores and queues one `search-index.check` job for each (§11).
+- `scheduled.bulk_cleanup` (daily at 04:40 UTC): pages through the stores and queues one `bulk.cleanup` job for each, which deletes the store's jobs and their files 7 days after creation, fails jobs that have not moved for an hour, and enqueues again jobs queued for an hour.
 
 ### 10.3 Job rules
 

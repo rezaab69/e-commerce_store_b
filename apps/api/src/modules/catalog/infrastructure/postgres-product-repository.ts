@@ -338,6 +338,16 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
     return grouped;
   }
 
+  async idOfHandle(handle: string): Promise<Uuid | null> {
+    const [row] = await this.tx
+      .select({ id: products.id })
+      .from(products)
+      // citext: case aside.
+      .where(this.#live(eq(products.handle, handle)))
+      .limit(1);
+    return (row?.id as Uuid | undefined) ?? null;
+  }
+
   async handleTaken(handle: string, except: Uuid | null): Promise<boolean> {
     const [row] = await this.tx
       .select({ id: products.id })

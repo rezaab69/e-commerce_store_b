@@ -4,6 +4,8 @@ import type { Type } from '@nestjs/common';
 // application. `pnpm gen:module <name>` adds an import after the first marker and an entry after
 // the second; keep both markers.
 // gen:module imports
+import { ThemesModule } from './themes/index.ts';
+import { BulkModule } from './bulk/index.ts';
 import { SearchModule } from './search/index.ts';
 import { InventoryModule } from './inventory/index.ts';
 import { CatalogModule } from './catalog/index.ts';
@@ -16,6 +18,8 @@ import { IdentityModule } from './identity/index.ts';
 
 export const BUSINESS_MODULES: readonly Type[] = [
   // gen:module entries
+  ThemesModule,
+  BulkModule,
   SearchModule,
   InventoryModule,
   CatalogModule,

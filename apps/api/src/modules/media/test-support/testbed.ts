@@ -105,6 +105,15 @@ class InMemoryMediaRepository implements MediaRepository {
     return Promise.resolve(rows);
   }
 
+  findReadyByChecksum(checksum: string): Promise<MediaRecord | null> {
+    const found = [...this.rows.values()]
+      .filter(
+        (row) => row.deletedAt === null && row.status === 'ready' && row.checksum === checksum,
+      )
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id));
+    return Promise.resolve(found[0] ?? null);
+  }
+
   startProcessing(id: Uuid, now: Date): Promise<MediaRecord | null> {
     return Promise.resolve(
       this.#change(id, (row) => row.status === 'pending', { status: 'processing' }, now),

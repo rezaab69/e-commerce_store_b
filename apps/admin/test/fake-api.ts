@@ -29,6 +29,8 @@ export const IDS = {
   location: `loc_${SUFFIX}2q`,
   media: `med_${SUFFIX}2q`,
   otherMedia: `med_${SUFFIX}3q`,
+  job: `job_${SUFFIX}2q`,
+  otherJob: `job_${SUFFIX}3q`,
 } as const;
 
 const OWNER = { id: IDS.ownerRole, key: 'owner', name: 'Owner' };
@@ -327,6 +329,50 @@ const LOCATION: Answer<'listLocations'>['data'][number] = {
   createdAt: '2026-12-01T09:00:00.000Z',
 };
 
+/** A product import that went through, with rows reported in its error report. */
+export const IMPORT_JOB: Answer<'getBulkJob'> = {
+  id: IDS.job,
+  kind: 'product_import',
+  status: 'succeeded',
+  dryRun: false,
+  filename: 'lamps.csv',
+  filters: {},
+  progress: { current: 40, total: 40 },
+  summary: { created: 12, updated: 3, unchanged: 0, failed: 2 },
+  issueCount: 2,
+  failureReason: null,
+  cancelRequested: false,
+  result: null,
+  errorReport: {
+    url: 'https://storage.test/bulk/errors.csv?signature=1',
+    filename: 'lamps-errors.csv',
+    expiresAt: '2026-12-10T10:15:00.000Z',
+  },
+  createdAt: '2026-12-10T09:00:00.000Z',
+  startedAt: '2026-12-10T09:00:01.000Z',
+  finishedAt: '2026-12-10T09:00:30.000Z',
+};
+
+/** A product export that is running. */
+export const EXPORT_JOB: Answer<'getBulkJob'> = {
+  id: IDS.otherJob,
+  kind: 'product_export',
+  status: 'running',
+  dryRun: false,
+  filename: null,
+  filters: { vendor: 'Lumen' },
+  progress: { current: 100, total: null },
+  summary: { created: 100, updated: 0, unchanged: 0, failed: 0 },
+  issueCount: 0,
+  failureReason: null,
+  cancelRequested: false,
+  result: null,
+  errorReport: null,
+  createdAt: '2026-12-10T09:05:00.000Z',
+  startedAt: '2026-12-10T09:05:01.000Z',
+  finishedAt: null,
+};
+
 export const LEVEL: Answer<'listInventoryLevels'>['data'][number] = {
   variantId: IDS.variant,
   locationId: IDS.location,
@@ -418,6 +464,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     listInventoryLevels: () => Promise.resolve(page([LEVEL])),
     listInventoryMovements: () => Promise.resolve(page([])),
     listMedia: () => Promise.resolve(page([MEDIA])),
+    listBulkJobs: () => Promise.resolve(page([EXPORT_JOB, IMPORT_JOB])),
   };
 }
 

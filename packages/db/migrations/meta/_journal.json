@@ -85,6 +85,27 @@
       "when": 1796854359200,
       "tag": "0011_search_index_queue",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796887773258,
+      "tag": "0012_bulk_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796887780540,
+      "tag": "0013_media_checksum_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796932805151,
+      "tag": "0014_themes",
+      "breakpoints": true
     }
   ]
 }

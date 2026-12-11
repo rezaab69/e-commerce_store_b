@@ -6,7 +6,13 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
-import { MediaAccess, MediaModule, MediaReferenceRegistry } from '../media/index.ts';
+import {
+  MediaAccess,
+  MediaModule,
+  MediaReferenceRegistry,
+  MediaWorkerModule,
+} from '../media/index.ts';
+import { CatalogTransfer } from './application/catalog-transfer.ts';
 import { CollectionMembership } from './application/collection-membership.ts';
 import { CollectionStockRegistry } from './application/collection-stock.ts';
 import { type CollectionUseCases, createCollectionUseCases } from './application/collections.ts';
@@ -142,11 +148,22 @@ class CatalogMediaRegistration implements OnModuleInit {
 export class CatalogModule {}
 
 /**
- * The catalog module of the worker: the matching of automated collections (CAT-005). The inventory
- * module provides the stock of variants (`CollectionStockRegistry.provide`).
+ * The catalog module of the worker: the matching of automated collections (CAT-005), and products
+ * imported and exported by the bulk module (`CatalogTransfer`, P2-WP7). The inventory module
+ * provides the stock of variants (`CollectionStockRegistry.provide`) and hears saved variants
+ * (`VariantListenerRegistry.register`).
  */
 @Module({
+  imports: [BillingModule, MediaWorkerModule],
   providers: [
+    useCasesProvider,
+    { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
+    { provide: StockedVariantsRegistry, useFactory: () => new StockedVariantsRegistry() },
+    {
+      provide: CatalogTransfer,
+      inject: [CATALOG_USE_CASES],
+      useFactory: (useCases: CatalogUseCases) => new CatalogTransfer(useCases),
+    },
     stockProvider,
     {
       provide: CollectionMembershipSubscriber,
@@ -182,6 +199,9 @@ export class CatalogModule {}
     CollectionStockRegistry,
     CatalogVariants,
     CatalogProducts,
+    CatalogTransfer,
+    VariantListenerRegistry,
+    StockedVariantsRegistry,
   ],
 })
 export class CatalogWorkerModule {}
