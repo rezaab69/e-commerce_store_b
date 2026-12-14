@@ -901,6 +901,9 @@ importers:
       '@sb/config':
         specifier: workspace:*
         version: link:../config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(vitest@5.1.2)
@@ -1118,6 +1121,12 @@ importers:
 
   packages/theme-sdk:
     dependencies:
+      '@sb/api-client':
+        specifier: workspace:*
+        version: link:../api-client
+      '@sb/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       '@sb/core':
         specifier: workspace:*
         version: link:../core

@@ -169,7 +169,7 @@ export const productMain = defineSection({
     data === null ? null : (
       <article>
         <h1>{data.title}</h1>
-        <RichText html={data.description} />
+        <RichText html={data.descriptionHtml} />
       </article>
     ),
 });

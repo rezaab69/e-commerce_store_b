@@ -74,6 +74,8 @@ export interface CollectionProductsQuery {
   readonly sortOrder: CollectionSortOrder;
   readonly after: { readonly value: number | string; readonly id: Uuid } | null;
   readonly limit: number;
+  /** Only active products, as shoppers see the collection. */
+  readonly activeOnly?: boolean;
 }
 
 /** An automated collection as matching needs it. */

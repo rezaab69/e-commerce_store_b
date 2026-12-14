@@ -8,7 +8,7 @@ The theme SDK (P3-WP1; [storefront §3–5](../../docs/architecture/05-storefron
 | --- | --- | --- |
 | `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Block`; the storefront data types |
 | `@sb/theme-sdk/document` | The API, the editor and the storefront runtime; no React | The manifest and its types; `validateTemplate`, `validateThemeSettings`; `resolveTemplate`, `resolveSettings`, `referencesOf`; `upgradeTemplate`, `migrateInstance`; the limits; `ThemePackage` and `checkThemePackage`, which checks that a theme's package has a valid document for every template type and section group |
-| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `tagStorefrontClient`, `cacheTags`, `trustedHtml`, `SectionFrame` |
+| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `createStorefrontClient`, `tagStorefrontClient`, `trustedHtml`, `SectionFrame` |
 
 A theme imports only the first. `createThemeConfig` in `@sb/config/eslint` refuses any other import in a theme's source, `/document` and `/runtime` included.
 
@@ -90,11 +90,11 @@ The command loads the theme through Vite's `runnerImport`, which is experimental
 
 ## Primitives
 
-They read the request's render context (locale, formatters, preview mode, the image URL builder), which the runtime registers once with `configureRenderContext`: server components cannot read React context.
+They read the request's render context (locale, formatters, preview mode), which the runtime registers once with `configureRenderContext`: server components cannot read React context.
 
 | Primitive | Does |
 | --- | --- |
-| `Image` | Width and height to reserve its space, a source set no wider than the original, lazy loading unless `priority`, the focal point as `object-position` |
+| `Image` | Width and height to reserve its space, a source set of the versions the API answers (`sizes`), lazy loading unless `priority`, the focal point as `object-position` |
 | `Money`, `Price` | Amounts from minor units in the store's locale; a sale price with the regular price struck through and both named for screen readers |
 | `Link` | Store paths and safe addresses only (an unsafe one renders as text); carries the preview token through the store in draft mode |
 | `RichText` | Sanitized HTML, never a raw string |
@@ -102,7 +102,7 @@ They read the request's render context (locale, formatters, preview mode, the im
 
 ## Data
 
-`StorefrontClient` is the interface a section's loader receives. The runtime wraps the real client in `tagStorefrontClient`, which records a cache tag (`product:<id>`, `collection:<id>`, ...) for every resource a page read, so a change invalidates exactly the pages that used it (storefront §8). The data types are the SDK's own until the Storefront API contracts exist (P3-WP3).
+`StorefrontClient` is the interface a section's loader receives. The runtime wraps the real client in `tagStorefrontClient`, which records a cache tag (`product:<id>`, `collection:<id>`, ...) for every resource a page read, so a change invalidates exactly the pages that used it (storefront §8). The data types are derived from the Storefront API's contracts (`src/data/types.ts`), and `createStorefrontClient` makes the client from a typed API client over `STOREFRONT_ROUTES`; the caller decides its address, credential and caching. Menus and pages are the SDK's own types, and answer `null`, until the API has them (P3-WP6, P5).
 
 ## Checks
 

@@ -15,7 +15,6 @@ beforeAll(() => {
     formatters: {} as never,
     mode: 'live',
     previewToken: null,
-    imageUrl: (image, width) => `${image.url}?w=${String(width)}`,
     labels: { salePrice: 'Sale price', regularPrice: 'Regular price' },
   }));
 });
@@ -43,6 +42,8 @@ describe('the base theme', () => {
       width: 400,
       height: 100,
       alt: 'Lamps',
+      focalPoint: null,
+      sizes: [{ width: 400, url: 'https://img.example/logo.png' }],
     };
     expect(render('header', { logo, logoWidth: 120, sticky: true })).toContain('alt="Lamps"');
     expect(render('header', { logo: null, logoWidth: 120, sticky: false })).toBe(

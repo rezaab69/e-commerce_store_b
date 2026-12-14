@@ -85,7 +85,8 @@ The threat model is reviewed at the start of every phase that adds a new surface
 
 ### 5.3 Services and platform staff
 
-- **Storefront → API:** signed service token, five-minute lifetime, audience-bound; signing keys rotated.
+- **Storefront → API:** signed service token (HMAC-SHA256), five-minute lifetime, audience-bound. The keys are a ring, `STOREFRONT_SERVICE_KEYS`: the first signs, every one verifies, so a key is rotated by putting the new one first and removing the old one once its tokens have expired.
+- **Theme previews:** a preview token opens one draft theme of one store for an hour. Its ring, `PREVIEW_TOKEN_KEYS`, is the API's alone: the storefront passes the token on and cannot make one.
 - **Platform staff:** separate origin and session realm; single sign-on; MFA mandatory (NFR-SEC-05); short sessions.
 
 ## 6. Application security controls
@@ -106,7 +107,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Transport | HTTPS only; HSTS on all platform and store domains |
 | Content-security policy | Strict, nonce-based for the admin and for checkout, order-status and account pages; a baseline policy for themed storefront pages |
 | Framing | Admin: not frameable. Storefront: frameable only by the admin origin, and only in draft mode |
-| Cross-origin requests | The Auth, Admin and System APIs accept only the admin origin (`ADMIN_URL`), with credentials; any other origin gets no CORS headers, so browsers withhold the response. Preflights are answered for the admin origin with the methods and the headers it may send (`Content-Type`, `X-Requested-With`, `Idempotency-Key`, `If-Match`, trace context), cached 10 minutes; responses expose `X-Request-Id`, `ETag`, `Idempotent-Replayed`, `RateLimit-*` and `Retry-After`. The Storefront API accepts publishable-key requests without credentials; stores may restrict origins (P3) |
+| Cross-origin requests | The Auth, Admin and System APIs accept only the admin origin (`ADMIN_URL`), with credentials; any other origin gets no CORS headers, so browsers withhold the response. Preflights are answered for the admin origin with the methods and the headers it may send (`Content-Type`, `X-Requested-With`, `Idempotency-Key`, `If-Match`, trace context), cached 10 minutes; responses expose `X-Request-Id`, `ETag`, `Idempotent-Replayed`, `RateLimit-*` and `Retry-After`. The Storefront API answers pages of every origin (`Access-Control-Allow-Origin: *`) and never allows credentials: it reads no cookie. Its preflights allow `X-Publishable-Key`, `X-Preview-Token`, `If-None-Match`, `Idempotency-Key`, `Content-Type` and trace context, not `Authorization`, and responses also expose `X-Cache-Tags`. A publishable key may be limited to origins; that keeps other sites from using it, and is no access control, since a server sends any `Origin` |
 | API responses | Every API response sends HSTS (`max-age=63072000; includeSubDomains`), `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`: it is JSON that no page may run or frame. The API reference page outside production keeps every header but the policy |
 | Other headers | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` |
 

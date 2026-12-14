@@ -32,6 +32,8 @@ export const RATE_LIMITER = Symbol('RATE_LIMITER');
 export const IDEMPOTENCY_STORE = Symbol('IDEMPOTENCY_STORE');
 /** The `StoreAccess` of the tenant interceptor, provided by the tenancy module. */
 export const STORE_ACCESS = Symbol('STORE_ACCESS');
+/** The `StorefrontAccess` of Storefront API routes, provided by the storefront module. */
+export const STOREFRONT_ACCESS = Symbol('STOREFRONT_ACCESS');
 /** The `JobProcessor`s a worker process runs. */
 export const JOB_PROCESSORS = Symbol('JOB_PROCESSORS');
 

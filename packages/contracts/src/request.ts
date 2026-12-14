@@ -24,6 +24,21 @@ export interface RawRouteInput {
   readonly ifMatch?: string | undefined;
 }
 
+function holdsNul(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes('\0');
+  return typeof value === 'object' && value !== null && Object.values(value).some(holdsNul);
+}
+
+function nulIssues(query: unknown): FieldIssue[] {
+  return Object.entries(query ?? {})
+    .filter(([, value]) => holdsNul(value))
+    .map(([path]) => ({
+      path,
+      code: 'invalid_format',
+      message: 'The NUL character is not allowed.',
+    }));
+}
+
 /**
  * Validates a request against its contract.
  *
@@ -31,6 +46,8 @@ export interface RawRouteInput {
  * - A change to a versioned resource without `If-Match` answers `precondition_required`, and one
  *   whose `If-Match` is not an entity tag of this API `bad_request`.
  * - Invalid query and body fields answer `validation_error`, listing every field at once.
+ * - The NUL character (`%00`) in an address is refused as invalid: PostgreSQL stores no text with
+ *   it, and fails on a query that compares with one.
  * - Undeclared fields are dropped, so a handler sees only what its contract declares.
  */
 export function parseRouteInput<R extends RouteContract>(
@@ -40,7 +57,7 @@ export function parseRouteInput<R extends RouteContract>(
   let params: unknown = {};
   if (route.params !== undefined) {
     const parsed = route.params.safeParse(raw.params ?? {});
-    if (!parsed.success) return err(notFoundError('Resource'));
+    if (!parsed.success || holdsNul(parsed.data)) return err(notFoundError('Resource'));
     params = parsed.data;
   }
   let expectedVersion: number | undefined;
@@ -54,8 +71,10 @@ export function parseRouteInput<R extends RouteContract>(
   let query: unknown = {};
   if (route.query !== undefined) {
     const parsed = route.query.safeParse(raw.query ?? {});
-    if (parsed.success) query = parsed.data;
-    else issues.push(...toFieldIssues(parsed.error));
+    if (parsed.success) {
+      query = parsed.data;
+      issues.push(...nulIssues(parsed.data));
+    } else issues.push(...toFieldIssues(parsed.error));
   }
   let body: unknown;
   if (route.body !== undefined) {

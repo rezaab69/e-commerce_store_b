@@ -56,6 +56,7 @@ function requestFor(route: RouteContract): { url: string; body: unknown } {
     if (name === 'collectionId') return encodeTypeId('col', ids.next());
     if (name === 'jobId') return encodeTypeId('job', ids.next());
     if (name === 'themeId') return encodeTypeId('thi', ids.next());
+    if (name === 'publishableKeyId') return encodeTypeId('pkey', ids.next());
     if (name === 'key') return 'index';
     throw new Error(`${route.operationId}: the matrix has no identifier for {${name}}`);
   });
@@ -99,7 +100,9 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
     if (allowed) {
       expect([401, 403], `${operationId} as ${key} is allowed`).not.toContain(reply.status);
       if (
-        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId)\}/.test(route.path)
+        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId)\}/.test(
+          route.path,
+        )
       ) {
         expect(reply.status, `${operationId} as ${key} enters the store`).not.toBe(404);
       }

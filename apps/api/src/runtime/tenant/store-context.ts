@@ -18,6 +18,8 @@ type StoreActor =
       /** What the user may do in the store: the union of both roles' permissions (P1-WP4). */
       readonly permissions: ReadonlySet<Permission>;
     }
+  /** A shopper's request to the Storefront API, through the platform's storefront or another. */
+  | { readonly kind: 'storefront'; readonly client: 'first_party' | 'headless' }
   | { readonly kind: 'job'; readonly job: string; readonly jobId: string }
   | { readonly kind: 'system'; readonly task: string };
 

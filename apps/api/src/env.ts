@@ -15,6 +15,7 @@ import {
   envUrl,
   validateEnv,
 } from '@sb/config/env';
+import { KEY_RING_PATTERN } from '@sb/contracts/signed-token';
 import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
@@ -26,6 +27,13 @@ export const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', '
 
 const HOSTNAME =
   /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+
+/** A key ring as `@sb/contracts/signed-token` reads it. */
+function envKeyRing() {
+  return z.string().regex(KEY_RING_PATTERN, {
+    error: 'must be <id>:<hexadecimal key of at least 32 bytes>, several separated by commas',
+  });
+}
 
 const apiEnvSchema = z.object({
   APP_ENV: z.enum(APP_ENVIRONMENTS).default('development'),
@@ -98,6 +106,14 @@ const apiEnvSchema = z.object({
    * unless configured, at most the contracts' ceiling of 1,000.
    */
   CATALOG_VARIANTS_MAX: envInteger({ min: 1, max: 1000 }).default(100),
+  /**
+   * Verify the storefront server's service tokens (P3-WP3; security §5.3): `<id>:<hex>`, the
+   * signing key first, then those still accepted while a key is rotated. Shared with the
+   * storefront, and with nobody else.
+   */
+  STOREFRONT_SERVICE_KEYS: envKeyRing(),
+  /** Sign and verify preview tokens of draft themes (storefront §11); the API's alone. */
+  PREVIEW_TOKEN_KEYS: envKeyRing(),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -125,6 +141,8 @@ export const LOCAL_DEFAULTS = Object.freeze({
   IMGPROXY_URL: 'http://localhost:8080',
   IMGPROXY_KEY: '0123456789abcdef'.repeat(4), // gitleaks:allow -- the public development key
   IMGPROXY_SALT: 'fedcba9876543210'.repeat(4),
+  STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
+  PREVIEW_TOKEN_KEYS: `local:${'ffeeddccbbaa99887766554433221100'.repeat(2)}`,
   // Meilisearch of `pnpm infra:up`: the application key the bootstrap derives from the root
   // .env.example's master key (HMAC-SHA256 of the key's fixed uid), the same on every machine.
   MEILISEARCH_URL: 'http://127.0.0.1:7700',

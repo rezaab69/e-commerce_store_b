@@ -64,8 +64,10 @@ export class ProductIndexing {
     for (let pass = 0; pass < SYNC_PASSES; pass += 1) {
       const entries = await inStore(() => this.#deps.queue().oldest(QUEUE_BATCH));
       if (entries.length === 0) return { indexed, removed, more: false };
+      // First, since a collection's change is worked out from the index: there may be none yet.
+      const indexes = await this.#indexes();
       const ids = await this.#productsOf(storeId, entries, inStore);
-      const written = await this.#write(storeId, ids, inStore, await this.#indexes());
+      const written = await this.#write(storeId, ids, inStore, indexes);
       indexed += written.indexed;
       removed += written.removed;
       await inStore(() => this.#deps.queue().remove(entries));
@@ -92,6 +94,7 @@ export class ProductIndexing {
   /** The end of a store's reindex: documents whose products are gone leave the live index. */
   async pruneStore(storeId: Uuid, inStore: InStore): Promise<number> {
     const { engine } = this.#deps;
+    const indexes = await this.#indexes();
     const indexed: Uuid[] = [];
     for (let offset = 0; ; offset += ID_PAGE) {
       const page = await engine.documentIds(
@@ -113,7 +116,7 @@ export class ProductIndexing {
       const live = await inStore(() => this.#deps.catalog.liveIds(chunk));
       stale.push(...chunk.filter((id) => !live.has(id)));
     }
-    for (const index of await this.#indexes()) await engine.remove(index, stale);
+    for (const index of indexes) await engine.remove(index, stale);
     return stale.length;
   }
 

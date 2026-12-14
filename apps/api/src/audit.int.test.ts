@@ -142,6 +142,12 @@ async function changeThemeSettings(): Promise<{ id: string; reply: Reply }> {
   return { id, reply };
 }
 
+function createKey(): Promise<Reply> {
+  return as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/publishable-keys`, {
+    name: 'Audited',
+  });
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   installTheme: async () => {
     const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
@@ -176,6 +182,14 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   publishTheme: async () => {
     const { id } = await changeThemeSettings();
     return as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
+  },
+  createPublishableKey: () => createKey(),
+  deletePublishableKey: async () => {
+    const { body } = await createKey();
+    return as(merchant.cookie)(
+      'DELETE',
+      `/admin/v1/stores/${merchant.storeId}/publishable-keys/${String(body.id)}`,
+    );
   },
   updateOrganization: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/organizations/${merchant.organizationId}`, {

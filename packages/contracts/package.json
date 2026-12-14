@@ -6,7 +6,8 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./signed-token": "./src/signed-token.ts"
   },
   "scripts": {
     "lint": "eslint .",
@@ -19,6 +20,7 @@
   },
   "devDependencies": {
     "@sb/config": "workspace:*",
+    "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",

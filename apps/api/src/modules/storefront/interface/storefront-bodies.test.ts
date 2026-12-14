@@ -1,0 +1,177 @@
+import {
+  StorefrontCollection,
+  StorefrontFacets,
+  StorefrontProduct,
+  StorefrontProductSummary,
+} from '@sb/contracts';
+import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
+import { describe, expect, it } from 'vitest';
+
+import type { ProductCard, ProductPage } from '../application/storefront-reads.ts';
+import {
+  collectionBody,
+  facetsBody,
+  productBody,
+  productTags,
+  summaryBody,
+} from './storefront-bodies.ts';
+
+const uuid = (n: number) => `0193c0a0-0000-7000-8000-00000000010${String(n)}` as Uuid;
+const at = new Date('2026-12-14T12:00:00.000Z');
+
+type Image = NonNullable<ProductCard['image']>;
+
+const image = (changes: Partial<Image> = {}): Image => ({
+  id: uuid(1),
+  storageKey: 'key',
+  filename: 'lamp.jpg',
+  mimeType: 'image/jpeg',
+  byteSize: 1,
+  width: 900,
+  height: 600,
+  alt: null,
+  focalPoint: { x: 0.5, y: 0.25 },
+  status: 'ready',
+  failureReason: null,
+  kind: 'image',
+  checksum: null,
+  deletedAt: null,
+  version: 1,
+  createdAt: at,
+  updatedAt: at,
+  image: {
+    thumbnailUrl: 'https://img.example/t',
+    sizes: [
+      { width: 320, url: 'https://img.example/320' },
+      { width: 900, url: 'https://img.example/900' },
+    ],
+  },
+  ...changes,
+});
+
+const variant = (n: number, priceAmount: number, compareAtAmount: number | null = null) => ({
+  id: uuid(n),
+  title: `V${String(n)}`,
+  sku: null,
+  optionValues: [`V${String(n)}`],
+  priceAmount,
+  compareAtAmount,
+  mediaId: n === 2 ? uuid(1) : null,
+});
+
+const page: ProductPage = {
+  product: {
+    id: uuid(5),
+    handle: 'lamp',
+    title: 'Lamp',
+    vendor: 'Lumen',
+    createdAt: at,
+    mediaId: uuid(1),
+    variants: [variant(2, 700, 900), variant(3, 500, 400)],
+    descriptionHtml: '<p>Bright</p>',
+    productType: null,
+    tags: ['sale'],
+    seoTitle: 'Lamp',
+    seoDescription: null,
+    publishedAt: null,
+    updatedAt: at,
+    options: [{ name: 'Size', values: ['V2', 'V3'] }],
+    mediaIds: [uuid(1), uuid(4)],
+  },
+  images: [image(), image({ id: uuid(4), status: 'pending', image: null })],
+  forSale: new Map([
+    [uuid(2), true],
+    [uuid(3), false],
+  ]),
+};
+
+describe('the bodies of the Storefront API', () => {
+  it('show a product as its contract says', () => {
+    const body = productBody(page, 'EUR');
+
+    expect(StorefrontProduct.parse(body)).toEqual(body);
+    expect(body).toMatchObject({
+      price: { amount: 500, currency: 'EUR' },
+      compareAtPrice: null,
+      priceVaries: true,
+      available: true,
+      publishedAt: null,
+      featuredImage: { url: 'https://img.example/900', alt: '', focalPoint: { x: 0.5, y: 0.25 } },
+    });
+    // A file that is still being processed is not an image yet.
+    expect(body.images).toHaveLength(1);
+    expect(body.variants).toMatchObject([
+      {
+        available: true,
+        compareAtPrice: { amount: 900, currency: 'EUR' },
+        imageId: encodeTypeId(ID_PREFIXES.media, uuid(1)),
+      },
+      { available: false, compareAtPrice: null, imageId: null },
+    ]);
+  });
+
+  it('show a product nobody can buy, and one without an image', () => {
+    const summary = summaryBody({ product: page.product, image: null, forSale: new Map() }, 'JPY');
+
+    expect(StorefrontProductSummary.parse(summary)).toEqual(summary);
+    expect(summary).toMatchObject({
+      available: false,
+      featuredImage: null,
+      price: { amount: 500, currency: 'JPY' },
+    });
+    const unmeasured = summaryBody(
+      { product: page.product, image: image({ width: null, height: null }), forSale: new Map() },
+      'JPY',
+    );
+    expect(unmeasured.featuredImage).toBeNull();
+  });
+
+  it('show a collection', () => {
+    const body = collectionBody({
+      collection: {
+        id: uuid(6),
+        handle: 'lamps',
+        title: 'Lamps',
+        descriptionHtml: '',
+        mediaId: uuid(1),
+        seoTitle: null,
+        seoDescription: 'All lamps',
+        sortOrder: 'manual',
+        createdAt: at,
+        updatedAt: at,
+      },
+      image: image({ alt: 'Lamps' }),
+    });
+
+    expect(StorefrontCollection.parse(body)).toEqual(body);
+    expect(body).toMatchObject({
+      image: { alt: 'Lamps' },
+      seo: { title: null, description: 'All lamps' },
+    });
+  });
+
+  it('show facets with their prices in the store’s currency, or none', () => {
+    const counts = {
+      vendors: [{ value: 'Lumen', count: 2 }],
+      productTypes: [{ value: 'Lamp', count: 2 }],
+      tags: [{ value: 'sale', count: 1 }],
+      availability: { available: 1, unavailable: 1 },
+    };
+    const body = facetsBody({ ...counts, price: { min: 500, max: 700 } }, 'EUR');
+
+    expect(StorefrontFacets.parse(body)).toEqual(body);
+    expect(body?.price).toEqual({
+      min: { amount: 500, currency: 'EUR' },
+      max: { amount: 700, currency: 'EUR' },
+    });
+    expect(facetsBody({ ...counts, price: null }, 'EUR')?.price).toBeNull();
+    expect(facetsBody(null, 'EUR')).toBeNull();
+  });
+
+  it('are tagged with every product they show', () => {
+    expect(productTags([{ id: 'prod_a' }, { id: 'prod_b' }])).toEqual([
+      'product:prod_a',
+      'product:prod_b',
+    ]);
+  });
+});

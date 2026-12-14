@@ -10,7 +10,11 @@ import { z } from 'zod';
 /** A sort value a cursor can carry exactly: text, an integer, or an instant as ISO 8601. */
 export type CursorValue = string | number;
 
-const CursorBody = z.object({ s: z.string(), v: z.array(z.union([z.string(), z.number()])) });
+const CursorBody = z.object({
+  s: z.string(),
+  // PostgreSQL stores no text with the NUL character, and fails on a query that compares with it.
+  v: z.array(z.union([z.string().refine((text) => !text.includes('\0')), z.number()])),
+});
 
 /** The cursor after an item: the sort it belongs to, such as `createdAt:desc`, and its values. */
 export function encodeCursor(sort: string, values: readonly CursorValue[]): string {

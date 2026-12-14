@@ -19,6 +19,7 @@ export * from './schema/index.ts';
 export {
   LARGE_CATALOG_SIZE,
   LARGE_STORE_HANDLE,
+  largeCatalogLevelsStatement,
   largeCatalogStatements,
 } from './seed/large-catalog.ts';
 export { defineSeed, SEED_EPOCH, type SeedContext, type SeedStep } from './seed/seed.ts';

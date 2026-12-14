@@ -106,6 +106,13 @@
       "when": 1796932805151,
       "tag": "0014_themes",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797275430079,
+      "tag": "0015_publishable_keys",
+      "breakpoints": true
     }
   ]
 }

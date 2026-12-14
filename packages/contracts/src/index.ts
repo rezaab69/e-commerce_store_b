@@ -28,14 +28,19 @@ export {
   verifyEmail,
 } from './auth.ts';
 export { checkResponse, findRouteContract, type ObservedResponse } from './contract-check.ts';
+export { type CacheTag, cacheTags } from './cache-tags.ts';
 export {
+  CACHE_TAGS_HEADER,
   ETAG_HEADER,
   etagOf,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENCY_KEY_PATTERN,
   IDEMPOTENT_REPLAYED_HEADER,
   IF_MATCH_HEADER,
+  IF_NONE_MATCH_HEADER,
   parseIfMatch,
+  PREVIEW_TOKEN_HEADER,
+  PUBLISHABLE_KEY_HEADER,
   RATE_LIMIT_HEADERS,
   REQUEST_FORGERY_HEADER,
 } from './headers.ts';
@@ -384,6 +389,44 @@ export {
   type SuccessStatus,
 } from './route.ts';
 export { ROUTE_CONTRACTS } from './routes.ts';
+export {
+  COLLECTION_PRODUCT_SORTS,
+  getStorefrontCollection,
+  getStorefrontProduct,
+  getStorefrontStore,
+  getStorefrontTemplate,
+  getStorefrontTheme,
+  listStorefrontCollectionProducts,
+  listStorefrontCollections,
+  listStorefrontProducts,
+  listStorefrontRecommendations,
+  Money,
+  RECOMMENDATIONS_MAX,
+  STOREFRONT_IDS_MAX,
+  STOREFRONT_ROUTES,
+  StorefrontCollection,
+  StorefrontCollectionProducts,
+  StorefrontFacets,
+  StorefrontImage,
+  StorefrontProduct,
+  StorefrontProductSummary,
+  StorefrontStore,
+  StorefrontTemplate,
+  StorefrontTheme,
+  StorefrontThemeReference,
+  StorefrontVariant,
+} from './storefront.ts';
+export {
+  createPublishableKey,
+  CreatePublishableKeyRequest,
+  deletePublishableKey,
+  listPublishableKeys,
+  PUBLISHABLE_KEY_PATTERN,
+  PUBLISHABLE_KEY_ROUTES,
+  PUBLISHABLE_KEYS_MAX,
+  PublishableKey,
+  PublishableKeyId,
+} from './publishable-keys.ts';
 export {
   API_SURFACE_NAMES,
   API_SURFACES,

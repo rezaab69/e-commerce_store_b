@@ -10,6 +10,7 @@ import type { ProductSearchFilter } from '../domain/search-filter.ts';
 import { ProductIndexing } from '../application/indexing.ts';
 import type {
   CatalogSnapshot,
+  FacetCounts,
   IndexQueue,
   InStore,
   ProductSearchQuery,
@@ -33,6 +34,13 @@ class InMemoryEngine implements SearchEngine {
     return index;
   }
 
+  /** An index that exists: reading one that does not is an error, as in the engine itself. */
+  #existing(name: string): Map<string, ProductDocument> {
+    const index = this.indexes.get(name);
+    if (index === undefined) throw new Error(`Index ${name} not found`);
+    return index;
+  }
+
   #fail(): void {
     if (this.failNextWrite) {
       this.failNextWrite = false;
@@ -45,7 +53,7 @@ class InMemoryEngine implements SearchEngine {
       filter.collectionId === undefined
         ? undefined
         : encodeTypeId(ID_PREFIXES.collection, filter.collectionId);
-    return [...this.#index(name).values()]
+    return [...this.#existing(name).values()]
       .filter(
         (document) =>
           document.store_id === storeId &&
@@ -86,6 +94,10 @@ class InMemoryEngine implements SearchEngine {
         .slice(page.offset, page.offset + page.limit)
         .map(({ id }) => id),
     );
+  }
+
+  facets(): Promise<readonly FacetCounts[]> {
+    return Promise.reject(new Error('The worker counts no facets'));
   }
 
   count(index: string, storeId: Uuid): Promise<number> {

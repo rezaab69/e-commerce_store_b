@@ -8,6 +8,7 @@ import { Controller, Module } from '@nestjs/common';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import {
+  cacheTags,
   checkResponse,
   defineRoute,
   findRouteContract,
@@ -49,10 +50,18 @@ import {
   IDEMPOTENCY_STORE,
   READINESS_CHECKS,
   STORE_ACCESS,
+  STOREFRONT_ACCESS,
   VALKEY,
 } from '../tokens.ts';
+import type {
+  StorefrontAccess,
+  StorefrontCaller,
+  StorefrontClient,
+  StorefrontRequest,
+} from '../tenant/storefront-context.ts';
 import { versionConflict } from './concurrency.ts';
-import { ContractInput, Endpoint } from './endpoint.ts';
+import { type Cacheable, cacheable } from './cacheable.ts';
+import { ContractInput, CurrentStorefront, Endpoint } from './endpoint.ts';
 import { createFastifyAdapter, initHttpApp, NEST_HTTP_OPTIONS } from './http-app.ts';
 import {
   type IdempotencyClaim,
@@ -120,7 +129,22 @@ const putNote = defineRoute({
   body: z.object({ text: z.string() }),
   responses: { 200: Note, 412: versionConflictOf(Note) },
 });
-const FIXTURES: readonly RouteContract[] = [ping, submit, createProbe, getNote, putNote];
+const readShelf = defineRoute({
+  operationId: 'readShelf',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/shelf',
+  summary: 'Reads the shelf',
+  cacheable: true,
+  query: z.object({ draft: z.stringbool().default(false) }),
+  responses: {
+    200: z.object({ note: z.string(), store: z.string() }),
+    401: Problem,
+    403: Problem,
+    404: Problem,
+  },
+});
+const FIXTURES: readonly RouteContract[] = [ping, submit, createProbe, getNote, putNote, readShelf];
 const CONTRACTS: readonly RouteContract[] = [...ROUTE_CONTRACTS, ...FIXTURES];
 
 const STORE = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f' as Uuid;
@@ -176,7 +200,55 @@ class FixtureController {
   }
 }
 
-@Module({ controllers: [FixtureController] })
+@Controller()
+class ShelfController {
+  @Endpoint(readShelf)
+  read(
+    @CurrentStorefront() { context, profile }: StorefrontCaller,
+    @ContractInput() { query }: RouteInput<typeof readShelf>,
+  ): Cacheable<RouteReplyBody<typeof readShelf, 200>> {
+    // A field the contract does not declare must not reach the client.
+    const body = { note: world.note.text, store: context.storeId, secret: profile.name };
+    return cacheable(body, {
+      tags: [cacheTags.store('s1'), cacheTags.product('p1')],
+      freshness: query.draft ? 'never' : 'tagged',
+    });
+  }
+}
+
+const KNOWN_KEY = 'pk_known';
+
+/** Knows one publishable key, and one service token. */
+class FakeStorefrontAccess implements StorefrontAccess {
+  identify({ headers }: StorefrontRequest): StorefrontClient | null {
+    if (headers.authorization === 'Bearer valid') return { kind: 'first_party' };
+    return headers['x-publishable-key'] === KNOWN_KEY ? { kind: 'headless', storeId: STORE } : null;
+  }
+
+  resolve(request: StorefrontRequest): Promise<Result<StorefrontCaller, AppError>> {
+    const client = this.identify(request);
+    if (client === null) return Promise.resolve(err(appError('unauthenticated', 'No key.')));
+    return Promise.resolve(
+      ok({
+        context: { storeId: STORE, actor: { kind: 'storefront', client: client.kind } },
+        profile: {
+          id: STORE,
+          handle: 'lamps',
+          name: 'Lamps',
+          status: 'active',
+          countryCode: 'DE',
+          currencyCode: 'EUR',
+          defaultLocale: 'de',
+          timezone: 'Europe/Berlin',
+          primaryDomain: 'lamps.stores.localhost',
+        },
+        previewThemeId: null,
+      }),
+    );
+  }
+}
+
+@Module({ controllers: [FixtureController, ShelfController] })
 class FixtureModule {}
 
 class FakeStoreAccess implements StoreAccess {
@@ -291,6 +363,8 @@ async function start(): Promise<{ app: NestFastifyApplication; keys: FakeKeys }>
     .useValue([])
     .overrideProvider(STORE_ACCESS)
     .useValue(new FakeStoreAccess())
+    .overrideProvider(STOREFRONT_ACCESS)
+    .useValue(new FakeStorefrontAccess())
     .overrideProvider(UnitOfWork)
     .useValue(units)
     .overrideProvider(StoreAuditTrail)
@@ -704,5 +778,97 @@ describe('optimistic concurrency (API design §6.2)', () => {
     expect(missing.statusCode).toBe(428);
     expect(missing.json()).toMatchObject({ code: 'precondition_required' });
     expect(foreign.statusCode).toBe(400);
+  });
+});
+
+describe('the Storefront API (API design §4, §8, §10.3)', () => {
+  const SHELF = '/storefront/v1/shelf';
+  const key = { 'x-publishable-key': KNOWN_KEY };
+
+  it('is read by pages of any origin, without credentials', async () => {
+    const { app } = await start();
+
+    const response = await send(app, 'GET', SHELF, { ...key, origin: 'https://shop.example' });
+    const preflight = await send(app, 'OPTIONS', `${SHELF}?draft=true`, {
+      origin: 'https://shop.example',
+      'access-control-request-method': 'GET',
+    });
+
+    for (const { headers } of [response, preflight]) {
+      expect(headers['access-control-allow-origin']).toBe('*');
+      expect(headers['access-control-allow-credentials']).toBeUndefined();
+    }
+    expect(preflight.statusCode).toBe(204);
+    expect(preflight.headers['access-control-allow-headers']).toContain('x-publishable-key');
+    // Only the storefront server has a service token, and it is not a page.
+    expect(preflight.headers['access-control-allow-headers']).not.toContain('authorization');
+    expect(response.headers['access-control-expose-headers']).toContain('x-cache-tags');
+  });
+
+  it('refuses a request without a credential, readable as any other', async () => {
+    const { app } = await start();
+
+    const response = await send(app, 'GET', SHELF);
+
+    expect(response.statusCode).toBe(401);
+    expect(response.headers['access-control-allow-origin']).toBe('*');
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.headers.etag).toBeUndefined();
+  });
+
+  it('sends what caching needs, and no body again while nothing changed', async () => {
+    const { app } = await start();
+
+    const first = await send(app, 'GET', SHELF, key);
+    const etag = String(first.headers.etag);
+    const again = await send(app, 'GET', SHELF, { ...key, 'if-none-match': etag });
+    world.note = { text: 'second', version: 4 };
+    const changed = await send(app, 'GET', SHELF, { ...key, 'if-none-match': etag });
+
+    expect(first.json()).toEqual({ note: 'first', store: STORE });
+    expect(first.headers).toMatchObject({
+      'cache-control': 'private, no-cache',
+      'x-cache-tags': 'store:s1,product:p1',
+    });
+    expect(String(first.headers.vary)).toContain('x-publishable-key');
+    expect(again.statusCode).toBe(304);
+    expect(again.body).toBe('');
+    expect(again.headers).toMatchObject({
+      etag,
+      'cache-control': 'private, no-cache',
+      'x-cache-tags': 'store:s1,product:p1',
+    });
+    expect(changed.statusCode).toBe(200);
+    expect(changed.json()).toMatchObject({ note: 'second' });
+    expect(changed.headers.etag).not.toBe(etag);
+  });
+
+  it('never lets a draft be stored', async () => {
+    const { app } = await start();
+
+    const draft = await send(app, 'GET', `${SHELF}?draft=true`, key);
+
+    expect(draft.headers['cache-control']).toBe('private, no-store');
+  });
+
+  it('limits a headless store and address, and made-up keys together; not the storefront', async () => {
+    const { app } = await start();
+    const spend = async (headers: () => Record<string, string>) => {
+      let refused = 0;
+      for (let n = 0; n < 101; n += 1) {
+        const { statusCode } = await app.inject({ method: 'GET', url: SHELF, headers: headers() });
+        if (statusCode === 429) refused += 1;
+      }
+      return refused;
+    };
+    let made = 0;
+
+    expect(await spend(() => key)).toBe(1);
+    expect(await spend(() => ({ 'x-publishable-key': `pk_made_up_${String((made += 1))}` }))).toBe(
+      1,
+    );
+    expect(await spend(() => ({ authorization: 'Bearer valid' }))).toBe(0);
+    const refused = await send(app, 'GET', SHELF, key);
+    expect(refused.statusCode).toBe(429);
   });
 });

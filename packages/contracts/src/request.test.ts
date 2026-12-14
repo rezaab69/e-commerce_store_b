@@ -89,6 +89,30 @@ describe('parseRouteInput', () => {
     expect(!result.ok && result.error.issues).toEqual([]);
   });
 
+  it('refuses the NUL character in an address, which no text in the database holds', () => {
+    const list = defineRoute({
+      operationId: 'listThings',
+      surface: 'admin',
+      method: 'GET',
+      path: '/admin/v1/things/{thing}',
+      summary: 'List',
+      permission: 'account',
+      params: z.object({ thing: z.string() }),
+      query: z.object({ q: z.string().optional(), tag: z.array(z.string()).optional() }),
+      responses: { 200: z.object({}) },
+    });
+    const codeAndPaths = (raw: { params: unknown; query: unknown }) => {
+      const result = parseRouteInput(list, { ...raw, body: undefined });
+      return result.ok ? 'ok' : [result.error.code, ...result.error.issues.map(({ path }) => path)];
+    };
+
+    expect(codeAndPaths({ params: { thing: 'a\0' }, query: {} })).toEqual(['not_found']);
+    expect(codeAndPaths({ params: { thing: 'a' }, query: { q: '\0', tag: ['x', 'y\0'] } })).toEqual(
+      ['validation_error', 'q', 'tag'],
+    );
+    expect(codeAndPaths({ params: { thing: 'a' }, query: { q: 'b', other: '\0' } })).toBe('ok');
+  });
+
   it('reports every invalid query and body field at once, by path', () => {
     const result = parseRouteInput(updateProduct, {
       ...valid,

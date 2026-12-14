@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@sb/api-client": "workspace:*",
+    "@sb/contracts": "workspace:*",
     "@sb/core": "workspace:*",
     "@sb/i18n": "workspace:*",
     "zod": "catalog:"

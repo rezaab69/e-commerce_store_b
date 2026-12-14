@@ -26,7 +26,8 @@ import type { ApiEnv } from '../../env.ts';
 import { runWithOrigin } from '../audit/request-origin.ts';
 import { type Correlation, currentCorrelation, runWithCorrelation } from '../correlation.ts';
 import { NestPinoLogger } from '../logging/nest-logger.ts';
-import { RATE_LIMITER } from '../tokens.ts';
+import type { StorefrontAccess } from '../tenant/storefront-context.ts';
+import { RATE_LIMITER, STOREFRONT_ACCESS } from '../tokens.ts';
 import { readPackageVersion } from '../version.ts';
 import {
   checkRequestForgery,
@@ -123,7 +124,9 @@ export async function initHttpApp(
   installRequestPolicies(fastify, {
     contracts,
     policy: crossOriginPolicy(options.env.ADMIN_URL),
-    limiter: optionalRateLimiter(app),
+    // Verified boundary: what the application registers for each token.
+    limiter: optional(app, RATE_LIMITER) as RateLimiter | undefined,
+    storefront: optional(app, STOREFRONT_ACCESS) as StorefrontAccess | undefined,
   });
   if (options.env.APP_ENV !== 'production') {
     await registerReferenceUi(app, contracts, readPackageVersion());
@@ -146,9 +149,9 @@ export async function initHttpApp(
 }
 
 /** A provider the application may lack, such as the rate limiter in a module's own tests. */
-function optionalRateLimiter(app: NestFastifyApplication): RateLimiter | undefined {
+function optional(app: NestFastifyApplication, token: symbol): unknown {
   try {
-    return app.get<RateLimiter>(RATE_LIMITER, { strict: false });
+    return app.get<unknown>(token, { strict: false });
   } catch {
     return undefined;
   }
@@ -159,6 +162,8 @@ interface RequestPolicies {
   readonly policy: CrossOriginPolicy;
   /** Without one, nothing is rate-limited. */
   readonly limiter: RateLimiter | undefined;
+  /** Tells the clients of the Storefront API apart. */
+  readonly storefront: StorefrontAccess | undefined;
 }
 
 function setRateLimitHeaders(
@@ -180,7 +185,7 @@ function setRateLimitHeaders(
  */
 function installRequestPolicies(
   fastify: FastifyInstance,
-  { contracts, policy, limiter }: RequestPolicies,
+  { contracts, policy, limiter, storefront }: RequestPolicies,
 ): void {
   const routes = new Map(
     contracts.map((contract) => [`${contract.method} ${toRouterPath(contract.path)}`, contract]),
@@ -191,14 +196,20 @@ function installRequestPolicies(
   };
 
   fastify.options('/*', (request, reply) => {
-    void reply.headers(preflightHeaders(policy, request.headers.origin)).code(204).send();
+    void reply
+      .headers(preflightHeaders(policy, request.headers.origin, request.url))
+      .code(204)
+      .send();
   });
 
   fastify.addHook('onRequest', async (request, reply) => {
     const route = routeOf(request);
     void reply.headers(corsHeaders(policy, request.headers.origin, route));
     if (route === undefined) return;
-    const bucket = limiter === undefined ? null : bucketOf(route, request);
+    const bucket =
+      limiter === undefined
+        ? null
+        : bucketOf(route, request, storefront?.identify(request) ?? null);
     if (limiter !== undefined && bucket !== null) {
       const verdict = await limiter.take(bucket.key, bucket.rule);
       setRateLimitHeaders(reply, verdict);
@@ -322,7 +333,7 @@ function installRequestPipeline(fastify: FastifyInstance, logger: Logger): void 
     else requestContext.resource.runInAsyncScope(done, request.raw);
   });
 
-  // API responses are private unless a route says otherwise (storefront caching comes in P3).
+  // API responses are private unless a route says otherwise (`cacheable`).
   fastify.addHook('onSend', (_request, reply, payload, done) => {
     if (!reply.hasHeader('cache-control')) void reply.header('cache-control', 'no-store');
     if (closing) void reply.header('connection', 'close');

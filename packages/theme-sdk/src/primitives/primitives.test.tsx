@@ -9,17 +9,21 @@ import { theme } from '../../test/fixture-theme/theme.tsx';
 import type { RichTextHtml, StorefrontImage } from '../data/types.ts';
 import { configureRenderContext, type RenderContext, renderContext } from './context.ts';
 import { Block, blockAttributes, SectionFrame } from './editor.tsx';
-import { Image, sourceWidths } from './image.tsx';
+import { Image } from './image.tsx';
 import { Link, linkHref } from './link.tsx';
 import { Money, Price } from './money.tsx';
 import { RichText } from './rich-text.tsx';
 
+const sizesOf = (...widths: number[]) =>
+  widths.map((width) => ({ width, url: `https://img.example/a.jpg?w=${String(width)}` }));
 const IMAGE: StorefrontImage = {
   id: 'med_1',
-  url: 'https://img.example/a.jpg',
+  url: 'https://img.example/a.jpg?w=1000',
   width: 1000,
   height: 500,
   alt: 'A lantern',
+  focalPoint: null,
+  sizes: sizesOf(320, 640, 960, 1000),
 };
 
 function context(overrides: Partial<RenderContext> = {}): RenderContext {
@@ -29,7 +33,6 @@ function context(overrides: Partial<RenderContext> = {}): RenderContext {
     formatters: createFormatters({ locale: 'de-DE', timeZone: 'Europe/Berlin' }),
     mode: 'live',
     previewToken: null,
-    imageUrl: (image, width) => `${image.url}?w=${String(width)}`,
     labels: { salePrice: 'Sale price', regularPrice: 'Regular price' },
     ...overrides,
   };
@@ -62,11 +65,11 @@ describe('Image', () => {
     expect(img?.getAttribute('width')).toBe('1000');
     expect(img?.getAttribute('height')).toBe('500');
     expect(img?.getAttribute('srcset')).toBe(
-      [160, 320, 480, 640, 800, 1000]
+      [320, 640, 960, 1000]
         .map((w) => `https://img.example/a.jpg?w=${String(w)} ${String(w)}w`)
         .join(', '),
     );
-    expect(img?.getAttribute('src')).toBe('https://img.example/a.jpg?w=800');
+    expect(img?.getAttribute('src')).toBe('https://img.example/a.jpg?w=960');
     expect(img?.getAttribute('sizes')).toBe('50vw');
     expect(img?.getAttribute('loading')).toBe('lazy');
     expect(img?.getAttribute('decoding')).toBe('async');
@@ -93,13 +96,15 @@ describe('Image', () => {
     expect(renderToStaticMarkup(<Image image={null} sizes="100vw" />)).toBe('');
   });
 
-  it('never offers a version wider than the original', () => {
-    expect(sourceWidths(100)).toEqual([100]);
-    expect(sourceWidths(800)).toEqual([160, 320, 480, 640, 800]);
-    expect(sourceWidths(5_000)).toEqual([160, 320, 480, 640, 800, 1024, 1280, 1600, 2048]);
-    const { container } = render(<Image image={{ ...IMAGE, width: 300 }} sizes="10rem" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(
-      'https://img.example/a.jpg?w=300',
+  it('offers exactly the versions the API made, the widest when all are small', () => {
+    const small = { ...IMAGE, width: 400, url: 'https://img.example/a.jpg?w=400' };
+    const { container } = render(
+      <Image image={{ ...small, sizes: sizesOf(320, 400) }} sizes="10rem" />,
+    );
+    const img = container.querySelector('img');
+    expect(img?.getAttribute('src')).toBe('https://img.example/a.jpg?w=400');
+    expect(img?.getAttribute('srcset')).toBe(
+      'https://img.example/a.jpg?w=320 320w, https://img.example/a.jpg?w=400 400w',
     );
   });
 });

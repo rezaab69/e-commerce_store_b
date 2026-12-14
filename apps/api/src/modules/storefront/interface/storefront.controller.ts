@@ -1,0 +1,302 @@
+// The Storefront API's reading routes (P3-WP3; API design §10.3). The interceptor has admitted the
+// request to the store of its credential; each read opens its own unit of work of that store.
+// Every answer carries the tags of what it shows (storefront §8). A list that a new product or
+// collection would join has no tag for that, so it is fresh for a moment only.
+import { Controller, Inject } from '@nestjs/common';
+import {
+  type CacheTag,
+  cacheTags,
+  getStorefrontCollection,
+  getStorefrontProduct,
+  getStorefrontStore,
+  getStorefrontTemplate,
+  getStorefrontTheme,
+  listStorefrontCollectionProducts,
+  listStorefrontCollections,
+  listStorefrontProducts,
+  listStorefrontRecommendations,
+  type RouteInput,
+  type RouteReplyBody,
+} from '@sb/contracts';
+import { encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
+
+import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
+import { type Cacheable, cacheable } from '../../../runtime/http/cacheable.ts';
+import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
+import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
+import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
+import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
+import { StorefrontReads } from '../application/storefront-reads.ts';
+import {
+  collectionBody,
+  facetsBody,
+  productBody,
+  productTags,
+  summaryBody,
+} from './storefront-bodies.ts';
+import {
+  cursorKeyOf,
+  cursorValuesOf,
+  filterOf,
+  listRequest,
+  orderOf,
+  positionOf,
+  referenceOf,
+  uuidsOf,
+} from './storefront-queries.ts';
+
+type Answer<T extends Parameters<typeof Endpoint>[0]> = Promise<Cacheable<RouteReplyBody<T, 200>>>;
+
+const LAST_PAGE = { nextCursor: null, hasMore: false };
+
+function found<T>(value: T | null, what: string): T {
+  if (value === null) throw new AppErrorException(notFoundError(what));
+  return value;
+}
+
+@Controller()
+export class StorefrontController {
+  readonly #reads: StorefrontReads;
+  readonly #themes: ShownThemes;
+  readonly #units: UnitOfWork;
+
+  constructor(
+    @Inject(StorefrontReads) reads: StorefrontReads,
+    @Inject(ShownThemes) themes: ShownThemes,
+    @Inject(UnitOfWork) units: UnitOfWork,
+  ) {
+    this.#reads = reads;
+    this.#themes = themes;
+    this.#units = units;
+  }
+
+  /** The body, fresh until one of its tags is invalidated or, with `brief`, for a moment. */
+  #answer<T>(
+    { profile }: StorefrontCaller,
+    body: T,
+    tags: readonly CacheTag[],
+    freshness: 'tagged' | 'brief' | 'never' = 'tagged',
+  ): Cacheable<T> {
+    const store = cacheTags.store(encodeTypeId(ID_PREFIXES.store, profile.id));
+    return cacheable(body, { tags: [store, ...tags], freshness });
+  }
+
+  @Endpoint(getStorefrontStore)
+  async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
+    const { profile, context } = caller;
+    const theme = await this.#units.run(context, () => this.#themes.published());
+    const reference =
+      theme === null
+        ? null
+        : {
+            id: encodeTypeId(ID_PREFIXES.themeInstance, theme.id),
+            slug: theme.slug,
+            major: theme.major,
+            themeVersion: theme.themeVersion,
+          };
+    return this.#answer(
+      caller,
+      {
+        id: encodeTypeId(ID_PREFIXES.store, profile.id),
+        handle: profile.handle,
+        name: profile.name,
+        status: profile.status,
+        countryCode: profile.countryCode,
+        currencyCode: profile.currencyCode,
+        defaultLocale: profile.defaultLocale,
+        timezone: profile.timezone,
+        primaryDomain: profile.primaryDomain,
+        theme: reference,
+      },
+      reference === null ? [] : [cacheTags.theme(reference.id)],
+    );
+  }
+
+  /** The published theme, or the draft of the preview token, and what `read` gets of it. */
+  async #withTheme<T>(
+    { context, previewThemeId }: StorefrontCaller,
+    read: (theme: ShownTheme) => Promise<T>,
+  ): Promise<{ readonly id: string; readonly theme: ShownTheme; readonly value: T }> {
+    return this.#units.run(context, async () => {
+      const theme = found(
+        previewThemeId === null
+          ? await this.#themes.published()
+          : await this.#themes.draft(previewThemeId),
+        'Theme',
+      );
+      return {
+        id: encodeTypeId(ID_PREFIXES.themeInstance, theme.id),
+        theme,
+        value: await read(theme),
+      };
+    });
+  }
+
+  @Endpoint(getStorefrontTheme)
+  async theme(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontTheme> {
+    const { id, theme, value } = await this.#withTheme(caller, (shown) =>
+      this.#themes.templateKeys(shown),
+    );
+    const draft = caller.previewThemeId !== null;
+    return this.#answer(
+      caller,
+      {
+        id,
+        slug: theme.slug,
+        major: theme.major,
+        themeVersion: theme.themeVersion,
+        settings: { ...theme.settings },
+        templates: [...value],
+        draft,
+      },
+      draft ? [] : [cacheTags.theme(id)],
+      draft ? 'never' : 'tagged',
+    );
+  }
+
+  @Endpoint(getStorefrontTemplate)
+  async template(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof getStorefrontTemplate>,
+  ): Answer<typeof getStorefrontTemplate> {
+    const { id, value } = await this.#withTheme(caller, (shown) =>
+      this.#themes.template(shown, params.key),
+    );
+    const template = found(value, 'Template');
+    const draft = caller.previewThemeId !== null;
+    return this.#answer(
+      caller,
+      { themeId: id, key: template.key, document: { ...template.document } },
+      draft ? [] : [cacheTags.theme(id)],
+      draft ? 'never' : 'tagged',
+    );
+  }
+
+  @Endpoint(listStorefrontProducts)
+  async products(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { query }: RouteInput<typeof listStorefrontProducts>,
+  ): Answer<typeof listStorefrontProducts> {
+    const { currencyCode } = caller.profile;
+    if (query.ids !== undefined) {
+      const cards = await this.#reads.productsByIds(caller.context, uuidsOf('product', query.ids));
+      const data = cards.map((card) => summaryBody(card, currencyCode));
+      return this.#answer(
+        caller,
+        { data, page: LAST_PAGE },
+        // Those asked for, not only those shown: one of the others may become active.
+        productTags(query.ids.map((id) => ({ id }))),
+      );
+    }
+    const { request, sortKey, positionOf: at } = orProblem(listRequest(query));
+    const cards = await this.#reads.products(caller.context, request);
+    const listed = pageOf(cards, query.limit, sortKey, ({ product }) => at(product));
+    const data = listed.data.map((card) => summaryBody(card, currencyCode));
+    return this.#answer(caller, { data, page: listed.page }, productTags(data), 'brief');
+  }
+
+  @Endpoint(getStorefrontProduct)
+  async product(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof getStorefrontProduct>,
+  ): Answer<typeof getStorefrontProduct> {
+    const reference = referenceOf('product', params.productHandle);
+    const page = found(await this.#reads.product(caller.context, reference), 'Product');
+    const body = productBody(page, caller.profile.currencyCode);
+    return this.#answer(caller, body, productTags([body]));
+  }
+
+  @Endpoint(listStorefrontRecommendations)
+  async recommendations(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, query }: RouteInput<typeof listStorefrontRecommendations>,
+  ): Answer<typeof listStorefrontRecommendations> {
+    const reference = referenceOf('product', params.productHandle);
+    const related = found(
+      await this.#reads.recommendations(caller.context, reference, query.limit),
+      'Product',
+    );
+    const data = related.products.map((card) => summaryBody(card, caller.profile.currencyCode));
+    const of = { id: encodeTypeId(ID_PREFIXES.product, related.of) };
+    return this.#answer(caller, { data }, productTags([of, ...data]), 'brief');
+  }
+
+  @Endpoint(listStorefrontCollections)
+  async collections(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { query }: RouteInput<typeof listStorefrontCollections>,
+  ): Answer<typeof listStorefrontCollections> {
+    if (query.ids !== undefined) {
+      const cards = await this.#reads.collectionsByIds(
+        caller.context,
+        uuidsOf('collection', query.ids),
+      );
+      return this.#answer(
+        caller,
+        { data: cards.map(collectionBody), page: LAST_PAGE },
+        query.ids.map((id) => cacheTags.collection(id)),
+      );
+    }
+    const { request, sortKey, positionOf: at } = orProblem(listRequest(query));
+    const cards = await this.#reads.collections(caller.context, request);
+    const listed = pageOf(cards, query.limit, sortKey, ({ collection }) => at(collection));
+    const data = listed.data.map(collectionBody);
+    return this.#answer(
+      caller,
+      { data, page: listed.page },
+      data.map(({ id }) => cacheTags.collection(id)),
+      'brief',
+    );
+  }
+
+  @Endpoint(getStorefrontCollection)
+  async collection(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof getStorefrontCollection>,
+  ): Answer<typeof getStorefrontCollection> {
+    const reference = referenceOf('collection', params.collectionHandle);
+    const card = found(await this.#reads.collection(caller.context, reference), 'Collection');
+    const body = collectionBody(card);
+    return this.#answer(caller, body, [cacheTags.collection(body.id)]);
+  }
+
+  @Endpoint(listStorefrontCollectionProducts)
+  async collectionProducts(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, query }: RouteInput<typeof listStorefrontCollectionProducts>,
+  ): Answer<typeof listStorefrontCollectionProducts> {
+    const filter = filterOf(query);
+    const cursorKey = cursorKeyOf(query.sort, filter);
+    const page = orProblem(
+      await this.#reads.collectionProducts(
+        caller.context,
+        referenceOf('collection', params.collectionHandle),
+        {
+          order: orderOf(query.sort),
+          filter,
+          facets: query.facets,
+          position: orProblem(positionOf(query.cursor, cursorKey, filter !== null)),
+          limit: query.limit,
+        },
+      ),
+    );
+    const { currencyCode } = caller.profile;
+    const data = page.products.map((card) => summaryBody(card, currencyCode));
+    const { next } = page;
+    const nextCursor = next === null ? null : encodeCursor(cursorKey, cursorValuesOf(next));
+    return this.#answer(
+      caller,
+      {
+        data,
+        page: { nextCursor, hasMore: next !== null },
+        facets: facetsBody(page.facets, currencyCode),
+      },
+      [
+        cacheTags.collection(encodeTypeId(ID_PREFIXES.collection, page.collectionId)),
+        ...productTags(data),
+      ],
+      filter === null && !query.facets ? 'tagged' : 'brief',
+    );
+  }
+}

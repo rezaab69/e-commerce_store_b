@@ -190,7 +190,7 @@ The sequence diagram is in [System architecture §8.1](01-system-architecture.md
 
 - Sections get data **only** through their loader and the SDK hooks. No direct network calls from theme code.
 - Loaders are pure functions of settings and route context; they never read cookies or headers, which keeps public pages visitor-agnostic and cacheable.
-- Every API call made through the data client is tagged automatically with the resources it returns.
+- Every API call made through the data client is tagged automatically with the resources it returns. Its types are derived from the Storefront API's contracts, and `createStorefrontClient` (`@sb/theme-sdk/runtime`) makes it from the typed API client.
 - Loaders have a time budget; on timeout the section renders its empty state and the page still ships.
 - Prices and availability shown on public pages come from cached data and are refreshed by events. The authoritative check happens when adding to the cart and at checkout (CRT-003).
 
@@ -228,7 +228,7 @@ Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`
 
 ## 11. Draft mode and preview
 
-- The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user.
+- The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user. The Storefront API reads it from `X-Preview-Token` since P3-WP3; the editor gets one with P5.1.3.
 - The storefront accepts the token as a URL parameter. In draft mode it renders that instance instead of the published one, bypasses all caches, sends `noindex`, and allows framing only by the admin origin.
 - The token travels in the URL, not in a cookie, because the preview runs inside a cross-site frame where cookies are unreliable. The SDK's `Link` primitive carries the token across navigations automatically.
 - **Shareable preview links** (THM-011) use the same mechanism with a longer-lived, revocable token.

@@ -78,6 +78,30 @@ describe('ExpiringCache', () => {
     expect(await cache.get('c', () => Promise.resolve(2))).toBe(1);
   });
 
+  it('shows what it has cached without loading, while it is fresh', async () => {
+    const clock = manualClock('2026-12-08T10:00:00Z');
+    const cache = new ExpiringCache<string, number>(clock, 60_000);
+
+    expect(cache.peek('a')).toBeUndefined();
+    await cache.get('a', () => Promise.resolve(1));
+    expect(cache.peek('a')).toBe(1);
+    clock.advance(60_000);
+    expect(cache.peek('a')).toBeUndefined();
+  });
+
+  it('leaves out the values it is told not to keep', async () => {
+    const cache = new ExpiringCache<string, number | null>(
+      manualClock('2026-12-08T10:00:00Z'),
+      60_000,
+      10,
+      (value) => value !== null,
+    );
+
+    expect(await cache.get('a', () => Promise.resolve(null))).toBeNull();
+    expect(await cache.get('a', () => Promise.resolve(2))).toBe(2);
+    expect(await cache.get('a', () => Promise.resolve(3))).toBe(2);
+  });
+
   it('reads several keys, loading only the missing ones, in one load', async () => {
     const cache = new ExpiringCache<string, number>(manualClock('2026-12-08T10:00:00Z'), 60_000);
     await cache.get('a', () => Promise.resolve(1));

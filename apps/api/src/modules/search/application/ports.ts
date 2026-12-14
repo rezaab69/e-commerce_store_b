@@ -23,6 +23,19 @@ export interface ProductSearchResult {
   readonly total: number;
 }
 
+export interface FacetRequest {
+  readonly filter: ProductSearchFilter;
+  /** Attributes of the index's filterable set. */
+  readonly facets: readonly string[];
+}
+
+export interface FacetCounts {
+  /** By attribute, then by value, the most frequent first. */
+  readonly counts: Readonly<Record<string, Readonly<Record<string, number>>>>;
+  /** The lowest and highest value of numeric attributes. */
+  readonly ranges: Readonly<Record<string, { readonly min: number; readonly max: number }>>;
+}
+
 /**
  * The search engine (ADR-010). Every read of documents names its store, and the adapter puts the
  * store first in the filter; writes wait until the engine has applied them, and throw when it
@@ -38,8 +51,19 @@ export interface SearchEngine {
     index: string,
     storeId: Uuid,
     filter: ProductSearchFilter,
-    page: { readonly offset: number; readonly limit: number },
+    page: {
+      readonly offset: number;
+      readonly limit: number;
+      /** As in `ProductSearchQuery`; the engine's own order without one. */
+      readonly sort?: readonly string[];
+    },
   ): Promise<readonly string[]>;
+  /** For each request: how often each value of `facets` occurs among the documents it matches. */
+  facets(
+    index: string,
+    storeId: Uuid,
+    requests: readonly FacetRequest[],
+  ): Promise<readonly FacetCounts[]>;
   count(index: string, storeId: Uuid): Promise<number>;
   search(index: string, storeId: Uuid, query: ProductSearchQuery): Promise<ProductSearchResult>;
   /** The names of the indexes that start with `prefix`. */

@@ -64,10 +64,16 @@ const PROBLEM_TYPE = new RegExp(`^${PROBLEM_CONTENT_TYPE.replace('+', '\\+')}\\b
  * What is wrong with a response, by its route's contract; empty when nothing is. A response must
  * have a status the route declares, or one the request pipeline answers (`pipelineStatusesOf`) with
  * problem details. Its body must match the declared schema exactly: a field the schema does not
- * declare is reported, as it would be a leak. A versioned resource must come with its `ETag`.
+ * declare is reported, as it would be a leak. A versioned resource must come with its `ETag`, and
+ * a cacheable one with some `ETag`; the latter may also answer 304.
  */
 export function checkResponse(route: RouteContract, response: ObservedResponse): string[] {
   const where = `${route.operationId} ${String(response.status)}`;
+  if (route.cacheable === true && response.status === 304) {
+    return response.body === undefined && hasEtag(response)
+      ? []
+      : [`${where}: an unchanged response has its ETag and no body`];
+  }
   const declared = route.responses[response.status as HttpStatus];
   if (declared === undefined) {
     if (!pipelineStatusesOf(route).includes(response.status as HttpStatus)) {
@@ -92,10 +98,17 @@ export function checkResponse(route: RouteContract, response: ObservedResponse):
     problems.push(`${where}: the body has fields or values the contract does not declare`);
   }
   if (problem) problems.push(...checkProblemStatus(where, response));
+  if (route.cacheable === true && response.status === route.successStatus && !hasEtag(response)) {
+    problems.push(`${where}: a cacheable response must have an ETag`);
+  }
   if (route.versioned === true && (response.status === route.successStatus || problem)) {
     problems.push(...checkEtag(where, response, problem));
   }
   return problems;
+}
+
+function hasEtag({ etag }: ObservedResponse): boolean {
+  return typeof etag === 'string' && etag !== '';
 }
 
 function checkProblem(where: string, response: ObservedResponse): string[] {

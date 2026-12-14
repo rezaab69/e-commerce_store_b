@@ -3,6 +3,7 @@
 // `pnpm test`, before the integration run.
 import {
   defineRoute,
+  getStorefrontTheme,
   Problem,
   removeMember,
   revokeInvitation,
@@ -13,7 +14,11 @@ import {
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { buildIsolationCases, type StoreIdentifiers } from './isolation-cases.ts';
+import {
+  buildIsolationCases,
+  namesStoreResource,
+  type StoreIdentifiers,
+} from './isolation-cases.ts';
 
 const victim: StoreIdentifiers = {
   storeId: 'store_victim',
@@ -25,6 +30,9 @@ const victim: StoreIdentifiers = {
   jobId: 'job_victim',
   themeId: 'thi_victim',
   key: 'index',
+  publishableKeyId: 'pkey_victim',
+  productHandle: 'prod_victim',
+  collectionHandle: 'col_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -36,6 +44,9 @@ const attacker: StoreIdentifiers = {
   jobId: 'job_attacker',
   themeId: 'thi_attacker',
   key: 'index',
+  publishableKeyId: 'pkey_attacker',
+  productHandle: 'prod_attacker',
+  collectionHandle: 'col_attacker',
 };
 
 const getThing = defineRoute({
@@ -67,9 +78,10 @@ const browse = defineRoute({
   operationId: 'browse',
   surface: 'storefront',
   method: 'GET',
-  path: '/storefront/v1/products',
+  path: '/storefront/v1/products/{productHandle}',
   summary: 'Browse',
-  responses: { 200: z.object({}) },
+  params: z.object({ productHandle: z.string() }),
+  responses: { 200: z.object({}), 401: Problem, 403: Problem, 404: Problem },
 });
 
 describe('buildIsolationCases', () => {
@@ -142,11 +154,18 @@ describe('buildIsolationCases', () => {
     ]);
   });
 
-  it('fails the gate for Storefront API routes until the suite covers them', () => {
-    const { problems } = buildIsolationCases([browse], victim, attacker);
+  it('addresses the victim’s resources in the Storefront API, whose paths name no store', () => {
+    const { cases, problems } = buildIsolationCases([browse], victim, attacker);
 
-    expect(problems).toEqual([
-      'browse (GET /storefront/v1/products): the isolation suite has no cases for the Storefront API yet',
+    expect(problems).toEqual([]);
+    expect(cases.map(({ channel, url }) => `${channel} ${url}`)).toEqual([
+      'path /storefront/v1/products/prod_victim',
+      'own /storefront/v1/products/prod_victim',
+    ]);
+    expect([browse, updateStore, getStorefrontTheme].map(namesStoreResource)).toEqual([
+      true,
+      true,
+      false,
     ]);
   });
 });
