@@ -1,16 +1,23 @@
 // What the API tells browsers, and what it requires of them (security §6.2 and §6.3): security
 // headers on every response; the admin's origin as the only one allowed to call the Auth, Admin
 // and System APIs across origins, with credentials; and, against request forgery, an allowed
-// `Origin` plus a custom header on every change to the Auth and Admin APIs.
+// `Origin` plus a custom header on every change to the Auth and Admin APIs. The Storefront API is
+// for the sites of headless storefronts, which nobody can list here: pages of any origin may call
+// it, without credentials, and the publishable key's own list of origins decides (API design §8).
 import {
+  CACHE_TAGS_HEADER,
   ETAG_HEADER,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
   IF_MATCH_HEADER,
+  IF_NONE_MATCH_HEADER,
   isForgeryProtected,
+  PREVIEW_TOKEN_HEADER,
+  PUBLISHABLE_KEY_HEADER,
   RATE_LIMIT_HEADERS,
   REQUEST_FORGERY_HEADER,
   type RouteContract,
+  surfaceOfPath,
 } from '@sb/contracts';
 import { appError } from '@sb/core';
 
@@ -73,23 +80,40 @@ export function crossOriginPolicy(adminUrl: string): CrossOriginPolicy {
   return { allowedOrigins: new Set([new URL(adminUrl).origin]) };
 }
 
-/** The Storefront API's cross-origin rules come with its publishable keys (P3). */
-function hasAdminCors(route: RouteContract | undefined): boolean {
-  return route?.surface !== 'storefront';
-}
+/** What pages of any origin may send to the Storefront API. */
+const STOREFRONT_REQUEST_HEADERS = [
+  'content-type',
+  PUBLISHABLE_KEY_HEADER,
+  PREVIEW_TOKEN_HEADER,
+  IF_NONE_MATCH_HEADER,
+  IDEMPOTENCY_KEY_HEADER,
+  'traceparent',
+  'tracestate',
+].join(', ');
+
+/** The store, and so the response, depends on the credential and the key's allowed origins. */
+const STOREFRONT_VARY = ['Origin', 'Authorization', PUBLISHABLE_KEY_HEADER, PREVIEW_TOKEN_HEADER]
+  .join(', ')
+  .toLowerCase();
 
 /**
  * The CORS headers of an actual request: an allowed origin may read the response, with
- * credentials; any other gets nothing, which the browser enforces. Responses vary by origin.
+ * credentials; any other gets nothing, which the browser enforces. Responses vary by origin. Those
+ * of the Storefront API are readable from everywhere, and never with credentials.
  */
 export function corsHeaders(
   policy: CrossOriginPolicy,
   origin: string | undefined,
   route: RouteContract | undefined,
 ): Record<string, string> {
-  if (origin === undefined || !policy.allowedOrigins.has(origin) || !hasAdminCors(route)) {
-    return { vary: 'Origin' };
+  if (route?.surface === 'storefront') {
+    return {
+      vary: STOREFRONT_VARY,
+      'access-control-allow-origin': '*',
+      'access-control-expose-headers': `${EXPOSED_HEADERS}, ${CACHE_TAGS_HEADER}`,
+    };
   }
+  if (origin === undefined || !policy.allowedOrigins.has(origin)) return { vary: 'Origin' };
   return {
     vary: 'Origin',
     'access-control-allow-origin': origin,
@@ -102,7 +126,16 @@ export function corsHeaders(
 export function preflightHeaders(
   policy: CrossOriginPolicy,
   origin: string | undefined,
+  path: string,
 ): Record<string, string> {
+  if (surfaceOfPath(path) === 'storefront') {
+    return {
+      'access-control-allow-origin': '*',
+      'access-control-allow-methods': 'GET, POST, PUT, PATCH, DELETE',
+      'access-control-allow-headers': STOREFRONT_REQUEST_HEADERS,
+      'access-control-max-age': String(PREFLIGHT_MAX_AGE_SECONDS),
+    };
+  }
   if (origin === undefined || !policy.allowedOrigins.has(origin)) return { vary: 'Origin' };
   return {
     vary: 'Origin',

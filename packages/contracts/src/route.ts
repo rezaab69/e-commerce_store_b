@@ -61,6 +61,12 @@ export interface RouteDefinition {
    * conflict with the current state (`versionConflictOf`). See `requiresIfMatch`.
    */
   readonly versioned?: true;
+  /**
+   * A `GET` of the Storefront API whose response clients may keep (API design §10.3): it carries an
+   * `ETag`, the cache tags of what it shows and its own `Cache-Control`, and a request with
+   * `If-None-Match` answers 304 while nothing changed.
+   */
+  readonly cacheable?: true;
   /** One property per placeholder of `path`; required when the path has placeholders. */
   readonly params?: z.ZodObject;
   /** Query parameters arrive as strings: number and boolean fields use `z.coerce`. */
@@ -134,7 +140,7 @@ export const STORE_PATH = '/admin/v1/stores/{storeId}';
 /**
  * How a route finds the store it acts on (system architecture §7.2): `store-path` for the Admin
  * API routes under `/admin/v1/stores/{storeId}`, which the tenant interceptor scopes to that store;
- * `storefront` for the Storefront API, whose store comes from the host or a publishable key (P3);
+ * `storefront` for the Storefront API, whose store comes from the request's credential;
  * `null` for a route outside every store. Store routes are the subject of the isolation suite.
  */
 export function storeScopeOf(
@@ -179,6 +185,7 @@ export function defineRoute<const D extends RouteDefinition>(definition: D): Rou
   checkAudit(name, definition);
   checkIdempotency(name, definition);
   checkVersioning(name, definition, successStatus);
+  checkStorefront(name, definition);
   // Verified boundary: successStatusOf returned the one success key of `responses`.
   return Object.freeze({ ...definition, successStatus }) as RouteContract<D>;
 }
@@ -279,6 +286,19 @@ function checkVersioning(name: string, definition: RouteDefinition, success: Suc
       `${name}: a change to a versioned resource declares 412 with versionConflictOf(<resource>)`,
     );
   }
+}
+
+/** A route of the Storefront API needs a credential, and only its reads may be cached. */
+function checkStorefront(name: string, definition: RouteDefinition): void {
+  const storefront = storeScopeOf(definition) === 'storefront';
+  invariant(
+    !storefront || [401, 403, 404].every((status) => Object.hasOwn(definition.responses, status)),
+    `${name}: a Storefront API route declares 401, 403 and 404, its answers without a store`,
+  );
+  invariant(
+    definition.cacheable !== true || (storefront && definition.method === 'GET'),
+    `${name}: only a GET of the Storefront API is cacheable`,
+  );
 }
 
 function hasField(schema: z.ZodType | undefined, field: string): boolean {

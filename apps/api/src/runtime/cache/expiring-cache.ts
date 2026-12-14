@@ -12,15 +12,31 @@ export class ExpiringCache<K, V> {
   readonly #clock: Clock;
   readonly #ttlMs: number;
   readonly #capacity: number;
+  readonly #keeps: (value: V) => boolean;
   readonly #entries = new Map<K, Entry<V>>();
   readonly #loading = new Map<K, Promise<V>>();
   /** Bumped by every invalidation, so a load that began before one keeps nothing. */
   #generation = 0;
 
-  constructor(clock: Clock, ttlMs: number, capacity = 10_000) {
+  /** `keeps` leaves a loaded value uncached, for example what was not found. */
+  constructor(
+    clock: Clock,
+    ttlMs: number,
+    capacity = 10_000,
+    keeps: (value: V) => boolean = () => true,
+  ) {
     this.#clock = clock;
     this.#ttlMs = ttlMs;
     this.#capacity = capacity;
+    this.#keeps = keeps;
+  }
+
+  /** The key's value if it is cached and fresh; loads nothing. */
+  peek(key: K): V | undefined {
+    const entry = this.#entries.get(key);
+    return entry !== undefined && entry.expiresAt > this.#clock.now().getTime()
+      ? entry.value
+      : undefined;
   }
 
   /** The key's value: cached while fresh, otherwise from `load`, which then caches it. */
@@ -87,6 +103,7 @@ export class ExpiringCache<K, V> {
   }
 
   #store(key: K, value: V): void {
+    if (!this.#keeps(value)) return;
     this.#entries.delete(key);
     if (this.#entries.size >= this.#capacity) {
       const oldest = this.#entries.keys().next();

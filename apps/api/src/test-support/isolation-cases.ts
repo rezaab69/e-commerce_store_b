@@ -7,18 +7,22 @@
 // - `query` and `body`: the attacker's own store in the path, the victim's identifiers in the
 //   query or the body wherever the contract has a field of that name; expected nothing of the
 //   victim in the response.
+// - In the Storefront API the store is the credential's, so the attacker sends its own and the
+//   victim's identifiers in the path; the suite expects nothing of the victim either.
 // - `own`: the victim's identifiers as the victim: the control, which must not be 401 or 404, so
 //   the attacks above do not pass merely because the route refuses everyone.
 //
-// The completeness gate: a route whose identifiers the two-store fixture does not provide, or a
-// Storefront API route (P3), is a problem, and the suite fails until the fixture covers it.
+// The completeness gate: a route whose identifiers the two-store fixture does not provide is a
+// problem, and the suite fails until the fixture covers it.
 import { type RouteContract, storeScopeOf } from '@sb/contracts';
 import { z } from 'zod';
 
 /**
  * The identifiers the two-store fixture provides for each store, by parameter name: the store, a
  * member of it (its owner), an open invitation to it, a media file of its library, a product, a
- * collection, a bulk job, its published theme and a template of it.
+ * collection, a bulk job, its published theme and a template of it, and a publishable key; and the
+ * product and the collection as the Storefront API addresses them, by identifiers that no other
+ * store has.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -30,6 +34,9 @@ const FIXTURE_IDENTIFIERS = [
   'jobId',
   'themeId',
   'key',
+  'publishableKeyId',
+  'productHandle',
+  'collectionHandle',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -40,6 +47,11 @@ export interface IsolationCase {
   readonly url: string;
   /** `undefined` for routes without a body. */
   readonly body: Readonly<Record<string, string>> | undefined;
+}
+
+/** Whether a route's path names a resource of one store: another store's answers 404. */
+export function namesStoreResource(route: RouteContract): boolean {
+  return storeScopeOf(route) === 'store-path' || /\{(product|collection)Handle\}/.test(route.path);
 }
 
 const PLACEHOLDER = /\{([^}]+)\}/g;
@@ -71,10 +83,6 @@ export function buildIsolationCases(
     const scope = storeScopeOf(route);
     if (scope === null) continue;
     const name = `${route.operationId} (${route.method} ${route.path})`;
-    if (scope === 'storefront') {
-      problems.push(`${name}: the isolation suite has no cases for the Storefront API yet`);
-      continue;
-    }
     const missing = [...route.path.matchAll(PLACEHOLDER)]
       .map(([, placeholder]) => placeholder ?? '')
       .filter((placeholder) => !isFixtureIdentifier(placeholder));

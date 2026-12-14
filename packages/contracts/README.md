@@ -35,6 +35,7 @@ Then add the route to `ROUTE_CONTRACTS` in `routes.ts`. The API refuses to start
 | An Admin API route that is not `GET` declares `audit: '<resource>.<past-tense verb>'`; no other route declares one | Every change is audited (security §12) |
 | `idempotency: 'required'` only on a `POST` of the Admin or Storefront API | Those `POST`s take an `Idempotency-Key`, optional unless required (API design §6.2); the Auth API's responses set cookies and are never replayed |
 | A `versioned: true` route answers a body with `version` (or none); its `PATCH`, `PUT` or `DELETE` declares `412: versionConflictOf(Resource)` | The `ETag` comes from `version`; a stale `If-Match` answers the current state (API design §6.2) |
+| A Storefront API route declares `401`, `403` and `404`; only its `GET` routes may be `cacheable: true` | The store comes from the credential; a cacheable answer has an `ETag`, cache tags and a `304` (API design §10.3) |
 
 Schemas that appear in several places get a name with `.meta({ id: 'Product' })`; the OpenAPI documents then reference one component instead of repeating it. Query parameters arrive as strings, so number and boolean fields use `z.coerce` or `z.stringbool()`. Schemas must be representable in JSON: `z.date()` fails the OpenAPI build, and so does a transform in a response schema (requests are documented in their input form, so a query parameter may transform).
 
@@ -60,10 +61,12 @@ The API's `runtime/http/pagination.ts` encodes and checks the cursors, and `runt
 | Module | Provides |
 | --- | --- |
 | `route.ts` | `defineRoute`; the inferred types `RouteInput`, `RouteReplyBody` (what a handler returns) and `RouteResponseBody` (what a client receives); `idempotencyOf`, `requiresIfMatch`, `isForgeryProtected`, `isRateLimited`, and `pipelineStatusesOf`, the problems the request pipeline may answer on any route |
-| `request.ts` | `parseRouteInput` (an invalid path parameter is `not_found`; a versioned change without `If-Match` is `precondition_required`; invalid query and body fields are `validation_error`, listed by path) and `serializeResponse` (drops undeclared fields; a mismatch is a defect) |
+| `request.ts` | `parseRouteInput` (an invalid path parameter is `not_found`; a versioned change without `If-Match` is `precondition_required`; invalid query and body fields are `validation_error`, listed by path; the NUL character in an address is invalid) and `serializeResponse` (drops undeclared fields; a mismatch is a defect) |
 | `problem.ts` | The `Problem` schema (RFC 9457), the status and title of every error code, `toProblem`, `versionConflictOf` |
 | `list.ts` | The list helpers above and `PageInfo` |
 | `headers.ts` | The header names of the conventions (`X-Requested-With`, `Idempotency-Key`, `If-Match`, `ETag`, `RateLimit-*`), `etagOf` and `parseIfMatch` |
+| `cache-tags.ts` | `cacheTags`: the names of the cache tags (storefront §8) |
+| `signed-token.ts` | `@sb/contracts/signed-token`, for Node.js only: signed tokens between the platform's processes and their key rings (security §5.3) |
 | `contract-check.ts` | `findRouteContract` and `checkResponse`: whether a response matches its route's contract, for the contract tests |
 | `surfaces.ts` | The surfaces of API design §1 and their base paths |
 | `system.ts` | `GET /healthz`, `GET /readyz`, `GET /version` |

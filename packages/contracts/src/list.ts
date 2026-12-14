@@ -69,6 +69,13 @@ export function sortOrderOf<F extends string>(value: SortValue<F>): SortOrder<F>
     : { field: value as F, direction: 'asc' };
 }
 
+/** The schema of `sort`; `optin` lets a caller leave the parameter out, as its default allows. */
+type SortParam<F extends string> = z.ZodType<
+  SortOrder<F>,
+  SortValue<F> | undefined,
+  z.core.$ZodTypeInternals<SortOrder<F>, SortValue<F> | undefined> & { optin: 'optional' }
+>;
+
 /**
  * `sort`: one of the documented `fields`, ascending, or descending with a leading `-`. The handler
  * receives the parsed `SortOrder`.
@@ -76,7 +83,7 @@ export function sortOrderOf<F extends string>(value: SortValue<F>): SortOrder<F>
 export function sortParam<const F extends string>(
   fields: readonly [F, ...F[]],
   defaultSort: NoInfer<SortValue<F>>,
-): z.ZodType<SortOrder<F>, SortValue<F> | undefined> {
+): SortParam<F> {
   const values = fields.flatMap((field): string[] => [field, `-${field}`]);
   const schema = z
     // Verified boundary: `values` holds at least the two sorts of the first field.
@@ -88,7 +95,7 @@ export function sortParam<const F extends string>(
       description: `\`field\` sorts ascending, \`-field\` descending. Default: \`${defaultSort}\`.`,
     });
   // Verified boundary: the input is a sort of `fields` or absent; the output its SortOrder.
-  return schema as unknown as z.ZodType<SortOrder<F>, SortValue<F> | undefined>;
+  return schema as unknown as SortParam<F>;
 }
 
 /**
@@ -137,7 +144,7 @@ export function rangeFilter<const N extends string, S extends z.ZodType>(
 export type Range<T> = Partial<Readonly<Record<RangeOperator, T>>>;
 
 export function rangeOf<N extends string, T>(
-  query: Readonly<Partial<Record<`${N}[${RangeOperator}]`, T>>>,
+  query: Readonly<Partial<Record<`${N}[${RangeOperator}]`, T | undefined>>>,
   name: N,
 ): Range<T> {
   const range: Partial<Record<RangeOperator, T>> = {};

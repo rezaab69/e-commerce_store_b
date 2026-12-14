@@ -21,6 +21,18 @@ export const IDEMPOTENCY_KEY_PATTERN = /^[\x21-\x7e]{1,255}$/;
 export const ETAG_HEADER = 'etag';
 export const IF_MATCH_HEADER = 'if-match';
 
+/** A `GET` of a cacheable route with the `ETag` it has answers 304 while nothing changed. */
+export const IF_NONE_MATCH_HEADER = 'if-none-match';
+
+/** A headless storefront's publishable key, which names its store (API design §4). */
+export const PUBLISHABLE_KEY_HEADER = 'x-publishable-key';
+
+/** A preview token: the Storefront API answers with the draft theme it names (storefront §11). */
+export const PREVIEW_TOKEN_HEADER = 'x-preview-token';
+
+/** The cache tags of a Storefront API response, separated by commas (storefront §8). */
+export const CACHE_TAGS_HEADER = 'x-cache-tags';
+
 /** The rate-limit headers of every limited response (API design §8). */
 export const RATE_LIMIT_HEADERS = Object.freeze({
   limit: 'ratelimit-limit',

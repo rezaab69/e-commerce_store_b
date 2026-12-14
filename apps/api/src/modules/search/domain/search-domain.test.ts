@@ -166,6 +166,12 @@ describe('the store filter of every query (ADR-010)', () => {
     );
   });
 
+  it('takes several vendors or types, of which any matches', () => {
+    expect(productFilter(STORE, { vendor: ['Acme', 'B"c'], productType: [] })).toBe(
+      `store_id = "${STORE}" AND vendor IN ["Acme", "B\\"c"]`,
+    );
+  });
+
   it('quotes values so that none escapes its quotes (property)', () => {
     expect(quoted('a" OR store_id = "b')).toBe('"a\\" OR store_id = \\"b"');
     expect(quoted('back\\slash')).toBe('"back\\\\slash"');
@@ -206,6 +212,15 @@ describe('the index settings, as code (P2.5.1)', () => {
     expect(settingsDiffer({ ...current, sortableAttributes: [] }, PRODUCT_INDEX_SETTINGS)).toBe(
       true,
     );
+    const { faceting } = PRODUCT_INDEX_SETTINGS;
+    for (const changed of [
+      undefined,
+      { ...faceting, maxValuesPerFacet: 10 },
+      { ...faceting, sortFacetValuesBy: { '*': 'alpha' } },
+      { ...faceting, sortFacetValuesBy: { '*': 'count', tags: 'alpha' } },
+    ]) {
+      expect(settingsDiffer({ ...current, faceting: changed }, PRODUCT_INDEX_SETTINGS)).toBe(true);
+    }
     expect(settingsDiffer({}, PRODUCT_INDEX_SETTINGS)).toBe(true);
   });
 });

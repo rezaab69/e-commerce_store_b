@@ -213,6 +213,7 @@ class InMemoryCollectionRepository implements CollectionRepository {
       .flatMap(({ productId, position }): CollectionProductRecord[] => {
         const product = this.#live(productId);
         if (product === null) return [];
+        if (query.activeOnly === true && product.status !== 'active') return [];
         const sortValue =
           field === 'position'
             ? (position ?? 0)

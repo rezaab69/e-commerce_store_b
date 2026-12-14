@@ -209,8 +209,13 @@ class InvitationQueueCloser implements OnApplicationShutdown {
     AccountOrganizationHook,
     // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
     { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
+    {
+      provide: StoreDirectory,
+      inject: [DATABASE],
+      useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
+    },
   ],
-  exports: [STORE_ACCESS, ProvisioningSteps],
+  exports: [STORE_ACCESS, ProvisioningSteps, StoreDirectory],
 })
 export class TenancyModule {}
 

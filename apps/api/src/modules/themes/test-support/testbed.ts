@@ -19,6 +19,7 @@ import type {
   ThemeCatalog,
   ThemeRepository,
 } from '../application/ports.ts';
+import { ShownThemes } from '../application/shown-themes.ts';
 import { ThemeUseCases } from '../application/themes.ts';
 
 interface StoredRevision {
@@ -305,6 +306,8 @@ function catalogOf(
 
 export interface ThemesTestbed {
   readonly useCases: ThemeUseCases;
+  /** What the Storefront API reads of the same themes. */
+  readonly shown: ShownThemes;
   readonly themes: InMemoryThemes;
   readonly clock: ManualClock;
   readonly events: PublishedEvent[];
@@ -321,8 +324,10 @@ export function createThemesTestbed(): ThemesTestbed {
   const storeId = ids.next();
   const themes = new InMemoryThemes();
   const events: PublishedEvent[] = [];
+  const catalog = catalogOf([BASE_THEME], [baseThemeId]);
   const testbed: { -readonly [K in keyof ThemesTestbed]: ThemesTestbed[K] } = {
     themes,
+    shown: new ShownThemes({ themes: () => themes, catalog }),
     clock,
     events,
     baseThemeId,
@@ -334,7 +339,7 @@ export function createThemesTestbed(): ThemesTestbed {
     clock,
     ids,
     themes: () => themes,
-    catalog: catalogOf([BASE_THEME], [baseThemeId]),
+    catalog,
     limits: {
       allowsMore: (_storeId, instances, adding) => {
         const limit = testbed.maxInstances;

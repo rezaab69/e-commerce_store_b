@@ -40,10 +40,13 @@ export default defineConfig({
         'src/modules/media/infrastructure/postgres-media-repository.ts',
         'src/runtime/storage/s3-object-storage.ts',
         // The catalog's database (catalog.int.test.ts, catalog-performance.int.test.ts,
-        // collections.int.test.ts).
+        // collections.int.test.ts, storefront.int.test.ts).
         'src/modules/catalog/infrastructure/postgres-product-repository.ts',
         'src/modules/catalog/infrastructure/postgres-collection-repository.ts',
         'src/modules/catalog/infrastructure/catalog-products.ts',
+        'src/modules/catalog/infrastructure/storefront-catalog.ts',
+        // The storefront module's database (storefront.int.test.ts).
+        'src/modules/storefront/infrastructure/postgres-publishable-keys.ts',
         // The search module's engine and queue table (search.int.test.ts).
         'src/modules/search/infrastructure/meilisearch-engine.ts',
         'src/modules/search/infrastructure/postgres-index-queue.ts',

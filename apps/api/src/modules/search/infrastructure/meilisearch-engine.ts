@@ -9,6 +9,8 @@ import { type IndexSettings, settingsDiffer } from '../domain/index-settings.ts'
 import type { ProductDocument } from '../domain/product-document.ts';
 import { productFilter, type ProductSearchFilter } from '../domain/search-filter.ts';
 import type {
+  FacetCounts,
+  FacetRequest,
   ProductSearchQuery,
   ProductSearchResult,
   SearchEngine,
@@ -38,8 +40,17 @@ function codeOf(error: unknown): string | undefined {
 export class MeilisearchEngine implements SearchEngine {
   readonly #client: Meilisearch;
 
-  constructor(options: { readonly url: string; readonly apiKey: string }) {
-    this.#client = new Meilisearch({ host: options.url, apiKey: options.apiKey });
+  constructor(options: {
+    readonly url: string;
+    readonly apiKey: string;
+    /** How long a request may take, where someone waits for the answer; no limit by default. */
+    readonly timeoutMs?: number;
+  }) {
+    this.#client = new Meilisearch({
+      host: options.url,
+      apiKey: options.apiKey,
+      ...(options.timeoutMs === undefined ? {} : { timeout: options.timeoutMs }),
+    });
   }
 
   async #applied(
@@ -69,6 +80,10 @@ export class MeilisearchEngine implements SearchEngine {
         searchableAttributes: [...settings.searchableAttributes],
         filterableAttributes: [...settings.filterableAttributes],
         sortableAttributes: [...settings.sortableAttributes],
+        faceting: {
+          maxValuesPerFacet: settings.faceting.maxValuesPerFacet,
+          sortFacetValuesBy: { ...settings.faceting.sortFacetValuesBy },
+        },
       }),
     );
   }
@@ -89,7 +104,11 @@ export class MeilisearchEngine implements SearchEngine {
     index: string,
     storeId: Uuid,
     filter: ProductSearchFilter,
-    page: { readonly offset: number; readonly limit: number },
+    page: {
+      readonly offset: number;
+      readonly limit: number;
+      readonly sort?: readonly string[];
+    },
   ): Promise<readonly string[]> {
     const { results } = await this.#client
       .index<{ id: string }>(index)
@@ -98,8 +117,29 @@ export class MeilisearchEngine implements SearchEngine {
         fields: ['id'],
         offset: page.offset,
         limit: page.limit,
+        ...(page.sort === undefined ? {} : { sort: [...page.sort] }),
       });
     return results.map(({ id }) => id);
+  }
+
+  async facets(
+    index: string,
+    storeId: Uuid,
+    requests: readonly FacetRequest[],
+  ): Promise<readonly FacetCounts[]> {
+    const { results } = await this.#client.multiSearch({
+      queries: requests.map(({ filter, facets }) => ({
+        indexUid: index,
+        q: '',
+        filter: productFilter(storeId, filter),
+        facets: [...facets],
+        limit: 0,
+      })),
+    });
+    return results.map(({ facetDistribution, facetStats }) => ({
+      counts: facetDistribution ?? {},
+      ranges: facetStats ?? {},
+    }));
   }
 
   async count(index: string, storeId: Uuid): Promise<number> {

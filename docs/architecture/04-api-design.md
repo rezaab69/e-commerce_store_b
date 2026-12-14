@@ -63,13 +63,15 @@ A build check fails if a controller route has no contract, a contract has no han
 | Client | Mechanism |
 | --- | --- |
 | **Admin app** | Opaque session token in a `__Host-` cookie (`HttpOnly`, `Secure`, `SameSite=Lax`). Sessions are stored server-side, hashed, and revocable. State-changing requests must carry an allowed `Origin` and the custom header `X-Requested-With` (any value), which together defeat cross-site request forgery (security §6.3) |
-| **First-party storefront server** | Short-lived signed service token plus the store resolved from the request host. Forwards the shopper's cart token and customer session token as headers |
-| **Headless storefront** | Publishable key identifying the store (safe to expose in a browser), plus cart and customer tokens returned by the API |
+| **First-party storefront server** | `Authorization: Bearer` with a signed service token (five minutes, audience `sb-storefront-api`; `@sb/contracts/signed-token`) that names the request's host or the store. Forwards the shopper's cart token and customer session token as headers |
+| **Headless storefront** | `X-Publishable-Key`: a key identifying the store (safe to expose in a browser), limited to chosen origins if the merchant wants, plus cart and customer tokens returned by the API |
 | **Shopper** | Customer session token issued after one-time email code verification; valid for one store only |
 | **API token** (P8) | `Authorization: Bearer` token, store-scoped, limited to chosen permissions |
 | **App** (P8) | OAuth 2.0 authorization code with PKCE; access tokens carry granted scopes |
 | **Platform staff** (P7) | Separate session realm on a separate origin; single sign-on and MFA mandatory |
 | **Provider webhooks** | Signature verification with the secret of the matching provider configuration; raw body preserved for verification |
+
+A Storefront API request carries exactly one of the two credentials, and its store is the credential's, never a part of the address. No credential, two of them, or a wrong one answers `401`; a host or store that does not exist, `404`; a key used from an origin it does not allow, `403` (a request without `Origin` comes from a server and is accepted). A `suspended` or `closed` store answers `403` with `meta.storeStatus` on every route but `GET /store`, from which a storefront learns which page to show. `X-Preview-Token` (an hour, one draft theme of one store, made for one staff member) adds the draft to what the theme routes answer; one that does not fit the store answers `401`.
 
 ## 5. Authorization
 
@@ -198,8 +200,8 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 | --- | --- |
 | Auth API | 20 requests/s per client, burst 40, for every request; besides, 5 attempts per minute per IP and per account on sign-up, sign-in and password resets, with progressive delay (identity module) |
 | Admin API | 20 requests/s per store per client, burst 40 |
-| Storefront API — headless | 50 requests/s per store per IP, burst 100 (the per-store subject arrives with publishable keys, P3) |
-| Storefront API — first-party server | Protected at the edge per IP; service calls are not counted against the store |
+| Storefront API — headless | 50 requests/s per store per IP, burst 100; requests without a known credential count per IP alone, so made-up keys share one bucket |
+| Storefront API — first-party server | Protected at the edge per IP; service calls are not limited by the API |
 | Cart mutations | 10 requests/s per cart |
 | Bulk jobs | 2 concurrent per store |
 
@@ -248,6 +250,7 @@ Store level — all under `/stores/{storeId}`:
 | `GET /locations` · `GET /inventory/levels` · `POST /inventory/adjustments` · `GET /inventory/movements` | Inventory (`inventory:read`, `inventory:write`). Levels list a location's (the default one without `locationId`) live variants in variant order, filtered by `productId` or `variantId`, each named by its `product` (`id`, `title`) and `variant` (`title`, `sku`) since P2-WP6, with `available`, the variant's tracking and policy, and `availableForSale`. An adjustment carries a `reason` and 1 to 100 changes at one location, each a `delta` or a counted `onHand`; all apply or none. Taking more than a "stop selling" variant has answers `409 insufficient_stock` (`meta.variantId`, `meta.available`); unknown, repeated or untracked variants answer `422` by field. Movements list the ledger newest first, filtered by location, product (removed variants included) or variant | P2 |
 | `GET, POST /bulk-jobs` · `GET /bulk-jobs/{id}` · `POST /bulk-jobs/{id}/start` · `POST /bulk-jobs/{id}/cancel` | Imports and exports (§6.2; CAT-008, INV-006). The routes need `products:read`; each kind needs its own permission to create or cancel: `product_import` `products:write`, `product_export` `products:read`, `inventory_import` `inventory:write`, `inventory_export` `inventory:read`, and a job of a kind the caller may not see answers `404`. An import takes a UTF-8 CSV file of at most 50 MiB and 50,000 rows, with `dryRun` to check every row, images included, and change nothing. A product import upserts by handle, and variants by SKU, then by option values; a product that would not change is not written. Images come by URL through the hardened fetcher (security §6.5), or as `med_…` identifiers of the library; an image already in the library, by checksum, is reused. A stock import sets on-hand quantities by variant ID or SKU, at the location named or the default one. A product export takes the product list's filters; a stock export, a location or every location. The list is newest first; the format is in `apps/api/src/modules/bulk/README.md` | P2 |
 | `GET /themes/catalog` · `GET, POST /themes` · `GET, PATCH, DELETE /themes/{id}` · `GET, PUT /themes/{id}/settings` · `GET /themes/{id}/templates` · `GET, PUT /themes/{id}/templates/{key}` · `POST /themes/{id}/publish` | Theme instances, settings, templates, publishing (`themes:read`, `themes:write`, `themes:publish`; P3-WP2). The catalog lists the themes the platform ships with their major versions; `POST /themes` installs one (the newest major unless `major` is given) as a draft with its default templates, within the plan's `themes.max_instances`, which counts the library and not working copies. Every store has a published theme from provisioning. An instance, its settings and each template are versioned (§6.2). Settings and template documents are validated against the theme's manifest and answer `422` with a path per problem (`settings.pageWidth`, `document.sections.hero.settings.alignment`, `document.order[3]`); rich text is sanitized. The published instance is never written directly: its first change creates its working copy (storefront §12.4) with the same settings, templates and versions, which every later read and write of its settings and templates goes to, and `hasUnpublishedChanges` is true until it is published. `PATCH` renames; `DELETE` removes a draft and answers `409` for the published instance. `POST /publish` publishes the working copy, or makes a draft the published instance and the previous one a draft, in one transaction, after validating every setting and template (`422` by path, as `templates.index.order[0]`); the published instance without changes answers `409`. `DELETE /themes/{id}/templates/{key}` comes with alternate templates (P5, THM-010) | P3 |
+| `GET, POST /publishable-keys` · `DELETE /publishable-keys/{id}` | Keys of headless storefronts (`settings:read`, `settings:write`; P3-WP3): a name, the key itself, which is no secret and stays readable, and the browser origins that may use it (none: any). At most 20 per store (`409` beyond). A key is never changed; a deleted one stops working at once | P3 |
 | `POST /themes/{id}/duplicate` · `GET /themes/{id}/revisions` · `POST /themes/{id}/revisions/{revisionId}/restore` · `GET, POST /themes/{id}/preview-links` · `DELETE /themes/{id}/preview-links/{linkId}` · `POST /themes/{id}/preview-session` | Editor lifecycle | P5 |
 | `GET, POST /menus` · `GET, PUT, DELETE /menus/{id}` | Navigation | P3 |
 | `GET, POST /customers` · `GET, PATCH /customers/{id}` · `GET, POST /customers/{id}/addresses` | Customers | P4 |
@@ -276,8 +279,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET /store` | Public store profile: name, locale, currency, status, published theme reference | P3 |
 | `GET /theme` · `GET /theme/templates/{key}` | Published theme settings and templates; draft versions with a preview token | P3 |
 | `GET /menus/{handle}` | Navigation | P3 |
-| `GET /products` · `GET /products/{handle}` · `GET /products/{handle}/recommendations` | Catalog — active products only | P3 |
-| `GET /collections` · `GET /collections/{handle}` · `GET /collections/{handle}/products` | Collections with filters, facets and sorting | P3 |
+| `GET /products` · `GET /products/{handle}` · `GET /products/{handle}/recommendations` | Catalog — active products only. The list sorts by `createdAt` (default, newest first) or `title`, or answers exactly `ids` in their order. `price` is the lowest of the variants. Recommendations: the products that share most published collections, then the type, then the vendor (at most 12) | P3 |
+| `GET /collections` · `GET /collections/{handle}` · `GET /collections/{handle}/products` | Published collections. Products come in the collection's own order or by `title`, `price` or `createdAt`; filters `available`, `vendor`, `productType`, `tag` (repeatable: any of the values) and `price[gte]` … `price[lt]`; `facets=true` adds the counts, each without its own filter. While the search engine is down, filters answer `503` and `facets` is `null` | P3 |
 | `GET /search` · `GET /search/suggest` | Search and predictive search | P3 |
 | `GET /pages/{handle}` · `GET /blogs/{handle}` · `GET /blogs/{handle}/articles/{articleHandle}` · `GET /policies/{type}` · `GET /redirects/resolve` | Content | P3–P5 |
 | `POST /carts` · `GET, PATCH /carts/{id}` · `POST /carts/{id}/lines` · `PATCH, DELETE /carts/{id}/lines/{lineId}` | Cart | P4 |
@@ -289,6 +292,10 @@ Store level — all under `/stores/{storeId}`:
 | `GET, PATCH /customers/me` · `GET /customers/me/orders` · `GET, POST /customers/me/addresses` · `PATCH, DELETE /customers/me/addresses/{id}` | Shopper account | P4 |
 | `POST /forms/contact` · `POST /subscribers` | Contact form; newsletter sign-up | P5 |
 | `POST /events` | First-party analytics events | P6 |
+
+Where a path takes a `{handle}`, it takes the resource's identifier too. What shoppers cannot see answers `404`, as if it did not exist.
+
+**Caching.** Every `GET` sends a weak `ETag`, answers a matching `If-None-Match` with `304`, and names what it shows in `X-Cache-Tags` (storefront §8), comma-separated: the storefront keeps the answer under those tags. `Cache-Control` says how long without asking: `private, no-cache` where a tag covers every change; `private, max-age=30` for lists that a new product or collection would join and for filtered or faceted views; `private, no-store` for drafts. `private`, because the store comes from a header that shared caches do not know. Errors are `no-store`.
 
 ### 10.4 Platform API and inbound webhooks
 

@@ -1,13 +1,8 @@
+import type { CacheTag } from '@sb/contracts';
 import { money } from '@sb/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  type CacheTag,
-  cacheTags,
-  type Reference,
-  type StorefrontClient,
-  tagStorefrontClient,
-} from './client.ts';
+import { type Reference, type StorefrontClient, tagStorefrontClient } from './client.ts';
 import type { RichTextHtml, StorefrontProductSummary } from './types.ts';
 
 const summary = (id: string): StorefrontProductSummary => ({
@@ -34,12 +29,15 @@ function fakeClient(): StorefrontClient {
             ? null
             : {
                 ...summary('p1'),
-                description: html,
+                descriptionHtml: html,
                 productType: null,
                 tags: [],
                 images: [],
                 options: [],
                 variants: [],
+                seo: { title: null, description: null },
+                publishedAt: null,
+                updatedAt: '2026-12-14T12:00:00.000Z',
               },
         ),
       ),
@@ -51,7 +49,17 @@ function fakeClient(): StorefrontClient {
     collections: {
       get: vi.fn(() => Promise.resolve(null)),
       list: vi.fn(() =>
-        Promise.resolve([{ id: 'c1', handle: 'c1', title: 'C', description: html, image: null }]),
+        Promise.resolve([
+          {
+            id: 'c1',
+            handle: 'c1',
+            title: 'C',
+            descriptionHtml: html,
+            image: null,
+            seo: { title: null, description: null },
+            updatedAt: '2026-12-14T12:00:00.000Z',
+          },
+        ]),
       ),
       products: collectionProducts,
     },
@@ -110,28 +118,6 @@ describe('tagStorefrontClient', () => {
       'product:p3',
       'collection:c9',
       'product:p4',
-    ]);
-  });
-});
-
-describe('cacheTags', () => {
-  it('names the tags of storefront §8', () => {
-    expect([
-      cacheTags.store('s'),
-      cacheTags.theme('t'),
-      cacheTags.product('p'),
-      cacheTags.collection('c'),
-      cacheTags.menu('m'),
-      cacheTags.page('g'),
-      cacheTags.article('a'),
-    ]).toEqual([
-      'store:s',
-      'theme:t',
-      'product:p',
-      'collection:c',
-      'menu:m',
-      'page:g',
-      'article:a',
     ]);
   });
 });

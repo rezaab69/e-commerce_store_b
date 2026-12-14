@@ -29,6 +29,7 @@ import { CatalogProducts } from './infrastructure/catalog-products.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
+import { StorefrontCatalog } from './infrastructure/storefront-catalog.ts';
 import { StockedVariantsRegistry } from './infrastructure/stocked-variants.ts';
 import { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
 import { CollectionsController } from './interface/collections.controller.ts';
@@ -137,8 +138,15 @@ class CatalogMediaRegistration implements OnModuleInit {
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
+    {
+      // The catalog as shoppers see it (P3-WP3).
+      provide: StorefrontCatalog,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new StorefrontCatalog(units),
+    },
   ],
   exports: [
+    StorefrontCatalog,
     VariantListenerRegistry,
     StockedVariantsRegistry,
     CollectionStockRegistry,

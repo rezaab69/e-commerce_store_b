@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { type ApiSurface, isRateLimited, type RouteContract, storeScopeOf } from '@sb/contracts';
 import type { Clock } from '@sb/core';
 
+import type { StorefrontClient } from '../tenant/storefront-context.ts';
 import { sessionTokenOf } from './session-token.ts';
 import {
   type BucketState,
@@ -20,8 +21,7 @@ import {
 /**
  * The initial limits of API design §8, to be tuned from production data. The Auth API's attempt
  * limits (5 a minute per IP and per account, on sign-up, sign-in and password resets) are the
- * identity module's; this one bounds every request. The Storefront API's per-store subject comes
- * with its credentials (P3).
+ * identity module's; this one bounds every request.
  */
 export const RATE_LIMIT_RULES: Readonly<Partial<Record<ApiSurface, TokenBucketRule>>> =
   Object.freeze({
@@ -48,13 +48,24 @@ export interface LimitedRequest {
  * session (per session) or, without one, the address (per IP); a route of a store has a bucket per
  * store and client, so that a client busy in one store does not slow it in another. Keys are
  * hashed: Valkey holds no address, token or store identifier.
+ *
+ * In the Storefront API a headless client draws from a bucket of its store and address. The
+ * storefront server is not limited: every shopper's request comes through its few addresses, and
+ * it limits shoppers itself. A request whose credential this process does not know (`storefront`
+ * is `null`) draws from its address's bucket, so that made-up keys find no fresh one.
  */
 export function bucketOf(
   route: RouteContract,
   request: LimitedRequest,
+  storefront: StorefrontClient | null = null,
 ): { readonly key: string; readonly rule: TokenBucketRule } | null {
   const rule = RATE_LIMIT_RULES[route.surface];
   if (rule === undefined || !isRateLimited(route)) return null;
+  if (storeScopeOf(route) === 'storefront') {
+    if (storefront?.kind === 'first_party') return null;
+    const subject = storefront === null ? '' : `store:${storefront.storeId}|`;
+    return { key: bucketKey(route, `${subject}ip:${request.ip}`), rule };
+  }
   const token = sessionTokenOf(request.headers.cookie);
   const client = token === undefined ? `ip:${request.ip}` : `session:${token}`;
   const storeId =
@@ -62,8 +73,11 @@ export function bucketOf(
       ? (Reflect.get(request.params ?? {}, 'storeId') as unknown)
       : undefined;
   const subject = typeof storeId === 'string' ? `store:${storeId}|${client}` : client;
-  const digest = createHash('sha256').update(subject).digest('hex');
-  return { key: `ratelimit:${route.surface}:${digest}`, rule };
+  return { key: bucketKey(route, subject), rule };
+}
+
+function bucketKey(route: RouteContract, subject: string): string {
+  return `ratelimit:${route.surface}:${createHash('sha256').update(subject).digest('hex')}`;
 }
 
 /** The ioredis command used; an unreachable server rejects it at once. */

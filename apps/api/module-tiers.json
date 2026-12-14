@@ -17,6 +17,6 @@
     ["cart"],
     ["orders"],
     ["checkout"],
-    ["notifications", "search", "analytics", "webhooks", "bulk"]
+    ["notifications", "search", "analytics", "webhooks", "bulk", "storefront"]
   ]
 }

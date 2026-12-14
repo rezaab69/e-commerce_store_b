@@ -1,5 +1,5 @@
-import { createStore, getHealth, getStore, signIn } from '@sb/contracts';
-import { manualClock } from '@sb/core';
+import { createStore, getHealth, getStore, getStorefrontStore, signIn } from '@sb/contracts';
+import { manualClock, type Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -69,6 +69,23 @@ describe('bucketOf (API design §8)', () => {
     )?.key;
 
     expect(key).not.toMatch(/203\.0\.113\.7|secret|store_/);
+  });
+
+  it('counts headless clients by store and address, and unknown ones by address alone', () => {
+    const storeA = '0193c0a0-0000-7000-8000-00000000000a' as Uuid;
+    const storeB = '0193c0a0-0000-7000-8000-00000000000b' as Uuid;
+    const key = (storeId: Uuid | null, ip?: string) =>
+      bucketOf(
+        getStorefrontStore,
+        request(ip === undefined ? {} : { ip }),
+        storeId === null ? null : { kind: 'headless', storeId },
+      )?.key;
+
+    expect(key(storeA)).toBe(key(storeA));
+    expect(new Set([key(storeA), key(storeB), key(storeA, '198.51.100.1'), key(null)]).size).toBe(
+      4,
+    );
+    expect(bucketOf(getStorefrontStore, request(), { kind: 'first_party' })).toBeNull();
   });
 
   it('does not limit the system routes', () => {

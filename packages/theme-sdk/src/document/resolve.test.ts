@@ -20,6 +20,8 @@ const IMAGE: StorefrontImage = {
   width: 1600,
   height: 900,
   alt: 'A paper lantern',
+  focalPoint: null,
+  sizes: [{ width: 1600, url: 'https://img.example/lantern.jpg' }],
 };
 
 const REFERENCES: References = {

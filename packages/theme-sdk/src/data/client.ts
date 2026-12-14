@@ -1,7 +1,9 @@
 // The `storefront` data client (storefront §3.2, §7, §8): the only way a loader reads data. The
-// runtime builds the client over the Storefront API (P3-WP3, P3-WP4) and wraps it with
+// runtime builds the client over the Storefront API (`createStorefrontClient`) and wraps it with
 // `tagStorefrontClient`, so every call records the cache tags of what it returned and a change to
 // any of them invalidates the page.
+import { type CacheTag, cacheTags } from '@sb/contracts';
+
 import type {
   StorefrontCollection,
   StorefrontMenu,
@@ -45,26 +47,6 @@ export interface StorefrontClient {
     get(reference: Reference): Promise<StorefrontPage | null>;
   };
 }
-
-/** A cache tag (storefront §8): what a cached response or page depends on. */
-export type CacheTag =
-  | `store:${string}`
-  | `theme:${string}`
-  | `product:${string}`
-  | `collection:${string}`
-  | `menu:${string}`
-  | `page:${string}`
-  | `article:${string}`;
-
-export const cacheTags = Object.freeze({
-  store: (id: string): CacheTag => `store:${id}`,
-  theme: (instanceId: string): CacheTag => `theme:${instanceId}`,
-  product: (id: string): CacheTag => `product:${id}`,
-  collection: (id: string): CacheTag => `collection:${id}`,
-  menu: (id: string): CacheTag => `menu:${id}`,
-  page: (id: string): CacheTag => `page:${id}`,
-  article: (id: string): CacheTag => `article:${id}`,
-});
 
 function byId(reference: Reference): string | null {
   return 'id' in reference ? reference.id : null;

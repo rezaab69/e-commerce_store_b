@@ -44,7 +44,12 @@ export const API_SURFACES: Readonly<Record<ApiSurface, ApiSurfaceInfo>> = Object
   },
   storefront: {
     title: 'Storefront API',
-    description: 'Catalog, cart, checkout and accounts for first-party and headless storefronts.',
+    description:
+      'The catalog and theme of one store, for the platform’s storefront and headless ones. The ' +
+      'store is the credential’s: a headless storefront sends its publishable key as ' +
+      '`X-Publishable-Key`, from any origin the key allows, without cookies. Responses carry an ' +
+      '`ETag`, answer 304 to a matching `If-None-Match`, and list their cache tags in ' +
+      '`X-Cache-Tags`.',
     basePath: '/storefront/v1',
   },
   platform: {

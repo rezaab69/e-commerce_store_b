@@ -6,6 +6,9 @@ import type { Uuid } from '@sb/core';
 import { sellable } from '../domain/stock.ts';
 import type { InventoryDependencies, InventoryRepository } from './ports.ts';
 
+/** Variants per query: a page of products can have more than PostgreSQL takes as parameters. */
+const CHUNK = 5_000;
+
 export class InventoryAvailability {
   readonly #variants: Pick<InventoryDependencies['variants'], 'settings'>;
   readonly #inventory: () => Pick<InventoryRepository, 'availableOf'>;
@@ -20,14 +23,15 @@ export class InventoryAvailability {
 
   /** For each live variant among `variantIds`: whether it can be bought. Others are absent. */
   async forSale(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, boolean>> {
-    if (variantIds.length === 0) return new Map();
-    const settings = await this.#variants.settings(variantIds, { lock: false });
-    const available = await this.#inventory().availableOf([...settings.keys()]);
-    return new Map(
-      [...settings.values()].map((variant) => [
-        variant.id,
-        sellable(available.get(variant.id) ?? 0, variant),
-      ]),
-    );
+    const forSale = new Map<Uuid, boolean>();
+    for (let start = 0; start < variantIds.length; start += CHUNK) {
+      const chunk = variantIds.slice(start, start + CHUNK);
+      const settings = await this.#variants.settings(chunk, { lock: false });
+      const available = await this.#inventory().availableOf([...settings.keys()]);
+      for (const variant of settings.values()) {
+        forSale.set(variant.id, sellable(available.get(variant.id) ?? 0, variant));
+      }
+    }
+    return forSale;
   }
 }

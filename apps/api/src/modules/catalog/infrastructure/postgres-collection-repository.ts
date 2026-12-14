@@ -361,7 +361,8 @@ class PostgresCollectionRepository extends TenantRepository implements Collectio
       from tenant.collection_products cp
       join tenant.products p on p.store_id = cp.store_id and p.id = cp.product_id
       where cp.store_id = ${this.storeId} and cp.collection_id = ${query.collectionId}
-        and p.deleted_at is null ${after}
+        and p.deleted_at is null ${query.activeOnly === true ? sql`and p.status = 'active'` : sql``}
+        ${after}
       order by sort_value ${order}, p.id ${order}
       limit ${query.limit}`);
     return result.rows.map((row) => ({

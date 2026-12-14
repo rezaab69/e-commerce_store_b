@@ -16,6 +16,11 @@
 // runs, and its response stored after (in the store's unit of work) or the claim released; a
 // retry gets the stored response. A versioned resource's response carries its `ETag`; a change to
 // one receives `If-Match` as `expectedVersion`, and a `versionConflict` becomes 412.
+//
+// A route of the Storefront API is admitted by its credential instead (`StorefrontAccess`), and
+// gets `@CurrentStorefront()`. It opens its units of work itself: some of its reads ask the search
+// engine in between, and no transaction stays open across a network call. Its handler returns
+// `cacheable(body, …)`, from which the response gets its `ETag`, cache headers and 304.
 import {
   applyDecorators,
   type CallHandler,
@@ -39,6 +44,7 @@ import {
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
   IF_MATCH_HEADER,
+  IF_NONE_MATCH_HEADER,
   isPermission,
   parseRouteInput,
   type RouteContract,
@@ -69,7 +75,15 @@ import {
   type StoreAccess,
   type StoreContext,
 } from '../tenant/store-context.ts';
-import { CLOCK, IDEMPOTENCY_STORE, STORE_ACCESS } from '../tokens.ts';
+import type { StorefrontAccess, StorefrontCaller } from '../tenant/storefront-context.ts';
+import { CLOCK, IDEMPOTENCY_STORE, STORE_ACCESS, STOREFRONT_ACCESS } from '../tokens.ts';
+import {
+  type Cacheable,
+  cachingHeaders,
+  contentEtag,
+  isCacheable,
+  matchesEtag,
+} from './cacheable.ts';
 import { VersionConflictException, versionConflictProblem, versionOf } from './concurrency.ts';
 import {
   decideOnRecord,
@@ -96,6 +110,9 @@ const inputs = new WeakMap<FastifyRequest, unknown>();
 
 /** The store context of each request to a store route, for `@CurrentStore()`. */
 const stores = new WeakMap<FastifyRequest, StoreContext>();
+
+/** The caller of each request to the Storefront API, for `@CurrentStorefront()`. */
+const callers = new WeakMap<FastifyRequest, StorefrontCaller>();
 
 /** `/stores/{storeId}` → `/stores/:storeId`, the path syntax of the router. */
 export function toRouterPath(path: string): string {
@@ -136,6 +153,15 @@ export const CurrentStore = createParamDecorator((_data: unknown, context: Execu
   return store;
 });
 
+/** The `StorefrontCaller` of a request to a route of the Storefront API. */
+export const CurrentStorefront = createParamDecorator(
+  (_data: unknown, context: ExecutionContext) => {
+    const caller = callers.get(context.switchToHttp().getRequest<FastifyRequest>());
+    invariant(caller !== undefined, '@CurrentStorefront() is only available in the Storefront API');
+    return caller;
+  },
+);
+
 const REPLY = Symbol('sb:reply');
 
 /** A response with a status other than the route's success status. */
@@ -175,6 +201,8 @@ interface Settled {
   readonly status: HttpStatus;
   /** The serialized body; `undefined` for a response without one. */
   readonly body: unknown;
+  /** How the response of a `cacheable` route may be kept. */
+  readonly caching?: Pick<Cacheable<unknown>, 'tags' | 'freshness'>;
 }
 
 /** The key a request claimed, and whose it is. */
@@ -191,6 +219,7 @@ export class EndpointInterceptor implements NestInterceptor {
   readonly #audit: Pick<StoreAuditTrail, 'record'> | undefined;
   readonly #clock: Clock | undefined;
   readonly #keys: IdempotencyStore | undefined;
+  readonly #storefront: StorefrontAccess | undefined;
 
   /**
    * An application without routes of a store, such as a module's test, needs no store access;
@@ -203,6 +232,7 @@ export class EndpointInterceptor implements NestInterceptor {
     @Optional() @Inject(StoreAuditTrail) audit?: Pick<StoreAuditTrail, 'record'>,
     @Optional() @Inject(CLOCK) clock?: Clock,
     @Optional() @Inject(IDEMPOTENCY_STORE) keys?: IdempotencyStore,
+    @Optional() @Inject(STOREFRONT_ACCESS) storefront?: StorefrontAccess,
   ) {
     this.#reflector = reflector;
     this.#access = access;
@@ -210,6 +240,7 @@ export class EndpointInterceptor implements NestInterceptor {
     this.#audit = audit;
     this.#clock = clock;
     this.#keys = keys;
+    this.#storefront = storefront;
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -230,8 +261,9 @@ export class EndpointInterceptor implements NestInterceptor {
     response: FastifyReply,
     next: CallHandler,
   ): Promise<unknown> {
-    const store =
-      storeScopeOf(route) === 'store-path' ? await this.#admit(route, request) : undefined;
+    const scope = storeScopeOf(route);
+    const store = scope === 'store-path' ? await this.#admit(route, request) : undefined;
+    if (scope === 'storefront') await this.#admitToStorefront(route, request);
     const input = parseRouteInput(route, {
       params: request.params,
       query: request.query,
@@ -243,7 +275,7 @@ export class EndpointInterceptor implements NestInterceptor {
     const claim = this.#keyOf(route, request, store);
     if (claim !== null) {
       const replay = await this.#claim(route, request, claim);
-      if (replay !== null) return render(route, response, replay, true);
+      if (replay !== null) return render(route, request, response, replay, true);
     }
     const handle = async (): Promise<Settled> => settle(route, await lastValueFrom(next.handle()));
     try {
@@ -251,7 +283,7 @@ export class EndpointInterceptor implements NestInterceptor {
         store === undefined
           ? await this.#complete(claim, await handle())
           : await this.#runInStore(route, request, store, handle, claim);
-      return render(route, response, settled, false);
+      return render(route, request, response, settled, false);
     } catch (error) {
       // The change did not happen: the key may be used again.
       if (claim !== null) await this.#keys?.release(claim.scope, claim.key);
@@ -384,6 +416,14 @@ export class EndpointInterceptor implements NestInterceptor {
     if (!permits(context, permission)) throw new AppErrorException(permissionDenied(permission));
     return context;
   }
+
+  /** Admits a request to the Storefront API by its credential, or throws its problem. */
+  async #admitToStorefront(route: RouteContract, request: FastifyRequest): Promise<void> {
+    invariant(this.#storefront !== undefined, 'The Storefront API needs STOREFRONT_ACCESS');
+    const caller = orProblem(await this.#storefront.resolve(request, route));
+    annotateCorrelation({ storeId: caller.context.storeId });
+    callers.set(request, caller);
+  }
 }
 
 function singleHeader(value: string | string[] | undefined): string | undefined {
@@ -429,6 +469,17 @@ function auditActorOf(store: StoreContext): AuditActor {
 
 /** The handler's result, serialized through the contract's schema of its status. */
 function settle(route: RouteContract, result: unknown): Settled {
+  invariant(
+    (route.cacheable === true) === isCacheable(result),
+    `${route.operationId}: a cacheable route, and no other, returns cacheable(…)`,
+  );
+  if (isCacheable(result)) {
+    return {
+      status: route.successStatus,
+      body: serializeResponse(route, route.successStatus, result.body),
+      caching: result,
+    };
+  }
   return isReply(result)
     ? { status: result.status, body: serializeResponse(route, result.status, result.body) }
     : { status: route.successStatus, body: serializeResponse(route, route.successStatus, result) };
@@ -436,17 +487,26 @@ function settle(route: RouteContract, result: unknown): Settled {
 
 /**
  * Sends a settled response: the resource's `ETag` when it is versioned, and `Idempotent-Replayed`
- * when it is a stored one.
+ * when it is a stored one. A `cacheable` response gets the `ETag` of its content and its caching
+ * headers, and is not sent again to a client that has it.
  */
 function render(
   route: RouteContract,
+  request: FastifyRequest,
   reply: FastifyReply,
-  { status, body }: Settled,
+  { status, body, caching }: Settled,
   replayed: boolean,
 ): unknown {
   const version = route.versioned === true ? versionOf(body) : undefined;
   if (version !== undefined) void reply.header(ETAG_HEADER, etagOf(version));
   if (replayed) void reply.header(IDEMPOTENT_REPLAYED_HEADER, 'true');
+  if (caching !== undefined) {
+    const etag = contentEtag(body);
+    void reply.headers({ ...cachingHeaders(caching), [ETAG_HEADER]: etag });
+    if (matchesEtag(singleHeader(request.headers[IF_NONE_MATCH_HEADER]), etag)) {
+      return new Response(null, { status: 304 });
+    }
+  }
   if (status === route.successStatus) return body;
   // NestJS sends a returned Web Response with its own status, overriding the route's default.
   return body === undefined

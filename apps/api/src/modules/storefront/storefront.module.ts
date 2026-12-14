@@ -1,0 +1,152 @@
+import { randomBytes } from 'node:crypto';
+
+import { Module } from '@nestjs/common';
+import { parseKeyRing } from '@sb/contracts/signed-token';
+import type { Clock, IdGenerator } from '@sb/core';
+import type { RuntimeDatabase } from '@sb/db';
+import type { Logger } from 'pino';
+
+import type { ApiEnv } from '../../env.ts';
+import type { CacheInvalidationBus } from '../../runtime/cache/cache-invalidation.ts';
+import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
+import {
+  API_ENV,
+  CACHE_INVALIDATION,
+  CLOCK,
+  DATABASE,
+  ID_GENERATOR,
+  LOGGER,
+  STOREFRONT_ACCESS,
+} from '../../runtime/tokens.ts';
+import type { StorefrontAccess } from '../../runtime/tenant/storefront-context.ts';
+import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
+import { DomainDirectory, DomainsModule } from '../domains/index.ts';
+import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
+import { MediaAccess, MediaModule } from '../media/index.ts';
+import { ProductFiltering, SearchModule } from '../search/index.ts';
+import { StoreDirectory, TenancyModule } from '../tenancy/index.ts';
+import { ThemesModule } from '../themes/index.ts';
+import { StorefrontAdmission } from './application/admission.ts';
+import type { StoreLookup } from './application/ports.ts';
+import { PublishableKeys } from './application/publishable-keys.ts';
+import { StorefrontReads } from './application/storefront-reads.ts';
+import { CachedKeyLookup } from './infrastructure/key-cache.ts';
+import {
+  findPublishableKey,
+  PostgresPublishableKeys,
+} from './infrastructure/postgres-publishable-keys.ts';
+import { PublishableKeysController } from './interface/publishable-keys.controller.ts';
+import { CredentialStorefrontAccess } from './interface/storefront-access.ts';
+import { StorefrontController } from './interface/storefront.controller.ts';
+import { STOREFRONT_KEYS } from './storefront.tokens.ts';
+
+/** 192 random bits: too many to guess, though a key is no secret. */
+function createKey(): string {
+  return `pk_${randomBytes(24).toString('base64url')}`;
+}
+
+/** The store and its hostname, from the modules that keep them. */
+function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLookup {
+  return {
+    storeAt: (hostname) => domains.storeAt(hostname),
+    profile: async (storeId) => {
+      const [store, primaryDomain] = await Promise.all([
+        stores.publicStore(storeId),
+        domains.primaryHostname(storeId),
+      ]);
+      return store === null || primaryDomain === null ? null : { ...store, primaryDomain };
+    },
+  };
+}
+
+/** The storefront module; its responsibility is its row in system architecture §6.1. */
+@Module({
+  imports: [
+    TenancyModule,
+    DomainsModule,
+    CatalogModule,
+    InventoryModule,
+    MediaModule,
+    ThemesModule,
+    SearchModule,
+  ],
+  controllers: [StorefrontController, PublishableKeysController],
+  providers: [
+    {
+      provide: CachedKeyLookup,
+      inject: [DATABASE, CLOCK, CACHE_INVALIDATION],
+      useFactory: (db: RuntimeDatabase, clock: Clock, invalidation: CacheInvalidationBus) =>
+        new CachedKeyLookup((key) => findPublishableKey(db, key), clock, invalidation),
+    },
+    {
+      provide: STOREFRONT_KEYS,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork, CachedKeyLookup],
+      useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork, cached: CachedKeyLookup) =>
+        new PublishableKeys({
+          clock,
+          ids,
+          keys: new PostgresPublishableKeys(units),
+          createKey,
+          forget: (key) => units.afterCommit(() => cached.forget(key)),
+        }),
+    },
+    {
+      // Admits the requests of the Storefront API (runtime/http/endpoint.ts).
+      provide: STOREFRONT_ACCESS,
+      inject: [API_ENV, CLOCK, StoreDirectory, DomainDirectory, CachedKeyLookup],
+      useFactory: (
+        env: ApiEnv,
+        clock: Clock,
+        stores: StoreDirectory,
+        domains: DomainDirectory,
+        keys: CachedKeyLookup,
+      ): StorefrontAccess =>
+        new CredentialStorefrontAccess(
+          new StorefrontAdmission({
+            clock,
+            stores: storeLookup(stores, domains),
+            keys,
+            serviceKeys: parseKeyRing(env.STOREFRONT_SERVICE_KEYS),
+            previewKeys: parseKeyRing(env.PREVIEW_TOKEN_KEYS),
+          }),
+        ),
+    },
+    {
+      provide: StorefrontReads,
+      inject: [
+        UnitOfWork,
+        StorefrontCatalog,
+        InventoryAvailability,
+        MediaAccess,
+        ProductFiltering,
+        CLOCK,
+        LOGGER,
+      ],
+      useFactory: (
+        units: UnitOfWork,
+        catalog: StorefrontCatalog,
+        availability: InventoryAvailability,
+        media: MediaAccess,
+        filtering: ProductFiltering,
+        clock: Clock,
+        logger: Logger,
+      ) =>
+        new StorefrontReads({
+          inStore: (context, fn) => units.run(context, fn),
+          catalog,
+          availability,
+          media,
+          filtering,
+          onEngineFailure: oncePerMinute(clock, (error) => {
+            logger.warn(
+              { event: 'storefront.search_engine_unavailable', err: error },
+              'The search engine did not answer: collections are served without filters',
+            );
+          }),
+        }),
+    },
+  ],
+  exports: [STOREFRONT_ACCESS],
+})
+export class StorefrontModule {}

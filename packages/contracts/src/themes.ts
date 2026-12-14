@@ -42,7 +42,7 @@ const SettingsObject = z.record(z.string(), z.unknown()).meta({
     'Overrides of the schema’s defaults, by setting key; a setting not named takes its default.',
 });
 
-const TemplateDocument = z.record(z.string(), z.unknown()).meta({
+export const TemplateDocument = z.record(z.string(), z.unknown()).meta({
   id: 'TemplateDocument',
   description:
     '`{ schemaVersion, sections, order }` (storefront §5), validated against the theme’s manifest.',

@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 2 | In progress |
+| P3 | Storefront and theme engine | 10 | 3 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **24** | |
+| | **Total** | **82** | **25** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1156,7 +1156,7 @@ Notes:
 
 Follow-ups:
 
-- P3-WP3: replace the SDK's data types with the Storefront API contracts, and implement `StorefrontClient` over them.
+- ~~P3-WP3: replace the SDK's data types with the Storefront API contracts, and implement `StorefrontClient` over them.~~ Done in P3-WP3.
 - P3.8.5: check `s.font` values against the curated font catalog; scheme color references for `s.color` with the base theme's color schemes.
 
 ### P3-WP2 — Theme persistence and provisioning
@@ -1195,13 +1195,45 @@ Notes:
 
 **Covers:** API-002 · **Depends on:** P3-WP2, P2-WP5 · **Spec:** [API design §10.3][api]
 
-- [ ] P3.3.1 — Store resolution by host and by publishable key; public store profile
-- [ ] P3.3.2 — Catalog endpoints: products, product by handle, recommendations, collections, collection products with filters, facets and sorting
-- [ ] P3.3.3 — Theme endpoints: published settings and templates; drafts with a preview token
-- [ ] P3.3.4 — Authentication: service tokens for the first-party storefront; publishable keys; rate limits
-- [ ] P3.3.5 — Cache semantics: `ETag`, cache headers, cache tags in responses
-- [ ] P3.3.6 — Visibility rules: only active products and published content; tests proving drafts never leak
-- [ ] Verify — contract and isolation tests pass; latency meets NFR-PERF-03 on the large seeded store
+- [x] P3.3.1 — Store resolution by host and by publishable key; public store profile
+- [x] P3.3.2 — Catalog endpoints: products, product by handle, recommendations, collections, collection products with filters, facets and sorting
+- [x] P3.3.3 — Theme endpoints: published settings and templates; drafts with a preview token
+- [x] P3.3.4 — Authentication: service tokens for the first-party storefront; publishable keys; rate limits
+- [x] P3.3.5 — Cache semantics: `ETag`, cache headers, cache tags in responses
+- [x] P3.3.6 — Visibility rules: only active products and published content; tests proving drafts never leak
+- [x] Verify — contract and isolation tests pass; latency meets NFR-PERF-03 on the large seeded store
+
+Notes:
+
+- **A new module, `storefront`**, above the modules it reads ([ADR-020](../adr/0020-storefront-api-module.md), proposed in this change). It owns `platform.publishable_keys` (migration `0015_publishable_keys.sql`) and the admission of requests; what shoppers may see is decided by `StorefrontCatalog` in the catalog and `ShownThemes` in themes, which cannot answer anything else. [API design §4, §8, §10.2, §10.3][api], [security §5.3, §6.2][sec], [data model §3][data] and [architecture §6.1, §6.3, §7.2][arch] are updated.
+- **Credentials** (P3.3.1, P3.3.4): a service token names a host or a store, a publishable key its store, and a request carries exactly one. Tokens are HMAC-SHA256 with an audience and a key ring for rotation (`@sb/contracts/signed-token`; `STOREFRONT_SERVICE_KEYS`, `PREVIEW_TOKEN_KEYS`, required outside development). Keys are managed at `/admin/v1/stores/{storeId}/publishable-keys`, at most 20 per store, with an optional list of origins. A headless client is limited per store and address, unknown keys per address.
+- **Catalog** (P3.3.2): unfiltered pages come from PostgreSQL; filters and facets from Meilisearch, whose identifiers are read again from the catalog, so a stale index never shows a draft. Without the engine, filters answer `503` and `facets` is `null`. A card's price is the lowest of all the product's variants, as in sorting, filters and the index.
+- **Caching** (P3.3.5): weak `ETag` and `304`, `X-Cache-Tags`, and a `Cache-Control` by what the tags cover.
+- **Theme SDK** (follow-up of P3-WP1): its data types are derived from the contracts, and `createStorefrontClient` makes the loader's client from the typed API client. `Image` uses the resized versions the API answers, whose addresses only the API can sign, so the render context no longer has an `imageUrl` builder. `description` became `descriptionHtml`.
+- **Found while testing.**
+  - A store's search sync read the index before creating it when its first change was to a collection (P2-WP5). On a new platform it then failed on every retry, and that store's changes stayed queued. It now creates the index first, and the in-memory engine of the unit tests refuses an index that does not exist, as Meilisearch does.
+  - A cursor of a collection whose sort order the merchant changed meanwhile answered `500`; it is refused (`422`).
+  - The NUL character in a path, a query or a cursor answered `500` on every surface that compares it in PostgreSQL; it is refused in `parseRouteInput` and `decodeCursor`. Request bodies are not checked for it.
+- **Deviations.** Nothing issues preview tokens yet: the API verifies them, and the editor gets one with P5.1.3. The API keeps no cache of its own answers, so the 50 ms of NFR-PERF-03 for cached reads was measured on answers the caller already has (`304`); cached reads proper come with P3-WP4 and P3-WP9. The API's coverage excludes the two new database adapters, as it does the others; the integration tests run them.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: contract and isolation | `pnpm test:integration`: `@sb/api` 728, `@sb/db` 53, `@sb/testing` 5, all passed. Every response is checked against its contract; the isolation suite, the role × endpoint matrix and the audit suite cover the 12 new routes; `storefront.int.test.ts` (49) proves what never shows |
+  | Verify: latency | `storefront-performance.int.test.ts`, 10,000 products of which 8,000 active, all in one collection, 95th percentile of 40 sequential calls on a developer machine. Uncached reads (≤ 200 ms): 12.5 to 107.9 ms in the full run, 137.7 ms at most in an earlier one (a filtered collection in the merchant's order). An unchanged product, `304` (≤ 50 ms): 22.5 ms. No load test was run |
+  | `pnpm test` | All 17 packages passed (`@sb/api` 1,102, `@sb/contracts` 181, `@sb/theme-sdk` 132); `pnpm coverage:report` passed (`@sb/api` branches 80.92 %, `@sb/db` functions 80 %, both with a floor of 80 %) |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed |
+  | `pnpm api:diff` | No breaking change; the storefront document is new |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in 647 files, after one false positive got a `nosemgrep` comment with its reason (a check whether a header was sent); gitleaks: no leaks, neither in the history nor in this change's files, which were not committed yet. The other two passed |
+  | Not run locally | `pnpm test:e2e`, `pnpm build`, the container images (the smoke test got the two new settings) and `security:workflows`. They run in the pull request's checks |
+
+Follow-ups:
+
+- P3-WP4: make the typed client with a service token per request and the storefront's cache; resolve image and link settings of theme documents; keep a limit per shopper at the storefront, since the API does not limit it.
+- P3-WP6: `GET /menus/{handle}`, and `menus` in `createStorefrontClient`. P5: the same for pages, and the storefront password (P5.9.3).
+- P3.7.2: facets by option name; the index has the values without their option.
+- P3-WP9: an API read cache, if the load test shows the need.
+- The admin has no screen for publishable keys yet; no work package names one.
 
 ### P3-WP4 — Storefront runtime
 

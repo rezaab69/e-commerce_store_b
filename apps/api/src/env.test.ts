@@ -53,6 +53,8 @@ const production = {
   IMGPROXY_SALT: 'cd'.repeat(32),
   MEILISEARCH_URL: 'https://search.internal:7700',
   MEILISEARCH_API_KEY: 'a-long-enough-search-key',
+  STOREFRONT_SERVICE_KEYS: `new:${'ab'.repeat(32)},old:${'cd'.repeat(32)}`,
+  PREVIEW_TOKEN_KEYS: `only:${'ef'.repeat(32)}`,
 };
 
 describe('loadApiEnv', () => {
@@ -135,11 +137,13 @@ describe('loadApiEnv', () => {
         { variable: 'MEILISEARCH_API_KEY', message: 'is required' },
         { variable: 'MEILISEARCH_URL', message: 'is required' },
         { variable: 'PLATFORM_DOMAIN', message: 'is required' },
+        { variable: 'PREVIEW_TOKEN_KEYS', message: 'is required' },
         { variable: 'SMTP_URL', message: 'is required' },
         { variable: 'STORAGE_ACCESS_KEY_ID', message: 'is required' },
         { variable: 'STORAGE_BUCKET', message: 'is required' },
         { variable: 'STORAGE_ENDPOINT', message: 'is required' },
         { variable: 'STORAGE_SECRET_ACCESS_KEY', message: 'is required' },
+        { variable: 'STOREFRONT_SERVICE_KEYS', message: 'is required' },
         { variable: 'STORES_DOMAIN', message: 'is required' },
         { variable: 'VALKEY_URL', message: 'is required' },
       ]);
@@ -183,6 +187,7 @@ describe('loadApiEnv', () => {
           ADMIN_URL: 'ftp://admin.example.com',
           SMTP_URL: 'http://smtp.internal',
           TRUST_PROXY_HOPS: '9',
+          STOREFRONT_SERVICE_KEYS: 'current:secret-key',
         },
       }),
     );
@@ -196,8 +201,10 @@ describe('loadApiEnv', () => {
       'PLATFORM_DOMAIN',
       'RELEASE_COMMIT',
       'SMTP_URL',
+      'STOREFRONT_SERVICE_KEYS',
       'TRUST_PROXY_HOPS',
     ]);
     expect(JSON.stringify(issues)).not.toContain('secret-host');
+    expect(JSON.stringify(issues)).not.toContain('secret-key');
   });
 });

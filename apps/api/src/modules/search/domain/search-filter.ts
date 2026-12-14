@@ -7,8 +7,9 @@ export interface ProductSearchFilter {
   readonly status?: 'draft' | 'active' | 'archived';
   readonly available?: boolean;
   readonly collectionId?: Uuid;
-  readonly vendor?: string;
-  readonly productType?: string;
+  /** This vendor, or any of several; none for an empty list. */
+  readonly vendor?: string | readonly string[];
+  readonly productType?: string | readonly string[];
   /** Any of these tags. */
   readonly tags?: readonly string[];
   /** Bounds of the lowest price, in minor units. */
@@ -19,6 +20,14 @@ export interface ProductSearchFilter {
 /** A string literal of Meilisearch's filter syntax: `\` and `"` escaped. */
 export function quoted(text: string): string {
   return `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+}
+
+/** `attribute = "value"`, or `IN` for several; no clause for none. */
+function oneOf(attribute: string, values: string | readonly string[] | undefined): string[] {
+  if (values === undefined || values.length === 0) return [];
+  return typeof values === 'string'
+    ? [`${attribute} = ${quoted(values)}`]
+    : [`${attribute} IN [${values.map(quoted).join(', ')}]`];
 }
 
 function integer(value: number): string {
@@ -36,13 +45,11 @@ export function productFilter(storeId: Uuid, filter: ProductSearchFilter): strin
       `collection_ids = ${quoted(encodeTypeId(ID_PREFIXES.collection, filter.collectionId))}`,
     );
   }
-  if (filter.vendor !== undefined) clauses.push(`vendor = ${quoted(filter.vendor)}`);
-  if (filter.productType !== undefined) {
-    clauses.push(`product_type = ${quoted(filter.productType)}`);
-  }
-  if (filter.tags !== undefined && filter.tags.length > 0) {
-    clauses.push(`tags IN [${filter.tags.map(quoted).join(', ')}]`);
-  }
+  clauses.push(
+    ...oneOf('vendor', filter.vendor),
+    ...oneOf('product_type', filter.productType),
+    ...oneOf('tags', filter.tags),
+  );
   if (filter.priceMin !== undefined) clauses.push(`price_min >= ${integer(filter.priceMin)}`);
   if (filter.priceMax !== undefined) clauses.push(`price_min <= ${integer(filter.priceMax)}`);
   return clauses.join(' AND ');

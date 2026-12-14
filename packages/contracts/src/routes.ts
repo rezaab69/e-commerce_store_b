@@ -4,9 +4,11 @@ import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
 import { MEDIA_ROUTES } from './media.ts';
+import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
 import { STAFF_ROUTES } from './staff.ts';
+import { STOREFRONT_ROUTES } from './storefront.ts';
 import { SYSTEM_ROUTES } from './system.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
 import { THEME_ROUTES } from './themes.ts';
@@ -27,4 +29,6 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...COLLECTION_ROUTES,
   ...BULK_ROUTES,
   ...THEME_ROUTES,
+  ...PUBLISHABLE_KEY_ROUTES,
+  ...STOREFRONT_ROUTES,
 ]);

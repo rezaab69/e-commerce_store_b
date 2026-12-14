@@ -1,10 +1,23 @@
 // Every store of the platform, for the worker's nightly jobs that visit each store's own data
-// (data-plane modules such as media cleanup), and a store's currency for its imports and exports. It reads only the store registry
+// (data-plane modules such as media cleanup), a store's currency for its imports and exports, and
+// what the public may know of a store, for the Storefront API. It reads only the store registry
 // (`platform.stores`), in identifier order, a page at a time; what a job then does in a store runs
 // in that store's unit of work, under row-level security.
 import type { Uuid } from '@sb/core';
 import { type RuntimeDatabase, stores } from '@sb/db';
-import { asc, eq, gt } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
+
+/** A store as shoppers may know it; its hostname is the domains module's. */
+export interface PublicStore {
+  readonly id: Uuid;
+  readonly handle: string;
+  readonly name: string;
+  readonly status: (typeof stores.$inferSelect)['status'];
+  readonly countryCode: string;
+  readonly currencyCode: string;
+  readonly defaultLocale: string;
+  readonly timezone: string;
+}
 
 export class StoreDirectory {
   readonly #db: RuntimeDatabase;
@@ -32,5 +45,22 @@ export class StoreDirectory {
       .from(stores)
       .where(eq(stores.id, storeId));
     return row?.currencyCode ?? null;
+  }
+
+  /** The store's public profile; `null` for one that does not exist or is still being set up. */
+  async publicStore(storeId: Uuid): Promise<PublicStore | null> {
+    const [row] = await this.#db
+      .select({
+        handle: stores.handle,
+        name: stores.name,
+        status: stores.status,
+        countryCode: stores.countryCode,
+        currencyCode: stores.currencyCode,
+        defaultLocale: stores.defaultLocale,
+        timezone: stores.timezone,
+      })
+      .from(stores)
+      .where(and(eq(stores.id, storeId), isNotNull(stores.provisionedAt)));
+    return row === undefined ? null : { id: storeId, ...row };
   }
 }

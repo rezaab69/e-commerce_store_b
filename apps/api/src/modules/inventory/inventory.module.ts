@@ -43,6 +43,14 @@ const dependenciesProvider = {
   }),
 };
 
+/** Whether variants can be bought: for the search index (P2-WP5) and the Storefront API (P3-WP3). */
+const availabilityProvider = {
+  provide: InventoryAvailability,
+  inject: [CatalogVariants, UnitOfWork],
+  useFactory: (variants: CatalogVariants, units: UnitOfWork) =>
+    new InventoryAvailability(variants, inventoryRepositoryOf(units)),
+};
+
 const useCasesProvider = {
   provide: INVENTORY_USE_CASES,
   inject: [INVENTORY_DEPENDENCIES],
@@ -117,9 +125,11 @@ class CollectionStockProvision implements OnModuleInit {
   providers: [
     dependenciesProvider,
     useCasesProvider,
+    availabilityProvider,
     InventoryRegistrations,
     CollectionStockProvision,
   ],
+  exports: [InventoryAvailability],
 })
 export class InventoryModule {}
 
@@ -166,13 +176,7 @@ class WorkerVariantRegistrations implements OnModuleInit {
       useFactory: (deps: InventoryDependencies, useCases: InventoryUseCases) =>
         new InventoryTransfer(deps, useCases),
     },
-    {
-      // Whether variants can be bought, for the search index (P2-WP5).
-      provide: InventoryAvailability,
-      inject: [CatalogVariants, UnitOfWork],
-      useFactory: (variants: CatalogVariants, units: UnitOfWork) =>
-        new InventoryAvailability(variants, inventoryRepositoryOf(units)),
-    },
+    availabilityProvider,
   ],
   exports: [InventoryAvailability, InventoryTransfer],
 })

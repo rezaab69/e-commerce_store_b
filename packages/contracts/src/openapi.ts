@@ -4,6 +4,7 @@ import { invariant } from '@sb/core';
 import { z } from 'zod';
 
 import { IDEMPOTENCY_KEY_PATTERN } from './headers.ts';
+import { PUBLISHABLE_KEY_PATTERN } from './publishable-keys.ts';
 import { isProblemSchema, Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
 import {
   type HttpStatus,
@@ -123,10 +124,16 @@ function operation(
     responses[key] = {
       description,
       ...(etag ? { headers: ETAG_RESPONSE_HEADER } : {}),
+      ...(route.cacheable === true && status === route.successStatus
+        ? { headers: CACHE_RESPONSE_HEADERS }
+        : {}),
       ...(schema === null
         ? {}
         : { content: { [contentTypeOf(schema)]: { schema: schemas.add(schema, 'output') } } }),
     };
+  }
+  if (route.cacheable === true) {
+    responses['304'] = { description: 'Not Modified', headers: CACHE_RESPONSE_HEADERS };
   }
   // What the request pipeline answers on its own (rate limits, origins, keys, malformed bodies).
   for (const status of pipelineStatusesOf(route)) {
@@ -187,6 +194,17 @@ const ETAG_RESPONSE_HEADER = Object.freeze({
   },
 });
 
+const CACHE_RESPONSE_HEADERS = Object.freeze({
+  ETag: {
+    description: 'Identifies this response, to send as `If-None-Match`.',
+    schema: { type: 'string' },
+  },
+  'X-Cache-Tags': {
+    description: 'What the response depends on, separated by commas, such as `product:prod_…`.',
+    schema: { type: 'string' },
+  },
+});
+
 /** `Idempotency-Key` and `If-Match`, where the route takes them (API design §6.2). */
 function headerParametersOf(route: RouteContract): JsonObject[] {
   const headers: JsonObject[] = [];
@@ -200,6 +218,24 @@ function headerParametersOf(route: RouteContract): JsonObject[] {
         'Makes the request safe to retry: for 24 hours the same key and payload get the first ' +
         'response again, and the same key with another payload gets 409.',
       schema: { type: 'string', pattern: IDEMPOTENCY_KEY_PATTERN.source },
+    });
+  }
+  if (route.cacheable === true) {
+    headers.push({
+      name: 'If-None-Match',
+      in: 'header',
+      required: false,
+      description: 'The `ETag` of a response kept; 304 while it is still the answer.',
+      schema: { type: 'string' },
+    });
+  }
+  if (route.surface === 'storefront') {
+    headers.push({
+      name: 'X-Publishable-Key',
+      in: 'header',
+      required: false,
+      description: 'The key of a headless storefront; required unless the platform’s own calls.',
+      schema: { type: 'string', pattern: PUBLISHABLE_KEY_PATTERN.source },
     });
   }
   if (requiresIfMatch(route)) {

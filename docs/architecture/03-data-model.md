@@ -98,7 +98,7 @@ ALTER TABLE tenant.product_variants
 | Collection | `col` | Refund | `rfnd` | API token (P8) | `tok` |
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
-| API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | | |
+| API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
 
 ## 3. Control plane (`platform` schema)
 
@@ -129,6 +129,7 @@ erDiagram
 | `store_members` | `store_id`, `user_id`, `role_id` | Unique `(store_id, user_id)` |
 | `invitations` | `organization_id`, `store_id`, `email` (citext), `role_id`, `token_hash` (nullable until the worker sends the email), `invited_by`, `sent_at`, `expires_at`, `accepted_at`, `accepted_by`, `revoked_at` | Unique `token_hash`; one open invitation per `(store_id, email)` (partial unique index where neither accepted nor revoked). Valid for 7 days; resending replaces the token and renews the expiry |
 | `domains` | `store_id`, `hostname` (citext), `kind` (`platform`, `custom`), `is_primary`, `verification_status` (`pending`, `verified`, `failed`), `verification_token`, `tls_status` (`pending`, `active`, `failed`), `provider_ref`, `verified_at`, `last_checked_at` | Unique `hostname`. One primary per store (partial unique index). The `platform` hostname `<handle>.<STORES_DOMAIN>` is written with the store, verified and active, since the wildcard certificate covers it |
+| `publishable_keys` | `store_id`, `name`, `key`, `allowed_origins text[]` | Unique `key` (`pk_` and 32 characters), stored as it is: it identifies the store and protects nothing. Deleted with the store. The runtime role may read, insert and delete, never update (P3-WP3) |
 | `plans` | `code`, `name`, `version`, `price_monthly_amount`, `price_annual_amount`, `currency_code`, `entitlements jsonb`, `visibility` (`public`, `hidden`, `legacy`), `provider_refs jsonb` | Unique `(code, version)`. `entitlements` holds every key of the vocabulary (`Entitlements` of the contracts); prices in minor units. Migration `0006` seeds the four development plans (`starter`, `growth`, `pro`, `enterprise`), placeholders until decision D5. `sb_runtime` only reads them |
 | `subscriptions` | `store_id`, `plan_id`, `status` (`trialing`, `active`, `past_due`, `canceled`), `billing_interval` (`month`, `year`; null while trialing), `trial_ends_at`, `current_period_end`, `cancel_at_period_end`, `provider`, `provider_customer_ref`, `provider_subscription_ref` | Unique `store_id`. Written with the store, trialing on the latest `growth` plan for 14 days; migration `0006` gave existing stores theirs |
 | `entitlement_overrides` | `store_id`, `key`, `value jsonb`, `reason`, `expires_at`, `created_by` | Unique `(store_id, key)`. Applies until `expires_at` (none: until removed); a key or value outside the vocabulary is ignored |

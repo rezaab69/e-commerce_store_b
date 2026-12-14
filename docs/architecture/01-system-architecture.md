@@ -131,6 +131,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports | — |
+| `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
 
@@ -157,7 +158,7 @@ modules/catalog/
 4. **Dependencies point one way.** Allowed directions, from top (depends on) to bottom:
 
    ```text
-   notifications · search · analytics · webhooks · bulk    react to events, read through public interfaces
+   notifications · search · analytics · webhooks · bulk · storefront    react to events, read through public interfaces
    checkout → orders                                   orchestration
    cart                                                uses catalog, inventory, discounts, shipping, tax, customers
    catalog · inventory · customers · discounts · shipping · tax · payments · content · themes · media
@@ -181,7 +182,7 @@ modules/catalog/
 | Surface | Store identified by | Verified by |
 | --- | --- | --- |
 | Admin API | `{storeId}` in the URL path | Session user is a member of that store, as an owner or admin of its organization or through `store_members`; permission check per route |
-| First-party storefront | `Host` header → `domains` table | Hostname maps to an active store; the storefront server calls the API with a signed service token carrying the resolved store |
+| First-party storefront | `Host` header → `domains` table | Hostname is verified and maps to a provisioned store; the storefront server calls the API with a signed service token carrying the host, or the store it resolved before |
 | Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
 | Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
 | Background jobs | `storeId` in the job envelope | Written by a producer already inside a tenant context; validated by schema |

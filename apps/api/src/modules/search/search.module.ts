@@ -13,6 +13,7 @@ import { CatalogProducts, CatalogWorkerModule } from '../catalog/index.ts';
 import { InventoryAvailability, InventoryWorkerModule } from '../inventory/index.ts';
 import { MediaAccess, MediaWorkerModule } from '../media/index.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
+import { ProductFiltering } from './application/product-filtering.ts';
 import { ProductIndexing } from './application/indexing.ts';
 import type { SyncRequests } from './application/ports.ts';
 import { MeilisearchEngine } from './infrastructure/meilisearch-engine.ts';
@@ -29,8 +30,31 @@ import {
 } from './interface/search-jobs.processor.ts';
 import { SEARCH_INDEXING, SEARCH_QUEUE, SEARCH_SYNCS } from './search.tokens.ts';
 
-/** The search module of the HTTP process; its responsibility is its row in system architecture §6.1. */
-@Module({})
+/** How long a shopper's page waits for the engine before it is answered without it. */
+const READ_TIMEOUT_MS = 2_000;
+
+/**
+ * The search module of the HTTP process; its responsibility is its row in system architecture
+ * §6.1. It answers filtered collection pages from the index the worker keeps.
+ */
+@Module({
+  providers: [
+    {
+      provide: ProductFiltering,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): ProductFiltering =>
+        new ProductFiltering(
+          new MeilisearchEngine({
+            url: env.MEILISEARCH_URL,
+            apiKey: env.MEILISEARCH_API_KEY,
+            timeoutMs: READ_TIMEOUT_MS,
+          }),
+          `${env.SEARCH_INDEX_PREFIX}_products`,
+        ),
+    },
+  ],
+  exports: [ProductFiltering],
+})
 export class SearchModule {}
 
 @Injectable()

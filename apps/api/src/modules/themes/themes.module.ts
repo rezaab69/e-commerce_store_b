@@ -8,6 +8,7 @@ import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts'
 import { CLOCK, DATABASE, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import { ShownThemes } from './application/shown-themes.ts';
 import { ThemeUseCases } from './application/themes.ts';
 import { themeRepositoryOf } from './infrastructure/postgres-theme-repository.ts';
 import { EntitlementThemeLimits, OutboxThemeEvents } from './infrastructure/theme-adapters.ts';
@@ -83,7 +84,15 @@ class ThemeRegistrations implements OnModuleInit {
         });
       },
     },
+    {
+      // The theme as shoppers see it (P3-WP3).
+      provide: ShownThemes,
+      inject: [UnitOfWork, PostgresThemeCatalog],
+      useFactory: (units: UnitOfWork, catalog: PostgresThemeCatalog) =>
+        new ShownThemes({ themes: themeRepositoryOf(units), catalog }),
+    },
     ThemeRegistrations,
   ],
+  exports: [ShownThemes],
 })
 export class ThemesModule {}

@@ -36,6 +36,12 @@ describe('cursors (API design §6.1)', () => {
       });
     }
   });
+
+  it('are refused with the NUL character, which no text in the database holds', () => {
+    const cursor = encodeCursor('title:asc', ['Lamp\0']);
+
+    expect(decodeCursor(cursor, 'title:asc', z.tuple([z.string()])).ok).toBe(false);
+  });
 });
 
 describe('pageOf', () => {

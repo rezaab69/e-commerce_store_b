@@ -8,7 +8,13 @@ import { randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { etagOf, ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
+import {
+  etagOf,
+  PUBLISHABLE_KEY_HEADER,
+  ROUTE_CONTRACTS,
+  type RouteContract,
+  storeScopeOf,
+} from '@sb/contracts';
 import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
 import { storeCounters } from '@sb/db';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
@@ -34,6 +40,7 @@ import type { StoreContext } from './runtime/tenant/store-context.ts';
 import {
   buildIsolationCases,
   type IsolationCase,
+  namesStoreResource,
   type StoreIdentifiers,
 } from './test-support/isolation-cases.ts';
 import { apiFetch } from '../test/contract-check.ts';
@@ -60,6 +67,8 @@ interface Merchant {
   readonly organizationId: string;
   readonly storeId: string;
   readonly storeUuid: Uuid;
+  /** The key its headless storefront sends. */
+  readonly publishableKey: string;
   /** Strings that only this merchant's data contains: a response holding one leaks it. */
   readonly markers: readonly string[];
 }
@@ -128,7 +137,13 @@ async function merchantWithStore(label: string): Promise<Merchant> {
   const storeId = String(created.body.id);
   const decoded = decodeTypeId('store', storeId);
   if (!decoded.ok) throw new Error(`not a store id: ${storeId}`);
+  const key = await call('POST', `/admin/v1/stores/${storeId}/publishable-keys`, {
+    cookie,
+    body: { name: 'Headless' },
+  });
+  expect(key.status, key.text).toBe(201);
   return {
+    publishableKey: String(key.body.key),
     cookie,
     userId,
     organizationId,
@@ -197,12 +212,13 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   expect(upload.status).toBe(201);
   const product = await call('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
     cookie: merchant.cookie,
-    body: { title: 'Desk lamp' },
+    // Shoppers can see it, so that the Storefront API has something to keep to its store.
+    body: { title: 'Desk lamp', status: 'active' },
   });
   expect(product.status, product.text).toBe(201);
   const collection = await call('POST', `/admin/v1/stores/${merchant.storeId}/collections`, {
     cookie: merchant.cookie,
-    body: { title: 'Lamps' },
+    body: { title: 'Lamps', published: true },
   });
   expect(collection.status, collection.text).toBe(201);
   const job = await call('POST', `/admin/v1/stores/${merchant.storeId}/bulk-jobs`, {
@@ -231,7 +247,19 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ({ role }) => role === 'published',
   );
   expect(published, 'the store was provisioned with a published theme').toBeDefined();
+  // Beside the key its storefront sends, a spare one that a route may delete.
+  const keysPath = `/admin/v1/stores/${merchant.storeId}/publishable-keys`;
+  const keys = await call('GET', keysPath, { cookie: merchant.cookie });
+  let publishableKeyId = (keys.body.data as { id: string }[]).at(1)?.id;
+  if (publishableKeyId === undefined) {
+    const key = await call('POST', keysPath, { cookie: merchant.cookie, body: { name: 'Spare' } });
+    expect(key.status, key.text).toBe(201);
+    publishableKeyId = String(key.body.id);
+  }
   return {
+    publishableKeyId,
+    productHandle: productId,
+    collectionHandle: collectionId,
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
@@ -261,20 +289,27 @@ async function attempt(testCase: IsolationCase): Promise<void> {
     // A route that requires a key gets a fresh one, so that the tenant's answer is what counts.
     ...(route.idempotency === 'required' ? { headers: { 'idempotency-key': randomUUID() } } : {}),
   };
+  const storefront = storeScopeOf(route) === 'storefront';
+  const as = (merchant: Merchant) =>
+    storefront
+      ? { ...options, headers: { [PUBLISHABLE_KEY_HEADER]: merchant.publishableKey } }
+      : { ...options, cookie: merchant.cookie };
   if (channel === 'own') {
-    const own = await call(route.method, path, { ...options, cookie: victim.cookie });
+    const own = await call(route.method, path, as(victim));
     expect([401, 404], `${label}: the victim reaches its own store`).not.toContain(own.status);
     expect(own.status, label).toBeLessThan(500);
     return;
   }
-  const attack = await call(route.method, path, { ...options, cookie: attacker.cookie });
+  const attack = await call(route.method, path, as(attacker));
   expect(leaked(attack.text, victim), `${label}: nothing of the victim`).toEqual([]);
   expect(attack.status, label).toBeLessThan(500);
   if (channel === 'path') {
-    expect(attack.status, `${label}: 404, never a detailed 403`).toBe(404);
-    expect(attack.body.code).toBe('not_found');
+    if (namesStoreResource(route)) {
+      expect(attack.status, `${label}: 404, never a detailed 403`).toBe(404);
+      expect(attack.body.code).toBe('not_found');
+    }
     const anonymous = await call(route.method, path, options);
-    expect(anonymous.status, `${label} without a session`).toBe(401);
+    expect(anonymous.status, `${label} without a credential`).toBe(401);
     expect(leaked(anonymous.text, victim)).toEqual([]);
   }
 }

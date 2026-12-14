@@ -62,6 +62,20 @@ describe('a sync (P2.5.3)', () => {
     expect(bed.engine.settings.get(LIVE)).toBe(PRODUCT_INDEX_SETTINGS);
   });
 
+  it('creates the index before it reads it, when the first change is a collection’s', async () => {
+    const bed = searchTestbed();
+    const product = bed.addProduct();
+    const collection = bed.newId();
+    bed.collections.set(collection, [product.id]);
+    await bed.indexing.recordChange('collection', collection);
+
+    const outcome = await bed.indexing.sync(TEST_STORE, bed.inStore);
+
+    expect(outcome).toMatchObject({ indexed: 1, more: false });
+    expect(bed.engine.indexes.get(LIVE)?.has(product.id)).toBe(true);
+    expect(await searchTestbed().indexing.pruneStore(TEST_STORE, bed.inStore)).toBe(0);
+  });
+
   it('indexes a collection’s products, and those whose documents still name it', async () => {
     const bed = searchTestbed();
     const [kept, left] = [bed.addProduct(), bed.addProduct()];
