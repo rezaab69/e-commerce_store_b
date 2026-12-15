@@ -1,8 +1,8 @@
 # ADR-020 — The Storefront API is a module of its own, above the modules it reads
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-14
-- **Deciders:** to be confirmed in the pull request of P3-WP3
+- **Deciders:** repository owner
 
 ## Context
 
