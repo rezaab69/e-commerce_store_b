@@ -9,6 +9,7 @@ import { AMOUNT_MAX, ProductId, VariantId } from './catalog.ts';
 import { CollectionId } from './collections.ts';
 import { listOf, pageQuery, rangeFilter, sortParam } from './list.ts';
 import { FocalPoint, MediaId } from './media.ts';
+import { MenuId } from './menus.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { STORE_STATUSES, StoreId } from './tenancy.ts';
@@ -118,6 +119,38 @@ export const StorefrontCollection = z
     updatedAt: Timestamp,
   })
   .meta({ id: 'StorefrontCollection' });
+
+export interface StorefrontMenuItem {
+  title: string;
+  href: string;
+  items: StorefrontMenuItem[];
+}
+
+export const StorefrontMenuItem: z.ZodType<StorefrontMenuItem> = z
+  .object({
+    title: z.string(),
+    href: z.string().meta({
+      description:
+        'A store path (`/collections/lamps`) or the merchant’s own address, ready to link to.',
+    }),
+    get items() {
+      return z.array(StorefrontMenuItem);
+    },
+  })
+  .meta({ id: 'StorefrontMenuItem' });
+
+export const StorefrontMenu = z
+  .object({
+    id: MenuId,
+    handle: z.string(),
+    title: z.string(),
+    items: z.array(StorefrontMenuItem).meta({
+      description:
+        'The items shoppers can follow, in order. An item that links to something they cannot ' +
+        'see, such as a draft product, is left out with its children.',
+    }),
+  })
+  .meta({ id: 'StorefrontMenu', description: 'A navigation menu (CNT-001).' });
 
 const StorefrontCollectionList = listOf(StorefrontCollection).meta({
   id: 'StorefrontCollectionList',
@@ -414,6 +447,21 @@ export const listStorefrontCollectionProducts = defineRoute({
   responses: { 200: StorefrontCollectionProducts, ...refusals, 422: Problem, 503: Problem },
 });
 
+export const getStorefrontMenu = defineRoute({
+  operationId: 'getStorefrontMenu',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/menus/{menuHandle}',
+  summary: 'Get a menu',
+  description:
+    'A menu by its handle, such as `main-menu`, or its identifier, with every link resolved to ' +
+    'where it goes.',
+  tags: ['Navigation'],
+  cacheable: true,
+  params: z.object({ menuHandle: Reference }),
+  responses: { 200: StorefrontMenu, ...refusals },
+});
+
 export const STOREFRONT_ROUTES = Object.freeze([
   getStorefrontStore,
   getStorefrontTheme,
@@ -424,4 +472,5 @@ export const STOREFRONT_ROUTES = Object.freeze([
   listStorefrontCollections,
   getStorefrontCollection,
   listStorefrontCollectionProducts,
+  getStorefrontMenu,
 ] as const);

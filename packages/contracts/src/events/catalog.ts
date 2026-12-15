@@ -135,6 +135,32 @@ export const themePublished = defineEvent({
   }),
 });
 
+const menuData = z.object({ menuId: typeIdSchema('menu'), handle: z.string() });
+
+/** A menu was created (P3-WP6). */
+export const menuCreated = defineEvent({
+  type: 'menu.created',
+  version: 1,
+  aggregate: 'menu',
+  data: menuData,
+});
+
+/** A menu's title, handle or items changed (P3-WP6); consumers read the menu for the rest. */
+export const menuUpdated = defineEvent({
+  type: 'menu.updated',
+  version: 1,
+  aggregate: 'menu',
+  data: menuData,
+});
+
+/** A menu was deleted (P3-WP6). */
+export const menuDeleted = defineEvent({
+  type: 'menu.deleted',
+  version: 1,
+  aggregate: 'menu',
+  data: menuData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -146,6 +172,9 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   collectionUpdated,
   collectionDeleted,
   themePublished,
+  menuCreated,
+  menuUpdated,
+  menuDeleted,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

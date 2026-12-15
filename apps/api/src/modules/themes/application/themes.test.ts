@@ -3,6 +3,7 @@ import { BASE_THEME } from '@sb/theme-base/package';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createThemesTestbed, type ThemesTestbed } from '../test-support/testbed.ts';
+import { editorLocale } from './themes.ts';
 
 let bed: ThemesTestbed;
 
@@ -39,6 +40,34 @@ describe('provisioning', () => {
     expect(value(await bed.useCases.templates(id)).map(({ key }) => key)).toHaveLength(14);
     expect(await bed.useCases.provisionDefault()).toBe(false);
     expect(bed.themes.instances.size).toBe(1);
+  });
+});
+
+describe('the manifest for an editor (P3.6.3)', () => {
+  it('has the schemas of the instance’s version and the theme’s text', async () => {
+    const id = await provisioned();
+    const view = value(await bed.useCases.manifest(id, 'de-AT'));
+
+    expect(view.manifest).toBe(BASE_THEME.manifest);
+    expect(view.locale).toBe('en');
+    expect(view.messages).toMatchObject({ settings: { colorAccent: 'Accent' } });
+  });
+
+  it('picks the same tag, then its language, then the theme’s own', () => {
+    const locales = ['en', 'pt', 'pt-BR'];
+
+    expect(editorLocale(locales, 'en', 'PT-br')).toBe('pt-BR');
+    expect(editorLocale(locales, 'en', 'pt-PT')).toBe('pt');
+    expect(editorLocale(locales, 'en', 'fr')).toBe('en');
+    expect(editorLocale(locales, 'en', null)).toBe('en');
+  });
+
+  it('is not found for an instance of another store or none', async () => {
+    const result = await bed.useCases.manifest(
+      '0193b6d4-0000-7000-8000-00000000ffff' as Uuid,
+      null,
+    );
+    expect(result.ok).toBe(false);
   });
 });
 

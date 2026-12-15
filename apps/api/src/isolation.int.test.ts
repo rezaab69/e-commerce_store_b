@@ -247,6 +247,11 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ({ role }) => role === 'published',
   );
   expect(published, 'the store was provisioned with a published theme').toBeDefined();
+  const menus = await call('GET', `/admin/v1/stores/${merchant.storeId}/menus`, {
+    cookie: merchant.cookie,
+  });
+  expect(menus.status, menus.text).toBe(200);
+  const menuId = String((menus.body.data as { id: string }[])[0]?.id);
   // Beside the key its storefront sends, a spare one that a route may delete.
   const keysPath = `/admin/v1/stores/${merchant.storeId}/publishable-keys`;
   const keys = await call('GET', keysPath, { cookie: merchant.cookie });
@@ -260,6 +265,9 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
+    menuId,
+    // By identifier: every store has a `main-menu`.
+    menuHandle: menuId,
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),

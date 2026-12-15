@@ -56,6 +56,8 @@ export interface CollectionListQuery {
   readonly after: { readonly value: Date | string; readonly id: Uuid } | null;
   readonly search: string | null;
   readonly kind: CollectionKind | null;
+  /** Only these collections: a picker showing what was chosen. */
+  readonly ids?: readonly Uuid[] | undefined;
 }
 
 /** A product of a collection, with the value it sorts by. */

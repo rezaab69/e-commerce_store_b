@@ -28,6 +28,7 @@ export {
   type UuidV7GeneratorOptions,
   webCryptoRandom,
 } from './id-generator.ts';
+export { type HandleRules, handleFromTitle, handleWithNumber, nextFreeHandle } from './handles.ts';
 export { ID_PREFIXES, type IdEntity, type IdPrefix } from './id-prefixes.ts';
 export { type Money, type MoneyError, money, moneyEquals, parseMoney, zeroMoney } from './money.ts';
 export {

@@ -134,6 +134,7 @@ export class CollectionsController {
             },
       search: query.q ?? null,
       kind: query.kind ?? null,
+      ids: query.ids?.map((id) => uuidOf('collection', id)),
     });
     const listed = pageOf(collections, query.limit, sortKey, (item) => [
       field === 'title' ? item.title : item[field].toISOString(),

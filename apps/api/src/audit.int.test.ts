@@ -142,6 +142,17 @@ async function changeThemeSettings(): Promise<{ id: string; reply: Reply }> {
   return { id, reply };
 }
 
+function menusPath(suffix = ''): string {
+  return `/admin/v1/stores/${merchant.storeId}/menus${suffix}`;
+}
+
+function createAuditedMenu(): Promise<Reply> {
+  return as(merchant.cookie)('POST', menusPath(), {
+    title: 'Audited',
+    items: [{ title: 'Home', link: { type: 'home' } }],
+  });
+}
+
 function createKey(): Promise<Reply> {
   return as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/publishable-keys`, {
     name: 'Audited',
@@ -182,6 +193,22 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   publishTheme: async () => {
     const { id } = await changeThemeSettings();
     return as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
+  },
+  createMenu: () => createAuditedMenu(),
+  replaceMenu: async () => {
+    const { body } = await createAuditedMenu();
+    return harness.call('PUT', menusPath(`/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { title: 'Audited', handle: `audited-${randomUUID().slice(0, 8)}`, items: [] },
+    });
+  },
+  deleteMenu: async () => {
+    const { body } = await createAuditedMenu();
+    return harness.call('DELETE', menusPath(`/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+    });
   },
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {

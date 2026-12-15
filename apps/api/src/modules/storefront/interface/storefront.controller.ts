@@ -7,6 +7,7 @@ import {
   type CacheTag,
   cacheTags,
   getStorefrontCollection,
+  getStorefrontMenu,
   getStorefrontProduct,
   getStorefrontStore,
   getStorefrontTemplate,
@@ -17,6 +18,7 @@ import {
   listStorefrontRecommendations,
   type RouteInput,
   type RouteReplyBody,
+  type StorefrontMenuItem,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
 
@@ -27,6 +29,7 @@ import { encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
 import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
+import { type ResolvedMenuItem, StorefrontMenus } from '../application/storefront-menus.ts';
 import { StorefrontReads } from '../application/storefront-reads.ts';
 import {
   collectionBody,
@@ -56,20 +59,27 @@ function found<T>(value: T | null, what: string): T {
   return value;
 }
 
+function menuItemBody(item: ResolvedMenuItem): StorefrontMenuItem {
+  return { title: item.title, href: item.href, items: item.items.map(menuItemBody) };
+}
+
 @Controller()
 export class StorefrontController {
   readonly #reads: StorefrontReads;
   readonly #themes: ShownThemes;
   readonly #units: UnitOfWork;
+  readonly #menus: StorefrontMenus;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
     @Inject(ShownThemes) themes: ShownThemes,
     @Inject(UnitOfWork) units: UnitOfWork,
+    @Inject(StorefrontMenus) menus: StorefrontMenus,
   ) {
     this.#reads = reads;
     this.#themes = themes;
     this.#units = units;
+    this.#menus = menus;
   }
 
   /** The body, fresh until one of its tags is invalidated or, with `brief`, for a moment. */
@@ -268,6 +278,32 @@ export class StorefrontController {
     const card = found(await this.#reads.collection(caller.context, reference), 'Collection');
     const body = collectionBody(card);
     return this.#answer(caller, body, [cacheTags.collection(body.id)]);
+  }
+
+  @Endpoint(getStorefrontMenu)
+  async menu(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof getStorefrontMenu>,
+  ): Answer<typeof getStorefrontMenu> {
+    const menu = found(
+      await this.#menus.menu(caller.context, referenceOf('menu', params.menuHandle)),
+      'Menu',
+    );
+    const id = encodeTypeId(ID_PREFIXES.menu, menu.id);
+    return this.#answer(
+      caller,
+      { id, handle: menu.handle, title: menu.title, items: menu.items.map(menuItemBody) },
+      [
+        cacheTags.menu(id),
+        // A product or collection it links to may be renamed, published or hidden.
+        ...menu.products.map((product) =>
+          cacheTags.product(encodeTypeId(ID_PREFIXES.product, product)),
+        ),
+        ...menu.collections.map((collection) =>
+          cacheTags.collection(encodeTypeId(ID_PREFIXES.collection, collection)),
+        ),
+      ],
+    );
   }
 
   @Endpoint(listStorefrontCollectionProducts)

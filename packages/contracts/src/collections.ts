@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { AMOUNT_MAX, Handle, PRODUCT_STATUSES, ProductId } from './catalog.ts';
 import { typeIdSchema } from './ids.ts';
-import { listOf, pageQuery, searchParam, sortParam } from './list.ts';
+import { idsFilter, listOf, pageQuery, searchParam, sortParam } from './list.ts';
 import { MediaId, MediaImage } from './media.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -258,6 +258,7 @@ export const listCollections = defineRoute({
     sort: sortParam(['updatedAt', 'createdAt', 'title'], '-updatedAt'),
     q: searchParam.meta({ description: 'Part of the title.' }),
     kind: z.enum(COLLECTION_KINDS).optional(),
+    ids: idsFilter(CollectionId),
   }),
   responses: { 200: CollectionList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
 });

@@ -127,6 +127,26 @@ export const ThemeTemplate = z
   })
   .meta({ id: 'ThemeTemplate' });
 
+export const ThemeManifestAnswer = z
+  .object({
+    manifest: z.record(z.string(), z.unknown()).meta({
+      description:
+        'The theme’s manifest at the version the instance renders with (storefront §2): its ' +
+        'global settings with their kinds, defaults and limits, style presets, color schemes, ' +
+        'sections and blocks.',
+    }),
+    locale: z.string().meta({ description: 'The language of `messages`.' }),
+    messages: z.record(z.string(), z.unknown()).meta({
+      description:
+        'The theme’s text in that language: a label of the manifest, such as ' +
+        '`settings.colorAccent`, is a dotted path into it; a label it does not have is text.',
+    }),
+  })
+  .meta({
+    id: 'ThemeManifestAnswer',
+    description: 'What an editor needs to show a form for every setting (P3.6.3).',
+  });
+
 export const UpdateThemeTemplateRequest = z
   .strictObject({ document: TemplateDocument })
   .meta({ id: 'UpdateThemeTemplateRequest' });
@@ -285,6 +305,26 @@ export const updateThemeSettings = defineRoute({
   },
 });
 
+export const getThemeManifest = defineRoute({
+  operationId: 'getThemeManifest',
+  surface: 'admin',
+  method: 'GET',
+  path: `${ONE_THEME_PATH}/manifest`,
+  summary: 'Get a theme’s manifest',
+  description:
+    'The schemas of the instance’s theme version, and its text in the language asked for, or in ' +
+    'the theme’s own language when it has no catalog in that one.',
+  tags,
+  permission: 'themes:read',
+  params: instanceParams,
+  query: z.object({
+    locale: z.string().trim().min(2).max(35).optional().meta({
+      description: 'A BCP 47 tag, such as `de` or `pt-BR`; its language is used when needed.',
+    }),
+  }),
+  responses: { 200: ThemeManifestAnswer, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
+});
+
 export const listThemeTemplates = defineRoute({
   operationId: 'listThemeTemplates',
   surface: 'admin',
@@ -373,6 +413,7 @@ export const THEME_ROUTES = Object.freeze([
   deleteTheme,
   getThemeSettings,
   updateThemeSettings,
+  getThemeManifest,
   listThemeTemplates,
   getThemeTemplate,
   updateThemeTemplate,

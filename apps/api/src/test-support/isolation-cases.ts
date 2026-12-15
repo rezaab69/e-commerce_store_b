@@ -37,6 +37,8 @@ const FIXTURE_IDENTIFIERS = [
   'publishableKeyId',
   'productHandle',
   'collectionHandle',
+  'menuId',
+  'menuHandle',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -51,7 +53,9 @@ export interface IsolationCase {
 
 /** Whether a route's path names a resource of one store: another store's answers 404. */
 export function namesStoreResource(route: RouteContract): boolean {
-  return storeScopeOf(route) === 'store-path' || /\{(product|collection)Handle\}/.test(route.path);
+  return (
+    storeScopeOf(route) === 'store-path' || /\{(product|collection|menu)Handle\}/.test(route.path)
+  );
 }
 
 const PLACEHOLDER = /\{([^}]+)\}/g;

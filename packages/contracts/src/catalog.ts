@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 import { typeIdSchema } from './ids.ts';
-import { expandParam, listOf, pageQuery, searchParam, sortParam } from './list.ts';
+import { expandParam, idsFilter, listOf, pageQuery, searchParam, sortParam } from './list.ts';
 import { MediaId, MediaImage } from './media.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -328,6 +328,7 @@ export const listProducts = defineRoute({
           '`in_stock`: some tracked variant has stock available over all locations; ' +
           '`out_of_stock`: it has tracked variants and none has. Untracked variants count for neither.',
       }),
+    ids: idsFilter(ProductId),
     expand: expandParam(['variants', 'media']),
   }),
   responses: { 200: ProductList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },

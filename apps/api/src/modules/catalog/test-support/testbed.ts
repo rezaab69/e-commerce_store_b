@@ -59,6 +59,7 @@ class InMemoryProductRepository implements ProductRepository {
           (search === null ||
             row.title.toLowerCase().includes(search) ||
             row.variants.some((variant) => variant.sku?.toLowerCase().includes(search))) &&
+          (query.ids === undefined || query.ids.includes(row.id)) &&
           (query.status === null || row.status === query.status) &&
           (query.vendor === null || row.vendor?.toLowerCase() === query.vendor.toLowerCase()) &&
           (query.productType === null ||

@@ -16,6 +16,13 @@ export interface ThemePackage {
   readonly manifest: ThemeManifest;
   /** A default document for every template type and section group, by template key. */
   readonly templates: Readonly<Record<string, unknown>>;
+  /**
+   * The theme's text by language, as its `locales`: what an editor shows for the manifest's
+   * labels (P3.6.3). A theme without them shows the labels as they are.
+   */
+  readonly locales?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /** The language of `locales` the others fall back to. */
+  readonly defaultLocale?: string;
 }
 
 export interface ThemePackageIssue {
