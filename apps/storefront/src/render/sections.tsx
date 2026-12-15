@@ -35,9 +35,10 @@ export interface RenderOptions {
 }
 
 /** A section's props as its component receives them (`SectionProps` of the SDK). */
-function propsOf(section: ResolvedSection, data: unknown) {
+function propsOf(section: ResolvedSection, data: unknown, route: RouteContext) {
   return {
     section: { id: section.id, type: section.type },
+    route,
     settings: section.settings,
     blocks: section.blocks.map((block) => ({
       ...block,
@@ -67,7 +68,7 @@ export async function renderSection(
   // Verified boundary: the settings and blocks were resolved against this section's schema.
   const Component = definition.Component as (props: ReturnType<typeof propsOf>) => ReactNode;
   try {
-    return await Component(propsOf(section, data));
+    return await Component(propsOf(section, data, route));
   } catch (error) {
     logEvent('error', 'section.render_failed', fields, error);
     return draft ? <SectionPlaceholder message={failedMessage(section.type)} /> : null;

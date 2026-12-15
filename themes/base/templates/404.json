@@ -1,5 +1,12 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "not-found": {
+      "type": "not-found"
+    },
+    "featured": {
+      "type": "featured-collection"
+    }
+  },
+  "order": ["not-found", "featured"]
 }

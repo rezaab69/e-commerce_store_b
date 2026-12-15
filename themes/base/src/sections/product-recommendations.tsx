@@ -1,0 +1,35 @@
+import { defineSection, s } from '@sb/theme-sdk';
+
+import { ProductGrid } from '../components/product-card.tsx';
+import { colorScheme, columns } from '../settings.ts';
+import { t } from '../text.ts';
+
+/** Products related to the page's product; nothing when there are none. */
+export const productRecommendations = defineSection({
+  type: 'product-recommendations',
+  name: 'sections.productRecommendations.name',
+  templates: ['product'],
+  maxPerTemplate: 1,
+  settings: {
+    heading: s.text({ label: 'settings.heading', maxLength: 120 }),
+    count: s.range({ label: 'settings.productCount', min: 2, max: 12, step: 1, default: 4 }),
+    columns: columns('4'),
+    colorScheme: colorScheme(),
+  },
+  presets: [{ name: 'sections.productRecommendations.name' }],
+  async loader({ settings, route, storefront }) {
+    if (route.resource?.type !== 'product') return [];
+    return storefront.products.recommendations(route.resource.id, { limit: settings.count });
+  },
+  Component: ({ settings, data }) =>
+    data === null || data.length === 0 ? null : (
+      <section className="section" data-scheme={settings.colorScheme}>
+        <div className="page-width">
+          <div className="section__header">
+            <h2>{settings.heading ?? t('product.recommendations')}</h2>
+          </div>
+          <ProductGrid products={data} columns={settings.columns} />
+        </div>
+      </section>
+    ),
+});

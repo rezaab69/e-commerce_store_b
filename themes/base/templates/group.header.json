@@ -1,9 +1,12 @@
 {
   "schemaVersion": 1,
   "sections": {
+    "announcement": {
+      "type": "announcement-bar"
+    },
     "header": {
       "type": "header"
     }
   },
-  "order": ["header"]
+  "order": ["announcement", "header"]
 }

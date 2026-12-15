@@ -107,3 +107,56 @@ export async function publishTemplate(
     headers: { 'idempotency-key': randomUUID() },
   });
 }
+
+export interface CreatedProduct {
+  readonly id: string;
+  readonly handle: string;
+  /** Variant identifiers by their option values joined with ` / `. */
+  readonly variants: Readonly<Record<string, string>>;
+}
+
+/**
+ * An active product in sizes S, M and L and colours Red and Blue: every variant for sale but
+ * L / Blue, which is tracked with no stock (sold out), and M / Red is not offered at all.
+ */
+export async function createVariantProduct(
+  merchant: Merchant,
+  storeId: string,
+  title: string,
+): Promise<CreatedProduct> {
+  const sizes = ['S', 'M', 'L'];
+  const colors = ['Red', 'Blue'];
+  const variants = sizes
+    .flatMap((size) => colors.map((color) => [size, color]))
+    .filter(([size, color]) => !(size === 'M' && color === 'Red'))
+    .map(([size, color]) => ({
+      optionValues: [size, color],
+      price: { amount: size === 'L' ? 3_400 : 2_900 },
+      inventoryTracked: size === 'L' && color === 'Blue',
+      inventoryPolicy: 'deny',
+    }));
+  const created = await call('POST', `/admin/v1/stores/${storeId}/products`, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body: {
+      title,
+      status: 'active',
+      descriptionHtml: '<p>Folded by hand from washi paper.</p>',
+      options: [
+        { name: 'Size', values: sizes },
+        { name: 'Color', values: colors },
+      ],
+      variants,
+    },
+  });
+  const body = created.body as {
+    id: string;
+    handle: string;
+    variants: { id: string; optionValues: string[] }[];
+  };
+  return {
+    id: body.id,
+    handle: body.handle,
+    variants: Object.fromEntries(body.variants.map((v) => [v.optionValues.join(' / '), v.id])),
+  };
+}

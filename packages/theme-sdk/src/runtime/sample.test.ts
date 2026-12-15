@@ -1,0 +1,159 @@
+import { STOREFRONT_ROUTES } from '@sb/contracts';
+import { describe, expect, it } from 'vitest';
+
+import { theme } from '../../test/fixture-theme/theme.tsx';
+import { resolveTemplate } from '../document/resolve.ts';
+import { validateTemplate } from '../document/validate.ts';
+import { isResourceId } from '../values.ts';
+import {
+  SAMPLE,
+  sampleDocument,
+  sampleReferences,
+  sampleRoute,
+  sampleStorefront,
+  withSampleSettings,
+} from './sample.ts';
+
+const routes = Object.fromEntries(STOREFRONT_ROUTES.map((route) => [route.operationId, route]));
+const answer = (operationId: string) => routes[operationId]?.responses[200];
+
+describe('the sample store', () => {
+  it('holds what the Storefront API could answer', () => {
+    for (const product of SAMPLE.products) {
+      expect(answer('getStorefrontProduct')?.safeParse(product).success, product.handle).toBe(true);
+    }
+    for (const collection of SAMPLE.collections) {
+      expect(answer('getStorefrontCollection')?.safeParse(collection).success).toBe(true);
+    }
+    for (const id of [SAMPLE.ids.menu, SAMPLE.ids.page, SAMPLE.images.red.id]) {
+      expect(
+        isResourceId('menu', id) || isResourceId('page', id) || isResourceId('media', id),
+      ).toBe(true);
+    }
+  });
+
+  it('has a 3 × 4 matrix with one missing and some sold-out combinations', () => {
+    const { variants } = SAMPLE.product;
+    expect(variants).toHaveLength(11);
+    expect(new Set(variants.map(({ id }) => id)).size).toBe(11);
+    expect(variants.find(({ title }) => title === 'L / Black')).toBeUndefined();
+    expect(variants.filter(({ available }) => !available).map(({ title }) => title)).toEqual([
+      'S / Blue',
+      'M / Green',
+      'M / Blue',
+      'L / Blue',
+    ]);
+  });
+
+  it('answers lookups, lists and recommendations', async () => {
+    const storefront = sampleStorefront();
+    expect((await storefront.products.get({ handle: 'paper-lantern' }))?.id).toBe(
+      SAMPLE.ids.lantern,
+    );
+    expect(await storefront.products.get({ id: 'prod_01jcz7m3k8e4rt5v6w7x8y9zzz' })).toBeNull();
+    expect(
+      (await storefront.products.list([SAMPLE.ids.mug, SAMPLE.ids.lamp])).map(({ id }) => id),
+    ).toEqual([SAMPLE.ids.mug, SAMPLE.ids.lamp]);
+    expect(
+      await storefront.products.recommendations(SAMPLE.ids.lantern, { limit: 2 }),
+    ).toHaveLength(2);
+    expect(await storefront.products.recommendations(SAMPLE.ids.lantern)).toHaveLength(3);
+    expect((await storefront.collections.get({ id: SAMPLE.ids.kitchen }))?.title).toBe('Kitchen');
+    expect(await storefront.collections.list([SAMPLE.ids.living])).toHaveLength(1);
+    expect(await storefront.collections.all({ limit: 2 })).toHaveLength(2);
+    expect(await storefront.collections.all()).toHaveLength(3);
+    expect(await storefront.collections.products(SAMPLE.ids.lighting, { limit: 3 })).toHaveLength(
+      3,
+    );
+    expect(await storefront.collections.products(SAMPLE.ids.lighting)).toHaveLength(4);
+    expect(await storefront.collections.products('col_01jcz7m3k8e4rt5v6w7x8y9zzz')).toEqual([]);
+    expect((await storefront.menus.get({ handle: 'main-menu' }))?.items).toHaveLength(4);
+    expect((await storefront.pages.get({ handle: 'about' }))?.title).toBe('About us');
+  });
+});
+
+describe('sample documents', () => {
+  it('configure a section as its preset does, filled with sample references and text', () => {
+    const document = sampleDocument(theme.manifest, 'hero', 0, { fill: true });
+    expect(validateTemplate(document, theme.manifest, { key: 'index' }).ok).toBe(true);
+    const [hero] = resolveTemplate(document, theme.manifest, sampleReferences()).sections;
+    expect(hero?.settings.height).toBe(70);
+    expect(hero?.settings.image).toMatchObject({ id: SAMPLE.images.wide.id });
+    expect(hero?.blocks.map(({ type }) => type)).toEqual(['heading', 'button']);
+    // The preset's own text stays; what it leaves empty is filled.
+    expect(hero?.blocks[0]?.settings.text).toBe('Welcome');
+    expect(hero?.blocks[1]?.settings).toMatchObject({
+      label: 'Shop now',
+      link: { href: '/collections/lighting' },
+    });
+  });
+
+  it('fill every kind of reference and text the sample store has', () => {
+    const document = sampleDocument(theme.manifest, 'rich-text', 0, { fill: true });
+    expect(document.sections['rich-text']?.settings).toMatchObject({
+      product: SAMPLE.ids.lantern,
+      page: SAMPLE.ids.page,
+      note: 'Free shipping on orders over $50',
+    });
+    const header = sampleDocument(theme.manifest, 'header', 0, { fill: true });
+    expect(header.sections.header?.settings).toMatchObject({ menu: SAMPLE.ids.menu });
+    // A setting with a default keeps it.
+    const featured = sampleDocument(theme.manifest, 'featured-collection', 0, { fill: true });
+    expect(featured.sections['featured-collection']?.settings).toEqual({
+      collection: SAMPLE.ids.lighting,
+    });
+  });
+
+  it('leave them empty without fill, and refuse a section the theme lacks', () => {
+    expect(
+      sampleDocument(theme.manifest, 'hero', 0, { fill: false }).sections.hero?.settings,
+    ).toEqual({ height: 70 });
+    expect(() => sampleDocument(theme.manifest, 'nothing', 0, { fill: true })).toThrow('nothing');
+  });
+
+  it('fill a whole document, its blocks included, and keep what it stores', () => {
+    const document = withSampleSettings(theme.manifest, {
+      schemaVersion: 1,
+      sections: {
+        a: {
+          type: 'hero',
+          settings: { height: 50 },
+          blocks: { x: { type: 'button', settings: { label: 'Go' } } },
+          blockOrder: ['x'],
+        },
+        b: { type: 'featured-collection' },
+      },
+      order: ['a', 'b'],
+    });
+    expect(document.sections.a?.settings).toMatchObject({
+      height: 50,
+      image: { mediaId: SAMPLE.images.wide.id },
+    });
+    expect(document.sections.a?.blocks?.x?.settings).toMatchObject({
+      label: 'Go',
+      link: { type: 'collection' },
+    });
+    expect(document.sections.b).toEqual({
+      type: 'featured-collection',
+      settings: { collection: SAMPLE.ids.lighting },
+    });
+    expect(document.order).toEqual(['a', 'b']);
+  });
+
+  it('route a template to the sample resource it shows', () => {
+    expect(sampleRoute('product')).toMatchObject({
+      path: '/products/paper-lantern',
+      resource: { type: 'product', id: SAMPLE.ids.lantern },
+    });
+    expect(sampleRoute('collection').path).toBe('/collections/lighting');
+    expect(sampleRoute('page').path).toBe('/pages/about');
+    expect(sampleRoute('index')).toEqual({
+      templateKey: 'index',
+      path: '/',
+      resource: null,
+      searchParams: {},
+    });
+    expect(sampleRoute('search').searchParams).toEqual({ q: 'lantern' });
+    expect(sampleRoute('group.header').path).toBe('/group.header');
+  });
+});

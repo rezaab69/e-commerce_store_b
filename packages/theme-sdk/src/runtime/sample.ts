@@ -1,0 +1,555 @@
+// Sample data for the theme playground and themes' tests (storefront §14 Testing, §16): a small
+// store that exercises what sections show — a product with a 3 × 4 variant matrix where one
+// combination does not exist and some are sold out, a product on sale, one sold out, collections
+// with and without images, a nested menu and a page. Images are SVG data addresses with no text,
+// so pages render without the network and look the same on every machine.
+import { type Money, money } from '@sb/core';
+
+import type { Reference, StorefrontClient } from '../data/client.ts';
+import type { RouteContext } from '../definitions.ts';
+import type { SettingsManifest, ThemeManifest } from '../document/manifest.ts';
+import { linkKey, type References } from '../document/resolve.ts';
+import { type TemplateDocument, type TemplateKey, templateTypeOf } from '../document/template.ts';
+import type { SettingDescriptor } from '../settings.ts';
+import type {
+  RichTextHtml,
+  StorefrontCollection,
+  StorefrontImage,
+  StorefrontMenu,
+  StorefrontPage,
+  StorefrontProduct,
+  StorefrontProductSummary,
+  StorefrontVariant,
+} from '../data/types.ts';
+
+const UPDATED_AT = '2026-12-01T12:00:00.000Z';
+const SEO = { title: null, description: null } as const;
+
+const html = (value: string) => value as RichTextHtml;
+const usd = (amount: number): Money => money(amount, 'USD');
+
+/** A placeholder picture: shapes in two tones, no text (storefront §14 Localization). */
+function picture(
+  id: string,
+  { width, height, base, shape }: { width: number; height: number; base: string; shape: string },
+  alt: string,
+): StorefrontImage {
+  const radius = Math.round(Math.min(width, height) / 4);
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}">` +
+    `<rect width="${String(width)}" height="${String(height)}" fill="${base}"/>` +
+    `<circle cx="${String(width / 2)}" cy="${String(height / 2)}" r="${String(radius)}" fill="${shape}"/>` +
+    `</svg>`;
+  const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return {
+    id,
+    url,
+    width,
+    height,
+    alt,
+    focalPoint: null,
+    sizes: [{ width, url }],
+  };
+}
+
+const ids = {
+  lantern: 'prod_01jcz7m3k8e4rt5v6w7x8y9za1',
+  lamp: 'prod_01jcz7m3k8e4rt5v6w7x8y9za2',
+  mug: 'prod_01jcz7m3k8e4rt5v6w7x8y9za3',
+  throw: 'prod_01jcz7m3k8e4rt5v6w7x8y9za4',
+  lighting: 'col_01jcz7m3k8e4rt5v6w7x8y9za1',
+  kitchen: 'col_01jcz7m3k8e4rt5v6w7x8y9za2',
+  living: 'col_01jcz7m3k8e4rt5v6w7x8y9za3',
+  menu: 'menu_01jcz7m3k8e4rt5v6w7x8y9za1',
+  footerMenu: 'menu_01jcz7m3k8e4rt5v6w7x8y9za2',
+  page: 'page_01jcz7m3k8e4rt5v6w7x8y9za1',
+} as const;
+
+const square = (base: string, shape: string) => ({ width: 800, height: 800, base, shape });
+
+const images = {
+  red: picture('med_01jcz7m3k8e4rt5v6w7x8y9za1', square('#fde2e2', '#b91c1c'), 'Red paper lantern'),
+  green: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za2',
+    square('#dcfce7', '#15803d'),
+    'Green paper lantern',
+  ),
+  blue: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za3',
+    square('#dbeafe', '#1d4ed8'),
+    'Blue paper lantern',
+  ),
+  black: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za4',
+    square('#e5e7eb', '#111827'),
+    'Black paper lantern',
+  ),
+  detail: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za5',
+    square('#fef3c7', '#b45309'),
+    'Lantern seen from above',
+  ),
+  lamp: picture('med_01jcz7m3k8e4rt5v6w7x8y9za6', square('#f5f5f4', '#78350f'), 'Oak desk lamp'),
+  mug: picture('med_01jcz7m3k8e4rt5v6w7x8y9za7', square('#e0f2fe', '#0369a1'), 'Ceramic mug'),
+  wide: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za8',
+    { width: 1600, height: 900, base: '#ede9fe', shape: '#6d28d9' },
+    'Lanterns glowing in a dark room',
+  ),
+  living: picture(
+    'med_01jcz7m3k8e4rt5v6w7x8y9za9',
+    square('#fae8ff', '#a21caf'),
+    'A sofa with cushions',
+  ),
+} as const;
+
+const SIZES = ['S', 'M', 'L'] as const;
+const COLORS = ['Red', 'Green', 'Blue', 'Black'] as const;
+const COLOR_IMAGES: Readonly<Record<(typeof COLORS)[number], StorefrontImage>> = {
+  Red: images.red,
+  Green: images.green,
+  Blue: images.blue,
+  Black: images.black,
+};
+const SIZE_PRICES = { S: 2_400, M: 2_800, L: 3_200 } as const;
+
+/** Every size in every color, but L / Black does not exist; M / Green and every Blue are sold out. */
+const lanternVariants: StorefrontVariant[] = SIZES.flatMap((size, row) =>
+  COLORS.flatMap((color, column): StorefrontVariant[] =>
+    size === 'L' && color === 'Black'
+      ? []
+      : [
+          {
+            id: `var_01jcz7m3k8e4rt5v6w7x8y9z${String(row)}${String(column)}`,
+            title: `${size} / ${color}`,
+            sku: `LAN-${size}-${color.toUpperCase()}`,
+            options: [size, color],
+            price: usd(SIZE_PRICES[size]),
+            // The red ones are on sale.
+            compareAtPrice: color === 'Red' ? usd(SIZE_PRICES[size] + 800) : null,
+            available: !(color === 'Blue' || (size === 'M' && color === 'Green')),
+            imageId: COLOR_IMAGES[color].id,
+          },
+        ],
+  ),
+);
+
+function summaryOf(product: StorefrontProduct): StorefrontProductSummary {
+  const {
+    id,
+    handle,
+    title,
+    vendor,
+    featuredImage,
+    price,
+    compareAtPrice,
+    priceVaries,
+    available,
+  } = product;
+  return {
+    id,
+    handle,
+    title,
+    vendor,
+    featuredImage,
+    price,
+    compareAtPrice,
+    priceVaries,
+    available,
+  };
+}
+
+function simpleProduct(
+  id: string,
+  {
+    handle,
+    title,
+    vendor,
+    image,
+    price,
+    available,
+  }: {
+    handle: string;
+    title: string;
+    vendor: string | null;
+    image: StorefrontImage | null;
+    price: Money;
+    available: boolean;
+  },
+): StorefrontProduct {
+  return {
+    id,
+    handle,
+    title,
+    vendor,
+    featuredImage: image,
+    price,
+    compareAtPrice: null,
+    priceVaries: false,
+    available,
+    descriptionHtml: html(`<p>${title}, made to last.</p>`),
+    productType: null,
+    tags: [],
+    images: image === null ? [] : [image],
+    options: [],
+    variants: [
+      {
+        id: `var_${id.slice('prod_'.length)}`,
+        title: 'Default',
+        sku: null,
+        options: [],
+        price,
+        compareAtPrice: null,
+        available,
+        imageId: image?.id ?? null,
+      },
+    ],
+    seo: SEO,
+    publishedAt: UPDATED_AT,
+    updatedAt: UPDATED_AT,
+  };
+}
+
+/** The product with options and variants. */
+const lantern: StorefrontProduct = {
+  id: ids.lantern,
+  handle: 'paper-lantern',
+  title: 'Paper lantern',
+  vendor: 'Lamp Works',
+  featuredImage: images.red,
+  price: usd(2_400),
+  compareAtPrice: usd(3_200),
+  priceVaries: true,
+  available: true,
+  descriptionHtml: html(
+    '<p>Folded by hand from <strong>rice paper</strong> on a bamboo frame.</p>' +
+      '<ul><li>Three sizes</li><li>Four colors</li></ul>',
+  ),
+  productType: 'Lantern',
+  tags: ['paper', 'lighting'],
+  images: [images.red, images.green, images.blue, images.black, images.detail],
+  options: [
+    { name: 'Size', values: [...SIZES] },
+    { name: 'Color', values: [...COLORS] },
+  ],
+  variants: lanternVariants,
+  seo: SEO,
+  publishedAt: UPDATED_AT,
+  updatedAt: UPDATED_AT,
+};
+
+const products: readonly StorefrontProduct[] = [
+  lantern,
+  simpleProduct(ids.lamp, {
+    handle: 'oak-desk-lamp',
+    title: 'Oak desk lamp',
+    vendor: 'Lamp Works',
+    image: images.lamp,
+    price: usd(8_900),
+    available: false,
+  }),
+  simpleProduct(ids.mug, {
+    handle: 'ceramic-mug',
+    title: 'Ceramic mug with a name long enough to wrap onto a second line',
+    vendor: null,
+    image: images.mug,
+    price: usd(1_800),
+    available: true,
+  }),
+  simpleProduct(ids.throw, {
+    handle: 'linen-throw',
+    title: 'Linen throw',
+    vendor: 'Weavers',
+    image: null,
+    price: usd(6_400),
+    available: true,
+  }),
+];
+
+function collection(
+  id: string,
+  handle: string,
+  title: string,
+  image: StorefrontImage | null,
+): StorefrontCollection {
+  return {
+    id,
+    handle,
+    title,
+    descriptionHtml: html(`<p>Everything in ${title.toLowerCase()}, chosen with care.</p>`),
+    image,
+    seo: SEO,
+    updatedAt: UPDATED_AT,
+  };
+}
+
+const lighting = collection(ids.lighting, 'lighting', 'Lighting', images.wide);
+
+const collections: readonly StorefrontCollection[] = [
+  lighting,
+  collection(ids.kitchen, 'kitchen', 'Kitchen', images.mug),
+  collection(ids.living, 'living', 'Living', null),
+];
+
+const menus: readonly StorefrontMenu[] = [
+  {
+    id: ids.menu,
+    handle: 'main-menu',
+    title: 'Main menu',
+    items: [
+      { title: 'Home', href: '/', items: [] },
+      {
+        title: 'Lighting',
+        href: '/collections/lighting',
+        items: [
+          { title: 'Lanterns', href: '/products/paper-lantern', items: [] },
+          { title: 'Desk lamps', href: '/products/oak-desk-lamp', items: [] },
+        ],
+      },
+      { title: 'Kitchen', href: '/collections/kitchen', items: [] },
+      { title: 'About us', href: '/pages/about', items: [] },
+    ],
+  },
+  {
+    id: ids.footerMenu,
+    handle: 'footer',
+    title: 'Footer',
+    items: [
+      { title: 'Search', href: '/search', items: [] },
+      { title: 'About us', href: '/pages/about', items: [] },
+      { title: 'Refund policy', href: '/policies/refund-policy', items: [] },
+    ],
+  },
+];
+
+const pages: readonly StorefrontPage[] = [
+  {
+    id: ids.page,
+    handle: 'about',
+    title: 'About us',
+    body: html('<p>We have made lamps in a small workshop since 1999.</p>'),
+  },
+];
+
+/** What the sample store holds, for tests that check what sections show. */
+export const SAMPLE = Object.freeze({
+  ids,
+  images,
+  products,
+  collections,
+  menus,
+  pages,
+  /** The product with options and variants. */
+  product: lantern,
+  collection: lighting,
+});
+
+function find<T extends { readonly id: string; readonly handle: string }>(
+  items: readonly T[],
+  reference: Reference,
+): T | null {
+  return (
+    items.find(
+      (item) => ('id' in reference ? item.id : item.handle) === Object.values(reference)[0],
+    ) ?? null
+  );
+}
+
+const byIds = <T extends { readonly id: string }>(items: readonly T[], wanted: readonly string[]) =>
+  wanted.flatMap((id) => items.filter((item) => item.id === id));
+
+/** Answers immediately from `SAMPLE`; every collection holds every product. */
+export function sampleStorefront(): StorefrontClient {
+  const summaries = products.map(summaryOf);
+  return Object.freeze({
+    products: Object.freeze({
+      get: (reference: Reference) => Promise.resolve(find(products, reference)),
+      list: (wanted: readonly string[]) => Promise.resolve(byIds(summaries, wanted)),
+      recommendations: (productId: string, { limit = 4 } = {}) =>
+        Promise.resolve(summaries.filter(({ id }) => id !== productId).slice(0, limit)),
+    }),
+    collections: Object.freeze({
+      get: (reference: Reference) => Promise.resolve(find(collections, reference)),
+      list: (wanted: readonly string[]) => Promise.resolve(byIds(collections, wanted)),
+      all: ({ limit = collections.length } = {}) => Promise.resolve(collections.slice(0, limit)),
+      products: (collectionId: string, { limit = summaries.length } = {}) =>
+        Promise.resolve(
+          collections.some(({ id }) => id === collectionId) ? summaries.slice(0, limit) : [],
+        ),
+    }),
+    menus: Object.freeze({
+      get: (reference: Reference) => Promise.resolve(find(menus, reference)),
+    }),
+    pages: Object.freeze({
+      get: (reference: Reference) => Promise.resolve(find(pages, reference)),
+    }),
+  });
+}
+
+/** What `sampleDocument`'s references resolve to: the sample images and the sample resources. */
+export function sampleReferences(): References {
+  return {
+    images: new Map(Object.values(images).map((image) => [image.id, image] as const)),
+    links: new Map([
+      [linkKey({ type: 'product', id: ids.lantern }), '/products/paper-lantern'],
+      [linkKey({ type: 'collection', id: ids.lighting }), '/collections/lighting'],
+    ]),
+  };
+}
+
+/** Sample text for a text setting, by what its key suggests. */
+function sampleText(key: string, kind: string): string {
+  if (kind === 'richtext') {
+    return '<p>Each lantern is folded by hand from <strong>rice paper</strong>, then lit.</p>';
+  }
+  if (/label/i.test(key)) return 'Shop now';
+  if (/heading|title/i.test(key)) return 'Light for every room';
+  return 'Free shipping on orders over $50';
+}
+
+/**
+ * A setting's sample value when the stored settings leave it empty: an image, a resource of the
+ * sample store, a link, or text. `undefined` keeps the default.
+ */
+function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean): unknown {
+  switch (descriptor.kind) {
+    case 'image':
+      return { mediaId: (nested ? images.mug : images.wide).id };
+    case 'collection':
+      return ids.lighting;
+    case 'product':
+      return ids.lantern;
+    case 'product_list':
+      return [ids.lantern, ids.lamp, ids.mug, ids.throw];
+    case 'menu':
+      return ids.menu;
+    case 'page':
+      return ids.page;
+    case 'link':
+      return { type: 'collection', id: ids.lighting };
+    case 'text':
+    case 'textarea':
+    case 'richtext':
+      return descriptor.default === undefined ? sampleText(key, descriptor.kind) : undefined;
+    case 'html':
+    case 'number':
+    case 'range':
+    case 'checkbox':
+    case 'select':
+    case 'segmented':
+    case 'color':
+    case 'color_scheme':
+    case 'font':
+    case 'alignment':
+    case 'spacing':
+    case 'video_url':
+    case 'blog':
+    case 'collection_list':
+      // Their defaults show them; a blog and a list of collections the sections fall back from.
+      return undefined;
+  }
+}
+
+function filled(
+  schema: SettingsManifest,
+  stored: Readonly<Record<string, unknown>>,
+  nested: boolean,
+): Record<string, unknown> {
+  const settings: Record<string, unknown> = { ...stored };
+  for (const [key, descriptor] of Object.entries(schema)) {
+    if (key in settings) continue;
+    const value = sampleValue(key, descriptor, nested);
+    if (value !== undefined) settings[key] = value;
+  }
+  return settings;
+}
+
+/**
+ * The document with sample references and text in every setting its sections and blocks leave
+ * empty, so that each shows what it can (the playground's templates).
+ */
+export function withSampleSettings(
+  manifest: ThemeManifest,
+  document: TemplateDocument,
+): TemplateDocument {
+  const sections = Object.entries(document.sections).map(([id, section]) => {
+    const schema = manifest.sections[section.type]?.settings ?? {};
+    const blocks = Object.entries(section.blocks ?? {}).map(([blockId, block]) => {
+      const blockSchema = manifest.blocks[block.type]?.settings ?? {};
+      return [
+        blockId,
+        { ...block, settings: filled(blockSchema, block.settings ?? {}, true) },
+      ] as const;
+    });
+    return [
+      id,
+      {
+        ...section,
+        settings: filled(schema, section.settings ?? {}, false),
+        ...(section.blocks === undefined ? {} : { blocks: Object.fromEntries(blocks) }),
+      },
+    ] as const;
+  });
+  return { ...document, sections: Object.fromEntries(sections) };
+}
+
+/**
+ * A template of one section as its preset configures it (storefront §14 Testing: the playground
+ * renders every preset). With `fill`, settings the preset leaves empty get sample references and
+ * text, so that the section shows what it can; without, the section shows its empty state.
+ */
+export function sampleDocument(
+  manifest: ThemeManifest,
+  type: string,
+  presetIndex: number,
+  { fill }: { readonly fill: boolean },
+): TemplateDocument {
+  const section = manifest.sections[type];
+  if (section === undefined) throw new Error(`The theme has no section ${type}`);
+  const preset = section.presets[presetIndex];
+  const blocks = (preset?.blocks ?? []).map(
+    (block, index) =>
+      [`b${String(index)}`, { type: block.type, settings: block.settings }] as const,
+  );
+  const document: TemplateDocument = {
+    schemaVersion: 1,
+    sections: {
+      [type]: {
+        type,
+        settings: preset?.settings ?? {},
+        blocks: Object.fromEntries(blocks),
+        blockOrder: blocks.map(([id]) => id),
+      },
+    },
+    order: [type],
+  };
+  return fill ? withSampleSettings(manifest, document) : document;
+}
+
+/**
+ * Where the playground renders a template: its key, and the sample resource a route of that
+ * template names (`/products/paper-lantern` for `product`).
+ */
+export function sampleRoute(templateKey: TemplateKey): RouteContext {
+  const type = templateTypeOf(templateKey);
+  const resource: RouteContext['resource'] =
+    type === 'product'
+      ? { type: 'product', id: ids.lantern, handle: 'paper-lantern' }
+      : type === 'collection'
+        ? { type: 'collection', id: ids.lighting, handle: 'lighting' }
+        : type === 'page'
+          ? { type: 'page', id: ids.page, handle: 'about' }
+          : null;
+  const path =
+    resource === null
+      ? type === 'index'
+        ? '/'
+        : `/${String(type)}`
+      : `/${resource.type}s/${resource.handle}`;
+  return {
+    templateKey,
+    path,
+    resource,
+    searchParams: type === 'search' ? { q: 'lantern' } : {},
+  };
+}

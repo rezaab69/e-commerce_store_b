@@ -1,0 +1,4 @@
+/* Applied while a screenshot is taken (playwright.visual.config.ts): what is not the theme. */
+nextjs-portal {
+  display: none !important;
+}

@@ -1,5 +1,9 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "policy": {
+      "type": "main-page"
+    }
+  },
+  "order": ["policy"]
 }

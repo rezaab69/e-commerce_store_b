@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StoreProfile } from './host.ts';
-import { decideRoute, type RequestAddress } from './routing.ts';
+import { decideRoute, isPlaygroundRequest, type RequestAddress } from './routing.ts';
 
 const STORE: StoreProfile = {
   id: 'store_01jxq6fd1ve7t9w5a8m2b3c4d5',
@@ -112,5 +112,26 @@ describe('decideRoute', () => {
 
   it('treats an empty preview parameter as none', () => {
     expect(decideRoute(STORE.primaryDomain, STORE, address('/?preview=')).kind).toBe('live');
+  });
+});
+
+describe('isPlaygroundRequest', () => {
+  const on = { enabled: true, storesDomain: 'stores.localhost' };
+
+  it('serves the playground on the stores domain itself, where it is enabled', () => {
+    expect(isPlaygroundRequest('stores.localhost', '/playground', on)).toBe(true);
+    expect(isPlaygroundRequest('stores.localhost', '/playground/base/en/default', on)).toBe(true);
+  });
+
+  it('never on a store’s host, at another path, or where it is disabled', () => {
+    expect(isPlaygroundRequest('lamps.stores.localhost', '/playground/base/en/default', on)).toBe(
+      false,
+    );
+    expect(isPlaygroundRequest(null, '/playground', on)).toBe(false);
+    expect(isPlaygroundRequest('stores.localhost', '/playgrounds', on)).toBe(false);
+    expect(isPlaygroundRequest('stores.localhost', '/', on)).toBe(false);
+    expect(isPlaygroundRequest('stores.localhost', '/playground', { ...on, enabled: false })).toBe(
+      false,
+    );
   });
 });

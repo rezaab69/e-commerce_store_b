@@ -9,11 +9,11 @@ import { systemClock } from '@sb/core';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { createStoreApi } from './data/store-api.ts';
-import { env } from './env.ts';
+import { env, PLAYGROUND_ENABLED } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
 import { HostMap, normalizeHost, type StoreProfile } from './stores/host.ts';
-import { decideRoute } from './stores/routing.ts';
+import { decideRoute, isPlaygroundRequest } from './stores/routing.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
 const adminOrigin = new URL(env.ADMIN_URL).origin;
@@ -61,6 +61,13 @@ async function storeAt(hostname: string): Promise<StoreProfile | null | undefine
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const hostname = normalizeHost(request.headers.get('host'));
+  const playground = { enabled: PLAYGROUND_ENABLED, storesDomain: env.STORES_DOMAIN };
+  if (isPlaygroundRequest(hostname, request.nextUrl.pathname, playground)) {
+    const response = NextResponse.next();
+    response.headers.set('x-robots-tag', 'noindex, nofollow');
+    response.headers.set('cache-control', 'no-store');
+    return response;
+  }
   const store = hostname === null ? null : await storeAt(hostname);
   const { protocol, port, pathname, searchParams } = request.nextUrl;
   const decision = decideRoute(hostname, store, { protocol, port, pathname, searchParams });

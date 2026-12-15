@@ -1,4 +1,5 @@
 import type { Uuid } from '@sb/core';
+import { BASE_THEME } from '@sb/theme-base/package';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createThemesTestbed, type ThemesTestbed } from '../test-support/testbed.ts';
@@ -33,7 +34,8 @@ describe('provisioning', () => {
     const view = value(await bed.useCases.get(id));
     expect(view.instance).toMatchObject({ name: 'Base', role: 'published', major: 1, version: 1 });
     expect(view.theme.slug).toBe('base');
-    expect(view.current.version).toBe('1.0.0');
+    // The version this build ships.
+    expect(view.current.version).toBe(BASE_THEME.manifest.version);
     expect(value(await bed.useCases.templates(id)).map(({ key }) => key)).toHaveLength(14);
     expect(await bed.useCases.provisionDefault()).toBe(false);
     expect(bed.themes.instances.size).toBe(1);

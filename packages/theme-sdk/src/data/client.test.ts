@@ -61,6 +61,19 @@ function fakeClient(): StorefrontClient {
           },
         ]),
       ),
+      all: vi.fn(() =>
+        Promise.resolve([
+          {
+            id: 'c3',
+            handle: 'c3',
+            title: 'C',
+            descriptionHtml: html,
+            image: null,
+            seo: { title: null, description: null },
+            updatedAt: '2026-12-14T12:00:00.000Z',
+          },
+        ]),
+      ),
       products: collectionProducts,
     },
     menus: {
@@ -108,6 +121,7 @@ describe('tagStorefrontClient', () => {
     await storefront.collections.list(['c1', 'c2']);
     await storefront.products.recommendations('p1');
     await storefront.collections.products('c9');
+    await storefront.collections.all({ limit: 5 });
     expect(tags).toEqual([
       'product:a',
       'product:gone',
@@ -118,6 +132,7 @@ describe('tagStorefrontClient', () => {
       'product:p3',
       'collection:c9',
       'product:p4',
+      'collection:c3',
     ]);
   });
 });

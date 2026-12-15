@@ -3,6 +3,7 @@
 // module's use cases in the API's own units of work, as a request runs them. Tables are read as
 // the system role to see what was stored: instances, templates, revisions and the outbox.
 import { decodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
+import { BASE_THEME } from '@sb/theme-base/package';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
@@ -104,7 +105,7 @@ describe('the catalog and provisioning (P3.2.2, P3.2.3)', () => {
       expect.objectContaining({
         slug: 'base',
         name: 'Base',
-        versions: [{ major: 1, version: '1.0.0' }],
+        versions: [{ major: 1, version: BASE_THEME.manifest.version }],
       }),
     ]);
     expect(
@@ -112,7 +113,7 @@ describe('the catalog and provisioning (P3.2.2, P3.2.3)', () => {
         `select v.version, v.status from platform.theme_versions v
            join platform.themes t on t.id = v.theme_id where t.slug = 'base'`,
       ),
-    ).toEqual([{ version: '1.0.0', status: 'released' }]);
+    ).toEqual([{ version: BASE_THEME.manifest.version, status: 'released' }]);
 
     const theme = await published();
     expect(theme).toMatchObject({ name: 'Base', version: 1, hasUnpublishedChanges: false });

@@ -2,6 +2,7 @@
 // direction and theme settings, then the header group, the route's template and the footer group.
 // The live and draft route trees (`src/app/live`, `src/app/draft`) render these with the store
 // and, in draft mode, the preview token from their path; nothing reads a cookie or a header.
+import type { ThemeDefinition } from '@sb/theme-sdk';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
@@ -74,8 +75,25 @@ export async function StoreDocument({
       dir={direction}
       style={cssVariables(snapshot.definition.manifest.settings, settings)}
     >
-      <body>{children}</body>
+      <body>
+        <ThemeStyles theme={snapshot.definition} />
+        {children}
+      </body>
     </html>
+  );
+}
+
+/**
+ * The theme's stylesheet, which React puts in the document's head. It is rendered by the layout,
+ * outside every section's Suspense boundary, so it arrives with the first bytes and applies without
+ * JavaScript; React sends it once per page, keyed by the theme's version.
+ */
+export function ThemeStyles({ theme }: { readonly theme: ThemeDefinition }): JSX.Element | null {
+  if (theme.styles === '') return null;
+  return (
+    <style href={`sb-theme-${theme.name}-${theme.version}`} precedence="sb-theme">
+      {theme.styles}
+    </style>
   );
 }
 

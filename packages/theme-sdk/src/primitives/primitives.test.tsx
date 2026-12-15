@@ -7,8 +7,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { theme } from '../../test/fixture-theme/theme.tsx';
 import type { RichTextHtml, StorefrontImage } from '../data/types.ts';
-import { configureRenderContext, type RenderContext, renderContext } from './context.ts';
+import {
+  configureRenderContext,
+  currentStore,
+  type RenderContext,
+  renderContext,
+} from './context.ts';
 import { Block, blockAttributes, SectionFrame } from './editor.tsx';
+import { Form } from './form.tsx';
 import { Image } from './image.tsx';
 import { Link, linkHref } from './link.tsx';
 import { Money, Price } from './money.tsx';
@@ -33,7 +39,13 @@ function context(overrides: Partial<RenderContext> = {}): RenderContext {
     formatters: createFormatters({ locale: 'de-DE', timeZone: 'Europe/Berlin' }),
     mode: 'live',
     previewToken: null,
-    labels: { salePrice: 'Sale price', regularPrice: 'Regular price' },
+    labels: {
+      salePrice: 'Sale price',
+      regularPrice: 'Regular price',
+      priceFrom: (price) => `From ${price}`,
+    },
+    text: (key) => key,
+    store: { name: 'Lamp Works' },
     ...overrides,
   };
 }
@@ -50,6 +62,10 @@ afterEach(() => {
 describe('the render context', () => {
   it('is what the runtime registered', () => {
     expect(renderContext()).toBe(current);
+  });
+
+  it('names the store', () => {
+    expect(currentStore()).toEqual({ name: 'Lamp Works' });
   });
 
   it('fails clearly when the runtime registered none', () => {
@@ -138,6 +154,12 @@ describe('Money and Price', () => {
     expect(screen.getByText('Sale price').style.position).toBe('absolute');
   });
 
+  it('shows the lowest of several prices as such', () => {
+    expect(renderToStaticMarkup(<Price price={money(500, 'EUR')} from />)).toBe(
+      '<span><span>From 5,00\u00a0€</span></span>',
+    );
+  });
+
   it('does not compare prices in different currencies', () => {
     const markup = renderToStaticMarkup(
       <Price price={money(500, 'EUR')} compareAtPrice={money(800, 'USD')} />,
@@ -193,6 +215,41 @@ describe('Link', () => {
     expect(linkHref('data:text/html,x', null)).toBeNull();
     expect(linkHref('not an address', null)).toBeNull();
     expect(linkHref('/search?preview=old', 'new')).toBe('/search?preview=new');
+  });
+});
+
+describe('Form', () => {
+  it('submits to a store path', () => {
+    expect(
+      renderToStaticMarkup(
+        <Form action="/search" role="search" aria-label="Search" className="f" id="s">
+          <input name="q" />
+        </Form>,
+      ),
+    ).toBe(
+      '<form id="s" class="f" role="search" aria-label="Search" action="/search" method="get">' +
+        '<input name="q"/></form>',
+    );
+  });
+
+  it('carries the preview token: in a hidden field for GET, in the address for POST', () => {
+    current = context({ mode: 'draft', previewToken: 'tok' });
+    expect(renderToStaticMarkup(<Form action="/search">x</Form>)).toBe(
+      '<form action="/search" method="get"><input type="hidden" name="preview" value="tok"/>x</form>',
+    );
+    expect(
+      renderToStaticMarkup(
+        <Form action="/cart/add" method="post">
+          x
+        </Form>,
+      ),
+    ).toBe('<form action="/cart/add?preview=tok" method="post">x</form>');
+  });
+
+  it('refuses an action outside the store', () => {
+    expect(() => renderToStaticMarkup(<Form action="//evil.example/a">x</Form>)).toThrow(
+      'path of the store',
+    );
   });
 });
 

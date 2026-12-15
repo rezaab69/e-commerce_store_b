@@ -1,5 +1,9 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "collections": {
+      "type": "collection-grid"
+    }
+  },
+  "order": ["collections"]
 }

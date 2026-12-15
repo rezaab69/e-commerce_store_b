@@ -104,10 +104,13 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | Setting builders (`s.text`, `s.image`, …) | The catalog in §4 |
 | Template schema and validator | Validates documents against a manifest; resolves defaults; migrates between schema versions. In `@sb/theme-sdk/document`, which has no React and serves the API and the editor too |
 | Primitives: `Image`, `Money`, `Price`, `Link`, `RichText`, `Form` | Correct by construction: responsive images, locale-aware money, preview-aware links, sanitized rich text |
+| Styles: `css`, and `styles` on `defineTheme` and `defineSection` | Plain CSS that reads the `--sb-*` custom properties of the global settings. The runtime joins the theme's and its sections' into one stylesheet per theme version and puts it in the document's head before any section streams in |
+| Text: `locales`, `defaultLocale`, `translator<typeof en>()` | One ICU catalog per language, each with the default catalog's keys (`defineTheme` refuses one that differs). The translator's keys are checked when the theme compiles; the runtime formats messages in the store's locale and time zone and falls back to the default catalog |
+| `currentStore()` | What a theme may show of the store: its name, for a header without a logo |
 | Commerce hooks: `useCart`, `AddToCartButton`, `useCustomer` | The only way themes touch dynamic shopper state |
 | `storefront` data client | Typed, cached, tagged access to the Storefront API for loaders |
 | Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them |
-| Runtime (`@sb/theme-sdk/runtime`) | For the storefront only: the render context the primitives read, running loaders within their budget, the tagging data client, marking sanitized HTML. Themes may not import it |
+| Runtime (`@sb/theme-sdk/runtime`) | For the storefront only: the render context the primitives read, running loaders within their budget, the tagging data client, marking sanitized HTML, and the sample store the playground and themes' tests render. Themes may not import it |
 
 ## 4. Setting types
 
@@ -199,6 +202,7 @@ The sequence diagram is in [System architecture §8.1](01-system-architecture.md
   - `1` or `0` for checkboxes.
 
   Fonts are named only; P3.8.5 loads them.
+- **Theme styles and text** (P3-WP5). The layout renders the theme's stylesheet outside every section's `Suspense` boundary, so it arrives with the first bytes and applies without JavaScript. The theme's text is formatted with `use-intl` in the store's locale and time zone, one translator per theme version, locale and zone. A message that is missing or fails is logged and shown as its key. The pseudo-locales `en-XA` and `ar-XB` pseudo-localize the default catalog.
 - **Image and link settings** resolve before sections see them. The theme and template answers of the Storefront API list the library images their settings name ([API design §10.3](04-api-design.md)). A link to a product or collection becomes its handle's path when shoppers can see it, and `null` otherwise.
 - **A page that does not exist** answers 404 with the theme's `404` template inside the store's layout. Next.js 16 server-renders an error shell for a page-thrown `notFound()` and draws the 404 page from the same response on the client. A 404 page therefore needs JavaScript to show its content (NFR-COMP-02); this is recorded as a P3-WP9 follow-up.
 - **Not yet routed.** Alternate templates need a resource's `template_suffix`, which no work package has added yet. Blogs, articles, policies and content pages answer 404 until P5 adds them; the cart page waits for P4, the password page for P3-WP9's store states, and redirects (step 3) for P5.
@@ -349,7 +353,7 @@ Enforced in CI for first-party themes and, from P8, by the theme-check tool for 
 ## 16. Local development
 
 - `pnpm dev` serves seeded stores at `http://<handle>.stores.localhost:3000`, with hot reload for theme code.
-- A **theme playground** route renders every section with each of its presets, in both text directions — the basis for visual-regression and accessibility tests.
+- A **theme playground** route renders every section with each of its presets, in both text directions — the basis for visual-regression and accessibility tests. It is `/playground/<theme>/<locale>/<style>` on the stores domain itself (`http://stores.localhost:3000`), and `…/templates/<key>` renders a default template. It uses the storefront's renderer over the SDK's sample store; `?data=empty` renders sections without their data. It answers in development and test only, never on a store's host, with `noindex` and `no-store`. A right-to-left check uses the `ar-XB` pseudo-locale. Its visual baselines are taken in the Playwright container (`pnpm --filter @sb/e2e test:visual`).
 - Template documents for the seeded stores live in `themes/<theme>/templates` and are installed by the seed script.
 
 ## 17. Third-party themes (P8, open decision)

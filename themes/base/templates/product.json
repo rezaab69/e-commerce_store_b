@@ -1,5 +1,33 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "main": {
+      "type": "product-main",
+      "blocks": {
+        "title": {
+          "type": "title"
+        },
+        "price": {
+          "type": "price"
+        },
+        "variants": {
+          "type": "variant-picker"
+        },
+        "quantity": {
+          "type": "quantity"
+        },
+        "buy": {
+          "type": "buy-buttons"
+        },
+        "description": {
+          "type": "description"
+        }
+      },
+      "blockOrder": ["title", "price", "variants", "quantity", "buy", "description"]
+    },
+    "recommendations": {
+      "type": "product-recommendations"
+    }
+  },
+  "order": ["main", "recommendations"]
 }

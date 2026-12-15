@@ -8,6 +8,8 @@ import type { Formatters, TextDirection } from '@sb/i18n';
 export interface PrimitiveLabels {
   readonly regularPrice: string;
   readonly salePrice: string;
+  /** A lowest price among several, such as "From €12.00", around the formatted amount. */
+  readonly priceFrom: (price: string) => string;
 }
 
 export interface RenderContext {
@@ -18,6 +20,15 @@ export interface RenderContext {
   readonly mode: 'live' | 'draft';
   readonly previewToken: string | null;
   readonly labels: PrimitiveLabels;
+  /** The theme's text in the store's language (`translator`). */
+  text(key: string, values?: Readonly<Record<string, string | number>>): string;
+  /** What themes may show of the store. */
+  readonly store: StoreInfo;
+}
+
+/** The store a page belongs to, as a theme may show it (a header without a logo shows its name). */
+export interface StoreInfo {
+  readonly name: string;
 }
 
 let current: (() => RenderContext) | null = null;
@@ -35,4 +46,9 @@ export function renderContext(): RenderContext {
     );
   }
   return current();
+}
+
+/** The store of the page being rendered: its name, for a header without a logo. */
+export function currentStore(): StoreInfo {
+  return renderContext().store;
 }
