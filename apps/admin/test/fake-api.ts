@@ -31,6 +31,14 @@ export const IDS = {
   otherMedia: `med_${SUFFIX}3q`,
   job: `job_${SUFFIX}2q`,
   otherJob: `job_${SUFFIX}3q`,
+  menu: `menu_${SUFFIX}2q`,
+  footerMenu: `menu_${SUFFIX}3q`,
+  menuItem: `mi_${SUFFIX}2q`,
+  otherMenuItem: `mi_${SUFFIX}3q`,
+  childMenuItem: `mi_${SUFFIX}4q`,
+  theme: `theme_${SUFFIX}2q`,
+  themeInstance: `thi_${SUFFIX}2q`,
+  draftThemeInstance: `thi_${SUFFIX}3q`,
 } as const;
 
 const OWNER = { id: IDS.ownerRole, key: 'owner', name: 'Owner' };
@@ -56,6 +64,11 @@ const OWNER_PERMISSIONS = [
   'inventory:write',
   'media:read',
   'media:write',
+  'content:read',
+  'content:write',
+  'themes:read',
+  'themes:write',
+  'themes:publish',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {
@@ -139,6 +152,132 @@ export const STORE: Answer<'getStore'> = {
   primaryDomain: 'northwind.stores.localhost',
   createdAt: '2026-12-01T09:00:00.000Z',
   launchedAt: null,
+};
+
+export const MENU: Answer<'getMenu'> = {
+  id: IDS.menu,
+  handle: 'main-menu',
+  title: 'Main menu',
+  items: [
+    { id: IDS.menuItem, title: 'Home', link: { type: 'home' }, items: [] },
+    {
+      id: IDS.otherMenuItem,
+      title: 'Lamps',
+      link: { type: 'collection', id: IDS.collection },
+      items: [
+        {
+          id: IDS.childMenuItem,
+          title: 'Brass desk lamp',
+          link: { type: 'product', id: IDS.product },
+          items: [],
+        },
+      ],
+    },
+  ],
+  version: 3,
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-02T09:00:00.000Z',
+};
+
+const FOOTER_MENU = {
+  id: IDS.footerMenu,
+  handle: 'footer',
+  title: 'Footer menu',
+  itemCount: 1,
+  version: 1,
+  updatedAt: '2026-12-01T09:00:00.000Z',
+};
+
+export const THEME_INSTANCE: Answer<'getTheme'> = {
+  id: IDS.themeInstance,
+  theme: { id: IDS.theme, slug: 'base', name: 'Base' },
+  major: 1,
+  themeVersion: '1.2.0',
+  name: 'Base',
+  role: 'published',
+  hasUnpublishedChanges: false,
+  version: 2,
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+};
+
+const DRAFT_THEME_INSTANCE: Answer<'getTheme'> = {
+  ...THEME_INSTANCE,
+  id: IDS.draftThemeInstance,
+  name: 'Base (winter)',
+  role: 'draft',
+};
+
+export const THEME_SETTINGS: Answer<'getThemeSettings'> = {
+  settings: { radius: 12 },
+  version: 4,
+};
+
+/** A manifest with a setting of most kinds, in the shape `buildManifest` writes. */
+const THEME_MANIFEST: Answer<'getThemeManifest'> = {
+  locale: 'en',
+  manifest: {
+    manifestVersion: 1,
+    name: 'Base',
+    version: '1.2.0',
+    major: 1,
+    settings: {
+      colorAccent: {
+        kind: 'color',
+        label: 'settings.colorAccent',
+        group: 'colors',
+        default: '#1d4ed8',
+      },
+      radius: {
+        kind: 'range',
+        label: 'settings.radius',
+        group: 'layout',
+        min: 0,
+        max: 24,
+        step: 2,
+        unit: 'px',
+        default: 6,
+      },
+      headingWeight: {
+        kind: 'select',
+        label: 'settings.headingWeight',
+        group: 'typography',
+        options: [
+          { value: '400', label: 'settings.headingWeights.regular' },
+          { value: '700', label: 'settings.headingWeights.bold' },
+        ],
+        default: '700',
+      },
+      showAnnouncement: { kind: 'checkbox', label: 'Show announcement', default: false },
+      announcement: {
+        kind: 'text',
+        label: 'Announcement',
+        maxLength: 80,
+        visibleIf: { setting: 'showAnnouncement', equals: true },
+      },
+      alignment: { kind: 'alignment', label: 'Alignment', default: 'start' },
+      menu: { kind: 'menu', label: 'Menu' },
+      featured: { kind: 'product_list', label: 'Featured products', max: 4 },
+    },
+    stylePresets: [
+      { name: 'stylePresets.classic', settings: {} },
+      { name: 'stylePresets.midnight', settings: { colorAccent: '#fbbf24', radius: 12 } },
+    ],
+    colorSchemes: ['default', 'inverse'],
+    sections: {},
+    blocks: {},
+    migrations: [],
+  },
+  messages: {
+    settings: {
+      colorAccent: 'Accent',
+      radius: 'Corner radius',
+      headingWeight: 'Heading weight',
+      headingWeights: { regular: 'Regular', bold: 'Bold' },
+    },
+    groups: { colors: 'Colors', layout: 'Layout', typography: 'Typography' },
+    stylePresets: { classic: 'Classic', midnight: 'Midnight' },
+  },
 };
 
 export const GENERAL: Answer<'getGeneralSettings'> = {
@@ -465,6 +604,25 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     listInventoryMovements: () => Promise.resolve(page([])),
     listMedia: () => Promise.resolve(page([MEDIA])),
     listBulkJobs: () => Promise.resolve(page([EXPORT_JOB, IMPORT_JOB])),
+    listMenus: () =>
+      Promise.resolve(
+        page([
+          {
+            id: MENU.id,
+            handle: MENU.handle,
+            title: MENU.title,
+            itemCount: 3,
+            version: MENU.version,
+            updatedAt: MENU.updatedAt,
+          },
+          FOOTER_MENU,
+        ]),
+      ),
+    getMenu: () => Promise.resolve(MENU),
+    listThemes: () => Promise.resolve(page([THEME_INSTANCE, DRAFT_THEME_INSTANCE])),
+    getTheme: () => Promise.resolve(THEME_INSTANCE),
+    getThemeSettings: () => Promise.resolve(THEME_SETTINGS),
+    getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
   };
 }
 

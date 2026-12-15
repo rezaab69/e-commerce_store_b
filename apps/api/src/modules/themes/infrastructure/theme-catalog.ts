@@ -124,7 +124,14 @@ export class PostgresThemeCatalog implements ThemeCatalog {
       };
       entry.majors = [
         ...entry.majors,
-        { major: manifest.major, version: manifest.version, manifest, templates },
+        {
+          major: manifest.major,
+          version: manifest.version,
+          manifest,
+          templates,
+          locales: pkg.locales ?? {},
+          defaultLocale: pkg.defaultLocale ?? 'en',
+        },
       ].sort((a, b) => a.major - b.major);
       entries.set(pkg.slug, entry);
     }

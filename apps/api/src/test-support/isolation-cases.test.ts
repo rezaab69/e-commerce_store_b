@@ -33,6 +33,8 @@ const victim: StoreIdentifiers = {
   publishableKeyId: 'pkey_victim',
   productHandle: 'prod_victim',
   collectionHandle: 'col_victim',
+  menuId: 'menu_victim',
+  menuHandle: 'menu_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -47,6 +49,8 @@ const attacker: StoreIdentifiers = {
   publishableKeyId: 'pkey_attacker',
   productHandle: 'prod_attacker',
   collectionHandle: 'col_attacker',
+  menuId: 'menu_attacker',
+  menuHandle: 'menu_attacker',
 };
 
 const getThing = defineRoute({

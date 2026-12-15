@@ -96,6 +96,8 @@ export interface ProductListQuery {
    * `out_of_stock`: it has live tracked variants, and none has. Untracked variants count for neither.
    */
   readonly stock: 'in_stock' | 'out_of_stock' | null;
+  /** Only these products: a picker showing what was chosen. */
+  readonly ids?: readonly Uuid[] | undefined;
 }
 
 /** A product whose references to a deleted image were removed. */

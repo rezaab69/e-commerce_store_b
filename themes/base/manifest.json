@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "base",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "major": 1,
   "settings": {
     "colorBackground": {
@@ -187,7 +187,8 @@
         },
         "menu": {
           "kind": "menu",
-          "label": "settings.menu"
+          "label": "settings.menu",
+          "info": "sections.header.settings.menuInfo"
         },
         "showSearch": {
           "kind": "checkbox",
@@ -219,7 +220,8 @@
         },
         "menu": {
           "kind": "menu",
-          "label": "settings.menu"
+          "label": "settings.menu",
+          "info": "sections.footer.settings.menuInfo"
         },
         "colorScheme": {
           "kind": "color_scheme",

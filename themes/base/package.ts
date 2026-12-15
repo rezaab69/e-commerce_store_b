@@ -1,6 +1,6 @@
 // `@sb/theme-base/package`: what the platform reads of this theme without React (P3-WP2): its
-// manifest, written by `pnpm --filter @sb/theme-base manifest` and checked by its lint, and the
-// default templates a store receives when it installs the theme.
+// manifest, written by `pnpm --filter @sb/theme-base manifest` and checked by its lint, the
+// default templates a store receives when it installs the theme, and its text for the editor.
 import type { ThemeManifest, ThemePackage } from '@sb/theme-sdk/document';
 
 import manifest from './manifest.json' with { type: 'json' };
@@ -18,6 +18,7 @@ import passwordTemplate from './templates/password.json' with { type: 'json' };
 import notFoundTemplate from './templates/404.json' with { type: 'json' };
 import groupHeaderTemplate from './templates/group.header.json' with { type: 'json' };
 import groupFooterTemplate from './templates/group.footer.json' with { type: 'json' };
+import en from './locales/en.json' with { type: 'json' };
 
 export const BASE_THEME: ThemePackage = Object.freeze({
   slug: 'base',
@@ -41,4 +42,6 @@ export const BASE_THEME: ThemePackage = Object.freeze({
     'group.header': groupHeaderTemplate,
     'group.footer': groupFooterTemplate,
   }),
+  locales: Object.freeze({ en }),
+  defaultLocale: 'en',
 });

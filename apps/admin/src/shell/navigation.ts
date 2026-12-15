@@ -15,6 +15,9 @@ type NavigationLabel =
   | 'importsAndExports'
   | 'content'
   | 'mediaLibrary'
+  | 'menus'
+  | 'onlineStore'
+  | 'themes'
   | 'settings'
   | 'settingsGeneral'
   | 'settingsStaff'
@@ -27,6 +30,8 @@ type NavigationPath =
   | '/stores/$storeId/inventory'
   | '/stores/$storeId/bulk-jobs'
   | '/stores/$storeId/content/media'
+  | '/stores/$storeId/content/menus'
+  | '/stores/$storeId/online-store/themes'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
   | '/stores/$storeId/settings/staff'
@@ -53,9 +58,9 @@ export interface VisibleEntry {
 }
 
 /**
- * UX §3 as far as P2 builds it: Home; Products with All products, Collections, Inventory and
- * Imports & exports;
- * Content with the Media library; Settings with General, Staff & permissions and Locations.
+ * UX §3 as far as P3 builds it: Home; Products with All products, Collections, Inventory and
+ * Imports & exports; Content with Menus and the Media library; Online store with Themes; Settings
+ * with General, Staff & permissions and Locations.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
@@ -79,7 +84,20 @@ const NAVIGATION: readonly NavigationEntry[] = [
     to: '/stores/$storeId/content/media',
     permission: 'media:read',
     children: [
+      { label: 'menus', to: '/stores/$storeId/content/menus', permission: 'content:read' },
       { label: 'mediaLibrary', to: '/stores/$storeId/content/media', permission: 'media:read' },
+    ],
+  },
+  {
+    label: 'onlineStore',
+    to: '/stores/$storeId/online-store/themes',
+    permission: 'themes:read',
+    children: [
+      {
+        label: 'themes',
+        to: '/stores/$storeId/online-store/themes',
+        permission: 'themes:read',
+      },
     ],
   },
   {

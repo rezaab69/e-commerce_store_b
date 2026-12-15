@@ -134,6 +134,8 @@ Sections, blocks and the theme are named exports (the repository forbids default
 
 "Instant preview" settings are applied in the browser immediately (text nodes and CSS variables); all others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
 
+**Labels and the admin's form (P3-WP6).** A setting's `label` and `info`, and an option's label, are keys of the theme's editor catalog (a dotted path such as `settings.colorAccent`), or text. A setting's `group` is named by `groups.<group>` in the same catalog, and a color scheme by `colorSchemes.<scheme>`; without one, the editor shows the key. The Admin API's `GET /themes/{id}/manifest` answers the manifest with the catalog in the merchant's language, and the admin builds one form for every type above from it (`apps/admin/src/themes/settings-form.tsx`), which the visual editor reuses for sections and blocks in P5. `@sb/contracts` describes the setting types (`SettingDescriptor`), and a test of the SDK keeps every builder readable by it. Until P5 the form lets no `page` or `blog` be chosen, and `font` is a text field until the curated catalog (P3.8.5).
+
 Limits on values: `text`, `textarea`, `richtext` and `html` hold at most 500, 5,000, 20,000 and 50,000 characters unless the setting declares a lower maximum; lists hold at most 50 identifiers; link addresses are store paths or `http`, `https`, `mailto` and `tel` addresses of at most 2,048 characters; videos come from YouTube or Vimeo over HTTPS.
 
 ## 5. Template documents
@@ -204,6 +206,7 @@ The sequence diagram is in [System architecture §8.1](01-system-architecture.md
   Fonts are named only; P3.8.5 loads them.
 - **Theme styles and text** (P3-WP5). The layout renders the theme's stylesheet outside every section's `Suspense` boundary, so it arrives with the first bytes and applies without JavaScript. The theme's text is formatted with `use-intl` in the store's locale and time zone, one translator per theme version, locale and zone. A message that is missing or fails is logged and shown as its key. The pseudo-locales `en-XA` and `ar-XB` pseudo-localize the default catalog.
 - **Image and link settings** resolve before sections see them. The theme and template answers of the Storefront API list the library images their settings name ([API design §10.3](04-api-design.md)). A link to a product or collection becomes its handle's path when shoppers can see it, and `null` otherwise.
+- **Menus** (P3-WP6). A `menu` setting holds a menu's identifier; the reference theme's header and footer read `main-menu` and `footer` by handle when none is chosen. The Storefront API resolves each item's link to an `href`, and leaves out an item it cannot show with its children (API design §10.3). Pages are rendered on every request until P3-WP9, so a saved menu or a published setting shows on the next request: P3-WP6's end-to-end test measured 1.3 to 2.0 seconds from the admin's confirmation, reloads included.
 - **A page that does not exist** answers 404 with the theme's `404` template inside the store's layout. Next.js 16 server-renders an error shell for a page-thrown `notFound()` and draws the 404 page from the same response on the client. A 404 page therefore needs JavaScript to show its content (NFR-COMP-02); this is recorded as a P3-WP9 follow-up.
 - **Not yet routed.** Alternate templates need a resource's `template_suffix`, which no work package has added yet. Blogs, articles, policies and content pages answer 404 until P5 adds them; the cart page waits for P4, the password page for P3-WP9's store states, and redirects (step 3) for P5.
 
@@ -223,7 +226,7 @@ The sequence diagram is in [System architecture §8.1](01-system-architecture.md
 | `theme:{instanceId}` | Settings, templates and groups of the published instance | `theme.published` |
 | `product:{id}` | The product page and any section showing the product | `product.updated`, `product.deleted`, `inventory.level_changed` |
 | `collection:{id}` | The collection page and sections listing it | `collection.updated`, `collection.deleted` |
-| `menu:{id}` | Header and footer | `menu.updated` |
+| `menu:{id}` | Header and footer | `menu.updated`, `menu.deleted` |
 | `page:{id}`, `article:{id}` | Content pages | `page.updated`, `page.deleted`, and the equivalent article events added in P5 |
 
 | Cache class | Routes | Policy |

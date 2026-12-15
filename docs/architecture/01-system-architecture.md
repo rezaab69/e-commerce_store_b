@@ -127,7 +127,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `cart` | Data | Carts, lines, totals (using the pricing library) | `checkout.started`, `checkout.abandoned` |
 | `checkout` | Data | Orchestrates cart completion into an order | — |
 | `orders` | Data | Orders, lines, timeline, fulfillments, refunds | `order.*`, `fulfillment.*` |
-| `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.updated` |
+| `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.*` |
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports | — |

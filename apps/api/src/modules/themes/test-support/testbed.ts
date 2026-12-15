@@ -292,6 +292,8 @@ function catalogOf(
           version: pkg.manifest.version,
           manifest: pkg.manifest,
           templates: pkg.templates,
+          locales: pkg.locales ?? {},
+          defaultLocale: pkg.defaultLocale ?? 'en',
         },
       ],
     };

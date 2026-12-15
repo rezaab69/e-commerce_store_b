@@ -14,11 +14,14 @@ export const footer = defineSection({
   maxBlocks: 4,
   settings: {
     text: s.text({ label: 'sections.footer.settings.text' }),
-    menu: s.menu({ label: 'settings.menu' }),
+    menu: s.menu({ label: 'settings.menu', info: 'sections.footer.settings.menuInfo' }),
     colorScheme: colorScheme('surface'),
   },
   async loader({ settings, storefront }) {
-    return settings.menu === null ? null : storefront.menus.get({ id: settings.menu });
+    // Without a choice, the menu every store receives (P3-WP6).
+    return storefront.menus.get(
+      settings.menu === null ? { handle: 'footer' } : { id: settings.menu },
+    );
   },
   Component: ({ settings, blocks, data }) => (
     <footer className="footer section" data-scheme={settings.colorScheme}>

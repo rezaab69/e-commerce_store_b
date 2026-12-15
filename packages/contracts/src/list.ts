@@ -118,6 +118,26 @@ export function expandParam<const E extends string>(
     .meta({ description: `Comma-separated, from: ${names.map((n) => `\`${n}\``).join(', ')}.` });
 }
 
+/** The most identifiers `ids` may name. */
+export const IDS_FILTER_MAX = 100;
+
+/**
+ * `ids`: a comma-separated list of identifiers, for a picker that shows what was chosen. The
+ * handler receives them without repetitions; they combine with the other filters.
+ */
+export function idsFilter(id: z.ZodString): z.ZodOptional<z.ZodType<readonly string[], string>> {
+  // Optional outermost, so that the key is optional in the request as well as in the answer.
+  return z
+    .string()
+    .max(IDS_FILTER_MAX * 64)
+    .transform((value) => [...new Set(value.split(',').map((item) => item.trim()))])
+    .pipe(z.array(id).min(1).max(IDS_FILTER_MAX))
+    .optional()
+    .meta({
+      description: `Comma-separated identifiers, at most ${String(IDS_FILTER_MAX)}: only these.`,
+    });
+}
+
 export const RANGE_OPERATORS = ['gte', 'gt', 'lte', 'lt'] as const;
 
 export type RangeOperator = (typeof RANGE_OPERATORS)[number];

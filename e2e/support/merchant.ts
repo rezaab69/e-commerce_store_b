@@ -15,6 +15,9 @@ interface Reply {
   readonly headers: Headers;
 }
 
+/** The most a call waits in all for the API's rate limits before it fails, in seconds. */
+const RATE_LIMIT_PATIENCE = 60;
+
 async function call(
   method: string,
   path: string,
@@ -24,17 +27,29 @@ async function call(
     headers = {},
   }: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Promise<Reply> {
-  const response = await fetch(`${API_URL}${path}`, {
-    method,
-    headers: {
-      origin: ADMIN_URL,
-      'x-requested-with': 'e2e',
-      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(cookie === undefined ? {} : { cookie }),
-      ...headers,
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
+  const send = () =>
+    fetch(`${API_URL}${path}`, {
+      method,
+      headers: {
+        origin: ADMIN_URL,
+        'x-requested-with': 'e2e',
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(cookie === undefined ? {} : { cookie }),
+        ...headers,
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  // The Auth API takes 5 sign-ins a minute per IP and action (API design §8), and the specs of
+  // both viewports share one IP: a `429` waits as long as `Retry-After` says, then sends again.
+  let response = await send();
+  let waited = 0;
+  while (response.status === 429 && waited < RATE_LIMIT_PATIENCE) {
+    const seconds = Math.max(1, Number(response.headers.get('retry-after') ?? '1') || 1);
+    await response.body?.cancel();
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1_000));
+    waited += seconds;
+    response = await send();
+  }
   const text = await response.text();
   const parsed = text === '' ? {} : (JSON.parse(text) as Record<string, unknown>);
   if (response.status >= 400) {

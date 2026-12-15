@@ -132,10 +132,27 @@ describe('createStorefrontClient', () => {
     await expect(storefront.collections.products(COLLECTION)).rejects.toThrow('503');
   });
 
-  it('has no menus and pages until the API has them', async () => {
+  it('finds a menu by handle or identifier, or null', async () => {
+    const menu = {
+      id: 'menu_01jcz7m3k8e4rt5v6w7x8y9za1',
+      handle: 'main-menu',
+      title: 'Main menu',
+      items: [{ title: 'Shop', href: '/collections', items: [] }],
+    };
+    const { storefront, asked } = clientOf({
+      '/menus/main-menu': menu,
+      [`/menus/${menu.id}`]: menu,
+    });
+
+    expect(await storefront.menus.get({ handle: 'main-menu' })).toEqual(menu);
+    expect(await storefront.menus.get({ id: menu.id })).toEqual(menu);
+    expect(await storefront.menus.get({ handle: 'gone' })).toBeNull();
+    expect(asked).toEqual(['/menus/main-menu', `/menus/${menu.id}`, '/menus/gone']);
+  });
+
+  it('has no pages until the API has them', async () => {
     const { storefront, asked } = clientOf({});
 
-    expect(await storefront.menus.get({ handle: 'main-menu' })).toBeNull();
     expect(await storefront.pages.get({ handle: 'about' })).toBeNull();
     expect(asked).toEqual([]);
   });

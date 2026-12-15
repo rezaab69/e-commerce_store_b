@@ -94,7 +94,8 @@ class InMemoryCollectionRepository implements CollectionRepository {
       .filter(
         (row) =>
           (search === null || row.title.toLowerCase().includes(search)) &&
-          (query.kind === null || row.kind === query.kind),
+          (query.kind === null || row.kind === query.kind) &&
+          (query.ids === undefined || query.ids.includes(row.id)),
       )
       .sort((a, b) => sign * (valueOf(a).localeCompare(valueOf(b)) || a.id.localeCompare(b.id)));
     const { after } = query;

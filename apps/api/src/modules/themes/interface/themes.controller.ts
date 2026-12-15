@@ -7,6 +7,7 @@ import {
   deleteTheme,
   getTheme,
   getThemeCatalog,
+  getThemeManifest,
   getThemeSettings,
   getThemeTemplate,
   installTheme,
@@ -167,6 +168,21 @@ export class ThemesController {
       await this.#useCases.remove(uuidOf('themeInstance', params.themeId), expectedVersion),
     );
     if (outcome.kind === 'conflict') versionConflict(instanceBody(outcome.current));
+  }
+
+  @Endpoint(getThemeManifest)
+  async getThemeManifest(
+    @ContractInput() { params, query }: RouteInput<typeof getThemeManifest>,
+  ): Promise<RouteReplyBody<typeof getThemeManifest, 200>> {
+    const view = orProblem(
+      await this.#useCases.manifest(uuidOf('themeInstance', params.themeId), query.locale ?? null),
+    );
+    return {
+      // Verified boundary: a manifest is JSON, made by the SDK and recorded as such.
+      manifest: { ...(view.manifest as unknown as Record<string, unknown>) },
+      locale: view.locale,
+      messages: { ...view.messages },
+    };
   }
 
   @Endpoint(getThemeSettings)

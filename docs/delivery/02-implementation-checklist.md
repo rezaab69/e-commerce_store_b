@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 5 | In progress |
+| P3 | Storefront and theme engine | 10 | 6 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **27** | |
+| | **Total** | **82** | **28** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1230,7 +1230,7 @@ Notes:
 Follow-ups:
 
 - ~~P3-WP4: make the typed client with a service token per request and the storefront's cache; resolve image and link settings of theme documents~~ Done in P3-WP4. The limit per shopper at the storefront moved to P3-WP9 (see P3-WP4's notes).
-- P3-WP6: `GET /menus/{handle}`, and `menus` in `createStorefrontClient`. P5: the same for pages, and the storefront password (P5.9.3).
+- ~~P3-WP6: `GET /menus/{handle}`, and `menus` in `createStorefrontClient`~~ Done in P3-WP6. P5: the same for pages, and the storefront password (P5.9.3).
 - P3.7.2: facets by option name; the index has the values without their option.
 - P3-WP9: an API read cache, if the load test shows the need.
 - The admin has no screen for publishable keys yet; no work package names one.
@@ -1362,11 +1362,64 @@ Follow-ups:
 
 **Covers:** CNT-001, THM-004 · **Depends on:** P3-WP2 · **Spec:** [UX §3–4][ux] · [Storefront §4][theme]
 
-- [ ] P3.6.1 — Schema `menus`, `menu_items`; Admin API; default menus created at provisioning
-- [ ] P3.6.2 — Menu editor: nested items, reordering, link picker
-- [ ] P3.6.3 — Schema-driven form generator for every setting type (reused by the editor in P5)
-- [ ] P3.6.4 — Online store → Themes: current theme, theme settings form, publish, view store
-- [ ] Verify — a color or menu change is visible on the storefront within five seconds of publishing
+- [x] P3.6.1 — Schema `menus`, `menu_items`; Admin API; default menus created at provisioning
+- [x] P3.6.2 — Menu editor: nested items, reordering, link picker
+- [x] P3.6.3 — Schema-driven form generator for every setting type (reused by the editor in P5)
+- [x] P3.6.4 — Online store → Themes: current theme, theme settings form, publish, view store
+- [x] Verify — a color or menu change is visible on the storefront within five seconds of publishing
+
+Notes:
+
+- **Menus** (P3.6.1) live in the `content` module, which the module map gives them; its README describes the rules.
+  - Tables: `tenant.menus` and `tenant.menu_items` (migration `0016_menus`), with forced row-level security and composite foreign keys. An item's parent and its menu cascade on delete.
+  - Links take the SDK's link shape: an address, `home`, `search`, `collections`, or a product, collection, page or blog by identifier. A check constraint holds which columns each type needs.
+  - Limits: three levels, 200 items and 50 menus a store (`422` `too_deep` or `too_many` at the item's path; `409` for the 51st menu).
+  - `PUT` replaces a menu whole at the version read, and its items get new identifiers.
+  - Provisioning creates `main-menu` (Home, Catalog) and `footer` (Search). Their titles are English constants, as the default location's name is.
+- **Events.** `menu.created` and `menu.deleted` were added beside the catalog's `menu.updated`, all three with `menuId` and `handle`; API design §11 and the module map have them.
+- **Storefront API.** `GET /storefront/v1/menus/{handle}` (handle or identifier) resolves every item's link to an `href`. An item whose product or collection shoppers cannot see is left out with its children. Page and blog links are accepted and stored, but left out until P5 has pages. The theme SDK's `menus.get` calls it.
+- **Base theme 1.2.0.**
+  - The header and footer read the store's `main-menu` and `footer` when no menu is chosen; until now they showed built-in links.
+  - The `menu` settings got an `info` text.
+  - The catalog names the editor's setting groups (`groups.*`) and color schemes (`colorSchemes.*`); the theme's test requires a key for each.
+- **The menu editor** (P3.6.2).
+  - Items move earlier or later, under the item before them, or out of their parent, with buttons that work from the keyboard and say what they do. There is no drag and drop: the buttons cover every move, and a drag-and-drop layer can come with the visual editor's (P5).
+  - The link dialog edits an item's title and link. Products and collections are chosen with their pickers, a new `CollectionPicker` beside the `ProductPicker`. Pages and blogs are not offered until P5.
+  - The products and collections linked are shown by title, read with the new `ids` filter of the admin's product and collection lists (at most 100, comma-separated).
+- **The settings form** (P3.6.3).
+  - `apps/admin/src/themes/settings-form.tsx` builds a field for every setting type from a schema of the manifest. It is controlled, so the visual editor can reuse it for sections and blocks.
+  - It reads the manifest through `SettingDescriptor` and `ManifestSettings`, new in `@sb/contracts`, because the admin reads only the contracts. A test of the theme SDK parses a setting of every builder with them, and compares their alignment, spacing and video-host lists with the SDK's.
+  - `visibleIf` and groups are followed. Labels come from the theme's catalog in the merchant's language, through the new `GET /admin/v1/stores/{storeId}/themes/{id}/manifest`; `ThemePackage` gained `locales` and `defaultLocale` for it.
+  - Values are checked in the form as the API will check them (`settings-values.ts`), and the API's `422` paths land on their fields.
+  - `font` is a text field until the curated catalog (P3.8.5), and `page` and `blog` settings say they come later.
+- **Online store → Themes** (P3.6.4).
+  - It shows the published theme with "Unpublished changes" or "Published", and its settings form with the style presets. Saving goes to the working copy at the version read, with the save bar and the reload-or-overwrite conflict banner. "Publish" asks first.
+  - The theme library is listed but not acted on: installing, renaming, deleting and publishing a draft have their API routes and get screens with the editor (P5).
+  - "View store" opens the primary domain through the new `VITE_STOREFRONT_URL` (`http://{domain}:3000` in development, `https://{domain}` in builds).
+- **Elsewhere.** The handle helpers moved from the catalog module to `@sb/core` (`handleFromTitle`, `handleWithNumber`, `nextFreeHandle`), so menus share them. `idsFilter` keeps its key optional in requests.
+- **Five seconds.** The storefront renders every request until P3-WP9's shared cache, so a saved menu or a published setting shows on the next request. The invalidation worker storefront §8 describes, for `menu.*` among other events, comes with that cache.
+- **End-to-end tests.** `e2e/tests/online-store.spec.ts` is the Verify step. The journey that runs axe and right to left over the admin's screens now covers Menus, a new menu and Themes. Its switch back to English matched any right-to-left combobox and found the Themes page's "Style preset" as well; it names the switch exactly now.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify | `e2e/tests/online-store.spec.ts`, desktop and mobile, through the admin's screens against `pnpm dev`. The accent color changed in Online store → Themes, saved and published, and an item of the main menu renamed and saved. The storefront showed the color 1.4 s after "Changes published" on both viewports, and the menu 2.0 s (desktop) and 1.6 s (mobile) after "Menu saved", reloads included: within five seconds. Both passed |
+  | `pnpm test:e2e` | Full run: 46 of 50 passed. The axe and right-to-left journey failed on both viewports at its last step, the language switch's locator above, after every screen had passed axe in both directions. The two tests after it in the serial block did not run. After the fix, `journeys.spec.ts` alone: 12 passed |
+  | Visual baselines | `pnpm --filter @sb/e2e test:visual`: 40 passed; base 1.2.0 changed no image |
+  | `pnpm test` | Package by package: `@sb/admin` 174, `@sb/api` 1,136, `@sb/contracts` 208, `@sb/core` 153, `@sb/i18n` 1,129, `@sb/theme-sdk` 154, `@sb/theme-base` 43, `@sb/storefront` 125, `@sb/db` 86 passed. `pnpm coverage:report` passed for every package. The API's branches stood at 79.6 % against a floor of 80 % until tests of the menu races and of the menu bodies' mapping were added; they are at 80.2 % now. The admin's branches are at 76.1 % (floor 70 %) |
+  | `pnpm test:integration` | `@sb/api` 786, `@sb/db` 53 and `@sb/testing` 5 passed against the containers |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. Knip first found 13 exports nothing imported; they are module-private now |
+  | `pnpm api:diff`, `pnpm openapi` | No breaking change in any document. The recursive menu schemas generate (`MenuItem`, `MenuItemInput`, `StorefrontMenuItem`), and `ids` is an optional parameter |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in 723 files; gitleaks: no leaks; the audit reports only advisories below the blocking severity, in dependencies this change does not touch; licenses: all permitted |
+  | `pnpm build` | The admin, the storefront and the API built. `pnpm check:budgets`: the admin's initial JavaScript is 214 kB of 300 kB gzip |
+  | Not run locally | `security:workflows` and the container images. They passed in the pull request's checks |
+  | Pull request's end-to-end job | The first run failed one test: `storefront.spec.ts` (mobile) could not set up its merchant because the Auth API answered `429` to its sign-in. The new spec adds sign-ins, and CI ran fast enough to pass the limit of 5 a minute per IP. The e2e helper `support/merchant.ts` now waits as long as `Retry-After` says, for at most a minute in all, and sends again. Seven sign-ups at once against `pnpm dev`: three answered `429`, were sent again 30 s later, and all seven succeeded. `online-store`, `storefront` and `theme` specs on both viewports: 30 passed |
+
+Follow-ups:
+
+- P3-WP9: the storefront's shared cache, with the invalidation worker for `menu.*` and `theme.published` (storefront §8); P3-WP6's end-to-end test then measures the five seconds through it.
+- P5: screens for the theme library (install, rename, delete, publish a draft), page and blog links in the link dialog and settings form, and drag and drop in the menu editor beside the buttons.
+- P3.8.5: the `font` setting becomes a picker of the curated catalog.
 
 ### P3-WP7 — Storefront search and filtering
 

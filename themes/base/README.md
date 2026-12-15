@@ -9,7 +9,8 @@ The platform's reference theme, installed and published in every new store (P3-W
 | Sections: announcement bar, header, footer; hero, featured collection, collection list, image with text, rich text, multi-column; product main and recommendations; collection banner, products and grid; search; page; not found | `src/sections/` |
 | Shared blocks and components (product and collection cards, search form, icons) | `src/blocks/`, `src/components/` |
 | The product form, the theme's only client component: variant picker that follows `?variant=`, quantity, buy buttons | `src/client/product-form.tsx` |
-| Text: an ICU catalog per language, English for now | `locales/`, `src/text.ts` (`t` typed by `en.json`) |
+| Text: an ICU catalog per language, English for now; it also names the editor's setting groups (`groups.*`) and color schemes (`colorSchemes.*`) | `locales/`, `src/text.ts` (`t` typed by `en.json`) |
+| Menus (1.2.0): the header shows the menu chosen in its settings or else the store's `main-menu`, the footer its own or else `footer` | `src/sections/header.tsx`, `src/sections/footer.tsx` |
 
 Every section has presets and an empty state. The storefront's theme playground renders all of them and every template (`apps/storefront/README.md`). `src/theme.test.tsx` renders them with the SDK's sample store, checks the default templates and checks AA contrast for every color scheme of both presets.
 

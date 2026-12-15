@@ -232,6 +232,7 @@ export class ProductsController {
         collectionId:
           query.collectionId === undefined ? null : uuidOf('collection', query.collectionId),
         stock: query.stock ?? null,
+        ids: query.ids?.map((id) => uuidOf('product', id)),
       },
       { variants: query.expand.includes('variants'), media: query.expand.includes('media') },
     );

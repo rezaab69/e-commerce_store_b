@@ -189,6 +189,7 @@ class PostgresCollectionRepository extends TenantRepository implements Collectio
             ? undefined
             : sql`${collections.title} ilike ${containing(query.search)}`,
           query.kind === null ? undefined : eq(collections.kind, query.kind),
+          query.ids === undefined ? undefined : inArray(collections.id, [...query.ids]),
         ),
       )
       .orderBy(...keysetOrder(sort, direction))

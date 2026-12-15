@@ -187,6 +187,7 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
         )`,
       );
     }
+    if (query.ids !== undefined) conditions.push(inArray(products.id, [...query.ids]));
     if (query.status !== null) conditions.push(eq(products.status, query.status));
     if (query.vendor !== null) {
       conditions.push(sql`lower(${products.vendor}) = lower(${query.vendor})`);

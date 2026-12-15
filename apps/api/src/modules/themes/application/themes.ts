@@ -18,6 +18,7 @@ import {
 } from '@sb/core';
 import {
   type TemplateDocument,
+  type ThemeManifest,
   validateTemplate,
   validateThemeSettings,
 } from '@sb/theme-sdk/document';
@@ -43,6 +44,33 @@ export interface InstanceView {
   readonly instance: LibraryInstance;
   readonly theme: CatalogEntry;
   readonly current: CatalogMajor;
+}
+
+/** What an editor needs to show a form for every setting: the schemas, and their text. */
+export interface ManifestView {
+  readonly manifest: ThemeManifest;
+  readonly locale: string;
+  readonly messages: Readonly<Record<string, unknown>>;
+}
+
+/**
+ * The language of `locales` to show for `requested`: the same tag, then its language, then the
+ * theme's own.
+ */
+export function editorLocale(
+  locales: readonly string[],
+  defaultLocale: string,
+  requested: string | null,
+): string {
+  if (requested !== null) {
+    const lower = requested.toLowerCase();
+    const exact = locales.find((locale) => locale.toLowerCase() === lower);
+    if (exact !== undefined) return exact;
+    const language = lower.split('-')[0];
+    const same = locales.find((locale) => locale.toLowerCase() === language);
+    if (same !== undefined) return same;
+  }
+  return defaultLocale;
 }
 
 export interface SettingsView {
@@ -209,6 +237,15 @@ export class ThemeUseCases {
       return ok({ kind: 'done', value: undefined });
     }
     return this.#conflict(id);
+  }
+
+  /** The manifest of the version the instance renders with, and its text in `locale`. */
+  async manifest(id: Uuid, locale: string | null): Promise<Result<ManifestView, AppError>> {
+    const found = await this.#find(id);
+    if (found === null) return err(notFoundError(THEME));
+    const major = await this.#major(found);
+    const shown = editorLocale(Object.keys(major.locales), major.defaultLocale, locale);
+    return ok({ manifest: major.manifest, locale: shown, messages: major.locales[shown] ?? {} });
   }
 
   /** The settings to edit: the working copy's, when the instance has one. */

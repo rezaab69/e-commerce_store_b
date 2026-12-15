@@ -27,9 +27,11 @@ import { MediaAccess, MediaModule } from '../media/index.ts';
 import { ProductFiltering, SearchModule } from '../search/index.ts';
 import { StoreDirectory, TenancyModule } from '../tenancy/index.ts';
 import { ThemesModule } from '../themes/index.ts';
+import { ContentModule, ShownMenus } from '../content/index.ts';
 import { StorefrontAdmission } from './application/admission.ts';
 import type { StoreLookup } from './application/ports.ts';
 import { PublishableKeys } from './application/publishable-keys.ts';
+import { StorefrontMenus } from './application/storefront-menus.ts';
 import { StorefrontReads } from './application/storefront-reads.ts';
 import { CachedKeyLookup } from './infrastructure/key-cache.ts';
 import {
@@ -69,6 +71,7 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     InventoryModule,
     MediaModule,
     ThemesModule,
+    ContentModule,
     SearchModule,
   ],
   controllers: [StorefrontController, PublishableKeysController],
@@ -145,6 +148,12 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
             );
           }),
         }),
+    },
+    {
+      provide: StorefrontMenus,
+      inject: [UnitOfWork, ShownMenus, StorefrontCatalog],
+      useFactory: (units: UnitOfWork, menus: ShownMenus, catalog: StorefrontCatalog) =>
+        new StorefrontMenus({ inStore: (context, fn) => units.run(context, fn), menus, catalog }),
     },
   ],
   exports: [STOREFRONT_ACCESS],

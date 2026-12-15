@@ -71,9 +71,12 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
         return answer?.data ?? [];
       },
     }),
-    // The Storefront API has no menus (P3-WP6) and no pages (P5) yet: a section that asks for one
-    // renders its empty state, as it does for one that was deleted.
-    menus: Object.freeze({ get: () => Promise.resolve(null) }),
+    menus: Object.freeze({
+      get: (reference: Reference) =>
+        orNull(api.getStorefrontMenu({ params: { menuHandle: keyOf(reference) } })),
+    }),
+    // The Storefront API has no pages yet (P5): a section that asks for one renders its empty
+    // state, as it does for one that was deleted.
     pages: Object.freeze({ get: () => Promise.resolve(null) }),
   });
 }

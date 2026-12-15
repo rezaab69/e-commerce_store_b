@@ -85,6 +85,18 @@
     "menu": "Menu",
     "showVendor": "Show vendor"
   },
+  "groups": {
+    "colors": "Colors",
+    "typography": "Typography",
+    "layout": "Layout",
+    "brand": "Brand"
+  },
+  "colorSchemes": {
+    "default": "Default",
+    "surface": "Surface",
+    "inverse": "Inverse",
+    "accent": "Accent"
+  },
   "stylePresets": {
     "classic": "Classic",
     "midnight": "Midnight"
@@ -99,13 +111,15 @@
         "logo": "Logo",
         "logoWidth": "Logo width",
         "sticky": "Stay at the top while scrolling",
-        "showSearch": "Show search"
+        "showSearch": "Show search",
+        "menuInfo": "Without a choice, the store’s main menu."
       }
     },
     "footer": {
       "name": "Footer",
       "settings": {
-        "text": "Text at the bottom"
+        "text": "Text at the bottom",
+        "menuInfo": "Without a choice, the store’s footer menu."
       }
     },
     "hero": {

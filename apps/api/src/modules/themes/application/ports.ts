@@ -148,6 +148,9 @@ export interface CatalogMajor {
   readonly manifest: ThemeManifest;
   /** The default document of every template type and section group, by key. */
   readonly templates: JsonObject;
+  /** The theme's text by language, for an editor's labels; empty for a theme without it. */
+  readonly locales: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  readonly defaultLocale: string;
 }
 
 /** The theme catalog (`platform.themes`, `theme_versions`), as the API process knows it. */

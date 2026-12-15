@@ -17,6 +17,10 @@ export interface ProductPickerProps {
   /** Products already chosen: shown as such and not offered again. */
   readonly chosen: ReadonlySet<string>;
   readonly onConfirm: (products: readonly ProductSummary[]) => void;
+  /** One product, as a link or a setting chooses it; several by default. */
+  readonly multiple?: boolean;
+  /** The confirm button's text in place of "Add products". */
+  readonly confirmLabel?: string;
 }
 
 /** Choose products by searching the catalog (UX §10 "Resource picker"). */
@@ -28,6 +32,8 @@ export function ProductPicker({
   title,
   chosen,
   onConfirm,
+  multiple = true,
+  confirmLabel,
 }: ProductPickerProps): JSX.Element {
   const t = useTranslations('admin.products.picker');
   const tProducts = useTranslations('admin.products');
@@ -64,7 +70,7 @@ export function ProductPicker({
       title={title}
       labels={{
         search: t('search'),
-        confirm: (count) => t('confirm', { count }),
+        confirm: (count) => confirmLabel ?? t('confirm', { count }),
         cancel: t('cancel'),
         empty: debounced === '' ? t('empty') : t('noMatch'),
         loading: t('loading'),
@@ -86,7 +92,7 @@ export function ProductPicker({
       loading={pages.isPending || pages.isFetchingNextPage}
       hasMore={pages.hasNextPage}
       onLoadMore={() => void pages.fetchNextPage()}
-      multiple
+      multiple={multiple}
       layout="list"
       onConfirm={(ids) => {
         const byId = new Map(products.map((product) => [product.id, product]));
