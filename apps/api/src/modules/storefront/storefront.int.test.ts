@@ -18,7 +18,7 @@ import {
   type ServiceClaims,
   signToken,
 } from '@sb/contracts/signed-token';
-import { systemClock } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, systemClock, type Uuid } from '@sb/core';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
@@ -656,6 +656,49 @@ describe('the theme (P3.3.3)', () => {
     const published = await admin(merchant, 'POST', `/themes/${id}/publish`);
     expect(published.status, published.text).toBe(200);
     expect((await shop('/theme')).body.settings).toEqual({ colorAccent: '#123456' });
+  });
+
+  /** A ready image of an owner's library, as the worker leaves it; its TypeID. */
+  async function readyImage(owner: Merchant): Promise<string> {
+    const id = randomUUID();
+    await system.query(
+      `insert into tenant.media (id, store_id, kind, status, storage_key, mime_type, byte_size,
+         width, height, original_filename, created_at, updated_at)
+       values ($1, $2, 'image', 'ready', $3, 'image/png', 100, 640, 480, 'logo.png', now(), now())`,
+      [id, owner.storeUuid, `${owner.storeUuid}/${id}`],
+    );
+    return encodeTypeId(ID_PREFIXES.media, id as Uuid);
+  }
+
+  it('answers the library images its image settings name, of its own store only', async () => {
+    const id = await publishedTheme();
+    const [mine, theirs] = [await readyImage(merchant), await readyImage(other)];
+    const header = `/themes/${id}/templates/group.header`;
+    for (const [mediaId, expected] of [
+      [mine, [mine]],
+      [theirs, []],
+    ] as const) {
+      const current = await admin(merchant, 'GET', header);
+      const changed = await admin(merchant, 'PUT', header, {
+        body: {
+          document: {
+            schemaVersion: 1,
+            sections: { header: { type: 'header', settings: { logo: { mediaId, alt: 'Logo' } } } },
+            order: ['header'],
+          },
+        },
+        version: current.body.version,
+      });
+      expect(changed.status, changed.text).toBe(200);
+
+      const preview = await shop('/theme/templates/group.header', previewOf(id));
+      const images = preview.body.images as { id: string; width: number; sizes: unknown[] }[];
+      expect(images.map((image) => image.id)).toEqual(expected);
+      expect(images.every(({ width, sizes }) => width === 640 && sizes.length > 0)).toBe(true);
+      // The published template does not name the draft's image.
+      expect((await shop('/theme/templates/group.header')).body.images).toEqual([]);
+    }
+    expect((await shop('/theme')).body.images).toEqual([]);
   });
 
   it('refuses a preview token of another store, and finds no theme that is not the store’s', async () => {

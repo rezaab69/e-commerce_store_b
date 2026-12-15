@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 3 | In progress |
+| P3 | Storefront and theme engine | 10 | 4 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **25** | |
+| | **Total** | **82** | **26** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1229,7 +1229,7 @@ Notes:
 
 Follow-ups:
 
-- P3-WP4: make the typed client with a service token per request and the storefront's cache; resolve image and link settings of theme documents; keep a limit per shopper at the storefront, since the API does not limit it.
+- ~~P3-WP4: make the typed client with a service token per request and the storefront's cache; resolve image and link settings of theme documents~~ Done in P3-WP4. The limit per shopper at the storefront moved to P3-WP9 (see P3-WP4's notes).
 - P3-WP6: `GET /menus/{handle}`, and `menus` in `createStorefrontClient`. P5: the same for pages, and the storefront password (P5.9.3).
 - P3.7.2: facets by option name; the index has the values without their option.
 - P3-WP9: an API read cache, if the load test shows the need.
@@ -1239,14 +1239,58 @@ Follow-ups:
 
 **Covers:** SFR-001, SFR-002 · **Depends on:** P3-WP3 · **Spec:** [Storefront §6, §11][theme]
 
-- [ ] P3.4.1 — Host resolution with a cached host map and negative caching; redirect to the primary domain
-- [ ] P3.4.2 — Route table to template keys, with the data context of each route
-- [ ] P3.4.3 — Template renderer: theme registry with lazily loaded section modules, parallel loaders with timeouts, streaming, an error boundary per section
-- [ ] P3.4.4 — Layout: section groups, CSS variables from settings, fonts, `lang` and `dir`
-- [ ] P3.4.5 — Store states: unknown host, suspended and closed pages
-- [ ] P3.4.6 — Draft mode with preview tokens: no caching, `noindex`, framing restricted to the admin origin
-- [ ] P3.4.7 — A test enforcing that public routes do not read cookies or headers on the server
-- [ ] Verify — two seeded stores render differently by host; an unknown host returns the platform 404; a failing section does not break its page
+- [x] P3.4.1 — Host resolution with a cached host map and negative caching; redirect to the primary domain
+- [x] P3.4.2 — Route table to template keys, with the data context of each route
+- [x] P3.4.3 — Template renderer: theme registry with lazily loaded section modules, parallel loaders with timeouts, streaming, an error boundary per section
+- [x] P3.4.4 — Layout: section groups, CSS variables from settings, fonts, `lang` and `dir`
+- [x] P3.4.5 — Store states: unknown host, suspended and closed pages
+- [x] P3.4.6 — Draft mode with preview tokens: no caching, `noindex`, framing restricted to the admin origin
+- [x] P3.4.7 — A test enforcing that public routes do not read cookies or headers on the server
+- [x] Verify — two seeded stores render differently by host; an unknown host returns the platform 404; a failing section does not break its page
+
+Notes:
+
+- **Request flow** (P3.4.1, P3.4.5): `proxy.ts` resolves the host through a host map (`stores/host.ts`), then `decideRoute` (`stores/routing.ts`) picks the answer:
+  - a platform page the proxy writes itself;
+  - a 308 redirect to the primary domain;
+  - or a rewrite into one of two route trees, `/live/{storeId}/…` and `/draft/{storeId}/{token}/…`, each with its own root layout, so `<html lang dir>` follows the store.
+
+  The host map keeps answers 30 s and unknown hosts 10 s, shares one lookup among concurrent requests, and serves a known store up to 5 min while the API fails. Platform pages: unknown host 404, suspended 503, closed 410, no theme ("opening soon") 503, the API unreachable 503. [Storefront §6.1, §11][theme], [security §6][sec] and [API design §10.3][api] are updated.
+- **Data** (P3-WP3's follow-up): `data/store-api.ts` is the typed client of the Storefront API's contracts. It signs a service token per request (`STOREFRONT_SERVICE_KEYS`, a new setting of the storefront, with `ADMIN_URL`). `data/http-cache.ts` keeps published answers by their `Cache-Control` and revalidates them with `If-None-Match`; drafts bypass it. The theme and template answers gain `images`: the store's library images their image settings name, so visibility stays the API's to decide (`ShownThemes.imageIds`). Link settings resolve to the handles of products and collections shoppers can see.
+- **Rendering** (P3.4.2 to P3.4.4): `render/routes.ts` maps UX §8's paths to template keys and cache classes. `render/page-data.ts` reads, upgrades and validates templates; an invalid document renders empty and is logged. `render/sections.tsx` starts every loader at once, each within the SDK's 2 s budget. Each section gets a `Suspense` and a `catchError` boundary, plus a `try` around its own component. Global settings become `--sb-<kebab-case key>` custom properties, emitting only values that cannot leave their declaration.
+- **Draft mode** (P3.4.6): `?preview=<token>` renders the draft. Its headers are `private, no-store`, `noindex, nofollow`, `frame-ancestors` the admin's origin and `no-referrer`. A refused token gets a "preview has expired" page. Live pages refuse framing.
+- **P3.4.7**: `public-routes.test.ts` follows the imports of both route trees, the base theme and the SDK included. It fails on `next/headers`, `cookies()`, `headers()`, `draftMode()` and `connection()`.
+- **Deviations.**
+  - Pages are rendered on every request (`force-dynamic`) until P3-WP9's shared cache.
+  - The registry loads a theme lazily, whole, not section by section.
+  - Alternate templates wait for a resource's `template_suffix`, which no work package adds yet.
+  - Blogs, articles, policies and content pages answer 404 until P5; the cart and password routes are reserved.
+  - Fonts are named in CSS variables only (P3.8.5 loads them).
+  - The limit per shopper at the storefront moved to P3-WP9: it needs the client's address as the load balancer or CDN reports it.
+  - **A 404 inside a store needs JavaScript to show its content.** The answer is 404 and the theme's `404` template renders inside the store's layout. But Next.js 16 server-renders an error shell for a page-thrown `notFound()`, and ignores a status on a proxy rewrite, so the content arrives in the response's payload and is drawn on the client. This falls short of NFR-COMP-02 for 404 pages only.
+  - The local imgproxy port moved to 8081 in a git-ignored `.env` on this machine, because another program held 8080. Nothing committed changed.
+- **Found while testing.** The storefront's container smoke test expected 404 for a store host while the API was unreachable; that is now 503, because the store cannot be known. The test now checks the stores domain itself (404) and a store host (503).
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: two stores by host | `e2e/tests/storefront.spec.ts`, desktop and mobile. Two stores are created through the API with different home templates, one English, one German. Each host shows its own heading and `lang`, with a header section, `frame-ancestors 'none'` and no axe violations. By hand, the seeded `demo-lamps` (en) and `demo-tees` (de) render their own themes |
+  | Verify: unknown host | The platform 404 (`lang="en"`, `dir="ltr"`, axe) in the end-to-end tests, and in the container smoke test for the stores domain |
+  | Verify: a failing section | `render/sections.test.tsx` renders pages with React's server renderer. A section that throws, one whose child throws, and one whose loader fails each leave the other sections rendered; shoppers see nothing in its place, draft mode a placeholder. Loaders run in parallel |
+  | `pnpm test` | All 17 packages passed (`@sb/storefront` 103, `@sb/api` 1,103); `pnpm coverage:report` passed (`@sb/storefront` 98.9 % of lines, 94.4 % of branches, floor 90 %). The request scope and the pages' glue (`render/request.ts`, `render/store-page.tsx`) are excluded from coverage like `src/app`; the end-to-end tests cover them |
+  | `pnpm test:integration` | `@sb/api` 729 passed, run with one worker on a machine with 3 GB of memory |
+  | `pnpm test:e2e` | 34 passed, desktop and mobile |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed, run package by package because the whole run ran out of memory on this machine. Knip found the Tailwind PostCSS plugin unused in the catalog once the storefront dropped Tailwind; it is removed |
+  | `pnpm build`, `pnpm check:budgets` | Passed; the admin's initial JavaScript is 208.2 kB of 300 kB |
+  | Container image | The storefront image builds, and `.github/scripts/smoke-test-image.sh storefront` passes with the two new settings |
+  | `pnpm api:diff` | No breaking change; the storefront document gains `images` |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses`, `security:workflows` | Semgrep flagged a fixed list of CSS units written as a regular expression; it is now a set, and the scan finds nothing. The others passed |
+
+Follow-ups:
+
+- P3-WP9: render a store's 404 page on the server (NFR-COMP-02), for example by resolving routes before rendering; a limit per shopper at the storefront.
+- P3-WP8: split the theme registry by section if the JavaScript budget asks for it.
+- P5: alternate templates (`template_suffix`), redirects before 404, and the routes of pages, blogs, articles and policies.
 
 ### P3-WP5 — Reference theme
 

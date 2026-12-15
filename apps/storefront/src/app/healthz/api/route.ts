@@ -3,25 +3,16 @@
 // through the API to the database (infrastructure §8). The load balancer uses /healthz, never this
 // route: an API outage must not take storefront instances out of service, since cached pages keep
 // working (system architecture §15). The proxy does not run for it.
-import { serializeError } from '@sb/telemetry';
-
 import { checkApi, createStorefrontApi } from '../../../api.ts';
 import { env } from '../../../env.ts';
+import { logEvent } from '../../../log.ts';
 
 const api = createStorefrontApi(env.API_URL);
 
 export async function GET(): Promise<Response> {
   const check = await checkApi(api);
   if (!check.ready) {
-    process.stderr.write(
-      `${JSON.stringify({
-        level: 'warn',
-        service: 'storefront',
-        event: 'api.check_failed',
-        reason: check.reason,
-        err: serializeError(check.error),
-      })}\n`,
-    );
+    logEvent('warn', 'api.check_failed', { reason: check.reason }, check.error);
   }
   return Response.json(
     check.ready ? { status: 'ok' } : { status: 'unavailable', reason: check.reason },

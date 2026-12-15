@@ -1,7 +1,8 @@
 // The store's theme as the Storefront API shows it (P3-WP3; storefront §6, §11): the published
 // instance, or with a preview token the draft it names, which for an instance with unpublished
 // changes is its working copy. Read in the caller's open unit of work.
-import { invariant, type Uuid } from '@sb/core';
+import { decodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
+import { referencesOf, type TemplateDocument, type ThemeManifest } from '@sb/theme-sdk/document';
 
 import type { InstanceRecord, JsonObject, TemplateRecord, ThemesDependencies } from './ports.ts';
 
@@ -14,6 +15,8 @@ export interface ShownTheme {
   readonly settings: JsonObject;
   /** Whose templates to read: the instance, or its working copy. */
   readonly source: Uuid;
+  /** Of the instance's major version, which its settings and templates follow. */
+  readonly manifest: ThemeManifest;
 }
 
 /** Exported by `index.ts`. */
@@ -49,6 +52,24 @@ export class ShownThemes {
     return this.#deps.themes().template(theme.source, key);
   }
 
+  /**
+   * The library images that the theme's global settings name, or a template's settings: what a
+   * storefront needs to resolve its image settings (storefront §3.1). Only valid values count.
+   */
+  imageIds(theme: ShownTheme, template?: TemplateRecord): readonly Uuid[] {
+    const { mediaIds } = referencesOf(
+      theme.manifest,
+      template === undefined
+        ? { settings: theme.settings }
+        : // Verified boundary: stored templates were validated against this manifest when written.
+          { templates: [template.document as unknown as TemplateDocument] },
+    );
+    return mediaIds.flatMap((id) => {
+      const decoded = decodeTypeId(ID_PREFIXES.media, id);
+      return decoded.ok ? [decoded.value] : [];
+    });
+  }
+
   async #shown(instance: InstanceRecord, source: InstanceRecord): Promise<ShownTheme> {
     const theme = await this.#deps.catalog.entry(instance.themeId);
     const current = theme?.majors.find(({ major }) => major === instance.major);
@@ -64,6 +85,7 @@ export class ShownThemes {
       themeVersion: current.version,
       settings: source.settings,
       source: source.id,
+      manifest: current.manifest,
     };
   }
 }

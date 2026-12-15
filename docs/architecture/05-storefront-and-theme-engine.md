@@ -186,6 +186,23 @@ Rules:
 
 The sequence diagram is in [System architecture §8.1](01-system-architecture.md#81-storefront-page-view).
 
+### 6.1 How the storefront app implements it (P3-WP4)
+
+- **Host map.** It keeps answers for 30 seconds and unknown hosts for 10. Concurrent lookups of one host share one request to the API. When the API fails, a store already known is served for up to 5 minutes; an unknown one gets a 503 "unavailable" page, never a 404. Platform pages are complete documents answered by the proxy. A suspended store gets 503 and a closed one 410. A store without a theme ("opening soon") gets 503.
+- **Route trees.** The proxy rewrites a live request to `/live/{storeId}/{path}` and a preview to `/draft/{storeId}/{token}/{path}`. The store and the token reach the pages in the path, because pages read no cookie or header; a test enforces this over everything the trees import (P3.4.7). Each tree has its own root layout, so `<html lang dir>` follows the store.
+- **Theme registry.** Themes ship with the storefront build. The registry loads a theme's code (`import()`) the first time a store using it is rendered, and keys it by slug and major version; P3-WP8 may split it per section. Pages are rendered on every request until P3-WP9 adds the shared cache. Data reads are already conditional: the API answers `304` to an `If-None-Match` the in-process cache sends.
+- **Global settings as CSS.** Each global setting becomes a custom property on `<html>` named `--sb-<kebab-case key>`, as in `colorAccent` → `--sb-color-accent`. Only values that cannot break out of a declaration are emitted:
+  - hexadecimal colors;
+  - finite numbers, with the setting's unit when it is a CSS unit;
+  - the font's stack;
+  - token-shaped choices;
+  - `1` or `0` for checkboxes.
+
+  Fonts are named only; P3.8.5 loads them.
+- **Image and link settings** resolve before sections see them. The theme and template answers of the Storefront API list the library images their settings name ([API design §10.3](04-api-design.md)). A link to a product or collection becomes its handle's path when shoppers can see it, and `null` otherwise.
+- **A page that does not exist** answers 404 with the theme's `404` template inside the store's layout. Next.js 16 server-renders an error shell for a page-thrown `notFound()` and draws the 404 page from the same response on the client. A 404 page therefore needs JavaScript to show its content (NFR-COMP-02); this is recorded as a P3-WP9 follow-up.
+- **Not yet routed.** Alternate templates need a resource's `template_suffix`, which no work package has added yet. Blogs, articles, policies and content pages answer 404 until P5 adds them; the cart page waits for P4, the password page for P3-WP9's store states, and redirects (step 3) for P5.
+
 ## 7. Data rules for themes
 
 - Sections get data **only** through their loader and the SDK hooks. No direct network calls from theme code.
@@ -229,7 +246,13 @@ Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`
 ## 11. Draft mode and preview
 
 - The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user. The Storefront API reads it from `X-Preview-Token` since P3-WP3; the editor gets one with P5.1.3.
-- The storefront accepts the token as a URL parameter. In draft mode it renders that instance instead of the published one, bypasses all caches, sends `noindex`, and allows framing only by the admin origin.
+- The storefront accepts the token as a URL parameter. In draft mode it renders that instance instead of the published one, bypasses all caches, sends `noindex`, and allows framing only by the admin origin. Since P3-WP4 the parameter is `preview`. Draft pages are answered with these headers:
+  - `Cache-Control: private, no-store`;
+  - `X-Robots-Tag: noindex, nofollow`;
+  - `Content-Security-Policy: frame-ancestors <admin origin>`;
+  - `Referrer-Policy: no-referrer`, so the token never leaves in a `Referer`.
+
+  A token the API refuses gets the "preview has expired" page. Live pages answer `frame-ancestors 'none'`.
 - The token travels in the URL, not in a cookie, because the preview runs inside a cross-site frame where cookies are unreliable. The SDK's `Link` primitive carries the token across navigations automatically.
 - **Shareable preview links** (THM-011) use the same mechanism with a longer-lived, revocable token.
 

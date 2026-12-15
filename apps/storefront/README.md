@@ -7,14 +7,23 @@ The multi-tenant storefront: Next.js 16 with the App Router ([storefront & theme
 | `pnpm dev` (root) or `pnpm --filter @sb/storefront dev` | Development server on port 3000; stores at `http://<handle>.stores.localhost:3000` |
 | `pnpm --filter @sb/storefront build` · `start` | Production build and server |
 | `pnpm --filter @sb/storefront typecheck` | `next typegen`, then `tsc` |
-| `pnpm --filter @sb/storefront test` | Unit tests of store resolution and configuration (90% coverage floor) |
+| `pnpm --filter @sb/storefront test` | Unit tests of routing, the host map, the data client, the renderer and configuration (90% coverage floor) |
 
-## Request flow (P0)
+## Request flow (P3-WP4)
 
-1. `src/proxy.ts` runs before every route except `/healthz`, `/healthz/api` and Next.js's own assets. It reads the `Host` header and resolves the store (`src/stores/host.ts`): it normalizes the host (lowercase, no port, no trailing dot), recognizes `<handle>.<STORES_DOMAIN>`, and treats any other hostname as a possible custom domain.
-2. The lookup is a stub that knows no store until P3.4.1 replaces it with the cached host map. Every request is therefore rewritten to the platform 404, `src/app/not-found.tsx`, which answers with status 404 and reads no cookie or header.
-3. `GET /healthz` answers `{ "status": "ok" }` on any host and checks no dependency; the load balancer uses it.
-4. `GET /healthz/api` asks the API's readiness through the typed client (`src/api.ts`) and answers 200 `{ "status": "ok" }`, or 503 with the reason (`status`, `network`, `contract`, `timeout`). It is for deploy smoke tests and diagnosis, never for the load balancer: an API outage must not take storefront instances out of service (system architecture §15).
+1. **The proxy** (`src/proxy.ts`) runs before every route except `/healthz`, `/healthz/api` and Next.js's own assets. It normalizes the `Host` header and asks the host map (`src/stores/host.ts`) for the store. The map caches answers for 30 seconds and unknown hosts for 10. Concurrent lookups of one host share a single request to the API (`GET /storefront/v1/store`, signed for the host). When the API fails, the map serves a known store for up to 5 more minutes. `decideRoute` (`src/stores/routing.ts`) then picks one of these answers:
+   - **A platform page** (`src/platform-page.ts`): a complete HTML document the proxy answers itself, in the store's language when known, with `noindex` and `no-store`. An unknown host or `STORES_DOMAIN` itself gets 404. A suspended store gets 503 and a closed one 410. A store without a theme ("opening soon") gets 503, and so does an API that does not answer.
+   - **A 308 redirect** to the store's primary domain, keeping the path and the query.
+   - **A rewrite** to `/live/{storeId}/…`, or, with a `preview` parameter, to `/draft/{storeId}/{token}/…`. Each tree has its own root layout, so `<html lang dir>` follows the store. The pages learn the store from the path: they read no cookie or header (P3.4.7, `src/public-routes.test.ts`).
+2. **The route table** (`src/render/routes.ts`) maps the path to a template key and the resource it names (UX §8). `src/render/page-data.ts` reads the store, the theme and the template through the Storefront API. It upgrades and validates the template's document, then resolves image settings from the images the API answered with, and link settings to handles shoppers can see.
+3. **The renderer** (`src/render/sections.tsx`) starts every section's loader at once: each gets 2 seconds, and a failed or timed-out loader renders the section's empty state. Each section renders inside its own `Suspense` and error boundary. A section that fails shows nothing to shoppers and a placeholder in draft mode, and the rest of the page is unaffected. The layout renders the `group.header` and `group.footer` templates around the page. Global settings become custom properties on `<html>`: `--sb-<kebab-case key>` (`src/render/css-variables.ts`).
+4. **Data** (`src/data/store-api.ts`): the typed client of the Storefront API's contracts. Every request carries a service token signed with `STOREFRONT_SERVICE_KEYS` and naming the store. Published reads go through an in-process HTTP cache (`src/data/http-cache.ts`) that follows the API's `Cache-Control` and revalidates with `If-None-Match`. Drafts are never cached. P3-WP9 replaces it with the shared cache and tag invalidation.
+5. **Draft mode** (P3.4.6): the API checks the preview token on every read and answers drafts `no-store`. The proxy marks draft pages `private, no-store` and `noindex, nofollow`, with `frame-ancestors` limited to `ADMIN_URL` and no referrer. A token the API refuses gets the "preview has expired" page. Live pages refuse framing.
+6. **A page that does not exist** answers 404 and renders the theme's `404` template inside the store's layout (`not-found.tsx` in each tree). Next.js 16 server-renders an error shell for a page-thrown `notFound()` and draws the 404 page on the client from the same response. So without JavaScript, a 404 page is empty, apart from its status and `noindex`.
+7. `GET /healthz` answers `{ "status": "ok" }` on any host and checks no dependency; the load balancer uses it.
+8. `GET /healthz/api` asks the API's readiness through the typed client (`src/api.ts`). It answers 200 `{ "status": "ok" }`, or 503 with the reason (`status`, `network`, `contract`, `timeout`). It is for deploy smoke tests and diagnosis, never for the load balancer: an API outage must not take storefront instances out of service (system architecture §15).
+
+Themes are code: `src/render/themes.ts` lists the themes this build ships (`themes/base`) and loads each one only when a store using it is rendered. Server logs are JSON lines on standard error (`src/log.ts`), for example `section.render_failed`, `section.loader_timed_out`, `template.invalid` and `store.lookup_failed`.
 
 ## Telemetry
 
@@ -22,8 +31,8 @@ The multi-tenant storefront: Next.js 16 with the App Router ([storefront & theme
 
 **The server is started without `--hostname`** (or, in a container, with `0.0.0.0`), so it listens on every interface, unlike the local services, which hold data and listen on 127.0.0.1 only. Next.js 16.4 keeps a proxy rewrite inside the server only when the rewrite's origin equals the hostname the server was started with, and the proxy sees `localhost`. Started with `127.0.0.1`, every rewrite becomes an outbound request that fails with status 500; with `localhost`, Node.js may bind only the IPv6 loopback, which some machines refuse. Both were tried and failed on Windows 10. The end-to-end test of the unknown host catches a regression.
 
-The platform's own pages take their text from `@sb/i18n` through `createTranslator`. Store pages arrive in P3 with the store's language and next-intl.
+The platform's pages and the renderer's own text (preview placeholders, price labels) come from `@sb/i18n` through `createTranslator`, in the store's language when the platform has it and in English otherwise. Themes bring their own text.
 
 ## Settings
 
-`src/env.ts` validates them at start (`src/instrumentation.ts` loads it), and the server refuses to start when one is invalid. See `.env.example`: development needs none, while staging and production must set `STORES_DOMAIN` and `API_URL`.
+`src/env.ts` validates them at start (`src/instrumentation.ts` loads it), and the server refuses to start when one is invalid. See `.env.example`: development needs none, while staging and production must set `STORES_DOMAIN`, `API_URL`, `STOREFRONT_SERVICE_KEYS` (the API's key ring of the same name) and `ADMIN_URL`.

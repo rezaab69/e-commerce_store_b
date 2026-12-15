@@ -169,6 +169,15 @@ export class StorefrontReads {
     });
   }
 
+  /** Library images by identifier, in the order given; missing ones are left out. */
+  images(context: StoreContext, ids: readonly Uuid[]): Promise<readonly MediaView[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.#deps.inStore(context, async () => {
+      const views = await this.#images(ids);
+      return ids.flatMap((id) => views.get(id) ?? []);
+    });
+  }
+
   collections(context: StoreContext, page: PageQuery): Promise<readonly CollectionCard[]> {
     return this.#deps.inStore(context, async () =>
       this.#collectionCards(await this.#deps.catalog.collections(page)),

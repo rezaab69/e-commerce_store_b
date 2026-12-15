@@ -1,7 +1,22 @@
 import { expect, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
+import { createStore, publishTemplate, signedUpMerchant } from '../support/merchant.ts';
 import { STOREFRONT_URL, storeUrl } from '../support/urls.ts';
+
+// Handles and addresses must be new on every run against the same database; nothing under test
+// reads this time.
+// eslint-disable-next-line no-restricted-syntax -- a suffix unique to the run, not logic
+const RUN = Date.now().toString(36);
+
+/** The home page of a store: one rich-text section with this heading. */
+function homeWith(heading: string) {
+  return {
+    schemaVersion: 1,
+    sections: { intro: { type: 'rich-text', settings: { heading, alignment: 'center' } } },
+    order: ['intro'],
+  };
+}
 
 test.describe('storefront', () => {
   test('answers an unknown store with the platform 404', async ({ page }) => {
@@ -44,5 +59,81 @@ test.describe('storefront', () => {
     expect(response.status()).toBe(200);
     expect(response.headers()['cache-control']).toBe('no-store');
     expect(await response.json()).toEqual({ status: 'ok' });
+  });
+});
+
+// P3-WP4 Verify: stores render by host, each with its own theme content and language.
+test.describe.serial('store pages', () => {
+  // Signing up waits for the worker's email; development servers compile each route on first use.
+  test.slow();
+
+  const handles = { lamps: '', tees: '' };
+
+  // Playwright reads the fixtures a hook asks for from its first parameter: here, none.
+  // eslint-disable-next-line no-empty-pattern -- the pattern Playwright requires
+  test.beforeAll(async ({}, info) => {
+    const project = info.project.name;
+    const merchant = await signedUpMerchant(`storefront-${project}-${RUN}@example.test`);
+    const lamps = await createStore(merchant, {
+      name: 'Lamp Works',
+      handle: `sfl-${project}-${RUN}`,
+      defaultLocale: 'en',
+    });
+    const tees = await createStore(merchant, {
+      name: 'Hemden Haus',
+      handle: `sft-${project}-${RUN}`,
+      defaultLocale: 'de',
+    });
+    await publishTemplate(merchant, lamps.id, 'index', homeWith('Light for every desk'));
+    await publishTemplate(merchant, tees.id, 'index', homeWith('Hemden für jeden Tag'));
+    handles.lamps = lamps.handle;
+    handles.tees = tees.handle;
+  });
+
+  test('two stores render differently by host', async ({ page }) => {
+    for (const [handle, heading, lang] of [
+      [handles.lamps, 'Light for every desk', 'en'],
+      [handles.tees, 'Hemden für jeden Tag', 'de'],
+    ] as const) {
+      const response = await page.goto(storeUrl(handle));
+
+      expect(response?.status(), handle).toBe(200);
+      expect(response?.headers()['content-security-policy']).toBe("frame-ancestors 'none'");
+      await expect(page.getByRole('heading', { level: 2, name: heading })).toBeVisible();
+      await expect(page.locator('html')).toHaveAttribute('lang', lang);
+      await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+      await expect(page.locator('[data-sb-section-type="header"]')).toHaveCount(1);
+      await expect(page.locator('main [data-sb-section-type="rich-text"]')).toHaveCount(1);
+      await expectAccessible(page);
+    }
+    // Each heading is its own store's only.
+    await page.goto(storeUrl(handles.tees));
+    await expect(page.getByText('Light for every desk')).toHaveCount(0);
+  });
+
+  test("answers a page that does not exist with the theme's 404 page", async ({ page }) => {
+    for (const path of ['/no/such/page', '/products/no-such-product']) {
+      const response = await page.goto(storeUrl(handles.lamps, path));
+
+      expect(response?.status(), path).toBe(404);
+      await expect(page.locator('main#main-content')).toBeAttached();
+      await expect(page.locator('[data-sb-section-type="header"]')).toHaveCount(1);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    }
+  });
+
+  test('refuses a preview token the API does not accept, and keeps drafts private', async ({
+    page,
+  }) => {
+    const response = await page.goto(storeUrl(handles.lamps, '/?preview=v1.local.forged.token'));
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'This preview has expired' }),
+    ).toBeVisible();
+    const headers = response?.headers() ?? {};
+    expect(headers['cache-control']).toContain('no-store');
+    expect(headers['x-robots-tag']).toBe('noindex, nofollow');
+    expect(headers['content-security-policy']).toBe('frame-ancestors http://localhost:5173');
+    await expect(page.getByText('Light for every desk')).toHaveCount(0);
   });
 });

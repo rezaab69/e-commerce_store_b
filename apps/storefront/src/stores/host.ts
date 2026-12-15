@@ -1,10 +1,11 @@
-// Store resolution by host (storefront §6, step 1). The proxy normalizes the Host header and looks
-// the store up. Until stores exist (P1) and are rendered (P3), the lookup knows none: P3.4.1 gives
-// it the cached host map with negative caching.
+// Store resolution by host (storefront §6, step 1; P3.4.1). The proxy normalizes the Host header and
+// asks the host map, which keeps what the API answered for each hostname: a store for a while, and
+// that no store is there for a shorter while (negative caching), so that neither a busy store nor
+// a flood of unknown hosts sends a request to the API each time.
+import type { getStorefrontStore, RouteReplyBody } from '@sb/contracts';
 
 // A hostname of DNS labels, then an optional trailing dot and port.
 const HOST_HEADER = /^([a-z0-9-]+(?:\.[a-z0-9-]+)*)\.?(?::\d{1,5})?$/;
-const DNS_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const MAX_HOSTNAME_LENGTH = 253;
 
 /** A Host header's hostname: lowercase, without port or trailing dot; `null` when malformed. */
@@ -13,42 +14,113 @@ export function normalizeHost(host: string | null): string | null {
   return hostname !== undefined && hostname.length <= MAX_HOSTNAME_LENGTH ? hostname : null;
 }
 
+/** The public profile of a store, as `GET /storefront/v1/store` answers it. */
+export type StoreProfile = RouteReplyBody<typeof getStorefrontStore, 200>;
+
 /**
- * - `store-subdomain`: `<handle>.<storesDomain>`, a store's default address (infrastructure §5).
- * - `custom-domain`: any other hostname, which may be a store's own domain (P5).
- * - `invalid`: no usable Host header; no store can match.
+ * Asks the API which store is served at a hostname: `null` when none is, and a rejection when the
+ * API did not answer.
  */
-export type HostMatch =
-  | { readonly kind: 'store-subdomain'; readonly hostname: string; readonly handle: string }
-  | { readonly kind: 'custom-domain'; readonly hostname: string }
-  | { readonly kind: 'invalid' };
+export type HostLookup = (hostname: string) => Promise<StoreProfile | null>;
 
-export function matchHost(host: string | null, storesDomain: string): HostMatch {
-  const hostname = normalizeHost(host);
-  if (hostname === null) return { kind: 'invalid' };
-  const suffix = `.${storesDomain}`;
-  if (hostname.endsWith(suffix)) {
-    const handle = hostname.slice(0, -suffix.length);
-    if (DNS_LABEL.test(handle)) return { kind: 'store-subdomain', hostname, handle };
+export interface HostMapOptions {
+  readonly lookup: HostLookup;
+  /** Milliseconds on a monotonic clock. */
+  readonly now: () => number;
+  /** How long a store is kept before the API is asked again. */
+  readonly ttlMs?: number;
+  /** How long it is kept that no store is at a hostname. */
+  readonly negativeTtlMs?: number;
+  /**
+   * How long past its time a store is still served while the API does not answer, so that an API
+   * outage does not take stores offline at once (system architecture §15).
+   */
+  readonly staleMs?: number;
+  /** The most hostnames kept; the least recently used goes first. */
+  readonly maxEntries?: number;
+}
+
+interface Entry {
+  readonly store: StoreProfile | null;
+  readonly expiresAt: number;
+}
+
+const HOST_TTL_MS = 30_000;
+const HOST_NEGATIVE_TTL_MS = 10_000;
+const HOST_STALE_MS = 5 * 60_000;
+const MAX_ENTRIES = 10_000;
+
+export class HostMap {
+  readonly #lookup: HostLookup;
+  readonly #now: () => number;
+  readonly #ttlMs: number;
+  readonly #negativeTtlMs: number;
+  readonly #staleMs: number;
+  readonly #maxEntries: number;
+  /** In order of last use, the oldest first. */
+  readonly #entries = new Map<string, Entry>();
+  /** One lookup at a time per hostname, shared by the requests that wait for it. */
+  readonly #pending = new Map<string, Promise<StoreProfile | null>>();
+
+  constructor({
+    lookup,
+    now,
+    ttlMs = HOST_TTL_MS,
+    negativeTtlMs = HOST_NEGATIVE_TTL_MS,
+    staleMs = HOST_STALE_MS,
+    maxEntries = MAX_ENTRIES,
+  }: HostMapOptions) {
+    this.#lookup = lookup;
+    this.#now = now;
+    this.#ttlMs = ttlMs;
+    this.#negativeTtlMs = negativeTtlMs;
+    this.#staleMs = staleMs;
+    this.#maxEntries = maxEntries;
   }
-  return { kind: 'custom-domain', hostname };
-}
 
-export interface ResolvedStore {
-  readonly storeId: string;
-}
+  /**
+   * The store served at `hostname`, or `null` when there is none.
+   *
+   * @throws the lookup's error when the API did not answer and nothing usable is kept.
+   */
+  async resolve(hostname: string): Promise<StoreProfile | null> {
+    const entry = this.#entries.get(hostname);
+    if (entry !== undefined && this.#now() < entry.expiresAt) {
+      this.#touch(hostname, entry);
+      return entry.store;
+    }
+    const pending = this.#pending.get(hostname);
+    if (pending !== undefined) return pending;
+    const lookup = this.#refresh(hostname, entry).finally(() => this.#pending.delete(hostname));
+    this.#pending.set(hostname, lookup);
+    return lookup;
+  }
 
-export type StoreLookup = (match: Exclude<HostMatch, { kind: 'invalid' }>) => ResolvedStore | null;
+  async #refresh(hostname: string, previous: Entry | undefined): Promise<StoreProfile | null> {
+    let store: StoreProfile | null;
+    try {
+      store = await this.#lookup(hostname);
+    } catch (error) {
+      if (
+        previous?.store !== undefined &&
+        previous.store !== null &&
+        this.#now() < previous.expiresAt + this.#staleMs
+      ) {
+        return previous.store;
+      }
+      throw error;
+    }
+    const ttl = store === null ? this.#negativeTtlMs : this.#ttlMs;
+    this.#touch(hostname, { store, expiresAt: this.#now() + ttl });
+    return store;
+  }
 
-/** The lookup until P3.4.1: no host belongs to a store before stores exist. */
-const NO_STORES: StoreLookup = () => null;
-
-/** The store a request's host belongs to, or `null` for the platform 404. */
-export function resolveStore(
-  host: string | null,
-  storesDomain: string,
-  lookup: StoreLookup = NO_STORES,
-): ResolvedStore | null {
-  const match = matchHost(host, storesDomain);
-  return match.kind === 'invalid' ? null : lookup(match);
+  #touch(hostname: string, entry: Entry): void {
+    this.#entries.delete(hostname);
+    this.#entries.set(hostname, entry);
+    if (this.#entries.size > this.#maxEntries) {
+      const oldest = this.#entries.keys().next();
+      if (oldest.done !== true) this.#entries.delete(oldest.value);
+    }
+  }
 }

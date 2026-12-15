@@ -58,7 +58,6 @@ catalog:
   '@playwright/test': 1.65.2
   '@scalar/fastify-api-reference': 1.87.0
   '@sentry/core': 11.24.0
-  '@tailwindcss/postcss': 4.3.5
   '@tailwindcss/vite': 4.3.5
   '@tanstack/react-query': 5.108.6
   '@tanstack/react-router': 1.171.0

@@ -182,6 +182,13 @@ export const StorefrontStore = z
   })
   .meta({ id: 'StorefrontStore' });
 
+/** The library images that image settings name, for the storefront to resolve them (storefront §3.1). */
+const ThemeImages = z.array(StorefrontImage).meta({
+  description:
+    'The images of the library that its image settings name, each once; an image that is gone ' +
+    'or not ready is left out, and the setting renders empty.',
+});
+
 export const StorefrontTheme = z
   .object({
     ...StorefrontThemeReference.shape,
@@ -190,11 +197,17 @@ export const StorefrontTheme = z
     }),
     templates: z.array(TemplateKey).meta({ description: 'The templates and section groups.' }),
     draft: z.boolean().meta({ description: 'Whether a preview token asked for this theme.' }),
+    images: ThemeImages,
   })
   .meta({ id: 'StorefrontTheme' });
 
 export const StorefrontTemplate = z
-  .object({ themeId: ThemeInstanceId, key: TemplateKey, document: TemplateDocument })
+  .object({
+    themeId: ThemeInstanceId,
+    key: TemplateKey,
+    document: TemplateDocument,
+    images: ThemeImages,
+  })
   .meta({ id: 'StorefrontTemplate' });
 
 /** A resource by its handle, or by its identifier: a handle never contains `_`. */

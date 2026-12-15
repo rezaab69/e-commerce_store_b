@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { matchHost, normalizeHost, resolveStore, type StoreLookup } from './host.ts';
-
-const STORES = 'stores.localhost';
+import { HostMap, type HostMapOptions, normalizeHost, type StoreProfile } from './host.ts';
 
 describe('normalizeHost', () => {
   it('lowercases and drops the port and a trailing dot', () => {
@@ -29,52 +27,131 @@ describe('normalizeHost', () => {
   });
 });
 
-describe('matchHost', () => {
-  it("recognizes a store's default address", () => {
-    expect(matchHost('lamps.stores.localhost:3000', STORES)).toEqual({
-      kind: 'store-subdomain',
-      hostname: 'lamps.stores.localhost',
-      handle: 'lamps',
-    });
-  });
+function profile(id: string, primaryDomain = `${id}.stores.localhost`): StoreProfile {
+  return {
+    id,
+    handle: id,
+    name: id,
+    status: 'active',
+    countryCode: 'US',
+    currencyCode: 'USD',
+    defaultLocale: 'en',
+    timezone: 'UTC',
+    primaryDomain,
+    theme: null,
+  };
+}
 
-  it('treats every other hostname as a possible custom domain', () => {
-    for (const host of [
-      'shop.example.com',
-      'stores.localhost',
-      'a.b.stores.localhost',
-      'evilstores.localhost',
-      '-lamps.stores.localhost',
-    ]) {
-      expect(matchHost(host, STORES), host).toEqual({
-        kind: 'custom-domain',
-        hostname: normalizeHost(host),
-      });
-    }
-  });
+function mapWith(lookup: HostMapOptions['lookup'], options: Partial<HostMapOptions> = {}) {
+  let now = 0;
+  const map = new HostMap({ lookup, now: () => now, ...options });
+  return {
+    map,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
+}
 
-  it('marks a missing or malformed host as invalid', () => {
-    expect(matchHost(null, STORES)).toEqual({ kind: 'invalid' });
-    expect(matchHost('[::1]', STORES)).toEqual({ kind: 'invalid' });
-  });
-});
+describe('HostMap', () => {
+  it('keeps a store for its time, then asks again', async () => {
+    const lookup = vi.fn((hostname: string) =>
+      Promise.resolve(profile(hostname.split('.')[0] ?? '')),
+    );
+    const { map, advance } = mapWith(lookup, { ttlMs: 1_000 });
 
-describe('resolveStore', () => {
-  it('finds no store until stores exist', () => {
-    expect(resolveStore('lamps.stores.localhost', STORES)).toBeNull();
-    expect(resolveStore('shop.example.com', STORES)).toBeNull();
-    expect(resolveStore(null, STORES)).toBeNull();
-  });
-
-  it('asks the lookup for valid hosts only', () => {
-    const lookup = vi.fn<StoreLookup>(() => ({ storeId: 'sto_1' }));
-    expect(resolveStore('lamps.stores.localhost', STORES, lookup)).toEqual({ storeId: 'sto_1' });
-    expect(lookup).toHaveBeenCalledWith({
-      kind: 'store-subdomain',
-      hostname: 'lamps.stores.localhost',
-      handle: 'lamps',
-    });
-    expect(resolveStore('not a host', STORES, lookup)).toBeNull();
+    expect((await map.resolve('lamps.stores.localhost'))?.id).toBe('lamps');
+    advance(999);
+    await map.resolve('lamps.stores.localhost');
     expect(lookup).toHaveBeenCalledTimes(1);
+
+    advance(1);
+    await map.resolve('lamps.stores.localhost');
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps that no store is at a hostname, for a shorter time', async () => {
+    const lookup = vi.fn(() => Promise.resolve(null));
+    const { map, advance } = mapWith(lookup, { ttlMs: 10_000, negativeTtlMs: 500 });
+
+    expect(await map.resolve('nobody.example')).toBeNull();
+    advance(499);
+    expect(await map.resolve('nobody.example')).toBeNull();
+    expect(lookup).toHaveBeenCalledTimes(1);
+
+    advance(1);
+    await map.resolve('nobody.example');
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once for many requests that arrive together', async () => {
+    let answer: (store: StoreProfile) => void = () => undefined;
+    const lookup = vi.fn(
+      () =>
+        new Promise<StoreProfile>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { map } = mapWith(lookup);
+
+    const waiting = Array.from({ length: 5 }, () => map.resolve('lamps.stores.localhost'));
+    answer(profile('lamps'));
+
+    expect((await Promise.all(waiting)).map((store) => store?.id)).toEqual(Array(5).fill('lamps'));
+    expect(lookup).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves a store past its time while the API does not answer, then gives up', async () => {
+    const lookup = vi
+      .fn<HostMapOptions['lookup']>()
+      .mockResolvedValueOnce(profile('lamps'))
+      .mockRejectedValue(new Error('API down'));
+    const { map, advance } = mapWith(lookup, { ttlMs: 1_000, staleMs: 5_000 });
+
+    await map.resolve('lamps.stores.localhost');
+    advance(5_999);
+    expect((await map.resolve('lamps.stores.localhost'))?.id).toBe('lamps');
+
+    advance(1);
+    await expect(map.resolve('lamps.stores.localhost')).rejects.toThrow('API down');
+  });
+
+  it('never serves a kept "no store" while the API does not answer', async () => {
+    const lookup = vi
+      .fn<HostMapOptions['lookup']>()
+      .mockResolvedValueOnce(null)
+      .mockRejectedValue(new Error('API down'));
+    const { map, advance } = mapWith(lookup, { negativeTtlMs: 100 });
+
+    await map.resolve('nobody.example');
+    advance(100);
+    await expect(map.resolve('nobody.example')).rejects.toThrow('API down');
+  });
+
+  it('asks again after a failure, rather than keeping it', async () => {
+    const lookup = vi
+      .fn<HostMapOptions['lookup']>()
+      .mockRejectedValueOnce(new Error('API down'))
+      .mockResolvedValue(profile('lamps'));
+    const { map } = mapWith(lookup);
+
+    await expect(map.resolve('lamps.stores.localhost')).rejects.toThrow('API down');
+    expect((await map.resolve('lamps.stores.localhost'))?.id).toBe('lamps');
+  });
+
+  it('keeps at most its number of hostnames, dropping the least recently used', async () => {
+    const lookup = vi.fn((hostname: string) => Promise.resolve(profile(hostname)));
+    const { map } = mapWith(lookup, { maxEntries: 2 });
+
+    await map.resolve('a.example');
+    await map.resolve('b.example');
+    await map.resolve('a.example');
+    await map.resolve('c.example');
+    expect(lookup).toHaveBeenCalledTimes(3);
+
+    await map.resolve('a.example');
+    expect(lookup).toHaveBeenCalledTimes(3);
+    await map.resolve('b.example');
+    expect(lookup).toHaveBeenCalledTimes(4);
   });
 });
