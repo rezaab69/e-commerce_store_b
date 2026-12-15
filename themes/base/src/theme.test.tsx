@@ -173,13 +173,24 @@ describe('what the sections show', () => {
     expect(home).toContain('Skip to content');
     expect(home).toContain('<summary class="header__link">Lighting</summary>');
     expect(home).toContain('aria-label="Cart"');
+    // Without a choice, the store's `main-menu`; without that either, home and the catalog.
     const product = await renderSection(
       { type: 'header', settings: { showSearch: false } },
       { at: route({ templateKey: 'product' }) },
     );
     expect(product).toContain('<div class="header__brand">');
-    expect(product).toContain('>Catalog</a>');
+    expect(product).toContain('<summary class="header__link">Lighting</summary>');
     expect(product).not.toContain('aria-label="Search"');
+    const bare = await renderSection({ type: 'header' }, { withData: false });
+    expect(bare).toContain('>Catalog</a>');
+  });
+
+  it('footer: the menu chosen, or the store’s `footer`', async () => {
+    const footer = await renderSection({ type: 'footer' });
+    expect(footer).toContain('>Refund policy</a>');
+    expect(await renderSection({ type: 'footer' }, { withData: false })).not.toContain(
+      'footer__menu',
+    );
   });
 
   it('header: a logo without alt text is named after the store', async () => {

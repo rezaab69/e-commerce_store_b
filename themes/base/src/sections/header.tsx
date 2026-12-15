@@ -13,7 +13,7 @@ import { CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
 
-/** Without a menu, or until the store has menus (P3-WP6), the header links home and the catalog. */
+/** Without a menu, or with an empty one, the header links home and the catalog. */
 function defaultItems(): StorefrontMenuItem[] {
   return [
     { title: t('general.home'), href: '/', items: [] },
@@ -94,12 +94,15 @@ export const header = defineSection({
       default: 120,
     }),
     sticky: s.checkbox({ label: 'sections.header.settings.sticky', default: true }),
-    menu: s.menu({ label: 'settings.menu' }),
+    menu: s.menu({ label: 'settings.menu', info: 'sections.header.settings.menuInfo' }),
     showSearch: s.checkbox({ label: 'sections.header.settings.showSearch', default: true }),
     colorScheme: colorScheme(),
   },
   async loader({ settings, storefront }) {
-    return settings.menu === null ? null : storefront.menus.get({ id: settings.menu });
+    // Without a choice, the menu every store receives (P3-WP6).
+    return storefront.menus.get(
+      settings.menu === null ? { handle: 'main-menu' } : { id: settings.menu },
+    );
   },
   Component: ({ settings, data, route }) => {
     const store = currentStore();

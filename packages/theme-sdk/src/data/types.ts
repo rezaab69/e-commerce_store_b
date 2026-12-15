@@ -37,19 +37,12 @@ export type StorefrontProduct = Shown<z.output<typeof contracts.StorefrontProduc
 
 export type StorefrontCollection = Shown<z.output<typeof contracts.StorefrontCollection>>;
 
-// Menus and pages are the SDK's own until the Storefront API has them (P3-WP6, P5).
-export interface StorefrontMenuItem {
-  readonly title: string;
-  readonly href: string;
-  readonly items: readonly StorefrontMenuItem[];
-}
+/** A menu item with its link resolved, and its children; what shoppers cannot see is left out. */
+export type StorefrontMenuItem = Shown<z.output<typeof contracts.StorefrontMenuItem>>;
 
-export interface StorefrontMenu {
-  readonly id: string;
-  readonly handle: string;
-  readonly title: string;
-  readonly items: readonly StorefrontMenuItem[];
-}
+export type StorefrontMenu = Shown<z.output<typeof contracts.StorefrontMenu>>;
+
+// Pages are the SDK's own until the Storefront API has them (P5).
 
 export interface StorefrontPage {
   readonly id: string;
