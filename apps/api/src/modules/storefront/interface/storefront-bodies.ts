@@ -48,6 +48,11 @@ function imageBody(media: Image | null): ImageBody | null {
   };
 }
 
+/** The images that are ready to be shown, in the order given. */
+export function imagesBody(media: readonly Image[]): ImageBody[] {
+  return media.flatMap((image) => imageBody(image) ?? []);
+}
+
 export function summaryBody(card: ProductCard, currency: string): SummaryBody {
   const { product, forSale } = card;
   const price = shownPrice(product.variants);

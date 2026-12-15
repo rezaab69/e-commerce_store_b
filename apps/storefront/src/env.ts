@@ -2,6 +2,7 @@
 // (engineering standards §4.2). Next.js loads apps/storefront/.env into the environment; the
 // shell takes precedence. Development and test have defaults; staging and production do not.
 import { type EnvSource, envUrl, validateEnv } from '@sb/config/env';
+import { KEY_RING_PATTERN } from '@sb/contracts/signed-token';
 import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
 
@@ -18,6 +19,15 @@ const storefrontEnvSchema = z.object({
   STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
   /** Where the storefront server reaches the API, on the private network (infrastructure §4). */
   API_URL: envUrl({ protocols: ['http', 'https'] }),
+  /**
+   * The keys of the service tokens it signs its API requests with, shared with the API (security
+   * §5.3): `<id>:<hex>`, newest first; the first signs.
+   */
+  STOREFRONT_SERVICE_KEYS: z.string().regex(KEY_RING_PATTERN, {
+    error: 'must be <id>:<hexadecimal key of at least 32 bytes>, several separated by commas',
+  }),
+  /** The admin's origin, the only one that may frame a preview (storefront §11; security §6). */
+  ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
   // Telemetry export, error tracking and `RELEASE_COMMIT`.
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -27,6 +37,9 @@ export type StorefrontEnv = Readonly<z.output<typeof storefrontEnvSchema>>;
 const LOCAL_DEFAULTS = Object.freeze({
   STORES_DOMAIN: 'stores.localhost',
   API_URL: 'http://127.0.0.1:4000',
+  // The API's local default (apps/api/src/env.ts): a key for development only.
+  STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
+  ADMIN_URL: 'http://localhost:5173',
 });
 
 /**

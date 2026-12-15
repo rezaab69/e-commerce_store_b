@@ -75,7 +75,10 @@ case "$kind" in
     ;;
   storefront)
     docker run --detach --name "$name" --publish 127.0.0.1:3000:3000 \
-      --env STORES_DOMAIN=stores.example --env API_URL=http://127.0.0.1:1 "$image"
+      --env STORES_DOMAIN=stores.example --env API_URL=http://127.0.0.1:1 \
+      --env ADMIN_URL=https://admin.storebuilder.example \
+      --env STOREFRONT_SERVICE_KEYS=smoke:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef `# gitleaks:allow (a made-up key)` \
+      "$image"
     wait_for http://127.0.0.1:3000/healthz
     # The API is unreachable: the storefront stays alive and says so on its API check.
     status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
@@ -85,14 +88,22 @@ case "$kind" in
       exit 1
     fi
     echo "the API check answered 503"
-    # A store host that does not exist must get the platform's 404, not a 500 (tech stack §3.9).
+    # The domain itself is no store: the platform's 404, not a 500 (tech stack §3.9).
     status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
-      --header 'Host: unknown.stores.example' http://127.0.0.1:3000/products/lamp)"
+      --header 'Host: stores.example' http://127.0.0.1:3000/products/lamp)"
     if [ "$status" != "404" ]; then
-      echo "an unknown store answered ${status}, expected 404" >&2
+      echo "the stores domain answered ${status}, expected 404" >&2
       exit 1
     fi
-    echo "an unknown store answered 404"
+    echo "the stores domain answered 404"
+    # Without the API, a store host cannot be resolved: the platform's 503, not a 500.
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --header 'Host: unknown.stores.example' http://127.0.0.1:3000/products/lamp)"
+    if [ "$status" != "503" ]; then
+      echo "a store host without the API answered ${status}, expected 503" >&2
+      exit 1
+    fi
+    echo "a store host without the API answered 503"
     ;;
   *)
     echo "unknown image kind: ${kind}" >&2

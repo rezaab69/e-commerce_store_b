@@ -1157,6 +1157,33 @@
     "storeNotFound": {
       "title": "This store does not exist",
       "description": "Check the address for typing mistakes. If you followed a link, the store may have moved or closed."
+    },
+    "storeSuspended": {
+      "title": "This store is unavailable",
+      "description": "The store is not open at the moment. Please come back later."
+    },
+    "storeClosed": {
+      "title": "This store has closed",
+      "description": "The store is no longer open."
+    },
+    "storeNotReady": {
+      "title": "This store is opening soon",
+      "description": "The store is being set up. Please come back in a few minutes."
+    },
+    "storeUnreachable": {
+      "title": "This store cannot be shown right now",
+      "description": "Something went wrong on our side. Please try again in a moment."
+    },
+    "previewInvalid": {
+      "title": "This preview has expired",
+      "description": "Preview links last an hour. Open the preview again from the theme editor."
+    },
+    "price": {
+      "regular": "Regular price",
+      "sale": "Sale price"
+    },
+    "section": {
+      "failed": "The section “{type}” could not be shown. Shoppers do not see it."
     }
   },
   "ui": {

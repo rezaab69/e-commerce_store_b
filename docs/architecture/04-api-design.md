@@ -277,7 +277,7 @@ Store level — all under `/stores/{storeId}`:
 | Endpoints | Purpose | Phase |
 | --- | --- | --- |
 | `GET /store` | Public store profile: name, locale, currency, status, published theme reference | P3 |
-| `GET /theme` · `GET /theme/templates/{key}` | Published theme settings and templates; draft versions with a preview token | P3 |
+| `GET /theme` · `GET /theme/templates/{key}` | Published theme settings and templates; draft versions with a preview token. Each answer lists, in `images`, the store's library images its image settings name, so a storefront can render them without asking again (P3-WP4) | P3 |
 | `GET /menus/{handle}` | Navigation | P3 |
 | `GET /products` · `GET /products/{handle}` · `GET /products/{handle}/recommendations` | Catalog — active products only. The list sorts by `createdAt` (default, newest first) or `title`, or answers exactly `ids` in their order. `price` is the lowest of the variants. Recommendations: the products that share most published collections, then the type, then the vendor (at most 12) | P3 |
 | `GET /collections` · `GET /collections/{handle}` · `GET /collections/{handle}/products` | Published collections. Products come in the collection's own order or by `title`, `price` or `createdAt`; filters `available`, `vendor`, `productType`, `tag` (repeatable: any of the values) and `price[gte]` … `price[lt]`; `facets=true` adds the counts, each without its own filter. While the search engine is down, filters answer `503` and `facets` is `null` | P3 |

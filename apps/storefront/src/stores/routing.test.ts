@@ -1,0 +1,116 @@
+import { describe, expect, it } from 'vitest';
+
+import type { StoreProfile } from './host.ts';
+import { decideRoute, type RequestAddress } from './routing.ts';
+
+const STORE: StoreProfile = {
+  id: 'store_01jxq6fd1ve7t9w5a8m2b3c4d5',
+  handle: 'lamps',
+  name: 'Lamps',
+  status: 'active',
+  countryCode: 'DE',
+  currencyCode: 'EUR',
+  defaultLocale: 'de',
+  timezone: 'Europe/Berlin',
+  primaryDomain: 'lamps.stores.localhost',
+  theme: { id: 'thi_01jxq6fd1ve7t9w5a8m2b3c4d6', slug: 'base', major: 1, themeVersion: '1.0.0' },
+};
+
+function address(path: string, port = '3000'): RequestAddress {
+  const url = new URL(path, 'http://ignored');
+  return { protocol: 'http:', port, pathname: url.pathname, searchParams: url.searchParams };
+}
+
+describe('decideRoute', () => {
+  it('answers the platform 404 for a host without a store, or no usable host', () => {
+    for (const [hostname, store] of [
+      [null, STORE],
+      ['nobody.example', null],
+    ] as const) {
+      expect(decideRoute(hostname, store, address('/'))).toEqual({
+        kind: 'platform',
+        page: 'not-found',
+        locale: null,
+      });
+    }
+  });
+
+  it('answers that the store cannot be reached when the API did not answer', () => {
+    expect(decideRoute('lamps.stores.localhost', undefined, address('/'))).toEqual({
+      kind: 'platform',
+      page: 'unreachable',
+      locale: null,
+    });
+  });
+
+  it('redirects another host of the store to its primary domain, keeping path and query', () => {
+    expect(decideRoute('www.lamps.example', STORE, address('/products/desk?color=red'))).toEqual({
+      kind: 'redirect',
+      location: 'http://lamps.stores.localhost:3000/products/desk?color=red',
+    });
+    expect(decideRoute('www.lamps.example', STORE, address('/', ''))).toEqual({
+      kind: 'redirect',
+      location: 'http://lamps.stores.localhost/',
+    });
+  });
+
+  it('answers the unavailable pages of a suspended or closed store, in its language', () => {
+    for (const status of ['suspended', 'closed'] as const) {
+      expect(decideRoute(STORE.primaryDomain, { ...STORE, status }, address('/'))).toEqual({
+        kind: 'platform',
+        page: status,
+        locale: 'de',
+      });
+    }
+  });
+
+  it('serves stores in trial, active or past due', () => {
+    for (const status of ['trial', 'active', 'past_due'] as const) {
+      expect(decideRoute(STORE.primaryDomain, { ...STORE, status }, address('/')).kind).toBe(
+        'live',
+      );
+    }
+  });
+
+  it('answers that a store without a published theme is not ready', () => {
+    expect(decideRoute(STORE.primaryDomain, { ...STORE, theme: null }, address('/'))).toEqual({
+      kind: 'platform',
+      page: 'not-ready',
+      locale: 'de',
+    });
+  });
+
+  it("rewrites a live request into the store's own route tree, keeping its query", () => {
+    expect(decideRoute(STORE.primaryDomain, STORE, address('/search?q=lamp'))).toEqual({
+      kind: 'live',
+      rewrite: `/live/${STORE.id}/search?q=lamp`,
+    });
+    expect(decideRoute(STORE.primaryDomain, STORE, address('/'))).toEqual({
+      kind: 'live',
+      rewrite: `/live/${STORE.id}`,
+    });
+  });
+
+  it('keeps another store’s route tree out of reach: the path stays under its own store', () => {
+    const decision = decideRoute(STORE.primaryDomain, STORE, address('/live/store_other/'));
+    expect(decision).toEqual({ kind: 'live', rewrite: `/live/${STORE.id}/live/store_other/` });
+  });
+
+  it('rewrites a request with a preview token into the draft tree, without the parameter', () => {
+    expect(
+      decideRoute(STORE.primaryDomain, STORE, address('/products/desk?preview=v1.k.p.m&size=2')),
+    ).toEqual({
+      kind: 'draft',
+      rewrite: `/draft/${STORE.id}/v1.k.p.m/products/desk?size=2`,
+    });
+  });
+
+  it('encodes a preview token as one path segment, whatever it holds', () => {
+    const decision = decideRoute(STORE.primaryDomain, STORE, address('/?preview=a%2F..%2Fb'));
+    expect(decision).toEqual({ kind: 'draft', rewrite: `/draft/${STORE.id}/a%2F..%2Fb` });
+  });
+
+  it('treats an empty preview parameter as none', () => {
+    expect(decideRoute(STORE.primaryDomain, STORE, address('/?preview=')).kind).toBe('live');
+  });
+});

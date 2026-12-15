@@ -1,5 +1,6 @@
-// The storefront server's client of the API: the public contracts only, through the typed client
-// (engineering standards §7). The Storefront API's routes join it with the store pages (P3).
+// The storefront server's client of the API's system routes, for its health checks: the public
+// contracts only, through the typed client (engineering standards §7). Store pages read the
+// Storefront API through `data/store-api.ts`.
 import { ApiError, type ApiErrorKind, type ApiClient, createApiClient } from '@sb/api-client';
 import { SYSTEM_ROUTES } from '@sb/contracts';
 

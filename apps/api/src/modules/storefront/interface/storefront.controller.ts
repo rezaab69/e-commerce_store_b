@@ -31,6 +31,7 @@ import { StorefrontReads } from '../application/storefront-reads.ts';
 import {
   collectionBody,
   facetsBody,
+  imagesBody,
   productBody,
   productTags,
   summaryBody,
@@ -138,6 +139,7 @@ export class StorefrontController {
     const { id, theme, value } = await this.#withTheme(caller, (shown) =>
       this.#themes.templateKeys(shown),
     );
+    const images = await this.#reads.images(caller.context, this.#themes.imageIds(theme));
     const draft = caller.previewThemeId !== null;
     return this.#answer(
       caller,
@@ -149,6 +151,7 @@ export class StorefrontController {
         settings: { ...theme.settings },
         templates: [...value],
         draft,
+        images: imagesBody(images),
       },
       draft ? [] : [cacheTags.theme(id)],
       draft ? 'never' : 'tagged',
@@ -160,14 +163,20 @@ export class StorefrontController {
     @CurrentStorefront() caller: StorefrontCaller,
     @ContractInput() { params }: RouteInput<typeof getStorefrontTemplate>,
   ): Answer<typeof getStorefrontTemplate> {
-    const { id, value } = await this.#withTheme(caller, (shown) =>
+    const { id, theme, value } = await this.#withTheme(caller, (shown) =>
       this.#themes.template(shown, params.key),
     );
     const template = found(value, 'Template');
+    const images = await this.#reads.images(caller.context, this.#themes.imageIds(theme, template));
     const draft = caller.previewThemeId !== null;
     return this.#answer(
       caller,
-      { themeId: id, key: template.key, document: { ...template.document } },
+      {
+        themeId: id,
+        key: template.key,
+        document: { ...template.document },
+        images: imagesBody(images),
+      },
       draft ? [] : [cacheTags.theme(id)],
       draft ? 'never' : 'tagged',
     );

@@ -1,6 +1,6 @@
 // What the Storefront API shows of a theme (P3.3.3, P3.3.6): the published state to shoppers, and
 // the working copy only to who names the instance.
-import type { Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createThemesTestbed, type ThemesTestbed } from '../test-support/testbed.ts';
@@ -82,5 +82,32 @@ describe('the shown theme', () => {
 
     expect(await bed.shown.draft(copy)).toBeNull();
     expect(await bed.shown.draft(bed.storeId)).toBeNull();
+  });
+
+  it('names the library images of a template’s image settings, and of none other', async () => {
+    const id = await provisioned();
+    const header = await bed.useCases.template(id, 'group.header');
+    if (!header.ok) throw new Error('No template');
+    const logo = '0190f4a2-6c1e-7cc3-8a52-1d6f0e4b9a01' as Uuid;
+    await bed.useCases.replaceTemplate(id, 'group.header', header.value.version, {
+      schemaVersion: 1,
+      sections: {
+        header: {
+          type: 'header',
+          settings: { logo: { mediaId: encodeTypeId(ID_PREFIXES.media, logo), alt: 'Logo' } },
+        },
+      },
+      order: ['header'],
+    });
+    const draft = await bed.shown.draft(id);
+    if (draft === null) throw new Error('No theme');
+    const template = await bed.shown.template(draft, 'group.header');
+    const index = await bed.shown.template(draft, 'index');
+    if (template === null || index === null) throw new Error('No template');
+
+    expect(bed.shown.imageIds(draft, template)).toEqual([logo]);
+    expect(bed.shown.imageIds(draft, index)).toEqual([]);
+    // The base theme's global settings have no image setting.
+    expect(bed.shown.imageIds(draft)).toEqual([]);
   });
 });
