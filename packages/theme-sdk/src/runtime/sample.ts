@@ -402,8 +402,10 @@ function sampleText(key: string, kind: string): string {
   if (kind === 'richtext') {
     return '<p>Each lantern is folded by hand from <strong>rice paper</strong>, then lit.</p>';
   }
-  if (/label/i.test(key)) return 'Shop now';
-  if (/heading|title/i.test(key)) return 'Light for every room';
+  // Substrings, not regular expressions: keys are the theme's own, but plain matching is simpler.
+  const name = key.toLowerCase();
+  if (name.includes('label')) return 'Shop now';
+  if (name.includes('heading') || name.includes('title')) return 'Light for every room';
   return 'Free shipping on orders over $50';
 }
 
