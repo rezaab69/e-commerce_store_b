@@ -225,6 +225,17 @@ export {
   updateThemeTemplate,
 } from './themes.ts';
 export {
+  ManifestSettings,
+  SETTING_ALIGNMENTS,
+  SETTING_KINDS,
+  SETTING_SPACINGS,
+  SETTING_VIDEO_HOSTS,
+  SettingDescriptor,
+  type SettingKind,
+  SettingsSchemaOf,
+  settingGroups,
+} from './theme-settings.ts';
+export {
   AMOUNT_MAX,
   CATALOG_ROUTES,
   CreateProductRequest,

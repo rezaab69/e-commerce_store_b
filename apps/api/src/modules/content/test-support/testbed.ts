@@ -23,10 +23,18 @@ interface StoredMenu extends MenuState {
   readonly updatedAt: Date;
 }
 
-export class InMemoryMenus implements MenuRepository {
+class InMemoryMenus implements MenuRepository {
   readonly rows = new Map<Uuid, StoredMenu>();
   /** Handles another request takes between a use case's check and its write. */
   readonly takenOnWrite = new Set<string>();
+  /** What another request does between a use case's read and its write; runs once. */
+  meanwhile: (() => void) | null = null;
+
+  #raceOnce(): void {
+    const race = this.meanwhile;
+    this.meanwhile = null;
+    race?.();
+  }
 
   #record(menu: StoredMenu): MenuRecord {
     const { rows, ...rest } = menu;
@@ -101,6 +109,7 @@ export class InMemoryMenus implements MenuRepository {
     items: readonly MenuItemRow[],
     now: Date,
   ): Promise<'saved' | 'version_conflict' | 'handle_taken'> {
+    this.#raceOnce();
     const current = this.rows.get(id);
     if (current?.version !== expectedVersion) return Promise.resolve('version_conflict');
     if (this.#taken(state.handle, id)) return Promise.resolve('handle_taken');
@@ -115,12 +124,13 @@ export class InMemoryMenus implements MenuRepository {
   }
 
   delete(id: Uuid, expectedVersion: number): Promise<boolean> {
+    this.#raceOnce();
     if (this.rows.get(id)?.version !== expectedVersion) return Promise.resolve(false);
     return Promise.resolve(this.rows.delete(id));
   }
 }
 
-export interface RecordedMenuEvent {
+interface RecordedMenuEvent {
   readonly kind: MenuEventKind;
   readonly id: Uuid;
   readonly handle: string;

@@ -3,4 +3,4 @@
 export { ContentModule } from './content.module.ts';
 export { ShownMenus } from './application/menus.ts';
 export type { MenuRecord as ShownMenu } from './application/ports.ts';
-export type { MenuLink as ShownMenuLink, StoredMenuItem as ShownMenuItem } from './domain/menus.ts';
+export type { StoredMenuItem as ShownMenuItem } from './domain/menus.ts';

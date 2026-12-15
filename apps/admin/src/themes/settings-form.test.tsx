@@ -1,0 +1,197 @@
+import type { SettingsSchemaOf } from '@sb/contracts';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type JSX, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { COLLECTION, fakeApi, IDS, MEDIA, PRODUCT } from '../../test/fake-api.ts';
+import { LocaleProvider } from '../i18n/locale-provider.tsx';
+import { SettingsForm } from './settings-form.tsx';
+import { effectiveValues, type SettingValues } from './settings-values.ts';
+
+/** One setting of every kind P3 edits (P3.6.3). */
+const SCHEMA: SettingsSchemaOf = {
+  heading: { kind: 'text', label: 'Heading', maxLength: 40, info: 'help.heading' },
+  intro: { kind: 'textarea', label: 'Intro', maxLength: 400 },
+  body: { kind: 'richtext', label: 'Body', maxLength: 2000 },
+  embed: { kind: 'html', label: 'Embed', maxLength: 2000 },
+  columns: { kind: 'number', label: 'Columns', min: 1, max: 4, step: 1 },
+  gap: { kind: 'range', label: 'Gap', min: 0, max: 40, step: 4, unit: 'px', default: 8 },
+  sticky: { kind: 'checkbox', label: 'Sticky', default: false },
+  size: {
+    kind: 'segmented',
+    label: 'Size',
+    options: [
+      { value: 'small', label: 'Small' },
+      { value: 'large', label: 'Large' },
+    ],
+    default: 'small',
+  },
+  scheme: { kind: 'color_scheme', label: 'Scheme', default: 'default' },
+  font: { kind: 'font', label: 'Font', default: 'inter' },
+  spacing: { kind: 'spacing', label: 'Spacing', default: 'md' },
+  image: { kind: 'image', label: 'Image' },
+  video: { kind: 'video_url', label: 'Video' },
+  link: { kind: 'link', label: 'Button link' },
+  product: { kind: 'product', label: 'Product' },
+  collection: { kind: 'collection', label: 'Collection' },
+  page: { kind: 'page', label: 'Page' },
+  collections: { kind: 'collection_list', label: 'Collections', max: 2 },
+};
+
+function Harness({
+  initial,
+  onValues,
+  schemes = ['default', 'inverse'],
+}: {
+  readonly initial: SettingValues;
+  readonly onValues: (values: SettingValues) => void;
+  readonly schemes?: readonly string[] | null;
+}): JSX.Element {
+  const [values, setValues] = useState(() => effectiveValues(SCHEMA, initial));
+  return (
+    <SettingsForm
+      schema={SCHEMA}
+      values={values}
+      onChange={(key, value) => {
+        setValues((current) => {
+          const next = { ...current, [key]: value };
+          onValues(next);
+          return next;
+        });
+      }}
+      errors={{ heading: 'Too long.' }}
+      disabled={false}
+      context={{
+        api: API,
+        storeId: IDS.store,
+        messages: { help: { heading: 'Shown at the top.' }, colorSchemes: { inverse: 'Dark' } },
+        colorSchemes: schemes,
+        canUpload: false,
+      }}
+    />
+  );
+}
+
+const API = fakeApi({ getMedia: () => Promise.resolve(MEDIA) });
+
+function renderForm(initial: SettingValues = {}, schemes?: readonly string[] | null) {
+  const onValues = vi.fn<(values: SettingValues) => void>();
+  const user = userEvent.setup();
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <LocaleProvider>
+        <Harness
+          initial={initial}
+          onValues={onValues}
+          {...(schemes === undefined ? {} : { schemes })}
+        />
+      </LocaleProvider>
+    </QueryClientProvider>,
+  );
+  const last = () => onValues.mock.lastCall?.[0] ?? {};
+  return { user, last };
+}
+
+describe('the settings form (P3.6.3)', () => {
+  it('edits text, numbers, choices and tokens, with help and problems wired to the field', async () => {
+    const { user, last } = renderForm();
+
+    const heading = screen.getByRole('textbox', { name: 'Heading' });
+    expect(heading.getAttribute('aria-describedby')).toMatch(/-info .*-error$/);
+    expect(screen.getByText('Shown at the top.')).toBeTruthy();
+    expect(heading.getAttribute('aria-invalid')).toBe('true');
+    await user.type(heading, 'Hi');
+    await user.type(screen.getByLabelText('Intro'), 'Welcome');
+    await user.type(screen.getByLabelText('Embed'), '<b>');
+    await user.type(screen.getByLabelText('Columns'), '3');
+    await user.click(screen.getByLabelText('Sticky'));
+    await user.click(screen.getByRole('radio', { name: 'Large' }));
+    await user.click(screen.getByRole('radio', { name: 'XL' }));
+    const font = screen.getByLabelText('Font');
+    await user.clear(font);
+    await user.type(font, 'serif');
+    await user.type(screen.getByLabelText('Video'), 'https://youtu.be/x');
+
+    expect(last()).toMatchObject({
+      heading: 'Hi',
+      intro: 'Welcome',
+      embed: '<b>',
+      columns: 3,
+      sticky: true,
+      size: 'large',
+      spacing: 'xl',
+      font: 'serif',
+      video: 'https://youtu.be/x',
+    });
+    await user.clear(screen.getByLabelText('Columns'));
+    expect(last()).toMatchObject({ columns: null });
+    expect(screen.getByRole('slider', { name: 'Gap' }).getAttribute('aria-valuetext')).toBe('8px');
+    expect(screen.getByRole('combobox', { name: 'Scheme' }).textContent).toBe('default');
+    expect(screen.getByText('Pages and blogs arrive in a later release.')).toBeTruthy();
+  });
+
+  it('takes a color scheme as text when the theme names none', () => {
+    renderForm({}, null);
+    expect(screen.getByLabelText<HTMLInputElement>('Scheme').value).toBe('default');
+  });
+
+  it('chooses a product, a collection and a link, and shows them by title', async () => {
+    const { user, last } = renderForm({ image: { mediaId: IDS.media, alt: 'Lamp' } });
+
+    await user.click(screen.getByRole('button', { name: 'Choose a product' }));
+    let picker = await screen.findByRole('dialog', { name: 'Choose a product' });
+    await user.click(await within(picker).findByText(PRODUCT.title));
+    await user.click(within(picker).getByRole('button', { name: 'Choose' }));
+    expect(last()).toMatchObject({ product: IDS.product });
+    expect(await screen.findByText(PRODUCT.title)).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Choose a collection' }));
+    picker = await screen.findByRole('dialog', { name: 'Choose a collection' });
+    await user.click(await within(picker).findByText(COLLECTION.title));
+    await user.click(within(picker).getByRole('button', { name: 'Choose' }));
+    expect(last()).toMatchObject({ collection: IDS.collection });
+
+    await user.click(screen.getByRole('button', { name: 'Choose link' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Button link' });
+    expect(within(dialog).queryByLabelText('Title')).toBeNull();
+    await user.click(within(dialog).getByRole('radio', { name: 'Search' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Done' }));
+    expect(last()).toMatchObject({ link: { type: 'search' } });
+    expect(screen.getByText('Search', { selector: 'p' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Remove Product' }));
+    expect(last()).toMatchObject({ product: null });
+  });
+
+  it('keeps a list of collections in order, up to its maximum', async () => {
+    const { user, last } = renderForm({ collections: [IDS.collection, IDS.automatedCollection] });
+
+    expect(await screen.findByText(COLLECTION.title)).toBeTruthy();
+    expect(screen.getByText('2 of at most 2')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add to Collections' })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    await user.click(screen.getByRole('button', { name: `Move ${COLLECTION.title} later` }));
+    expect(last()).toMatchObject({ collections: [IDS.automatedCollection, IDS.collection] });
+    await user.click(screen.getByRole('button', { name: `Remove ${COLLECTION.title}` }));
+    expect(last()).toMatchObject({ collections: [IDS.automatedCollection] });
+  });
+
+  it('shows the chosen image, edits its alt text and removes it', async () => {
+    const { user, last } = renderForm({ image: { mediaId: IDS.media, alt: 'Lamp' } });
+
+    const alt = await screen.findByLabelText('Alt text');
+    await user.clear(alt);
+    expect(last()).toMatchObject({ image: { mediaId: IDS.media } });
+    await user.type(alt, 'Desk lamp');
+    expect(last()).toMatchObject({ image: { mediaId: IDS.media, alt: 'Desk lamp' } });
+    await user.click(screen.getByRole('button', { name: 'Remove Image' }));
+    expect(last()).toMatchObject({ image: null });
+    expect(screen.getByRole('button', { name: 'Choose image' })).toBeTruthy();
+  });
+});

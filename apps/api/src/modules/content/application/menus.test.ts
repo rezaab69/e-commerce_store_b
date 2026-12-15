@@ -132,6 +132,74 @@ describe('replacing a menu', () => {
   });
 });
 
+describe('a menu changed or deleted by another request meanwhile', () => {
+  it('answers a replace with a conflict holding the menu as it is now', async () => {
+    const { useCases, menus, events } = createMenuTestbed();
+    const menu = value(await useCases.create({ title: 'Main', items: [] }));
+    menus.meanwhile = () => {
+      const stored = menus.rows.get(menu.id);
+      if (stored) menus.rows.set(menu.id, { ...stored, title: 'Theirs', version: 2 });
+    };
+
+    const change = value(
+      await useCases.replace(menu.id, 1, { title: 'Mine', handle: 'main', items: [] }),
+    );
+
+    expect(change).toMatchObject({ kind: 'conflict', current: { title: 'Theirs', version: 2 } });
+    expect(events).toHaveLength(1);
+  });
+
+  it('answers a replace or a delete with not found once it is gone', async () => {
+    const { useCases, menus } = createMenuTestbed();
+    const menu = value(await useCases.create({ title: 'Main', items: [] }));
+
+    menus.meanwhile = () => menus.rows.delete(menu.id);
+    const replaced = await useCases.replace(menu.id, 1, { title: 'X', handle: 'x', items: [] });
+    expect(replaced.ok ? null : replaced.error.code).toBe('not_found');
+
+    const again = value(await useCases.create({ title: 'Footer', items: [] }));
+    menus.meanwhile = () => menus.rows.delete(again.id);
+    const deleted = await useCases.delete(again.id, 1);
+    expect(deleted.ok ? null : deleted.error.code).toBe('not_found');
+  });
+
+  it('answers a delete with a conflict when the menu changed', async () => {
+    const { useCases, menus, events } = createMenuTestbed();
+    const menu = value(await useCases.create({ title: 'Main', items: [] }));
+    menus.meanwhile = () => {
+      const stored = menus.rows.get(menu.id);
+      if (stored) menus.rows.set(menu.id, { ...stored, version: 2 });
+    };
+
+    expect(value(await useCases.delete(menu.id, 1))).toMatchObject({
+      kind: 'conflict',
+      current: { version: 2 },
+    });
+    expect(events.map(({ kind }) => kind)).toEqual(['created']);
+  });
+
+  it('refuses a replace whose items are too deep, before writing', async () => {
+    const { useCases } = createMenuTestbed();
+    const menu = value(await useCases.create({ title: 'Main', items: [] }));
+
+    const result = await useCases.replace(menu.id, 1, {
+      title: 'Main',
+      handle: 'main',
+      items: [item('A', [item('B', [item('C', [item('D')])])])],
+    });
+    expect(result.ok ? null : result.error.code).toBe('validation_error');
+    expect(value(await useCases.get(menu.id)).version).toBe(1);
+  });
+
+  it('refuses a missing menu for get and delete', async () => {
+    const { useCases } = createMenuTestbed();
+    const missing = '0193b6d4-0000-7000-8000-00000000ffff' as Uuid;
+    expect((await useCases.get(missing)).ok).toBe(false);
+    const deleted = await useCases.delete(missing, 1);
+    expect(deleted.ok ? null : deleted.error.code).toBe('not_found');
+  });
+});
+
 describe('deleting a menu', () => {
   it('deletes it at the version read and records menu.deleted', async () => {
     const { useCases, events } = createMenuTestbed();

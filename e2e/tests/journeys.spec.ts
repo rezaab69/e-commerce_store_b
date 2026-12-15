@@ -67,10 +67,10 @@ interface DialogScreen {
 }
 
 /**
- * The screens P2 adds to the admin (P2.6.6, P2.7.5): the navigation link that opens each, and the
- * page's heading; the editors open from their lists, and the import wizards and export dialogs
- * from the buttons of their pages. Moving within the admin keeps the chosen language, which the
- * development switch holds in memory only.
+ * The screens P2 and P3 add to the admin (P2.6.6, P2.7.5, P3.6.2, P3.6.4): the navigation link
+ * that opens each, and the page's heading; the editors open from their lists, and the import
+ * wizards and export dialogs from the buttons of their pages. Moving within the admin keeps the
+ * chosen language, which the development switch holds in memory only.
  */
 const CATALOG_SCREENS: readonly (PageScreen | DialogScreen)[] = [
   { link: 'All products', heading: 'Products' },
@@ -85,6 +85,9 @@ const CATALOG_SCREENS: readonly (PageScreen | DialogScreen)[] = [
   { link: 'All products', open: 'Export', dialog: 'Export products' },
   { link: 'Inventory', open: 'Import', dialog: 'Import stock' },
   { link: 'Inventory', open: 'Export', dialog: 'Export stock' },
+  { link: 'Menus', heading: 'Menus' },
+  { link: 'Menus', then: 'Add menu', heading: 'New menu' },
+  { link: 'Themes', heading: 'Themes' },
 ];
 
 /** The heading a screen shows: its page's, or its dialog's title. */
@@ -381,7 +384,7 @@ test.describe.serial('journeys', () => {
     await expect(page.getByRole('row', { name: /Paper lamp/ })).toHaveCount(1);
   });
 
-  test('P2: the catalog screens pass axe, and lay out right to left', async ({ isMobile }) => {
+  test('P2, P3: the admin screens pass axe, and lay out right to left', async ({ isMobile }) => {
     const page = owner;
     /** Opens the screen and waits for its heading, a page's or a dialog's. */
     const visit = async (screen: PageScreen | DialogScreen, rtl: boolean) => {
@@ -439,7 +442,7 @@ test.describe.serial('journeys', () => {
       await leave(screen);
     }
 
-    await page.getByRole('combobox', { name: /Language and direction|\u202e/ }).click();
+    await page.getByRole('combobox', { name: bidi('Language and direction') }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });

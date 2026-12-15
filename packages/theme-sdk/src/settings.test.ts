@@ -1,6 +1,21 @@
+import {
+  SETTING_ALIGNMENTS,
+  SETTING_KINDS,
+  SETTING_SPACINGS,
+  SETTING_VIDEO_HOSTS,
+  SettingDescriptor,
+} from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { RESOURCE_LIST_MAX, s, TEXT_MAX_LENGTHS } from './settings.ts';
+import {
+  ALIGNMENTS,
+  RESOURCE_LIST_MAX,
+  s,
+  type SettingDescriptor as Declared,
+  SPACING_SCALE,
+  TEXT_MAX_LENGTHS,
+  VIDEO_HOSTS,
+} from './settings.ts';
 
 describe('setting builders', () => {
   it('declare plain, frozen descriptors', () => {
@@ -61,5 +76,47 @@ describe('setting builders', () => {
     expect(
       [s.product, s.collection, s.page, s.blog, s.menu].map((build) => build({ label: 'R' }).kind),
     ).toEqual(['product', 'collection', 'page', 'blog', 'menu']);
+  });
+});
+
+describe('setting descriptors and the contracts', () => {
+  it('declares every kind the admin’s settings form reads, readable by its contract (P3.6.3)', () => {
+    const visibleIf = { setting: 'show', equals: true } as const;
+    const declared: readonly Declared[] = [
+      s.text({ label: 'a', default: 'x', info: 'i', group: 'g', visibleIf }),
+      s.textarea({ label: 'a' }),
+      s.richtext({ label: 'a', default: '<p>x</p>' }),
+      s.html({ label: 'a' }),
+      s.number({ label: 'a', min: 0, max: 9, step: 1, default: 1 }),
+      s.range({ label: 'a', min: 0, max: 9, unit: 'px', default: 1 }),
+      s.checkbox({ label: 'a' }),
+      s.select({ label: 'a', options: ['x', { value: 'y', label: 'Y' }] }),
+      s.segmented({ label: 'a', options: ['x'] }),
+      s.color({ label: 'a', default: '#ffffff' }),
+      s.colorScheme({ label: 'a' }),
+      s.font({ label: 'a' }),
+      s.alignment({ label: 'a' }),
+      s.spacing({ label: 'a' }),
+      s.image({ label: 'a' }),
+      s.videoUrl({ label: 'a' }),
+      s.link({ label: 'a' }),
+      s.product({ label: 'a' }),
+      s.collection({ label: 'a' }),
+      s.page({ label: 'a' }),
+      s.blog({ label: 'a' }),
+      s.menu({ label: 'a' }),
+      s.productList({ label: 'a' }),
+      s.collectionList({ label: 'a', max: 4 }),
+    ];
+
+    expect(declared.map(({ kind }) => kind).toSorted()).toEqual([...SETTING_KINDS].toSorted());
+    expect([SETTING_ALIGNMENTS, SETTING_SPACINGS, SETTING_VIDEO_HOSTS]).toEqual([
+      ALIGNMENTS,
+      SPACING_SCALE,
+      VIDEO_HOSTS,
+    ]);
+    for (const descriptor of declared) {
+      expect(SettingDescriptor.parse(JSON.parse(JSON.stringify(descriptor)))).toEqual(descriptor);
+    }
   });
 });

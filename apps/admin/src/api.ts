@@ -9,10 +9,12 @@ import {
   COLLECTION_ROUTES,
   INVENTORY_ROUTES,
   MEDIA_ROUTES,
+  MENU_ROUTES,
   SETTINGS_ROUTES,
   STAFF_ROUTES,
   SYSTEM_ROUTES,
   TENANCY_ROUTES,
+  THEME_ROUTES,
 } from '@sb/contracts';
 import {
   type DataTag,
@@ -34,6 +36,8 @@ const ADMIN_ROUTES = [
   ...INVENTORY_ROUTES,
   ...MEDIA_ROUTES,
   ...BULK_ROUTES,
+  ...MENU_ROUTES,
+  ...THEME_ROUTES,
 ] as const;
 
 export type AdminApi = ApiClient<typeof ADMIN_ROUTES>;
@@ -146,6 +150,9 @@ export type Collection = Answer<'getCollection'>;
 export type Media = Answer<'getMedia'>;
 export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
 export type BulkJob = Answer<'getBulkJob'>;
+export type Menu = Answer<'getMenu'>;
+export type ThemeInstance = Answer<'getTheme'>;
+export type ThemeManifestAnswer = Answer<'getThemeManifest'>;
 
 /** A page of the store's products (CAT-006), as the product list asks for it. */
 export function productsQuery(
@@ -313,5 +320,83 @@ export function bulkJobQuery(
     queryFn: ({ signal }) => api.getBulkJob({ params: { storeId, jobId } }, { signal }),
     refetchInterval: ({ state }) =>
       state.data === undefined || isBulkJobActive(state.data) ? BULK_POLL_MS : false,
+  });
+}
+
+/** Every menu of the store (CNT-001): at most 50, so one page holds them. */
+export function menusQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listMenus'>, readonly ['stores', string, 'menus', 'list']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'menus', 'list'] as const,
+    queryFn: ({ signal }) =>
+      api.listMenus({ params: { storeId }, query: { limit: 100 } }, { signal }),
+  });
+}
+
+export function menuQuery(
+  api: AdminApi,
+  storeId: string,
+  menuId: string,
+): AdminQuery<Menu, readonly ['stores', string, 'menus', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'menus', menuId] as const,
+    queryFn: ({ signal }) => api.getMenu({ params: { storeId, menuId } }, { signal }),
+  });
+}
+
+/** The store's theme library (THM-009): a handful of themes, so one page holds them. */
+export function themesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listThemes'>, readonly ['stores', string, 'themes', 'list']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', 'list'] as const,
+    queryFn: ({ signal }) =>
+      api.listThemes({ params: { storeId }, query: { limit: 100 } }, { signal }),
+  });
+}
+
+export function themeQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<ThemeInstance, readonly ['stores', string, 'themes', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId] as const,
+    queryFn: ({ signal }) => api.getTheme({ params: { storeId, themeId } }, { signal }),
+  });
+}
+
+export function themeSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<
+  Answer<'getThemeSettings'>,
+  readonly ['stores', string, 'themes', string, 'settings']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'settings'] as const,
+    queryFn: ({ signal }) => api.getThemeSettings({ params: { storeId, themeId } }, { signal }),
+  });
+}
+
+/** A theme's schemas and their text in the admin's language; they change only with its version. */
+export function themeManifestQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+  locale: string,
+): AdminQuery<
+  ThemeManifestAnswer,
+  readonly ['stores', string, 'themes', string, 'manifest', string]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'manifest', locale] as const,
+    queryFn: ({ signal }) =>
+      api.getThemeManifest({ params: { storeId, themeId }, query: { locale } }, { signal }),
+    staleTime: 5 * 60_000,
   });
 }

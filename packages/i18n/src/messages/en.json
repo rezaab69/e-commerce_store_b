@@ -27,7 +27,10 @@
       "content": "Content",
       "mediaLibrary": "Media library",
       "settingsLocations": "Locations",
-      "importsAndExports": "Imports & exports"
+      "importsAndExports": "Imports & exports",
+      "menus": "Menus",
+      "onlineStore": "Online store",
+      "themes": "Themes"
     },
     "home": {
       "title": "Home",
@@ -879,6 +882,16 @@
           "remove": "Remove {title}",
           "pickerTitle": "Add products"
         }
+      },
+      "picker": {
+        "search": "Search collections",
+        "confirm": "{count, plural, =0 {Add collections} one {Add # collection} other {Add # collections}}",
+        "cancel": "Cancel",
+        "empty": "There are no collections yet.",
+        "noMatch": "No collections match.",
+        "loading": "Loading collections",
+        "loadMore": "Load more",
+        "alreadyAdded": "Already added"
       }
     },
     "inventory": {
@@ -1116,6 +1129,199 @@
         "startedDescription": "Download the file here once it is ready.",
         "failed": "The export was not started",
         "cancel": "Cancel"
+      }
+    },
+    "links": {
+      "description": "Choose where it goes: a page of your store, a product, a collection or an address.",
+      "title": "Title",
+      "titleRequired": "Enter a title.",
+      "goesTo": "Goes to",
+      "kinds": {
+        "home": "Home page",
+        "collections": "All collections",
+        "search": "Search",
+        "collection": "Collection",
+        "product": "Product",
+        "url": "Web address",
+        "page": "Page",
+        "blog": "Blog"
+      },
+      "url": "Address",
+      "urlHelp": "A path in your store such as /pages/about, or a full address starting with https://, mailto: or tel:.",
+      "urlInvalid": "Enter a path starting with / or an address starting with https://, http://, mailto: or tel:.",
+      "choose": {
+        "product": "Choose a product",
+        "productOther": "Choose another product",
+        "productNone": "No product chosen.",
+        "productRequired": "Choose a product.",
+        "collection": "Choose a collection",
+        "collectionOther": "Choose another collection",
+        "collectionNone": "No collection chosen.",
+        "collectionRequired": "Choose a collection.",
+        "confirm": "Choose"
+      },
+      "resource": "{kind} · {title}",
+      "missing": "{kind} · no longer available",
+      "cancel": "Cancel",
+      "done": "Done",
+      "urlPlaceholder": "/pages/about"
+    },
+    "menus": {
+      "title": "Menus",
+      "description": "Your store's navigation. Themes show menus by their handle, such as main-menu in the header and footer at the foot of each page.",
+      "add": "Add menu",
+      "full": "A store has at most {maximum} menus. Delete one to add another.",
+      "loading": "Loading menus",
+      "emptyTitle": "Add a menu",
+      "emptyDescription": "Menus link shoppers to your collections, products and pages.",
+      "columns": {
+        "menu": "Menu",
+        "handle": "Handle",
+        "items": "Items",
+        "updated": "Updated"
+      },
+      "editor": {
+        "back": "Menus",
+        "loading": "Loading the menu",
+        "newTitle": "New menu",
+        "readOnly": "You can view this menu but not change it.",
+        "fields": {
+          "title": "Title",
+          "handle": "Handle"
+        },
+        "handleHelp": "How themes find the menu. Left empty, it is made from the title.",
+        "handleTaken": "Another menu has this handle. Choose another.",
+        "handleInvalid": "A handle has lowercase letters, digits and hyphens only.",
+        "items": "Items",
+        "itemCount": "{count, plural, one {# item} other {# items}} of at most {maximum}, up to {depth} levels deep",
+        "noItems": "This menu has no items yet.",
+        "addItem": "Add item",
+        "editItem": "Edit item",
+        "edit": "Edit {title}",
+        "moveEarlier": "Move {title} earlier",
+        "moveLater": "Move {title} later",
+        "nest": "Put {title} under the item before it",
+        "unnest": "Move {title} out of its parent",
+        "addChild": "Add an item under {title}",
+        "remove": "Remove {title}",
+        "newMessage": "New menu",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save",
+        "create": "Create menu",
+        "created": "Menu created",
+        "saved": "Menu saved",
+        "saveFailed": "The menu could not be saved",
+        "invalid": "The menu could not be saved",
+        "conflictTitle": "Someone else changed this menu",
+        "conflictDescription": "Reload to see their changes, or overwrite them with yours.",
+        "conflictReload": "Reload",
+        "conflictOverwrite": "Overwrite",
+        "delete": "Delete menu",
+        "deleteTitle": "Delete {title}?",
+        "deleteDescription": "Themes that show this menu show nothing in its place until you choose another.",
+        "deleted": "Menu deleted",
+        "deleteFailed": "The menu could not be deleted",
+        "cancel": "Cancel"
+      }
+    },
+    "themes": {
+      "title": "Themes",
+      "description": "How your store looks. Change the theme's settings, then publish them to show them to shoppers.",
+      "viewStore": "View store",
+      "newTab": "(opens in a new tab)",
+      "loading": "Loading themes",
+      "loadingSettings": "Loading the theme's settings",
+      "noTheme": "This store has no published theme",
+      "noThemeDescription": "Shoppers see a placeholder page. Ask the platform's support to install the default theme.",
+      "current": "Current theme",
+      "version": "{theme} {version}",
+      "unpublishedChanges": "Unpublished changes",
+      "upToDate": "Published",
+      "publish": "Publish",
+      "publishTitle": "Publish your changes?",
+      "publishDescription": "Shoppers see the theme's new settings straight away.",
+      "published": "Changes published",
+      "publishedDescription": "Shoppers see them now.",
+      "publishFailed": "The changes could not be published",
+      "cancel": "Cancel",
+      "library": "Theme library",
+      "roles": {
+        "published": "Published",
+        "draft": "Draft"
+      },
+      "settings": "Theme settings",
+      "settingsDescription": "Colors, type and layout for every page. Saved changes wait until you publish them.",
+      "stylePreset": "Style preset",
+      "choosePreset": "Apply a preset",
+      "unreadable": "This theme's settings cannot be shown",
+      "unreadableDescription": "The admin does not know a kind of setting this theme uses. Its settings are unchanged.",
+      "readOnly": "You can view these settings but not change them.",
+      "unsaved": "Unsaved changes",
+      "discard": "Discard",
+      "save": "Save",
+      "saved": "Settings saved",
+      "savedDescription": "Publish to show them to shoppers.",
+      "saveFailed": "The settings could not be saved",
+      "conflictTitle": "Someone else changed these settings",
+      "conflictDescription": "Reload to see their changes, or overwrite them with yours.",
+      "conflictReload": "Reload",
+      "conflictOverwrite": "Overwrite",
+      "settingsForm": {
+        "noSettings": "This theme has no settings.",
+        "rangeValue": "{value}{unit}",
+        "colorPicker": "Pick {label}",
+        "alignment": {
+          "start": "Start",
+          "center": "Center",
+          "end": "End"
+        },
+        "spacing": {
+          "none": "None",
+          "xs": "XS",
+          "sm": "S",
+          "md": "M",
+          "lg": "L",
+          "xl": "XL",
+          "xxl": "2XL"
+        },
+        "noImage": "No image",
+        "chooseImage": "Choose image",
+        "replaceImage": "Replace image",
+        "useImage": "Use image",
+        "alt": "Alt text",
+        "remove": "Remove",
+        "removeOf": "Remove {label}",
+        "noLink": "No link",
+        "chooseLink": "Choose link",
+        "changeLink": "Change link",
+        "add": {
+          "product": "Add products",
+          "collection": "Add collections"
+        },
+        "addTo": "Add to {label}",
+        "empty": {
+          "product": "No products chosen.",
+          "collection": "No collections chosen."
+        },
+        "listCount": "{count} of at most {max}",
+        "moveEarlier": "Move {title} earlier",
+        "moveLater": "Move {title} later",
+        "removeItem": "Remove {title}",
+        "noMenu": "No menu",
+        "missingMenu": "A deleted menu",
+        "notYet": "Pages and blogs arrive in a later release.",
+        "problems": {
+          "invalidFormat": "This value is not valid.",
+          "videoHost": "Use a YouTube or Vimeo address.",
+          "tooLong": "{maximum, plural, one {At most # character.} other {At most # characters.}}",
+          "tooSmall": "At least {minimum}.",
+          "tooBig": "At most {maximum}.",
+          "notOnStep": "Use a multiple of {step}.",
+          "tooMany": "At most {maximum}."
+        },
+        "colorPlaceholder": "#rrggbb",
+        "videoPlaceholder": "https://www.youtube.com/watch?v=…"
       }
     }
   },

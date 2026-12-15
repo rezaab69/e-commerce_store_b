@@ -85,6 +85,18 @@
     "menu": "Menu",
     "showVendor": "Show vendor"
   },
+  "groups": {
+    "colors": "Colors",
+    "typography": "Typography",
+    "layout": "Layout",
+    "brand": "Brand"
+  },
+  "colorSchemes": {
+    "default": "Default",
+    "surface": "Surface",
+    "inverse": "Inverse",
+    "accent": "Accent"
+  },
   "stylePresets": {
     "classic": "Classic",
     "midnight": "Midnight"

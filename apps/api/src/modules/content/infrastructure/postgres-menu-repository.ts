@@ -67,7 +67,7 @@ function itemOf(row: ItemRow): MenuItemRow {
   };
 }
 
-export class PostgresMenuRepository extends TenantRepository implements MenuRepository {
+class PostgresMenuRepository extends TenantRepository implements MenuRepository {
   async list({ limit, after }: MenuListQuery): Promise<readonly MenuSummaryRecord[]> {
     const itemCount = this.tx
       .select({ menuId: menuItems.menuId, count: count().as('count') })

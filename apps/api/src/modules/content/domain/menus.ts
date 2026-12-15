@@ -9,16 +9,11 @@ export const MENU_ITEMS_MAX = 200;
 /** How many menus one store may have. */
 export const MENUS_MAX = 50;
 
-export const FIXED_LINK_TYPES = ['home', 'search', 'collections'] as const;
-export const RESOURCE_LINK_TYPES = ['product', 'collection', 'page', 'blog'] as const;
-
-export type ResourceLinkType = (typeof RESOURCE_LINK_TYPES)[number];
-
 /** Where an item goes: an address, a fixed page of the store, or a resource by identifier. */
 export type MenuLink =
   | { readonly type: 'url'; readonly url: string }
-  | { readonly type: (typeof FIXED_LINK_TYPES)[number] }
-  | { readonly type: ResourceLinkType; readonly id: Uuid };
+  | { readonly type: 'home' | 'search' | 'collections' }
+  | { readonly type: 'product' | 'collection' | 'page' | 'blog'; readonly id: Uuid };
 
 /** An item with its children; `id` once it is stored. */
 export interface MenuItemNode {

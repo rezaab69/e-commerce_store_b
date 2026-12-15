@@ -12,7 +12,7 @@ const labels = (entries: ReturnType<typeof visibleNavigation>) =>
   }));
 
 describe('visibleNavigation', () => {
-  it('shows an owner everything P2 builds', () => {
+  it('shows an owner everything P3 builds', () => {
     expect(labels(visibleNavigation(storeOfMe()))).toEqual([
       { label: 'home', locked: false, children: [] },
       {
@@ -20,7 +20,8 @@ describe('visibleNavigation', () => {
         locked: false,
         children: ['allProducts', 'collections', 'inventory', 'importsAndExports'],
       },
-      { label: 'content', locked: false, children: ['mediaLibrary'] },
+      { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
+      { label: 'onlineStore', locked: false, children: ['themes'] },
       {
         label: 'settings',
         locked: false,
@@ -33,6 +34,13 @@ describe('visibleNavigation', () => {
     const analyst = storeOfMe({ permissions: ['store:read'] });
     expect(labels(visibleNavigation(analyst))).toEqual([
       { label: 'home', locked: false, children: [] },
+    ]);
+    const designer = storeOfMe({
+      permissions: ['store:read', 'media:read', 'content:read', 'themes:read'],
+    });
+    expect(labels(visibleNavigation(designer)).slice(1)).toEqual([
+      { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
+      { label: 'onlineStore', locked: false, children: ['themes'] },
     ]);
     const settingsOnly = storeOfMe({ permissions: ['store:read', 'settings:read'] });
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({

@@ -31,11 +31,13 @@ function editorKeys(): string[] {
   const settingsOf = (schema: (typeof manifest)['settings']) => {
     for (const descriptor of Object.values(schema)) {
       keys.push(descriptor.label);
+      if (descriptor.group !== undefined) keys.push(`groups.${descriptor.group}`);
       if ('options' in descriptor) keys.push(...descriptor.options.map(({ label }) => label));
     }
   };
   settingsOf(manifest.settings);
   keys.push(...manifest.stylePresets.map(({ name }) => name));
+  keys.push(...(manifest.colorSchemes ?? []).map((scheme) => `colorSchemes.${scheme}`));
   for (const section of Object.values(manifest.sections)) {
     keys.push(section.name, ...section.presets.map(({ name }) => name));
     settingsOf(section.settings);
