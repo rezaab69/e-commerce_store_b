@@ -3,10 +3,31 @@
 /** An amount in integer minor units with its currency, as data carries prices. */
 export type { Money as MoneyValue } from '@sb/core';
 
-export type { ListOptions, Reference, StorefrontClient } from './data/client.ts';
+export type {
+  CollectionListing,
+  ListingOptions,
+  ListingPage,
+  ListOptions,
+  Reference,
+  SearchResults,
+  StorefrontClient,
+} from './data/client.ts';
+export {
+  hasFilters,
+  LISTING_FIELDS,
+  listingUrl,
+  optionFieldValue,
+  priceFieldValue,
+  PRODUCT_SORTS,
+  type ProductListing,
+  type ProductSort,
+  readListing,
+  withoutFilters,
+} from './data/listing.ts';
 export type {
   RichTextHtml,
   StorefrontCollection,
+  StorefrontFacets,
   StorefrontImage,
   StorefrontMenu,
   StorefrontMenuItem,
@@ -46,11 +67,17 @@ export {
   blockAttributes,
   type BlockProps,
 } from './primitives/editor.tsx';
-export { currentStore, type StoreInfo } from './primitives/context.ts';
+export { currentStore, type StoreInfo, storeMoney } from './primitives/context.ts';
 export { Form, type FormProps } from './primitives/form.tsx';
 export { Image, type ImageProps } from './primitives/image.tsx';
 export { Link, type LinkProps } from './primitives/link.tsx';
-export { Money, type MoneyProps, Price, type PriceProps } from './primitives/money.tsx';
+export {
+  formatMoney,
+  Money,
+  type MoneyProps,
+  Price,
+  type PriceProps,
+} from './primitives/money.tsx';
 export { RichText, type RichTextProps } from './primitives/rich-text.tsx';
 export {
   ALIGNMENTS,

@@ -1,6 +1,7 @@
 // `@sb/theme-sdk/runtime`: what the storefront runtime uses to render themes. Themes may not import
 // it (the theme lint rule, engineering standards §1).
 export { type ListOptions, type Reference, tagStorefrontClient } from '../data/client.ts';
+export { LISTING_PARAMETERS } from '../data/listing.ts';
 export { LOADER_TIMEOUT_MS, type LoaderOutcome, runLoader } from '../data/loader.ts';
 export {
   configureRenderContext,
@@ -9,7 +10,15 @@ export {
 } from '../primitives/context.ts';
 export { catalogKeys, type MessageTree } from '../text.ts';
 export { EDITOR_ATTRIBUTES, SectionFrame, type SectionFrameProps } from '../primitives/editor.tsx';
-export { linkHref, PREVIEW_PARAMETER } from '../primitives/link.tsx';
+export { linkHref } from '../primitives/link.tsx';
+export { PREVIEW_PARAMETER } from '../preview.ts';
+export {
+  SUGGEST_PATH,
+  type SuggestedCollection,
+  type SuggestedProduct,
+  type Suggestions,
+  SUGGESTIONS_LIMIT_MAX,
+} from '../client/suggestions.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';
 export { loadSection, type SectionLoadInput, trustedHtml } from './sections.ts';
 export {

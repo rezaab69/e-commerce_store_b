@@ -42,6 +42,12 @@ export type StorefrontMenuItem = Shown<z.output<typeof contracts.StorefrontMenuI
 
 export type StorefrontMenu = Shown<z.output<typeof contracts.StorefrontMenu>>;
 
+/**
+ * What the products of a listing can be filtered by, the most frequent values first. The counts
+ * of a facet follow every filter but its own, so that a second value of it can be added.
+ */
+export type StorefrontFacets = Shown<z.output<typeof contracts.StorefrontFacets>>;
+
 // Pages are the SDK's own until the Storefront API has them (P5).
 
 export interface StorefrontPage {
@@ -49,4 +55,24 @@ export interface StorefrontPage {
   readonly handle: string;
   readonly title: string;
   readonly body: RichTextHtml;
+}
+
+// What a shopper chose on a collection or search page (P3-WP7): `listing.ts` reads and writes it.
+/** `field` ascending, `-field` descending; `null` for the page's own order. */
+export type ProductSort = (typeof contracts.COLLECTION_PRODUCT_SORTS)[number];
+
+export interface ProductListing {
+  /** `null`: the collection's own order, or the most relevant first in search. */
+  readonly sort: ProductSort | null;
+  /** `true`: products that can be bought; `false`: the others; `null`: both. */
+  readonly available: boolean | null;
+  readonly vendors: readonly string[];
+  readonly productTypes: readonly string[];
+  readonly tags: readonly string[];
+  /** For each option, the values chosen: any of them matches, and every option must. */
+  readonly options: readonly { readonly name: string; readonly values: readonly string[] }[];
+  /** Bounds of the products' lowest prices, in minor units of the store's currency. */
+  readonly price: { readonly min: number | null; readonly max: number | null };
+  /** Where the page starts, as the API answered it; `null` for the first page. */
+  readonly cursor: string | null;
 }

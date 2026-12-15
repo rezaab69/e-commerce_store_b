@@ -5,7 +5,8 @@
 // so pages render without the network and look the same on every machine.
 import { type Money, money } from '@sb/core';
 
-import type { Reference, StorefrontClient } from '../data/client.ts';
+import type { ListingOptions, ListingPage, Reference, StorefrontClient } from '../data/client.ts';
+import type { ProductListing } from '../data/listing.ts';
 import type { RouteContext } from '../definitions.ts';
 import type { SettingsManifest, ThemeManifest } from '../document/manifest.ts';
 import { linkKey, type References } from '../document/resolve.ts';
@@ -14,6 +15,7 @@ import type { SettingDescriptor } from '../settings.ts';
 import type {
   RichTextHtml,
   StorefrontCollection,
+  StorefrontFacets,
   StorefrontImage,
   StorefrontMenu,
   StorefrontPage,
@@ -358,6 +360,104 @@ function find<T extends { readonly id: string; readonly handle: string }>(
 const byIds = <T extends { readonly id: string }>(items: readonly T[], wanted: readonly string[]) =>
   wanted.flatMap((id) => items.filter((item) => item.id === id));
 
+type FacetValues = { value: string; count: number }[];
+
+/** How often each value occurs, the most frequent first. */
+function counted(values: readonly string[]): FacetValues {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return [...counts]
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1));
+}
+
+function matches(product: StorefrontProduct, listing: ProductListing): boolean {
+  const { vendors, productTypes, tags, options, available, price } = listing;
+  const some = (wanted: readonly string[], value: string | null) =>
+    wanted.length === 0 || (value !== null && wanted.includes(value));
+  return (
+    some(vendors, product.vendor) &&
+    some(productTypes, product.productType) &&
+    (tags.length === 0 || product.tags.some((tag) => tags.includes(tag))) &&
+    options.every(
+      ({ name, values }) =>
+        values.length === 0 ||
+        product.options.some(
+          (option) =>
+            option.name.toLowerCase() === name.toLowerCase() &&
+            option.values.some((value) => values.includes(value)),
+        ),
+    ) &&
+    (available === null || product.available === available) &&
+    (price.min === null || product.price.amount >= price.min) &&
+    (price.max === null || product.price.amount <= price.max)
+  );
+}
+
+/** The facets of `shown`, counted plainly: the sample store is too small to need more. */
+function sampleFacets(shown: readonly StorefrontProduct[]): StorefrontFacets {
+  const prices = shown.map(({ price }) => price);
+  const lowest = prices.reduce<Money | null>(
+    (low, price) => (low === null || price.amount < low.amount ? price : low),
+    null,
+  );
+  const highest = prices.reduce<Money | null>(
+    (high, price) => (high === null || price.amount > high.amount ? price : high),
+    null,
+  );
+  const names = [...new Set(shown.flatMap(({ options }) => options.map(({ name }) => name)))];
+  return {
+    vendors: counted(shown.flatMap(({ vendor }) => (vendor === null ? [] : [vendor]))),
+    productTypes: counted(
+      shown.flatMap(({ productType }) => (productType === null ? [] : [productType])),
+    ),
+    tags: counted(shown.flatMap(({ tags }) => tags)),
+    availability: {
+      available: shown.filter(({ available }) => available).length,
+      unavailable: shown.filter(({ available }) => !available).length,
+    },
+    price: lowest === null || highest === null ? null : { min: lowest, max: highest },
+    options: names.map((name) => ({
+      name,
+      values: counted(
+        shown.flatMap(({ options }) =>
+          options.filter((option) => option.name === name).flatMap(({ values }) => values),
+        ),
+      ),
+    })),
+  };
+}
+
+const SORT_KEYS = {
+  title: (product: StorefrontProduct) => product.title,
+  price: (product: StorefrontProduct) => product.price.amount,
+  createdAt: (product: StorefrontProduct) => product.publishedAt ?? '',
+} as const;
+
+/** A page of `all` as `listing` asks; its cursor is the offset where the page starts. */
+function samplePage(
+  all: readonly StorefrontProduct[],
+  listing: ProductListing,
+  { limit = 24, facets = false }: ListingOptions,
+): ListingPage & { readonly total: number } {
+  const shown = all.filter((product) => matches(product, listing));
+  if (listing.sort !== null) {
+    const descending = listing.sort.startsWith('-');
+    // Verified boundary: a sort is a field of `SORT_KEYS`, with or without `-`.
+    const key =
+      SORT_KEYS[(descending ? listing.sort.slice(1) : listing.sort) as keyof typeof SORT_KEYS];
+    shown.sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0) * (descending ? -1 : 1));
+  }
+  const offset = Number(listing.cursor ?? 0) || 0;
+  const end = offset + limit;
+  return {
+    products: shown.slice(offset, end).map(summaryOf),
+    facets: facets ? sampleFacets(shown) : null,
+    nextCursor: end < shown.length ? String(end) : null,
+    total: shown.length,
+  };
+}
+
 /** Answers immediately from `SAMPLE`; every collection holds every product. */
 export function sampleStorefront(): StorefrontClient {
   const summaries = products.map(summaryOf);
@@ -376,6 +476,28 @@ export function sampleStorefront(): StorefrontClient {
         Promise.resolve(
           collections.some(({ id }) => id === collectionId) ? summaries.slice(0, limit) : [],
         ),
+      listing: (collectionId: string, listing: ProductListing, options: ListingOptions = {}) =>
+        Promise.resolve(
+          collections.some(({ id }) => id === collectionId)
+            ? { ...samplePage(products, listing, options), filtersUnavailable: false }
+            : null,
+        ),
+    }),
+    search: Object.freeze({
+      products: (q: string, listing: ProductListing, options: ListingOptions = {}) => {
+        const words = q.toLowerCase().split(/\s+/u);
+        const found = products.filter(({ title, vendor, productType, tags }) =>
+          words.every((word) =>
+            [title, vendor ?? '', productType ?? '', ...tags].some((text) =>
+              text.toLowerCase().includes(word),
+            ),
+          ),
+        );
+        return Promise.resolve({
+          status: 'found' as const,
+          ...samplePage(found, listing, options),
+        });
+      },
     }),
     menus: Object.freeze({
       get: (reference: Reference) => Promise.resolve(find(menus, reference)),
@@ -553,5 +675,6 @@ export function sampleRoute(templateKey: TemplateKey): RouteContext {
     path,
     resource,
     searchParams: type === 'search' ? { q: 'lantern' } : {},
+    query: type === 'search' ? { q: ['lantern'] } : {},
   };
 }

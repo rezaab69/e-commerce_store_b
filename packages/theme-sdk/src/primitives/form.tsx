@@ -4,8 +4,9 @@
 // does. Only store paths are actions: a form never sends a shopper's input elsewhere.
 import type { JSX, ReactNode } from 'react';
 
+import { PREVIEW_PARAMETER } from '../preview.ts';
 import { renderContext } from './context.ts';
-import { linkHref, PREVIEW_PARAMETER } from './link.tsx';
+import { linkHref } from './link.tsx';
 
 export interface FormProps {
   /** A path of the store, such as `/search`. */

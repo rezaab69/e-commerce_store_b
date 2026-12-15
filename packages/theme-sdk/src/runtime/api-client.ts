@@ -4,7 +4,14 @@
 import { type ApiClient, ApiError } from '@sb/api-client';
 import type { STOREFRONT_ROUTES } from '@sb/contracts';
 
-import type { Reference, StorefrontClient } from '../data/client.ts';
+import type {
+  CollectionListing,
+  ListingOptions,
+  Reference,
+  SearchResults,
+  StorefrontClient,
+} from '../data/client.ts';
+import { apiQueryOf, hasFilters, type ProductListing, withoutFilters } from '../data/listing.ts';
 import type { Shown } from '../data/types.ts';
 
 export type StorefrontApi = ApiClient<typeof STOREFRONT_ROUTES>;
@@ -30,6 +37,92 @@ async function orNull<T>(answer: Promise<T>): Promise<Shown<T> | null> {
 /** The route's parameter: the API takes an identifier where it takes a handle. */
 function keyOf(reference: Reference): string {
   return 'id' in reference ? reference.id : reference.handle;
+}
+
+function failedWith(error: unknown, status: number): boolean {
+  return error instanceof ApiError && error.status === status;
+}
+
+/** The query of a page of products as a shopper chose it. */
+function pageQuery(listing: ProductListing, { limit, facets = false }: ListingOptions) {
+  return {
+    ...apiQueryOf(listing),
+    ...(limit === undefined ? {} : { limit }),
+    ...(facets ? { facets: 'true' } : {}),
+  };
+}
+
+/**
+ * Asks with `listing`, and again from its first page when the API refuses its cursor: a cursor in
+ * an old address belongs to an order the merchant has changed since, or to nothing at all.
+ */
+async function fromFirstPageIfStale<T>(
+  listing: ProductListing,
+  ask: (listing: ProductListing) => Promise<T>,
+): Promise<T> {
+  try {
+    return await ask(listing);
+  } catch (error) {
+    if (listing.cursor === null || !failedWith(error, 422)) throw error;
+    return ask({ ...listing, cursor: null });
+  }
+}
+
+/**
+ * A collection's products as a shopper filtered them; while the search engine is unavailable the
+ * API refuses filters (503), and the page shows the collection without them, from the database
+ * (system architecture §11).
+ */
+async function collectionListing(
+  api: StorefrontApi,
+  collectionId: string,
+  listing: ProductListing,
+  options: ListingOptions,
+): Promise<CollectionListing | null> {
+  const ask = async (asked: ProductListing, facets: boolean) => {
+    const answer = await orNull(
+      api.listStorefrontCollectionProducts({
+        params: { collectionHandle: collectionId },
+        query: pageQuery(asked, { ...options, facets }),
+      }),
+    );
+    return answer === null
+      ? null
+      : { products: answer.data, facets: answer.facets, nextCursor: answer.page.nextCursor };
+  };
+  try {
+    const page = await fromFirstPageIfStale(listing, (asked) =>
+      ask(asked, options.facets ?? false),
+    );
+    return page === null ? null : { ...page, filtersUnavailable: false };
+  } catch (error) {
+    if (!failedWith(error, 503) || !hasFilters(listing)) throw error;
+    const page = await ask(withoutFilters(listing), false);
+    return page === null ? null : { ...page, filtersUnavailable: true };
+  }
+}
+
+async function searchResults(
+  api: StorefrontApi,
+  q: string,
+  listing: ProductListing,
+  options: ListingOptions,
+): Promise<SearchResults> {
+  try {
+    const answer = await fromFirstPageIfStale(listing, (asked) =>
+      api.searchStorefrontProducts({ query: { q, ...pageQuery(asked, options) } }),
+    );
+    return {
+      status: 'found',
+      products: shown(answer.data),
+      facets: shown(answer.facets),
+      nextCursor: answer.page.nextCursor,
+      total: answer.total,
+    };
+  } catch (error) {
+    if (failedWith(error, 503)) return { status: 'unavailable' };
+    throw error;
+  }
 }
 
 /** Every call rejects with the API client's `ApiError` when the API cannot answer it. */
@@ -70,6 +163,12 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
         );
         return answer?.data ?? [];
       },
+      listing: (collectionId: string, listing: ProductListing, options: ListingOptions = {}) =>
+        collectionListing(api, collectionId, listing, options),
+    }),
+    search: Object.freeze({
+      products: (q: string, listing: ProductListing, options: ListingOptions = {}) =>
+        searchResults(api, q, listing, options),
     }),
     menus: Object.freeze({
       get: (reference: Reference) =>

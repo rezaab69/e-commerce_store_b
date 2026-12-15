@@ -1391,6 +1391,9 @@
     },
     "section": {
       "failed": "The section “{type}” could not be shown. Shoppers do not see it."
+    },
+    "search": {
+      "suggestions": "{products, plural, =0 {No products} one {# product} other {# products}} and {collections, plural, =0 {no collections} one {# collection} other {# collections}}"
     }
   },
   "ui": {

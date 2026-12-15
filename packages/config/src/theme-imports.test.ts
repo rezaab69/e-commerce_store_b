@@ -29,6 +29,7 @@ describe('the theme import rule', () => {
         [
           "import { defineSection, s } from '@sb/theme-sdk';",
           "import type { StorefrontProduct } from '@sb/theme-sdk';",
+          "import { usePredictiveSearch } from '@sb/theme-sdk/client';",
           "import { useState } from 'react';",
           "import { useFormStatus } from 'react-dom';",
           "import { ProductCard } from '../components/product-card.tsx';",
@@ -42,6 +43,7 @@ describe('the theme import rule', () => {
     const sources = [
       '@sb/theme-sdk/runtime',
       '@sb/theme-sdk/document',
+      '@sb/theme-sdk/client/use-predictive-search.ts',
       '@sb/core',
       'zod',
       'next/link',
@@ -55,7 +57,7 @@ describe('the theme import rule', () => {
     );
     const messages = refused(code.join('\n'));
     expect(messages).toHaveLength(sources.length);
-    expect(messages[0]).toContain('A theme imports only @sb/theme-sdk, React and its own files');
+    expect(messages[0]).toContain('A theme imports only @sb/theme-sdk (and @sb/theme-sdk/client');
   });
 });
 

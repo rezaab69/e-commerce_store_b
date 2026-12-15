@@ -175,3 +175,70 @@ export async function createVariantProduct(
     variants: Object.fromEntries(body.variants.map((v) => [v.optionValues.join(' / '), v.id])),
   };
 }
+
+export interface SimpleProduct {
+  readonly title: string;
+  readonly vendor: string;
+  readonly productType: string;
+  readonly tags: readonly string[];
+  /** In minor units of the store's currency. */
+  readonly price: number;
+  /** One option and its values, each a variant at `price`. */
+  readonly option?: { readonly name: string; readonly values: readonly string[] };
+}
+
+/** An active product, for sale without stock tracking. */
+export async function createProduct(
+  merchant: Merchant,
+  storeId: string,
+  product: SimpleProduct,
+): Promise<CreatedProduct> {
+  const { option, price, ...fields } = product;
+  const variant = { price: { amount: price }, inventoryTracked: false };
+  const created = await call('POST', `/admin/v1/stores/${storeId}/products`, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body: {
+      ...fields,
+      status: 'active',
+      ...(option === undefined
+        ? { variants: [variant] }
+        : {
+            options: [{ name: option.name, values: option.values }],
+            variants: option.values.map((value) => ({ ...variant, optionValues: [value] })),
+          }),
+    },
+  });
+  const body = created.body as {
+    id: string;
+    handle: string;
+    variants: { id: string; optionValues: string[] }[];
+  };
+  return {
+    id: body.id,
+    handle: body.handle,
+    variants: Object.fromEntries(body.variants.map((v) => [v.optionValues.join(' / '), v.id])),
+  };
+}
+
+/** A published manual collection of these products, in their order. */
+export async function createCollection(
+  merchant: Merchant,
+  storeId: string,
+  title: string,
+  productIds: readonly string[],
+): Promise<{ readonly id: string; readonly handle: string }> {
+  const base = `/admin/v1/stores/${storeId}/collections`;
+  const created = await call('POST', base, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body: { title, published: true },
+  });
+  const { id, handle, version } = created.body as { id: string; handle: string; version: number };
+  await call('PUT', `${base}/${id}/products`, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': `"${String(version)}"` },
+    body: { productIds },
+  });
+  return { id, handle };
+}

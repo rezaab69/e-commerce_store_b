@@ -28,7 +28,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.2.0',
+  version: '1.3.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',

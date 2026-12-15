@@ -5,7 +5,9 @@
 import { type CacheTag, cacheTags } from '@sb/contracts';
 
 import type {
+  ProductListing,
   StorefrontCollection,
+  StorefrontFacets,
   StorefrontMenu,
   StorefrontPage,
   StorefrontProduct,
@@ -19,6 +21,37 @@ export interface ListOptions {
   /** At most this many; the API's maximum page size applies (NFR-SCAL-06). */
   readonly limit?: number;
 }
+
+export interface ListingOptions extends ListOptions {
+  /** Whether to count what the products can be filtered by. */
+  readonly facets?: boolean;
+}
+
+/** A page of a collection's products, or of search results. */
+export interface ListingPage {
+  readonly products: readonly StorefrontProductSummary[];
+  /** `null` unless asked for, and while they cannot be counted. */
+  readonly facets: StorefrontFacets | null;
+  /** The cursor of the next page; `null` on the last. */
+  readonly nextCursor: string | null;
+}
+
+export interface CollectionListing extends ListingPage {
+  /**
+   * The filters asked for could not be applied for a moment (the search engine is unavailable):
+   * the page shows the collection without them, from its first page.
+   */
+  readonly filtersUnavailable: boolean;
+}
+
+export type SearchResults =
+  | (ListingPage & {
+      readonly status: 'found';
+      /** How many products match, as the search engine estimates it. */
+      readonly total: number;
+    })
+  /** Search is unavailable for a moment: the page says so, and offers to try again. */
+  | { readonly status: 'unavailable' };
 
 /** What loaders read, typed; every call is cached and tagged by the runtime. */
 export interface StorefrontClient {
@@ -41,6 +74,19 @@ export interface StorefrontClient {
       collectionId: string,
       options?: ListOptions,
     ): Promise<readonly StorefrontProductSummary[]>;
+    /**
+     * A page of the collection's products as a shopper filtered, sorted and paged them
+     * (`readListing`); `null` when the collection is not shown.
+     */
+    listing(
+      collectionId: string,
+      listing: ProductListing,
+      options?: ListingOptions,
+    ): Promise<CollectionListing | null>;
+  };
+  readonly search: {
+    /** The active products that hold the words, typing mistakes forgiven, as `listing` asks. */
+    products(q: string, listing: ProductListing, options?: ListingOptions): Promise<SearchResults>;
   };
   readonly menus: {
     get(reference: Reference): Promise<StorefrontMenu | null>;
@@ -112,6 +158,20 @@ export function tagStorefrontClient(
         const items = await client.collections.products(collectionId, options);
         record([cacheTags.collection(collectionId), ...products(items)]);
         return items;
+      },
+      listing: async (collectionId: string, listing: ProductListing, options?: ListingOptions) => {
+        const page = await client.collections.listing(collectionId, listing, options);
+        record([cacheTags.collection(collectionId), ...products(page?.products ?? [])]);
+        return page;
+      },
+    }),
+    // A product that starts to match is not covered by any tag: results are short-lived pages
+    // (storefront §8), and their products' tags cover changes to what they show.
+    search: Object.freeze({
+      products: async (q: string, listing: ProductListing, options?: ListingOptions) => {
+        const results = await client.search.products(q, listing, options);
+        if (results.status === 'found') record(products(results.products));
+        return results;
       },
     }),
     menus: Object.freeze({

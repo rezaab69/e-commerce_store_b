@@ -10,6 +10,7 @@ import {
 import type { JSX } from 'react';
 
 import { CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
+import { SearchForm } from '../components/search-form.tsx';
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
 
@@ -147,9 +148,17 @@ export const header = defineSection({
             </nav>
             <div className="header__actions">
               {settings.showSearch ? (
-                <Link to="/search" className="icon-button" aria-label={t('general.search')}>
-                  <SearchIcon />
-                </Link>
+                // A disclosure, like the drawer: it opens without a script.
+                <details className="header__search">
+                  <summary className="icon-button" aria-label={t('general.search')}>
+                    <SearchIcon />
+                  </summary>
+                  <div className="header__search-panel">
+                    <div className="page-width">
+                      <SearchForm />
+                    </div>
+                  </div>
+                </details>
               ) : null}
               <Link to="/cart" className="icon-button" aria-label={t('general.cart')}>
                 <CartIcon />
@@ -162,7 +171,22 @@ export const header = defineSection({
   },
   styles: css`
     .header {
+      position: relative;
       border-block-end: 1px solid var(--c-border);
+    }
+    .header__search > summary {
+      list-style: none;
+    }
+    .header__search > summary::-webkit-details-marker {
+      display: none;
+    }
+    .header__search-panel {
+      position: absolute;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      padding-block: 1rem;
+      border-block-end: 1px solid var(--c-border);
+      background-color: var(--c-bg);
     }
     .header[data-sticky] {
       position: sticky;

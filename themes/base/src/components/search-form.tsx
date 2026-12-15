@@ -1,27 +1,29 @@
-// The search form of the header's search page, the search template and the 404 page: a landmark
-// with a labelled field, which submits to `/search` (P3-WP7 answers it with results).
-import { Form } from '@sb/theme-sdk';
-import { type JSX, useId } from 'react';
+// The search form of the header, the search template and the 404 page: a landmark with a labelled
+// field, which submits to `/search`. With JavaScript the field suggests products and collections
+// as the shopper types (`PredictiveSearchField`); without, it is a plain field of the form.
+import { Form, LISTING_FIELDS } from '@sb/theme-sdk';
+import type { JSX } from 'react';
 
+import { PredictiveSearchField } from '../client/predictive-search.tsx';
 import { t } from '../text.ts';
 import { SearchIcon } from './icons.tsx';
 
 export function SearchForm({ query = '' }: { readonly query?: string }): JSX.Element {
-  const id = useId();
   return (
     <Form action="/search" role="search" className="search-form">
       <div className="field">
-        <label className="field__label" htmlFor={id}>
-          {t('search.label')}
-        </label>
-        <input
-          className="input"
-          id={id}
-          type="search"
-          name="q"
+        <PredictiveSearchField
+          name={LISTING_FIELDS.q}
           defaultValue={query}
-          placeholder={t('search.placeholder')}
-          autoComplete="off"
+          labels={{
+            label: t('search.label'),
+            placeholder: t('search.placeholder'),
+            suggestions: t('search.suggestions.label'),
+            products: t('search.suggestions.products'),
+            collections: t('search.suggestions.collections'),
+            viewAll: t('search.suggestions.viewAll'),
+            unavailable: t('search.suggestions.unavailable'),
+          }}
         />
       </div>
       <button type="submit" className="button">

@@ -12,6 +12,8 @@ describe('loadStorefrontEnv', () => {
       API_URL: 'http://127.0.0.1:4000',
       STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
       ADMIN_URL: 'http://localhost:5173',
+      STORES_SCHEME: 'http',
+      STORES_PORT: 3000,
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     };
@@ -46,9 +48,19 @@ describe('loadStorefrontEnv', () => {
       STOREFRONT_SERVICE_KEYS: KEYS,
       ADMIN_URL: 'https://admin.myshops.example',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.internal:4318',
+      STORES_SCHEME: 'https',
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     });
+  });
+
+  it('takes the scheme and port stores are served at, for the addresses it writes', () => {
+    expect(loadStorefrontEnv({ STORES_SCHEME: 'https', STORES_PORT: '8443' })).toMatchObject({
+      STORES_SCHEME: 'https',
+      STORES_PORT: 8443,
+    });
+    expect(() => loadStorefrontEnv({ STORES_SCHEME: 'ftp' })).toThrow(/STORES_SCHEME/);
+    expect(() => loadStorefrontEnv({ STORES_PORT: '70000' })).toThrow(/STORES_PORT/);
   });
 
   it('rejects an API address that is not an HTTP URL', () => {

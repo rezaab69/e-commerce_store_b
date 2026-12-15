@@ -19,6 +19,7 @@ const WORKSPACE_ENTRIES: Readonly<Record<string, string>> = {
   '@sb/theme-base': join(ROOT, 'themes/base/src/theme.tsx'),
   '@sb/theme-sdk': join(ROOT, 'packages/theme-sdk/src/index.ts'),
   '@sb/theme-sdk/runtime': join(ROOT, 'packages/theme-sdk/src/runtime/index.ts'),
+  '@sb/theme-sdk/client': join(ROOT, 'packages/theme-sdk/src/client/index.ts'),
   '@sb/theme-sdk/document': join(ROOT, 'packages/theme-sdk/src/document/index.ts'),
 };
 

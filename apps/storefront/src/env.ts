@@ -28,6 +28,12 @@ const storefrontEnvSchema = z.object({
   }),
   /** The admin's origin, the only one that may frame a preview (storefront §11; security §6). */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /**
+   * How shoppers reach stores, for the absolute addresses pages give, as canonical URLs: the
+   * scheme, and the port when it is not the scheme's own (P3.7.4).
+   */
+  STORES_SCHEME: z.enum(['http', 'https']).default('https'),
+  STORES_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
   // Telemetry export, error tracking and `RELEASE_COMMIT`.
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -40,7 +46,15 @@ const LOCAL_DEFAULTS = Object.freeze({
   // The API's local default (apps/api/src/env.ts): a key for development only.
   STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
   ADMIN_URL: 'http://localhost:5173',
+  STORES_SCHEME: 'http',
+  STORES_PORT: '3000',
 });
+
+/** The origin of a store at `host`, as shoppers reach it. */
+export function storeOrigin(host: string): string {
+  const port = env.STORES_PORT === undefined ? '' : `:${String(env.STORES_PORT)}`;
+  return `${env.STORES_SCHEME}://${host}${port}`;
+}
 
 /**
  * @throws {EnvValidationError} listing every missing or invalid variable; the server must stop.

@@ -3,11 +3,9 @@
 // carry the preview token so the preview stays on the draft.
 import type { JSX, ReactNode } from 'react';
 
+import { PREVIEW_PARAMETER } from '../preview.ts';
 import type { ResolvedLink } from '../settings.ts';
 import { renderContext } from './context.ts';
-
-/** The query parameter that carries a preview token (storefront §11). */
-export const PREVIEW_PARAMETER = 'preview';
 
 const BASE = 'https://store.invalid';
 

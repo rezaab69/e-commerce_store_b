@@ -2,6 +2,7 @@
 // Sections are React Server Components, which cannot read React
 // context, so the runtime registers a function that returns the current request's context (for
 // example through React's `cache`), and the primitives call it.
+import { type CurrencyCode, type Money, money } from '@sb/core';
 import type { Formatters, TextDirection } from '@sb/i18n';
 
 /** Text the primitives need, in the store's language, from the storefront's message catalog. */
@@ -16,6 +17,8 @@ export interface RenderContext {
   readonly locale: string;
   readonly direction: TextDirection;
   readonly formatters: Formatters;
+  /** The store's currency, in which prices are shown and typed. */
+  readonly currency: CurrencyCode;
   /** `draft` while previewing (storefront §11): `Link` then carries the preview token. */
   readonly mode: 'live' | 'draft';
   readonly previewToken: string | null;
@@ -51,4 +54,9 @@ export function renderContext(): RenderContext {
 /** The store of the page being rendered: its name, for a header without a logo. */
 export function currentStore(): StoreInfo {
   return renderContext().store;
+}
+
+/** An amount in minor units of the store's currency, as a filter's price bounds are. */
+export function storeMoney(amount: number): Money {
+  return money(amount, renderContext().currency);
 }

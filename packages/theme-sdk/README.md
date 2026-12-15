@@ -6,11 +6,12 @@ The theme SDK (P3-WP1; [storefront §3–5](../../docs/architecture/05-storefron
 
 | Import | For | Holds |
 | --- | --- | --- |
-| `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Form`, `Block`; `css` for styles; `translator` for text; `currentStore`; the storefront data types |
+| `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Form`, `Block`; `css` for styles; `translator` for text; `currentStore`, `storeMoney`, `formatMoney`; the listing helpers `readListing`, `listingUrl`, `hasFilters`, `withoutFilters`, `LISTING_FIELDS`, `optionFieldValue`, `priceFieldValue`, `PRODUCT_SORTS` (P3-WP7); the storefront data types |
+| `@sb/theme-sdk/client` | A theme's client components (`'use client'`) | `usePredictiveSearch` and the suggestion types (P3-WP7): suggestions asked of the store's `/search/suggest` once typing pauses, kept for the page's life, and never an answer to words left behind |
 | `@sb/theme-sdk/document` | The API, the editor and the storefront runtime; no React | The manifest and its types; `validateTemplate`, `validateThemeSettings`; `resolveTemplate`, `resolveSettings`, `referencesOf`; `upgradeTemplate`, `migrateInstance`; the limits; `ThemePackage` and `checkThemePackage`, which checks that a theme's package has a valid document for every template type and section group |
-| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `createStorefrontClient`, `tagStorefrontClient`, `trustedHtml`, `SectionFrame`; the sample store (`sampleStorefront`, `sampleDocument`, `sampleReferences`, `sampleRoute`, `withSampleSettings`) for the playground and themes' tests |
+| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `createStorefrontClient`, `tagStorefrontClient`, `trustedHtml`, `SectionFrame`; `LISTING_PARAMETERS` and the suggestion route's `SUGGEST_PATH` and types; the sample store (`sampleStorefront`, `sampleDocument`, `sampleReferences`, `sampleRoute`, `withSampleSettings`) for the playground and themes' tests |
 
-A theme imports only the first. `createThemeConfig` in `@sb/config/eslint` refuses any other import in a theme's source, `/document` and `/runtime` included.
+A theme imports only the first two, `/client` in its client components. `createThemeConfig` in `@sb/config/eslint` refuses any other import in a theme's source, `/document` and `/runtime` included.
 
 ## Defining a section
 
