@@ -4,13 +4,23 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
-import { StoreDocument, storeMetadata, storeParams } from '../../../../render/store-page.tsx';
+import {
+  type RouteLayoutProps,
+  StoreDocument,
+  storeMetadata,
+  storeParams,
+} from '../../../../render/store-page.tsx';
+
+interface DraftParams {
+  readonly store: string;
+  readonly token: string;
+}
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
-}: LayoutProps<'/draft/[store]/[token]'>): Promise<Metadata> {
+}: RouteLayoutProps<DraftParams>): Promise<Metadata> {
   const { store, token } = await params;
   return storeMetadata(storeParams(store, token));
 }
@@ -18,7 +28,7 @@ export async function generateMetadata({
 export default async function DraftLayout({
   params,
   children,
-}: LayoutProps<'/draft/[store]/[token]'>): Promise<JSX.Element> {
+}: RouteLayoutProps<DraftParams>): Promise<JSX.Element> {
   const { store, token } = await params;
   return <StoreDocument {...storeParams(store, token)}>{children}</StoreDocument>;
 }

@@ -3,14 +3,23 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
-import { StoreDocument, storeMetadata, storeParams } from '../../../render/store-page.tsx';
+import {
+  type RouteLayoutProps,
+  StoreDocument,
+  storeMetadata,
+  storeParams,
+} from '../../../render/store-page.tsx';
+
+interface LiveParams {
+  readonly store: string;
+}
 
 // Rendered for each request until P3-WP9 caches pages: what they show changes without a deploy.
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({
   params,
-}: LayoutProps<'/live/[store]'>): Promise<Metadata> {
+}: RouteLayoutProps<LiveParams>): Promise<Metadata> {
   const { store } = await params;
   return storeMetadata(storeParams(store));
 }
@@ -18,7 +27,7 @@ export async function generateMetadata({
 export default async function LiveLayout({
   params,
   children,
-}: LayoutProps<'/live/[store]'>): Promise<JSX.Element> {
+}: RouteLayoutProps<LiveParams>): Promise<JSX.Element> {
   const { store } = await params;
   return <StoreDocument {...storeParams(store)}>{children}</StoreDocument>;
 }

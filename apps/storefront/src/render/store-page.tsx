@@ -27,6 +27,21 @@ export interface StoreParams {
   readonly previewToken: string | null;
 }
 
+/**
+ * What Next.js passes the route trees' layouts and pages. They are written out rather than taken
+ * from the `LayoutProps` and `PageProps` that `next typegen` generates, so that linting does not
+ * depend on generated files; the type check still compares them with Next.js's own.
+ */
+export interface RouteLayoutProps<Params> {
+  readonly params: Promise<Params>;
+  readonly children: ReactNode;
+}
+
+export interface RoutePageProps<Params> {
+  readonly params: Promise<Params>;
+  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+}
+
 /** The route trees' parameters are URL-encoded segments; Next.js decodes them. */
 export function storeParams(store: string, token?: string): StoreParams {
   return { storeId: store, previewToken: token ?? null };
