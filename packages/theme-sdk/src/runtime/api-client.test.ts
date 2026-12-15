@@ -93,10 +93,12 @@ describe('createStorefrontClient', () => {
     const { storefront, asked } = clientOf({
       [`/products?ids=${PRODUCT},${OTHER}`]: { data: [summary(PRODUCT)], page },
       [`/collections?ids=${COLLECTION}`]: { data: [collection], page },
+      '/collections?limit=8': { data: [collection], page },
     });
 
     expect(await storefront.products.list([PRODUCT, OTHER])).toEqual([summary(PRODUCT)]);
     expect(await storefront.collections.list([COLLECTION])).toEqual([collection]);
+    expect(await storefront.collections.all({ limit: 8 })).toEqual([collection]);
     const before = asked.length;
     expect(await storefront.products.list([])).toEqual([]);
     expect(await storefront.collections.list([])).toEqual([]);

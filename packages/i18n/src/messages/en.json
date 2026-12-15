@@ -1179,6 +1179,7 @@
       "description": "Preview links last an hour. Open the preview again from the theme editor."
     },
     "price": {
+      "from": "From {price}",
       "regular": "Regular price",
       "sale": "Sale price"
     },

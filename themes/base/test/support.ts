@@ -1,0 +1,88 @@
+// What the theme's tests render with: the render context the storefront registers, over the
+// English catalog and real formatters, and a section rendered as the runtime renders it — its
+// stored settings resolved against the manifest, its loader run against the sample store.
+import { createFormatters } from '@sb/i18n';
+import { blockAttributes, type RouteContext, type StorefrontClient } from '@sb/theme-sdk';
+import { resolveTemplate, type SectionInstanceDocument } from '@sb/theme-sdk/document';
+import {
+  configureRenderContext,
+  loadSection,
+  type RenderContext,
+  sampleStorefront,
+} from '@sb/theme-sdk/runtime';
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createTranslator } from 'use-intl/core';
+
+import en from '../locales/en.json' with { type: 'json' };
+import { theme } from '../src/theme.tsx';
+
+export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
+  const translate = createTranslator({ locale: 'en', messages: en, timeZone: 'UTC' });
+  const context: RenderContext = {
+    locale: 'en-US',
+    direction: 'ltr',
+    formatters: createFormatters({ locale: 'en-US', timeZone: 'UTC' }),
+    mode: 'live',
+    previewToken: null,
+    labels: {
+      salePrice: 'Sale price',
+      regularPrice: 'Regular price',
+      priceFrom: (price) => `From ${price}`,
+    },
+    text: (key, values) => (translate as (k: string, v?: object) => string)(key, values),
+    store: { name: 'Lamp Works' },
+    ...overrides,
+  };
+  configureRenderContext(() => context);
+}
+
+export function route(overrides: Partial<RouteContext> = {}): RouteContext {
+  return { templateKey: 'index', path: '/', resource: null, searchParams: {}, ...overrides };
+}
+
+/**
+ * The markup of one section: `instance` resolved against the theme's manifest (defaults, image
+ * references), its loader run on `storefront`, its component rendered on the server.
+ */
+export async function renderSection(
+  instance: SectionInstanceDocument,
+  {
+    at = route(),
+    storefront = sampleStorefront(),
+    images = new Map(),
+    withData = true,
+  }: {
+    readonly at?: RouteContext;
+    readonly storefront?: StorefrontClient;
+    readonly images?: ReadonlyMap<string, never> | ReadonlyMap<string, unknown>;
+    /** `false` renders the section as when its loader failed. */
+    readonly withData?: boolean;
+  } = {},
+): Promise<string> {
+  const resolved = resolveTemplate(
+    { schemaVersion: 1, sections: { s: instance }, order: ['s'] },
+    theme.manifest,
+    { images: images as never, links: new Map() },
+  );
+  const [section] = resolved.sections;
+  const definition = theme.sections[instance.type];
+  if (section === undefined || definition === undefined) {
+    throw new Error(`No section ${instance.type}`);
+  }
+  const outcome = await loadSection(definition, {
+    settings: section.settings,
+    storefront,
+    route: at,
+  });
+  const data = withData && outcome.status === 'loaded' ? outcome.data : null;
+  const Component = definition.Component as (props: object) => ReactNode | Promise<ReactNode>;
+  const node = await Component({
+    section: { id: section.id, type: section.type },
+    route: at,
+    settings: section.settings,
+    blocks: section.blocks.map((block) => ({ ...block, attributes: blockAttributes(block) })),
+    data,
+  });
+  return renderToStaticMarkup(node);
+}

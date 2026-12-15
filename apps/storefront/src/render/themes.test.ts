@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { loadTheme } from './themes.ts';
+import { loadTheme, registeredTheme } from './themes.ts';
 
 describe('loadTheme', () => {
   it('loads the base theme for its major version', async () => {
@@ -17,10 +17,20 @@ describe('loadTheme', () => {
 
   it('loads a theme only once it is asked for', async () => {
     const load = vi.fn(() => Promise.reject(new Error('not loaded')));
-    const registry = { lazy: { major: 1, load } };
+    const registry = { lazy: { major: 1, load, templates: vi.fn() } };
 
     expect(load).not.toHaveBeenCalled();
     await expect(loadTheme({ slug: 'lazy', major: 1 }, registry)).rejects.toThrow('not loaded');
     expect(load).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('registeredTheme', () => {
+  it('finds a shipped theme with its default templates, and nothing else', async () => {
+    const base = registeredTheme('base');
+    expect(base?.major).toBe(1);
+    expect(Object.keys((await base?.templates()) ?? {})).toContain('product');
+    expect(registeredTheme('unknown')).toBeNull();
+    expect(registeredTheme('constructor')).toBeNull();
   });
 });

@@ -35,6 +35,8 @@ export interface StorefrontClient {
     get(reference: Reference): Promise<StorefrontCollection | null>;
     /** Collections by identifier, in the order given; missing ones are left out. */
     list(ids: readonly string[]): Promise<readonly StorefrontCollection[]>;
+    /** The store's published collections by title, the first `limit` of them. */
+    all(options?: ListOptions): Promise<readonly StorefrontCollection[]>;
     products(
       collectionId: string,
       options?: ListOptions,
@@ -97,6 +99,13 @@ export function tagStorefrontClient(
       list: async (ids: readonly string[]) => {
         const items = await client.collections.list(ids);
         record(ids.map((id) => cacheTags.collection(id)));
+        return items;
+      },
+      // A collection published later appears when the store's tag is revalidated, as every page
+      // carries it (storefront §8).
+      all: async (options?: ListOptions) => {
+        const items = await client.collections.all(options);
+        record(items.map(({ id }) => cacheTags.collection(id)));
         return items;
       },
       products: async (collectionId: string, options?: ListOptions) => {

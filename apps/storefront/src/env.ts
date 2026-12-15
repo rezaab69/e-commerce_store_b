@@ -55,3 +55,9 @@ export function loadStorefrontEnv(source: EnvSource): StorefrontEnv {
 }
 
 export const env: StorefrontEnv = loadStorefrontEnv(process.env);
+
+/**
+ * Whether the theme playground answers (storefront §16): in development and test only, on the
+ * stores domain itself (`http://stores.localhost:3000/playground/...`).
+ */
+export const PLAYGROUND_ENABLED: boolean = LOCAL_ENVIRONMENTS.has(env.APP_ENV);

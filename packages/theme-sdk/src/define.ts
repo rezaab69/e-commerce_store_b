@@ -11,6 +11,7 @@ import type {
 } from './definitions.ts';
 import { buildManifest, type ThemeManifest } from './document/manifest.ts';
 import type { SettingsSchema } from './settings.ts';
+import { checkCatalogs, type MessageTree } from './text.ts';
 
 /** Declares a block that sections can accept. */
 export function defineBlock<
@@ -58,6 +59,11 @@ export interface ThemeDefinition<S extends SettingsSchema = SettingsSchema> {
   readonly migrations: Readonly<Record<number, ThemeMigration>>;
   /** The theme's schemas as data (storefront §2), extracted at build time. */
   readonly manifest: ThemeManifest;
+  /** The whole stylesheet: the theme's styles, then each section's, in the order declared. */
+  readonly styles: string;
+  /** The message catalogs by language; empty for a theme without text. */
+  readonly locales: Readonly<Record<string, MessageTree>>;
+  readonly defaultLocale: string;
 }
 
 /** A theme whose definitions are inconsistent: each problem names where. */
@@ -75,7 +81,7 @@ export class ThemeDefinitionError extends Error {
 
 /**
  * Declares a theme. Its definitions are checked at once: unique types, valid defaults and
- * presets, consistent limits.
+ * presets, consistent limits, and catalogs with the same keys in every language.
  *
  * @throws {ThemeDefinitionError} listing every problem.
  */
@@ -83,7 +89,16 @@ export function defineTheme<const S extends SettingsSchema = NoSettings>(
   definition: ThemeInput<S>,
 ): ThemeDefinition<S> {
   const manifest = buildManifest(definition);
-  if (!manifest.ok) throw new ThemeDefinitionError(manifest.error);
+  const defaultLocale = definition.defaultLocale ?? 'en';
+  const locales = definition.locales ?? {};
+  const problems = [
+    ...(manifest.ok ? [] : manifest.error),
+    ...(definition.locales === undefined ? [] : checkCatalogs(locales, defaultLocale)),
+  ];
+  if (!manifest.ok || problems.length > 0) throw new ThemeDefinitionError(problems);
+  const styles = [definition.styles, ...definition.sections.map((section) => section.styles)]
+    .filter((part) => part !== undefined && part.trim() !== '')
+    .join('\n');
   return Object.freeze({
     kind: 'theme' as const,
     name: definition.name,
@@ -94,5 +109,8 @@ export function defineTheme<const S extends SettingsSchema = NoSettings>(
     ),
     migrations: Object.freeze({ ...definition.migrations }),
     manifest: manifest.value,
+    styles,
+    locales: Object.freeze({ ...locales }),
+    defaultLocale,
   });
 }

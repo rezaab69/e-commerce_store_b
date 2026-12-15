@@ -35,6 +35,8 @@ export interface PriceProps {
   readonly price: MoneyValue;
   /** Shown struck through when it is above the price. */
   readonly compareAtPrice?: MoneyValue | null;
+  /** The lowest of several prices, as a product whose variants' prices differ shows it. */
+  readonly from?: boolean;
   readonly className?: string;
 }
 
@@ -42,8 +44,15 @@ export interface PriceProps {
  * A price, and the price it replaces when it is on sale. Each amount is named for assistive
  * technology, which does not announce struck-through text.
  */
-export function Price({ price, compareAtPrice = null, className }: PriceProps): JSX.Element {
+export function Price({
+  price,
+  compareAtPrice = null,
+  from = false,
+  className,
+}: PriceProps): JSX.Element {
   const { formatters, labels } = renderContext();
+  const amount = (value: MoneyValue) =>
+    from ? labels.priceFrom(formatters.money(value)) : formatters.money(value);
   const onSale =
     compareAtPrice !== null &&
     compareAtPrice.currency === price.currency &&
@@ -56,12 +65,11 @@ export function Price({ price, compareAtPrice = null, className }: PriceProps): 
       {onSale ? (
         <>
           <span style={VISUALLY_HIDDEN}>{labels.salePrice}</span>
-          <span>{formatters.money(price)}</span>{' '}
-          <span style={VISUALLY_HIDDEN}>{labels.regularPrice}</span>
+          <span>{amount(price)}</span> <span style={VISUALLY_HIDDEN}>{labels.regularPrice}</span>
           <s>{formatters.money(compareAtPrice)}</s>
         </>
       ) : (
-        <span>{formatters.money(price)}</span>
+        <span>{amount(price)}</span>
       )}
     </span>
   );

@@ -59,6 +59,8 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
         ids.length === 0
           ? []
           : shown((await api.listStorefrontCollections({ query: { ids: ids.join(',') } })).data),
+      all: async (options = {}) =>
+        shown((await api.listStorefrontCollections({ query: options })).data),
       products: async (collectionId: string, options = {}) => {
         const answer = await orNull(
           api.listStorefrontCollectionProducts({

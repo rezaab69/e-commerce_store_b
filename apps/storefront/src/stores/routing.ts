@@ -94,3 +94,22 @@ export function decideRoute(
     rewrite: `${DRAFT_ROOT}/${storeSegment}/${encodeURIComponent(token)}${rest}`,
   };
 }
+
+/** The theme playground's route tree (`src/app/playground`, storefront §16). */
+const PLAYGROUND_ROOT = '/playground';
+
+/**
+ * Whether a request is for the theme playground: on the stores domain itself, never on a store's
+ * host, and only where it is enabled (development and test).
+ */
+export function isPlaygroundRequest(
+  hostname: string | null,
+  pathname: string,
+  { enabled, storesDomain }: { readonly enabled: boolean; readonly storesDomain: string },
+): boolean {
+  return (
+    enabled &&
+    hostname === storesDomain &&
+    (pathname === PLAYGROUND_ROOT || pathname.startsWith(`${PLAYGROUND_ROOT}/`))
+  );
+}

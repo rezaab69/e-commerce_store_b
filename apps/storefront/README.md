@@ -25,13 +25,17 @@ The multi-tenant storefront: Next.js 16 with the App Router ([storefront & theme
 
 Themes are code: `src/render/themes.ts` lists the themes this build ships (`themes/base`) and loads each one only when a store using it is rendered. Server logs are JSON lines on standard error (`src/log.ts`), for example `section.render_failed`, `section.loader_timed_out`, `template.invalid` and `store.lookup_failed`.
 
+## Theme playground (P3.5.7)
+
+`http://stores.localhost:3000/playground/<theme>/<locale>/<style>` renders every section of a theme with each of its presets, and `…/templates/<key>` one of its default templates, such as `/playground/base/ar-XB/midnight/templates/product`. Both use the renderer of store pages (`src/playground/playground.tsx`) over the SDK's sample store, so they need neither the API nor a store. `<style>` is `default` or a style preset's name (`midnight`), and `?data=empty` renders sections as when their data is missing. It answers only in development and test, only on `STORES_DOMAIN` itself, never on a store's host: the proxy and the page both check `PLAYGROUND_ENABLED` (`src/env.ts`). Answers carry `noindex` and `no-store`. The theme's accessibility checks and visual baselines run on it (`e2e/tests/theme.spec.ts`, `e2e/visual/`).
+
 ## Telemetry
 
 `src/instrumentation.ts` starts OpenTelemetry in the Node.js runtime (`src/instrumentation.node.ts`, from `@sb/telemetry`). Next.js then traces every request, and the undici instrumentation carries the trace into calls to the API, so a storefront request and what it causes in the API and the database form one trace. Errors Next.js reports (`onRequestError`) go to `ERROR_TRACKING_DSN`. Export starts when `OTEL_EXPORTER_OTLP_ENDPOINT` is set; see `.env.example`.
 
 **The server is started without `--hostname`** (or, in a container, with `0.0.0.0`), so it listens on every interface, unlike the local services, which hold data and listen on 127.0.0.1 only. Next.js 16.4 keeps a proxy rewrite inside the server only when the rewrite's origin equals the hostname the server was started with, and the proxy sees `localhost`. Started with `127.0.0.1`, every rewrite becomes an outbound request that fails with status 500; with `localhost`, Node.js may bind only the IPv6 loopback, which some machines refuse. Both were tried and failed on Windows 10. The end-to-end test of the unknown host catches a regression.
 
-The platform's pages and the renderer's own text (preview placeholders, price labels) come from `@sb/i18n` through `createTranslator`, in the store's language when the platform has it and in English otherwise. Themes bring their own text.
+The platform's pages and the renderer's own text (preview placeholders, price labels) come from `@sb/i18n` through `createTranslator`, in the store's language when the platform has it and in English otherwise. Themes bring their own text: `src/render/theme-text.ts` formats a theme's catalog of the store's language, or its default one, in the store's locale and time zone, and pseudo-localizes it for `en-XA` and `ar-XB`. The layout puts the theme's stylesheet in the head (`ThemeStyles` in `src/render/store-page.tsx`).
 
 ## Settings
 

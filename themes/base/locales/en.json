@@ -1,0 +1,225 @@
+{
+  "general": {
+    "skipToContent": "Skip to content",
+    "home": "Home",
+    "catalog": "Catalog",
+    "search": "Search",
+    "cart": "Cart",
+    "menu": "Menu",
+    "viewAll": "View all",
+    "copyright": "© {store}"
+  },
+  "header": {
+    "navigation": "Main",
+    "submenu": "{title} menu"
+  },
+  "footer": {
+    "navigation": "Footer"
+  },
+  "product": {
+    "gallery": "Product images",
+    "showImage": "Show image {number} of {count}",
+    "price": "Price",
+    "sale": "Sale",
+    "soldOut": "Sold out",
+    "addToCart": "Add to cart",
+    "buyNow": "Buy it now",
+    "unavailable": "Unavailable",
+    "variant": "Variant",
+    "optionSoldOut": "{value} (sold out)",
+    "optionUnavailable": "{value} (unavailable)",
+    "quantity": "Quantity",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
+    "vendor": "Vendor",
+    "recommendations": "You may also like"
+  },
+  "collection": {
+    "empty": "There are no products in this collection yet.",
+    "listTitle": "Collections",
+    "noCollections": "There are no collections yet."
+  },
+  "search": {
+    "title": "Search",
+    "label": "Search the store",
+    "placeholder": "What are you looking for?",
+    "submit": "Search"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "The page you were looking for does not exist or has moved.",
+    "continue": "Continue shopping"
+  },
+  "hero": {
+    "welcome": "Welcome to {store}"
+  },
+  "settings": {
+    "colorBackground": "Background",
+    "colorSurface": "Surface",
+    "colorText": "Text",
+    "colorAccent": "Accent",
+    "colorAccentText": "Text on accent",
+    "fontScale": "Text size",
+    "headingScale": "Heading scale",
+    "headingWeight": "Heading weight",
+    "headingWeights": {
+      "regular": "Regular",
+      "semibold": "Semibold",
+      "bold": "Bold"
+    },
+    "pageWidth": "Page width",
+    "sectionSpacing": "Space between sections",
+    "radius": "Corner radius",
+    "colorScheme": "Color scheme",
+    "heading": "Heading",
+    "text": "Text",
+    "image": "Image",
+    "link": "Link",
+    "buttonLabel": "Button label",
+    "buttonLink": "Button link",
+    "alignment": "Alignment",
+    "columns": "Columns on desktop",
+    "collection": "Collection",
+    "collections": "Collections",
+    "productCount": "Products to show",
+    "menu": "Menu",
+    "showVendor": "Show vendor"
+  },
+  "stylePresets": {
+    "classic": "Classic",
+    "midnight": "Midnight"
+  },
+  "sections": {
+    "announcementBar": {
+      "name": "Announcement bar"
+    },
+    "header": {
+      "name": "Header",
+      "settings": {
+        "logo": "Logo",
+        "logoWidth": "Logo width",
+        "sticky": "Stay at the top while scrolling",
+        "showSearch": "Show search"
+      }
+    },
+    "footer": {
+      "name": "Footer",
+      "settings": {
+        "text": "Text at the bottom"
+      }
+    },
+    "hero": {
+      "name": "Image banner",
+      "settings": {
+        "height": "Height",
+        "heights": {
+          "small": "Small",
+          "medium": "Medium",
+          "large": "Large"
+        },
+        "overlay": "Image overlay opacity"
+      }
+    },
+    "featuredCollection": {
+      "name": "Featured collection",
+      "settings": {
+        "showViewAll": "Show a link to the collection"
+      }
+    },
+    "collectionList": {
+      "name": "Collection list"
+    },
+    "imageWithText": {
+      "name": "Image with text",
+      "settings": {
+        "imagePosition": "Image position",
+        "positions": {
+          "start": "Before the text",
+          "end": "After the text"
+        }
+      }
+    },
+    "richText": {
+      "name": "Rich text",
+      "settings": {
+        "heading": "Heading",
+        "body": "Text",
+        "alignment": "Alignment"
+      }
+    },
+    "multiColumn": {
+      "name": "Multicolumn"
+    },
+    "productMain": {
+      "name": "Product information",
+      "settings": {
+        "galleryLayout": "Gallery",
+        "layouts": {
+          "thumbnails": "Thumbnails",
+          "stacked": "Stacked"
+        }
+      }
+    },
+    "productRecommendations": {
+      "name": "Product recommendations"
+    },
+    "collectionBanner": {
+      "name": "Collection banner",
+      "settings": {
+        "showDescription": "Show the description",
+        "showImage": "Show the image"
+      }
+    },
+    "collectionProducts": {
+      "name": "Product grid"
+    },
+    "collectionGrid": {
+      "name": "Collections list page"
+    },
+    "mainSearch": {
+      "name": "Search"
+    },
+    "mainPage": {
+      "name": "Page content"
+    },
+    "notFound": {
+      "name": "Page not found"
+    }
+  },
+  "blocks": {
+    "column": {
+      "name": "Column"
+    },
+    "title": {
+      "name": "Title"
+    },
+    "price": {
+      "name": "Price"
+    },
+    "variantPicker": {
+      "name": "Variant picker",
+      "settings": {
+        "style": "Style",
+        "styles": {
+          "buttons": "Buttons",
+          "dropdown": "Dropdown"
+        }
+      }
+    },
+    "quantity": {
+      "name": "Quantity selector"
+    },
+    "buyButtons": {
+      "name": "Buy buttons",
+      "settings": {
+        "showBuyNow": "Show the buy-it-now button"
+      }
+    },
+    "description": {
+      "name": "Description"
+    },
+    "text": {
+      "name": "Text"
+    }
+  }
+}

@@ -6,9 +6,9 @@ The theme SDK (P3-WP1; [storefront §3–5](../../docs/architecture/05-storefron
 
 | Import | For | Holds |
 | --- | --- | --- |
-| `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Block`; the storefront data types |
+| `@sb/theme-sdk` | Themes, and nothing else they may import besides React and their own files | `defineTheme`, `defineSection`, `defineBlock`; the setting builders `s`; the primitives `Image`, `Money`, `Price`, `Link`, `RichText`, `Form`, `Block`; `css` for styles; `translator` for text; `currentStore`; the storefront data types |
 | `@sb/theme-sdk/document` | The API, the editor and the storefront runtime; no React | The manifest and its types; `validateTemplate`, `validateThemeSettings`; `resolveTemplate`, `resolveSettings`, `referencesOf`; `upgradeTemplate`, `migrateInstance`; the limits; `ThemePackage` and `checkThemePackage`, which checks that a theme's package has a valid document for every template type and section group |
-| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `createStorefrontClient`, `tagStorefrontClient`, `trustedHtml`, `SectionFrame` |
+| `@sb/theme-sdk/runtime` | The storefront only | `configureRenderContext`, `loadSection`, `runLoader`, `createStorefrontClient`, `tagStorefrontClient`, `trustedHtml`, `SectionFrame`; the sample store (`sampleStorefront`, `sampleDocument`, `sampleReferences`, `sampleRoute`, `withSampleSettings`) for the playground and themes' tests |
 
 A theme imports only the first. `createThemeConfig` in `@sb/config/eslint` refuses any other import in a theme's source, `/document` and `/runtime` included.
 
@@ -95,10 +95,17 @@ They read the request's render context (locale, formatters, preview mode), which
 | Primitive | Does |
 | --- | --- |
 | `Image` | Width and height to reserve its space, a source set of the versions the API answers (`sizes`), lazy loading unless `priority`, the focal point as `object-position` |
-| `Money`, `Price` | Amounts from minor units in the store's locale; a sale price with the regular price struck through and both named for screen readers |
+| `Money`, `Price` | Amounts from minor units in the store's locale; a sale price with the regular price struck through and both named for screen readers; `from` for the lowest of several prices |
 | `Link` | Store paths and safe addresses only (an unsafe one renders as text); carries the preview token through the store in draft mode |
 | `RichText` | Sanitized HTML, never a raw string |
+| `Form` | Forms whose action is a store path; in draft mode a GET form carries the preview token in a hidden field and a POST form in its address |
 | `Block`, `blockAttributes` | The editor's data attributes on a block's element; the runtime wraps each section in `SectionFrame` |
+
+## Styles and text
+
+A theme declares its CSS with `css` in `defineTheme({ styles })` and each section's in `defineSection({ styles })`. The runtime joins them, the theme's first, into one stylesheet per theme version. The rules read the custom properties of the global settings (`--sb-color-accent`, …) and use logical properties only.
+
+A theme's text is in `locales/<language>.json`, ICU messages with the same keys in every language; `defineTheme({ locales, defaultLocale })` refuses catalogs whose keys differ. Components call `translator<typeof en>()`, whose keys are checked against the source catalog when the theme compiles. Client components receive their text as props.
 
 ## Data
 

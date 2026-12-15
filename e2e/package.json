@@ -8,6 +8,7 @@
     "install-browsers": "playwright install chromium",
     "lint": "eslint .",
     "test:e2e": "playwright test",
+    "test:visual": "node visual/run.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

@@ -1,5 +1,12 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "banner": {
+      "type": "collection-banner"
+    },
+    "products": {
+      "type": "collection-products"
+    }
+  },
+  "order": ["banner", "products"]
 }

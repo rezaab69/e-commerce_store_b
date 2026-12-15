@@ -1,6 +1,15 @@
 {
   "schemaVersion": 1,
   "sections": {
+    "hero": {
+      "type": "hero"
+    },
+    "featured": {
+      "type": "featured-collection"
+    },
+    "collections": {
+      "type": "collection-list"
+    },
     "intro": {
       "type": "rich-text",
       "settings": {
@@ -8,5 +17,5 @@
       }
     }
   },
-  "order": ["intro"]
+  "order": ["hero", "featured", "collections", "intro"]
 }

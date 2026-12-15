@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { StorefrontClient } from './data/client.ts';
 import type { TemplateKey } from './document/template.ts';
 import type { ResolvedSettings, SettingsSchema, StoredSettings } from './settings.ts';
+import type { MessageTree } from './text.ts';
 
 /** The settings of a definition that declares none: deliberately an empty object type. */
 // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- see above
@@ -85,6 +86,8 @@ export type Loader<S extends SettingsSchema, D> = (args: LoaderArgs<S>) => Promi
 
 export interface SectionProps<S extends SettingsSchema, B, D> {
   readonly section: { readonly id: string; readonly type: string };
+  /** Where the section is rendered: the header group knows it is on the home page, say. */
+  readonly route: RouteContext;
   readonly settings: ResolvedSettings<S>;
   /** The section's blocks in order, without the hidden ones. */
   readonly blocks: readonly BlockInstance<B>[];
@@ -113,6 +116,8 @@ export interface AnySectionDefinition {
   readonly presets: readonly { readonly name: string }[];
   readonly loader?: (args: never) => Promise<unknown>;
   readonly Component: (props: never) => ReactNode | Promise<ReactNode>;
+  /** The section's CSS (`css`), part of the theme's stylesheet. */
+  readonly styles?: string;
 }
 
 export interface SectionDefinition<
@@ -155,6 +160,8 @@ export interface SectionInput<
   /** Declared before `Component`, so that the component's `data` is typed from it. */
   readonly loader?: Loader<S, D>;
   readonly Component: SectionComponent<S, B[number], D>;
+  /** The section's CSS, written with `css`: the runtime puts it in the theme's stylesheet. */
+  readonly styles?: string;
 }
 
 /** A store's design data of one major version of a theme, as a migration receives it. */
@@ -181,6 +188,15 @@ export interface ThemeInput<S extends SettingsSchema> {
   /** The color schemes `color_scheme` settings choose from. */
   readonly colorSchemes?: readonly string[];
   readonly sections: readonly AnySectionDefinition[];
+  /** The theme's CSS before its sections' (`css`): tokens, base elements, shared components. */
+  readonly styles?: string;
+  /**
+   * The theme's text: one ICU catalog per language (`en`, `de`, ...), each with the same keys.
+   * The editor's labels and the shoppers' text live in them.
+   */
+  readonly locales?: Readonly<Record<string, MessageTree>>;
+  /** The language whose catalog is the source and the fallback; `en` unless declared. */
+  readonly defaultLocale?: string;
   /** By the major version they convert to: `{ 2: fromOneToTwo }`. */
   readonly migrations?: Readonly<Record<number, ThemeMigration>>;
 }

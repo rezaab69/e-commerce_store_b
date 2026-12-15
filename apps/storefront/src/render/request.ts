@@ -6,7 +6,7 @@
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
 import { createFormatters, textDirection } from '@sb/i18n';
-import type { StorefrontClient } from '@sb/theme-sdk';
+import type { StorefrontClient, ThemeDefinition } from '@sb/theme-sdk';
 import {
   configureRenderContext,
   createStorefrontClient,
@@ -20,6 +20,7 @@ import { env } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
 import { loadLayout, loadStore, type StoreSnapshot } from './page-data.ts';
 import { logEvent } from '../log.ts';
+import { themeText } from './theme-text.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
 
@@ -97,20 +98,53 @@ export function storeLanguage(snapshot: StoreSnapshot): {
 
 const renderContext = cache((): { value: RenderContext | null } => ({ value: null }));
 
-/** Sets what the primitives read for this request (`@sb/theme-sdk` primitives). */
-export function setRenderContext(snapshot: StoreSnapshot, previewToken: string | null): void {
-  const { locale, direction, t } = storeLanguage(snapshot);
-  renderContext().value = {
+/** What the primitives read when `theme` renders for a store of this name, language and zone. */
+export function renderContextFor(
+  theme: ThemeDefinition,
+  {
+    storeName,
     locale,
-    direction,
-    formatters: createFormatters({ locale, timeZone: snapshot.store.timezone }),
+    timeZone,
+    previewToken,
+  }: {
+    readonly storeName: string;
+    readonly locale: string;
+    readonly timeZone: string;
+    readonly previewToken: string | null;
+  },
+): RenderContext {
+  const t = translatorFor(locale);
+  return {
+    locale,
+    direction: textDirection(locale),
+    formatters: createFormatters({ locale, timeZone }),
     mode: previewToken === null ? 'live' : 'draft',
     previewToken,
     labels: {
       regularPrice: t('storefront.price.regular'),
       salePrice: t('storefront.price.sale'),
+      priceFrom: (price) => t('storefront.price.from', { price }),
     },
+    text: themeText(theme, { locale, timeZone }),
+    store: { name: storeName },
   };
+}
+
+/** Sets what the primitives read for this request (`@sb/theme-sdk` primitives). */
+export function setRenderContext(snapshot: StoreSnapshot, previewToken: string | null): void {
+  assignRenderContext(
+    renderContextFor(snapshot.definition, {
+      storeName: snapshot.store.name,
+      locale: snapshot.store.defaultLocale,
+      timeZone: snapshot.store.timezone,
+      previewToken,
+    }),
+  );
+}
+
+/** Sets the request's render context as given (the playground's). */
+export function assignRenderContext(value: RenderContext): void {
+  renderContext().value = value;
 }
 
 configureRenderContext(() => {

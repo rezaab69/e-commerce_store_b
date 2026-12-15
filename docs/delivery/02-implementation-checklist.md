@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 4 | In progress |
+| P3 | Storefront and theme engine | 10 | 5 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **26** | |
+| | **Total** | **82** | **27** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1296,14 +1296,67 @@ Follow-ups:
 
 **Covers:** SFR-003, SFR-006, SFR-010, THM-003, I18N-002 · **Depends on:** P3-WP4 · **Spec:** [Storefront §14][theme] · [UX §8][ux]
 
-- [ ] P3.5.1 — `themes/base`: theme definition, global settings, two style presets, design tokens
-- [ ] P3.5.2 — Layout sections: announcement bar, header (logo, menu, search, cart), footer
-- [ ] P3.5.3 — Home sections: hero, featured collection, collection list, image with text, rich text, multi-column
-- [ ] P3.5.4 — Product template: gallery, price, availability-aware variant picker with URL synchronization, quantity, buy buttons (connected in P4), description, recommendations
-- [ ] P3.5.5 — Collection, collection list, search, page, policy and 404 templates
-- [ ] P3.5.6 — Theme translations; locale-aware money, date and number formatting; right-to-left verified
-- [ ] P3.5.7 — Theme playground route rendering every section and preset
-- [ ] Verify — accessibility checks pass on every template; visual baselines are recorded for desktop and mobile in both text directions
+- [x] P3.5.1 — `themes/base`: theme definition, global settings, two style presets, design tokens
+- [x] P3.5.2 — Layout sections: announcement bar, header (logo, menu, search, cart), footer
+- [x] P3.5.3 — Home sections: hero, featured collection, collection list, image with text, rich text, multi-column
+- [x] P3.5.4 — Product template: gallery, price, availability-aware variant picker with URL synchronization, quantity, buy buttons (connected in P4), description, recommendations
+- [x] P3.5.5 — Collection, collection list, search, page, policy and 404 templates
+- [x] P3.5.6 — Theme translations; locale-aware money, date and number formatting; right-to-left verified
+- [x] P3.5.7 — Theme playground route rendering every section and preset
+- [x] Verify — accessibility checks pass on every template; visual baselines are recorded for desktop and mobile in both text directions
+
+Notes:
+
+- **The theme** (P3.5.1): `@sb/theme-base` 1.1.0, additive to 1.0.0 (storefront §13).
+  - Global settings in three groups: colors (background, surface, text, accent, text on the accent), typography (font scale, heading scale and weight) and layout (page width, section spacing, corner radius).
+  - Two style presets, `classic` (the defaults) and `midnight` (dark).
+  - Four color schemes a section can choose: `default`, `surface`, `inverse` and `accent`. `src/theme.test.tsx` checks that every scheme of both presets meets AA contrast.
+  - The design tokens are in `src/styles/base.ts`: they read the `--sb-*` properties the runtime makes of the settings and map them to the roles components use. Every rule uses logical properties.
+  - The type is the system font stack until P3.8.5's catalog.
+- **Sections** (P3.5.2 to P3.5.5): 17 sections, each with presets and an empty state.
+  - Layout: announcement bar, header and footer. The header has the logo or the store's name, a menu with submenus (`<details>`, so it works without JavaScript), search and cart, and a drawer on narrow screens.
+  - Home: hero, featured collection, collection list, image with text, rich text and multi-column.
+  - Product: `product-main` holds blocks the merchant orders: title, price, variant picker, quantity, buy buttons, description and text. Recommendations are their own section.
+  - Collection banner and products, collection grid, search, page and not-found. Every template document of the package uses them; policy and page share `main-page`.
+- **Product form** (P3.5.4): the only client component (`src/client/product-form.tsx`). The server renders every price, image and text and passes them in, so nothing is formatted in the browser.
+  - The picker marks values that are sold out with the other options as chosen, and disables combinations that do not exist.
+  - `?variant=<id>` picks the variant when the page loads, and a new choice replaces the parameter without adding a history entry.
+  - The buy form posts to `/cart/add`, which the cart answers from P4.
+- **SDK additions**, all additive:
+  - `css` and `styles` on themes and sections: one stylesheet per theme version, which the layout puts in the head outside every `Suspense` boundary, so pages are styled without JavaScript.
+  - `locales`, `defaultLocale` and `translator<typeof en>()`, with keys checked against the source catalog when the theme compiles. `defineTheme` refuses catalogs whose keys differ.
+  - The `Form` primitive, which keeps forms on the store's paths and carries the preview token.
+  - `currentStore()`, for a header without a logo.
+  - `route` in a section's props.
+  - `Price`'s `from` for products whose variants' prices differ.
+  - `storefront.collections.all()`.
+  - A sample store in `@sb/theme-sdk/runtime` (`sample.ts`) for the playground and themes' tests.
+- **Text and formatting** (P3.5.6): the theme ships an English catalog (`locales/en.json`). The storefront formats it with `use-intl` in the store's locale and time zone (`render/theme-text.ts`), so ICU numbers, plurals and dates follow the store (I18N-002); money goes through `Money` and `Price`. A store whose language the theme lacks reads English. The pseudo-locales `en-XA` and `ar-XB` pseudo-localize the English catalog: longer text and right to left, without translations.
+- **Playground** (P3.5.7): `/playground/<theme>/<locale>/<style>` renders every section with each of its presets, and `…/templates/<key>` each default template. Both use the storefront's own renderer over the sample store, and `?data=empty` renders them without data. It answers only in development and test, only on the stores domain itself: the proxy and the page both check (`PLAYGROUND_ENABLED`). Its answers are `noindex` and `no-store`.
+- **Visual baselines**: `pnpm --filter @sb/e2e test:visual` takes the screenshots in the Playwright container of the version the package uses, so every machine renders the same pixels. It runs against `pnpm dev`, and `-- --update-snapshots` rewrites the baselines. They are in `e2e/visual/baselines/`: 40 images, covering eight templates and two presets, desktop and mobile, both directions. CI compares them from P3.10.3.
+- **Deviations.**
+  - The theme ships English only, as the platform does today; other languages are added as catalogs with the same keys.
+  - No section shows a date yet. Blogs and articles, which do, come in P5; date formatting is tested on the storefront's theme text.
+  - The base theme's tests and the API's tests of provisioning read the version from the package instead of `1.0.0`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: accessibility | `e2e/tests/theme.spec.ts` runs axe on every template and on every section with its presets, in both style presets and both directions, with data and empty. It runs on a provisioned store's product, home, collection list and search pages too, desktop and mobile; all passed |
+  | Verify: visual baselines | 40 baselines recorded; a fresh `test:visual` run against them: 40 passed |
+  | Product page | The end-to-end test picks variants on a real store. The address follows the choice and opens on it. A sold-out variant disables the button, and a combination that does not exist cannot be picked |
+  | `pnpm test` | `@sb/theme-sdk` 152, `@sb/theme-base` 42, `@sb/storefront` 125, `@sb/i18n` 955, `@sb/api` 1,103 passed; `pnpm coverage:report` passed for every package (`@sb/theme-base` 98.0 % of lines, floor 70 %; `@sb/storefront` 99.1 %) |
+  | `pnpm test:e2e` | 47 of 48 passed in the full run. J2 (desktop), in the admin and not changed here, timed out while the development server compiled the product page. The three tests after it in the serial block did not run. `journeys.spec.ts` run again: 12 passed |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed, package by package for memory; the manifest check reports `manifest.json` up to date |
+  | `pnpm --filter @sb/storefront build` | Passed, with the playground route built but closed outside development and test |
+  | `pnpm test:integration` | Only the themes module's, whose test changed: 7 passed against the containers. The full run was not repeated |
+
+Follow-ups:
+
+- P3.10.3: compare the visual baselines in CI; a keyboard-only journey on the reference theme.
+- P3.8.5: the theme's fonts from the curated catalog.
+- P4: connect the buy buttons to the cart.
+- `journeys.spec.ts` J2 timed out once while the development server compiled a page; quarantine it if it happens again (testing strategy §9).
 
 ### P3-WP6 — Navigation and theme settings in the admin
 
