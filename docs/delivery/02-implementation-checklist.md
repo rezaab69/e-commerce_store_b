@@ -1412,7 +1412,8 @@ Notes:
   | `pnpm api:diff`, `pnpm openapi` | No breaking change in any document. The recursive menu schemas generate (`MenuItem`, `MenuItemInput`, `StorefrontMenuItem`), and `ids` is an optional parameter |
   | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in 723 files; gitleaks: no leaks; the audit reports only advisories below the blocking severity, in dependencies this change does not touch; licenses: all permitted |
   | `pnpm build` | The admin, the storefront and the API built. `pnpm check:budgets`: the admin's initial JavaScript is 214 kB of 300 kB gzip |
-  | Not run | `security:workflows` and the container images. They run in the pull request's checks |
+  | Not run locally | `security:workflows` and the container images. They passed in the pull request's checks |
+  | Pull request's end-to-end job | The first run failed one test: `storefront.spec.ts` (mobile) could not set up its merchant because the Auth API answered `429` to its sign-in. The new spec adds sign-ins, and CI ran fast enough to pass the limit of 5 a minute per IP. The e2e helper `support/merchant.ts` now waits as long as `Retry-After` says, for at most a minute in all, and sends again. Seven sign-ups at once against `pnpm dev`: three answered `429`, were sent again 30 s later, and all seven succeeded. `online-store`, `storefront` and `theme` specs on both viewports: 30 passed |
 
 Follow-ups:
 
