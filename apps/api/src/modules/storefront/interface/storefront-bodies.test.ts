@@ -156,6 +156,7 @@ describe('the bodies of the Storefront API', () => {
       productTypes: [{ value: 'Lamp', count: 2 }],
       tags: [{ value: 'sale', count: 1 }],
       availability: { available: 1, unavailable: 1 },
+      options: [{ name: 'Size', values: [{ value: 'L', count: 2 }] }],
     };
     const body = facetsBody({ ...counts, price: { min: 500, max: 700 } }, 'EUR');
 
@@ -164,6 +165,7 @@ describe('the bodies of the Storefront API', () => {
       min: { amount: 500, currency: 'EUR' },
       max: { amount: 700, currency: 'EUR' },
     });
+    expect(body?.options).toEqual(counts.options);
     expect(facetsBody({ ...counts, price: null }, 'EUR')?.price).toBeNull();
     expect(facetsBody(null, 'EUR')).toBeNull();
   });

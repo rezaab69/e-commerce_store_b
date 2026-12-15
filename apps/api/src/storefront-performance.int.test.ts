@@ -1,8 +1,9 @@
 // The Storefront API on the large store (P3-WP3 Verify): 10,000 products, all in one collection,
 // and every kind of read through the API timed against NFR-PERF-03: 200 ms at the 95th percentile
 // for reads the API works out, which all of these are until it has a cache of its own (P3-WP9),
-// and 50 ms for a read whose answer the caller already has (304). The numbers are a regression
-// gate on a developer machine or CI runner, not a production benchmark.
+// and 50 ms for a read whose answer the caller already has (304). Predictive search and plain
+// searches against NFR-PERF-07 (P3-WP7 Verify): 100 ms. The numbers are a regression gate on a
+// developer machine or CI runner, not a production benchmark.
 import { PUBLISHABLE_KEY_HEADER } from '@sb/contracts';
 import { systemClock } from '@sb/core';
 import { largeCatalogLevelsStatement, largeCatalogStatements } from '@sb/db';
@@ -16,6 +17,7 @@ import { reindexRun, requestStoreReindex } from './modules/search/infrastructure
 import { producerQueueOptions } from './runtime/queue/job.ts';
 
 const UNCACHED_P95_MS = 200;
+const INSTANT_SEARCH_P95_MS = 100;
 const CACHED_P95_MS = 50;
 const RUNS = 40;
 const WARM_UP = 5;
@@ -147,6 +149,25 @@ const READS = [
     'a filtered collection by hand',
     '/collections/by-hand/products?limit=48&facets=true&tag=summer',
   ],
+  [
+    'a collection filtered by options',
+    '/collections/everything/products?limit=48&facets=true&option=Size%3AM&option=Color%3ABlack',
+  ],
+  [
+    'a search with facets and filters',
+    '/search?q=wool&limit=48&facets=true&vendor=Acme&tag=winter',
+  ],
+  ['a search by price', '/search?q=lamp&limit=48&sort=price'],
+] as const;
+
+/** What a shopper types, letter by letter, and what one finds (NFR-PERF-07). */
+const INSTANT_SEARCHES = [
+  ['a first word', '/search/suggest?q=wo'],
+  ['a word and a half', '/search/suggest?q=wool%20sc'],
+  ['a mistyped word', '/search/suggest?q=ceramc%20mgu'],
+  ['ten of each', '/search/suggest?q=oak&limit=10'],
+  ['a page of results', '/search?q=linen%20shirt&limit=24'],
+  ['results by relevance with a typo', '/search?q=candel&limit=24'],
 ] as const;
 
 describe('the Storefront API on 10,000 products (NFR-PERF-03)', () => {
@@ -156,6 +177,16 @@ describe('the Storefront API on 10,000 products (NFR-PERF-03)', () => {
     process.stdout.write(`storefront p95: ${name} ${millis.toFixed(1)} ms\n`);
     expect(millis).toBeLessThanOrEqual(UNCACHED_P95_MS);
   });
+
+  it.for(INSTANT_SEARCHES)(
+    'searches %s within the budget of instant search (NFR-PERF-07)',
+    async ([name, path], { annotate }) => {
+      const millis = await timed(path, 200);
+      await annotate(`p95 ${millis.toFixed(1)} ms`);
+      process.stdout.write(`storefront p95: instant search, ${name} ${millis.toFixed(1)} ms\n`);
+      expect(millis).toBeLessThanOrEqual(INSTANT_SEARCH_P95_MS);
+    },
+  );
 
   it('answers what the caller already has within the budget of cached reads', async () => {
     const { headers } = await read('/products/wool-scarf-8');

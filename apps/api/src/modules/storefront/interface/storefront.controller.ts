@@ -18,7 +18,9 @@ import {
   listStorefrontRecommendations,
   type RouteInput,
   type RouteReplyBody,
+  searchStorefrontProducts,
   type StorefrontMenuItem,
+  suggestStorefrontSearch,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
 
@@ -342,6 +344,64 @@ export class StorefrontController {
         ...productTags(data),
       ],
       filter === null && !query.facets ? 'tagged' : 'brief',
+    );
+  }
+
+  @Endpoint(searchStorefrontProducts)
+  async search(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { query }: RouteInput<typeof searchStorefrontProducts>,
+  ): Answer<typeof searchStorefrontProducts> {
+    const filter = filterOf(query);
+    const cursorKey = cursorKeyOf(query.sort, filter, query.q);
+    const position = orProblem(positionOf(query.cursor, cursorKey, true));
+    const page = orProblem(
+      await this.#reads.search(caller.context, {
+        q: query.q,
+        order: orderOf(query.sort),
+        filter,
+        facets: query.facets,
+        offset: position?.kind === 'offset' ? position.offset : 0,
+        limit: query.limit,
+      }),
+    );
+    const { currencyCode } = caller.profile;
+    const data = page.products.map((card) => summaryBody(card, currencyCode));
+    const nextCursor =
+      page.next === null
+        ? null
+        : encodeCursor(cursorKey, cursorValuesOf({ kind: 'offset', offset: page.next }));
+    // A product that starts to match appears with the next answer: results are fresh briefly.
+    return this.#answer(
+      caller,
+      {
+        data,
+        page: { nextCursor, hasMore: page.next !== null },
+        total: page.total,
+        facets: facetsBody(page.facets, currencyCode),
+      },
+      productTags(data),
+      'brief',
+    );
+  }
+
+  @Endpoint(suggestStorefrontSearch)
+  async suggest(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { query }: RouteInput<typeof suggestStorefrontSearch>,
+  ): Answer<typeof suggestStorefrontSearch> {
+    const found = orProblem(await this.#reads.suggest(caller.context, query.q, query.limit));
+    const products = found.products.map((card) => summaryBody(card, caller.profile.currencyCode));
+    const collections = found.collections.map(({ id, handle, title }) => ({
+      id: encodeTypeId(ID_PREFIXES.collection, id),
+      handle,
+      title,
+    }));
+    return this.#answer(
+      caller,
+      { products, collections },
+      [...productTags(products), ...collections.map(({ id }) => cacheTags.collection(id))],
+      'brief',
     );
   }
 }

@@ -542,6 +542,15 @@ describe('filters and facets (P3.3.2)', () => {
         min: { amount: 1_500, currency: 'EUR' },
         max: { amount: 20_000, currency: 'EUR' },
       },
+      options: [
+        {
+          name: 'Color',
+          values: [
+            { value: 'Black', count: 1 },
+            { value: 'White', count: 1 },
+          ],
+        },
+      ],
     });
   });
 
@@ -555,6 +564,9 @@ describe('filters and facets (P3.3.2)', () => {
     ['price[gt]=1500&price[lte]=20000&sort=price', ['Desk lamp', 'Arc lamp']],
     ['vendor=Lumen&sort=title', ['Desk lamp', 'Lamp shade']],
     ['vendor=Lumen&sort=-createdAt', ['Lamp shade', 'Desk lamp']],
+    ['option=Color%3AWhite', ['Desk lamp']],
+    ['option=color%3Awhite&option=Color%3AGreen', ['Desk lamp']],
+    ['option=Color%3AGreen', []],
     ['vendor=Nobody', []],
     [`vendor=${encodeURIComponent('x" OR store_id != "')}`, []],
   ])('filters by %s', async (query, expected) => {
@@ -598,6 +610,114 @@ describe('filters and facets (P3.3.2)', () => {
 
     expect(facets.vendors).toHaveLength(2);
     expect(facets.productTypes).toEqual([{ value: 'Lamp', count: 1 }]);
+  });
+});
+
+describe('search (P3.7.1)', () => {
+  const search = (query: string, publishableKey = key) =>
+    shop(`/search?${query}`, {}, publishableKey);
+
+  beforeAll(async () => {
+    await eventually(
+      async () => ids((await search('q=lamp')).body).length === 3,
+      'the products are searchable',
+    );
+  });
+
+  it.each([
+    ['q=lamp', ['Desk lamp', 'Lamp shade', 'Arc lamp']],
+    ['q=shdae', ['Lamp shade']],
+    ['q=lumen', ['Desk lamp', 'Lamp shade']],
+    ['q=lamp&sort=price', ['Lamp shade', 'Desk lamp', 'Arc lamp']],
+    ['q=lamp&sort=-title', ['Lamp shade', 'Desk lamp', 'Arc lamp']],
+    ['q=lamp&available=false', ['Arc lamp']],
+    ['q=lamp&option=Color%3ABlack', ['Desk lamp']],
+    ['q=secret', []],
+    ['q=lamp&vendor=Nobody', []],
+  ])('finds what %s asks for, and only active products', async (query, expected) => {
+    const reply = await search(query);
+
+    expect(reply.status, reply.text).toBe(200);
+    const found = titles(reply.body);
+    // By relevance, the order among equals is the engine's own.
+    expect(query.includes('sort=') ? found : [...found].sort()).toEqual(
+      query.includes('sort=') ? expected : [...expected].sort(),
+    );
+    // The engine's count: the ghost lamp above, hidden behind the index's back, is in it.
+    expect(reply.body.total).toBeGreaterThanOrEqual(expected.length);
+    expect(reply.body.total).toBeLessThanOrEqual(expected.length + 1);
+  });
+
+  it('counts the facets of the results', async () => {
+    const { body } = await search('q=lamp&facets=true&vendor=Lumen');
+    const facets = body.facets as { vendors: unknown[]; productTypes: unknown[] };
+
+    // With the ghost lamp's vendor when that test ran first: the index has not seen it go.
+    expect(facets.vendors).toEqual(
+      expect.arrayContaining([
+        { value: 'Lumen', count: 2 },
+        { value: 'North', count: 1 },
+      ]),
+    );
+    expect(facets.productTypes).toEqual([
+      { value: 'Accessory', count: 1 },
+      { value: 'Lamp', count: 1 },
+    ]);
+  });
+
+  it('pages through the results, with a cursor of these words only', async () => {
+    const seen: string[] = [];
+    let cursor = '';
+    do {
+      const { body, text, status } = await search(`q=lamp&sort=title&limit=2${cursor}`);
+      expect(status, text).toBe(200);
+      seen.push(...titles(body));
+      const { nextCursor } = body.page as { nextCursor: string | null };
+      cursor = nextCursor === null ? '' : `&cursor=${encodeURIComponent(nextCursor)}`;
+      if (nextCursor !== null) {
+        const other = await search(`q=shade&sort=title&limit=2${cursor}`);
+        expect(other.status).toBe(422);
+      }
+    } while (cursor !== '');
+
+    expect(seen).toEqual(['Arc lamp', 'Desk lamp', 'Lamp shade']);
+  });
+
+  it('never finds another store’s products', async () => {
+    const reply = await search('q=lamp', otherKey);
+    const suggested = await shop('/search/suggest?q=lam', {}, otherKey);
+
+    expect(reply.status, reply.text).toBe(200);
+    expect(reply.body).toMatchObject({ data: [], total: 0 });
+    expect(suggested.body).toEqual({ products: [], collections: [] });
+  });
+
+  it('suggests products while a shopper types, and published collections by title', async () => {
+    const reply = await shop('/search/suggest?q=lam&limit=2');
+    const hidden = await shop('/search/suggest?q=secret');
+
+    expect(reply.status, reply.text).toBe(200);
+    expect(reply.body.products).toHaveLength(2);
+    expect(reply.body.collections).toEqual([
+      { id: fixture.lamps.id, handle: 'lamps', title: 'Lamps' },
+    ]);
+    expect(reply.headers.get('cache-control')).toBe('private, max-age=30');
+    expect(hidden.body).toEqual({ products: [], collections: [] });
+  });
+
+  it.each([
+    '/search',
+    '/search?q=',
+    `/search?q=${'x'.repeat(201)}`,
+    '/search?q=lamp&option=Color',
+    '/search?q=%22%20OR%20store_id%20!%3D%20%22',
+    '/search/suggest?q=lamp&limit=0',
+    '/search/suggest?q=%25_%5C',
+  ])('answers %s without failing', async (path) => {
+    const reply = await shop(path);
+
+    expect([200, 422], reply.text).toContain(reply.status);
+    expect(reply.text).not.toContain('SECRET');
   });
 });
 

@@ -48,7 +48,7 @@ export interface StorefrontCatalogDependencies {
   readonly catalog: Pick<StorefrontCatalog, keyof StorefrontCatalog>;
   readonly availability: Pick<InventoryAvailability, 'forSale'>;
   readonly media: Pick<MediaAccess, 'views'>;
-  readonly filtering: Pick<ProductFiltering, 'matching' | 'facets'>;
+  readonly filtering: Pick<ProductFiltering, 'matching' | 'facets' | 'search' | 'suggest'>;
   /** Reports that the search engine did not answer. */
   readonly onEngineFailure: (error: unknown) => void;
 }

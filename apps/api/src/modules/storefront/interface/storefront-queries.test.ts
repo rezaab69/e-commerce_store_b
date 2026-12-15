@@ -38,6 +38,25 @@ describe('filterOf', () => {
     ).toEqual({ available: false, vendor: ['A', 'B'], productType: ['T'], tags: ['x'] });
   });
 
+  it('groups the values of each option, case aside', () => {
+    expect(
+      filterOf({
+        ...page,
+        option: [
+          { name: 'Color', value: 'Red' },
+          { name: 'Size', value: 'L' },
+          { name: 'color', value: 'Blue' },
+        ],
+      }),
+    ).toEqual({
+      options: [
+        { name: 'Color', values: ['Red', 'Blue'] },
+        { name: 'Size', values: ['L'] },
+      ],
+    });
+    expect(filterOf({ ...page, option: [] })).toBeNull();
+  });
+
   it.each([
     [{ 'price[gte]': 100 }, { priceMin: 100 }],
     [{ 'price[gt]': 100 }, { priceMin: 101 }],
@@ -84,9 +103,12 @@ describe('the cursor of a collection', () => {
       cursorKeyOf('price', null),
       cursorKeyOf('price', { vendor: ['A'] }),
       cursorKeyOf('price', { vendor: ['B'] }),
+      cursorKeyOf('price', { vendor: ['B'] }, 'lamp'),
+      cursorKeyOf('price', { vendor: ['B'] }, 'lamps'),
+      cursorKeyOf(undefined, null, 'lamps'),
     ];
 
-    expect(new Set(keys).size).toBe(4);
+    expect(new Set(keys).size).toBe(7);
   });
 
   it.each([

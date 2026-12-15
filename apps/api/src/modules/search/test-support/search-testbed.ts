@@ -114,6 +114,15 @@ class InMemoryEngine implements SearchEngine {
     });
   }
 
+  async searchIds(
+    index: string,
+    storeId: Uuid,
+    query: ProductSearchQuery,
+  ): Promise<{ readonly ids: readonly string[]; readonly total: number }> {
+    const { hits, total } = await this.search(index, storeId, query);
+    return { ids: hits.map(({ id }) => id), total };
+  }
+
   indexNames(prefix: string): Promise<readonly string[]> {
     return Promise.resolve([...this.indexes.keys()].filter((name) => name.startsWith(prefix)));
   }

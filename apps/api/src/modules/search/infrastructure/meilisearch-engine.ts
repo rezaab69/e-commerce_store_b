@@ -77,6 +77,7 @@ export class MeilisearchEngine implements SearchEngine {
     if (!settingsDiffer(current, settings)) return;
     await this.#applied(
       this.#client.index(index).updateSettings({
+        rankingRules: [...settings.rankingRules],
         searchableAttributes: [...settings.searchableAttributes],
         filterableAttributes: [...settings.filterableAttributes],
         sortableAttributes: [...settings.sortableAttributes],
@@ -128,9 +129,9 @@ export class MeilisearchEngine implements SearchEngine {
     requests: readonly FacetRequest[],
   ): Promise<readonly FacetCounts[]> {
     const { results } = await this.#client.multiSearch({
-      queries: requests.map(({ filter, facets }) => ({
+      queries: requests.map(({ q, filter, facets }) => ({
         indexUid: index,
-        q: '',
+        q: q ?? '',
         filter: productFilter(storeId, filter),
         facets: [...facets],
         limit: 0,
@@ -164,6 +165,21 @@ export class MeilisearchEngine implements SearchEngine {
       ...(query.sort === undefined ? {} : { sort: [...query.sort] }),
     });
     return { hits: response.hits, total: response.estimatedTotalHits };
+  }
+
+  async searchIds(
+    index: string,
+    storeId: Uuid,
+    query: ProductSearchQuery,
+  ): Promise<{ readonly ids: readonly string[]; readonly total: number }> {
+    const response = await this.#client.index<{ id: string }>(index).search(query.q, {
+      filter: productFilter(storeId, query.filter),
+      attributesToRetrieve: ['id'],
+      offset: query.offset,
+      limit: query.limit,
+      ...(query.sort === undefined ? {} : { sort: [...query.sort] }),
+    });
+    return { ids: response.hits.map(({ id }) => id), total: response.estimatedTotalHits };
   }
 
   async indexNames(prefix: string): Promise<readonly string[]> {

@@ -11,7 +11,7 @@ import { z } from 'zod';
 
 import { type CursorValue, decodeCursor } from '../../../runtime/http/pagination.ts';
 import type { ShownReference } from '../../catalog/index.ts';
-import type { CollectionFilter } from '../../search/index.ts';
+import type { ProductFilter } from '../../search/index.ts';
 import type { CollectionOrder, CollectionPosition } from '../application/storefront-reads.ts';
 
 type Entity = 'product' | 'collection' | 'menu';
@@ -94,8 +94,21 @@ export function listRequest({ limit, cursor, sort }: ListQuery): Result<ListRequ
 
 type CollectionQuery = RouteInput<typeof listStorefrontCollectionProducts>['query'];
 
-/** The filters of a query, `null` when it has none. */
-export function filterOf(query: CollectionQuery): CollectionFilter | null {
+/** The values of each option a query names, its first spelling kept; names compare case aside. */
+function optionsOf(
+  pairs: readonly { readonly name: string; readonly value: string }[],
+): NonNullable<ProductFilter['options']> {
+  const options = new Map<string, { name: string; values: string[] }>();
+  for (const { name, value } of pairs) {
+    const option = options.get(name.toLowerCase()) ?? { name, values: [] };
+    option.values.push(value);
+    options.set(name.toLowerCase(), option);
+  }
+  return [...options.values()];
+}
+
+/** The filters of a collection's query or a search's, `null` when it has none. */
+export function filterOf(query: CollectionQuery): ProductFilter | null {
   const price = rangeOf<'price', number>(query, 'price');
   // Amounts are whole minor units, so an exclusive bound is the next one.
   const priceMin = Math.max(price.gte ?? 0, price.gt === undefined ? 0 : price.gt + 1);
@@ -103,11 +116,14 @@ export function filterOf(query: CollectionQuery): CollectionFilter | null {
     price.lte ?? Number.MAX_SAFE_INTEGER,
     price.lt === undefined ? Number.MAX_SAFE_INTEGER : price.lt - 1,
   );
-  const filter: CollectionFilter = {
+  const filter: ProductFilter = {
     ...(query.available === undefined ? {} : { available: query.available }),
     ...(query.vendor === undefined ? {} : { vendor: query.vendor }),
     ...(query.productType === undefined ? {} : { productType: query.productType }),
     ...(query.tag === undefined ? {} : { tags: query.tag }),
+    ...(query.option === undefined || query.option.length === 0
+      ? {}
+      : { options: optionsOf(query.option) }),
     ...(price.gte === undefined && price.gt === undefined ? {} : { priceMin }),
     ...(price.lte === undefined && price.lt === undefined ? {} : { priceMax }),
   };
@@ -125,12 +141,16 @@ export function orderOf(sort: CollectionQuery['sort']): CollectionOrder {
   };
 }
 
-/** A cursor belongs to its sort and filters: the offset of another filter is another product. */
+/**
+ * A cursor belongs to its sort, its filters and, in search, its words: the offset of another
+ * filter or search is another product.
+ */
 export function cursorKeyOf(
   sort: CollectionQuery['sort'],
-  filter: CollectionFilter | null,
+  filter: ProductFilter | null,
+  q?: string,
 ): string {
-  const key = sort ?? 'default';
+  const key = `${q === undefined ? '' : `${JSON.stringify(q)}|`}${sort ?? 'default'}`;
   return filter === null ? key : `${key}|${JSON.stringify(filter)}`;
 }
 

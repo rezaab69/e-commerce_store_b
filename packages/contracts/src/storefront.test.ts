@@ -11,14 +11,22 @@ import {
   getStorefrontProduct,
   listStorefrontCollectionProducts,
   listStorefrontProducts,
+  optionFilterValue,
+  parseOptionFilterValue,
+  searchStorefrontProducts,
   STOREFRONT_ROUTES,
+  suggestStorefrontSearch,
 } from './storefront.ts';
 
 const PRODUCT_A = 'prod_01h455vb4pex5vsknk084sn02q';
 const PRODUCT_B = 'prod_01h455vb4pex5vsknk084sn02r';
 
 function queryOf(
-  route: typeof listStorefrontProducts | typeof listStorefrontCollectionProducts,
+  route:
+    | typeof listStorefrontProducts
+    | typeof listStorefrontCollectionProducts
+    | typeof searchStorefrontProducts
+    | typeof suggestStorefrontSearch,
   query: Record<string, unknown>,
 ) {
   return parseRouteInput(route, {
@@ -77,6 +85,63 @@ describe('the Storefront API contracts', () => {
           facets: true,
         },
       },
+    });
+  });
+
+  it('reads an option filter as its option and value, whatever either holds', () => {
+    const odd = optionFilterValue('Fit: slim \\ wide', 'a:b');
+    const input = queryOf(listStorefrontCollectionProducts, {
+      option: [optionFilterValue('Color', 'Red'), ' Size : L ', odd],
+    });
+
+    expect(odd).toBe('Fit\\: slim \\\\ wide:a:b');
+    expect(parseOptionFilterValue(odd)).toEqual({ name: 'Fit: slim \\ wide', value: 'a:b' });
+    expect(input).toMatchObject({
+      ok: true,
+      value: {
+        query: {
+          option: [
+            { name: 'Color', value: 'Red' },
+            { name: 'Size', value: 'L' },
+            { name: 'Fit: slim \\ wide', value: 'a:b' },
+          ],
+        },
+      },
+    });
+  });
+
+  it.each([
+    ['no separator', 'Red'],
+    ['no option', ':Red'],
+    ['no value', 'Color: '],
+    ['only an escaped separator', 'Color\\:Red'],
+  ])('refuses an option filter with %s', (_, option) => {
+    expect(parseOptionFilterValue(option)).toBeNull();
+    expect(queryOf(listStorefrontCollectionProducts, { option })).toMatchObject({
+      ok: false,
+      error: { code: 'validation_error', issues: [{ path: 'option[0]' }] },
+    });
+  });
+
+  it('searches with the filters of a collection, and asks for the words', () => {
+    expect(
+      queryOf(searchStorefrontProducts, { q: ' lantern ', vendor: 'Acme', sort: '-price' }),
+    ).toMatchObject({
+      ok: true,
+      value: { query: { q: 'lantern', vendor: ['Acme'], sort: '-price', facets: false } },
+    });
+    for (const query of [{}, { q: '  ' }, { q: 'x'.repeat(201) }]) {
+      expect(queryOf(searchStorefrontProducts, query)).toMatchObject({ ok: false });
+    }
+  });
+
+  it('suggests a few of each kind, ten at most', () => {
+    expect(queryOf(suggestStorefrontSearch, { q: 'lan' })).toMatchObject({
+      ok: true,
+      value: { query: { q: 'lan', limit: 4 } },
+    });
+    expect(queryOf(suggestStorefrontSearch, { q: 'lan', limit: '11' })).toMatchObject({
+      ok: false,
     });
   });
 

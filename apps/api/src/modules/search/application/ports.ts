@@ -24,6 +24,8 @@ export interface ProductSearchResult {
 }
 
 export interface FacetRequest {
+  /** The words of a search whose results are counted; all documents that match without. */
+  readonly q?: string;
   readonly filter: ProductSearchFilter;
   /** Attributes of the index's filterable set. */
   readonly facets: readonly string[];
@@ -66,6 +68,12 @@ export interface SearchEngine {
   ): Promise<readonly FacetCounts[]>;
   count(index: string, storeId: Uuid): Promise<number>;
   search(index: string, storeId: Uuid, query: ProductSearchQuery): Promise<ProductSearchResult>;
+  /** As `search`, with the identifiers of the hits only. */
+  searchIds(
+    index: string,
+    storeId: Uuid,
+    query: ProductSearchQuery,
+  ): Promise<{ readonly ids: readonly string[]; readonly total: number }>;
   /** The names of the indexes that start with `prefix`. */
   indexNames(prefix: string): Promise<readonly string[]>;
   /** Swaps the documents and settings of two indexes at once. */
