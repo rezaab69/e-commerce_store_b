@@ -1478,6 +1478,7 @@ Notes:
   | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in 735 files; gitleaks: no leaks. The audit reports only advisories below the blocking severity (minimatch, moderate and low), in dependencies this change does not touch. Licenses: all permitted |
   | `pnpm build` | The admin, the storefront and the API built. `pnpm check:budgets`: the admin's initial JavaScript is 214.1 kB of 300 kB gzip |
   | Not run locally | `security:workflows` and the container images: they run in the pull request's checks |
+  | Pull request checks, first run | Two failed. End to end: the search spec's wait for indexing saw "0 results" for 30 s. Its first visit came before the worker had indexed, and that answer is fresh for 30 s (`private, max-age=30`), so the storefront kept serving it. Locally the first visit compiled the page long enough for the indexing to finish first. The wait now allows for one answer's freshness (75 s, in a 90 s test); the spec then passed 8 of 8 locally. Unit tests: the admin's products list test did not find its table within Testing Library's 1 s default. It has failed this way on `main` too (runs 49221608048 and 49650668712). The admin's tests now wait up to 5 s (`asyncUtilTimeout`) and pass 174 of 174. The integration tests, lint, static analysis, builds and the three container images passed |
 
 Follow-ups:
 

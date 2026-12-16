@@ -83,13 +83,16 @@ test.describe.serial('storefront search and filtering', () => {
   });
 
   test('waits for the worker to index the catalog', async ({ page }) => {
-    // The worker indexes changes within seconds (P2-WP5); until then search finds nothing.
+    // The worker indexes changes within seconds (P2-WP5); until then search finds nothing. Search
+    // answers are fresh for 30 s (`private, max-age=30`) and the storefront keeps them that long,
+    // so an answer from before the indexing is served until it expires: wait for both.
+    test.setTimeout(90_000);
     await expect(async () => {
       await page.goto(storeUrl(handle, '/search?q=lamp'));
       await expect(page.getByRole('status').filter({ hasText: 'results for' })).toHaveText(
         '2 results for “lamp”',
       );
-    }).toPass({ timeout: 30_000 });
+    }).toPass({ timeout: 75_000 });
   });
 
   test('filters and sorts a collection, the choices in its address', async ({ page }) => {
