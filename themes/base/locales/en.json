@@ -43,7 +43,17 @@
     "title": "Search",
     "label": "Search the store",
     "placeholder": "What are you looking for?",
-    "submit": "Search"
+    "submit": "Search",
+    "results": "{count, plural, one {# result} other {# results}} for “{query}”",
+    "noResults": "No products match “{query}”. Check the spelling, or try fewer or other words.",
+    "unavailable": "Search is unavailable for a moment. Please try again shortly.",
+    "suggestions": {
+      "label": "Suggestions",
+      "products": "Products",
+      "collections": "Collections",
+      "viewAll": "See all results",
+      "unavailable": "Suggestions are unavailable for a moment."
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -83,7 +93,9 @@
     "collections": "Collections",
     "productCount": "Products to show",
     "menu": "Menu",
-    "showVendor": "Show vendor"
+    "showVendor": "Show vendor",
+    "showFilters": "Show filters and sorting",
+    "productsPerPage": "Products per page"
   },
   "groups": {
     "colors": "Colors",
@@ -235,5 +247,41 @@
     "text": {
       "name": "Text"
     }
+  },
+  "listing": {
+    "filters": "Filters",
+    "sortBy": "Sort by",
+    "sorts": {
+      "relevance": "Relevance",
+      "featured": "Featured",
+      "titleAscending": "Name, A to Z",
+      "titleDescending": "Name, Z to A",
+      "priceAscending": "Price, low to high",
+      "priceDescending": "Price, high to low",
+      "newest": "Newest",
+      "oldest": "Oldest"
+    },
+    "availability": "Availability",
+    "inStockOnly": "In stock only",
+    "soldOut": "Sold out",
+    "inStock": "In stock",
+    "price": "Price",
+    "minPrice": "From",
+    "maxPrice": "To",
+    "vendor": "Brand",
+    "productType": "Product type",
+    "tag": "Tag",
+    "facetValue": "{value} ({count})",
+    "apply": "Apply",
+    "activeFilters": "Active filters",
+    "removeFilter": "Remove filter: {label}",
+    "clearAll": "Clear all",
+    "priceAtLeast": "From {price}",
+    "priceAtMost": "Up to {price}",
+    "pages": "Pages",
+    "nextPage": "Next page",
+    "firstPage": "First page",
+    "filtersUnavailable": "Filters are unavailable for a moment, so every product of the collection is shown.",
+    "noMatch": "No products match these filters."
   }
 }

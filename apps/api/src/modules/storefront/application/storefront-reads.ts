@@ -2,7 +2,9 @@
 // catalog, with their images from the media library and whether they can be bought from inventory.
 // A filtered collection page takes its products' identifiers from the search engine, between two
 // units of work and never inside one, and reads the products from the catalog again: an index
-// that is behind can show a page a product short, never one shoppers may not see.
+// that is behind can show a page a product short, never one shoppers may not see. Search and its
+// suggestions (P3.7.1) follow the same rule.
+import { SEARCH_RESULTS_MAX } from '@sb/contracts';
 import {
   type AppError,
   appError,
@@ -22,7 +24,7 @@ import type {
   ShownReference,
 } from '../../catalog/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
-import type { CollectionFacets, CollectionFilter, FilteredOrder } from '../../search/index.ts';
+import type { FilteredOrder, ProductFacets, ProductFilter } from '../../search/index.ts';
 import type { Outcome, StorefrontCatalogDependencies } from './ports.ts';
 
 type MediaView =
@@ -69,7 +71,7 @@ export type CollectionPosition =
 export interface CollectionPageRequest {
   readonly order: CollectionOrder;
   /** `null` without filters. */
-  readonly filter: CollectionFilter | null;
+  readonly filter: ProductFilter | null;
   readonly facets: boolean;
   readonly position: CollectionPosition | null;
   readonly limit: number;
@@ -80,7 +82,33 @@ export interface CollectionPage {
   readonly products: readonly ProductCard[];
   readonly next: CollectionPosition | null;
   /** `null` when not asked for, or when the engine did not answer. */
-  readonly facets: CollectionFacets | null;
+  readonly facets: ProductFacets | null;
+}
+
+export interface SearchRequest {
+  /** The words, trimmed. */
+  readonly q: string;
+  /** `null` for the most relevant first. */
+  readonly order: FilteredOrder | null;
+  readonly filter: ProductFilter | null;
+  readonly facets: boolean;
+  readonly offset: number;
+  readonly limit: number;
+}
+
+export interface SearchPage {
+  readonly products: readonly ProductCard[];
+  /** As the engine estimates it. */
+  readonly total: number;
+  /** The offset of the next page; `null` on the last. */
+  readonly next: number | null;
+  /** `null` when not asked for. */
+  readonly facets: ProductFacets | null;
+}
+
+export interface Suggestions {
+  readonly products: readonly ProductCard[];
+  readonly collections: readonly ShownCollection[];
 }
 
 /** The most products a filtered page in the merchant's order looks at: a manual collection's all. */
@@ -97,6 +125,10 @@ const REORDERED = validationError([
 const ENGINE_UNAVAILABLE = appError(
   'provider_unavailable',
   'Filters are unavailable for a moment. The collection can be read without them.',
+);
+const SEARCH_UNAVAILABLE = appError(
+  'provider_unavailable',
+  'Search is unavailable for a moment. Try again shortly.',
 );
 
 /** The stored sort order of a choice. */
@@ -258,7 +290,7 @@ export class StorefrontReads {
     context: StoreContext,
     reference: ShownReference,
     { order, facets, position, limit }: CollectionPageRequest,
-    filter: CollectionFilter,
+    filter: ProductFilter,
   ): Outcome<CollectionPage> {
     const collection = await this.#deps.inStore(context, () =>
       this.#deps.catalog.collection(reference),
@@ -296,12 +328,64 @@ export class StorefrontReads {
     });
   }
 
-  async #fromEngine<T>(ask: () => Promise<T>): Promise<Result<T, AppError>> {
+  /** The active products that hold the words, and the facets of all of them when asked. */
+  async search(context: StoreContext, request: SearchRequest): Outcome<SearchPage> {
+    const { q, order, offset, limit } = request;
+    const filter = request.filter ?? {};
+    const { filtering } = this.#deps;
+    const answer = await this.#fromEngine(
+      () =>
+        Promise.all([
+          filtering.search(context.storeId, q, filter, { order, offset, limit: limit + 1 }),
+          request.facets ? filtering.facets({ storeId: context.storeId }, filter, q) : null,
+        ]),
+      SEARCH_UNAVAILABLE,
+    );
+    if (!answer.ok) return answer;
+    const [{ ids, total }, facets] = answer.value;
+    const products = await this.#deps.inStore(context, async () =>
+      this.#cards(await this.#deps.catalog.productsByIds(ids.slice(0, limit))),
+    );
+    const end = offset + limit;
+    return ok({
+      products,
+      total,
+      next: ids.length > limit && end < SEARCH_RESULTS_MAX ? end : null,
+      facets,
+    });
+  }
+
+  /**
+   * What a shopper may be typing: the most relevant active products, and the published collections
+   * whose title holds every word.
+   */
+  async suggest(context: StoreContext, q: string, limit: number): Outcome<Suggestions> {
+    const words = q.trim();
+    const found = await this.#fromEngine(
+      () => this.#deps.filtering.suggest(context.storeId, words, limit),
+      SEARCH_UNAVAILABLE,
+    );
+    if (!found.ok) return found;
+    return ok(
+      await this.#deps.inStore(context, async () => ({
+        products: await this.#cards(await this.#deps.catalog.productsByIds(found.value)),
+        collections: await this.#deps.catalog.collectionsMatching(
+          words.split(/\s+/u).filter((word) => word !== ''),
+          limit,
+        ),
+      })),
+    );
+  }
+
+  async #fromEngine<T>(
+    ask: () => Promise<T>,
+    unavailable: AppError = ENGINE_UNAVAILABLE,
+  ): Promise<Result<T, AppError>> {
     try {
       return ok(await ask());
     } catch (error) {
       this.#deps.onEngineFailure(error);
-      return err(ENGINE_UNAVAILABLE);
+      return err(unavailable);
     }
   }
 

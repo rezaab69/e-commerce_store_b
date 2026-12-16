@@ -1,3 +1,4 @@
+import { optionFilterValue } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
@@ -63,6 +64,7 @@ describe('the product search document (P2.5.2)', () => {
         { name: 'Colour', values: ['Blue'] },
       ],
       option_values: ['S', 'M', 'Blue'],
+      option_pairs: ['Size:S', 'Size:M', 'Colour:Blue'],
       price_min: 1_900,
       price_max: 2_500,
       available: true,
@@ -130,6 +132,12 @@ describe('the product search document (P2.5.2)', () => {
             expect(document.price_max).toBeGreaterThanOrEqual(price);
           }
           expect(document.option_values).toEqual([...new Set(values)]);
+          // Each value of each option once, with its option.
+          expect(document.option_pairs).toEqual(
+            ['A', 'B'].flatMap((name) =>
+              [...new Set(values)].map((value) => optionFilterValue(name, value)),
+            ),
+          );
           expect(document.available).toBe(true);
         },
       ),
@@ -166,6 +174,24 @@ describe('the store filter of every query (ADR-010)', () => {
     );
   });
 
+  it('takes the values of options: any of one option, and every option named', () => {
+    expect(
+      productFilter(STORE, {
+        options: [
+          { name: 'Color', values: ['Red', 'Blue'] },
+          { name: 'Fit: slim', values: ['A"b'] },
+          { name: 'Size', values: [] },
+        ],
+      }),
+    ).toBe(
+      [
+        `store_id = "${STORE}"`,
+        'option_pairs IN ["Color:Red", "Color:Blue"]',
+        'option_pairs IN ["Fit\\\\: slim:A\\"b"]',
+      ].join(' AND '),
+    );
+  });
+
   it('takes several vendors or types, of which any matches', () => {
     expect(productFilter(STORE, { vendor: ['Acme', 'B"c'], productType: [] })).toBe(
       `store_id = "${STORE}" AND vendor IN ["Acme", "B\\"c"]`,
@@ -190,7 +216,18 @@ describe('the store filter of every query (ADR-010)', () => {
 describe('the index settings, as code (P2.5.1)', () => {
   it('make the store, and what storefronts filter on, filterable', () => {
     expect(PRODUCT_INDEX_SETTINGS.filterableAttributes).toContain('store_id');
+    expect(PRODUCT_INDEX_SETTINGS.filterableAttributes).toContain('option_pairs');
     expect(PRODUCT_INDEX_SETTINGS.searchableAttributes[0]).toBe('title');
+  });
+
+  it('sort strictly when a shopper sorts, and by relevance otherwise', () => {
+    expect(PRODUCT_INDEX_SETTINGS.rankingRules[0]).toBe('sort');
+    expect(
+      settingsDiffer(
+        { ...PRODUCT_INDEX_SETTINGS, rankingRules: ['words', 'typo', 'sort'] },
+        PRODUCT_INDEX_SETTINGS,
+      ),
+    ).toBe(true);
   });
 
   it('differ only when a setting the code owns differs, order of sets aside', () => {

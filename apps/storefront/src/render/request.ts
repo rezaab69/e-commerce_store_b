@@ -4,7 +4,7 @@
 // context, and the SDK's primitives read the render context registered here. Nothing here reads
 // a cookie or a header: the store and the preview token come from the path the proxy rewrote.
 import { parseKeyRing } from '@sb/contracts/signed-token';
-import { systemClock } from '@sb/core';
+import { type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
 import { createFormatters, textDirection } from '@sb/i18n';
 import type { StorefrontClient, ThemeDefinition } from '@sb/theme-sdk';
 import {
@@ -19,6 +19,7 @@ import { createStoreApi, type StoreApi } from '../data/store-api.ts';
 import { env } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
 import { loadLayout, loadStore, type StoreSnapshot } from './page-data.ts';
+import { suggestRequestOf, suggestResponse } from './suggest.ts';
 import { logEvent } from '../log.ts';
 import { themeText } from './theme-text.ts';
 
@@ -105,17 +106,20 @@ export function renderContextFor(
     storeName,
     locale,
     timeZone,
+    currency,
     previewToken,
   }: {
     readonly storeName: string;
     readonly locale: string;
     readonly timeZone: string;
+    readonly currency: CurrencyCode;
     readonly previewToken: string | null;
   },
 ): RenderContext {
   const t = translatorFor(locale);
   return {
     locale,
+    currency,
     direction: textDirection(locale),
     formatters: createFormatters({ locale, timeZone }),
     mode: previewToken === null ? 'live' : 'draft',
@@ -130,6 +134,16 @@ export function renderContextFor(
   };
 }
 
+/**
+ * The store's currency. The API answers a currency the platform knows, as it checks every store's
+ * at provisioning; an unknown one is a fault of the platform, not of the request.
+ */
+function storeCurrency(code: string): CurrencyCode {
+  if (!isCurrencyCode(code))
+    throw new Error(`The store's currency ${code} is not one the platform knows`);
+  return code;
+}
+
 /** Sets what the primitives read for this request (`@sb/theme-sdk` primitives). */
 export function setRenderContext(snapshot: StoreSnapshot, previewToken: string | null): void {
   assignRenderContext(
@@ -137,10 +151,35 @@ export function setRenderContext(snapshot: StoreSnapshot, previewToken: string |
       storeName: snapshot.store.name,
       locale: snapshot.store.defaultLocale,
       timeZone: snapshot.store.timezone,
+      currency: storeCurrency(snapshot.store.currencyCode),
       previewToken,
     }),
   );
 }
+
+/**
+ * The answer to `/search/suggest` on a store's host (`render/suggest.ts`): 404 for a preview that
+ * was refused, as its pages are.
+ */
+export async function storeSuggestions(
+  storeId: string,
+  previewToken: string | null,
+  searchParams: URLSearchParams,
+): Promise<Response> {
+  const load = await storeSnapshot(storeId, previewToken);
+  if (load.kind === 'preview-refused') {
+    return Response.json({ status: 'not_found' }, { status: 404, headers: NO_STORE });
+  }
+  const { store } = load.snapshot;
+  const { api } = storeRequest(storeId, previewToken);
+  return suggestResponse(api, suggestRequestOf(searchParams), {
+    formatters: createFormatters({ locale: store.defaultLocale, timeZone: store.timezone }),
+    t: translatorFor(store.defaultLocale),
+    previewToken,
+  });
+}
+
+const NO_STORE = { 'cache-control': 'no-store' };
 
 /** Sets the request's render context as given (the playground's). */
 export function assignRenderContext(value: RenderContext): void {

@@ -12,13 +12,14 @@ import {
   products,
   productVariants,
 } from '@sb/db';
-import { and, asc, eq, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { CollectionProductsQuery } from '../application/collection-ports.ts';
 import { collectionRepositoryOf } from './postgres-collection-repository.ts';
+import { containing } from './sql-helpers.ts';
 
 interface ShownVariant {
   readonly id: Uuid;
@@ -343,6 +344,20 @@ class ShownCatalogReader extends TenantRepository {
     return rows.map(shownCollection);
   }
 
+  async collectionsMatching(
+    words: readonly string[],
+    limit: number,
+  ): Promise<readonly ShownCollection[]> {
+    if (words.length === 0) return [];
+    const rows = await this.#collections()
+      .where(
+        this.#shownCollections(...words.map((word) => ilike(collections.title, containing(word)))),
+      )
+      .orderBy(asc(collections.title), asc(collections.id))
+      .limit(limit);
+    return rows.map(shownCollection);
+  }
+
   async inMerchantOrder(
     collectionId: Uuid,
     ids: readonly Uuid[],
@@ -414,6 +429,14 @@ export class StorefrontCatalog {
 
   collection(reference: ShownReference): Promise<ShownCollection | null> {
     return this.#reader().collection(reference);
+  }
+
+  /** Published collections whose title holds every word, case aside, by title. */
+  collectionsMatching(
+    words: readonly string[],
+    limit: number,
+  ): Promise<readonly ShownCollection[]> {
+    return this.#reader().collectionsMatching(words, limit);
   }
 
   /** A page of a collection's active products, with the sort value of each for the next page. */

@@ -78,6 +78,7 @@ The lifecycle (system architecture §7.7) decides what is allowed: `suspended` g
 
 - One store: `pnpm platform search reindex <store>`. Results stay available throughout.
 - Every store, for new index settings or a lost index: `pnpm platform search reindex --all`. The live index keeps answering until the swap. The worker refuses a second while one runs; one that stopped expires an hour after its last page.
+- Once after the release of P3-WP7: `pnpm platform search reindex --all`. Documents written before it have no `option_pairs`, so collections and search cannot filter or count by option values until they are rewritten; products changed since are already right.
 
 **Escalation.** Drift that comes back after a reindex points at an event the indexer does not follow: platform engineering.
 

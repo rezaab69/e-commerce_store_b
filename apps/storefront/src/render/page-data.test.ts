@@ -264,7 +264,7 @@ describe('loadPage', () => {
       api,
       storefront,
       snapshot,
-      { match: matchRoute([]), path: '/', searchParams: { q: 'ignored' } },
+      { match: matchRoute([]), path: '/', query: { q: ['ignored'] } },
       () => undefined,
     );
 
@@ -273,7 +273,7 @@ describe('loadPage', () => {
       template: {
         sections: [{ id: 'intro', type: 'rich-text', settings: { alignment: 'center' } }],
       },
-      route: { templateKey: 'index', path: '/', resource: null, searchParams: {} },
+      route: { templateKey: 'index', path: '/', resource: null, searchParams: {}, query: {} },
     });
   });
 
@@ -288,7 +288,7 @@ describe('loadPage', () => {
       {
         match: matchRoute(['products', 'desk-lamp']),
         path: '/products/desk-lamp',
-        searchParams: {},
+        query: {},
       },
       () => undefined,
     );
@@ -316,12 +316,17 @@ describe('loadPage', () => {
       {
         match: matchRoute(['collections', 'lamps']),
         path: '/collections/lamps',
-        searchParams: { sort: 'price' },
+        query: { sort: ['price'], vendor: ['Acme', 'Lamp Works'] },
       },
       () => undefined,
     );
 
-    expect(page).toMatchObject({ route: { searchParams: { sort: 'price' } } });
+    expect(page).toMatchObject({
+      route: {
+        searchParams: { sort: 'price', vendor: 'Acme' },
+        query: { sort: ['price'], vendor: ['Acme', 'Lamp Works'] },
+      },
+    });
   });
 
   it('is not found for an unknown path, a resource shoppers cannot see, or a missing template', async () => {
@@ -338,7 +343,7 @@ describe('loadPage', () => {
         api,
         storefront,
         snapshot,
-        { match: matchRoute(segments), path, searchParams: {} },
+        { match: matchRoute(segments), path, query: {} },
         () => undefined,
       );
       expect(page, path).toEqual({ kind: 'not-found' });
@@ -353,7 +358,7 @@ describe('loadPage', () => {
       api,
       storefront,
       snapshot,
-      { match: NOT_FOUND_ROUTE, path: '/nothing', searchParams: {} },
+      { match: NOT_FOUND_ROUTE, path: '/nothing', query: {} },
       () => undefined,
     );
     expect(page).toMatchObject({ kind: 'page', route: { templateKey: '404', path: '/nothing' } });
@@ -405,7 +410,7 @@ describe('loadPage', () => {
       api,
       storefront,
       { ...snapshot, definition: buttonTheme },
-      { match: matchRoute([]), path: '/', searchParams: {} },
+      { match: matchRoute([]), path: '/', query: {} },
       () => undefined,
     );
 

@@ -89,7 +89,7 @@ function optionsFor(draft: boolean): RenderOptions {
   return {
     theme,
     storefront: {} as StorefrontClient,
-    route: { templateKey: 'index', path: '/', resource: null, searchParams: {} },
+    route: { templateKey: 'index', path: '/', resource: null, searchParams: {}, query: {} },
     draft,
     failedMessage: (type) => `The section ${type} could not be shown`,
     storeId: 'store_test',

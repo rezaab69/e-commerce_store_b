@@ -1,11 +1,12 @@
 // How a collection's products are read (P3.3.2): from the database without filters, through the
-// search engine with them, and never with a transaction open while the engine is asked.
+// search engine with them, and never with a transaction open while the engine is asked. Search and
+// its suggestions (P3.7.1) come from the engine, and their products from the catalog again.
 import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { ShownCollection, ShownProduct, ShownProductDetails } from '../../catalog/index.ts';
-import type { CollectionFacets } from '../../search/index.ts';
+import type { ProductFacets } from '../../search/index.ts';
 import type { StorefrontCatalogDependencies } from './ports.ts';
 import { type CollectionPageRequest, StorefrontReads } from './storefront-reads.ts';
 
@@ -32,12 +33,13 @@ const product = (n: number): ShownProduct => ({
   variants: [],
 });
 
-const FACETS: CollectionFacets = {
+const FACETS: ProductFacets = {
   vendors: [],
   productTypes: [],
   tags: [],
   availability: { available: 1, unavailable: 0 },
   price: null,
+  options: [{ name: 'Size', values: [{ value: 'L', count: 1 }] }],
 };
 
 /** What the reads need; `setup` runs a collection's page over them. */
@@ -74,7 +76,29 @@ function dependencies(options: {
       product: never,
       collections: never,
       collectionsByIds: never,
-      productsByIds: (ids) => inUnit(shown.map(product).filter((p) => ids.includes(p.id))),
+      collectionsMatching: (words, limit) => {
+        asked.push({ words, limit });
+        return inUnit(
+          [
+            { id: collectionId, handle: 'lamps', title: 'Lamps' },
+            { id: id(90), handle: 'lamp-shades', title: 'Lamp shades' },
+          ]
+            .slice(0, limit)
+            .map((collection) => ({
+              ...collection,
+              descriptionHtml: '',
+              mediaId: null,
+              seoTitle: null,
+              seoDescription: null,
+              sortOrder: 'manual' as const,
+              createdAt: new Date(0),
+              updatedAt: new Date(0),
+            })),
+        );
+      },
+      // As the catalog: those shown, in the order asked for.
+      productsByIds: (ids) =>
+        inUnit(ids.flatMap((wanted) => shown.map(product).filter((p) => p.id === wanted))),
       collection: (reference) =>
         inUnit(
           'handle' in reference && reference.handle === 'lamps'
@@ -109,7 +133,22 @@ function dependencies(options: {
         asked.push({ store, filter, page });
         return ask(engine === 'down' ? [] : engine.map(id).slice(0, page.limit));
       },
-      facets: () => ask(FACETS),
+      facets: (...args) => {
+        asked.push({ facets: args });
+        return ask(FACETS);
+      },
+      search: (ofStore, q, filter, page) => {
+        asked.push({ ofStore, q, filter, page });
+        const found = engine === 'down' ? [] : engine.map(id);
+        return ask({
+          ids: found.slice(page.offset, page.offset + page.limit),
+          total: found.length,
+        });
+      },
+      suggest: (ofStore, q, limit) => {
+        asked.push({ ofStore, q, limit });
+        return ask(engine === 'down' ? [] : engine.map(id).slice(0, limit));
+      },
     },
     onEngineFailure: (error) => failures.push(error),
   };
@@ -180,7 +219,9 @@ describe('a collection without filters', () => {
   });
 
   it('has facets when asked, and goes without them while the engine is down', async () => {
-    const up = await setup({}).read({ facets: true });
+    const counted = setup({});
+    const up = await counted.read({ facets: true });
+    expect(counted.asked).toContainEqual({ facets: [{ storeId, collectionId }, {}] });
     const { read, failures } = setup({ engine: 'down' });
     const down = await read({ facets: true });
 
@@ -351,5 +392,99 @@ describe('products and collections', () => {
       collectionId,
     );
     expect(await reads.collection(context, { handle: 'hidden' })).toBeNull();
+  });
+});
+
+describe('search', () => {
+  function searching(options: Parameters<typeof dependencies>[0]) {
+    const { deps, asked, failures } = dependencies(options);
+    const reads = new StorefrontReads(deps);
+    const search = (request: Partial<Parameters<StorefrontReads['search']>[1]>) =>
+      reads.search(context, {
+        q: 'lamp',
+        order: null,
+        filter: null,
+        facets: false,
+        offset: 0,
+        limit: 2,
+        ...request,
+      });
+    return { reads, search, asked, failures };
+  }
+
+  it('finds products in the engine’s order, and reads them from the catalog', async () => {
+    const { search, asked } = searching({ shown: [1, 2, 3], engine: [3, 1, 2] });
+
+    const page = await search({ filter: { tags: ['sale'] } });
+
+    if (!page.ok) throw new Error(page.error.message);
+    expect(handles(page.value)).toEqual(['p-3', 'p-1']);
+    expect(page.value).toMatchObject({ total: 3, next: 2, facets: null });
+    expect(asked).toEqual([
+      {
+        ofStore: storeId,
+        q: 'lamp',
+        filter: { tags: ['sale'] },
+        page: { order: null, offset: 0, limit: 3 },
+      },
+    ]);
+  });
+
+  it('counts the facets of the results, with the words', async () => {
+    const { search, asked } = searching({ engine: [1] });
+
+    const page = await search({ facets: true, order: { by: 'price', direction: 'asc' } });
+
+    expect(page).toMatchObject({ ok: true, value: { facets: FACETS, next: null } });
+    expect(asked).toContainEqual({ facets: [{ storeId }, {}, 'lamp'] });
+  });
+
+  it('leaves out what the catalog no longer shows', async () => {
+    const { search } = searching({ shown: [2], engine: [1, 2, 3] });
+
+    const page = await search({});
+
+    if (!page.ok) throw new Error(page.error.message);
+    expect(handles(page.value)).toEqual(['p-2']);
+  });
+
+  it('has no page past the 1,000th result, where the engine stops', async () => {
+    const { search } = searching({ engine: Array.from({ length: 1_001 }, (_, n) => n + 1) });
+
+    expect(await search({ offset: 996 })).toMatchObject({ ok: true, value: { next: 998 } });
+    expect(await search({ offset: 998 })).toMatchObject({ ok: true, value: { next: null } });
+  });
+
+  it('is unavailable while the engine is down', async () => {
+    const { search, failures } = searching({ engine: 'down' });
+
+    expect(await search({})).toMatchObject({ error: { code: 'provider_unavailable' } });
+    expect(failures).toHaveLength(1);
+  });
+
+  it('suggests products by relevance, and collections by their title’s words', async () => {
+    const { reads, asked } = searching({ shown: [1, 2], engine: [2, 9, 1] });
+
+    const suggested = await reads.suggest(context, '  Desk   lam ', 2);
+
+    if (!suggested.ok) throw new Error(suggested.error.message);
+    expect(suggested.value.products.map(({ product: p }) => p.handle)).toEqual(['p-2']);
+    expect(suggested.value.collections.map(({ handle }) => handle)).toEqual([
+      'lamps',
+      'lamp-shades',
+    ]);
+    expect(asked).toEqual([
+      { ofStore: storeId, q: 'Desk   lam', limit: 2 },
+      { words: ['Desk', 'lam'], limit: 2 },
+    ]);
+  });
+
+  it('suggests nothing while the engine is down', async () => {
+    const { reads, failures } = searching({ engine: 'down' });
+
+    expect(await reads.suggest(context, 'lamp', 4)).toMatchObject({
+      error: { code: 'provider_unavailable' },
+    });
+    expect(failures).toHaveLength(1);
   });
 });

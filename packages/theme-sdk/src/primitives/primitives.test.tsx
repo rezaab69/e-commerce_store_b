@@ -37,6 +37,7 @@ function context(overrides: Partial<RenderContext> = {}): RenderContext {
     locale: 'de-DE',
     direction: 'ltr',
     formatters: createFormatters({ locale: 'de-DE', timeZone: 'Europe/Berlin' }),
+    currency: 'EUR',
     mode: 'live',
     previewToken: null,
     labels: {

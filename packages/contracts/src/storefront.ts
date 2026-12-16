@@ -3,11 +3,12 @@
 // from the path. Shoppers see active products and published collections and themes only; drafts
 // of a theme need a preview token (storefront §11). Every response carries an `ETag` and the cache
 // tags of what it shows (storefront §8).
+import { parseOptionFilterValue } from '@sb/core';
 import { z } from 'zod';
 
 import { AMOUNT_MAX, ProductId, VariantId } from './catalog.ts';
 import { CollectionId } from './collections.ts';
-import { listOf, pageQuery, rangeFilter, sortParam } from './list.ts';
+import { listOf, pageQuery, rangeFilter, SEARCH_MAX_LENGTH, sortParam } from './list.ts';
 import { FocalPoint, MediaId } from './media.ts';
 import { MenuId } from './menus.ts';
 import { Problem } from './problem.ts';
@@ -18,12 +19,17 @@ import { TemplateDocument, TemplateKey, ThemeInstanceId } from './themes.ts';
 const tags = ['Store'];
 const themeTags = ['Theme'];
 const catalogTags = ['Catalog'];
+const searchTags = ['Search'];
 
 const Timestamp = z.iso.datetime({ offset: false, precision: 3 });
 
 /** The most products or collections `ids` may name. */
 export const STOREFRONT_IDS_MAX = 100;
 export const RECOMMENDATIONS_MAX = 12;
+/** The most products, and the most collections, a suggestion answers. */
+export const SUGGESTIONS_MAX = 10;
+/** How far search results page: the search engine's limit of hits a query reaches. */
+export const SEARCH_RESULTS_MAX = 1_000;
 /** The most values of one filter, such as three vendors. */
 const FILTER_VALUES_MAX = 50;
 const FILTER_VALUE_MAX_LENGTH = 255;
@@ -173,6 +179,11 @@ export const StorefrontFacets = z
       .object({ min: Money, max: Money })
       .nullable()
       .meta({ description: 'The range of the products’ lowest prices; `null` without products.' }),
+    options: z.array(z.object({ name: z.string(), values: z.array(FacetValue) })).meta({
+      description:
+        'Each option by name, case aside, the one whose values count most first. Filter by a ' +
+        'value with `option`, written as `optionFilterValue` writes it. At most 100 values in all.',
+    }),
   })
   .meta({
     id: 'StorefrontFacets',
@@ -188,6 +199,27 @@ export const StorefrontCollectionProducts = listOf(StorefrontProductSummary)
     }),
   })
   .meta({ id: 'StorefrontCollectionProducts' });
+
+export const StorefrontSearchResults = listOf(StorefrontProductSummary)
+  .extend({
+    total: z
+      .int()
+      .nonnegative()
+      .meta({
+        description: `How many products match, as the search engine estimates it; pages stop at ${String(SEARCH_RESULTS_MAX)}.`,
+      }),
+    facets: StorefrontFacets.nullable().meta({ description: '`null` unless asked for.' }),
+  })
+  .meta({ id: 'StorefrontSearchResults' });
+
+export const StorefrontSearchSuggestions = z
+  .object({
+    products: z.array(StorefrontProductSummary).meta({ description: 'The most relevant first.' }),
+    collections: z
+      .array(z.object({ id: CollectionId, handle: z.string(), title: z.string() }))
+      .meta({ description: 'Published collections whose title holds the words, by title.' }),
+  })
+  .meta({ id: 'StorefrontSearchSuggestions', description: 'What predictive search shows.' });
 
 export const StorefrontThemeReference = z
   .object({
@@ -275,6 +307,48 @@ const anyOf = (what: string) =>
     .pipe(z.array(z.string().min(1).max(FILTER_VALUE_MAX_LENGTH)))
     .optional()
     .meta({ description: `${what} Repeat it for any of several values.` });
+
+/** Written in `@sb/core`, which the API's search domain reads too. */
+export { optionFilterValue, parseOptionFilterValue } from '@sb/core';
+
+const optionFilter = z
+  .union([z.string(), z.array(z.string()).max(FILTER_VALUES_MAX)])
+  .transform((value) => [...new Set([value].flat())])
+  .pipe(
+    z.array(
+      z
+        .string()
+        .max(FILTER_VALUE_MAX_LENGTH * 2 + 1)
+        .transform((text, context) => {
+          const pair = parseOptionFilterValue(text);
+          if (pair !== null) return pair;
+          context.addIssue({ code: 'custom', message: 'Expected `Name:Value`.' });
+          return z.NEVER;
+        }),
+    ),
+  )
+  .optional()
+  .meta({
+    description:
+      'An option’s value, `Name:Value`, the name’s `\\` and `:` escaped with `\\`; case aside. ' +
+      'Repeat it: any value of one option matches, and every option named must match.',
+  });
+
+/** The filters shoppers choose among, on a collection and on search results. */
+const productFilters = {
+  available: z.stringbool().optional().meta({
+    description: '`true`: products that can be bought; `false`: the others.',
+  }),
+  vendor: anyOf('This vendor, case aside.'),
+  productType: anyOf('This product type, case aside.'),
+  tag: anyOf('Products with this tag.'),
+  option: optionFilter,
+  ...rangeFilter('price', z.coerce.number().int().min(0).max(AMOUNT_MAX)),
+  facets: z.stringbool().default(false).meta({ description: 'Whether to answer `facets`.' }),
+};
+
+/** The words searched for. */
+const searchWords = z.string().trim().min(1).max(SEARCH_MAX_LENGTH);
 
 /** Of every route: no credential or a wrong one; a store out of service; nothing there. */
 const refusals = { 401: Problem, 403: Problem, 404: Problem };
@@ -435,16 +509,58 @@ export const listStorefrontCollectionProducts = defineRoute({
     sort: z.enum(COLLECTION_PRODUCT_SORTS).optional().meta({
       description: '`field` ascending, `-field` descending. Default: the collection’s own order.',
     }),
-    available: z.stringbool().optional().meta({
-      description: '`true`: products that can be bought; `false`: the others.',
-    }),
-    vendor: anyOf('This vendor, case aside.'),
-    productType: anyOf('This product type, case aside.'),
-    tag: anyOf('Products with this tag.'),
-    ...rangeFilter('price', z.coerce.number().int().min(0).max(AMOUNT_MAX)),
-    facets: z.stringbool().default(false).meta({ description: 'Whether to answer `facets`.' }),
+    ...productFilters,
   }),
   responses: { 200: StorefrontCollectionProducts, ...refusals, 422: Problem, 503: Problem },
+});
+
+export const searchStorefrontProducts = defineRoute({
+  operationId: 'searchStorefrontProducts',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/search',
+  summary: 'Search products',
+  description:
+    'Active products whose title, vendor, product type, tags or option values hold the words, ' +
+    'typing mistakes forgiven, the most relevant first; with the filters of a collection. ' +
+    `Results come from the search engine, seconds behind the catalog, and stop at ${String(SEARCH_RESULTS_MAX)}; ` +
+    'while the engine is unavailable the route answers 503.',
+  tags: searchTags,
+  cacheable: true,
+  query: z.object({
+    q: searchWords.meta({ description: 'The words searched for.' }),
+    ...pageQuery,
+    sort: z.enum(COLLECTION_PRODUCT_SORTS).optional().meta({
+      description: '`field` ascending, `-field` descending. Default: the most relevant first.',
+    }),
+    ...productFilters,
+  }),
+  responses: { 200: StorefrontSearchResults, ...refusals, 422: Problem, 503: Problem },
+});
+
+export const suggestStorefrontSearch = defineRoute({
+  operationId: 'suggestStorefrontSearch',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/search/suggest',
+  summary: 'Suggest while a shopper types',
+  description:
+    'Predictive search: the most relevant active products for the words, the last of them ' +
+    'taken as the start of a word, and the published collections whose title holds them. ' +
+    'Answers 503 while the search engine is unavailable.',
+  tags: searchTags,
+  cacheable: true,
+  query: z.object({
+    q: searchWords.meta({ description: 'What the shopper has typed so far.' }),
+    limit: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(SUGGESTIONS_MAX)
+      .default(4)
+      .meta({ description: `Of each kind, at most ${String(SUGGESTIONS_MAX)}.` }),
+  }),
+  responses: { 200: StorefrontSearchSuggestions, ...refusals, 422: Problem, 503: Problem },
 });
 
 export const getStorefrontMenu = defineRoute({
@@ -472,5 +588,7 @@ export const STOREFRONT_ROUTES = Object.freeze([
   listStorefrontCollections,
   getStorefrontCollection,
   listStorefrontCollectionProducts,
+  searchStorefrontProducts,
+  suggestStorefrontSearch,
   getStorefrontMenu,
 ] as const);

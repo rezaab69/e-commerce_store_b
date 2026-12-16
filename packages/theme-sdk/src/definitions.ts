@@ -69,8 +69,13 @@ export interface RouteContext {
   readonly templateKey: TemplateKey;
   readonly path: string;
   readonly resource: RouteResource | null;
-  /** The query of routes that read one (search, filtered collections); empty elsewhere. */
+  /**
+   * The query of routes that read one (search, filtered collections), the first value of each
+   * parameter; empty elsewhere.
+   */
   readonly searchParams: Readonly<Record<string, string>>;
+  /** The same query with every value of each parameter, as `vendor=a&vendor=b` repeats one. */
+  readonly query: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface LoaderArgs<S extends SettingsSchema> {

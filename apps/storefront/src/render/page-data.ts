@@ -179,7 +179,19 @@ export interface PageRequest {
   readonly match: RouteMatch;
   /** The path as the shopper sees it, starting with `/`. */
   readonly path: string;
-  readonly searchParams: Readonly<Record<string, string>>;
+  /** Every value of each query parameter, in the order the address gives them. */
+  readonly query: Readonly<Record<string, readonly string[]>>;
+}
+
+/** The first value of each parameter, as `RouteContext.searchParams` gives them. */
+function firstValues(
+  query: Readonly<Record<string, readonly string[]>>,
+): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(query).flatMap(([name, values]) =>
+      values[0] === undefined ? [] : [[name, values[0]] as const],
+    ),
+  );
 }
 
 /** The template of a route, resolved, with the route's context for loaders. */
@@ -187,7 +199,7 @@ export async function loadPage(
   api: StoreApi,
   storefront: StorefrontClient,
   snapshot: StoreSnapshot,
-  { match, path, searchParams }: PageRequest,
+  { match, path, query }: PageRequest,
   onInvalid: (key: TemplateKey) => void,
 ): Promise<PageLoad> {
   if (match.kind === 'not-found') return { kind: 'not-found' };
@@ -205,7 +217,8 @@ export async function loadPage(
       templateKey: match.templateKey,
       path,
       resource,
-      searchParams: match.readsQuery ? searchParams : {},
+      searchParams: match.readsQuery ? firstValues(query) : {},
+      query: match.readsQuery ? query : {},
     },
   };
 }

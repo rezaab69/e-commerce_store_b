@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 6 | In progress |
+| P3 | Storefront and theme engine | 10 | 7 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **28** | |
+| | **Total** | **82** | **29** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1425,11 +1425,67 @@ Follow-ups:
 
 **Covers:** SFR-004, SFR-005 · **Depends on:** P3-WP5 · **Spec:** [Architecture §11][arch]
 
-- [ ] P3.7.1 — Storefront API search and suggestion endpoints
-- [ ] P3.7.2 — Collection page: facets, sorting, pagination, filter state in the URL, database fallback when search is unavailable
-- [ ] P3.7.3 — Search page and a keyboard-accessible predictive-search component
-- [ ] P3.7.4 — Canonical and `noindex` rules for filtered and paginated views
-- [ ] Verify — filter, sort and search pass end to end on the seeded catalog; NFR-PERF-07 is met
+- [x] P3.7.1 — Storefront API search and suggestion endpoints
+- [x] P3.7.2 — Collection page: facets, sorting, pagination, filter state in the URL, database fallback when search is unavailable
+- [x] P3.7.3 — Search page and a keyboard-accessible predictive-search component
+- [x] P3.7.4 — Canonical and `noindex` rules for filtered and paginated views
+- [x] Verify — filter, sort and search pass end to end on the seeded catalog; NFR-PERF-07 is met
+
+Notes:
+
+- **Storefront API** (P3.7.1).
+  - `GET /storefront/v1/search` takes the words, the collection products' filters and `facets`, a sort (relevance without one) and offset cursors bound to all of them.
+    - `total` is the engine's estimate, and pages stop at 1,000 results (`SEARCH_RESULTS_MAX`).
+    - The engine answers identifiers, outside any unit of work. The cards are read from the catalog in its order, so a product hidden since it was indexed is never shown, though the estimate may still count it.
+  - `GET /storefront/v1/search/suggest` answers up to `limit` (1 to 10, default 4) products from the engine, and published collections whose titles hold every word, from the database.
+  - Both answer `503` while the engine is down, are `private, max-age=30`, and are tagged with what they show.
+- **Option filters.** The filters gained `option`, written `Name:Value` with `\` and `:` in the name escaped (`optionFilterValue` in the contracts). Values of one option match any, different options all, names case aside. The facets gained `options`.
+  - Documents carry `option_pairs` for it, and `sort` became the first ranking rule, so a sorted search is strictly in order. Meilisearch compares filter strings case aside, and its facets merge values that differ only in case.
+  - Documents written before this have no `option_pairs`: `pnpm platform search reindex --all` once after the release (runbook updated).
+- **Collection page** (P3.7.2).
+  - Every choice lives in the address. The SDK reads it with `readListing` and writes it with `listingUrl`: `sort`, `available`, `vendor`, `productType`, `tag`, `option`, `minPrice` and `maxPrice` (as the store's locale writes amounts), and `cursor`.
+  - `RouteContext.query` gives loaders every value of each parameter; `RenderContext.currency` gives the store's currency for prices.
+  - The theme's filter form is a GET form of the page, so it works without JavaScript. Each filter applied is a link that removes it.
+  - Pages are cursors, so "Next page" goes forward and "First page" goes back to the start; there are no numbered pages.
+  - The fallback is the SDK client's. When the API refuses filters with `503`, it asks again without filters, facets and cursor, and the page shows the collection in its own order from the database, with a notice. A refused cursor (`422`, as after the merchant reorders) asks again from the first page.
+- **Search page and predictive search** (P3.7.3).
+  - The search page shows the count, the filters, the results or why there are none, and a notice while search is unavailable.
+  - Predictive search goes through the store's own host: `/search/suggest` is a route of the storefront that asks the API and answers suggestions ready to show, with formatted prices, store paths, a thumbnail and a sentence to announce. So the browser formats nothing and holds no credential.
+  - `usePredictiveSearch` comes from a new SDK entry, `@sb/theme-sdk/client`, which the theme import rule now allows (engineering standards §1). It asks once typing pauses, keeps its answers for the page's life, and never shows an answer to words left behind.
+  - The theme's field is a WAI-ARIA combobox with a grouped listbox: the arrow keys move with focus in the field, Enter opens the suggestion or searches, and Escape closes, then clears.
+  - It is in the search form, which the header now opens as a disclosure (no script needed), the search page and the 404 page.
+- **Search engines** (P3.7.4). A collection whose address has a listing parameter is `noindex, follow`, with the collection as its canonical URL. An unfiltered collection names itself, and search pages are `noindex, follow`.
+  - The other pages' canonical URLs are P3.8.1's.
+  - Absolute addresses need the stores' scheme and port, which pages cannot read from the request. They come from two new storefront settings, `STORES_SCHEME` and `STORES_PORT` (`http` and 3000 in development and test, `https` and none otherwise).
+- **SDK and theme.**
+  - The SDK gained `storeMoney` and `formatMoney` for price labels, and the listing field helpers.
+  - `PREVIEW_PARAMETER` moved to a module of its own, so the client entry shares it without the primitives.
+  - Base theme 1.3.0: `collection-products` and `main-search` gained "Products per page" and "Show filters and sorting".
+- **"The seeded catalog."** CI does not run `db:seed`. So the end-to-end Verify (`e2e/tests/search.spec.ts`) builds its catalog through the Admin API: four products, two vendors, an option, and a collection. NFR-PERF-07 is timed on the large seeded store of P2-WP2 in `src/storefront-performance.int.test.ts`, at the API: the origin the requirement names. The storefront route adds one request on the same network.
+- **Module rules.** The option value codec lives in `@sb/core` (`optionFilterValue`, `parseOptionFilterValue`), because the search domain may import only core; the contracts re-export it. The listing's types sit in the SDK's `data/types.ts`, so the data client and the route context do not import each other.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: filter, sort and search | `e2e/tests/search.spec.ts` against `pnpm dev`, desktop and mobile: 8 passed. It builds four products with two vendors and an option, and a collection, through the Admin API, and waits for the worker to index them. Then it filters by vendor, option and price and sorts from the collection's form, with each choice in the address and removable. It finds "lantren", sorts and empties a search, and opens a suggestion with the arrow keys and Enter. It also checks `noindex, follow` and the canonical URL, and runs axe on the filtered collection, the search page and the open suggestions |
+  | Verify: NFR-PERF-07 | `storefront-performance.int.test.ts` on the large seeded store, 100 iterations a read. p95 of instant search: suggestions 26.9 to 39.4 ms (a first word, a word and a half, a mistyped word, ten of each), a page of results 76.7 ms, results by relevance with a typo 74.8 ms. All within 100 ms. Also timed: a search with facets and filters 30.9 ms, a search by price 87.9 ms, a collection filtered by options 94.1 ms |
+  | `pnpm test:e2e` | Full run: 45 of 58 passed. Six failed and seven did not run because the API and worker restarted mid-run: I reformatted API files while `pnpm dev` was watching (`ECONNREFUSED 127.0.0.1:4000` at 22:22–22:23). Rerun of the four specs it touched (`journeys`, `online-store`, `search`, `storefront`) on both viewports, with nothing edited meanwhile: 36 passed |
+  | Visual baselines | `pnpm --filter @sb/e2e test:visual`: 16 of 40 differed, exactly the collection and search templates and the every-section pages, in both directions on both viewports. Every page with the new header search matched. The screenshots were checked and the "Filters" summary given its ▾ marker. Baselines updated (`--update-snapshots`), then compared again: 40 passed |
+  | `pnpm test` | Package by package: `@sb/api` 1,151, `@sb/admin` 174, `@sb/contracts` 215, `@sb/core` 160, `@sb/i18n` 1,130, `@sb/theme-sdk` 191, `@sb/theme-base` 53, `@sb/storefront` 145, `@sb/config` 57, `@sb/db` 86, `@sb/ui` 52, `@sb/api-client` 20, `@sb/telemetry` 43, `@sb/testing` 1 passed. `pnpm coverage:report`: every package passed. The API's branches are at 80.27 % (floor 80 %), the theme SDK's at 97.2 % (floor 90 %) |
+  | `pnpm test:integration` | `@sb/api` 820 (24 files), `@sb/db` 53 and `@sb/testing` 5 passed against the containers |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed. dependency-cruiser first found the search domain importing the contracts and an import cycle in the SDK through types; both fixed as above |
+  | `pnpm api:diff`, `pnpm openapi` | No breaking change; the storefront document gained `/storefront/v1/search` and `/storefront/v1/search/suggest` |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in 735 files; gitleaks: no leaks. The audit reports only advisories below the blocking severity (minimatch, moderate and low), in dependencies this change does not touch. Licenses: all permitted |
+  | `pnpm build` | The admin, the storefront and the API built. `pnpm check:budgets`: the admin's initial JavaScript is 214.1 kB of 300 kB gzip |
+  | Not run locally | `security:workflows` and the container images: they run in the pull request's checks |
+  | Pull request checks, first run | Two failed. End to end: the search spec's wait for indexing saw "0 results" for 30 s. Its first visit came before the worker had indexed, and that answer is fresh for 30 s (`private, max-age=30`), so the storefront kept serving it. Locally the first visit compiled the page long enough for the indexing to finish first. The wait now allows for one answer's freshness (75 s, in a 90 s test); the spec then passed 8 of 8 locally. Unit tests: the admin's products list test did not find its table within Testing Library's 1 s default. It has failed this way on `main` too (runs 49221608048 and 49650668712). The admin's tests now wait up to 5 s (`asyncUtilTimeout`) and pass 174 of 174. The integration tests, lint, static analysis, builds and the three container images passed |
+
+Follow-ups:
+
+- After the release: `pnpm platform search reindex --all` in every environment, so documents gain `option_pairs` (runbook).
+- P3.8.1: canonical URLs and the rest of the metadata for every other page.
+- P3-WP9: the shared cache for search and filtered views ("public, short-lived"); the suggestion route's answers are kept by the browser only until then.
+- P3.10.2: the predictive search field is the theme's second client component; its JavaScript counts against the per-template budget.
 
 ### P3-WP8 — SEO and media performance
 

@@ -2,6 +2,7 @@ import { createApiClient } from '@sb/api-client';
 import { STOREFRONT_ROUTES } from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 
+import type { ProductListing } from '../data/listing.ts';
 import { createStorefrontClient } from './api-client.ts';
 
 const PRODUCT = 'prod_01jcz7m3k8e4rt5v6w7x8y9zab';
@@ -155,5 +156,140 @@ describe('createStorefrontClient', () => {
 
     expect(await storefront.pages.get({ handle: 'about' })).toBeNull();
     expect(asked).toEqual([]);
+  });
+
+  describe('listings and search', () => {
+    const NOTHING: ProductListing = {
+      sort: null,
+      available: null,
+      vendors: [],
+      productTypes: [],
+      tags: [],
+      options: [],
+      price: { min: null, max: null },
+      cursor: null,
+    };
+    const filtered: ProductListing = {
+      ...NOTHING,
+      sort: 'price',
+      vendors: ['Acme'],
+      options: [{ name: 'Size', values: ['L'] }],
+      cursor: 'c2',
+    };
+    const facets = {
+      vendors: [{ value: 'Acme', count: 1 }],
+      productTypes: [],
+      tags: [],
+      availability: { available: 1, unavailable: 0 },
+      price: null,
+      options: [{ name: 'Size', values: [{ value: 'L', count: 1 }] }],
+    };
+
+    /** The client over an API that answers each address with what `answer` gives. */
+    function answering(answer: (url: string) => Response) {
+      const asked: string[] = [];
+      const api = createApiClient(STOREFRONT_ROUTES, {
+        baseUrl: 'https://api.example',
+        fetch: (input) => {
+          const url = decodeURIComponent(
+            new Request(input).url.replace('https://api.example/storefront/v1', ''),
+          );
+          asked.push(url);
+          return Promise.resolve(answer(url));
+        },
+      });
+      return { storefront: createStorefrontClient(api), asked };
+    }
+    const problem = (status: number) =>
+      Response.json(
+        { type: 'about:blank', title: 'No', status, code: 'x', detail: 'x', errors: [], meta: {} },
+        { status },
+      );
+    const listed = (extra = {}) =>
+      Response.json({
+        data: [summary(PRODUCT)],
+        page: { nextCursor: 'n', hasMore: true },
+        ...extra,
+      });
+
+    it('ask for a collection’s page as the shopper chose it', async () => {
+      const { storefront, asked } = answering(() => listed({ facets }));
+
+      const page = await storefront.collections.listing(COLLECTION, filtered, {
+        limit: 12,
+        facets: true,
+      });
+
+      expect(page).toEqual({
+        products: [summary(PRODUCT)],
+        facets,
+        nextCursor: 'n',
+        filtersUnavailable: false,
+      });
+      expect(asked).toEqual([
+        `/collections/${COLLECTION}/products?sort=price&vendor=Acme&option=Size:L&cursor=c2&limit=12&facets=true`,
+      ]);
+    });
+
+    it('show the collection without filters while they cannot be applied', async () => {
+      const { storefront, asked } = answering((url) =>
+        url.includes('vendor=') ? problem(503) : listed({ facets: null }),
+      );
+
+      const page = await storefront.collections.listing(COLLECTION, filtered, { facets: true });
+
+      expect(page).toMatchObject({ filtersUnavailable: true, facets: null });
+      expect(asked.at(-1)).toBe(`/collections/${COLLECTION}/products?sort=price`);
+    });
+
+    it('start again from the first page when a cursor is refused', async () => {
+      const { storefront, asked } = answering((url) =>
+        url.includes('cursor=') ? problem(422) : listed({ facets: null }),
+      );
+
+      expect(await storefront.collections.listing(COLLECTION, filtered)).toMatchObject({
+        filtersUnavailable: false,
+      });
+      expect(asked).toHaveLength(2);
+      expect(asked[1]).not.toContain('cursor=');
+    });
+
+    it('find no collection that is not shown, and fail on what is not a pause', async () => {
+      const { storefront } = answering(() => problem(404));
+      const failing = answering(() => problem(503)).storefront;
+
+      expect(await storefront.collections.listing(COLLECTION, NOTHING)).toBeNull();
+      await expect(failing.collections.listing(COLLECTION, NOTHING)).rejects.toThrow();
+      await expect(
+        answering(() => problem(422)).storefront.collections.listing(COLLECTION, NOTHING),
+      ).rejects.toThrow();
+    });
+
+    it('find the 404 of a collection gone meanwhile when it falls back', async () => {
+      const { storefront } = answering((url) =>
+        url.includes('vendor=') ? problem(503) : problem(404),
+      );
+
+      expect(await storefront.collections.listing(COLLECTION, filtered)).toBeNull();
+    });
+
+    it('search with the words and the listing, and say when search is unavailable', async () => {
+      const found = answering(() => listed({ total: 31, facets: null }));
+      const down = answering(() => problem(503)).storefront;
+      const broken = answering(() => problem(500)).storefront;
+
+      expect(await found.storefront.search.products('desk lamp', filtered)).toEqual({
+        status: 'found',
+        products: [summary(PRODUCT)],
+        facets: null,
+        nextCursor: 'n',
+        total: 31,
+      });
+      expect(found.asked).toEqual([
+        '/search?q=desk+lamp&sort=price&vendor=Acme&option=Size:L&cursor=c2',
+      ]);
+      expect(await down.search.products('lamp', NOTHING)).toEqual({ status: 'unavailable' });
+      await expect(broken.search.products('lamp', NOTHING)).rejects.toThrow();
+    });
   });
 });

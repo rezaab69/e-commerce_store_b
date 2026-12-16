@@ -10,7 +10,7 @@ import {
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
-import type { CollectionFacets } from '../../search/index.ts';
+import type { ProductFacets } from '../../search/index.ts';
 import type { CollectionCard, ProductCard, ProductPage } from '../application/storefront-reads.ts';
 import { formerPrice, shownPrice } from '../domain/shown-price.ts';
 
@@ -108,7 +108,7 @@ export function collectionBody({ collection, image }: CollectionCard): Collectio
 }
 
 export function facetsBody(
-  facets: CollectionFacets | null,
+  facets: ProductFacets | null,
   currency: string,
 ): CollectionProductsBody['facets'] {
   if (facets === null) return null;
@@ -118,6 +118,10 @@ export function facetsBody(
     productTypes: rest.productTypes.map((value) => ({ ...value })),
     tags: rest.tags.map((value) => ({ ...value })),
     availability: { ...rest.availability },
+    options: rest.options.map(({ name, values }) => ({
+      name,
+      values: values.map((value) => ({ ...value })),
+    })),
     price:
       price === null
         ? null

@@ -4,6 +4,8 @@
 // so that a facet cut at its maximum keeps those that matter.
 
 export interface IndexSettings {
+  /** In order: the first decides first. */
+  readonly rankingRules: readonly string[];
   readonly searchableAttributes: readonly string[];
   readonly filterableAttributes: readonly string[];
   readonly sortableAttributes: readonly string[];
@@ -16,6 +18,9 @@ interface FacetingSettings {
 }
 
 export const PRODUCT_INDEX_SETTINGS: IndexSettings = Object.freeze({
+  // The engine's own rules with `sort` first: a shopper who sorts by price gets prices in order,
+  // and without a sort the rule does nothing, so results come by relevance.
+  rankingRules: Object.freeze(['sort', 'words', 'typo', 'proximity', 'attribute', 'exactness']),
   searchableAttributes: Object.freeze(['title', 'vendor', 'product_type', 'tags', 'option_values']),
   filterableAttributes: Object.freeze([
     'store_id',
@@ -25,7 +30,7 @@ export const PRODUCT_INDEX_SETTINGS: IndexSettings = Object.freeze({
     'vendor',
     'product_type',
     'tags',
-    'option_values',
+    'option_pairs',
     'price_min',
     'price_max',
   ]),
@@ -62,6 +67,7 @@ function sameFaceting(current: CurrentFaceting | null | undefined, wanted: Facet
 /** Whether the engine's settings differ from `wanted` in what the code owns. */
 export function settingsDiffer(
   current: {
+    readonly rankingRules?: readonly unknown[] | null | undefined;
     readonly searchableAttributes?: readonly unknown[] | null | undefined;
     readonly filterableAttributes?: readonly unknown[] | null | undefined;
     readonly sortableAttributes?: readonly unknown[] | null | undefined;
@@ -70,6 +76,7 @@ export function settingsDiffer(
   wanted: IndexSettings,
 ): boolean {
   return !(
+    sameList(current.rankingRules, wanted.rankingRules) &&
     sameList(current.searchableAttributes, wanted.searchableAttributes) &&
     sameSet(current.filterableAttributes, wanted.filterableAttributes) &&
     sameSet(current.sortableAttributes, wanted.sortableAttributes) &&

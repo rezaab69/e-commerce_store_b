@@ -3,6 +3,7 @@ import { money } from '@sb/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type Reference, type StorefrontClient, tagStorefrontClient } from './client.ts';
+import type { ProductListing } from './listing.ts';
 import type { RichTextHtml, StorefrontProductSummary } from './types.ts';
 
 const summary = (id: string): StorefrontProductSummary => ({
@@ -75,6 +76,33 @@ function fakeClient(): StorefrontClient {
         ]),
       ),
       products: collectionProducts,
+      listing: vi.fn((collectionId: string) =>
+        Promise.resolve(
+          collectionId === 'gone'
+            ? null
+            : {
+                products: [summary('p5')],
+                facets: null,
+                nextCursor: null,
+                filtersUnavailable: false,
+              },
+        ),
+      ),
+    },
+    search: {
+      products: vi.fn((q: string) =>
+        Promise.resolve(
+          q === 'down'
+            ? { status: 'unavailable' as const }
+            : {
+                status: 'found' as const,
+                products: [summary('p6'), summary('p7')],
+                facets: null,
+                nextCursor: null,
+                total: 2,
+              },
+        ),
+      ),
     },
     menus: {
       get: vi.fn(() =>
@@ -133,6 +161,31 @@ describe('tagStorefrontClient', () => {
       'collection:c9',
       'product:p4',
       'collection:c3',
+    ]);
+  });
+
+  it('tags a listing with its collection and products, and search results with their products', async () => {
+    const { tags, storefront } = tagged();
+    const listing: ProductListing = {
+      sort: null,
+      available: null,
+      vendors: [],
+      productTypes: [],
+      tags: [],
+      options: [],
+      price: { min: null, max: null },
+      cursor: null,
+    };
+    await storefront.collections.listing('c9', listing);
+    await storefront.collections.listing('gone', listing);
+    expect(await storefront.search.products('lamp', listing)).toMatchObject({ total: 2 });
+    expect(await storefront.search.products('down', listing)).toEqual({ status: 'unavailable' });
+    expect(tags).toEqual([
+      'collection:c9',
+      'product:p5',
+      'collection:gone',
+      'product:p6',
+      'product:p7',
     ]);
   });
 });

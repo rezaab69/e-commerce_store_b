@@ -23,6 +23,8 @@ export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
     locale: 'en-US',
     direction: 'ltr',
     formatters: createFormatters({ locale: 'en-US', timeZone: 'UTC' }),
+    // The sample store's prices are in dollars.
+    currency: 'USD',
     mode: 'live',
     previewToken: null,
     labels: {
@@ -38,7 +40,36 @@ export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
 }
 
 export function route(overrides: Partial<RouteContext> = {}): RouteContext {
-  return { templateKey: 'index', path: '/', resource: null, searchParams: {}, ...overrides };
+  return {
+    templateKey: 'index',
+    path: '/',
+    resource: null,
+    searchParams: {},
+    query: {},
+    ...overrides,
+  };
+}
+
+/** A route at `path` of `templateKey`, with `query` as an address gives it. */
+export function routeWithQuery(
+  base: RouteContext,
+  query: Readonly<Record<string, string | readonly string[]>>,
+): RouteContext {
+  const all = Object.fromEntries(
+    Object.entries(query).map(([name, value]) => [
+      name,
+      typeof value === 'string' ? [value] : value,
+    ]),
+  );
+  return {
+    ...base,
+    query: all,
+    searchParams: Object.fromEntries(
+      Object.entries(all).flatMap(([name, values]) =>
+        values[0] === undefined ? [] : [[name, values[0]]],
+      ),
+    ),
+  };
 }
 
 /**

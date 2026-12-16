@@ -72,6 +72,57 @@ describe('the sample store', () => {
   });
 });
 
+describe('the sample store’s listings', () => {
+  const NOTHING = {
+    sort: null,
+    available: null,
+    vendors: [],
+    productTypes: [],
+    tags: [],
+    options: [],
+    price: { min: null, max: null },
+    cursor: null,
+  } as const;
+
+  it('filter, sort, page and count what a collection holds', async () => {
+    const storefront = sampleStorefront();
+    const all = await storefront.collections.listing(SAMPLE.collection.id, NOTHING, {
+      facets: true,
+    });
+    const cheap = await storefront.collections.listing(
+      SAMPLE.collection.id,
+      { ...NOTHING, sort: '-price', price: { min: 1_000, max: 7_000 }, available: true },
+      { limit: 1 },
+    );
+    const sized = await storefront.collections.listing(SAMPLE.collection.id, {
+      ...NOTHING,
+      options: [{ name: 'size', values: ['L'] }],
+      vendors: ['Lamp Works'],
+      tags: ['paper'],
+      productTypes: ['Lantern'],
+    });
+
+    expect(all?.products).toHaveLength(SAMPLE.products.length);
+    expect(all?.facets?.options.map(({ name }) => name)).toEqual(['Size', 'Color']);
+    expect(all?.facets?.price?.min.amount).toBeLessThan(all?.facets?.price?.max.amount ?? 0);
+    expect(cheap?.products.map(({ handle }) => handle)).toEqual(['linen-throw']);
+    expect(cheap?.nextCursor).toBe('1');
+    expect(sized?.products.map(({ handle }) => handle)).toEqual(['paper-lantern']);
+    expect(await storefront.collections.listing('col_unknown', NOTHING)).toBeNull();
+  });
+
+  it('search titles, vendors, types and tags, every word', async () => {
+    const storefront = sampleStorefront();
+
+    const found = await storefront.search.products('paper LIGHTING', { ...NOTHING, sort: 'title' });
+    const none = await storefront.search.products('nothing here', NOTHING, { facets: true });
+
+    expect(found).toMatchObject({ status: 'found', total: 1 });
+    expect(none).toMatchObject({ status: 'found', total: 0, products: [] });
+    expect(none.status === 'found' ? none.facets?.price : undefined).toBeNull();
+  });
+});
+
 describe('sample documents', () => {
   it('configure a section as its preset does, filled with sample references and text', () => {
     const document = sampleDocument(theme.manifest, 'hero', 0, { fill: true });
@@ -152,6 +203,7 @@ describe('sample documents', () => {
       path: '/',
       resource: null,
       searchParams: {},
+      query: {},
     });
     expect(sampleRoute('search').searchParams).toEqual({ q: 'lantern' });
     expect(sampleRoute('group.header').path).toBe('/group.header');

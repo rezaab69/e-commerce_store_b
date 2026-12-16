@@ -2,9 +2,9 @@
 // other modules may import. Export the NestJS module and what other modules may call.
 export { SearchModule, SearchWorkerModule } from './search.module.ts';
 export {
-  type CollectionFacets,
-  type CollectionFilter,
   type FilteredOrder,
+  type ProductFacets,
+  type ProductFilter,
   ProductFiltering,
 } from './application/product-filtering.ts';
 export { ProductIndexSubscriber } from './interface/product-index.subscriber.ts';

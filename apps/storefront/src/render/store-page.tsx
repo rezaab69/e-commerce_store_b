@@ -10,6 +10,7 @@ import type { JSX, ReactNode } from 'react';
 import { catalogLocale, translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
 import { cssVariables } from './css-variables.ts';
+import { listingIndexing } from './indexing.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
 import {
   rememberedPlace,
@@ -56,6 +57,29 @@ export async function storeMetadata({ storeId, previewToken }: StoreParams): Pro
     ...(load.kind === 'ready' ? { title: load.snapshot.store.name } : {}),
     ...(draft ? { robots: { index: false, follow: false } } : {}),
   };
+}
+
+/**
+ * A live page's own metadata: for now what search engines are told of listing views (P3.7.4,
+ * `indexing.ts`). Draft pages keep their layout's `noindex, nofollow`.
+ */
+export async function livePageMetadata({
+  storeId,
+  segments,
+  searchParams,
+}: {
+  readonly storeId: string;
+  readonly segments: readonly string[] | undefined;
+  readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
+}): Promise<Metadata> {
+  const load = await storeSnapshot(storeId, null);
+  if (load.kind !== 'ready') return {};
+  const place = placeOf(segments);
+  return listingIndexing(matchRoute(place.segments), {
+    path: place.path,
+    query: queryOf(searchParams),
+    domain: load.snapshot.store.primaryDomain,
+  });
 }
 
 /** The root layout of a store's pages: `<html>` with the store's language and theme settings. */
@@ -125,14 +149,13 @@ function placeOf(segments: readonly string[] | undefined): { segments: string[];
   return { segments: decoded, path: `/${decoded.map(encodeURIComponent).join('/')}` };
 }
 
-/** A query as loaders receive it: the first value of each parameter. */
+/** A query as loaders receive it: every value of each parameter. */
 function queryOf(
   searchParams: Readonly<Record<string, string | string[] | undefined>>,
-): Readonly<Record<string, string>> {
-  const query: Record<string, string> = {};
+): Readonly<Record<string, readonly string[]>> {
+  const query: Record<string, readonly string[]> = {};
   for (const [name, value] of Object.entries(searchParams)) {
-    const first = Array.isArray(value) ? value[0] : value;
-    if (first !== undefined) query[name] = first;
+    if (value !== undefined) query[name] = Array.isArray(value) ? value : [value];
   }
   return query;
 }
@@ -154,7 +177,7 @@ export async function StorePage({
   const request: PageRequest = {
     match: matchRoute(place.segments),
     path: place.path,
-    searchParams: queryOf(searchParams),
+    query: queryOf(searchParams),
   };
   const page = await renderPage(load.snapshot, { storeId, previewToken }, request);
   if (page === null) notFound();
@@ -170,7 +193,7 @@ export async function StoreNotFound(): Promise<JSX.Element | null> {
   return renderPage(load.snapshot, place, {
     match: NOT_FOUND_ROUTE,
     path: place.path,
-    searchParams: {},
+    query: {},
   });
 }
 

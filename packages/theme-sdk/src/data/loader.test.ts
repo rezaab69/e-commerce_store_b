@@ -49,7 +49,13 @@ describe('runLoader', () => {
 });
 
 describe('loadSection', () => {
-  const route = { templateKey: 'index' as const, path: '/', resource: null, searchParams: {} };
+  const route = {
+    templateKey: 'index' as const,
+    path: '/',
+    resource: null,
+    searchParams: {},
+    query: {},
+  };
   const products = vi.fn(() => Promise.resolve([]));
   const get = vi.fn(() => Promise.resolve(null));
   const storefront = {

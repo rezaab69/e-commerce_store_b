@@ -6,12 +6,13 @@ import {
   sampleDocument,
   sampleReferences,
   sampleRoute,
+  sampleStorefront,
 } from '@sb/theme-sdk/runtime';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import en from '../locales/en.json' with { type: 'json' };
 import { BASE_THEME } from '../package.ts';
-import { configureEnglish, renderSection, route } from '../test/support.ts';
+import { configureEnglish, renderSection, route, routeWithQuery } from '../test/support.ts';
 import { COLOR_SCHEMES } from './settings.ts';
 import { theme } from './theme.tsx';
 
@@ -289,4 +290,145 @@ describe('what the sections show', () => {
     expect(await renderSection({ type: 'main-page' }, { at: sampleRoute('policy') })).toBe('');
     expect(await renderSection({ type: 'collection-grid' })).toContain('<h1>Collections</h1>');
   });
+
+  it('collection: sorting and facets in a form of the page, filters applied as links that remove them', async () => {
+    const at = routeWithQuery(sampleRoute('collection'), {
+      sort: '-price',
+      vendor: 'Lamp Works',
+      option: 'Size:L',
+      minPrice: '10',
+    });
+    const html = await renderSection({ type: 'collection-products' }, { at });
+
+    expect(html).toContain('<form class="filters" action="/collections/lighting" method="get">');
+    expect(html).toContain('<option value="-price" selected="">Price, high to low</option>');
+    expect(html).toContain('name="vendor" checked="" value="Lamp Works"');
+    expect(html).toContain('name="option" checked="" value="Size:L"');
+    expect(html).toContain('name="minPrice" value="10.00"');
+    expect(html).toContain('<legend class="filters__legend">Color</legend>');
+    expect(html).toContain('aria-label="Remove filter: From $10.00"');
+    expect(html).toContain(
+      'href="/collections/lighting?sort=-price&amp;option=Size%3AL&amp;minPrice=10.00"',
+    );
+    expect(html).toContain(
+      'href="/collections/lighting?sort=-price" class="active-filters__clear">Clear all</a>',
+    );
+    expect(html).toContain('href="/products/paper-lantern"');
+    expect(html).not.toContain('href="/products/ceramic-mug"');
+  });
+
+  it('collection: pages forward and back to the first, and nothing matching says so', async () => {
+    const first = await renderSection(
+      { type: 'collection-products', settings: { count: 4, showFilters: false } },
+      { at: sampleRoute('collection'), storefront: pagedStorefront() },
+    );
+    expect(first).not.toContain('<form');
+    expect(first).toContain('href="/collections/lighting?cursor=4" class="button">Next page</a>');
+    const later = await renderSection(
+      { type: 'collection-products' },
+      { at: routeWithQuery(sampleRoute('collection'), { cursor: '4' }) },
+    );
+    expect(later).toContain(
+      'href="/collections/lighting" class="button button--secondary">First page</a>',
+    );
+    const none = await renderSection(
+      { type: 'collection-products' },
+      { at: routeWithQuery(sampleRoute('collection'), { tag: 'nothing' }) },
+    );
+    expect(none).toContain('No products match these filters.');
+  });
+
+  it('collection: while filters cannot be applied, every product and a notice', async () => {
+    const storefront = sampleStorefront();
+    const html = await renderSection(
+      { type: 'collection-products' },
+      {
+        at: routeWithQuery(sampleRoute('collection'), { vendor: 'Weavers', sort: 'title' }),
+        storefront: {
+          ...storefront,
+          collections: {
+            ...storefront.collections,
+            listing: async (id, listing, options) => {
+              const page = await storefront.collections.listing(
+                id,
+                { ...listing, vendors: [] },
+                { ...options, facets: false },
+              );
+              return page === null ? null : { ...page, filtersUnavailable: true };
+            },
+          },
+        },
+      },
+    );
+
+    expect(html).toContain('Filters are unavailable for a moment');
+    expect(html).not.toContain('Remove filter');
+    expect(html).toContain('href="/products/ceramic-mug"');
+  });
+
+  it('search: results for the words, their count and filters, or why there are none', async () => {
+    const found = await renderSection({ type: 'main-search' }, { at: sampleRoute('search') });
+    expect(found).toContain('<p role="status">1 result for “lantern”</p>');
+    expect(found).toContain('<input type="hidden" name="q" value="lantern"/>');
+    expect(found).toContain('<option value="" selected="">Relevance</option>');
+    expect(found).toContain('href="/products/paper-lantern"');
+
+    const none = await renderSection(
+      { type: 'main-search' },
+      { at: routeWithQuery(sampleRoute('search'), { q: 'zeppelin' }) },
+    );
+    expect(none).toContain('No products match “zeppelin”.');
+    const filtered = await renderSection(
+      { type: 'main-search' },
+      { at: routeWithQuery(sampleRoute('search'), { q: 'lantern', available: 'false' }) },
+    );
+    expect(filtered).toContain('No products match these filters.');
+    expect(filtered).toContain('aria-label="Remove filter: Sold out"');
+
+    const storefront = sampleStorefront();
+    const down = await renderSection(
+      { type: 'main-search' },
+      {
+        at: sampleRoute('search'),
+        storefront: {
+          ...storefront,
+          search: { products: () => Promise.resolve({ status: 'unavailable' as const }) },
+        },
+      },
+    );
+    expect(down).toContain('Search is unavailable for a moment.');
+    const empty = await renderSection(
+      { type: 'main-search' },
+      { at: route({ templateKey: 'search' }) },
+    );
+    expect(empty).not.toContain('<p role="status">');
+  });
+
+  it('header: search opens in place, a form with a combobox that suggests as one types', async () => {
+    const html = await renderSection({ type: 'header' });
+
+    expect(html).toContain(
+      '<details class="header__search"><summary class="icon-button" aria-label="Search">',
+    );
+    expect(html).toContain(
+      '<form class="search-form" role="search" action="/search" method="get">',
+    );
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain('aria-expanded="false"');
+  });
 });
+
+/** The sample store, with a collection of more products than a page holds. */
+function pagedStorefront() {
+  const storefront = sampleStorefront();
+  return {
+    ...storefront,
+    collections: {
+      ...storefront.collections,
+      listing: (id: string, listing: Parameters<typeof storefront.collections.listing>[1]) =>
+        storefront.collections
+          .listing(id, listing, { limit: 1 })
+          .then((page) => (page === null ? null : { ...page, nextCursor: '4' })),
+    },
+  };
+}

@@ -1,6 +1,7 @@
 // The filter of every product query (ADR-010; system architecture §11): the store first, always,
 // then what the caller asked for, each value quoted so that it cannot change the expression. A
 // caller passes typed criteria, never filter text.
+import { optionFilterValue } from '@sb/core';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 
 export interface ProductSearchFilter {
@@ -12,6 +13,8 @@ export interface ProductSearchFilter {
   readonly productType?: string | readonly string[];
   /** Any of these tags. */
   readonly tags?: readonly string[];
+  /** For each option, any of its values; every option named must match. */
+  readonly options?: readonly { readonly name: string; readonly values: readonly string[] }[];
   /** Bounds of the lowest price, in minor units. */
   readonly priceMin?: number;
   readonly priceMax?: number;
@@ -49,6 +52,12 @@ export function productFilter(storeId: Uuid, filter: ProductSearchFilter): strin
     ...oneOf('vendor', filter.vendor),
     ...oneOf('product_type', filter.productType),
     ...oneOf('tags', filter.tags),
+    ...(filter.options ?? []).flatMap(({ name, values }) =>
+      oneOf(
+        'option_pairs',
+        values.map((value) => optionFilterValue(name, value)),
+      ),
+    ),
   );
   if (filter.priceMin !== undefined) clauses.push(`price_min >= ${integer(filter.priceMin)}`);
   if (filter.priceMax !== undefined) clauses.push(`price_min <= ${integer(filter.priceMax)}`);

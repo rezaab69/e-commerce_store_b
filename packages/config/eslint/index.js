@@ -15,18 +15,20 @@ const LOGICAL =
   'so the layout mirrors in right-to-left locales (UX §10).';
 
 const THEME_IMPORTS =
-  'A theme imports only @sb/theme-sdk, React and its own files (engineering standards §1, ' +
-  'storefront §3): the SDK is the whole of what themes may rely on.';
+  'A theme imports only @sb/theme-sdk (and @sb/theme-sdk/client in client components), React ' +
+  'and its own files (engineering standards §1, storefront §3): the SDK is the whole of what ' +
+  'themes may rely on.';
 
 /**
- * The imports a theme may make (P3.1.6): `@sb/theme-sdk` (its main entry only, not `/document`
- * or `/runtime`), `react`, `react-dom`, and relative paths. `no-restricted-imports` refuses every
- * other import, export-from and type import; dependency-cruiser checks the resolved files too.
+ * The imports a theme may make (P3.1.6): `@sb/theme-sdk` (its main entry, and `/client` for its
+ * client components since P3-WP7; not `/document` or `/runtime`), `react`, `react-dom`, and
+ * relative paths. `no-restricted-imports` refuses every other import, export-from and type import;
+ * dependency-cruiser checks the resolved files too.
  */
 export const THEME_IMPORT_RESTRICTIONS = {
   patterns: [
     {
-      regex: '^(?!(?:@sb/theme-sdk|react|react-dom)$)(?!\\.{1,2}/)',
+      regex: '^(?!(?:@sb/theme-sdk|@sb/theme-sdk/client|react|react-dom)$)(?!\\.{1,2}/)',
       message: THEME_IMPORTS,
     },
   ],

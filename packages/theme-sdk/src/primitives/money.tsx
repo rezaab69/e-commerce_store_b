@@ -23,6 +23,11 @@ export interface MoneyProps {
   readonly className?: string;
 }
 
+/** An amount as `Money` shows it, as text: for a message, or a name that holds a price. */
+export function formatMoney(value: MoneyValue): string {
+  return renderContext().formatters.money(value);
+}
+
 export function Money({ value, className }: MoneyProps): JSX.Element {
   return (
     <span {...(className === undefined ? {} : { className })}>

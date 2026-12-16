@@ -87,6 +87,8 @@ function prepare({ theme, locale }: Playground, templateKey: TemplateKey): Prepa
     storeName: STORE_NAME,
     locale,
     timeZone: TIME_ZONE,
+    // The sample store's prices are in dollars.
+    currency: 'USD',
     previewToken: null,
   });
   assignRenderContext(context);
