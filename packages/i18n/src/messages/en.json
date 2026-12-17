@@ -1321,6 +1321,8 @@
           "tooMany": "At most {maximum}."
         },
         "colorPlaceholder": "#rrggbb",
+        "systemSans": "The device’s sans-serif",
+        "systemSerif": "The device’s serif",
         "videoPlaceholder": "https://www.youtube.com/watch?v=…"
       }
     }
@@ -1394,6 +1396,17 @@
     },
     "search": {
       "suggestions": "{products, plural, =0 {No products} one {# product} other {# products}} and {collections, plural, =0 {no collections} one {# collection} other {# collections}}"
+    },
+    "seo": {
+      "home": "Shop {store} online.",
+      "product": "{product}, from {store}.",
+      "collection": "Shop {collection} at {store}.",
+      "collections": "Collections",
+      "collectionsDescription": "Every collection of {store}.",
+      "search": "Search",
+      "searchFor": "Search results for “{query}”",
+      "notFound": "Page not found",
+      "breadcrumbHome": "Home"
     }
   },
   "ui": {

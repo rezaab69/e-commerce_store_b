@@ -25,6 +25,8 @@ export interface MediaRecord {
   readonly alt: string | null;
   readonly focalPoint: FocalPoint | null;
   readonly checksum: string | null;
+  /** `#rrggbb`, an image's color on average; `null` when not known. */
+  readonly placeholderColor: string | null;
   readonly filename: string;
   readonly version: number;
   readonly createdAt: Date;
@@ -61,6 +63,7 @@ export interface ReadyFacts {
   readonly width: number;
   readonly height: number;
   readonly checksum: string;
+  readonly placeholderColor: string | null;
 }
 
 export interface MediaChanges {
@@ -176,6 +179,12 @@ export interface InspectionRequests {
 /** Runs one step in a unit of work of the job's store; see `SteppedTenantJobProcessor`. */
 export type InStore = <T>(fn: () => Promise<T>) => Promise<T>;
 
+/** `ImageColorSampler`: an image's color on average, which pages show while it loads. */
+export interface ImageColorSampler {
+  /** `#rrggbb`; `null` for an image that is transparent anywhere, or when it cannot be told. */
+  averageColor(storageKey: string): Promise<string | null>;
+}
+
 export interface MediaDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -183,6 +192,7 @@ export interface MediaDependencies {
   readonly media: () => MediaRepository;
   readonly storage: ObjectStorage;
   readonly images: ImageTransformer;
+  readonly colors: ImageColorSampler;
   readonly probe: ImageProbe;
   readonly sanitizer: SvgSanitizer;
   readonly references: MediaReferences;

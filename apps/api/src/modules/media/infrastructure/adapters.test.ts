@@ -59,6 +59,18 @@ describe('imgproxy delivery URLs (P2.1.3)', () => {
     ).toBe(`/rs:fill:10:20/g:ce/f:webp/${source}`);
   });
 
+  it('squeeze an image into one PNG pixel, for its color', () => {
+    const url = transformer.sampleUrl('stores/s/media/m/original');
+    const { signature, path } = parts(url);
+    expect(path).toBe(`/rs:force:1:1/f:png/${source}`);
+    expect(signature).toBe(
+      createHmac('sha256', Buffer.from(KEY, 'hex'))
+        .update(Buffer.from(SALT, 'hex'))
+        .update(path)
+        .digest('base64url'),
+    );
+  });
+
   it('sign each original and transformation differently', () => {
     const a = transformer.url('stores/s/media/a/original', { kind: 'fit', width: 640 });
     const b = transformer.url('stores/s/media/b/original', { kind: 'fit', width: 640 });

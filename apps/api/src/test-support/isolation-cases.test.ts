@@ -35,6 +35,7 @@ const victim: StoreIdentifiers = {
   collectionHandle: 'col_victim',
   menuId: 'menu_victim',
   menuHandle: 'menu_victim',
+  resource: 'products',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -51,6 +52,7 @@ const attacker: StoreIdentifiers = {
   collectionHandle: 'col_attacker',
   menuId: 'menu_attacker',
   menuHandle: 'menu_attacker',
+  resource: 'products',
 };
 
 const getThing = defineRoute({

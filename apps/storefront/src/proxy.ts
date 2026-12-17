@@ -101,6 +101,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except Next.js's own assets and endpoints, and the health routes.
-  matcher: ['/((?!_next/|__nextjs|favicon\\.ico$|healthz$|healthz/api$).*)'],
+  // Everything except Next.js's own assets and endpoints, the health routes, and the curated fonts'
+  // files (P3.8.5), which are the same for every store.
+  matcher: ['/((?!_next/|__nextjs|fonts/|favicon\\.ico$|healthz$|healthz/api$).*)'],
 };

@@ -71,6 +71,13 @@ function dependencies(options: {
       }
     },
     catalog: {
+      shownCounts: () => inUnit({ products: shown.length, collections: 1 }),
+      sitemapEntries: (resource, { offset, limit }) =>
+        inUnit(
+          (resource === 'products' ? shown.map((n) => `product-${String(n)}`) : ['lamps'])
+            .slice(offset, offset + limit)
+            .map((handle) => ({ handle, updatedAt: new Date(0) })),
+        ),
       products: never,
       related: never,
       product: never,
@@ -486,5 +493,21 @@ describe('search', () => {
       error: { code: 'provider_unavailable' },
     });
     expect(failures).toHaveLength(1);
+  });
+});
+
+describe('sitemaps (P3.8.3)', () => {
+  it('count and page what shoppers can see, in a unit of work', async () => {
+    const reads = new StorefrontReads(dependencies({ shown: [1, 2, 3] }).deps);
+    await expect(reads.shownCounts(context)).resolves.toEqual({ products: 3, collections: 1 });
+    await expect(
+      reads.sitemapEntries(context, 'products', { offset: 1, limit: 5 }),
+    ).resolves.toEqual([
+      { handle: 'product-2', updatedAt: new Date(0) },
+      { handle: 'product-3', updatedAt: new Date(0) },
+    ]);
+    await expect(
+      reads.sitemapEntries(context, 'collections', { offset: 0, limit: 5 }),
+    ).resolves.toEqual([{ handle: 'lamps', updatedAt: new Date(0) }]);
   });
 });

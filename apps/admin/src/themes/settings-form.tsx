@@ -3,6 +3,7 @@
 // `visibleIf` holds. Controlled: it shows `values` and reports each change, so that the theme
 // settings page (P3.6.4) and the theme editor's sections and blocks (P5) share it.
 import {
+  FONT_CATALOG,
   type MenuLink,
   SETTING_ALIGNMENTS,
   SETTING_SPACINGS,
@@ -472,14 +473,21 @@ function SettingField(props: FieldProps): JSX.Element {
         ),
       );
     case 'font':
+      // The curated catalog (P3.8.5): a family's own name, the system stacks' in words.
       return field(
-        <Input
+        <ChoiceSelect
           {...aria}
-          dir="ltr"
           value={text}
-          onChange={(event) => {
-            onChange(event.target.value.trim());
-          }}
+          options={FONT_CATALOG.map((font) => ({
+            value: font.id,
+            label:
+              font.id === 'system-sans'
+                ? t('systemSans')
+                : font.id === 'system-serif'
+                  ? t('systemSerif')
+                  : font.name,
+          }))}
+          onChange={onChange}
         />,
       );
     case 'video_url':

@@ -37,6 +37,7 @@ function recordOf(row: MediaRow): MediaRecord {
     focalPoint:
       row.focalX === null || row.focalY === null ? null : { x: row.focalX, y: row.focalY },
     checksum: row.checksum,
+    placeholderColor: row.placeholderColor,
     filename: row.originalFilename,
     version: row.version,
     createdAt: row.createdAt,
@@ -172,6 +173,7 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
         width: facts.width,
         height: facts.height,
         checksum: facts.checksum,
+        placeholderColor: facts.placeholderColor,
         updatedAt: now,
         version: sql`${media.version} + 1`,
       })

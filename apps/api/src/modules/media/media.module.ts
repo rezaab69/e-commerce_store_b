@@ -16,6 +16,7 @@ import { MediaReferenceRegistry } from './application/references.ts';
 import { createMediaUseCases, type MediaUseCases } from './application/use-cases.ts';
 import { DomPurifySvgSanitizer } from './infrastructure/dompurify-svg-sanitizer.ts';
 import { ImageSizeProbe } from './infrastructure/image-size-probe.ts';
+import { ImgproxyColorSampler } from './infrastructure/imgproxy-color-sampler.ts';
 import { ImgproxyImageTransformer } from './infrastructure/imgproxy-image-transformer.ts';
 import { QueuedInspectionRequests } from './infrastructure/media-jobs.ts';
 import { mediaRepositoryOf } from './infrastructure/postgres-media-repository.ts';
@@ -74,16 +75,25 @@ const useCasesProvider = {
     errors: ErrorReporter,
     references: MediaReferenceRegistry,
   ): MediaUseCases => {
+    const images = new ImgproxyImageTransformer({
+      baseUrl: env.IMGPROXY_URL,
+      key: env.IMGPROXY_KEY,
+      salt: env.IMGPROXY_SALT,
+      bucket: env.STORAGE_BUCKET,
+    });
     const deps: MediaDependencies = {
       clock,
       ids,
       media: mediaRepositoryOf(units),
       storage,
-      images: new ImgproxyImageTransformer({
-        baseUrl: env.IMGPROXY_URL,
-        key: env.IMGPROXY_KEY,
-        salt: env.IMGPROXY_SALT,
-        bucket: env.STORAGE_BUCKET,
+      images,
+      colors: new ImgproxyColorSampler(images, {
+        onFailure: (error) => {
+          logger.warn(
+            { event: 'media.color_not_sampled', err: error },
+            'The image service did not tell an image’s color; it shows without a placeholder',
+          );
+        },
       }),
       probe: new ImageSizeProbe(),
       sanitizer: new DomPurifySvgSanitizer(),

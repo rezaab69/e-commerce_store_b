@@ -2,7 +2,7 @@
 // with two style presets, color schemes sections choose from, the layout sections of the header
 // and footer groups, the home page's sections, and the sections of every template a store renders.
 // Changes are additive within a major version (storefront §13): 1.0.0's settings and sections are
-// all still here.
+// all still here. Text and headings take fonts from the curated catalog (1.4.0).
 import { defineTheme, s } from '@sb/theme-sdk';
 
 import { announcementBar } from './sections/announcement-bar.tsx';
@@ -28,7 +28,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.3.0',
+  version: '1.4.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',
@@ -42,6 +42,13 @@ export const theme = defineTheme({
       label: 'settings.colorAccentText',
       group: 'colors',
       default: '#ffffff',
+    }),
+    // From the curated catalog (1.4.0); the system's own fonts download nothing.
+    fontBody: s.font({ label: 'settings.fontBody', group: 'typography', default: 'system-sans' }),
+    fontHeading: s.font({
+      label: 'settings.fontHeading',
+      group: 'typography',
+      default: 'system-sans',
     }),
     fontScale: s.range({
       label: 'settings.fontScale',
@@ -111,6 +118,8 @@ export const theme = defineTheme({
         colorAccentText: '#0f172a',
         headingWeight: '600',
         radius: 12,
+        fontBody: 'inter',
+        fontHeading: 'fraunces',
       },
     },
   ],

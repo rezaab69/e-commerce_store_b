@@ -409,6 +409,36 @@ describe('what shoppers see (P3.3.2)', () => {
   });
 });
 
+describe('sitemaps (P3.8.3)', () => {
+  it('count and list every product and collection shoppers can see, and nothing else', async () => {
+    const [counts, products, collections, pastTheEnd, listedProducts, listedCollections] =
+      await Promise.all([
+        shop('/sitemap'),
+        shop('/sitemap/products'),
+        shop('/sitemap/collections?page=1'),
+        shop('/sitemap/products?page=2'),
+        shop('/products?limit=100'),
+        shop('/collections?limit=100'),
+      ]);
+    const handlesOf = (body: unknown) =>
+      (body as { data: { handle: string }[] }).data.map(({ handle }) => handle).sort();
+    const entries = (products.body as { data: { handle: string; updatedAt: string }[] }).data;
+
+    expect(counts.status, counts.text).toBe(200);
+    expect(counts.body).toEqual({
+      products: entries.length,
+      collections: handlesOf(listedCollections.body).length,
+    });
+    expect(handlesOf(products.body)).toEqual(handlesOf(listedProducts.body));
+    expect(handlesOf(collections.body)).toEqual(handlesOf(listedCollections.body));
+    expect(entries.every(({ updatedAt }) => !Number.isNaN(Date.parse(updatedAt)))).toBe(true);
+    expect(pastTheEnd.body).toEqual({ data: [] });
+    // No resource has that address; a page out of range is a query error.
+    expect((await shop('/sitemap/pages')).status).toBe(404);
+    expect((await shop('/sitemap/products?page=0')).status).toBe(422);
+  });
+});
+
 describe('what shoppers never see (P3.3.6)', () => {
   it('is a product or collection that is not published, by any route', async () => {
     const { draft, archived, deleted, hidden, lamps } = fixture;
@@ -430,6 +460,8 @@ describe('what shoppers never see (P3.3.6)', () => {
       shop(`/collections?ids=${String(hidden.id)},${String(lamps.id)}`),
       shop('/collections/lamps/products?limit=100'),
       shop('/collections/lamps/products?sort=-createdAt&limit=100'),
+      shop('/sitemap/products'),
+      shop('/sitemap/collections'),
     ]);
 
     for (const list of lists) {

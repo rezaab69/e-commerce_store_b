@@ -15,6 +15,14 @@ const config: NextConfig = {
     '@sb/theme-sdk',
   ],
   poweredByHeader: false,
+  // The curated fonts' files are named after their content (P3.8.5): an address never changes.
+  headers: () =>
+    Promise.resolve([
+      {
+        source: '/fonts/:file*',
+        headers: [{ key: 'cache-control', value: 'public, max-age=31536000, immutable' }],
+      },
+    ]),
   reactStrictMode: true,
   // The container image (apps/storefront/Dockerfile) runs the self-contained server that
   // `output: 'standalone'` writes to .next/standalone. Other builds skip it: on Windows it needs

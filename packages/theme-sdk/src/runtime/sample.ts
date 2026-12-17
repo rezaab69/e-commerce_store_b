@@ -51,6 +51,7 @@ function picture(
     alt,
     focalPoint: null,
     sizes: [{ width, url }],
+    placeholder: base,
   };
 }
 

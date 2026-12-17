@@ -1,8 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { CURRENCY_CODES, type CurrencyCode } from './currency.ts';
-import { money, moneyEquals, parseMoney, zeroMoney } from './money.ts';
+import { CURRENCY_CODES, type CurrencyCode, currencyExponent } from './currency.ts';
+import { decimalAmount, money, moneyEquals, parseMoney, zeroMoney } from './money.ts';
 import { err } from './result.ts';
 
 describe('money', () => {
@@ -71,5 +71,37 @@ describe('moneyEquals', () => {
     expect(moneyEquals(money(100, 'USD'), money(100, 'USD'))).toBe(true);
     expect(moneyEquals(money(100, 'USD'), money(101, 'USD'))).toBe(false);
     expect(moneyEquals(money(100, 'USD'), money(100, 'CAD'))).toBe(false);
+  });
+});
+
+describe('decimalAmount', () => {
+  it.each([
+    [4900, 'EUR', '49.00'],
+    [5, 'USD', '0.05'],
+    [0, 'USD', '0.00'],
+    [-1999, 'USD', '-19.99'],
+    [-5, 'USD', '-0.05'],
+    [1500, 'JPY', '1500'],
+    [1234, 'KWD', '1.234'],
+    [Number.MAX_SAFE_INTEGER, 'USD', '90071992547409.91'],
+  ] as const)('writes %d %s as %s', (amount, currency, expected) => {
+    expect(decimalAmount(money(amount, currency))).toBe(expected);
+  });
+
+  it('reads back as the same amount, in every currency', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: -1e12, max: 1e12 }),
+        fc.constantFrom(...CURRENCY_CODES),
+        (amount, currency) => {
+          const written = decimalAmount(money(amount, currency));
+          expect(written).toMatch(/^-?\d+(\.\d+)?$/);
+          const [whole = '', fraction = ''] = written.replace('-', '').split('.');
+          expect(fraction.length).toBe(currencyExponent(currency));
+          const read = Number(whole) * 10 ** fraction.length + Number(fraction || '0');
+          expect(written.startsWith('-') ? -read : read).toBe(amount);
+        },
+      ),
+    );
   });
 });

@@ -43,8 +43,22 @@ export class ImgproxyImageTransformer implements ImageTransformer {
   }
 
   url(storageKey: string, transform: Transform): string {
-    const source = Buffer.from(`s3://${this.#bucket}/${storageKey}`).toString('base64url');
-    const path = `/${optionsOf(transform)}/f:webp/${source}`;
+    return this.#signed(`/${optionsOf(transform)}/f:webp/${this.#source(storageKey)}`);
+  }
+
+  /**
+   * The image squeezed into one pixel, as a PNG: its color on average (P3.8.4). Only the worker
+   * asks for it; imgproxy decodes the original within its own limits.
+   */
+  sampleUrl(storageKey: string): string {
+    return this.#signed(`/rs:force:1:1/f:png/${this.#source(storageKey)}`);
+  }
+
+  #source(storageKey: string): string {
+    return Buffer.from(`s3://${this.#bucket}/${storageKey}`).toString('base64url');
+  }
+
+  #signed(path: string): string {
     const signature = createHmac('sha256', this.#key)
       .update(this.#salt)
       .update(path)

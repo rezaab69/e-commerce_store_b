@@ -177,6 +177,16 @@ describe('inspection (P2.1.2, security §6.4)', () => {
     });
   });
 
+  it('keeps the color the image service tells, and none when it cannot tell (P3.8.4)', async () => {
+    const w = world();
+    const colored = await stored(w, await upload(w, pngImage(4, 4)));
+    w.bed.sampledColor.value = null;
+    const unknown = await stored(w, await upload(w, pngImage(5, 5)));
+
+    expect(colored).toMatchObject({ status: 'ready', placeholderColor: '#7f6a55' });
+    expect(unknown).toMatchObject({ status: 'ready', placeholderColor: null });
+  });
+
   it.each(Object.entries(SPOOFED_FILES))(
     'refuses a type-spoofed file: %s',
     async (_name, bytes) => {

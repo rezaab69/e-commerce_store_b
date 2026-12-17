@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "base",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "major": 1,
   "settings": {
     "colorBackground": {
@@ -33,6 +33,18 @@
       "label": "settings.colorAccentText",
       "group": "colors",
       "default": "#ffffff"
+    },
+    "fontBody": {
+      "kind": "font",
+      "label": "settings.fontBody",
+      "group": "typography",
+      "default": "system-sans"
+    },
+    "fontHeading": {
+      "kind": "font",
+      "label": "settings.fontHeading",
+      "group": "typography",
+      "default": "system-sans"
     },
     "fontScale": {
       "kind": "range",
@@ -118,7 +130,9 @@
         "colorAccent": "#fbbf24",
         "colorAccentText": "#0f172a",
         "headingWeight": "600",
-        "radius": 12
+        "radius": 12,
+        "fontBody": "inter",
+        "fontHeading": "fraunces"
       }
     }
   ],

@@ -22,6 +22,7 @@ import type {
   ShownProduct,
   ShownProductDetails,
   ShownReference,
+  SitemapEntry,
 } from '../../catalog/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
 import type { FilteredOrder, ProductFacets, ProductFilter } from '../../search/index.ts';
@@ -214,6 +215,22 @@ export class StorefrontReads {
     return this.#deps.inStore(context, async () =>
       this.#collectionCards(await this.#deps.catalog.collections(page)),
     );
+  }
+
+  /** How many products and collections shoppers can see (P3.8.3). */
+  shownCounts(
+    context: StoreContext,
+  ): Promise<{ readonly products: number; readonly collections: number }> {
+    return this.#deps.inStore(context, () => this.#deps.catalog.shownCounts());
+  }
+
+  /** A page of a sitemap: the handles of what shoppers can see, and when each last changed. */
+  sitemapEntries(
+    context: StoreContext,
+    resource: 'products' | 'collections',
+    page: { readonly offset: number; readonly limit: number },
+  ): Promise<readonly SitemapEntry[]> {
+    return this.#deps.inStore(context, () => this.#deps.catalog.sitemapEntries(resource, page));
   }
 
   collectionsByIds(

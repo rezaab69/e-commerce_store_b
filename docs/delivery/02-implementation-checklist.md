@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 7 | In progress |
+| P3 | Storefront and theme engine | 10 | 8 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **29** | |
+| | **Total** | **82** | **30** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1491,12 +1491,51 @@ Follow-ups:
 
 **Covers:** SFR-008 · **Depends on:** P3-WP5 · **Spec:** [Storefront §6, §14][theme]
 
-- [ ] P3.8.1 — Metadata: titles and descriptions with store defaults, canonical URLs, Open Graph
-- [ ] P3.8.2 — Structured data: organization, website with search action, product with offers, breadcrumbs
-- [ ] P3.8.3 — `sitemap.xml` (index and chunked maps) and `robots.txt` reflecting the store's state
-- [ ] P3.8.4 — Image delivery: responsive sources, modern formats, lazy loading, prioritized largest image, placeholders
-- [ ] P3.8.5 — Font strategy: curated self-hosted fonts with subsets per script
-- [ ] Verify — structured data validates; Lighthouse SEO is at least 95 on the reference theme
+- [x] P3.8.1 — Metadata: titles and descriptions with store defaults, canonical URLs, Open Graph
+- [x] P3.8.2 — Structured data: organization, website with search action, product with offers, breadcrumbs
+- [x] P3.8.3 — `sitemap.xml` (index and chunked maps) and `robots.txt` reflecting the store's state
+- [x] P3.8.4 — Image delivery: responsive sources, modern formats, lazy loading, prioritized largest image, placeholders
+- [x] P3.8.5 — Font strategy: curated self-hosted fonts with subsets per script
+- [x] Verify — structured data validates; Lighthouse SEO is at least 95 on the reference theme
+
+Notes:
+
+- **Metadata** (P3.8.1). Every page's metadata comes from the platform (`render/metadata.ts`): the title `"{title} – {store}"` (the home page the store's name), a description from the SEO description, else 160 characters of the text cut at a word, else a sentence in the store's language, the canonical URL, Open Graph and Twitter cards with the widest image up to 1,200 pixels, and robots.
+  - **Deviation: store defaults.** The store-level default title, description and social image belong to Online store → Preferences (P5), where the merchant sets them; until then the store's name stands in. The resources' own SEO fields are used.
+  - Next.js writes `og:type` only for the types it knows, so a product page renders `og:type` `product` and `product:price:*` itself, and React hoists them into the head.
+  - A request reads each product or collection once for the metadata, the structured data and the page (`render/shared-reads.ts`).
+- **Structured data** (P3.8.2). `Organization` and `WebSite` with a `SearchAction` on the home page; `Product` with brand, category, images and one `Offer` per variant, with the price as a decimal (`decimalAmount`, new in `@sb/core`); `BreadcrumbList` on product, collection and collections pages. Typed with `schema-dts`; escaped for a `<script>` (`<`, `>`, `&`, U+2028, U+2029).
+  - The validator's remaining warnings are optional fields: GTIN (the Storefront API carries no barcode yet), `priceValidUntil`, reviews and ratings (P6+), and product groups for variants. A product without an image cannot have the merchant-listing rich result: the validator reports its missing `image` as an error, which only an image fixes.
+- **Sitemaps and robots** (P3.8.3). The Storefront API gained `GET /sitemap` (counts) and `GET /sitemap/{resource}` (pages of 5,000 handles by identifier). The store's host answers `/robots.txt`, `/sitemap.xml` and `/sitemap/{pages|products-N|collections-N}.xml`.
+  - **Deviation: a third route tree.** Next.js treats any path ending in `/sitemap.xml` as a metadata route, so a folder of that name inside the store trees is unsafe. The proxy rewrites the crawler files to `app/seo/[store]/…`, always live; the public-routes test covers it.
+  - "The store's state": suspended, closed and unready stores never reach them, because the proxy answers its platform page (503, 410). There is no password flag yet; `robots.txt` will reflect it when the password page arrives.
+- **Images** (P3.8.4). Responsive sources, lazy loading and the prioritized largest image were in place since P3-WP4; this adds the placeholder: one color per image, close to its average.
+  - The worker asks imgproxy, which already decodes images within its limits, for the image squeezed into one PNG pixel and reads it (`infrastructure/png-pixel.ts`, node:zlib only), after inspection and after imports by address. Migration `0017` adds `tenant.media.placeholder_color`; the Storefront API's images carry `placeholder`; `Image` paints it behind the image. Images inspected before this have none until they are uploaded again.
+  - **Deviation: modern formats.** WebP only: imgproxy's open-source edition cannot write AVIF (tech stack §3.14).
+  - **Deviation: the preload.** React already preloads an eager image of high priority, so `Image` adds nothing. Because each section streams in its own boundary, that preload reaches the head only when the section is ready before the head is sent; otherwise it arrives with the section, as the end-to-end test records. P3-WP9's cache makes pages ready sooner.
+- **Fonts** (P3.8.5). The curated catalog (`FONT_CATALOG` in `@sb/contracts`): the device's sans-serif and serif, and twelve families from Fontsource's variable packages, for Latin, Cyrillic, Greek, Arabic and Hebrew. The SDK accepts only its identifiers (`not_an_option` otherwise), and the admin's `font` field is a picker.
+  - The storefront serves the files itself from `/fonts/`, named after their content and cached as immutable; `scripts/fonts.ts` copies them before `dev` and `build`, and the container image copies `public/`. The layout declares the faces of the fonts the global settings choose, each subset with its Unicode range, preloads the upright face of the store's script, and follows a font that lacks the store's script with the catalog's font for it.
+  - **License.** The fonts are OFL-1.1, which the license policy did not allow; `tools/ci/src/policy.ts` gains a reviewed exception for `@fontsource-variable/*` only. The copy step puts each family's license beside its files.
+  - Base theme 1.4.0: "Text font" and "Heading font", both the device's sans-serif by default, so existing stores look the same; the `midnight` preset uses Inter and Fraunces.
+- **Local runs beside the live deployment.** Ports 3000 and 4000 on this machine serve the live deployment, so the end-to-end tests, visual baselines and Lighthouse ran against development servers on 3100 (storefront) and 4100 (API), with `e2e/support/urls.ts` pointed there for the run only and the admin's proxy aimed at 4100. Nothing committed changes.
+- **Follow-up carried:** P3-WP4's "split the theme registry by section if the JavaScript budget asks for it" waits for the storefront's budgets in P3-WP10.
+- **Checks.** The isolation suite's fixture gained `resource` (`products` in both stores), so its completeness gate covers `GET /storefront/v1/sitemap/{resource}`. Knip is told the font packages are used (`knip.json`): the storefront resolves them by name at run time.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: structured data validates | `e2e/tests/seo.spec.ts`, desktop and mobile: 6 passed. On a store built through the Admin API, with a product that has an uploaded image and a collection, the JSON-LD of the home, product and collection pages has the expected types and no error from `@adobe/structured-data-validator` 1.7.1 against schema.org 30.1. The spec also checks titles, descriptions, canonical URLs and Open Graph, `robots.txt` and the sitemaps, and the image's placeholder color against the uploaded image's (within 16 a channel) with its preload. The validator's warnings, all optional fields, are listed above |
+  | Verify: Lighthouse SEO | Lighthouse 13.9.0, `--only-categories=seo`, headless Chromium 1255, on that store's home, product and collection pages of the reference theme: **100, 100, 100** |
+  | Sitemaps on the large store | `demo-large`: the index lists `products-1` and `products-2`; 5,000 and 3,000 entries in 0.34 s and 0.19 s on the development server; `products-3` answers 404 |
+  | `pnpm test:e2e` | Full run: 64 passed, desktop and mobile (13.5 min) |
+  | Visual baselines | 36 of 40 matched; the 4 that differed are exactly every-section in the `midnight` preset, which now uses Inter and Fraunces, in both directions on both viewports. Checked, updated, compared again: 4 passed. The default preset's pages are unchanged, so the new font settings' defaults change nothing |
+  | `pnpm test` | `@sb/api` 1,167, `@sb/admin` 174, `@sb/contracts` 222, `@sb/core` 169, `@sb/i18n` 1,141, `@sb/theme-sdk` 192, `@sb/theme-base` 53, `@sb/storefront` 190, `@sb/config` 57, `@sb/db` 86, `@sb/ui` 52, `@sb/api-client` 20, `@sb/telemetry` 43, `@sb/testing` 1, `@sb/ci` 97, `@sb/infra` 63, `@sb/generators` 11 passed. The first API run failed the isolation suite's completeness gate on the new sitemap route; fixed as above. `pnpm coverage:report`: every package passed (`@sb/api` branches 80.3 %, floor 80 %; `@sb/storefront` 98.4 % of lines) |
+  | `pnpm test:integration` | `@sb/db` 53 and `@sb/testing` 5 passed. `@sb/api`: 821 of 823; the two failures were the search index's 5-second waits (`search.int.test.ts`), in a module this change does not touch, while the machine also ran the live deployment. The file alone, twice: 6 of 6 passed. The media test now checks the color imgproxy measures; the storefront test the sitemap routes |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck`, `pnpm db:check` | Passed, package by package |
+  | `pnpm build`, `pnpm check:budgets` | Passed; the storefront build copies 105 font and license files. The admin's initial JavaScript is 214.2 kB of 300 kB gzip |
+  | `pnpm api:diff`, `pnpm openapi` | No breaking change; the storefront document gained the sitemap routes and `StorefrontImage.placeholder` |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings, and 0 in the 52 changed source files scanned by name. Gitleaks: no leaks. The audit reports only minimatch advisories below the blocking severity. Licenses: 830 packages permitted, the fonts under the new exception |
+  | Not run locally | `security:workflows` and the container images: they run in the pull request's checks |
 
 ### P3-WP9 — Caching and invalidation
 

@@ -268,6 +268,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     menuId,
     // By identifier: every store has a `main-menu`.
     menuHandle: menuId,
+    // A sitemap's kind of resource: each store's lists its own products.
+    resource: 'products',
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),

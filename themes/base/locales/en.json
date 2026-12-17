@@ -69,6 +69,8 @@
     "colorText": "Text",
     "colorAccent": "Accent",
     "colorAccentText": "Text on accent",
+    "fontBody": "Text font",
+    "fontHeading": "Heading font",
     "fontScale": "Text size",
     "headingScale": "Heading scale",
     "headingWeight": "Heading weight",

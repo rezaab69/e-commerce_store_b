@@ -16,6 +16,7 @@ describe('the public interface of @sb/core', () => {
       'createSeededRandom',
       'createUuidV7Generator',
       'currencyExponent',
+      'decimalAmount',
       'decodeTypeId',
       'encodeTypeId',
       'err',

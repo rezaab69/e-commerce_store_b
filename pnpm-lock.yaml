@@ -173,6 +173,9 @@ settings:
 
 catalogs:
   default:
+    '@adobe/structured-data-validator':
+      specifier: 1.7.1
+      version: 1.7.1
     '@aws-sdk/client-s3':
       specifier: 3.1186.0
       version: 3.1186.0
@@ -194,12 +197,51 @@ catalogs:
     '@eslint/js':
       specifier: 10.0.1
       version: 10.0.1
+    '@fontsource-variable/dm-sans':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/frank-ruhl-libre':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/fraunces':
+      specifier: 5.3.2
+      version: 5.3.2
+    '@fontsource-variable/inter':
+      specifier: 5.3.2
+      version: 5.3.2
+    '@fontsource-variable/lora':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/manrope':
+      specifier: 5.3.2
+      version: 5.3.2
+    '@fontsource-variable/noto-naskh-arabic':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/playfair-display':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/rubik':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/source-serif-4':
+      specifier: 5.3.2
+      version: 5.3.2
+    '@fontsource-variable/vazirmatn':
+      specifier: 5.3.1
+      version: 5.3.1
+    '@fontsource-variable/work-sans':
+      specifier: 5.3.1
+      version: 5.3.1
     '@formatjs/icu-messageformat-parser':
       specifier: 3.5.23
       version: 3.5.23
     '@hookform/resolvers':
       specifier: 7.0.12
       version: 7.0.12
+    '@marbec/web-auto-extractor':
+      specifier: 2.2.1
+      version: 2.2.1
     '@nestjs/common':
       specifier: 12.6.3
       version: 12.6.3
@@ -413,6 +455,9 @@ catalogs:
     rxjs:
       specifier: 7.8.2
       version: 7.8.2
+    schema-dts:
+      specifier: 2.1.0
+      version: 2.1.0
     tailwind-merge:
       specifier: 3.7.3
       version: 3.7.3
@@ -723,6 +768,42 @@ importers:
 
   apps/storefront:
     dependencies:
+      '@fontsource-variable/dm-sans':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/frank-ruhl-libre':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/fraunces':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/inter':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/lora':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/manrope':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/noto-naskh-arabic':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/playfair-display':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/rubik':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/source-serif-4':
+        specifier: 'catalog:'
+        version: 5.3.2
+      '@fontsource-variable/vazirmatn':
+        specifier: 'catalog:'
+        version: 5.3.1
+      '@fontsource-variable/work-sans':
+        specifier: 'catalog:'
+        version: 5.3.1
       '@opentelemetry/api':
         specifier: 'catalog:'
         version: 1.10.0
@@ -787,6 +868,12 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.16.0(jiti@2.7.0)(supports-color@7.2.0)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.11.0
+      schema-dts:
+        specifier: 'catalog:'
+        version: 2.1.0
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
@@ -799,9 +886,15 @@ importers:
 
   e2e:
     devDependencies:
+      '@adobe/structured-data-validator':
+        specifier: 'catalog:'
+        version: 1.7.1
       '@axe-core/playwright':
         specifier: 'catalog:'
         version: 4.14.1(playwright-core@1.65.2)
+      '@marbec/web-auto-extractor':
+        specifier: 'catalog:'
+        version: 2.2.1
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.65.2
@@ -1417,6 +1510,10 @@ importers:
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(jsdom@31.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
+
+  '@adobe/structured-data-validator@1.7.1':
+    resolution: {integrity: sha512-zH6kpCWxCnW7ILDsVMWZ1p+UGNuQszSfo03tw+lL6bMdsTKNudl3L6+LQjCein6SVd1qvr9UXZWv6wF5cFGjSg==}
+    engines: {node: '>=18.0.0'}
 
   '@aws-sdk/checksums@3.1002.8':
     resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
@@ -2308,6 +2405,42 @@ packages:
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
 
+  '@fontsource-variable/dm-sans@5.3.1':
+    resolution: {integrity: sha512-0BcrkzE8zG/6tShi1iXIZ2HXRflTtgtKICxRGOOls/+oxrOhDRbDGdmHvRIe4DY6XcDVP6fukIQJGBSmNEygeg==}
+
+  '@fontsource-variable/frank-ruhl-libre@5.3.1':
+    resolution: {integrity: sha512-iDZ0Pf6wheV+ji9sVVGlnfKTCOaFFw4IgeVDqWCxOEWUIFb+9mXD5XJTktgpjD8gLC/ylw93GcjndYOI+lgGFw==}
+
+  '@fontsource-variable/fraunces@5.3.2':
+    resolution: {integrity: sha512-OGyiJOTaae2Wf6PO26LGuXTAgZTV11gb0vqs+F6xpmk5OkUvnCArlIT//2yV78XgYGvrgDPUJzC4Gq9jdso7DQ==}
+
+  '@fontsource-variable/inter@5.3.2':
+    resolution: {integrity: sha512-uCZvVMkXSHx/ZIfx4ahVFFH1iyI+Lm2utPI5X12NXXfoAjWBm50tC6N9clm5vBrAl0Fm0sa5Vrnr1qYGcEs67A==}
+
+  '@fontsource-variable/lora@5.3.1':
+    resolution: {integrity: sha512-kXjw7bJFMe0PThUQpjXZM7L5kX032oawElrlALrzLUSae7nVD3h0UDxDPjJXU/Cq5ZllGt04lrlIuSLdwk+KfQ==}
+
+  '@fontsource-variable/manrope@5.3.2':
+    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
+
+  '@fontsource-variable/noto-naskh-arabic@5.3.1':
+    resolution: {integrity: sha512-OEg14hjBeZtSNp92B06i1uiQBTJk33gnh7UpRFvn/aHBSaiZ51q4pvX6MbOGheSpSsAG0MUGSx5N6EzPYF70Tw==}
+
+  '@fontsource-variable/playfair-display@5.3.1':
+    resolution: {integrity: sha512-mdMgIReoDsChVlJ+HMEVLtSV0TdeMA0mCQxmMuBZhPQvJ2Cz92swOUx7L+f7tgZBj+iJF51auwTsAoItvL+ehw==}
+
+  '@fontsource-variable/rubik@5.3.1':
+    resolution: {integrity: sha512-PfzyMlMNqx6JblIFiSv8p3YqDWubKu3HlriB5fy9R+GxsOJw7hUkxoDXxvewPhPmHW6DhIEVLvP+tJyk+cvCIA==}
+
+  '@fontsource-variable/source-serif-4@5.3.2':
+    resolution: {integrity: sha512-Ln8jJcT7PsLnzDs2t3VdebJxi6VLGaRdHSpeuKq5rAj3i4hBLloJtC66t087eMi3SolETmmXKEh8XsmdmLopAg==}
+
+  '@fontsource-variable/vazirmatn@5.3.1':
+    resolution: {integrity: sha512-xchDk3DMPwF9kN3YiGnj7sVgc6SwHxtsbdYijPyBX9S6O24lw+SNt4EdUZkBABy9RyMPRBPqp5x0CwdUgIbZqg==}
+
+  '@fontsource-variable/work-sans@5.3.1':
+    resolution: {integrity: sha512-ay4oQBEKhSsNNqWHULyZbhRRuhLAHypibz/sKpCLN9gGM9x4zWCsbx59FUlQ60aqI+VrSwGabEJXxPZ67btXyQ==}
+
   '@formatjs/fast-memoize@3.1.8':
     resolution: {integrity: sha512-Y9YFFfeBDkAWmLWD3LVNHbHlyELsP2lYRNoY6+QhtPh1/ujCiX5QYBzAqe0cWdkCxKVezHLt0qjWz1veEUV7UA==}
 
@@ -2632,6 +2765,10 @@ packages:
   '@lukeed/csprng@1.1.0':
     resolution: {integrity: sha512-Z7C/xXCiGWsg0KuKsHTKJxbWhpI3Vs5GwLfOean7MGyVFGqdRgBbAjOCh6u4bbjPc/8MJ2pZmK/0DLdCbivLDA==}
     engines: {node: '>=8'}
+
+  '@marbec/web-auto-extractor@2.2.1':
+    resolution: {integrity: sha512-xfUFMFH9+XoW/0vOknCcGtHSQMpwuzN/udMB1ZM8lHGOPxMlgPj0mAbpCQxdxlZ/BcgRKprVK4FZOL1+O7EO0A==}
+    engines: {node: '>=18.0.0'}
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
     resolution: {integrity: sha512-2zPHLn+MuGJ6GP/5jDrwa9Jy0CI+D3Ibpvopf5SFfmc1G9gdofR4uB7YrJAAp4vodn/7iDOciyv8bgkRPLw7cA==}
@@ -6603,6 +6740,13 @@ packages:
   scheduler@0.28.0:
     resolution: {integrity: sha512-juorfCmIkIw8tT+p5BXSm6PJjQF/ycEYmKyzURCIt/RaZIhL+PulbQ9Yu2z1HdOJDdqDTlxA1+xKBmHXJsczAw==}
 
+  schema-dts-lib@1.1.0:
+    resolution: {integrity: sha512-Nx00FDPHDimSENMznVpADeYUJDsqlMiO9wcs2S+giggNTm5+ruNkM4m9z9qCk6xUJT+ThDM3NxxpwfHfFk1G+Q==}
+    engines: {node: '>=14.0.0'}
+
+  schema-dts@2.1.0:
+    resolution: {integrity: sha512-Y/NvOvuJUZwrm+EmNqJF3M+bRufERJs1h5GJPLilUuK5D5b53ttU+XZgIjEFaAVRToh+ib+cQawFmxKC5Jt9ow==}
+
   secure-json-parse@4.1.1:
     resolution: {integrity: sha512-lnd81MQEZKjhW/Gd2TQqdd4XP6QYNdDW/EP+I7nTrFHP9y2LmaGPIHk9xsnzcOiEr1c39c/e84xFgGviQKBTRw==}
 
@@ -7210,6 +7354,8 @@ packages:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
 
 snapshots:
+
+  '@adobe/structured-data-validator@1.7.1': {}
 
   '@aws-sdk/checksums@3.1002.8':
     dependencies:
@@ -8085,6 +8231,30 @@ snapshots:
 
   '@floating-ui/utils@0.2.12': {}
 
+  '@fontsource-variable/dm-sans@5.3.1': {}
+
+  '@fontsource-variable/frank-ruhl-libre@5.3.1': {}
+
+  '@fontsource-variable/fraunces@5.3.2': {}
+
+  '@fontsource-variable/inter@5.3.2': {}
+
+  '@fontsource-variable/lora@5.3.1': {}
+
+  '@fontsource-variable/manrope@5.3.2': {}
+
+  '@fontsource-variable/noto-naskh-arabic@5.3.1': {}
+
+  '@fontsource-variable/playfair-display@5.3.1': {}
+
+  '@fontsource-variable/rubik@5.3.1': {}
+
+  '@fontsource-variable/source-serif-4@5.3.2': {}
+
+  '@fontsource-variable/vazirmatn@5.3.1': {}
+
+  '@fontsource-variable/work-sans@5.3.1': {}
+
   '@formatjs/fast-memoize@3.1.8': {}
 
   '@formatjs/icu-messageformat-parser@3.5.23':
@@ -8294,6 +8464,8 @@ snapshots:
       - supports-color
 
   '@lukeed/csprng@1.1.0': {}
+
+  '@marbec/web-auto-extractor@2.2.1': {}
 
   '@msgpackr-extract/msgpackr-extract-darwin-arm64@3.0.7':
     optional: true
@@ -12263,6 +12435,12 @@ snapshots:
       xmlchars: 2.2.0
 
   scheduler@0.28.0: {}
+
+  schema-dts-lib@1.1.0: {}
+
+  schema-dts@2.1.0:
+    dependencies:
+      schema-dts-lib: 1.1.0
 
   secure-json-parse@4.1.1: {}
 

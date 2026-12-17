@@ -11,6 +11,7 @@ import {
   getStorefrontProduct,
   listStorefrontCollectionProducts,
   listStorefrontProducts,
+  listStorefrontSitemapEntries,
   optionFilterValue,
   parseOptionFilterValue,
   searchStorefrontProducts,
@@ -217,4 +218,34 @@ describe('createPublishableKey', () => {
       expect(body.safeParse({ name: 'a', allowedOrigins: [origin] }).success).toBe(false);
     },
   );
+});
+
+describe('the sitemap pages (P3.8.3)', () => {
+  function sitemapInput(resource: string, query: Record<string, unknown>) {
+    return parseRouteInput(listStorefrontSitemapEntries, {
+      params: { resource },
+      query,
+      body: undefined,
+      ifMatch: undefined,
+    });
+  }
+
+  it('start at the first page', () => {
+    expect(sitemapInput('products', {})).toMatchObject({
+      ok: true,
+      value: { params: { resource: 'products' }, query: { page: 1 } },
+    });
+    expect(sitemapInput('collections', { page: '3' })).toMatchObject({
+      ok: true,
+      value: { query: { page: 3 } },
+    });
+  });
+
+  it.each([
+    ['a resource without a sitemap', 'pages', {}],
+    ['a page before the first', 'products', { page: '0' }],
+    ['a page that is no number', 'products', { page: 'two' }],
+  ])('refuse %s', (_what, resource, query) => {
+    expect(sitemapInput(resource, query)).toMatchObject({ ok: false });
+  });
 });

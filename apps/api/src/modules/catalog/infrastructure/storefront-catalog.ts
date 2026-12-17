@@ -12,7 +12,7 @@ import {
   products,
   productVariants,
 } from '@sb/db';
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
@@ -73,6 +73,17 @@ export interface ShownCollection {
 
 /** A resource by its identifier, or by its handle. */
 export type ShownReference = { readonly id: Uuid } | { readonly handle: string };
+
+/** What a sitemap lists of a product or a collection (P3.8.3). */
+export interface SitemapEntry {
+  readonly handle: string;
+  readonly updatedAt: Date;
+}
+
+interface OffsetPage {
+  readonly offset: number;
+  readonly limit: number;
+}
 
 export interface ShownPage {
   readonly sort: { readonly field: 'createdAt' | 'title'; readonly direction: 'asc' | 'desc' };
@@ -358,6 +369,38 @@ class ShownCatalogReader extends TenantRepository {
     return rows.map(shownCollection);
   }
 
+  async shownCounts(): Promise<{ readonly products: number; readonly collections: number }> {
+    const [shownProducts] = await this.tx
+      .select({ total: count() })
+      .from(products)
+      .where(this.#shownProducts());
+    const [shownCollections] = await this.tx
+      .select({ total: count() })
+      .from(collections)
+      .where(this.#shownCollections());
+    return { products: shownProducts?.total ?? 0, collections: shownCollections?.total ?? 0 };
+  }
+
+  async productEntries(page: OffsetPage): Promise<readonly SitemapEntry[]> {
+    return this.tx
+      .select({ handle: products.handle, updatedAt: products.updatedAt })
+      .from(products)
+      .where(this.#shownProducts())
+      .orderBy(asc(products.id))
+      .offset(page.offset)
+      .limit(page.limit);
+  }
+
+  async collectionEntries(page: OffsetPage): Promise<readonly SitemapEntry[]> {
+    return this.tx
+      .select({ handle: collections.handle, updatedAt: collections.updatedAt })
+      .from(collections)
+      .where(this.#shownCollections())
+      .orderBy(asc(collections.id))
+      .offset(page.offset)
+      .limit(page.limit);
+  }
+
   async inMerchantOrder(
     collectionId: Uuid,
     ids: readonly Uuid[],
@@ -446,6 +489,23 @@ export class StorefrontCatalog {
     const repository = collectionRepositoryOf(this.#units)();
     const records = await repository.products({ ...query, activeOnly: true });
     return records.map(({ id, sortValue }) => ({ id, sortValue }));
+  }
+
+  /** How many products and collections shoppers can see. */
+  shownCounts(): Promise<{ readonly products: number; readonly collections: number }> {
+    return this.#reader().shownCounts();
+  }
+
+  /**
+   * A page of the handles of what shoppers can see, for a sitemap: by identifier, so a page keeps
+   * its entries as others change.
+   */
+  sitemapEntries(
+    resource: 'products' | 'collections',
+    page: OffsetPage,
+  ): Promise<readonly SitemapEntry[]> {
+    const reader = this.#reader();
+    return resource === 'products' ? reader.productEntries(page) : reader.collectionEntries(page);
   }
 
   /** A page of `ids` in the merchant's order of a manual collection; others are left out. */

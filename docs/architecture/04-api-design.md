@@ -283,6 +283,7 @@ Store level — all under `/stores/{storeId}`:
 | `GET /collections` · `GET /collections/{handle}` · `GET /collections/{handle}/products` | Published collections. Products come in the collection's own order or by `title`, `price` or `createdAt`; filters `available`, `vendor`, `productType`, `tag`, `option` (repeatable: any of the values) and `price[gte]` … `price[lt]`; `facets=true` adds the counts, each without its own filter. An `option` filter is `Name:Value`, with `\` and `:` in the name escaped by `\` (`optionFilterValue` in the contracts); values of one option match any, different options all, names case aside (P3-WP7). The facets' `options` give each option by name with its values, the one whose values count most first. While the search engine is down, filters answer `503` and `facets` is `null` | P3 |
 | `GET /search` | Search (P3-WP7): `q` (1 to 200 characters, typo-tolerant), the filters and `facets` of collection products, `sort` (relevance without one), pages of `limit` with an offset `cursor` bound to the words, sort and filters. `total` is the engine's estimate, and pages stop at 1,000 results (`SEARCH_RESULTS_MAX`). The engine's identifiers are read back from the catalog, so a product hidden since it was indexed is never shown. `503` while the engine is down. `private, max-age=30`, tagged with the products shown | P3 |
 | `GET /search/suggest` | Predictive search (P3-WP7): `q` and `limit` (1 to 10, default 4) give up to `limit` products, from the engine, and published collections whose titles hold every word, from the database. `503` while the engine is down. `private, max-age=30`, tagged with the products and collections | P3 |
+| `GET /sitemap` · `GET /sitemap/{resource}` | Sitemaps (P3-WP8): how many products and collections shoppers can see, and a page (`page`, 1 to 10,000) of 5,000 handles of either (`SITEMAP_PAGE_SIZE`), ordered by identifier, each with `updatedAt`. Another `resource` answers `404`. `private, max-age=30` | P3 |
 | `GET /pages/{handle}` · `GET /blogs/{handle}` · `GET /blogs/{handle}/articles/{articleHandle}` · `GET /policies/{type}` · `GET /redirects/resolve` | Content | P3–P5 |
 | `POST /carts` · `GET, PATCH /carts/{id}` · `POST /carts/{id}/lines` · `PATCH, DELETE /carts/{id}/lines/{lineId}` | Cart | P4 |
 | `POST /carts/{id}/discount-codes` · `DELETE /carts/{id}/discount-codes/{code}` | Discount codes | P4 |
@@ -293,6 +294,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET, PATCH /customers/me` · `GET /customers/me/orders` · `GET, POST /customers/me/addresses` · `PATCH, DELETE /customers/me/addresses/{id}` | Shopper account | P4 |
 | `POST /forms/contact` · `POST /subscribers` | Contact form; newsletter sign-up | P5 |
 | `POST /events` | First-party analytics events | P6 |
+
+An image (`StorefrontImage`) carries its intrinsic size, its alt text, its focal point, the resized versions for a `srcset`, and `placeholder`: its color on average as `#rrggbb`, or `null` when unknown or for an image transparent anywhere (P3.8.4).
 
 Where a path takes a `{handle}`, it takes the resource's identifier too. What shoppers cannot see answers `404`, as if it did not exist.
 

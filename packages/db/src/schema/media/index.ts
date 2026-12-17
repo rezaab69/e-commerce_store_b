@@ -54,6 +54,11 @@ export const media = tenantTable(
     focalY: doublePrecision(),
     /** SHA-256 of the stored file, hexadecimal; set once the file is ready. */
     checksum: text(),
+    /**
+     * An image's color on average, `#rrggbb`, shown in its place while it loads (P3.8.4); `null`
+     * for other files, for an image transparent anywhere, and when the image service did not tell.
+     */
+    placeholderColor: text(),
     originalFilename: text().notNull(),
     version: integer().notNull().default(1),
     createdAt: timestamp({ withTimezone: true }).notNull(),
@@ -88,6 +93,10 @@ export const media = tenantTable(
     check(
       'media_dimensions_check',
       sql`(width is null or width > 0) and (height is null or height > 0)`,
+    ),
+    check(
+      'media_placeholder_color_check',
+      sql`placeholder_color is null or placeholder_color ~ '^#[0-9a-f]{6}$'`,
     ),
     check(
       'media_focal_point_check',

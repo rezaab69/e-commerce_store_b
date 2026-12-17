@@ -2,15 +2,19 @@
 // direction and theme settings, then the header group, the route's template and the footer group.
 // The live and draft route trees (`src/app/live`, `src/app/draft`) render these with the store
 // and, in draft mode, the preview token from their path; nothing reads a cookie or a header.
-import type { ThemeDefinition } from '@sb/theme-sdk';
+import type { FontId, FontScript } from '@sb/contracts';
+import { decimalAmount, isCurrencyCode, money } from '@sb/core';
+import type { StorefrontClient, StorefrontProduct, ThemeDefinition } from '@sb/theme-sdk';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
 
+import { storeOrigin } from '../env.ts';
+import { fontFaceCss, fontPreloads, fontsInUse, scriptOf } from '../fonts/faces.ts';
 import { catalogLocale, translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
-import { cssVariables } from './css-variables.ts';
-import { listingIndexing } from './indexing.ts';
+import { cssVariables, fontSettings } from './css-variables.ts';
+import { pageMetadata, type PageSubject } from './metadata.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
 import {
   rememberedPlace,
@@ -21,8 +25,9 @@ import {
   storeRequest,
   storeSnapshot,
 } from './request.ts';
-import { matchRoute } from './routes.ts';
+import { matchRoute, type RouteMatch } from './routes.ts';
 import { TemplateSections } from './sections.tsx';
+import { scriptJson, structuredData } from './structured-data.ts';
 
 export interface StoreParams {
   readonly storeId: string;
@@ -49,37 +54,66 @@ export function storeParams(store: string, token?: string): StoreParams {
   return { storeId: store, previewToken: token ?? null };
 }
 
-/** `<title>` and robots; per-page metadata comes with P3-WP8. */
+/** The store's name as the title of its pages without one; drafts are never indexed. */
 export async function storeMetadata({ storeId, previewToken }: StoreParams): Promise<Metadata> {
   const load = await storeSnapshot(storeId, previewToken);
   const draft = previewToken !== null;
   return {
     ...(load.kind === 'ready' ? { title: load.snapshot.store.name } : {}),
-    ...(draft ? { robots: { index: false, follow: false } } : {}),
+    ...(draft ? { robots: DRAFT_ROBOTS } : {}),
   };
 }
 
+const DRAFT_ROBOTS: Metadata['robots'] = { index: false, follow: false };
+
+/** What the page at `match` shows: the product or collection it names, looked up once. */
+async function subjectOf(storefront: StorefrontClient, match: RouteMatch): Promise<PageSubject> {
+  if (match.kind === 'not-found') return { kind: 'not-found' };
+  const named = match.resource;
+  if (named === null) return { kind: 'route' };
+  switch (named.type) {
+    case 'product': {
+      const product = await storefront.products.get({ handle: named.handle });
+      return product === null ? { kind: 'not-found' } : { kind: 'product', product };
+    }
+    case 'collection': {
+      const collection = await storefront.collections.get({ handle: named.handle });
+      return collection === null ? { kind: 'not-found' } : { kind: 'collection', collection };
+    }
+    case 'page':
+    case 'blog':
+    case 'article':
+    case 'policy':
+      // They answer 404 until they come (P5).
+      return { kind: 'not-found' };
+  }
+}
+
 /**
- * A live page's own metadata: for now what search engines are told of listing views (P3.7.4,
- * `indexing.ts`). Draft pages keep their layout's `noindex, nofollow`.
+ * A page's own metadata (P3.8.1, `metadata.ts`): its title, description, canonical address, Open
+ * Graph and robots. A draft keeps its layout's `noindex, nofollow`.
  */
-export async function livePageMetadata({
+export async function storePageMetadata({
   storeId,
+  previewToken,
   segments,
   searchParams,
-}: {
-  readonly storeId: string;
+}: StoreParams & {
   readonly segments: readonly string[] | undefined;
   readonly searchParams: Readonly<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
-  const load = await storeSnapshot(storeId, null);
+  const load = await storeSnapshot(storeId, previewToken);
   if (load.kind !== 'ready') return {};
-  const place = placeOf(segments);
-  return listingIndexing(matchRoute(place.segments), {
-    path: place.path,
+  const { store } = load.snapshot;
+  const match = matchRoute(placeOf(segments).segments);
+  const { storefront } = storeRequest(storeId, previewToken);
+  const metadata = pageMetadata(match, await subjectOf(storefront, match), {
     query: queryOf(searchParams),
-    domain: load.snapshot.store.primaryDomain,
+    store,
+    origin: storeOrigin(store.primaryDomain),
+    t: storeLanguage(load.snapshot).t,
   });
+  return previewToken === null ? metadata : { ...metadata, robots: DRAFT_ROBOTS };
 }
 
 /** The root layout of a store's pages: `<html>` with the store's language and theme settings. */
@@ -93,17 +127,49 @@ export async function StoreDocument({
   const { snapshot } = load;
   const { locale, direction } = storeLanguage(snapshot);
   const { settings } = await storeLayout(storeId, previewToken, snapshot);
+  const schema = snapshot.definition.manifest.settings;
+  const script = scriptOf(locale);
   return (
-    <html
-      lang={locale}
-      dir={direction}
-      style={cssVariables(snapshot.definition.manifest.settings, settings)}
-    >
+    <html lang={locale} dir={direction} style={cssVariables(schema, settings, script)}>
       <body>
+        <FontFaces fonts={fontsInUse(fontSettings(schema, settings), script)} script={script} />
         <ThemeStyles theme={snapshot.definition} />
         {children}
       </body>
     </html>
+  );
+}
+
+/**
+ * The faces of the curated fonts the settings choose (P3.8.5), as a stylesheet React puts in the
+ * document's head before the theme's, and a preload of each font's upright face in the store's
+ * script, which the browser fetches before it reaches any text. Files come from the store's own
+ * origin, so no request leaves it for a font.
+ */
+export function FontFaces({
+  fonts,
+  script,
+}: {
+  readonly fonts: readonly FontId[];
+  readonly script: FontScript;
+}): JSX.Element | null {
+  if (fonts.length === 0) return null;
+  return (
+    <>
+      {fontPreloads(fonts, script).map((href) => (
+        <link
+          key={href}
+          rel="preload"
+          as="font"
+          type="font/woff2"
+          href={href}
+          crossOrigin="anonymous"
+        />
+      ))}
+      <style href={`sb-fonts-${fonts.join('-')}`} precedence="sb-fonts">
+        {fontFaceCss(fonts)}
+      </style>
+    </>
   );
 }
 
@@ -179,9 +245,71 @@ export async function StorePage({
     path: place.path,
     query: queryOf(searchParams),
   };
-  const page = await renderPage(load.snapshot, { storeId, previewToken }, request);
+  const { storefront } = storeRequest(storeId, previewToken);
+  const [page, subject] = await Promise.all([
+    renderPage(load.snapshot, { storeId, previewToken }, request),
+    subjectOf(storefront, request.match),
+  ]);
   if (page === null) notFound();
-  return page;
+  return (
+    <>
+      {page}
+      <PageData snapshot={load.snapshot} match={request.match} subject={subject} />
+    </>
+  );
+}
+
+/**
+ * The page's structured data (P3.8.2), and a product's Open Graph type and price, which Next.js's
+ * metadata cannot write: React places those `<meta>` elements in the document's head.
+ */
+function PageData({
+  snapshot,
+  match,
+  subject,
+}: {
+  readonly snapshot: StoreSnapshot;
+  readonly match: RouteMatch;
+  readonly subject: PageSubject;
+}): JSX.Element {
+  const { store } = snapshot;
+  const documents = structuredData(match, subject, {
+    origin: storeOrigin(store.primaryDomain),
+    store,
+    t: storeLanguage(snapshot).t,
+  });
+  return (
+    <>
+      {subject.kind === 'product' ? <ProductOpenGraph product={subject.product} /> : null}
+      {documents.map((document, index) => (
+        <script
+          // The documents of a page keep their order, and none is added or removed between renders.
+          // eslint-disable-next-line @eslint-react/no-array-index-key
+          key={index}
+          type="application/ld+json"
+          // `scriptJson` escapes every character that could end the script.
+          // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
+          dangerouslySetInnerHTML={{ __html: scriptJson(document) }}
+        />
+      ))}
+    </>
+  );
+}
+
+/** `og:type` `product`, with the price of the variant shown first. */
+function ProductOpenGraph({ product }: { readonly product: StorefrontProduct }): JSX.Element {
+  const { amount, currency } = product.price;
+  return (
+    <>
+      <meta property="og:type" content="product" />
+      {isCurrencyCode(currency) ? (
+        <>
+          <meta property="product:price:amount" content={decimalAmount(money(amount, currency))} />
+          <meta property="product:price:currency" content={currency} />
+        </>
+      ) : null}
+    </>
+  );
 }
 
 /** The theme's 404 template, for the page that was not found. */

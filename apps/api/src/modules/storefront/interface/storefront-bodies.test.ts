@@ -35,6 +35,7 @@ const image = (changes: Partial<Image> = {}): Image => ({
   failureReason: null,
   kind: 'image',
   checksum: null,
+  placeholderColor: '#b08d57',
   deletedAt: null,
   version: 1,
   createdAt: at,

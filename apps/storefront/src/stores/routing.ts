@@ -4,6 +4,7 @@
 // live or as the draft a preview token names. Pure, so every case is tested here.
 import { PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
 
+import { sitemapFileAt } from '../render/sitemaps.ts';
 import type { StoreProfile } from './host.ts';
 
 /** The platform's pages, which no theme renders. */
@@ -46,6 +47,19 @@ export interface RequestAddress {
 /** The internal route trees of store pages (`src/app/live`, `src/app/draft`). */
 const LIVE_ROOT = '/live';
 const DRAFT_ROOT = '/draft';
+/** The routes of what a store tells crawlers (`src/app/seo`); live data whatever the address asks. */
+const SEO_ROOT = '/seo';
+
+/** The route of `robots.txt` or a sitemap at `pathname`, under the store's segment; else `null`. */
+function crawlerRoute(pathname: string): string | null {
+  if (pathname === '/robots.txt') return '/robots';
+  if (pathname === '/sitemap.xml') return '/sitemap';
+  const file = sitemapFileAt(pathname);
+  if (file === null) return null;
+  return file.kind === 'pages'
+    ? '/sitemap/pages'
+    : `/sitemap/${file.resource}/${String(file.page)}`;
+}
 
 function queryOf(searchParams: URLSearchParams): string {
   const query = searchParams.toString();
@@ -80,10 +94,13 @@ export function decideRoute(
   }
   if (store.theme === null) return { kind: 'platform', page: 'not-ready', locale };
 
+  const storeSegment = encodeURIComponent(store.id);
+  const crawler = crawlerRoute(pathname);
+  if (crawler !== null) return { kind: 'live', rewrite: `${SEO_ROOT}/${storeSegment}${crawler}` };
+
   const query = new URLSearchParams(searchParams);
   const token = query.get(PREVIEW_PARAMETER);
   query.delete(PREVIEW_PARAMETER);
-  const storeSegment = encodeURIComponent(store.id);
   // The home page is the route tree's own root, without a trailing slash.
   const rest = `${pathname === '/' ? '' : pathname}${queryOf(query)}`;
   if (token === null || token === '') {
