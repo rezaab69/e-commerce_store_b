@@ -191,6 +191,14 @@ describe('uploads (P2-WP1 Verify)', () => {
       height: 320,
     });
     expect(await usage()).toEqual({ byte_size: String(original.length), media_count: 1 });
+    // Its color on average, told by imgproxy (P3.8.4): the test image's blue is 128 throughout.
+    const { rows } = await system.query<{ placeholder_color: string | null }>(
+      'select placeholder_color from tenant.media where store_id = $1',
+      [merchant.storeUuid],
+    );
+    const color = rows[0]?.placeholder_color ?? '';
+    expect(color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(Math.abs(Number.parseInt(color.slice(5), 16) - 128)).toBeLessThanOrEqual(2);
   });
 
   it('cannot be put with another type or size than the slot’s', async () => {

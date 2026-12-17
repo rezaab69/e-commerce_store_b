@@ -44,6 +44,7 @@ function image(id: string) {
     alt: 'Logo',
     focalPoint: null,
     sizes: [{ width: 640, url: `https://img.test/${id}/640` }],
+    placeholder: '#c0c0c0',
   };
 }
 

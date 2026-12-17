@@ -12,7 +12,9 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@adobe/structured-data-validator": "catalog:",
     "@axe-core/playwright": "catalog:",
+    "@marbec/web-auto-extractor": "catalog:",
     "@playwright/test": "catalog:",
     "@sb/config": "workspace:*",
     "@types/node": "catalog:",

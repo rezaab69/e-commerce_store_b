@@ -30,6 +30,7 @@ const image = {
     { width: 160, url: 'https://img.example/160.webp' },
     { width: 64, url: 'https://img.example/64.webp' },
   ],
+  placeholder: null,
 };
 
 const product = (handle: string, priceVaries: boolean, featuredImage: typeof image | null) => ({

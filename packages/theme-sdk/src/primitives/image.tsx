@@ -1,8 +1,11 @@
-// `Image` (storefront §3.2, §14 Performance): the only way a theme shows an image. Intrinsic
-// dimensions reserve its space, a source set offers the resized versions the API made addresses for
-// (the image service picks the format the browser accepts), images load lazily unless marked as the page's largest above the
-// fold, and the alt text comes from the media file.
-import type { JSX } from 'react';
+// `Image` (storefront §3.2, §14 Performance; P3.8.4): the only way a theme shows an image.
+// Intrinsic dimensions reserve its space, filled with the image's color on average until it loads;
+// a source set offers the resized versions the API made addresses for, all WebP; images load
+// lazily, unless marked as the page's largest above the fold, which is fetched at once, with high
+// priority, and announced in the document's head so the browser asks for it before it reaches the
+// image (React adds that preload itself for an eager image of high priority); and the alt text
+// comes from the media file.
+import type { CSSProperties, JSX } from 'react';
 
 import type { StorefrontImage } from '../data/types.ts';
 
@@ -30,11 +33,18 @@ export function Image({
 }: ImageProps): JSX.Element | null {
   if (image === null) return null;
   const fallback = image.sizes.find(({ width }) => width >= FALLBACK_WIDTH)?.url ?? image.url;
+  const srcSet = image.sizes.map(({ width, url }) => `${url} ${String(width)}w`).join(', ');
   const focus = image.focalPoint;
+  const style: CSSProperties = {
+    ...(image.placeholder === null ? {} : { backgroundColor: image.placeholder }),
+    ...(focus === null
+      ? {}
+      : { objectPosition: `${String(focus.x * 100)}% ${String(focus.y * 100)}%` }),
+  };
   return (
     <img
       src={fallback}
-      srcSet={image.sizes.map(({ width, url }) => `${url} ${String(width)}w`).join(', ')}
+      srcSet={srcSet}
       sizes={sizes}
       width={image.width}
       height={image.height}
@@ -43,9 +53,7 @@ export function Image({
       decoding={priority ? 'sync' : 'async'}
       {...(priority ? { fetchPriority: 'high' as const } : {})}
       {...(className === undefined ? {} : { className })}
-      {...(focus === null
-        ? {}
-        : { style: { objectPosition: `${String(focus.x * 100)}% ${String(focus.y * 100)}%` } })}
+      {...(Object.keys(style).length === 0 ? {} : { style })}
     />
   );
 }

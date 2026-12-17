@@ -39,6 +39,7 @@ class InMemoryMediaRepository implements MediaRepository {
       alt: null,
       focalPoint: null,
       checksum: null,
+      placeholderColor: null,
       filename: media.filename,
       version: 1,
       createdAt: media.createdAt,
@@ -258,6 +259,8 @@ export interface MediaTestbed {
   readonly uses: Map<Uuid, number>;
   /** Media whose references were released, in order. */
   readonly released: Uuid[];
+  /** What the image service tells of every stored image's color. */
+  readonly sampledColor: { value: string | null };
   /** Runs a step as a unit of work would; here, with nothing around it. */
   readonly inStore: InStore;
 }
@@ -271,7 +274,9 @@ export function mediaTestbed(): MediaTestbed {
   const inspections: Uuid[] = [];
   const uses = new Map<Uuid, number>();
   const released: Uuid[] = [];
+  const sampledColor: { value: string | null } = { value: '#7f6a55' };
   return {
+    sampledColor,
     clock,
     repository,
     storage,
@@ -285,6 +290,8 @@ export function mediaTestbed(): MediaTestbed {
       media: () => repository,
       storage,
       images: describingTransformer,
+      // The image service's answer for every stored image; a test sets another.
+      colors: { averageColor: () => Promise.resolve(sampledColor.value) },
       probe: new ImageSizeProbe(),
       sanitizer: new DomPurifySvgSanitizer(),
       references: {

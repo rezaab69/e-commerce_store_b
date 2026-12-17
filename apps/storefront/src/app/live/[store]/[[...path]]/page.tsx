@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
 import {
-  livePageMetadata,
   type RoutePageProps,
   StorePage,
+  storePageMetadata,
   storeParams,
 } from '../../../../render/store-page.tsx';
 
@@ -21,8 +21,8 @@ export async function generateMetadata({
   searchParams,
 }: RoutePageProps<LiveParams>): Promise<Metadata> {
   const { store, path } = await params;
-  return livePageMetadata({
-    storeId: storeParams(store).storeId,
+  return storePageMetadata({
+    ...storeParams(store),
     segments: path,
     searchParams: await searchParams,
   });

@@ -16,9 +16,18 @@ import { cache } from 'react';
 
 import { HttpCache } from '../data/http-cache.ts';
 import { createStoreApi, type StoreApi } from '../data/store-api.ts';
-import { env } from '../env.ts';
+import { env, storeOrigin } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
 import { loadLayout, loadStore, type StoreSnapshot } from './page-data.ts';
+import { sharingReads } from './shared-reads.ts';
+import {
+  resourcePath,
+  robotsTxt,
+  SITEMAP_PAGES,
+  type SitemapFile,
+  sitemapIndex,
+  urlSet,
+} from './sitemaps.ts';
 import { suggestRequestOf, suggestResponse } from './suggest.ts';
 import { logEvent } from '../log.ts';
 import { themeText } from './theme-text.ts';
@@ -47,7 +56,7 @@ export const storeRequest = cache((storeId: string, previewToken: string | null)
   });
   return {
     api,
-    storefront: createStorefrontClient(api),
+    storefront: sharingReads(createStorefrontClient(api)),
     draft: previewToken !== null,
     previewToken,
   };
@@ -180,6 +189,54 @@ export async function storeSuggestions(
 }
 
 const NO_STORE = { 'cache-control': 'no-store' };
+
+/** What a store tells crawlers (`render/sitemaps.ts`): `robots.txt`, the sitemap index, a map. */
+export type CrawlerFile = { readonly kind: 'robots' } | { readonly kind: 'index' } | SitemapFile;
+
+const TEXT = { 'content-type': 'text/plain; charset=utf-8' };
+const XML = { 'content-type': 'application/xml; charset=utf-8' };
+
+/**
+ * The answer to `robots.txt` or a sitemap on a store's live host: 404 for a map past the last, and
+ * 503 while the API cannot answer, which crawlers take as "come back later".
+ */
+export async function crawlerResponse(storeId: string, file: CrawlerFile): Promise<Response> {
+  const { api } = storeRequest(storeId, null);
+  try {
+    const origin = storeOrigin((await api.getStorefrontStore()).primaryDomain);
+    switch (file.kind) {
+      case 'robots':
+        return new Response(robotsTxt(origin), { headers: TEXT });
+      case 'index':
+        return new Response(sitemapIndex(origin, await api.getStorefrontSitemap()), {
+          headers: XML,
+        });
+      case 'pages':
+        return new Response(urlSet(origin, SITEMAP_PAGES), { headers: XML });
+      case 'resource': {
+        const { resource, page } = file;
+        const { data } = await api.listStorefrontSitemapEntries({
+          params: { resource },
+          query: { page },
+        });
+        if (data.length === 0 && page > 1) {
+          return new Response('Not found', { status: 404, headers: TEXT });
+        }
+        const urls = data.map(({ handle, updatedAt }) => ({
+          path: resourcePath(resource, handle),
+          updatedAt,
+        }));
+        return new Response(urlSet(origin, urls), { headers: XML });
+      }
+    }
+  } catch (error) {
+    logEvent('error', 'crawler_file.failed', { storeId, file: file.kind }, error);
+    return new Response('Unavailable', {
+      status: 503,
+      headers: { ...TEXT, ...NO_STORE, 'retry-after': '60' },
+    });
+  }
+}
 
 /** Sets the request's render context as given (the playground's). */
 export function assignRenderContext(value: RenderContext): void {

@@ -43,6 +43,8 @@ WORKDIR /app
 # belong to root; only the cache directory is writable by the process.
 COPY --from=build /repo/apps/storefront/.next/standalone ./
 COPY --from=build /repo/apps/storefront/.next/static ./apps/storefront/.next/static
+# The curated fonts the build copied to public/fonts (P3.8.5).
+COPY --from=build /repo/apps/storefront/public ./apps/storefront/public
 RUN mkdir -p apps/storefront/.next/cache && chown node:node apps/storefront/.next/cache
 
 USER node

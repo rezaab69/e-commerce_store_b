@@ -67,13 +67,14 @@ export class MediaImports {
       }),
     );
     await this.#deps.storage.write(storageKey, verdict.bytes, facts.mimeType);
+    const placeholderColor = await this.#deps.colors.averageColor(storageKey);
     await inStore(async () => {
       const now = this.#deps.clock.now();
       const media = this.#deps.media();
       if ((await media.startProcessing(id, now)) === null) {
         throw new Error(`Imported media ${id} is no longer pending`);
       }
-      if (!(await media.finishReady(id, facts, now))) {
+      if (!(await media.finishReady(id, { ...facts, placeholderColor }, now))) {
         throw new Error(`Imported media ${id} could not be made ready`);
       }
     });

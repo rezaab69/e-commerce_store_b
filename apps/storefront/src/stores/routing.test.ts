@@ -110,6 +110,36 @@ describe('decideRoute', () => {
     expect(decision).toEqual({ kind: 'draft', rewrite: `/draft/${STORE.id}/a%2F..%2Fb` });
   });
 
+  it('answers robots.txt and the sitemaps from their own routes, preview or not (P3.8.3)', () => {
+    for (const [path, rewrite] of [
+      ['/robots.txt', `/seo/${STORE.id}/robots`],
+      ['/sitemap.xml', `/seo/${STORE.id}/sitemap`],
+      ['/sitemap.xml?preview=v1.k.p.m', `/seo/${STORE.id}/sitemap`],
+      ['/sitemap/pages.xml', `/seo/${STORE.id}/sitemap/pages`],
+      ['/sitemap/products-2.xml?x=1', `/seo/${STORE.id}/sitemap/products/2`],
+      ['/sitemap/collections-1.xml', `/seo/${STORE.id}/sitemap/collections/1`],
+    ] as const) {
+      expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
+        kind: 'live',
+        rewrite,
+      });
+    }
+  });
+
+  it('leaves every other address under the store’s pages, also those near a sitemap’s', () => {
+    for (const path of [
+      '/robots.txt/x',
+      '/sitemap/products-0.xml',
+      '/seo/x/robots',
+      '/Sitemap.xml',
+    ]) {
+      expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
+        kind: 'live',
+        rewrite: `/live/${STORE.id}${path}`,
+      });
+    }
+  });
+
   it('treats an empty preview parameter as none', () => {
     expect(decideRoute(STORE.primaryDomain, STORE, address('/?preview=')).kind).toBe('live');
   });

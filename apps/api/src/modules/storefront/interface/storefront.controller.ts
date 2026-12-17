@@ -9,6 +9,7 @@ import {
   getStorefrontCollection,
   getStorefrontMenu,
   getStorefrontProduct,
+  getStorefrontSitemap,
   getStorefrontStore,
   getStorefrontTemplate,
   getStorefrontTheme,
@@ -16,10 +17,12 @@ import {
   listStorefrontCollections,
   listStorefrontProducts,
   listStorefrontRecommendations,
+  listStorefrontSitemapEntries,
   type RouteInput,
   type RouteReplyBody,
   searchStorefrontProducts,
   type StorefrontMenuItem,
+  SITEMAP_PAGE_SIZE,
   suggestStorefrontSearch,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
@@ -280,6 +283,30 @@ export class StorefrontController {
     const card = found(await this.#reads.collection(caller.context, reference), 'Collection');
     const body = collectionBody(card);
     return this.#answer(caller, body, [cacheTags.collection(body.id)]);
+  }
+
+  @Endpoint(getStorefrontSitemap)
+  async sitemap(
+    @CurrentStorefront() caller: StorefrontCaller,
+  ): Answer<typeof getStorefrontSitemap> {
+    // A product that is published or hidden changes the counts: they are fresh for a moment.
+    return this.#answer(caller, await this.#reads.shownCounts(caller.context), [], 'brief');
+  }
+
+  @Endpoint(listStorefrontSitemapEntries)
+  async sitemapEntries(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, query }: RouteInput<typeof listStorefrontSitemapEntries>,
+  ): Answer<typeof listStorefrontSitemapEntries> {
+    const entries = await this.#reads.sitemapEntries(caller.context, params.resource, {
+      offset: (query.page - 1) * SITEMAP_PAGE_SIZE,
+      limit: SITEMAP_PAGE_SIZE,
+    });
+    const data = entries.map(({ handle, updatedAt }) => ({
+      handle,
+      updatedAt: updatedAt.toISOString(),
+    }));
+    return this.#answer(caller, { data }, [], 'brief');
   }
 
   @Endpoint(getStorefrontMenu)

@@ -1,6 +1,7 @@
 // Inspection of an uploaded file (system architecture §12; security §6.4), run by the worker. The
 // file's own bytes decide: its real type is sniffed, it is measured, and an SVG is sanitized and
-// written back in place of what was uploaded. Each database step is a unit of its own and the
+// written back in place of what was uploaded. The image service then tells its color on average,
+// which pages show while it loads (P3.8.4). Each database step is a unit of its own and the
 // storage calls happen between them, so no transaction waits on the network.
 import type { Uuid } from '@sb/core';
 
@@ -37,8 +38,12 @@ export class InspectMedia {
       if (failed) await this.#deps.storage.remove([storageKey]);
       return failed ? 'failed' : 'skipped';
     }
+    // Asked once the file is stored as it will be shown, outside every unit of work.
+    const placeholderColor = await this.#deps.colors.averageColor(storageKey);
     const ready = await inStore(() =>
-      this.#deps.media().finishReady(mediaId, outcome.facts, this.#deps.clock.now()),
+      this.#deps
+        .media()
+        .finishReady(mediaId, { ...outcome.facts, placeholderColor }, this.#deps.clock.now()),
     );
     return ready ? 'ready' : 'skipped';
   }

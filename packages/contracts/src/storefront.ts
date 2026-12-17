@@ -53,6 +53,15 @@ export const StorefrontImage = z
       .array(z.object({ width: z.int().positive(), url: z.string() }))
       .min(1)
       .meta({ description: 'Versions at its own aspect ratio, narrowest first, for a `srcset`.' }),
+    placeholder: z
+      .string()
+      .regex(/^#[0-9a-f]{6}$/)
+      .nullable()
+      .meta({
+        description:
+          'Its color on average, `#rrggbb`, to show in its place while it loads; `null` when ' +
+          'not known, and for an image that is transparent anywhere.',
+      }),
   })
   .meta({ id: 'StorefrontImage' });
 
@@ -578,6 +587,66 @@ export const getStorefrontMenu = defineRoute({
   responses: { 200: StorefrontMenu, ...refusals },
 });
 
+/** How many addresses one page of a sitemap's entries holds (P3.8.3). */
+export const SITEMAP_PAGE_SIZE = 5_000;
+
+/** The resources a store's sitemaps list. */
+export const SITEMAP_RESOURCES = ['products', 'collections'] as const;
+
+export const StorefrontSitemap = z
+  .object({
+    products: z.int().nonnegative().meta({ description: 'How many active products there are.' }),
+    collections: z
+      .int()
+      .nonnegative()
+      .meta({ description: 'How many published collections there are.' }),
+  })
+  .meta({
+    id: 'StorefrontSitemap',
+    description: `How many addresses each sitemap lists, in pages of ${String(SITEMAP_PAGE_SIZE)}.`,
+  });
+
+export const StorefrontSitemapEntries = z
+  .object({
+    data: z.array(
+      z.object({
+        handle: z.string(),
+        updatedAt: Timestamp,
+      }),
+    ),
+  })
+  .meta({ id: 'StorefrontSitemapEntries' });
+
+export const getStorefrontSitemap = defineRoute({
+  operationId: 'getStorefrontSitemap',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/sitemap',
+  summary: 'Count what the sitemaps list',
+  description: 'How many active products and published collections the store has.',
+  tags: catalogTags,
+  cacheable: true,
+  responses: { 200: StorefrontSitemap, ...refusals },
+});
+
+export const listStorefrontSitemapEntries = defineRoute({
+  operationId: 'listStorefrontSitemapEntries',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/sitemap/{resource}',
+  summary: 'List a page of a sitemap',
+  description:
+    `The handles of active products or published collections, ${String(SITEMAP_PAGE_SIZE)} a ` +
+    'page, in an order that stays put as they change; a page past the last is empty.',
+  tags: catalogTags,
+  cacheable: true,
+  params: z.object({ resource: z.enum(SITEMAP_RESOURCES) }),
+  query: z.object({
+    page: z.coerce.number().int().min(1).max(10_000).default(1).meta({ description: 'From 1.' }),
+  }),
+  responses: { 200: StorefrontSitemapEntries, ...refusals, 422: Problem },
+});
+
 export const STOREFRONT_ROUTES = Object.freeze([
   getStorefrontStore,
   getStorefrontTheme,
@@ -591,4 +660,6 @@ export const STOREFRONT_ROUTES = Object.freeze([
   searchStorefrontProducts,
   suggestStorefrontSearch,
   getStorefrontMenu,
+  getStorefrontSitemap,
+  listStorefrontSitemapEntries,
 ] as const);

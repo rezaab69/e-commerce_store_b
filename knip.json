@@ -6,6 +6,23 @@
       "entry": ["src/main.ts", "src/worker.ts", "src/telemetry.ts", "scripts/*.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
     },
+    "apps/storefront": {
+      "entry": ["scripts/*.ts"],
+      "ignoreDependencies": [
+        "@fontsource-variable/dm-sans",
+        "@fontsource-variable/frank-ruhl-libre",
+        "@fontsource-variable/fraunces",
+        "@fontsource-variable/inter",
+        "@fontsource-variable/lora",
+        "@fontsource-variable/manrope",
+        "@fontsource-variable/noto-naskh-arabic",
+        "@fontsource-variable/playfair-display",
+        "@fontsource-variable/rubik",
+        "@fontsource-variable/source-serif-4",
+        "@fontsource-variable/vazirmatn",
+        "@fontsource-variable/work-sans"
+      ]
+    },
     "e2e": {
       "entry": ["playwright.visual.config.ts", "visual/*.visual.ts"]
     },

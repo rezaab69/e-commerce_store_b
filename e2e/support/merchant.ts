@@ -185,6 +185,8 @@ export interface SimpleProduct {
   readonly price: number;
   /** One option and its values, each a variant at `price`. */
   readonly option?: { readonly name: string; readonly values: readonly string[] };
+  /** Ready images of the store's library, the first featured. */
+  readonly media?: readonly string[];
 }
 
 /** An active product, for sale without stock tracking. */
@@ -241,4 +243,40 @@ export async function createCollection(
     body: { productIds },
   });
   return { id, handle };
+}
+
+/**
+ * A PNG in the store's media library, uploaded as the admin does (P2.1.1): a slot, the file put
+ * straight to storage, the confirmation, and the wait for the worker's inspection.
+ */
+export async function uploadImage(
+  merchant: Merchant,
+  storeId: string,
+  bytes: Buffer,
+  filename: string,
+): Promise<string> {
+  const base = `/admin/v1/stores/${storeId}/media`;
+  const slot = await call('POST', `${base}/uploads`, {
+    cookie: merchant.cookie,
+    body: { filename, contentType: 'image/png', byteSize: bytes.length },
+  });
+  const { media, upload } = slot.body as {
+    media: { id: string };
+    upload: { url: string; method: string; headers: Record<string, string> };
+  };
+  const put = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: new Uint8Array(bytes),
+  });
+  if (!put.ok) throw new Error(`The upload answered ${String(put.status)}: ${await put.text()}`);
+  await call('POST', `${base}/${media.id}/complete`, { cookie: merchant.cookie });
+  for (let attempt = 0; attempt < 150; attempt += 1) {
+    const current = await call('GET', `${base}/${media.id}`, { cookie: merchant.cookie });
+    const status = String(current.body.status);
+    if (status === 'ready') return media.id;
+    if (status === 'failed') throw new Error(`Media ${media.id} failed inspection`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`Media ${media.id} was not inspected within 30 seconds`);
 }

@@ -12,7 +12,7 @@ const SOURCE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(SOURCE, '../../..');
 
 /** The route trees of store pages: everything a shopper's request can render. */
-const ROUTE_TREES = ['app/live', 'app/draft'];
+const ROUTE_TREES = ['app/live', 'app/draft', 'app/seo'];
 
 /** Workspace packages whose source the pages render, by import specifier. */
 const WORKSPACE_ENTRIES: Readonly<Record<string, string>> = {

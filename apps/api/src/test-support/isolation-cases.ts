@@ -20,9 +20,9 @@ import { z } from 'zod';
 /**
  * The identifiers the two-store fixture provides for each store, by parameter name: the store, a
  * member of it (its owner), an open invitation to it, a media file of its library, a product, a
- * collection, a bulk job, its published theme and a template of it, and a publishable key; and the
+ * collection, a bulk job, its published theme and a template of it, and a publishable key; the
  * product and the collection as the Storefront API addresses them, by identifiers that no other
- * store has.
+ * store has; and the kind of resource a sitemap lists (`products`), the same in every store.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -39,6 +39,7 @@ const FIXTURE_IDENTIFIERS = [
   'collectionHandle',
   'menuId',
   'menuHandle',
+  'resource',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

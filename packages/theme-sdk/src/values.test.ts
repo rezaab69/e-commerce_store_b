@@ -72,6 +72,9 @@ describe('checkValue', () => {
     expect(check(s.font({ label: 'F' }), 'inter')).toBeNull();
     expect(check(s.font({ label: 'F' }), 'Inter, sans-serif')).toBe('invalid_format');
     expect(check(s.font({ label: 'F' }), null)).toBe('invalid_type');
+    // Only the curated catalog's fonts (P3.8.5).
+    expect(check(s.font({ label: 'F' }), 'comic-sans')).toBe('not_an_option');
+    expect(check(s.font({ label: 'F' }), 'system-serif')).toBeNull();
   });
 
   it('checks images: a library identifier, alt text and a focal point', () => {

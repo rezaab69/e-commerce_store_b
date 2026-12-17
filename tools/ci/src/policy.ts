@@ -46,6 +46,16 @@ export const LICENSE_POLICY: LicensePolicy = {
         'sharp with libvips bundled, as published for Windows and macOS: Apache-2.0 for sharp, ' +
         'the LGPL for the unmodified, dynamically linked libvips.',
     },
+    {
+      package: '@fontsource-variable/*',
+      license: 'OFL-1.1',
+      reason:
+        'The curated fonts of the storefront (P3.8.5), served unmodified to shoppers. The SIL ' +
+        'Open Font License allows using, bundling and serving the fonts with any software, ' +
+        'commercial included; it forbids selling the fonts by themselves and naming a modified ' +
+        'version after the original, neither of which the platform does. Each package keeps ' +
+        'its license file.',
+    },
   ],
 };
 

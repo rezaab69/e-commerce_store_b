@@ -111,9 +111,10 @@ describe('the settings form (P3.6.3)', () => {
     await user.click(screen.getByLabelText('Sticky'));
     await user.click(screen.getByRole('radio', { name: 'Large' }));
     await user.click(screen.getByRole('radio', { name: 'XL' }));
-    const font = screen.getByLabelText('Font');
-    await user.clear(font);
-    await user.type(font, 'serif');
+    // A font of the curated catalog (P3.8.5).
+    expect(screen.getByRole('combobox', { name: 'Font' }).textContent).toBe('Inter');
+    await user.click(screen.getByRole('combobox', { name: 'Font' }));
+    await user.click(await screen.findByRole('option', { name: 'The device’s serif' }));
     await user.type(screen.getByLabelText('Video'), 'https://youtu.be/x');
 
     expect(last()).toMatchObject({
@@ -124,7 +125,7 @@ describe('the settings form (P3.6.3)', () => {
       sticky: true,
       size: 'large',
       spacing: 'xl',
-      font: 'serif',
+      font: 'system-serif',
       video: 'https://youtu.be/x',
     });
     await user.clear(screen.getByLabelText('Columns'));

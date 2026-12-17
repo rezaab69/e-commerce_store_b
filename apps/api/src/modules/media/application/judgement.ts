@@ -12,9 +12,12 @@ import {
 } from '../domain/upload-rules.ts';
 import type { MediaDependencies, ReadyFacts } from './ports.ts';
 
+/** What the bytes alone tell; the image's color is asked of the image service once it is stored. */
+type JudgedFacts = Omit<ReadyFacts, 'placeholderColor'>;
+
 export interface Accepted {
   readonly ok: true;
-  readonly facts: ReadyFacts;
+  readonly facts: JudgedFacts;
   /** The bytes to keep: the file as it came, or a sanitized SVG. */
   readonly bytes: Uint8Array;
   /** Whether `bytes` differ from the file, which must then be written back. */

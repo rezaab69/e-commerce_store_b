@@ -30,6 +30,7 @@ const IMAGE: StorefrontImage = {
   alt: 'A lantern',
   focalPoint: null,
   sizes: sizesOf(320, 640, 960, 1000),
+  placeholder: null,
 };
 
 function context(overrides: Partial<RenderContext> = {}): RenderContext {
@@ -94,13 +95,32 @@ describe('Image', () => {
     expect(screen.getByAltText('A lantern')).toBe(img);
   });
 
-  it('loads the page’s largest image at once, with high priority', () => {
+  it('loads the page’s largest image at once, with high priority, announced in the head', () => {
     const markup = renderToStaticMarkup(
-      <Image image={IMAGE} sizes="100vw" priority className="hero" />,
+      <html lang="en">
+        <head />
+        <body>
+          <Image image={IMAGE} sizes="100vw" priority className="hero" />
+        </body>
+      </html>,
+    );
+    const srcSet = [320, 640, 960, 1000]
+      .map((w) => `https://img.example/a.jpg?w=${String(w)} ${String(w)}w`)
+      .join(', ');
+    expect(markup).toContain(
+      `<head><link rel="preload" as="image" imageSrcSet="${srcSet}" imageSizes="100vw" fetchPriority="high"/></head>`,
     );
     expect(markup).toContain('loading="eager"');
-    expect(markup).toContain('fetchPriority="high"');
     expect(markup).toContain('class="hero"');
+    expect(renderToStaticMarkup(<Image image={IMAGE} sizes="100vw" />)).not.toContain('preload');
+  });
+
+  it('fills its space with the image’s color until it loads, when the API knows it', () => {
+    const { container } = render(
+      <Image image={{ ...IMAGE, placeholder: '#b08d57' }} sizes="100vw" />,
+    );
+    expect(container.querySelector('img')?.style.backgroundColor).toBe('rgb(176, 141, 87)');
+    expect(renderToStaticMarkup(<Image image={IMAGE} sizes="100vw" />)).not.toContain('style');
   });
 
   it('frames the focal point, hides decorative images and renders nothing without an image', () => {

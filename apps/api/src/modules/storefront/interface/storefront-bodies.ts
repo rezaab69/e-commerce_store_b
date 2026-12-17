@@ -45,6 +45,7 @@ function imageBody(media: Image | null): ImageBody | null {
     alt: media.alt ?? '',
     focalPoint: media.focalPoint,
     sizes: sizes.map(({ width, url }) => ({ width, url })),
+    placeholder: media.placeholderColor,
   };
 }
 

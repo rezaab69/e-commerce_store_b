@@ -19,7 +19,16 @@ export const baseStyles = css`
     --radius: var(--sb-radius, 6px);
     --scale: var(--sb-heading-scale, 1.25);
     --heading-weight: var(--sb-heading-weight, 700);
-    --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+    --font-body: var(
+      --sb-font-body,
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      'Noto Sans',
+      sans-serif
+    );
+    --font-heading: var(--sb-font-heading, var(--font-body));
     font-size: var(--sb-font-scale, 100%);
     text-size-adjust: 100%;
   }
@@ -81,6 +90,7 @@ export const baseStyles = css`
   h3,
   h4 {
     margin-block: 0 0.5em;
+    font-family: var(--font-heading);
     font-weight: var(--heading-weight);
     line-height: 1.2;
   }

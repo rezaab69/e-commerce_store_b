@@ -8,6 +8,7 @@ export { CatalogVariants } from './infrastructure/catalog-variants.ts';
 export { CatalogProducts } from './infrastructure/catalog-products.ts';
 export {
   type ShownCollection,
+  type SitemapEntry,
   type ShownProduct,
   type ShownProductDetails,
   type ShownReference,

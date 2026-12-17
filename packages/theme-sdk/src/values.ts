@@ -1,5 +1,6 @@
 // What a template document may store for each setting (storefront §4, §5 rule 5): the checks the
 // validator applies on every write, and the runtime applies again before trusting a stored value.
+import { isFontId } from '@sb/contracts';
 import { ID_PREFIXES } from '@sb/core';
 
 import {
@@ -221,7 +222,8 @@ export function checkValue(
       return TOKEN.test(value) ? null : { code: 'invalid_format' };
     case 'font':
       if (typeof value !== 'string') return { code: 'invalid_type' };
-      return TOKEN.test(value) ? null : { code: 'invalid_format' };
+      if (!TOKEN.test(value)) return { code: 'invalid_format' };
+      return isFontId(value) ? null : { code: 'not_an_option' };
     case 'image':
       return checkImage(value);
     case 'video_url':
