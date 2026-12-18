@@ -12,7 +12,14 @@ import {
 } from '@sb/contracts/signed-token';
 import type { Clock } from '@sb/core';
 
-import type { HttpCache } from './http-cache.ts';
+/** The storefront's cache of answers: shared (`shared-cache.ts`) or the instance's own. */
+interface AnswerCache {
+  get(
+    key: string,
+    send: (headers: Headers) => Promise<Response>,
+    storeId?: string | null,
+  ): Promise<Response>;
+}
 
 export type StoreApi = ApiClient<typeof STOREFRONT_ROUTES>;
 
@@ -23,7 +30,7 @@ export interface StoreApiOptions {
   readonly claims: ServiceClaims;
   /** In draft mode, the editor's preview token. */
   readonly previewToken?: string | null;
-  readonly cache?: HttpCache | null;
+  readonly cache?: AnswerCache | null;
   readonly clock: Clock;
   readonly fetch?: typeof fetch;
 }
@@ -57,7 +64,7 @@ export function createStoreApi({
     const method = (init.method ?? 'GET').toUpperCase();
     if (cache === null || previewToken !== null || method !== 'GET') return send(new Headers());
     const url = input instanceof Request ? input.url : String(input);
-    return cache.get(cacheKeyOf(claims, url), send);
+    return cache.get(cacheKeyOf(claims, url), send, 'storeId' in claims ? claims.storeId : null);
   };
   return createApiClient(STOREFRONT_ROUTES, { baseUrl, fetch: signedFetch });
 }

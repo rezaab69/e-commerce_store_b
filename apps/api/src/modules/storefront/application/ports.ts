@@ -3,6 +3,7 @@
 // decide what shoppers may see; this module only puts their answers together.
 import type { StoreProfile } from '../../../runtime/tenant/storefront-context.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { CacheTag } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { StorefrontCatalog } from '../../catalog/index.ts';
@@ -67,3 +68,16 @@ export interface KeyLookup {
 }
 
 export type Outcome<T> = Promise<Result<T, AppError>>;
+
+/** Marks cache tags invalidated in the storefront's shared cache (storefront §8; P3.9.3). */
+export interface TagInvalidator {
+  invalidate(tags: readonly CacheTag[]): Promise<void>;
+}
+
+/**
+ * The CDN in front of the storefront (system architecture §13): it keeps a store's pages under the
+ * store's tag and purges them by tag. An adapter must not resolve before the purge was accepted.
+ */
+export interface CdnProvider {
+  purge(tags: readonly CacheTag[]): Promise<void>;
+}

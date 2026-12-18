@@ -6,7 +6,13 @@
 // `no-cache` answers without asking.
 
 /** The headers of an answer the cache keeps and gives back. */
-const KEPT_HEADERS = ['content-type', 'etag', 'cache-control', 'x-cache-tags', 'x-request-id'];
+export const KEPT_HEADERS = [
+  'content-type',
+  'etag',
+  'cache-control',
+  'x-cache-tags',
+  'x-request-id',
+];
 
 interface Entry {
   readonly body: string;

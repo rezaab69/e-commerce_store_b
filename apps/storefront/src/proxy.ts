@@ -12,6 +12,7 @@ import { createStoreApi } from './data/store-api.ts';
 import { env, PLAYGROUND_ENABLED } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
+import { pageCacheHeaders } from './stores/cache-policy.ts';
 import { HostMap, normalizeHost, type StoreProfile } from './stores/host.ts';
 import { decideRoute, isPlaygroundRequest } from './stores/routing.ts';
 
@@ -80,9 +81,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     case 'redirect':
       return NextResponse.redirect(decision.location, 308);
     case 'live':
-      // Live pages may not be framed (security §6).
+      // Live pages may not be framed (security §6). Their cache policy is the CDN's (storefront
+      // §8); Next.js keeps a `Cache-Control` it finds on a dynamic page's response.
       return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl), {
         headers: {
+          ...(store === null || store === undefined
+            ? {}
+            : pageCacheHeaders(decision.cacheClass, store.id)),
           'content-security-policy': "frame-ancestors 'none'",
           'x-frame-options': 'DENY',
         },

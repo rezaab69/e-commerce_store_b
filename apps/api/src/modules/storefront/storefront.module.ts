@@ -1,26 +1,37 @@
 import { randomBytes } from 'node:crypto';
 
-import { Module } from '@nestjs/common';
+import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import type { Clock, IdGenerator } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
+import type { ErrorReporter } from '@sb/telemetry';
+import { Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
 import type { CacheInvalidationBus } from '../../runtime/cache/cache-invalidation.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
+import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import {
   API_ENV,
   CACHE_INVALIDATION,
   CLOCK,
   DATABASE,
+  ERROR_REPORTER,
   ID_GENERATOR,
   LOGGER,
   STOREFRONT_ACCESS,
+  VALKEY,
 } from '../../runtime/tokens.ts';
 import type { StorefrontAccess } from '../../runtime/tenant/storefront-context.ts';
-import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
+import {
+  CatalogModule,
+  CatalogVariants,
+  CatalogWorkerModule,
+  StorefrontCatalog,
+} from '../catalog/index.ts';
 import { DomainDirectory, DomainsModule } from '../domains/index.ts';
 import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
 import { MediaAccess, MediaModule } from '../media/index.ts';
@@ -34,14 +45,18 @@ import { PublishableKeys } from './application/publishable-keys.ts';
 import { StorefrontMenus } from './application/storefront-menus.ts';
 import { StorefrontReads } from './application/storefront-reads.ts';
 import { CachedKeyLookup } from './infrastructure/key-cache.ts';
+import { NoCdn } from './infrastructure/no-cdn.ts';
+import { ValkeyTagInvalidator } from './infrastructure/valkey-tag-invalidator.ts';
 import {
   findPublishableKey,
   PostgresPublishableKeys,
 } from './infrastructure/postgres-publishable-keys.ts';
+import { CacheInvalidationProcessor } from './interface/cache-invalidation.processor.ts';
+import { CacheInvalidationSubscriber } from './interface/cache-invalidation.subscriber.ts';
 import { PublishableKeysController } from './interface/publishable-keys.controller.ts';
 import { CredentialStorefrontAccess } from './interface/storefront-access.ts';
 import { StorefrontController } from './interface/storefront.controller.ts';
-import { STOREFRONT_KEYS } from './storefront.tokens.ts';
+import { STOREFRONT_CACHE_QUEUE, STOREFRONT_KEYS } from './storefront.tokens.ts';
 
 /** 192 random bits: too many to guess, though a key is no secret. */
 function createKey(): string {
@@ -159,3 +174,59 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
   exports: [STOREFRONT_ACCESS],
 })
 export class StorefrontModule {}
+
+@Injectable()
+class StorefrontWorkerResources implements OnApplicationShutdown {
+  readonly #queue: Queue;
+
+  constructor(@Inject(STOREFRONT_CACHE_QUEUE) queue: Queue) {
+    this.#queue = queue;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.#queue.close();
+  }
+}
+
+/**
+ * The storefront module of the worker (storefront §8; P3.9.3): the invalidation worker, which turns
+ * events into tags, marks them in the shared cache and purges the CDN.
+ */
+@Module({
+  imports: [CatalogWorkerModule],
+  providers: [
+    {
+      provide: STOREFRONT_CACHE_QUEUE,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): Queue =>
+        new Queue('storefront-cache', producerQueueOptions(env, 'sb-worker-storefront')),
+    },
+    StorefrontWorkerResources,
+    {
+      provide: CacheInvalidationSubscriber,
+      inject: [CatalogVariants, UnitOfWork, STOREFRONT_CACHE_QUEUE, LOGGER, ERROR_REPORTER],
+      useFactory: (
+        variants: CatalogVariants,
+        units: UnitOfWork,
+        queue: Queue,
+        logger: Logger,
+        errors: ErrorReporter,
+      ): CacheInvalidationSubscriber =>
+        new CacheInvalidationSubscriber(variants, units, queue, (error) => {
+          logger.warn(
+            { event: 'storefront.invalidation_not_queued', err: error },
+            'A cache invalidation could not be queued; cached answers expire within five minutes',
+          );
+          errors.report(error);
+        }),
+    },
+    {
+      provide: CacheInvalidationProcessor,
+      inject: [VALKEY],
+      useFactory: (valkey: Redis): CacheInvalidationProcessor =>
+        new CacheInvalidationProcessor(new ValkeyTagInvalidator(valkey), new NoCdn()),
+    },
+  ],
+  exports: [CacheInvalidationSubscriber, CacheInvalidationProcessor],
+})
+export class StorefrontWorkerModule {}

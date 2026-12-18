@@ -12,6 +12,7 @@ describe('loadStorefrontEnv', () => {
       API_URL: 'http://127.0.0.1:4000',
       STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
       ADMIN_URL: 'http://localhost:5173',
+      VALKEY_URL: 'redis://127.0.0.1:6379',
       STORES_SCHEME: 'http',
       STORES_PORT: 3000,
       TRACE_SAMPLE_RATIO: 1,
@@ -32,6 +33,7 @@ describe('loadStorefrontEnv', () => {
       /STOREFRONT_SERVICE_KEYS: is required/,
     );
     expect(() => loadStorefrontEnv({ APP_ENV: 'staging' })).toThrow(/ADMIN_URL: is required/);
+    expect(() => loadStorefrontEnv({ APP_ENV: 'staging' })).toThrow(/VALKEY_URL: is required/);
     expect(
       loadStorefrontEnv({
         APP_ENV: 'production',
@@ -39,6 +41,7 @@ describe('loadStorefrontEnv', () => {
         API_URL: 'http://api.internal:4000',
         STOREFRONT_SERVICE_KEYS: KEYS,
         ADMIN_URL: 'https://admin.myshops.example',
+        VALKEY_URL: 'rediss://cache.internal:6379',
         OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.internal:4318',
       }),
     ).toEqual({
@@ -47,6 +50,7 @@ describe('loadStorefrontEnv', () => {
       API_URL: 'http://api.internal:4000',
       STOREFRONT_SERVICE_KEYS: KEYS,
       ADMIN_URL: 'https://admin.myshops.example',
+      VALKEY_URL: 'rediss://cache.internal:6379',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.internal:4318',
       STORES_SCHEME: 'https',
       TRACE_SAMPLE_RATIO: 1,

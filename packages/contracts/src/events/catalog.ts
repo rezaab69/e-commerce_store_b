@@ -32,6 +32,17 @@ export const storeStatusChanged = defineEvent({
   }),
 });
 
+/**
+ * What shoppers see of a store changed (P3-WP9): its name, time zone or language, in the store's
+ * profile or its general settings. Consumers read the store for the rest.
+ */
+export const storeUpdated = defineEvent({
+  type: 'store.updated',
+  version: 1,
+  aggregate: 'store',
+  data: z.object({ storeId: typeIdSchema('store') }),
+});
+
 const PRODUCT_STATUS = z.enum(PRODUCT_STATUSES);
 
 /** A product was created, also as a duplicate (P2-WP2). */
@@ -164,6 +175,7 @@ export const menuDeleted = defineEvent({
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
+  storeUpdated,
   productCreated,
   productUpdated,
   productDeleted,

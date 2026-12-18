@@ -126,6 +126,12 @@ export type TenancyEvent =
       readonly store: Store;
       readonly from: StoreStatus;
       readonly occurredAt: Date;
+    }
+  | {
+      /** Its name, time zone or language changed: what shoppers see of it (P3-WP9). */
+      readonly type: 'store.updated';
+      readonly store: Store;
+      readonly occurredAt: Date;
     };
 
 /**

@@ -5,6 +5,7 @@
 import { PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
 
 import { sitemapFileAt } from '../render/sitemaps.ts';
+import { type PageCacheClass, pageCacheClassOf } from './cache-policy.ts';
 import type { StoreProfile } from './host.ts';
 
 /** The platform's pages, which no theme renders. */
@@ -30,7 +31,12 @@ export type RoutingDecision =
       readonly locale: string | null;
     }
   | { readonly kind: 'redirect'; readonly location: string }
-  | { readonly kind: 'live'; readonly rewrite: string }
+  | {
+      readonly kind: 'live';
+      readonly rewrite: string;
+      /** How the CDN may keep the page (storefront §8). */
+      readonly cacheClass: PageCacheClass;
+    }
   | { readonly kind: 'draft'; readonly rewrite: string };
 
 /** The parts of the request's address the decision reads. */
@@ -96,7 +102,9 @@ export function decideRoute(
 
   const storeSegment = encodeURIComponent(store.id);
   const crawler = crawlerRoute(pathname);
-  if (crawler !== null) return { kind: 'live', rewrite: `${SEO_ROOT}/${storeSegment}${crawler}` };
+  if (crawler !== null) {
+    return { kind: 'live', rewrite: `${SEO_ROOT}/${storeSegment}${crawler}`, cacheClass: 'public' };
+  }
 
   const query = new URLSearchParams(searchParams);
   const token = query.get(PREVIEW_PARAMETER);
@@ -104,7 +112,11 @@ export function decideRoute(
   // The home page is the route tree's own root, without a trailing slash.
   const rest = `${pathname === '/' ? '' : pathname}${queryOf(query)}`;
   if (token === null || token === '') {
-    return { kind: 'live', rewrite: `${LIVE_ROOT}/${storeSegment}${rest}` };
+    return {
+      kind: 'live',
+      rewrite: `${LIVE_ROOT}/${storeSegment}${rest}`,
+      cacheClass: pageCacheClassOf(pathname, query),
+    };
   }
   return {
     kind: 'draft',

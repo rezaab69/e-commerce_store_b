@@ -1,6 +1,6 @@
 // The tenancy tables of the control plane (data model §3), through the runtime role. Domains are
 // written by the domains module and events by the outbox, both in the same transaction.
-import { storeCreated, storeStatusChanged } from '@sb/contracts';
+import { storeCreated, storeStatusChanged, storeUpdated } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import {
   invitations,
@@ -159,46 +159,80 @@ function asStore(
   return { ...row, id: row.id as Uuid, organizationId: row.organizationId as Uuid };
 }
 
+type EventActor =
+  { readonly type: 'user'; readonly id: Uuid } | { readonly type: 'system'; readonly id: null };
+
+const SYSTEM: EventActor = { type: 'system', id: null };
+
+/** What the store joins: a unit of work's transaction, and its actor when there is one. */
+type JoinedUnits = Pick<UnitOfWork, 'controlTransaction'> & Partial<Pick<UnitOfWork, 'context'>>;
+
+/** The person whose request changed the store, or the system outside a request. */
+function actorOf(units: JoinedUnits): EventActor {
+  // Outside a unit of work there is no actor to read, and `context` would throw.
+  if (units.controlTransaction() === undefined || units.context === undefined) return SYSTEM;
+  const { actor } = units.context;
+  return actor.kind === 'user' ? { type: 'user', id: actor.userId } : SYSTEM;
+}
+
 /**
- * Both events come from system work, not from a person's request: provisioning finishing (in the
- * worker or after the creating request) and lifecycle changes by billing (P7).
+ * `store.created` and `store.status_changed` come from system work, not from a person's request:
+ * provisioning finishing (in the worker or after the creating request) and lifecycle changes by
+ * billing (P7). `store.updated` comes from a merchant's change of the store's profile or general
+ * settings, inside the request's unit of work.
  */
-function recordTenancyEvent(transaction: ControlTransaction, event: TenancyEvent): Promise<void> {
+function recordTenancyEvent(
+  transaction: ControlTransaction,
+  event: TenancyEvent,
+  units: JoinedUnits,
+): Promise<void> {
   const { store } = event;
   const storeId = encodeTypeId(ID_PREFIXES.store, store.id);
   const common = {
     aggregateId: store.id,
     storeId: store.id,
-    actor: { type: 'system', id: null },
+    actor: SYSTEM,
     occurredAt: event.occurredAt,
   } as const;
-  return event.type === 'store.created'
-    ? recordEvent(transaction, storeCreated, {
+  switch (event.type) {
+    case 'store.created':
+      return recordEvent(transaction, storeCreated, {
         ...common,
         data: {
           storeId,
           organizationId: encodeTypeId(ID_PREFIXES.organization, store.organizationId),
           handle: store.handle,
         },
-      })
-    : recordEvent(transaction, storeStatusChanged, {
+      });
+    case 'store.status_changed':
+      return recordEvent(transaction, storeStatusChanged, {
         ...common,
         data: { storeId, from: event.from, to: store.status },
       });
+    case 'store.updated':
+      return recordEvent(transaction, storeUpdated, {
+        ...common,
+        actor: actorOf(units),
+        data: { storeId },
+      });
+  }
 }
 
 export class PostgresTenancyStore implements TenancyStore {
   readonly #db: RuntimeDatabase;
   readonly #domains: PlatformDomains;
   readonly #subscriptions: Pick<BillingSubscriptions, 'startTrial'>;
-  readonly #units: Pick<UnitOfWork, 'controlTransaction'>;
+  readonly #units: JoinedUnits;
 
-  /** `units` gives the open control transaction to join; outside a request there is none. */
+  /**
+   * `units` gives the open control transaction to join, and the actor of its unit of work;
+   * outside a request there is none.
+   */
   constructor(
     db: RuntimeDatabase,
     domains: PlatformDomains,
     subscriptions: Pick<BillingSubscriptions, 'startTrial'>,
-    units: Pick<UnitOfWork, 'controlTransaction'>,
+    units: JoinedUnits,
   ) {
     this.#db = db;
     this.#domains = domains;
@@ -651,7 +685,7 @@ export class PostgresTenancyStore implements TenancyStore {
         primaryHostnames: (storeIds) => domains.primaryHostnames(tx, storeIds),
       },
       events: {
-        record: (event) => recordTenancyEvent(tx, event),
+        record: (event) => recordTenancyEvent(tx, event, this.#units),
       },
       audit: {
         record: (entry) =>

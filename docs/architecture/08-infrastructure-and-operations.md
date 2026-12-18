@@ -103,7 +103,7 @@ Network rules: only the edge reaches the load balancer; data stores have no publ
 | `cdn.<STORES_DOMAIN>` | Media and transformed images | Wildcard certificate; cookieless |
 | Merchant custom domains | A store's own domain | Issued and renewed per hostname by the edge |
 
-**`STORES_DOMAIN` is a separate registrable domain** from `PLATFORM_DOMAIN`, and is submitted to the Public Suffix List early (during P3) because inclusion takes time. Together these guarantee that no store page shares a site with the admin or with another store ([ADR-013](../adr/0001-foundational-decisions.md)).
+**`STORES_DOMAIN` is a separate registrable domain** from `PLATFORM_DOMAIN`, and is submitted to the Public Suffix List as soon as decision D4 names it (P5.7.7, moved from P3), because inclusion takes time. Together these guarantee that no store page shares a site with the admin or with another store ([ADR-013](../adr/0001-foundational-decisions.md)).
 
 **Connecting a custom domain (P5):**
 

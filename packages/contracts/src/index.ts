@@ -542,5 +542,6 @@ export {
   productUpdated,
   storeCreated,
   storeStatusChanged,
+  storeUpdated,
   themePublished,
 } from './events/index.ts';

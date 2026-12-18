@@ -94,6 +94,11 @@ describe('the general settings (TEN-005)', () => {
       name: 'Northwind',
       timezone: 'Europe/Vienna',
     });
+    // Shoppers see the name and zone: the storefront's cache drops the store's pages (P3-WP9).
+    expect(bed.store.events.at(-1)).toMatchObject({
+      type: 'store.updated',
+      store: { id: storeId, name: 'Northwind', timezone: 'Europe/Vienna' },
+    });
   });
 
   it('leave the store row alone when only settings change', async () => {
@@ -104,6 +109,7 @@ describe('the general settings (TEN-005)', () => {
 
     expect(bed.store.stores.get(storeId)).toBe(before);
     expect(bed.settings.rows.get(storeId)).toMatchObject({ legalName: 'Northwind GmbH' });
+    expect(bed.store.events.map((event) => event.type)).not.toContain('store.updated');
   });
 
   it('answer a stale version with the current settings, changing nothing', async () => {

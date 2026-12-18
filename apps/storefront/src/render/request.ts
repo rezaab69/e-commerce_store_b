@@ -4,7 +4,7 @@
 // context, and the SDK's primitives read the render context registered here. Nothing here reads
 // a cookie or a header: the store and the preview token come from the path the proxy rewrote.
 import { parseKeyRing } from '@sb/contracts/signed-token';
-import { type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
+import { createUuidV7Generator, type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
 import { createFormatters, textDirection } from '@sb/i18n';
 import type { StorefrontClient, ThemeDefinition } from '@sb/theme-sdk';
 import {
@@ -12,9 +12,12 @@ import {
   createStorefrontClient,
   type RenderContext,
 } from '@sb/theme-sdk/runtime';
+import { metrics } from '@opentelemetry/api';
 import { cache } from 'react';
 
 import { HttpCache } from '../data/http-cache.ts';
+import { SharedHttpCache } from '../data/shared-cache.ts';
+import { createValkeyClient, ValkeyCacheBackend } from '../data/valkey-backend.ts';
 import { createStoreApi, type StoreApi } from '../data/store-api.ts';
 import { env, storeOrigin } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
@@ -34,8 +37,37 @@ import { themeText } from './theme-text.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
 
-/** One per process: the storefront's cache of API answers (`data/http-cache.ts`). */
-const answers = new HttpCache({ now: () => performance.now() });
+/** Logs a failure at most once a minute, with the first error of that minute. */
+function oncePerMinute(event: string): (error: unknown) => void {
+  let last = Number.NEGATIVE_INFINITY;
+  return (error) => {
+    const now = performance.now();
+    if (now - last < 60_000) return;
+    last = now;
+    logEvent('warn', event, {}, error);
+  };
+}
+
+const lookups = metrics.getMeter('@sb/storefront').createCounter('sb.storefront.cache.lookups', {
+  description:
+    'Lookups in the shared cache of Storefront API answers, by store and result; the hit ratio is hit / all (P3.9.5)',
+});
+
+/**
+ * One per process: the shared cache of API answers in Valkey (`data/shared-cache.ts`), falling back
+ * to the process's own (`data/http-cache.ts`) while Valkey is unreachable.
+ */
+const answers = new SharedHttpCache({
+  backend: new ValkeyCacheBackend(
+    createValkeyClient(env.VALKEY_URL, { onError: oncePerMinute('cache.valkey_unavailable') }),
+  ),
+  fallback: new HttpCache({ now: () => performance.now() }),
+  onResult: (result, storeId) => {
+    lookups.add(1, { 'sb.store_id': storeId ?? 'none', 'sb.cache.result': result });
+  },
+  onBackendFailure: oncePerMinute('cache.shared_cache_failed'),
+  ids: createUuidV7Generator(),
+});
 
 export interface StoreRequest {
   readonly api: StoreApi;

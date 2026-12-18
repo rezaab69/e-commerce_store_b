@@ -364,6 +364,25 @@ describe('reading and updating stores (TEN-003)', () => {
     });
   });
 
+  it('announces store.updated for each change shoppers see (P3-WP9)', async () => {
+    const { bed, useCases, organizationId } = await world();
+    const created = await useCases.createStore.execute(ada, organizationId, storeInput);
+    if (!created.ok) throw new Error('not created');
+    const storeId = created.value.id;
+    bed.settings.open(storeId);
+    const updates = () => bed.store.events.filter((event) => event.type === 'store.updated');
+
+    await useCases.updateStore.execute(storeId, { name: 'Northwind' });
+    await useCases.updateStore.execute(storeId, { defaultLocale: 'en' });
+    await useCases.updateStore.execute(storeId, {});
+    await useCases.updateStore.execute(storeId, { timezone: 'Nowhere/Else' });
+
+    expect(updates().map(({ store }) => [store.name, store.defaultLocale])).toEqual([
+      ['Northwind', 'de'],
+      ['Northwind', 'en'],
+    ]);
+  });
+
   it('makes its creator its first owner (P1-WP4)', async () => {
     const { bed, useCases, organizationId } = await world();
 

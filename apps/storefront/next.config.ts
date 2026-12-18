@@ -14,6 +14,8 @@ const config: NextConfig = {
     '@sb/theme-base',
     '@sb/theme-sdk',
   ],
+  // The Valkey client of the shared cache (P3-WP9) runs as Node.js loads it, not bundled.
+  serverExternalPackages: ['ioredis'],
   poweredByHeader: false,
   // The curated fonts' files are named after their content (P3.8.5): an address never changes.
   headers: () =>
