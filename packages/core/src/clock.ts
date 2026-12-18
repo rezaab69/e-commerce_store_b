@@ -43,3 +43,4 @@ function toEpochMilliseconds(instant: Date | string): number {
   }
   return milliseconds;
 }
+export const startedAt = Date.now();
