@@ -38,6 +38,10 @@ const result = spawnSync(
     ...asCurrentUser(),
     // The stores domain resolves to the host, where the storefront listens.
     '--add-host=host.docker.internal:host-gateway',
+    // Lighthouse CI writes its working files to the current directory; the image's own is not
+    // writable by a user other than its `lhci`, such as CI's runner.
+    '--workdir',
+    '/tmp',
     '--env',
     'HOME=/tmp',
     '--volume',
