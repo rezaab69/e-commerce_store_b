@@ -14,6 +14,10 @@ const LOGICAL =
   'Use logical utilities (ms-, me-, ps-, pe-, start-, end-, text-start, border-s, rounded-s) ' +
   'so the layout mirrors in right-to-left locales (UX §10).';
 
+const MONEY =
+  'Compute amounts with @sb/pricing: no arithmetic on amount fields elsewhere (engineering ' +
+  'standards §3, ADR-011).';
+
 const THEME_IMPORTS =
   'A theme imports only @sb/theme-sdk (and @sb/theme-sdk/client in client components), React ' +
   'and its own files (engineering standards §1, storefront §3): the SDK is the whole of what ' +
@@ -35,7 +39,7 @@ export const THEME_IMPORT_RESTRICTIONS = {
 };
 
 /** The syntax every package forbids (engineering standards §3). */
-const BASE_RESTRICTED_SYNTAX = [
+const KERNEL_RESTRICTED_SYNTAX = [
   {
     selector: 'TSEnumDeclaration',
     message: 'Use a string-literal union with an `as const` object instead of an enum.',
@@ -51,6 +55,28 @@ const BASE_RESTRICTED_SYNTAX = [
   },
   { selector: 'CallExpression[callee.property.name=/^randomUUID/]', message: RANDOM },
 ];
+
+// A field or variable that holds minor units: `amount`, or a name ending in `Amount` such as
+// `totalAmount` (the contracts' and the data model's naming).
+const AMOUNT_NAME = '/^(amount|[a-z][A-Za-z0-9]*Amount)$/';
+const AMOUNT = `:matches(MemberExpression[property.name=${AMOUNT_NAME}], Identifier[name=${AMOUNT_NAME}])`;
+
+/**
+ * Arithmetic on amounts outside `@sb/pricing` (P4.1.5; engineering standards §3): an amount as an
+ * operand of `+ - * / % **`, of a compound assignment, of `++`, `--` or unary minus, or of a
+ * `Math` function. Comparisons, copies and formatting stay allowed.
+ */
+export const AMOUNT_ARITHMETIC_RESTRICTIONS = [
+  { selector: `BinaryExpression[operator=/^([-+*%]|\\*\\*)$/] > ${AMOUNT}`, message: MONEY },
+  { selector: `BinaryExpression[operator='/'] > ${AMOUNT}`, message: MONEY },
+  { selector: `AssignmentExpression[operator=/^([-+*%]|\\*\\*)=$/] > ${AMOUNT}`, message: MONEY },
+  { selector: `AssignmentExpression[operator='/='] > ${AMOUNT}`, message: MONEY },
+  { selector: `UpdateExpression > ${AMOUNT}`, message: MONEY },
+  { selector: `UnaryExpression[operator='-'] > ${AMOUNT}`, message: MONEY },
+  { selector: `CallExpression[callee.object.name='Math'] > ${AMOUNT}`, message: MONEY },
+];
+
+const BASE_RESTRICTED_SYNTAX = [...KERNEL_RESTRICTED_SYNTAX, ...AMOUNT_ARITHMETIC_RESTRICTIONS];
 
 // Physical Tailwind utilities: margins, paddings, insets and scroll offsets on the left or right,
 // one-sided borders and corners, and left or right alignment, floats and clears.
@@ -79,10 +105,11 @@ const UI_RESTRICTED_SYNTAX = [
  * typescript-eslint's strict and stylistic type-checked presets, and the rules of
  * engineering standards §3.
  *
- * @param {{ tsconfigRootDir: string }} options `tsconfigRootDir` is the directory of the calling
- *   eslint.config.js, normally `import.meta.dirname`.
+ * @param {{ tsconfigRootDir: string, computesAmounts?: boolean }} options `tsconfigRootDir` is
+ *   the directory of the calling eslint.config.js, normally `import.meta.dirname`.
+ *   `computesAmounts` lifts the amount arithmetic rule: only `@sb/pricing` sets it.
  */
-export function createConfig({ tsconfigRootDir }) {
+export function createConfig({ tsconfigRootDir, computesAmounts = false }) {
   return defineConfig(
     globalIgnores(['dist/', 'coverage/', '.turbo/', '.vitest/']),
     {
@@ -137,7 +164,10 @@ export function createConfig({ tsconfigRootDir }) {
             },
           },
         ],
-        'no-restricted-syntax': ['error', ...BASE_RESTRICTED_SYNTAX],
+        'no-restricted-syntax': [
+          'error',
+          ...(computesAmounts ? KERNEL_RESTRICTED_SYNTAX : BASE_RESTRICTED_SYNTAX),
+        ],
       },
     },
     {

@@ -48,7 +48,10 @@ export function moneyEquals(left: Money, right: Money): boolean {
  */
 export function decimalAmount({ amount, currency }: Money): string {
   const exponent = currencyExponent(currency);
-  const digits = String(Math.abs(amount)).padStart(exponent + 1, '0');
+  // Only digits move: the sign is dropped as text, so no arithmetic touches the amount.
+  const digits = String(amount)
+    .replace(/^-/, '')
+    .padStart(exponent + 1, '0');
   const sign = amount < 0 ? '-' : '';
   if (exponent === 0) return `${sign}${digits}`;
   return `${sign}${digits.slice(0, -exponent)}.${digits.slice(-exponent)}`;

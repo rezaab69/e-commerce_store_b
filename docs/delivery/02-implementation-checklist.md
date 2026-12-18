@@ -24,7 +24,7 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
+| P4 | Cart, checkout, payments and orders | 12 | 1 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
@@ -1651,12 +1651,33 @@ Goal: a shopper can buy; a merchant can fulfill and refund — with exact money,
 
 **Covers:** CRT-002, CHK-005 · **Depends on:** P3 · **Spec:** [Commerce flows §2][flows] · [Testing §5.2][test]
 
-- [ ] P4.1.1 — `Money` operations: add, multiply, allocate by largest remainder; currency exponent table; formatting
-- [ ] P4.1.2 — `packages/pricing`: the totals pipeline as pure functions returning the full breakdown, stamped with `calculation_version`
-- [ ] P4.1.3 — Golden vectors, including the documented worked example
-- [ ] P4.1.4 — Property tests for the invariants; currencies with zero, two and three decimal places
-- [ ] P4.1.5 — Lint rule forbidding arithmetic on amount fields outside the money and pricing packages
-- [ ] Verify — branch coverage of the pricing package is at least 95%
+- [x] P4.1.1 — `Money` operations: add, multiply, allocate by largest remainder; currency exponent table; formatting
+- [x] P4.1.2 — `packages/pricing`: the totals pipeline as pure functions returning the full breakdown, stamped with `calculation_version`
+- [x] P4.1.3 — Golden vectors, including the documented worked example
+- [x] P4.1.4 — Property tests for the invariants; currencies with zero, two and three decimal places
+- [x] P4.1.5 — Lint rule forbidding arithmetic on amount fields outside the money and pricing packages
+- [x] Verify — branch coverage of the pricing package is at least 95%
+
+Notes:
+
+- **The new package** `packages/pricing` (`@sb/pricing`) depends only on `@sb/core`, as dependency-cruiser's rule from P0 already expected. Its README lists the modules.
+- **Money operations** (P4.1.1): `addMoney`, `subtractMoney`, `sumMoney`, `multiplyMoney` and `allocateMoney`, all exact on `bigint`; a result past the largest exact integer or a mix of currencies throws, as a defect of the caller. Two parts of the task were done earlier and are not repeated: the currency exponent table is `@sb/core`'s `currency.ts` (P0-WP1), and formatting is `@sb/i18n`'s `createFormatters` (P0.5.2) and the theme SDK's `Money` (P3-WP1).
+- **The engine** (P4.1.2): `calculateTotals` returns every line's subtotal, discount shares, net, tax lines and total, the shipping line, each discount's amount and target, the tax lines per rate, and the totals, with `calculationVersion` 1. Expected failures are a `Result`. Where §2 left a choice, the rules are now written in commerce flows §2.2.1: ties go to the earlier line; targeted fixed amounts are allocated by what is left of each line; several inclusive rates share the contained tax in proportion to the rates; `discount_total` includes free shipping and `shipping_total` is the rate before it.
+- **Golden vectors** (P4.1.3, `totals.test.ts`): the worked example of §2.3 in a tax-exclusive store (9778) and a tax-inclusive one (8148), every amount checked; JPY with a targeted percentage rounded per line (100 where one rounding of the sum would give 99) and a non-taxable line; KWD with a fixed amount capped at its line, free shipping and two inclusive rates; targeted before order-level whatever the given order, with a largest-remainder tie; tax at exactly half a unit; a percentage that rounds to nothing on one line; shipping alone; and 16 refused inputs.
+- **Properties** (P4.1.4, `totals.property.test.ts`, fast-check, 100 carts each): non-negative whole amounts in the cart's currency; every discount allocated exactly and every line's net its subtotal less its shares; every total the sum of its parts; the same output for the same input; inclusive and exclusive tax within one minor unit for one rate. Carts mix JPY, USD and KWD, up to six lines, three discounts and three rates. `money.test.ts` also checks that allocation sums exactly and keeps each share within one unit of its exact share.
+- **The lint rule** (P4.1.5): `AMOUNT_ARITHMETIC_RESTRICTIONS` in `@sb/config/eslint`, part of every package's `no-restricted-syntax`. It refuses `amount`, or a name ending in `Amount`, as an operand of arithmetic, compound assignment, `++`, `--`, unary minus or a `Math` function; comparisons, copies and formatting stay allowed. `createConfig({ computesAmounts: true })` lifts it, in `@sb/pricing` only. Its one hit in the repository was `Math.abs` in `@sb/core`'s `decimalAmount`, which now drops the sign as text, as `@sb/i18n`'s formatter does.
+- **Deviation: the "money package"** of P4.1.5 is not exempt. `@sb/core`'s `money.ts` holds the type and parsing only, and needed no exemption once `decimalAmount` changed.
+- **Coverage.** The first run gave 93.3% of branches: every miss was a fallback of an indexed access that no input reaches. The engine now pairs items with their shares (`allocateBy`), which removed them, and one golden vector covers the last real branch. No line is excluded from coverage.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: branch coverage of the pricing package at least 95% | `pnpm --filter @sb/pricing test`: 69 passed; statements, branches, functions and lines 100% |
+  | `@sb/config` | 81 passed (the rule's 24 cases among them); branches 100% |
+  | `@sb/core` | 169 passed; branches 99.04% (floor 95%) |
+  | ESLint | Every package, one at a time: no error |
+  | `tsc`, Prettier, dependency-cruiser, knip | Passed |
+  | Not run locally | The whole-repository `pnpm lint`, `pnpm typecheck` and `pnpm test` (this machine runs them package by package), the integration and end-to-end tests: no app code changed |
 
 ### P4-WP2 — Cart
 

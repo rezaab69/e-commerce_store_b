@@ -36,6 +36,18 @@ The engine takes: lines (unit price, quantity, taxable flag), applicable discoun
 - Splitting an amount across lines uses the **largest-remainder method**: each line gets the floor of its share and the leftover units go to the lines with the largest fractional parts. Allocations therefore always sum exactly to the amount split.
 - The engine stamps its `calculation_version` on the result. Orders store it, so historical orders can always be explained even after rules evolve.
 
+### 2.2.1 The engine (P4-WP1)
+
+`calculateTotals` in `packages/pricing` (`@sb/pricing`) is the engine; `CALCULATION_VERSION` is 1. It computes on whole minor units as `bigint` and returns a `Result`: an input it cannot price (a currency that does not match the cart's, a quantity that is not a positive whole number, a negative amount, a percentage outside 0–10,000 basis points, a malformed rate, two lines or two discounts with one identifier, a discount on a line the cart does not have) or a result past the largest exact integer is an error, never a wrong number. These rules make §2.1 and §2.2 precise:
+
+- **Ties.** Allocation gives a leftover unit to the largest remainder, and on equal remainders to the earlier line.
+- **Targeted fixed amounts** are allocated across their eligible lines in proportion to what is left of each, like order-level discounts. Every discount stops at what is left of its lines, so the amount it reports is what it took.
+- **The order of discounts.** Targeted discounts in the order given, then order-level ones in the order given, then free shipping. A second free-shipping discount takes nothing.
+- **Several inclusive rates.** The tax a price contains is `line_net − round(line_net ÷ (1 + Σ rates))`, split between the rates in proportion to them by largest remainder; with one rate, this is §10's formula. Exclusive rates are each `round(line_net × rate)`.
+- **Totals.** `shipping_total` is the rate before its discount, and `discount_total` includes the shipping discount, so `total = subtotal − discount_total + shipping_total (+ tax_total when tax-exclusive)`. A line's `total` is its net plus its tax in a tax-exclusive store, and its net otherwise.
+- **Rates** arrive as the database keeps them, `numeric(9,6)`, and are computed as exact millionths; tax lines carry the rate with six decimals. Percentages are basis points.
+- **Not the engine's job:** eligibility and which lines a discount targets (§9), the destination's rates (§10) and the shipping rate (§11) are decided before it is called.
+
 ### 2.3 Worked example
 
 Two lines — A: 2 × 19.99, B: 1 × 45.00 — a 10% order discount, shipping 5.00, 20% tax, shipping taxable. Amounts in minor units.
@@ -53,7 +65,7 @@ This example is one of the golden test vectors.
 
 ### 2.4 Invariants (property-tested)
 
-All amounts are non-negative integers · allocations sum to the amount allocated · `total` equals the sum of its parts · the same input always gives the same output · for a single rate, the tax-inclusive and tax-exclusive computations of the same net price agree within one minor unit per tax line.
+All amounts are non-negative integers · allocations sum to the amount allocated (each within one unit of its exact share) · `total` equals the sum of its parts · the same input always gives the same output · for a single rate, the tax-inclusive and tax-exclusive computations of the same net price agree within one minor unit per tax line.
 
 ## 3. Cart
 

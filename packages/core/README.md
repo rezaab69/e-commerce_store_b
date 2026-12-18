@@ -14,7 +14,7 @@ The shared kernel: types and pure functions that every other package builds on. 
 
 - Code never reads the clock or creates identifiers directly: it receives a `Clock` and an `IdGenerator`. The shared ESLint configuration rejects `new Date()`, `Date.now()`, `Math.random()` and `crypto.randomUUID()`.
 - Expected failures are returned as a `Result`; a thrown exception means a defect.
-- Money arithmetic, allocation and formatting do not belong here: they come with `packages/pricing` (P4-WP1).
+- Money arithmetic and allocation do not belong here: they are in `@sb/pricing`, and the shared lint rule refuses arithmetic on amounts elsewhere (P4-WP1). Amounts are formatted for people by `@sb/i18n`.
 - A TypeID prefix is never changed or reused once published. A new prefix is added to `id-prefixes.ts` and to the data model §2 table in the same change.
 - The currency table follows ISO 4217 and is reviewed whenever the standard is amended.
 
