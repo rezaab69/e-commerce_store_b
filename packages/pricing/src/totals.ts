@@ -334,22 +334,26 @@ export function calculateTotals(input: PricingInput): Result<TotalsBreakdown, Pr
     target: targetOf(discount),
     taken: 0n,
   }));
-  for (const pass of ['line', 'order', 'shipping'] as const) {
-    for (const entry of applied) {
-      const { discount } = entry;
-      if (entry.target !== pass) continue;
-      if (discount.kind === 'free_shipping') {
-        entry.taken = shippingRemaining;
-        shippingRemaining = 0n;
-        continue;
-      }
-      const { target } = discount;
-      const eligible =
-        target === 'order'
-          ? states
-          : states.filter((state) => target.lineIds.includes(state.line.id));
-      entry.taken = applyDiscount(discount, eligible);
+  // Targeted discounts first, then order-level ones, then free shipping; each group in the order
+  // given (`Object.groupBy` keeps it).
+  const byTarget = Object.groupBy(applied, (entry) => entry.target);
+  for (const entry of [
+    ...(byTarget.line ?? []),
+    ...(byTarget.order ?? []),
+    ...(byTarget.shipping ?? []),
+  ]) {
+    const { discount } = entry;
+    if (discount.kind === 'free_shipping') {
+      entry.taken = shippingRemaining;
+      shippingRemaining = 0n;
+      continue;
     }
+    const { target } = discount;
+    const eligible =
+      target === 'order'
+        ? states
+        : states.filter((state) => target.lineIds.includes(state.line.id));
+    entry.taken = applyDiscount(discount, eligible);
   }
 
   // 4. Net lines, and 6. their taxes.
