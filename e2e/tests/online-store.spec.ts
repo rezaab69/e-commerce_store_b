@@ -4,6 +4,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
+import { submitPastRateLimit } from '../support/auth-screens.ts';
 import { createStore, signedUpMerchant } from '../support/merchant.ts';
 import { ADMIN_URL, storeUrl } from '../support/urls.ts';
 
@@ -70,7 +71,11 @@ test.describe.serial('online store', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Sign in' }).click();
+    await submitPastRateLimit(
+      page,
+      page.getByRole('button', { name: 'Sign in' }),
+      '/auth/v1/login',
+    );
 
     // Online store → Themes: the accent color, saved, then published.
     await expect(page.getByRole('heading', { level: 1, name: 'Themes' })).toBeVisible();
