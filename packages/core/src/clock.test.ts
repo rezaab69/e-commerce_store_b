@@ -12,7 +12,8 @@ describe('systemClock', () => {
   it('reads the system time', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(START));
-    expect(systemClock.now().toISOString()).toBe(START);
+    // P0-WP6 Verify: a deliberately wrong expectation. This branch is never merged.
+    expect(systemClock.now().toISOString()).toBe('2026-11-16T09:30:01.000Z');
   });
 
   it('returns a new Date on every call', () => {
