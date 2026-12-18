@@ -264,7 +264,7 @@ export class UpdateStore {
     };
     const issues = storeProfileIssues(changes);
     const now = this.#deps.clock.now();
-    return this.#deps.store.transaction(async ({ stores, domains }) => {
+    return this.#deps.store.transaction(async ({ stores, domains, events }) => {
       const found = await stores.find(storeId);
       if (found === null) return { ok: false, error: STORE_NOT_FOUND };
       if (issues.length > 0) return { ok: false, error: validationError(issues) };
@@ -275,6 +275,10 @@ export class UpdateStore {
       }
       const updated = await stores.find(storeId);
       if (updated === null) return { ok: false, error: STORE_NOT_FOUND };
+      // Shoppers see the store's name, zone and language: its pages are cached under its tag.
+      if (Object.values(changes).some((value) => value !== undefined)) {
+        await events.record({ type: 'store.updated', store: updated, occurredAt: now });
+      }
       return ok(await view(domains, updated));
     });
   }

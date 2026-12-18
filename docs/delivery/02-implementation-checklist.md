@@ -23,13 +23,13 @@ This is the working document of the project: every work package of phases P0–P
 | P0 | Foundations | 8 | 7 | In progress |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
-| P3 | Storefront and theme engine | 10 | 8 | In progress |
+| P3 | Storefront and theme engine | 10 | 9 | In progress |
 | P4 | Cart, checkout, payments and orders | 12 | 0 | Not started |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **30** | |
+| | **Total** | **82** | **31** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -259,7 +259,7 @@ Follow-ups:
 - [ ] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
 - [ ] Verify — a merge to `main` reaches staging without manual steps; `/readyz` is green; one rollback has been rehearsed
 
-Notes: Deferred on 2026-11-22 by the product owner. For now the platform is not to depend on AWS, Cloudflare or a similar hosted service, so D3 (hosting) and D4 (domains) stay open, and Phase 1 starts without a staging environment. The M0 gate does not require staging; the M1 gate does ([roadmap §4][roadmap]), so this work package, or an open change to that gate, is due before the end of P4. Nothing was built for this work package: a plan based on the reference deployment (OpenTofu, ECS on Fargate, RDS, ElastiCache, Secrets Manager, Cloudflare DNS) was dropped before any file was written. Application code keeps reaching every external capability through a port ([ADR-015](../adr/0001-foundational-decisions.md)), so the hosting choice stays open.
+Notes: Deferred on 2026-11-22 by the product owner. For now the platform is not to depend on AWS, Cloudflare or a similar hosted service, so D3 (hosting) and D4 (domains) stay open, and Phase 1 starts without a staging environment. The M0 gate does not require staging; the M1 gate does ([roadmap §4][roadmap]), so this work package, or an open change to that gate, is due before the end of P4. Nothing was built for this work package: a plan based on the reference deployment (OpenTofu, ECS on Fargate, RDS, ElastiCache, Secrets Manager, Cloudflare DNS) was dropped before any file was written. Application code keeps reaching every external capability through a port ([ADR-015](../adr/0001-foundational-decisions.md)), so the hosting choice stays open. Carried in from P3-WP9: the storefront's limit per shopper, which needs the client's address as the load balancer or CDN reports it (P3-WP4's notes).
 
 ---
 
@@ -1232,7 +1232,7 @@ Follow-ups:
 - ~~P3-WP4: make the typed client with a service token per request and the storefront's cache; resolve image and link settings of theme documents~~ Done in P3-WP4. The limit per shopper at the storefront moved to P3-WP9 (see P3-WP4's notes).
 - ~~P3-WP6: `GET /menus/{handle}`, and `menus` in `createStorefrontClient`~~ Done in P3-WP6. P5: the same for pages, and the storefront password (P5.9.3).
 - P3.7.2: facets by option name; the index has the values without their option.
-- P3-WP9: an API read cache, if the load test shows the need.
+- ~~P3-WP9: an API read cache, if the load test shows the need.~~ The load test is P3.10.4: moved to P3-WP10 (see P3-WP9's notes).
 - The admin has no screen for publishable keys yet; no work package names one.
 
 ### P3-WP4 — Storefront runtime
@@ -1288,7 +1288,7 @@ Notes:
 
 Follow-ups:
 
-- P3-WP9: render a store's 404 page on the server (NFR-COMP-02), for example by resolving routes before rendering; a limit per shopper at the storefront.
+- ~~P3-WP9: render a store's 404 page on the server (NFR-COMP-02), for example by resolving routes before rendering; a limit per shopper at the storefront.~~ Not done in P3-WP9: the 404 page moved to P3-WP10, the limit per shopper to P0-WP8 (see P3-WP9's notes).
 - P3-WP8: split the theme registry by section if the JavaScript budget asks for it.
 - P5: alternate templates (`template_suffix`), redirects before 404, and the routes of pages, blogs, articles and policies.
 
@@ -1417,7 +1417,7 @@ Notes:
 
 Follow-ups:
 
-- P3-WP9: the storefront's shared cache, with the invalidation worker for `menu.*` and `theme.published` (storefront §8); P3-WP6's end-to-end test then measures the five seconds through it.
+- ~~P3-WP9: the storefront's shared cache, with the invalidation worker for `menu.*` and `theme.published` (storefront §8); P3-WP6's end-to-end test then measures the five seconds through it.~~ Done in P3-WP9.
 - P5: screens for the theme library (install, rename, delete, publish a draft), page and blog links in the link dialog and settings form, and drag and drop in the menu editor beside the buttons.
 - P3.8.5: the `font` setting becomes a picker of the curated catalog.
 
@@ -1484,7 +1484,7 @@ Follow-ups:
 
 - After the release: `pnpm platform search reindex --all` in every environment, so documents gain `option_pairs` (runbook).
 - P3.8.1: canonical URLs and the rest of the metadata for every other page.
-- P3-WP9: the shared cache for search and filtered views ("public, short-lived"); the suggestion route's answers are kept by the browser only until then.
+- ~~P3-WP9: the shared cache for search and filtered views ("public, short-lived"); the suggestion route's answers are kept by the browser only until then.~~ Done in P3-WP9: their answers are kept 30 seconds in the shared cache, and their pages 30 seconds at the CDN.
 - P3.10.2: the predictive search field is the theme's second client component; its JavaScript counts against the per-template budget.
 
 ### P3-WP8 — SEO and media performance
@@ -1541,13 +1541,58 @@ Notes:
 
 **Depends on:** P3-WP4 · **Needs decision:** D4 (for P3.9.6) · **Spec:** [Storefront §8][theme] · [Architecture §9][arch]
 
-- [ ] P3.9.1 — Shared cache backend for the storefront, common to all instances
-- [ ] P3.9.2 — Tagging in the data client for every resource type
-- [ ] P3.9.3 — Invalidation worker: events to tag revalidation; `CdnProvider` port with purge
-- [ ] P3.9.4 — CDN cache policy per cache class; host in the cache key; no caching of responses that set cookies
-- [ ] P3.9.5 — Stampede protection; hit-ratio metric per store
-- [ ] P3.9.6 — Submit `STORES_DOMAIN` to the Public Suffix List
-- [ ] Verify — a price change is visible within five seconds (NFR-PERF-10); two hosts with the same path never share a cache entry
+- [x] P3.9.1 — Shared cache backend for the storefront, common to all instances
+- [x] P3.9.2 — Tagging in the data client for every resource type
+- [x] P3.9.3 — Invalidation worker: events to tag revalidation; `CdnProvider` port with purge
+- [x] P3.9.4 — CDN cache policy per cache class; host in the cache key; no caching of responses that set cookies
+- [x] P3.9.5 — Stampede protection; hit-ratio metric per store
+- [x] ~~P3.9.6 — Submit `STORES_DOMAIN` to the Public Suffix List~~ Moved to P5-WP7 (P5.7.7), which also waits for D4
+- [x] Verify — a price change is visible within five seconds (NFR-PERF-10); two hosts with the same path never share a cache entry
+
+Notes:
+
+- **The shared cache** (P3.9.1). `apps/storefront/src/data/shared-cache.ts` keeps Storefront API answers in Valkey, the API's own, which the storefront now reaches through a new required setting, `VALKEY_URL`. `ioredis` joins the storefront as a server-external package. An answer is kept with its tags and the moment, by Valkey's clock, the instance looked it up before asking the API. One Lua script reads the answer, its tags' latest invalidation and the clock in one round trip. The key layout and both sides' scripts are in a new `@sb/contracts/shared-cache`, which the worker shares. Answers live an hour and invalidations two.
+  - What tags cover is served without asking until a tag is invalidated, or for five minutes as a backstop, then asked again with `If-None-Match`. Lists and filtered views are served for their 30 seconds.
+  - While Valkey is unreachable, each instance falls back to its old in-process cache (`http-cache.ts`), which never serves what tags cover without asking. Storefront §8.1 describes all of it.
+- **Tags** (P3.9.2). The API already names every answer's tags (P3.3.5); the data client now keeps answers under them. Every resource type the Storefront API serves is tagged: store, theme, product, collection, menu. Pages and articles join with their routes in P5.
+- **The invalidation worker** (P3.9.3). The `storefront.invalidate_cache` subscriber in the API's worker maps each event to its tags (`application/cache-invalidation.ts`). Stock reaches its variant's product, read in the event's unit of work. After the commit, a `storefront-cache.invalidate` job on the new `storefront-cache` queue marks the tags in Valkey, then calls `CdnProvider.purge` with the store's tag.
+  - **New event: `store.updated`** v1, for a change of a store's name, time zone or language through Settings → General or the store's profile. Before it, nothing announced what shoppers see of a store.
+  - **Deviation: the `CdnProvider`.** Its first adapter is `NoCdn`, which purges nothing: no CDN may be chosen yet (D3, D4, P0-WP8's note). Its owner is the `storefront` module, not `themes` and `catalog`: the invalidation worker lives there. System architecture §13 is updated.
+- **The CDN policy** (P3.9.4). The proxy sends every live page's `Cache-Control` by its cache class (`src/stores/cache-policy.ts`):
+  - public: `s-maxage=300, stale-while-revalidate=60`;
+  - search, suggestions and sorted, filtered or paged collections: `s-maxage=30`;
+  - the cart: `private, no-store`;
+  - all public pages: `max-age=0` and `Cache-Tag: store:{id}`.
+
+  Next.js keeps a `Cache-Control` the proxy set on a dynamic page, which a production build showed. Development mode always answers `no-store`. Public routes set no cookie: the public-routes test now fails on `Set-Cookie` and `cookies.set`. The data cache's keys hold the store, and the CDN's key is the host, path and query.
+  - **Deviation: page tags.** The CDN keeps a page under its store's tag only. A page's other tags are known while it streams, after its headers left, so every invalidation also purges the store at the CDN. That is correct, though coarse for a busy store; finer tags wait for the CDN (D3).
+  - **Deviation: rendered segments** (system architecture §9) are not cached. Renders read their answers from the shared cache, and pages are still rendered on every request at the origin. Next.js's own segment cache would need Cache Components, a change of rendering model the load test (P3.10.4) can justify or not.
+- **Stampedes and the metric** (P3.9.5):
+  - concurrent requests of one instance share one call to the API;
+  - across instances, one holds a three-second lock while it asks, and the others wait up to a second for its answer, or serve the answer it replaces when only the backstop ran out;
+  - `sb.storefront.cache.lookups` counts lookups by `sb.store_id` and `sb.cache.result` (`hit`, `revalidated`, `stale`, `miss`, `bypass`), and the hit ratio is `hit` over all lookups.
+- **P3.9.6 moved to P5-WP7** (P5.7.7), by the product owner's decision of 2026-12-18. Submitting `STORES_DOMAIN` to the Public Suffix List needs the domain, which waits for D4, as custom domains do, and it is an outward-facing request to a third party.
+- **Carried follow-ups, not done here:**
+  - **The store's 404 page rendered on the server** (P3-WP4) moves to P3-WP10, the quality gates. Next.js ignores a status on a rewrite, so it needs routes resolved before rendering, which is unrelated to caching.
+  - **The limit per shopper at the storefront** moves to P0-WP8: it needs the client's address as the load balancer or CDN reports it (D3).
+  - **An API read cache** (P3-WP3) moves to P3-WP10, whose load test can show the need.
+- **The live deployment** at shop.dbstudio.ir needs `VALKEY_URL` in the storefront's settings before it runs this change: Valkey database 1, as the API's. Nothing was deployed.
+- **Local runs beside the live deployment.** As in P3-WP8: development servers on 4100 (API and worker), 3100 (storefront) and the admin with `API_PROXY_TARGET` at 4100, with `e2e/support/urls.ts` pointed there for the run only. Nothing committed changes.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: a price change within five seconds | `e2e/tests/caching.spec.ts`, desktop and mobile: a product page is loaded twice, so the second comes from the shared cache, then the price is changed through the Admin API, and the page shows the new price within five seconds of the change. After the runs, the development Valkey held 60 answers, and the API had answered 84 storefront reads for the far more the page loads needed. After the change it revalidated the product with `304` |
+  | Verify: two hosts, one path | `e2e/tests/caching.spec.ts`, desktop and mobile: two stores with a product at the same path, `/products/same-lamp-…`, loaded alternately three times each: every page shows its own store's product and carries its own store's `cache-tag`. Unit tests: the data cache's keys hold the store, and two stores' answers to the same API address get different Valkey keys |
+  | The worker end to end | `storefront-cache.int.test.ts`: 3 passed. A price change and a store's new name reach their tags in Valkey within five seconds through the outbox, the subscriber and the job, and the storefront's lookup script then finds an answer kept before the change stale |
+  | Headers of a production build | `next build` and `next start` on 3100: home, product (also with `?variant=`), 404 and `robots.txt` answer `public, max-age=0, s-maxage=300, stale-while-revalidate=60`; search, suggestions and a sorted collection answer `s-maxage=30`; all with `cache-tag: store:{id}`; the cart and a preview answer `private, no-store`; no page sets a cookie |
+  | `pnpm test:e2e` | Full run: 68 passed, desktop and mobile (13.9 min), P3-WP6's five seconds for a menu and a color now through the shared cache |
+  | `pnpm test` | `@sb/api` 1,184, `@sb/storefront` 217, `@sb/contracts` 226 passed; the other packages are unchanged. `pnpm coverage:report`: every package passed (`@sb/api` branches 80.27 %, floor 80 %; `@sb/storefront` 97.4 % of lines) |
+  | `pnpm test:integration` | `@sb/api`: 826 passed (25 files), the new `storefront-cache.int.test.ts` among them. `@sb/db` and `@sb/testing` are unchanged and were not run |
+  | `pnpm api:diff` | No change to any OpenAPI document: events and the shared cache are not routes |
+  | `pnpm security:code`, `security:secrets`, `security:audit`, `security:licenses` | Semgrep: 0 findings in the tracked files. Scanned by name, the 45 changed source files gave 2, both in test files that `.semgrepignore` excludes: a lock token compared in the in-memory fake, and the e2e password that predates this change. Gitleaks: no leaks. The audit reports only the minimatch advisories below the blocking severity. Licenses: passed, `ioredis` (MIT) already in use |
+  | `pnpm lint` (with `KNIP_DISABLE_RAW_TRANSFER=1`), `pnpm typecheck` | Passed, package by package. ESLint asked for an injected source of the lock tokens (an `IdGenerator`); knip found one needless export |
+  | Not run locally | The container images, whose storefront smoke test now sets `VALKEY_URL`, `security:workflows`, the visual baselines (no page renders differently) and `pnpm check:budgets` (the admin is unchanged). They run in the pull request's checks |
 
 ### P3-WP10 — Storefront quality gates
 
@@ -1558,6 +1603,8 @@ Notes:
 - [ ] P3.10.3 — Visual-regression suite and a keyboard-only journey for the reference theme
 - [ ] P3.10.4 — Load baseline with k6 for cached and uncached rendering
 - [ ] P3.10.5 — Sampled real-user Core Web Vitals collection
+
+Carried in from P3-WP9: render a store's 404 page on the server (NFR-COMP-02; P3-WP4's notes), and an API read cache if the load test shows the need (P3-WP3's follow-ups).
 - [ ] Verify — budgets are enforced in CI; the baseline report is stored
 
 ---
@@ -1788,6 +1835,7 @@ Goal: merchants design their store visually, publish content, and use their own 
 - [ ] P5.7.4 — Safeguards: blocklist, one store per hostname, release on removal, periodic re-verification
 - [ ] P5.7.5 — Host-map invalidation on domain changes
 - [ ] P5.7.6 — Admin: Online store → Domains, with status and troubleshooting
+- [ ] P5.7.7 — Submit `STORES_DOMAIN` to the Public Suffix List (moved from P3.9.6; start as soon as D4 names the domain, since inclusion takes time)
 - [ ] Verify — on staging, a real test domain is connected, receives a certificate and serves the store (J8); a hostname verified by another store is refused
 
 ### P5-WP8 — Theme and section library

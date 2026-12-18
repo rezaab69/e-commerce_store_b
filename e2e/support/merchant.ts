@@ -178,6 +178,8 @@ export async function createVariantProduct(
 
 export interface SimpleProduct {
   readonly title: string;
+  /** Derived from the title when omitted. */
+  readonly handle?: string;
   readonly vendor: string;
   readonly productType: string;
   readonly tags: readonly string[];
@@ -279,4 +281,21 @@ export async function uploadImage(
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   throw new Error(`Media ${media.id} was not inspected within 30 seconds`);
+}
+
+/** Sets the price of every variant of a product, as the product editor saves it. */
+export async function changePrice(
+  merchant: Merchant,
+  storeId: string,
+  productId: string,
+  amount: number,
+): Promise<void> {
+  const path = `/admin/v1/stores/${storeId}/products/${productId}`;
+  const current = await call('GET', path, { cookie: merchant.cookie });
+  const { version, variants } = current.body as { version: number; variants: { id: string }[] };
+  await call('PATCH', path, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': `"${String(version)}"` },
+    body: { variants: variants.map(({ id }) => ({ id, price: { amount } })) },
+  });
 }

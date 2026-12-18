@@ -13,6 +13,7 @@ export {
   productUpdated,
   storeCreated,
   storeStatusChanged,
+  storeUpdated,
   themePublished,
 } from './catalog.ts';
 export {

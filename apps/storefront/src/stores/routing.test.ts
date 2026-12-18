@@ -84,16 +84,22 @@ describe('decideRoute', () => {
     expect(decideRoute(STORE.primaryDomain, STORE, address('/search?q=lamp'))).toEqual({
       kind: 'live',
       rewrite: `/live/${STORE.id}/search?q=lamp`,
+      cacheClass: 'public-short',
     });
     expect(decideRoute(STORE.primaryDomain, STORE, address('/'))).toEqual({
       kind: 'live',
       rewrite: `/live/${STORE.id}`,
+      cacheClass: 'public',
     });
   });
 
   it('keeps another store’s route tree out of reach: the path stays under its own store', () => {
     const decision = decideRoute(STORE.primaryDomain, STORE, address('/live/store_other/'));
-    expect(decision).toEqual({ kind: 'live', rewrite: `/live/${STORE.id}/live/store_other/` });
+    expect(decision).toEqual({
+      kind: 'live',
+      rewrite: `/live/${STORE.id}/live/store_other/`,
+      cacheClass: 'public',
+    });
   });
 
   it('rewrites a request with a preview token into the draft tree, without the parameter', () => {
@@ -122,6 +128,7 @@ describe('decideRoute', () => {
       expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
         kind: 'live',
         rewrite,
+        cacheClass: 'public',
       });
     }
   });
@@ -136,6 +143,7 @@ describe('decideRoute', () => {
       expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
         kind: 'live',
         rewrite: `/live/${STORE.id}${path}`,
+        cacheClass: 'public',
       });
     }
   });

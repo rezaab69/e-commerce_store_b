@@ -131,7 +131,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports | — |
-| `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)) | — |
+| `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
 
@@ -294,8 +294,8 @@ The checkout flow has its own document: [Commerce flows §4](06-commerce-flows.m
 
 | Layer | Holds | Key includes | Freshness |
 | --- | --- | --- | --- |
-| **CDN** | Public storefront HTML, static assets, transformed images | Host, path, normalized query | `s-maxage` with `stale-while-revalidate`; purged by tag when events arrive |
-| **Storefront data cache** (shared, in Valkey) | Storefront API responses and rendered segments | Cache tags: store, theme, product, collection, menu, page | Tag revalidation driven by events |
+| **CDN** | Public storefront HTML, static assets, transformed images | Host, path, normalized query | `s-maxage` with `stale-while-revalidate`; pages tagged with their store, purged by that tag when events arrive (storefront §8.1) |
+| **Storefront data cache** (shared, in Valkey) | Storefront API responses (rendered segments are not cached: storefront §8.1) | Store and request URL; cache tags: store, theme, product, collection, menu, page | Tag invalidation driven by events, by Valkey's clock; five minutes as a backstop |
 | **API read cache** | Hot Storefront API reads: store profile, theme, menus, product by handle | Store, resource, version | Event invalidation plus a short TTL as a safety net |
 | **Host map** | Hostname → store | Hostname | 60 s in process, backed by Valkey; invalidated on domain changes; negative results cached briefly |
 | **Entitlements and flags** | Per-store plan data; every flag; whether a user is platform staff | Store; none; user | 60 s in each process, plus invalidation on change: the writer publishes it on a Valkey channel after its commit, every process drops the entry, and a process that was cut off from Valkey empties these caches when it reconnects |
@@ -329,6 +329,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate (§10.1); 8 attempts, exponential backoff from 2 s |
 | `email` | Rendering and sending | Rate-limited per provider |
 | `search-index` | Syncs of each store's queued changes (`search-index.sync`), reindexes of a store (`search-index.reindex_store`) and of every store (`search-index.reindex_all`, `search-index.reindex_build`), consistency checks (`search-index.check`) | One job at a time across every worker (BullMQ global concurrency 1), so that index writes never overtake each other; long work is a chain of short jobs; rebuildable from the database (§11) |
+| `storefront-cache` | Tag invalidation in the storefront's shared cache and the CDN purge of an event's store (`storefront-cache.invalidate`, P3-WP9) | Enqueued by the `storefront.invalidate_cache` subscriber after the event's unit commits; 8 attempts, exponential backoff from 250 ms, for the five seconds of NFR-PERF-10 |
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
@@ -393,7 +394,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `ObjectStorage` | `media` | S3-compatible | Any S3-compatible service |
 | `ImageTransformer` | `media` | imgproxy | CDN image services |
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
-| `CdnProvider` | `themes`, `catalog` | Edge purge API | Others |
+| `CdnProvider` | `storefront` (its invalidation worker, P3-WP9) | None: purges nothing until a CDN is chosen (D3, D4) | Edge purge API, others |
 | `KeyManagement` | `payments`, `identity` | Cloud key service; local key in development | Others |
 | `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
 | `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |

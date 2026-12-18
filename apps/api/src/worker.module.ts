@@ -32,6 +32,11 @@ import {
   SearchSyncProcessor,
   SearchWorkerModule,
 } from './modules/search/index.ts';
+import {
+  CacheInvalidationProcessor,
+  CacheInvalidationSubscriber,
+  StorefrontWorkerModule,
+} from './modules/storefront/index.ts';
 import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
@@ -71,6 +76,8 @@ export class WorkerModule {
         CatalogWorkerModule,
         InventoryWorkerModule,
         SearchWorkerModule,
+        // The storefront's cache invalidation (P3-WP9).
+        StorefrontWorkerModule,
         BulkWorkerModule,
         SystemWorkerModule,
       ],
@@ -78,7 +85,11 @@ export class WorkerModule {
         {
           // The event subscribers of the modules (system architecture §10.1).
           provide: EVENT_SUBSCRIBERS,
-          inject: [CollectionMembershipSubscriber, ProductIndexSubscriber],
+          inject: [
+            CollectionMembershipSubscriber,
+            ProductIndexSubscriber,
+            CacheInvalidationSubscriber,
+          ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
         },
@@ -105,6 +116,7 @@ export class WorkerModule {
             BulkRunProcessor,
             BulkCleanupProcessor,
             BulkCleanupScheduleProcessor,
+            CacheInvalidationProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

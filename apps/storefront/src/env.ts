@@ -26,6 +26,11 @@ const storefrontEnvSchema = z.object({
   STOREFRONT_SERVICE_KEYS: z.string().regex(KEY_RING_PATTERN, {
     error: 'must be <id>:<hexadecimal key of at least 32 bytes>, several separated by commas',
   }),
+  /**
+   * The Valkey every storefront instance shares, for the shared cache of Storefront API answers
+   * (storefront §8; P3.9.1): the API's own, whose worker marks invalidated tags there.
+   */
+  VALKEY_URL: envUrl({ protocols: ['redis', 'rediss'] }),
   /** The admin's origin, the only one that may frame a preview (storefront §11; security §6). */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
   /**
@@ -46,6 +51,8 @@ const LOCAL_DEFAULTS = Object.freeze({
   // The API's local default (apps/api/src/env.ts): a key for development only.
   STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
   ADMIN_URL: 'http://localhost:5173',
+  // The API's local default (apps/api/src/env.ts).
+  VALKEY_URL: 'redis://127.0.0.1:6379',
   STORES_SCHEME: 'http',
   STORES_PORT: '3000',
 });

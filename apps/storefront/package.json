@@ -36,6 +36,7 @@
     "@sb/telemetry": "workspace:*",
     "@sb/theme-base": "workspace:*",
     "@sb/theme-sdk": "workspace:*",
+    "ioredis": "catalog:",
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

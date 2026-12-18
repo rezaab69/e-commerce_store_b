@@ -19,6 +19,7 @@ export const QUEUE_NAMES = [
   'media',
   'scheduled',
   'search-index',
+  'storefront-cache',
   'sample',
 ] as const;
 

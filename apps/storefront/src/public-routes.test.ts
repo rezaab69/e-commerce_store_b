@@ -1,7 +1,8 @@
 // P3.4.7 (engineering standards §7.2; storefront §7): the store pages never read cookies or
 // headers on the server, so every visitor gets the same page and it can be cached. The test walks
 // the modules the route trees import, the theme's included, and refuses any that reaches for the
-// request: `next/headers` (`cookies`, `headers`, `draftMode`) or `connection`.
+// request: `next/headers` (`cookies`, `headers`, `draftMode`) or `connection`. Nor do they set a
+// cookie: a response that sets one is never cached (storefront §8; P3.9.4), and public pages are.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,6 +30,8 @@ const FORBIDDEN: readonly [RegExp, string][] = [
   [/import\(\s*['"]next\/headers['"]\s*\)/, 'imports next/headers'],
   [/\b(?:cookies|headers|draftMode)\s*\(\s*\)/, 'calls cookies(), headers() or draftMode()'],
   [/\bconnection\s*\(\s*\)/, 'calls connection()'],
+  [/set-cookie/i, 'sets a cookie'],
+  [/\.cookies\.(?:set|delete)\s*\(/, 'sets a cookie'],
 ];
 
 const IMPORT =
@@ -94,7 +97,7 @@ describe('the store pages', () => {
     );
   });
 
-  it('never read cookies or headers on the server', () => {
+  it('never read cookies or headers on the server, nor set a cookie', () => {
     const offenders = [...graph].flatMap(([path, source]) =>
       violationsOf(source).map((what) => `${relative(ROOT, path)} ${what}`),
     );
@@ -110,5 +113,9 @@ describe('the store pages', () => {
     ]);
     expect(violationsOf('await connection();')).toEqual(['calls connection()']);
     expect(violationsOf('// headers() is not read here')).toEqual([]);
+    expect(violationsOf("response.headers.append('Set-Cookie', 'a=b');")).toEqual([
+      'sets a cookie',
+    ]);
+    expect(violationsOf("response.cookies.set('cart', 'c1');")).toEqual(['sets a cookie']);
   });
 });

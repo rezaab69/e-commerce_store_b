@@ -100,7 +100,7 @@ export class UpdateGeneralSettings {
   ): Promise<Result<GeneralSettingsUpdate, AppError>> {
     const now = this.#deps.clock.now();
     const changes = defined({ ...input, name: input.name?.trim() });
-    return this.#deps.store.transaction(async ({ stores }) => {
+    return this.#deps.store.transaction(async ({ stores, events }) => {
       const store = await stores.find(storeId);
       if (store === null) return { ok: false, error: STORE_NOT_FOUND };
       const repository = this.#deps.settings();
@@ -123,7 +123,15 @@ export class UpdateGeneralSettings {
         return ok({ kind: 'conflict', current: viewOf(store, latest) });
       }
       const storeChanges = defined({ name, timezone });
-      if (Object.keys(storeChanges).length > 0) await stores.update(storeId, storeChanges, now);
+      if (Object.keys(storeChanges).length > 0) {
+        await stores.update(storeId, storeChanges, now);
+        // Shoppers see the store's name and zone (P3-WP9).
+        await events.record({
+          type: 'store.updated',
+          store: { ...store, ...storeChanges },
+          occurredAt: now,
+        });
+      }
       return ok({ kind: 'updated', settings: viewOf({ ...store, ...storeChanges }, written) });
     });
   }

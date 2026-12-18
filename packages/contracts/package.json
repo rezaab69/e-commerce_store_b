@@ -7,7 +7,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./signed-token": "./src/signed-token.ts"
+    "./signed-token": "./src/signed-token.ts",
+    "./shared-cache": "./src/shared-cache.ts"
   },
   "scripts": {
     "lint": "eslint .",

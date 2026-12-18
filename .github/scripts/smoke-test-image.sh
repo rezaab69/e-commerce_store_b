@@ -77,6 +77,7 @@ case "$kind" in
     docker run --detach --name "$name" --publish 127.0.0.1:3000:3000 \
       --env STORES_DOMAIN=stores.example --env API_URL=http://127.0.0.1:1 \
       --env ADMIN_URL=https://admin.storebuilder.example \
+      --env VALKEY_URL=redis://127.0.0.1:1 \
       --env STOREFRONT_SERVICE_KEYS=smoke:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef `# gitleaks:allow (a made-up key)` \
       "$image"
     wait_for http://127.0.0.1:3000/healthz
