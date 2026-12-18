@@ -185,6 +185,8 @@ jobs:
             e2e/test-results/
             logs/
           retention-days: 14
+          # `.quality/` holds the reports and the measurements; the action skips hidden folders.
+          include-hidden-files: true
 
   images:
     name: Container image (${{ matrix.image }})
