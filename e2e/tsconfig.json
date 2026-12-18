@@ -4,5 +4,14 @@
     "lib": ["es2025", "dom"],
     "types": ["node"]
   },
-  "include": ["tests", "support", "visual", "playwright.config.ts", "playwright.visual.config.ts"]
+  "include": [
+    "tests",
+    "support",
+    "visual",
+    "quality",
+    "playwright.config.ts",
+    "playwright.visual.config.ts",
+    "playwright.quality.config.ts",
+    "load"
+  ]
 }

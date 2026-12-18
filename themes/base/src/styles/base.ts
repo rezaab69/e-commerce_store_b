@@ -79,6 +79,13 @@ export const baseStyles = css`
     overflow-wrap: break-word;
   }
 
+  /* The page's content fills at least the screen, so the footer starts below the fold. A section
+     that streams in after the first paint then moves nothing a shopper sees (CLS, NFR-PERF-01),
+     and a short page keeps its footer at the bottom. */
+  #main-content {
+    min-block-size: 100vh;
+  }
+
   img {
     display: block;
     max-inline-size: 100%;

@@ -6,7 +6,7 @@
 // `private, no-store` from the proxy itself (storefront §11).
 import { cacheTags } from '@sb/contracts';
 
-import { matchRoute } from '../render/routes.ts';
+import { matchRoute, pathSegments } from '../render/routes.ts';
 
 export type PageCacheClass = 'public' | 'public-short' | 'private';
 
@@ -20,23 +20,14 @@ export const PAGE_CACHE_CONTROL: Readonly<Record<PageCacheClass, string>> = Obje
 
 /** The suggestions of predictive search (P3.7.5): short-lived, like the search page. */
 const SUGGEST_PATH = '/search/suggest';
-
-function segmentsOf(pathname: string): string[] | null {
-  try {
-    return pathname
-      .split('/')
-      .slice(1)
-      .filter((segment, index, all) => !(segment === '' && index === all.length - 1))
-      .map((segment) => decodeURIComponent(segment));
-  } catch {
-    return null;
-  }
-}
+/** Where shoppers' browsers send Core Web Vitals (P3.10.5): an answer to keep nowhere. */
+const WEB_VITALS_PATH = '/web-vitals';
 
 /** The cache class of a live page at `pathname` with `query` (the preview token removed). */
 export function pageCacheClassOf(pathname: string, query: URLSearchParams): PageCacheClass {
   if (pathname === SUGGEST_PATH) return 'public-short';
-  const segments = segmentsOf(pathname);
+  if (pathname === WEB_VITALS_PATH) return 'private';
+  const segments = pathSegments(pathname);
   // An address that names nothing is the store's 404 page, which is public.
   if (segments === null) return 'public';
   const route = matchRoute(segments);

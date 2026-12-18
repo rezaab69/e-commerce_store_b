@@ -43,6 +43,8 @@
     "security:workflows": "node tools/ci/src/cli.ts workflows",
     "test": "turbo run test",
     "test:e2e": "pnpm --filter @sb/e2e test:e2e",
+    "test:quality": "pnpm --filter @sb/e2e test:quality",
+    "load:storefront": "pnpm --filter @sb/e2e load:storefront --",
     "test:integration": "turbo run test:integration",
     "typecheck": "turbo run typecheck"
   },

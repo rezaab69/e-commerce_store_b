@@ -1,5 +1,7 @@
 // The template renderer (storefront §6 steps 6 and 7; P3.4.3): every section's loader starts at
-// once, each within its time budget, and each section streams in on its own as its data arrives.
+// once, each within its time budget. The first flush waits a moment for them (P3-WP10): a section
+// whose data is in by then is part of the first HTML, painted at once and readable without
+// JavaScript; each later one streams in on its own as its data arrives.
 // A section is framed with the editor's attributes and sits in its own Suspense and error
 // boundaries: a loader that fails or runs out of time gives the section no data (its empty
 // state), and a component that throws renders nothing for shoppers and a placeholder in draft
@@ -32,6 +34,25 @@ export interface RenderOptions {
   readonly failedMessage: (type: string) => string;
   /** For the logs: which store and page. */
   readonly storeId: string;
+  /** How long the first flush waits for the sections' data; `FIRST_FLUSH_WAIT_MS` by default. */
+  readonly firstFlushWaitMs?: number;
+}
+
+/**
+ * How long the first flush of a page waits for its sections' data (P3-WP10). Enough for answers
+ * from the shared cache and most from the API, short against the 600 ms time to first byte of
+ * NFR-PERF-02; a loader that takes longer streams its section later, as before.
+ */
+const FIRST_FLUSH_WAIT_MS = 250;
+
+/** Until every promise has settled, or `ms` have passed. */
+async function settledWithin(promises: readonly Promise<unknown>[], ms: number): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const elapsed = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, ms);
+  });
+  await Promise.race([Promise.allSettled(promises), elapsed]);
+  clearTimeout(timer);
 }
 
 /** A section's props as its component receives them (`SectionProps` of the SDK). */
@@ -89,34 +110,70 @@ async function SectionContent({
   return renderSection(definition, section, await outcome, options);
 }
 
+/** A loader's outcome, and the outcome itself once it has settled. */
+interface TrackedOutcome {
+  readonly promise: Promise<LoaderOutcome<unknown>>;
+  settled: LoaderOutcome<unknown> | null;
+}
+
+function tracked(promise: Promise<LoaderOutcome<unknown>>): TrackedOutcome {
+  const outcome: TrackedOutcome = { promise, settled: null };
+  // `loadSection` settles every loader into an outcome; it does not reject.
+  void promise.then((settled) => {
+    outcome.settled = settled;
+  });
+  return outcome;
+}
+
 /** The sections of a resolved template, in order. */
-export function TemplateSections({
+export async function TemplateSections({
   template,
   options,
 }: {
   readonly template: ResolvedTemplate;
   readonly options: RenderOptions;
-}): JSX.Element {
+}): Promise<JSX.Element> {
   const { theme, storefront, route, draft, failedMessage } = options;
   const sections = template.sections.flatMap((section) => {
     const definition = theme.sections[section.type];
     if (definition === undefined) return [];
     // Started here, together: the loaders run in parallel, not one after another.
-    const outcome = loadSection(definition, { settings: section.settings, storefront, route });
+    const outcome = tracked(
+      loadSection(definition, { settings: section.settings, storefront, route }),
+    );
     return [{ section, definition, outcome }];
   });
+  await settledWithin(
+    sections.map(({ outcome }) => outcome.promise),
+    options.firstFlushWaitMs ?? FIRST_FLUSH_WAIT_MS,
+  );
+  // A section whose data is in is rendered now, so that it is part of the first flush: an async
+  // component suspends even on a promise that has settled.
+  const ready = await Promise.all(
+    sections.map(({ section, definition, outcome }) =>
+      outcome.settled === null
+        ? Promise.resolve(null)
+        : renderSection(definition, section, outcome.settled, options),
+    ),
+  );
   return (
     <>
-      {sections.map(({ section, definition, outcome }) => (
+      {sections.map(({ section, definition, outcome }, index) => (
         <SectionFrame key={section.id} id={section.id} type={section.type}>
           <SectionBoundary draft={draft} message={failedMessage(section.type)}>
+            {/* Every section is a boundary: on the server, React keeps an error thrown deep in a
+                section inside it only at a Suspense boundary. */}
             <Suspense fallback={null}>
-              <SectionContent
-                definition={definition}
-                section={section}
-                outcome={outcome}
-                options={options}
-              />
+              {outcome.settled === null ? (
+                <SectionContent
+                  definition={definition}
+                  section={section}
+                  outcome={outcome.promise}
+                  options={options}
+                />
+              ) : (
+                ready[index]
+              )}
             </Suspense>
           </SectionBoundary>
         </SectionFrame>

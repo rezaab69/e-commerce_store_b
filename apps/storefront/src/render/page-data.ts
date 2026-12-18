@@ -4,7 +4,7 @@
 // receive. Everything comes from the Storefront API; nothing here renders.
 import { ApiError } from '@sb/api-client';
 import type { StorefrontClient, ThemeDefinition, TemplateKey } from '@sb/theme-sdk';
-import type { RouteContext, RouteResource } from '@sb/theme-sdk';
+import type { RouteContext } from '@sb/theme-sdk';
 import {
   linkKey,
   type References,
@@ -19,7 +19,8 @@ import {
 
 import type { StoreApi } from '../data/store-api.ts';
 import type { StoreProfile } from '../stores/host.ts';
-import type { NamedResource, RouteMatch } from './routes.ts';
+import type { RouteMatch } from './routes.ts';
+import { lookUpResource } from './resources.ts';
 import { loadTheme } from './themes.ts';
 
 type ThemeAnswer = Awaited<ReturnType<StoreApi['getStorefrontTheme']>>;
@@ -142,29 +143,6 @@ async function lookUpReferences(
     ),
   ]);
   return { images, links };
-}
-
-/** A resource the route names, looked up; `null` when shoppers cannot see it. */
-async function lookUpResource(
-  storefront: StorefrontClient,
-  named: NamedResource,
-): Promise<RouteResource | null> {
-  const found = await (async () => {
-    switch (named.type) {
-      case 'product':
-        return storefront.products.get({ handle: named.handle });
-      case 'collection':
-        return storefront.collections.get({ handle: named.handle });
-      case 'page':
-        return storefront.pages.get({ handle: named.handle });
-      case 'blog':
-      case 'article':
-      case 'policy':
-        // They come with content (P5).
-        return null;
-    }
-  })();
-  return found === null ? null : { type: named.type, id: found.id, handle: found.handle };
 }
 
 export type PageLoad =

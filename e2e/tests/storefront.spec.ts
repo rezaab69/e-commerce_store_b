@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
 import { createStore, publishTemplate, signedUpMerchant } from '../support/merchant.ts';
-import { STOREFRONT_URL, storeUrl } from '../support/urls.ts';
+import { STOREFRONT_URL, STORES_PORT, storeUrl } from '../support/urls.ts';
 
 // Handles and addresses must be new on every run against the same database; nothing under test
 // reads this time.
@@ -42,7 +42,7 @@ test.describe('storefront', () => {
   test('answers its health route on any host', async ({ request }) => {
     // Browsers resolve subdomains of localhost themselves; the request API asks the operating
     // system, which may not. So the store host travels in the Host header instead.
-    for (const host of [undefined, 'no-such-store.stores.localhost:3000']) {
+    for (const host of [undefined, `no-such-store.stores.localhost:${STORES_PORT}`]) {
       const response = await request.get(`${STOREFRONT_URL}/healthz`, {
         ...(host === undefined ? {} : { headers: { host } }),
       });
@@ -53,7 +53,7 @@ test.describe('storefront', () => {
 
   test('reaches the API, which reaches its database, on any host', async ({ request }) => {
     const response = await request.get(`${STOREFRONT_URL}/healthz/api`, {
-      headers: { host: 'no-such-store.stores.localhost:3000' },
+      headers: { host: `no-such-store.stores.localhost:${STORES_PORT}` },
     });
 
     expect(response.status()).toBe(200);
@@ -120,6 +120,21 @@ test.describe.serial('store pages', () => {
       await expect(page.locator('[data-sb-section-type="header"]')).toHaveCount(1);
       await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     }
+  });
+
+  // NFR-COMP-02 (P3-WP10): the 404 page is rendered on the server, so it reads without JavaScript.
+  test('renders its 404 page on the server, readable without JavaScript', async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false });
+    const page = await context.newPage();
+    for (const path of ['/no/such/page', '/products/no-such-product', '/collections/none']) {
+      const response = await page.goto(storeUrl(handles.lamps, path));
+
+      expect(response?.status(), path).toBe(404);
+      expect(await response?.text(), path).not.toContain('__next_error__');
+      await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Continue shopping' })).toBeVisible();
+    }
+    await context.close();
   });
 
   test('refuses a preview token the API does not accept, and keeps drafts private', async ({

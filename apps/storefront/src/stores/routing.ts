@@ -4,6 +4,7 @@
 // live or as the draft a preview token names. Pure, so every case is tested here.
 import { PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
 
+import { matchRoute, type NamedResource, pathSegments } from '../render/routes.ts';
 import { sitemapFileAt } from '../render/sitemaps.ts';
 import { type PageCacheClass, pageCacheClassOf } from './cache-policy.ts';
 import type { StoreProfile } from './host.ts';
@@ -36,8 +37,23 @@ export type RoutingDecision =
       readonly rewrite: string;
       /** How the CDN may keep the page (storefront §8). */
       readonly cacheClass: PageCacheClass;
+      readonly page: LivePage;
     }
   | { readonly kind: 'draft'; readonly rewrite: string };
+
+/**
+ * What a live page needs before it is rendered (NFR-COMP-02). Next.js renders a page that throws
+ * `notFound()` as an error shell drawn by JavaScript, but keeps a status the proxy sets on a rewrite:
+ * so a page that does not exist is found here, and rewritten to the route of the theme's 404
+ * template (`src/app/live/[store]/missing`) with status 404.
+ * - `served`: rendered as it is; no route, an endpoint of the runtime, or a crawler's file.
+ * - `missing`: no route serves the path.
+ * - `resource`: served if shoppers can see the resource the route names, else `missing`.
+ */
+export type LivePage =
+  | { readonly kind: 'served' }
+  | { readonly kind: 'missing'; readonly rewrite: string }
+  | { readonly kind: 'resource'; readonly resource: NamedResource; readonly missing: string };
 
 /** The parts of the request's address the decision reads. */
 export interface RequestAddress {
@@ -55,6 +71,22 @@ const LIVE_ROOT = '/live';
 const DRAFT_ROOT = '/draft';
 /** The routes of what a store tells crawlers (`src/app/seo`); live data whatever the address asks. */
 const SEO_ROOT = '/seo';
+/** The route of the theme's 404 template, under a store's live tree, followed by the path. */
+const MISSING_ROUTE = '/missing';
+
+/** The runtime's own endpoints on a store's host (`src/app/live/[store]/…/route.ts`). */
+const RUNTIME_ENDPOINTS: ReadonlySet<string> = new Set(['/search/suggest', '/web-vitals']);
+
+function livePage(storeRoot: string, pathname: string): LivePage {
+  if (RUNTIME_ENDPOINTS.has(pathname)) return { kind: 'served' };
+  const missing = `${storeRoot}${MISSING_ROUTE}${pathname}`;
+  const segments = pathSegments(pathname);
+  const match = segments === null ? null : matchRoute(segments);
+  if (match === null || match.kind === 'not-found') return { kind: 'missing', rewrite: missing };
+  return match.resource === null
+    ? { kind: 'served' }
+    : { kind: 'resource', resource: match.resource, missing };
+}
 
 /** The route of `robots.txt` or a sitemap at `pathname`, under the store's segment; else `null`. */
 function crawlerRoute(pathname: string): string | null {
@@ -103,7 +135,12 @@ export function decideRoute(
   const storeSegment = encodeURIComponent(store.id);
   const crawler = crawlerRoute(pathname);
   if (crawler !== null) {
-    return { kind: 'live', rewrite: `${SEO_ROOT}/${storeSegment}${crawler}`, cacheClass: 'public' };
+    return {
+      kind: 'live',
+      rewrite: `${SEO_ROOT}/${storeSegment}${crawler}`,
+      cacheClass: 'public',
+      page: { kind: 'served' },
+    };
   }
 
   const query = new URLSearchParams(searchParams);
@@ -116,6 +153,7 @@ export function decideRoute(
       kind: 'live',
       rewrite: `${LIVE_ROOT}/${storeSegment}${rest}`,
       cacheClass: pageCacheClassOf(pathname, query),
+      page: livePage(`${LIVE_ROOT}/${storeSegment}`, pathname),
     };
   }
   return {

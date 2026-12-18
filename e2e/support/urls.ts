@@ -1,13 +1,17 @@
-// The local addresses of infrastructure §3.
-export const API_URL = 'http://127.0.0.1:4000';
-export const ADMIN_URL = 'http://localhost:5173';
-export const STOREFRONT_URL = 'http://127.0.0.1:3000';
+import { E2E_ENV } from './env.ts';
+
+// The local addresses of infrastructure §3, unless the environment says otherwise (`env.ts`).
+export const API_URL = E2E_ENV.apiUrl ?? 'http://127.0.0.1:4000';
+export const ADMIN_URL = E2E_ENV.adminUrl ?? 'http://localhost:5173';
+/** The storefront's port, on every store's host. */
+export const STORES_PORT = E2E_ENV.storesPort ?? '3000';
+export const STOREFRONT_URL = `http://127.0.0.1:${STORES_PORT}`;
 /** Mailpit, which catches every email the worker sends locally. */
 export const MAIL_URL = 'http://localhost:8025';
 
 /** A store's default address: `<handle>.stores.localhost`, which browsers resolve locally. */
 export function storeUrl(handle: string, path = '/'): string {
-  return `http://${handle}.stores.localhost:3000${path}`;
+  return `http://${handle}.stores.localhost:${STORES_PORT}${path}`;
 }
 
 /**
@@ -21,7 +25,7 @@ export function playgroundUrl({
   empty = false,
 } = {}): string {
   const path = `/playground/base/${locale}/${style}${view === '' ? '' : `/${view}`}`;
-  return `http://stores.localhost:3000${path}${empty ? '?data=empty' : ''}`;
+  return `http://stores.localhost:${STORES_PORT}${path}${empty ? '?data=empty' : ''}`;
 }
 
 /** The templates of the reference theme a store's routes render (UX §8). */

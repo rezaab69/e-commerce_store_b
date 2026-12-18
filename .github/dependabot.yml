@@ -45,7 +45,8 @@ updates:
       actions:
         patterns: ['*']
 
-  # Base images of the application images, and the scanners of the pipeline (tools/ci).
+  # Base images of the application images, and the scanners and test tools of the pipeline
+  # (tools/ci: Lighthouse CI and k6 among them).
   - package-ecosystem: docker
     directories:
       - /apps/api

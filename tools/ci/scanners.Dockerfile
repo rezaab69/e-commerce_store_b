@@ -1,4 +1,4 @@
-# The scanners of the pipeline, one stage each, pinned by digest. Nothing builds this file:
+# The scanners and test tools of the pipeline, one stage each, pinned by digest. Nothing builds this file:
 # tools/ci/src/scanners.ts reads the image of each stage, and Dependabot's Docker updater proposes
 # new versions here like for any other image (.github/dependabot.yml).
 
@@ -14,3 +14,10 @@ FROM ghcr.io/zizmorcore/zizmor:1.32.0@sha256:3014cc8f68f663935f69b3c3e0e41f5ce10
 
 # Breaking changes between OpenAPI documents (pnpm api:diff).
 FROM tufin/oasdiff:v1.38.0@sha256:d8e4cfbd36234af05c0d48f679005bace2a0253a93e5064158b720bf24ec4bd6 AS oasdiff
+
+# Lab performance budgets of store pages: Lighthouse CI with Chrome (pnpm --filter @sb/e2e
+# test:quality, P3.10.1).
+FROM patrickhulce/lhci-client:0.18.0@sha256:97ef89fffdf610a7ab45989f785ca30821baf64415a3d9dfe8291e3e044f4fd8 AS lighthouse
+
+# Load tests of the storefront (pnpm load:storefront, P3.10.4).
+FROM grafana/k6:1.8.3@sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08 AS k6

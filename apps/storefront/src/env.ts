@@ -39,6 +39,11 @@ const storefrontEnvSchema = z.object({
    */
   STORES_SCHEME: z.enum(['http', 'https']).default('https'),
   STORES_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+  /**
+   * The share of page views whose Core Web Vitals shoppers' browsers send (P3.10.5; infrastructure
+   * §8): from 0, none, to 1, every one.
+   */
+  WEB_VITALS_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
   // Telemetry export, error tracking and `RELEASE_COMMIT`.
   ...TELEMETRY_ENV_SHAPE,
 });

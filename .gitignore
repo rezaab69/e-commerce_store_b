@@ -11,6 +11,8 @@ coverage/
 .next/
 next-env.d.ts
 test-results/
+# The storefront quality gates: the store measured, the budgets and Lighthouse reports (P3-WP10).
+e2e/.quality/
 playwright-report/
 blob-report/
 
