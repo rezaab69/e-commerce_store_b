@@ -1,0 +1,28 @@
+{
+  "name": "@sb/pricing",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The totals engine and money arithmetic: one pure implementation for the cart, the checkout and the order.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "fast-check": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

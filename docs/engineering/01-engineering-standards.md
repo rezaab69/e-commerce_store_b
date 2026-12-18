@@ -83,7 +83,7 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 | Immutability | `readonly` by default for data crossing a boundary |
 | Async | No floating promises (lint error); independent work runs concurrently |
 | Time and identifiers | Never call the clock or generate an ID directly in domain code — inject them, so tests are deterministic |
-| Money | Only through the `Money` type and `packages/pricing`. A lint rule forbids arithmetic on amount fields elsewhere |
+| Money | Only through the `Money` type and `packages/pricing`. A lint rule forbids arithmetic on amount fields elsewhere: an `amount`, or a name ending in `Amount`, as an operand of `+ - * / % **`, of a compound assignment, `++`, `--` or unary minus, or of a `Math` function (`AMOUNT_ARITHMETIC_RESTRICTIONS` in `@sb/config/eslint`; only `@sb/pricing` lifts it, with `computesAmounts`) |
 | Comments | Explain *why*, not *what*. No commented-out code; unused code is removed (knip) |
 | File size | Around 300 lines is normal; above 600 is a signal to split |
 
