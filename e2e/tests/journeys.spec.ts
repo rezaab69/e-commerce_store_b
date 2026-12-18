@@ -5,6 +5,7 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
+import { submitPastRateLimit } from '../support/auth-screens.ts';
 import { emailedLink } from '../support/mail.ts';
 import { ADMIN_URL } from '../support/urls.ts';
 
@@ -24,7 +25,7 @@ async function signIn(page: Page, email: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), '/auth/v1/login');
 }
 
 /** Text as the Pseudo-Bidi locale shows it: each word forced right to left on its own. */
@@ -133,7 +134,11 @@ test.describe.serial('journeys', () => {
     await page.getByLabel('Your name').fill('Ada Lovelace');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await page.getByRole('button', { name: 'Create account' }).click();
+    await submitPastRateLimit(
+      page,
+      page.getByRole('button', { name: 'Create account' }),
+      '/auth/v1/signup',
+    );
     await expect(page.getByRole('heading', { name: 'Check your inbox' })).toBeVisible();
     await expectAccessible(page);
 
@@ -482,7 +487,11 @@ test.describe.serial('journeys', () => {
     await expectAccessible(invitee);
     await invitee.getByLabel('Your name').fill('Grace Hopper');
     await invitee.getByLabel('Password', { exact: true }).fill(PASSWORD);
-    await invitee.getByRole('button', { name: 'Create account and join' }).click();
+    await submitPastRateLimit(
+      invitee,
+      invitee.getByRole('button', { name: 'Create account and join' }),
+      '/auth/v1/invitations/accept',
+    );
     await expect(
       invitee.getByText('Your account is ready. Sign in to open the store.'),
     ).toBeVisible();
