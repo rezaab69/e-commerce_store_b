@@ -4,7 +4,13 @@
 // whose key and purge tag are the store's.
 import { expect, type Page, test } from '@playwright/test';
 
-import { changePrice, createProduct, createStore, signedUpMerchant } from '../support/merchant.ts';
+import {
+  changePrice,
+  createProduct,
+  createStore,
+  type Merchant,
+  signedUpMerchant,
+} from '../support/merchant.ts';
 import { storeUrl } from '../support/urls.ts';
 
 const VISIBLE_WITHIN = 5_000;
@@ -21,12 +27,22 @@ const priceOf = (page: Page) =>
     .getByText(/€\s?\d/)
     .first();
 
-test.describe('caching (P3-WP9)', () => {
+test.describe.serial('caching (P3-WP9)', () => {
   // Signing up waits for the worker's email; development servers compile each route on first use.
   test.slow();
 
+  // One merchant per project for both tests, with three stores, which the trial plan allows. The
+  // Auth API takes five sign-ups and five sign-ins a minute per IP address, every spec shares one,
+  // and the specs that sign in through the admin's screens do not wait and try again.
+  let merchant: Merchant;
+
+  // Playwright reads the fixtures a hook asks for from its first parameter: here, none.
+  // eslint-disable-next-line no-empty-pattern -- the pattern Playwright requires
+  test.beforeAll(async ({}, info) => {
+    merchant = await signedUpMerchant(`cache-${info.project.name}-${RUN}@example.test`);
+  });
+
   test('a price change is visible within five seconds', async ({ page }, info) => {
-    const merchant = await signedUpMerchant(`cache-${info.project.name}-${RUN}@example.test`);
     const store = await createStore(merchant, {
       name: 'Price Watch',
       handle: `pw-${info.project.name}-${RUN}`,
@@ -57,7 +73,6 @@ test.describe('caching (P3-WP9)', () => {
   });
 
   test('two hosts with the same path never share a cache entry', async ({ page }, info) => {
-    const merchant = await signedUpMerchant(`hosts-${info.project.name}-${RUN}@example.test`);
     const stores = [];
     for (const letter of ['a', 'b']) {
       stores.push(
