@@ -24,7 +24,8 @@ Playwright starts the API, the admin and the storefront in development mode, or 
 | --- | --- |
 | `admin.spec.ts` | A visitor is sent to sign in and back; unknown addresses are not found; sign-in lays out right to left in `ar-XB` and sign-up holds 40% longer text in `en-XA`; no axe violations |
 | `journeys.spec.ts` (P1-WP8) | J1: sign up, verify the email through Mailpit, create a store, reach the admin home; the shell right to left. J7: the same owner invites an Analyst, who accepts with a new account and sees Home and the general settings but not the staff, whose address shows no access. Axe on every screen. Serial, sharing the owner, so that sign-ins stay within the Auth API's 5 a minute per IP: wait a minute before running it again. Marked slow (90 s a test) |
-| `storefront.spec.ts` | An unknown host gets the platform 404 for every path; the health route answers on any host; no axe violations |
+| `storefront.spec.ts` | An unknown host gets the platform 404 for every path; the health route answers on any host; a store's missing pages answer 404 with its 404 page rendered on the server, read with JavaScript off (P3-WP10); no axe violations |
+| `keyboard.spec.ts` (P3-WP10) | Keyboard only through the reference theme: the skip link first, the menu (the drawer on a phone) to the catalog, a collection and a product, a variant chosen with the arrow keys and reflected in the address, the cart button, and a search from the header; a visible focus indicator at every stop |
 | `theme.spec.ts` (P3-WP5) | Through the theme playground, every template of the reference theme, and every section with its presets in both style presets, with data and empty, left to right (`en`) and right to left (`ar-XB`); no axe violations. On a provisioned store, the product page picks variants, keeps the choice in the address, opens on it, and disables what is sold out or does not exist; the home, collection list and search pages pass axe |
 | `seo.spec.ts` (P3-WP8) | On a store with a product that has an image and a collection, built through the Admin API: every page's title, description, canonical URL and Open Graph; their JSON-LD validated against schema.org 30.1 and Google's requirements by `@adobe/structured-data-validator` (`support/structured-data.ts`, the vocabulary kept in `fixtures/`); `robots.txt` and the sitemaps; the product image's placeholder color, measured by the worker through imgproxy, and its preload |
 
@@ -37,3 +38,25 @@ pnpm --filter @sb/e2e test:visual -- --update-snapshots   # records them again a
 ```
 
 `visual/theme.visual.ts` takes the reference theme's templates and sections from the playground, desktop and mobile, left to right and right to left, in both style presets. Screenshots differ between systems' fonts and renderers, so `visual/run.ts` runs Playwright in its container image of the same version (Docker), which reaches the development servers on the host. Review a changed baseline image before committing it.
+
+The Visual regression workflow (`.github/workflows/visual.yml`) compares them on every merge to `main`. A difference there is either a defect to fix or a deliberate change whose baselines are reviewed and taken again.
+
+## Quality budgets
+
+```bash
+pnpm --filter @sb/storefront build && pnpm --filter @sb/storefront start   # a production build; with the API running
+pnpm test:quality
+```
+
+`playwright.quality.config.ts` creates one store with a catalog (`quality/store.setup.ts`), then checks, on a phone-sized browser against the production build:
+
+- `quality/budgets.quality.ts`: every template's first-load JavaScript, gzip-compressed, within 170 KB (NFR-PERF-06), written to `.quality/budgets.json`;
+- `quality/vitals.quality.ts`: a page view beacons its Core Web Vitals to the store's `/web-vitals`, which accepts them, and refuses what is not a measurement. It needs the storefront started with `WEB_VITALS_SAMPLE_RATE=1`.
+
+Then `quality/lighthouse.ts` runs Lighthouse CI (`quality/lighthouserc.json`) on the store's home, product and collection pages in the image of the `lighthouse` stage of `tools/ci/scanners.Dockerfile`, with the reports in `.quality/lighthouse/`. CI's Storefront quality budgets job runs all of it and keeps `.quality/` as an artifact.
+
+`SB_E2E_API_URL`, `SB_E2E_ADMIN_URL` and `SB_E2E_STORES_PORT` (`support/env.ts`) point every suite at servers on other addresses, for a machine whose usual ports are taken.
+
+## Load baseline
+
+`pnpm load:storefront [handle]` runs k6 (`load/storefront.k6.js`) against a production storefront; how to run it and the stored baselines are in [docs/operations/load-baseline.md](../docs/operations/load-baseline.md).

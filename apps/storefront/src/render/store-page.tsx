@@ -9,7 +9,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
 
-import { storeOrigin } from '../env.ts';
+import { env, storeOrigin } from '../env.ts';
 import { fontFaceCss, fontPreloads, fontsInUse, scriptOf } from '../fonts/faces.ts';
 import { catalogLocale, translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
@@ -18,6 +18,7 @@ import { pageMetadata, type PageSubject } from './metadata.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
 import {
   rememberedPlace,
+  type RequestPlace,
   rememberPlace,
   setRenderContext,
   storeLanguage,
@@ -28,6 +29,7 @@ import {
 import { matchRoute, type RouteMatch } from './routes.ts';
 import { TemplateSections } from './sections.tsx';
 import { scriptJson, structuredData } from './structured-data.ts';
+import { WebVitalsReporter } from './web-vitals-reporter.tsx';
 
 export interface StoreParams {
   readonly storeId: string;
@@ -135,6 +137,10 @@ export async function StoreDocument({
         <FontFaces fonts={fontsInUse(fontSettings(schema, settings), script)} script={script} />
         <ThemeStyles theme={snapshot.definition} />
         {children}
+        {/* Shoppers' Core Web Vitals, from live pages only (P3.10.5). */}
+        {previewToken === null ? (
+          <WebVitalsReporter sampleRate={env.WEB_VITALS_SAMPLE_RATE} />
+        ) : null}
       </body>
     </html>
   );
@@ -315,7 +321,41 @@ function ProductOpenGraph({ product }: { readonly product: StorefrontProduct }):
 /** The theme's 404 template, for the page that was not found. */
 export async function StoreNotFound(): Promise<JSX.Element | null> {
   const place = rememberedPlace();
-  if (place === null) return null;
+  return place === null ? null : notFoundPage(place);
+}
+
+/**
+ * A live page that does not exist, at the path `segments` give: the theme's 404 template, rendered
+ * on the server. The proxy rewrites such a request here, with status 404 (`stores/live-page.ts`).
+ */
+export async function StoreMissingPage({
+  storeId,
+  segments,
+}: {
+  readonly storeId: string;
+  readonly segments: readonly string[] | undefined;
+}): Promise<JSX.Element | null> {
+  return notFoundPage({ storeId, previewToken: null, path: placeOf(segments).path });
+}
+
+/** The metadata of a missing page: the 404 title, never indexed. */
+export async function storeMissingMetadata(storeId: string): Promise<Metadata> {
+  const load = await storeSnapshot(storeId, null);
+  if (load.kind !== 'ready') return {};
+  const { store } = load.snapshot;
+  return pageMetadata(
+    NOT_FOUND_ROUTE,
+    { kind: 'not-found' },
+    {
+      query: {},
+      store,
+      origin: storeOrigin(store.primaryDomain),
+      t: storeLanguage(load.snapshot).t,
+    },
+  );
+}
+
+async function notFoundPage(place: RequestPlace): Promise<JSX.Element | null> {
   const load = await storeSnapshot(place.storeId, place.previewToken);
   if (load.kind === 'preview-refused') return null;
   return renderPage(load.snapshot, place, {

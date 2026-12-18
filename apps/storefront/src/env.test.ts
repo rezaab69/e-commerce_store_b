@@ -15,6 +15,7 @@ describe('loadStorefrontEnv', () => {
       VALKEY_URL: 'redis://127.0.0.1:6379',
       STORES_SCHEME: 'http',
       STORES_PORT: 3000,
+      WEB_VITALS_SAMPLE_RATE: 0.1,
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     };
@@ -53,6 +54,7 @@ describe('loadStorefrontEnv', () => {
       VALKEY_URL: 'rediss://cache.internal:6379',
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.internal:4318',
       STORES_SCHEME: 'https',
+      WEB_VITALS_SAMPLE_RATE: 0.1,
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     });
@@ -65,6 +67,21 @@ describe('loadStorefrontEnv', () => {
     });
     expect(() => loadStorefrontEnv({ STORES_SCHEME: 'ftp' })).toThrow(/STORES_SCHEME/);
     expect(() => loadStorefrontEnv({ STORES_PORT: '70000' })).toThrow(/STORES_PORT/);
+  });
+
+  it('takes the share of page views that send their Core Web Vitals, from none to all', () => {
+    expect(loadStorefrontEnv({ WEB_VITALS_SAMPLE_RATE: '0' })).toMatchObject({
+      WEB_VITALS_SAMPLE_RATE: 0,
+    });
+    expect(loadStorefrontEnv({ WEB_VITALS_SAMPLE_RATE: '1' })).toMatchObject({
+      WEB_VITALS_SAMPLE_RATE: 1,
+    });
+    expect(() => loadStorefrontEnv({ WEB_VITALS_SAMPLE_RATE: '1.5' })).toThrow(
+      /WEB_VITALS_SAMPLE_RATE/,
+    );
+    expect(() => loadStorefrontEnv({ WEB_VITALS_SAMPLE_RATE: '-0.1' })).toThrow(
+      /WEB_VITALS_SAMPLE_RATE/,
+    );
   });
 
   it('rejects an API address that is not an HTTP URL', () => {

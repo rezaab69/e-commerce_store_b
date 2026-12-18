@@ -85,11 +85,13 @@ describe('decideRoute', () => {
       kind: 'live',
       rewrite: `/live/${STORE.id}/search?q=lamp`,
       cacheClass: 'public-short',
+      page: { kind: 'served' },
     });
     expect(decideRoute(STORE.primaryDomain, STORE, address('/'))).toEqual({
       kind: 'live',
       rewrite: `/live/${STORE.id}`,
       cacheClass: 'public',
+      page: { kind: 'served' },
     });
   });
 
@@ -99,6 +101,7 @@ describe('decideRoute', () => {
       kind: 'live',
       rewrite: `/live/${STORE.id}/live/store_other/`,
       cacheClass: 'public',
+      page: { kind: 'missing', rewrite: `/live/${STORE.id}/missing/live/store_other/` },
     });
   });
 
@@ -129,6 +132,7 @@ describe('decideRoute', () => {
         kind: 'live',
         rewrite,
         cacheClass: 'public',
+        page: { kind: 'served' },
       });
     }
   });
@@ -144,8 +148,65 @@ describe('decideRoute', () => {
         kind: 'live',
         rewrite: `/live/${STORE.id}${path}`,
         cacheClass: 'public',
+        page: { kind: 'missing', rewrite: `/live/${STORE.id}/missing${path}` },
       });
     }
+  });
+
+  // NFR-COMP-02: a page that does not exist is known before rendering, so that its 404 is
+  // rendered on the server, with its status, from the route of the theme's 404 template.
+  describe('what a live page needs before it is rendered', () => {
+    const pageOf = (path: string) => {
+      const decision = decideRoute(STORE.primaryDomain, STORE, address(path));
+      if (decision.kind !== 'live') throw new Error(`${path} is not a live page`);
+      return decision.page;
+    };
+
+    it('serves a route that names no resource as it is', () => {
+      for (const path of ['/', '/search', '/search?q=x', '/collections', '/cart', '/password']) {
+        expect(pageOf(path), path).toEqual({ kind: 'served' });
+      }
+    });
+
+    it('serves the runtime’s own endpoints, which no template renders', () => {
+      for (const path of ['/search/suggest?q=la', '/web-vitals']) {
+        expect(pageOf(path), path).toEqual({ kind: 'served' });
+      }
+    });
+
+    it('names the resource a route needs, decoded, and where its 404 is', () => {
+      expect(pageOf('/products/brass-lamp?variant=v1')).toEqual({
+        kind: 'resource',
+        resource: { type: 'product', handle: 'brass-lamp' },
+        missing: `/live/${STORE.id}/missing/products/brass-lamp`,
+      });
+      expect(pageOf('/collections/l%C3%A4mpchen')).toEqual({
+        kind: 'resource',
+        resource: { type: 'collection', handle: 'lämpchen' },
+        missing: `/live/${STORE.id}/missing/collections/l%C3%A4mpchen`,
+      });
+      expect(pageOf('/pages/about').kind).toBe('resource');
+    });
+
+    it('knows a path no route serves to be missing without asking the API', () => {
+      for (const path of [
+        '/products',
+        '/products/a/b',
+        '/nothing-here',
+        '/search/x',
+        '/missing',
+        '/web-vitals/x',
+      ]) {
+        expect(pageOf(path), path).toEqual({
+          kind: 'missing',
+          rewrite: `/live/${STORE.id}/missing${path.split('?')[0] ?? ''}`,
+        });
+      }
+    });
+
+    it('takes a path that does not decode for missing', () => {
+      expect(pageOf('/products/%E0%A4%A').kind).toBe('missing');
+    });
   });
 
   it('treats an empty preview parameter as none', () => {

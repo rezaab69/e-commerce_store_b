@@ -24,7 +24,8 @@
       ]
     },
     "e2e": {
-      "entry": ["playwright.visual.config.ts", "visual/*.visual.ts"]
+      "entry": ["playwright.visual.config.ts", "visual/*.visual.ts", "quality/*.quality.ts"],
+      "ignore": ["load/*.k6.js"]
     },
     "packages/theme-sdk": {
       "entry": ["src/**/*.test-d.ts"],

@@ -41,6 +41,22 @@ function template(
 
 const NOT_FOUND: RouteMatch = { kind: 'not-found' };
 
+/**
+ * A path's segments, decoded as Next.js gives them to a page, without a trailing empty one; `null`
+ * when one does not decode.
+ */
+export function pathSegments(pathname: string): string[] | null {
+  try {
+    return pathname
+      .split('/')
+      .slice(1)
+      .filter((segment, index, all) => !(segment === '' && index === all.length - 1))
+      .map((segment) => decodeURIComponent(segment));
+  } catch {
+    return null;
+  }
+}
+
 /** The route of a path's segments, decoded, without the store's prefix. */
 export function matchRoute(segments: readonly string[]): RouteMatch {
   const [first, second, third, ...rest] = segments;

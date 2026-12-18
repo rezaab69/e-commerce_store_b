@@ -1,0 +1,49 @@
+# Visual regression of the reference theme on every merge to main (testing strategy §10, P3.10.3).
+# Not a required check of pull requests, which it does not run on; a failure on main is fixed or
+# its baselines reviewed and retaken (e2e/README.md).
+name: Visual regression
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: visual-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DO_NOT_TRACK: '1'
+  TURBO_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: '1'
+
+jobs:
+  visual:
+    name: Visual regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          cache: true
+          require-lockfile: true
+      - run: pnpm infra:up
+      - run: pnpm db:migrate
+      # The baselines were taken against the development servers, as `pnpm dev` runs them.
+      - run: bash .github/scripts/start-servers.sh dev
+      # Compares in the Playwright image the baselines were taken in (e2e/visual/run.ts).
+      - run: pnpm --filter @sb/e2e test:visual
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: visual-differences
+          path: |
+            e2e/test-results/
+            logs/
+          retention-days: 14

@@ -41,6 +41,10 @@ describe('the cache class of a live page (storefront §8)', () => {
   it('never keeps the cart', () => {
     expect(at('/cart')).toBe('private');
   });
+
+  it('never keeps the answer to a browser’s Core Web Vitals (P3.10.5)', () => {
+    expect(at('/web-vitals')).toBe('private');
+  });
 });
 
 describe('pageCacheHeaders', () => {

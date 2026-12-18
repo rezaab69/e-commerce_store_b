@@ -71,10 +71,32 @@ const second = defineSection({
   Component: ({ data }) => <p>{data ?? 'second missing'}</p>,
 });
 
+const after = (ms: number, value: string): Promise<string> =>
+  new Promise((resolve) => {
+    setTimeout(() => {
+      resolve(value);
+    }, ms);
+  });
+
+/** Data that arrives well within the first flush's wait, and data that arrives long after it. */
+const quick = defineSection({
+  type: 'quick',
+  name: 'Quick',
+  loader: () => after(10, 'quick loaded'),
+  Component: ({ data }) => <p>{data ?? 'quick missing'}</p>,
+});
+
+const slow = defineSection({
+  type: 'slow',
+  name: 'Slow',
+  loader: () => after(400, 'slow loaded'),
+  Component: ({ data }) => <p>{data ?? 'slow missing'}</p>,
+});
+
 const theme = defineTheme({
   name: 'fixture',
   version: '1.0.0',
-  sections: [fine, throws, throwsDeeper, failingLoader, first, second],
+  sections: [fine, throws, throwsDeeper, failingLoader, first, second, quick, slow],
 });
 
 function documentOf(...types: string[]): TemplateDocument {
@@ -172,6 +194,31 @@ describe('TemplateSections', () => {
 
     expect(html).toContain('<p>first loaded</p>');
     expect(html).toContain('<p>second loaded</p>');
+  });
+
+  // P3-WP10: content the first flush carries is painted at once and reads without JavaScript;
+  // a section whose data is late streams, and does not hold the page back.
+  it('sends the sections whose data arrives in time with the first flush, and streams the rest', async () => {
+    const template = resolveTemplate(documentOf('quick', 'slow'), theme.manifest);
+    const stream = await renderToReadableStream(
+      <main>
+        <TemplateSections
+          template={template}
+          options={{ ...optionsFor(false), firstFlushWaitMs: 100 }}
+        />
+      </main>,
+    );
+    const reader = (stream as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    const firstFlush = decoder.decode((await reader.read()).value);
+    let rest = '';
+    for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+      rest += decoder.decode(chunk.value);
+    }
+
+    expect(firstFlush).toContain('<p>quick loaded</p>');
+    expect(firstFlush).not.toContain('slow loaded');
+    expect(rest).toContain('<p>slow loaded</p>');
   });
 
   it('skips a section whose type the theme does not have', async () => {

@@ -71,7 +71,11 @@ export const AUDIT_POLICY: AuditPolicy = {
   exceptions: [],
 };
 
-/** Bundle budgets (non-functional requirements §2); the storefront's arrive with P3-WP10. */
+/**
+ * Bundle budgets of Vite builds (non-functional requirements §2). The storefront's, per template
+ * (NFR-PERF-06), are measured in a browser by `e2e/quality/budgets.quality.ts`: every template
+ * renders through one Next.js route, so its build cannot tell them apart (P3-WP10).
+ */
 export const BUDGETS: readonly Budget[] = [
   {
     name: 'Admin initial JavaScript',

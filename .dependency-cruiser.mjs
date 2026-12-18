@@ -262,7 +262,10 @@ export default {
   ],
   options: {
     doNotFollow: { path: ['node_modules'] },
-    exclude: { path: ['(^|/)(dist|coverage|\\.turbo|\\.vitest|\\.next|test-results)/'] },
+    // k6 scripts import k6's own modules, which exist only in its runtime (e2e/load/).
+    exclude: {
+      path: ['(^|/)(dist|coverage|\\.turbo|\\.vitest|\\.next|test-results)/', '\\.k6\\.js$'],
+    },
     tsPreCompilationDeps: true,
     skipAnalysisNotInRules: true,
     enhancedResolveOptions: {

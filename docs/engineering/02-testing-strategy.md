@@ -109,8 +109,9 @@ These suites protect the properties the business cannot afford to lose. They are
 
 - Every section and preset renders in the theme playground without errors, in both text directions.
 - Automated accessibility checks pass on every template.
-- Visual regression against approved baselines.
-- Performance budgets (NFR-PERF-06) per template.
+- Visual regression against approved baselines (`pnpm --filter @sb/e2e test:visual`; CI's Visual regression job on every merge to `main`, since P3-WP10).
+- A keyboard-only journey through the reference theme (`e2e/tests/keyboard.spec.ts`): the skip link, the menu to a collection and a product, a variant chosen with the arrow keys, the cart button and search, with a visible focus indicator at every stop.
+- Performance budgets (NFR-PERF-06) per template, and Lighthouse's lab budgets (NFR-PERF-01) on the home, product and collection pages, against a production build (`pnpm test:quality`; CI's Storefront quality budgets job, since P3-WP10). The JavaScript budget counts every script a template's page loads, gzip-compressed, in a phone-sized browser: 170 KB each. Lighthouse runs three times per page on its simulated mobile network and judges the median: LCP at most 2.5 s, CLS at most 0.1, total blocking time at most 600 ms and an accessibility score of at least 0.9 fail the job; a performance score under 0.9 warns. Total blocking time is simulated from the machine's own CPU, so the 200 ms of a good score is a target, not a gate, until it holds on CI's machines (P3-WP10's notes). The reports are kept as the job's artifact.
 - Template validation corpus: valid documents pass; each class of invalid document is rejected with a path-level error. Since P3-WP1 in `packages/theme-sdk/test/corpus.ts`, against the fixture theme of `packages/theme-sdk/test/fixture-theme/`; `validate.test.ts` checks each invalid document's exact issues and that the corpus covers every issue code. Type-level tests of setting inference are in `packages/theme-sdk/src/inference.test-d.ts`.
 - Manifest-diff check: a patch or minor theme release is additive.
 
@@ -160,7 +161,7 @@ End-to-end tests use stable, role-based selectors, never timing-based waits. Eac
 
 | Type | What | When |
 | --- | --- | --- |
-| **Load** | Storefront rendering, cached and uncached; Storefront API; checkout throughput at the NFR-SCAL-01 design capacity | Baseline in P3 and P4; full run in P7 |
+| **Load** | Storefront rendering, cached and uncached; Storefront API; checkout throughput at the NFR-SCAL-01 design capacity | Baseline in P3 and P4; full run in P7. The storefront's: `pnpm load:storefront` (k6), its baseline in [operations](../operations/load-baseline.md) |
 | **Flash sale** | One store at 500 checkouts per minute while others are measured (NFR-SCAL-02) | P4, P7 |
 | **Soak** | Sustained realistic load for several hours; memory, connections, queue depth stay flat | P7 |
 | **Fault injection** | Loss of Valkey, search, worker, a provider, a database failover | P4 for payment paths; P7 for all |

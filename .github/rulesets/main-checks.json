@@ -35,6 +35,7 @@
           { "context": "Integration tests", "integration_id": 15368 },
           { "context": "Build, budgets and API contract", "integration_id": 15368 },
           { "context": "End-to-end smoke tests", "integration_id": 15368 },
+          { "context": "Storefront quality budgets", "integration_id": 15368 },
           { "context": "Container image (api)", "integration_id": 15368 },
           { "context": "Container image (worker)", "integration_id": 15368 },
           { "context": "Container image (storefront)", "integration_id": 15368 },

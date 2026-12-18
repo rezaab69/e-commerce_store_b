@@ -6,14 +6,19 @@
 import { ApiError } from '@sb/api-client';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
+import { createStorefrontClient } from '@sb/theme-sdk/runtime';
 import { type NextRequest, NextResponse } from 'next/server';
 
+import { answers } from './data/answers.ts';
 import { createStoreApi } from './data/store-api.ts';
 import { env, PLAYGROUND_ENABLED } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
+import { lookUpResource } from './render/resources.ts';
+import type { NamedResource } from './render/routes.ts';
 import { pageCacheHeaders } from './stores/cache-policy.ts';
 import { HostMap, normalizeHost, type StoreProfile } from './stores/host.ts';
+import { resolveLivePage } from './stores/live-page.ts';
 import { decideRoute, isPlaygroundRequest } from './stores/routing.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
@@ -41,6 +46,48 @@ const hosts = new HostMap({
     }
   },
 });
+
+/** How long the proxy waits to learn whether shoppers can see the resource a page names. */
+const PAGE_CHECK_TIMEOUT_MS = 2_000;
+
+/**
+ * Whether shoppers can see `resource` in the store: the page's own lookup, through the shared
+ * cache, so that the page finds the answer there. `true` when the API cannot tell in time: the
+ * page then answers 404 itself.
+ */
+function visibleIn(storeId: string): (resource: NamedResource) => Promise<boolean> {
+  return async (resource) => {
+    const storefront = createStorefrontClient(
+      createStoreApi({
+        baseUrl: env.API_URL,
+        keys,
+        claims: { storeId },
+        previewToken: null,
+        cache: answers,
+        clock: systemClock,
+      }),
+    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => {
+        resolve('late');
+      }, PAGE_CHECK_TIMEOUT_MS);
+    });
+    try {
+      const found = await Promise.race([lookUpResource(storefront, resource), late]);
+      if (found === 'late') {
+        logEvent('warn', 'page.check_late', { storeId, type: resource.type });
+        return true;
+      }
+      return found !== null;
+    } catch (error) {
+      logEvent('warn', 'page.check_failed', { storeId, type: resource.type }, error);
+      return true;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
 
 /** The store at the host; `undefined` when the API did not answer. */
 async function storeAt(hostname: string): Promise<StoreProfile | null | undefined> {
@@ -80,10 +127,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
     case 'redirect':
       return NextResponse.redirect(decision.location, 308);
-    case 'live':
+    case 'live': {
+      // A page that does not exist is rendered from the theme's 404 template, with its status.
+      const answer =
+        store === null || store === undefined
+          ? { rewrite: decision.rewrite, status: 200 }
+          : await resolveLivePage(decision.rewrite, decision.page, visibleIn(store.id));
       // Live pages may not be framed (security §6). Their cache policy is the CDN's (storefront
-      // §8); Next.js keeps a `Cache-Control` it finds on a dynamic page's response.
-      return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl), {
+      // §8); Next.js keeps a `Cache-Control` and a status it finds on a dynamic page's response.
+      return NextResponse.rewrite(new URL(answer.rewrite, request.nextUrl), {
+        status: answer.status,
         headers: {
           ...(store === null || store === undefined
             ? {}
@@ -92,6 +145,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
           'x-frame-options': 'DENY',
         },
       });
+    }
     case 'draft':
       // Drafts are never cached nor indexed, and only the admin may frame them (storefront §11).
       return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl), {

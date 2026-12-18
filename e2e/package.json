@@ -9,7 +9,9 @@
     "lint": "eslint .",
     "test:e2e": "playwright test",
     "test:visual": "node visual/run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:quality": "playwright test --config playwright.quality.config.ts && node quality/lighthouse.ts",
+    "load:storefront": "node load/run.ts"
   },
   "devDependencies": {
     "@adobe/structured-data-validator": "catalog:",

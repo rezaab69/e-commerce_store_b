@@ -161,7 +161,7 @@ Operational rules: indexes are created concurrently; constraints are added unval
 | **Metrics** | Request rate, errors and duration per route; queue depth, age and failures; database and cache saturation; business metrics | Labeled by service and route; per-store breakdowns sampled to control cardinality |
 | **Traces** | End-to-end spans across storefront, API, database, queues and providers, using W3C trace context | All errors kept; successful requests sampled |
 | **Errors** | Grouped exceptions with release, environment, store and route | Source maps uploaded at build |
-| **Real-user monitoring** | Core Web Vitals from storefronts, sampled, first-party | Feeds NFR-PERF-01 and the merchant-facing performance view |
+| **Real-user monitoring** | Core Web Vitals from storefronts, sampled, first-party | Feeds NFR-PERF-01 and the merchant-facing performance view. Since P3-WP10: one page view in ten by default (`WEB_VITALS_SAMPLE_RATE`), beaconed to the store's own `/web-vitals` and recorded as the storefront's histograms `sb.storefront.web_vitals.duration` and `.layout_shift`, by store, metric, rating and template ([storefront §6.1](05-storefront-and-theme-engine.md)) |
 | **Synthetic checks** | Uptime probes from several regions; a scripted purchase in a production test store every five minutes | The earliest warning for checkout problems |
 
 Dashboards: service overview; checkout and payments; storefront performance; queues and events; database; per-store investigation.
