@@ -7,6 +7,7 @@ export * from './cart/index.ts';
 export * from './catalog/index.ts';
 export * from './content/index.ts';
 export * from './customers/index.ts';
+export * from './discounts/index.ts';
 export * from './domains/index.ts';
 export * from './identity/index.ts';
 export * from './infrastructure/index.ts';

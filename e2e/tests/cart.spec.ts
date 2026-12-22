@@ -152,7 +152,8 @@ test.describe.serial('cart', () => {
   test('tells a price that changed, until it is dismissed', async ({ page }) => {
     await page.goto(storeUrl(store.handle, `/products/${mug.handle}`));
     await page.getByRole('button', { name: 'Add to cart' }).click();
-    await expect(page.getByRole('dialog').getByText('Stoneware mug')).toBeVisible();
+    // In the drawer, or on the cart's page when the click came before the page's script.
+    await expect(page.locator('.cart').getByText('Stoneware mug')).toBeVisible();
     await changePrice(merchant, store.id, mug.id, 2_000);
 
     // The first page after the change shows only the count; the cart still tells.

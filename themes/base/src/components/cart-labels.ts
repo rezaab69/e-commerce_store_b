@@ -24,5 +24,7 @@ export function cartLabels(): CartLabels {
     later: t('cart.later'),
     laterWithTax: t('cart.laterWithTax'),
     note: t('cart.note'),
+    discountCode: t('cart.discountCode'),
+    applyCode: t('cart.applyCode'),
   };
 }

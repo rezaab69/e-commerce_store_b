@@ -58,6 +58,7 @@ describe('the cart’s totals (CRT-002)', () => {
         }),
       ],
       TAXES,
+      [],
     );
 
     expect(priced.totals.subtotal.amount).toBe(8498);
@@ -76,6 +77,7 @@ describe('the cart’s totals (CRT-002)', () => {
         live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 1200 }),
       ],
       TAXES,
+      [],
     );
 
     expect(priced.totals.total.amount).toBe(1200);
@@ -95,6 +97,7 @@ describe('the cart’s totals (CRT-002)', () => {
         live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 1000, taxable: false }),
       ],
       { pricesIncludeTax: true, taxShipping: false, rates },
+      [],
     );
     expect(priced.totals).toMatchObject({
       taxesIncluded: true,
@@ -104,6 +107,23 @@ describe('the cart’s totals (CRT-002)', () => {
   });
 
   it('are zero for an empty cart', () => {
-    expect(priceCart('KWD', [], TAXES).totals.total).toEqual({ amount: 0, currency: 'KWD' });
+    expect(priceCart('KWD', [], TAXES, []).totals.total).toEqual({ amount: 0, currency: 'KWD' });
+  });
+
+  it('take off the discounts that apply, line by line', () => {
+    const base = { id: 'd1', code: 'TEN', title: 'TEN' };
+    const lines = [
+      live(line({ quantity: 1 }), { ...SHIRT, priceAmount: 1000 }),
+      live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 500 }),
+    ];
+    const priced = priceCart('EUR', lines, TAXES, [
+      { ...base, kind: 'percentage', percentageBps: 1_000, target: { lineIds: [LINE_A] } },
+    ]);
+    expect(priced.totals).toMatchObject({
+      discountTotal: { amount: 100 },
+      total: { amount: 1400 },
+    });
+    expect(priced.lines.get(LINE_A)).toMatchObject({ discount: { amount: 100 } });
+    expect(priced.lines.get(LINE_B)).toMatchObject({ discount: { amount: 0 } });
   });
 });

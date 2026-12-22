@@ -39,6 +39,7 @@ function cartOf(lines: ShownCartLine[], changes: Partial<ShownCart> = {}): Shown
     itemCount: count,
     subtotal: `$${String(count)}.00`,
     discount: null,
+    discountCodes: [],
     total: `$${String(count)}.00`,
     taxesIncluded: false,
     note: '',
@@ -258,6 +259,30 @@ describe('the cart store', () => {
     void store.setQuantity('a', 3);
     await at(2).answer(answerOf(cartOf([line('a', 3)])));
     expect(store.getState().message).toBeNull();
+  });
+
+  it('applies and removes a discount code; a refusal is only the outcome', async () => {
+    const code = { code: 'TEN', title: null, effect: '$1.00 off', problem: null };
+    const held = cartOf([line('a', 1)], { discountCodes: [code] });
+    const { store, sent, at } = await ready(held);
+
+    const refused = store.applyDiscountCode('NOPE');
+    await at(1).answer(answerOf(held, 'This code is not valid.'));
+    expect(await refused).toEqual({ ok: false, message: 'This code is not valid.' });
+    expect(store.getState()).toMatchObject({ message: null, failed: false });
+
+    // Two in a row are both sent: the second may be about another code.
+    const removed = store.removeDiscountCode('TEN');
+    const applied = store.applyDiscountCode('FIVE');
+    expect(store.getState()).toMatchObject({ pending: true, cart: { discountCodes: [] } });
+    await at(2).answer(answerOf(cartOf([line('a', 1)])));
+    await at(3).answer(answerOf(cartOf([line('a', 1)])));
+    expect([await removed, await applied].map(({ ok }) => ok)).toEqual([true, true]);
+    expect(sent.slice(1).map(({ url, body }) => [url, body])).toEqual([
+      ['/cart/discount', { code: 'NOPE', applied: true }],
+      ['/cart/discount', { code: 'TEN', applied: false }],
+      ['/cart/discount', { code: 'FIVE', applied: true }],
+    ]);
   });
 
   it('takes a change back when no answer arrives, or none that is one', async () => {

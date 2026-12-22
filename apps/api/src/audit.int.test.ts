@@ -220,6 +220,11 @@ async function createTax(countryCode: string): Promise<{ reply: Reply; path: str
   return { reply, path: `${rates}/${String(reply.body.id)}` };
 }
 
+function createCode(code: string): Promise<Reply> {
+  const value = { kind: 'percentage', percentageBps: 1_000 };
+  return as(merchant.cookie)('POST', storePath('/discounts'), { code, value });
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   installTheme: async () => {
     const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
@@ -303,6 +308,22 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     as(merchant.cookie)('PATCH', (await createTax('BE')).path, { rate: '0.21' }),
   deleteTaxRate: async () => as(merchant.cookie)('DELETE', (await createTax('CZ')).path),
   updateTaxSettings: () => changeSettings('taxes', { taxShipping: true }),
+  createDiscount: () => createCode('AUDIT-1'),
+  updateDiscount: async () => {
+    const { body } = await createCode('AUDIT-2');
+    return harness.call('PATCH', storePath(`/discounts/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { enabled: false },
+    });
+  },
+  deleteDiscount: async () => {
+    const { body } = await createCode('AUDIT-3');
+    return harness.call('DELETE', storePath(`/discounts/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+    });
+  },
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();

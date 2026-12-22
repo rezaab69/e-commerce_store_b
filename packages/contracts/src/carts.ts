@@ -7,6 +7,7 @@
 import { z } from 'zod';
 
 import { VariantId } from './catalog.ts';
+import { DISCOUNT_CODE_MAX_LENGTH, DISCOUNT_REFUSALS } from './discounts.ts';
 import { typeIdSchema } from './ids.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -126,6 +127,33 @@ export const CartNotice = z
       'What changed since the shopper last saw the cart (CRT-003). Each notice is answered once.',
   });
 
+export const CartDiscount = z
+  .object({
+    code: z.string().meta({ description: 'As the merchant writes it.' }),
+    title: z.string().meta({ description: 'What the shopper reads beside it; may be empty.' }),
+    kind: z.enum(['percentage', 'fixed_amount', 'free_shipping']).nullable().meta({
+      description: '`null` once the discount is gone.',
+    }),
+    applicable: z.boolean().meta({
+      description:
+        'Whether it applies to the cart as it is. One that does not takes nothing off, and applies ' +
+        'again once the cart fulfils its conditions.',
+    }),
+    reason: z
+      .enum(DISCOUNT_REFUSALS)
+      .nullable()
+      .meta({ description: 'Why it does not apply; `null` when it does.' }),
+    minimumSubtotal: Money.nullable().meta({ description: 'With the reason `minimum_subtotal`.' }),
+    minimumQuantity: z.int().positive().nullable().meta({
+      description: 'With the reason `minimum_quantity`.',
+    }),
+    amount: Money.meta({
+      description:
+        'What it takes off. Free shipping takes nothing before a shipping rate is chosen.',
+    }),
+  })
+  .meta({ id: 'CartDiscount' });
+
 export const CartTotals = z
   .object({
     subtotal: Money,
@@ -147,6 +175,7 @@ export const Cart = z
     attributes: z.array(CartProperty),
     lines: z.array(CartLine).meta({ description: 'In the order they were added.' }),
     itemCount: z.int().nonnegative().meta({ description: 'The units of every line.' }),
+    discounts: z.array(CartDiscount).meta({ description: 'The code applied; at most one.' }),
     totals: CartTotals,
     notices: z.array(CartNotice),
     checkoutReady: z.boolean().meta({
@@ -271,6 +300,39 @@ export const removeCartLine = defineRoute({
   responses: { 200: Cart, ...refusals, 409: Problem },
 });
 
+const DISCOUNT_CODES_PATH = `${CART_PATH}/discount-codes`;
+const enteredCode = z.string().trim().min(1).max(DISCOUNT_CODE_MAX_LENGTH);
+
+export const applyCartDiscountCode = defineRoute({
+  operationId: 'applyCartDiscountCode',
+  surface: 'storefront',
+  method: 'POST',
+  path: DISCOUNT_CODES_PATH,
+  summary: 'Apply a discount code',
+  description:
+    'In any case. It takes the place of the code the cart has. 422 `discount_not_applicable` when ' +
+    'it does not apply, with the reason in `meta.reason` (see `CartDiscount.reason`) and, for a ' +
+    'minimum, `meta.minimumAmount` or `meta.minimumQuantity`; the cart is then unchanged.',
+  tags,
+  cartToken: true,
+  params: cartParams,
+  body: z.object({ code: enteredCode }).meta({ id: 'ApplyCartDiscountCodeBody' }),
+  responses: { 200: Cart, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const removeCartDiscountCode = defineRoute({
+  operationId: 'removeCartDiscountCode',
+  surface: 'storefront',
+  method: 'DELETE',
+  path: `${DISCOUNT_CODES_PATH}/{code}`,
+  summary: 'Remove a discount code',
+  description: 'Answers the cart without it, also when it was not there.',
+  tags,
+  cartToken: true,
+  params: z.object({ cartId: CartId, code: enteredCode }),
+  responses: { 200: Cart, ...refusals, 409: Problem },
+});
+
 export const claimCart = defineRoute({
   operationId: 'claimCart',
   surface: 'storefront',
@@ -306,5 +368,7 @@ export const CART_ROUTES = Object.freeze([
   addCartLine,
   updateCartLine,
   removeCartLine,
+  applyCartDiscountCode,
+  removeCartDiscountCode,
   claimCart,
 ] as const);

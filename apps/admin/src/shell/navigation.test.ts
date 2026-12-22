@@ -21,6 +21,7 @@ describe('visibleNavigation', () => {
         children: ['allProducts', 'collections', 'inventory', 'importsAndExports'],
       },
       { label: 'customers', locked: false, children: [] },
+      { label: 'discounts', locked: false, children: [] },
       { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
       { label: 'onlineStore', locked: false, children: ['themes'] },
       {

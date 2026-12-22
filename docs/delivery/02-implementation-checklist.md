@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 4 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 5 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **33** | |
+| | **Total** | **82** | **34** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1795,12 +1795,20 @@ Notes:
 
 **Covers:** DSC-001, DSC-002, CHK-004 · **Depends on:** P4-WP2 · **Spec:** [Commerce flows §9][flows]
 
-- [ ] P4.5.1 — Schema: `discounts`, `discount_targets`, `discount_redemptions`
-- [ ] P4.5.2 — Types: percentage, fixed amount, free shipping; targets: order, products, collections
-- [ ] P4.5.3 — Conditions: minimums, dates, status, total and per-customer limits with atomic claiming and release
-- [ ] P4.5.4 — Apply and remove a code on the cart, with specific error codes
-- [ ] P4.5.5 — Admin: discount list and editor with usage counts
-- [ ] Verify — concurrent redemptions never exceed a usage limit
+- [x] P4.5.1 — Schema: `discounts`, `discount_targets`, `discount_redemptions`
+- [x] P4.5.2 — Types: percentage, fixed amount, free shipping; targets: order, products, collections
+- [x] P4.5.3 — Conditions: minimums, dates, status, total and per-customer limits with atomic claiming and release
+- [x] P4.5.4 — Apply and remove a code on the cart, with specific error codes
+- [x] P4.5.5 — Admin: discount list and editor with usage counts
+- [x] Verify — concurrent redemptions never exceed a usage limit
+
+Notes:
+
+- **The module** (P4.5.1, P4.5.2): `discounts`, migration `0024`. Commerce flows §9 has the rules, and data model §7 what differs from the plan: the columns `combines` and `eligibility` and the kind `buy_x_get_y` join in P6; targets have no foreign key; a redemption names its cart.
+- **Claiming and releasing** (P4.5.3): `DiscountRedemptions`. Nothing calls it yet: the payment session (P4-WP6, P4-WP7) claims and releases, and P4-WP8 gives a redemption its order. Until then `usedCount` stays 0 and limits are only checked.
+- **On the cart** (P4.5.4): one code; the Storefront API's two routes, the store's `/cart/discount`, `useCart().applyDiscountCode`, and base theme 1.8.0 with a field on the cart's page. CHK-004 asks for the same during checkout: its page comes with P4-WP7 and uses these routes.
+- **Admin** (P4.5.5): Discounts, with dates in the store's time zone (`parseDateTimeInput` in `@sb/i18n`). A discount that was used is turned off, not deleted.
+- **Verify**: `discounts.int.test.ts` makes 20 to 30 claims at once against PostgreSQL: a total limit, a per-customer limit and claims mixed with releases are never exceeded, and `used_count` always equals the redemptions. With the row lock and the conditional update taken out, the same tests fail (10 claims for a limit of 5).
 
 ### P4-WP6 — Payments core
 

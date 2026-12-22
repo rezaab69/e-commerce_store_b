@@ -20,8 +20,10 @@ function cartOf(row: CartRow): CartRecord {
     tokenHash: row.tokenHash,
     // Verified boundary: a customer's identifier is a UUID.
     customerId: row.customerId as Uuid | null,
+    email: row.email,
     status: row.status,
     currencyCode: row.currencyCode,
+    discountCodes: row.discountCodes,
     note: row.note,
     attributes: row.attributes,
     version: row.version,
@@ -102,6 +104,7 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       customerId: record.customerId,
       status: record.status,
       currencyCode: record.currencyCode,
+      discountCodes: [...record.discountCodes],
       note: record.note,
       attributes: propertiesOf(record.attributes),
       version: record.version,
@@ -117,6 +120,7 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       .set({
         ...(change.tokenHash === undefined ? {} : { tokenHash: change.tokenHash }),
         ...(change.customerId === undefined ? {} : { customerId: change.customerId }),
+        ...(change.discountCodes === undefined ? {} : { discountCodes: [...change.discountCodes] }),
         ...(change.note === undefined ? {} : { note: change.note }),
         ...(change.attributes === undefined ? {} : { attributes: propertiesOf(change.attributes) }),
         version: change.version,

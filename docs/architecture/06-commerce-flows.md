@@ -298,6 +298,15 @@ The total refunded can never exceed the amount captured (a property-tested invar
 - **Usage limits are strict.** Usage is claimed with a conditional atomic update when the payment session is created, and released if the session is cancelled or expires. Per-customer limits are checked against the cart's email and customer.
 - A discount can never make a line or the order negative.
 
+How v1 works (P4-WP5, the `discounts` module):
+
+- **Entering a code.** Codes are letters, digits, hyphens and underscores, in any case. A code that applies takes the place of the one the cart has. One that does not is refused with 422 `discount_not_applicable`, and the cart keeps what it had. `meta.reason` is `not_found`, `not_active`, `not_started`, `expired`, `usage_limit_reached`, `customer_limit_reached`, `no_eligible_items`, `minimum_subtotal` or `minimum_quantity`; the last two come with the minimum.
+- **A code that stops applying stays on the cart**, takes nothing off, says why, and applies again once its conditions are met.
+- **Minimums** count everything the cart can sell, before discounts, also for a discount limited to products or collections. **Free shipping** is always for the whole order.
+- **Claiming** locks the discount's row, checks every condition again, raises `used_count` with a conditional update and writes the redemption, in one transaction. A cart claims a discount once: claiming again renews its redemption. **Releasing** deletes the redemption and lowers the count.
+- **On signing in**, the code of the device's cart is kept, else the one of the cart it is merged with.
+- A discount that was used cannot be deleted, only turned off. Its limit may be lowered below its uses: nobody can use it then.
+
 ## 10. Taxes
 
 - The **destination** determines the rate: shipping address, or billing address when nothing ships, or the store's address as the last fallback.

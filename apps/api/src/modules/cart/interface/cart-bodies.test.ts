@@ -55,6 +55,27 @@ describe('a cart’s body', () => {
     expect(JSON.stringify(body)).not.toContain(view.cart.tokenHash);
   });
 
+  it('shows its code, what it takes off, and what it lacks when it does not apply', async () => {
+    const { bed, key } = await cartWithTwoLines();
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 0 });
+    const applied = cartBody(value(await bed.useCases.applyDiscountCode(key, 'ten')), new Map());
+    expect(Cart.parse(applied)).toEqual(applied);
+    expect(applied.discounts).toMatchObject([
+      { code: 'TEN', applicable: true, reason: null, amount: { amount: 410, currency: 'EUR' } },
+    ]);
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 9_000 });
+    const short = cartBody(value(await bed.useCases.get(key)), new Map());
+    expect(Cart.parse(short)).toEqual(short);
+    expect(short.discounts).toMatchObject([
+      {
+        applicable: false,
+        reason: 'minimum_subtotal',
+        minimumSubtotal: { amount: 9_000, currency: 'EUR' },
+        amount: { amount: 0 },
+      },
+    ]);
+  });
+
   it('shows a line no longer sold by its last titles, and says so once', async () => {
     const { bed, mug, key } = await cartWithTwoLines();
     bed.variants.delete(mug);

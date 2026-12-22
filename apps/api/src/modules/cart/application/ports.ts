@@ -1,8 +1,9 @@
 // What the cart use cases need (engineering standards §4): the store's carts through a repository of
 // the open unit of work, the variants shoppers can buy (catalog) and their stock (inventory), and
 // the cart's tokens.
-import type { Clock, IdGenerator, Uuid } from '@sb/core';
+import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
+import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
 import type { CartLineRecord, CartProperty, LiveStock, LiveVariant } from '../domain/cart.ts';
 
 type CartStatus = 'active' | 'locked' | 'completed' | 'expired';
@@ -12,8 +13,12 @@ export interface CartRecord {
   readonly tokenHash: string;
   /** Whose it is once a signed-in customer claimed it (CRT-004). */
   readonly customerId: Uuid | null;
+  /** Once the checkout captured it (P4-WP7). */
+  readonly email: string | null;
   readonly status: CartStatus;
   readonly currencyCode: string;
+  /** As the merchant writes them; at most one (commerce flows §9). */
+  readonly discountCodes: readonly string[];
   readonly note: string | null;
   readonly attributes: readonly CartProperty[];
   readonly version: number;
@@ -26,6 +31,7 @@ export interface CartRecord {
 export interface CartChange {
   readonly tokenHash?: string;
   readonly customerId?: Uuid;
+  readonly discountCodes?: readonly string[];
   readonly note?: string | null;
   readonly attributes?: readonly CartProperty[];
   readonly version: number;
@@ -95,6 +101,13 @@ interface CartStock {
   stockOf(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, LiveStock>>;
 }
 
+interface CartDiscountCodes {
+  /** What each code does to the cart as it is now. */
+  evaluate(codes: readonly string[], basket: Basket): Promise<readonly EvaluatedCode[]>;
+  /** The code as the merchant writes it when it applies, or `discount_not_applicable`. */
+  check(code: string, basket: Basket): Promise<Result<string, AppError>>;
+}
+
 /** How the store charges tax, as the totals engine takes it. */
 export interface CartTaxes {
   readonly pricesIncludeTax: boolean;
@@ -117,6 +130,7 @@ export interface CartDependencies {
   readonly carts: () => CartRepository;
   readonly catalog: CartCatalog;
   readonly stock: CartStock;
+  readonly discounts: CartDiscountCodes;
   readonly taxes: { beforeDestination(): Promise<CartTaxes> };
   readonly tokens: CartTokens;
   /** How long a cart lives after its last visit (CRT-001: 30 days unless configured). */

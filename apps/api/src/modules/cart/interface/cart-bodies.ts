@@ -4,7 +4,7 @@ import type { getCart, RouteReplyBody } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Money, type Uuid } from '@sb/core';
 
 import { type MediaView, storefrontImageOf } from '../../media/index.ts';
-import type { CartView } from '../application/carts.ts';
+import type { CartDiscountView, CartView } from '../application/carts.ts';
 import type { CartNotice, LineAvailability } from '../domain/cart.ts';
 
 type CartBody = RouteReplyBody<typeof getCart, 200>;
@@ -34,6 +34,25 @@ function noticeBody(notice: CartNotice, currency: string): CartBody['notices'][n
     lineId,
     previousPrice: { amount: notice.previousAmount, currency },
     price: { amount: notice.amount, currency },
+  };
+}
+
+function discountBody({
+  code,
+  title,
+  kind,
+  refusal,
+  amount,
+}: CartDiscountView): CartBody['discounts'][number] {
+  return {
+    code,
+    title,
+    kind,
+    applicable: refusal === null,
+    reason: refusal?.reason ?? null,
+    minimumSubtotal: refusal?.reason === 'minimum_subtotal' ? moneyBody(refusal.minimum) : null,
+    minimumQuantity: refusal?.reason === 'minimum_quantity' ? refusal.minimum : null,
+    amount: moneyBody(amount),
   };
 }
 
@@ -78,6 +97,7 @@ export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): 
     attributes: cart.attributes.map(({ name, value }) => ({ name, value })),
     lines,
     itemCount: view.lines.reduce((sum, { line }) => sum + line.quantity, 0),
+    discounts: view.discounts.map(discountBody),
     totals: {
       subtotal: moneyBody(totals.subtotal),
       discountTotal: moneyBody(totals.discountTotal),

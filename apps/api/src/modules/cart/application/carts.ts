@@ -1,5 +1,6 @@
 // The cart's use cases (P4-WP2; commerce flows §3): create a cart, read it, change its note and
-// attributes, add, change and remove lines, claim it for a signed-in customer. Each runs in the caller's
+// attributes, add, change and remove lines, apply and remove a discount code, claim it for a
+// signed-in customer. Each runs in the caller's
 // open unit of work of the store. A change locks the cart's row first, so concurrent changes to
 // one cart apply one after another, each to the cart as the one before left it. Every answer is
 // recalculated from live prices and stock (P4.2.5), and keeps what the shopper saw so that the
@@ -9,12 +10,15 @@ import {
   type AppError,
   type CurrencyCode,
   err,
+  money,
+  type Money,
   notFoundError,
   ok,
   type Result,
   type Uuid,
 } from '@sb/core';
 
+import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
 import {
   availabilityOf,
   type CartLineRecord,
@@ -51,10 +55,20 @@ interface CartLineView {
   readonly amounts: LineAmounts;
 }
 
+export interface CartDiscountView extends Pick<
+  EvaluatedCode,
+  'code' | 'title' | 'kind' | 'refusal'
+> {
+  /** What it takes off. */
+  readonly amount: Money;
+}
+
 export interface CartView {
   readonly cart: CartRecord;
   readonly lines: readonly CartLineView[];
   readonly totals: PricedCart['totals'];
+  /** The cart's codes, those that do not apply included. */
+  readonly discounts: readonly CartDiscountView[];
   readonly notices: readonly CartNotice[];
 }
 
@@ -132,6 +146,25 @@ export class CartUseCases {
     });
   }
 
+  /** The cart as discounts see it: the lines that are sold count, as they do in the totals. */
+  #basket(cart: CartRecord, live: readonly LiveLine[]): Basket {
+    // Verified boundary: a cart is created in its store's currency, which the platform knows.
+    const currency = cart.currencyCode as CurrencyCode;
+    return {
+      cartId: cart.id,
+      customerId: cart.customerId,
+      email: cart.email,
+      currency,
+      lines: live.flatMap(({ line, variant }) => {
+        if (variant === undefined) return [];
+        // `#live` reads the catalog's variants, which name their product.
+        const { productId, priceAmount } = variant as CartVariant;
+        const unitPrice = money(priceAmount, currency);
+        return [{ id: line.id, productId, quantity: line.quantity, unitPrice }];
+      }),
+    };
+  }
+
   /**
    * The cart as the shopper sees it now. With `write`, the cart is locked and what the shopper
    * sees is kept; without, `unseen` says whether something changed that a read must keep.
@@ -142,11 +175,16 @@ export class CartUseCases {
     const live = await this.#live(lines);
     const { notices, seen } = noticesOf(live);
     if (seen.length > 0 && write) await repository.saveSeen(seen, this.#deps.clock.now());
-    // Verified boundary: a cart is created in its store's currency, which the platform knows.
+    const basket = this.#basket(cart, live);
+    const codes =
+      cart.discountCodes.length === 0
+        ? []
+        : await this.#deps.discounts.evaluate(cart.discountCodes, basket);
     const priced = priceCart(
-      cart.currencyCode as CurrencyCode,
+      basket.currency,
       live,
       await this.#deps.taxes.beforeDestination(),
+      codes.flatMap(({ pricing }) => pricing ?? []),
     );
     return {
       unseen: !write && seen.length > 0,
@@ -158,6 +196,15 @@ export class CartUseCases {
         return { line, variant: variant as CartVariant | undefined, availability, amounts };
       }),
       totals: priced.totals,
+      discounts: codes.map(({ code, title, kind, pricing, refusal }) => ({
+        code,
+        title,
+        kind,
+        refusal,
+        amount:
+          priced.totals.discounts.find(({ id }) => id === pricing?.id)?.amount ??
+          money(0, basket.currency),
+      })),
       notices,
     };
   }
@@ -166,7 +213,9 @@ export class CartUseCases {
   async #changed(
     cart: CartRecord,
     change: Partial<
-      Pick<CartRecord, 'note' | 'attributes' | 'tokenHash'> & { readonly customerId: Uuid }
+      Pick<CartRecord, 'note' | 'attributes' | 'tokenHash' | 'discountCodes'> & {
+        readonly customerId: Uuid;
+      }
     > | null = null,
   ): Promise<CartView> {
     const now = this.#deps.clock.now();
@@ -243,8 +292,10 @@ export class CartUseCases {
       id: this.#deps.ids.next(),
       tokenHash: this.#deps.tokens.hash(token),
       customerId: null,
+      email: null,
       status: 'active',
       currencyCode: input.currencyCode,
+      discountCodes: [],
       note: input.note,
       attributes: input.attributes,
       version: 1,
@@ -313,6 +364,11 @@ export class CartUseCases {
     const view = await this.#changed(kept, {
       tokenHash: this.#deps.tokens.hash(token),
       customerId,
+      // One code per cart: this device's, or else the last one entered elsewhere.
+      discountCodes:
+        kept.discountCodes.length > 0
+          ? kept.discountCodes
+          : (others.find(({ discountCodes }) => discountCodes.length > 0)?.discountCodes ?? []),
       note: kept.note ?? others.find(({ note }) => note !== null)?.note ?? null,
       attributes:
         kept.attributes.length > 0
@@ -445,5 +501,27 @@ export class CartUseCases {
     if (!lines.some(({ id }) => id === lineId)) return err(LINE_NOT_FOUND);
     await repository.deleteLine(lineId);
     return ok(await this.#changed(found.value));
+  }
+
+  /**
+   * Applies a discount code, in the place of the one the cart has (commerce flows §9: one per
+   * cart). One that does not apply is refused with its reason, and the cart keeps what it has.
+   */
+  async applyDiscountCode(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
+    const found = await this.#findForChange(key);
+    if (!found.ok) return found;
+    const live = await this.#live(await this.#deps.carts().lines(found.value.id));
+    const checked = await this.#deps.discounts.check(code, this.#basket(found.value, live));
+    if (!checked.ok) return checked;
+    return ok(await this.#changed(found.value, { discountCodes: [checked.value] }));
+  }
+
+  /** Removes a code, in any case; one the cart does not have is already removed. */
+  async removeDiscountCode(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
+    const found = await this.#findForChange(key);
+    if (!found.ok) return found;
+    const removed = code.toLowerCase();
+    const discountCodes = found.value.discountCodes.filter((own) => own.toLowerCase() !== removed);
+    return ok(await this.#changed(found.value, { discountCodes }));
   }
 }

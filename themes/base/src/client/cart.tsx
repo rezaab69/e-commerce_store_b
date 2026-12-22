@@ -40,6 +40,8 @@ export interface CartLabels {
   /** Instead of `later` where the prices include tax (TAX-001). */
   readonly laterWithTax: string;
   readonly note: string;
+  readonly discountCode: string;
+  readonly applyCode: string;
 }
 
 /** The number of items beside the cart's icon; nothing until it is known, or while it is empty. */
@@ -264,15 +266,122 @@ function NoteField({
   );
 }
 
+/**
+ * The codes the shopper entered (DSC-001; P4.5.4), what each does or why it does not apply, and the
+ * field for one: a cart takes one at a time, so another replaces it. Why the store refused a code is
+ * said beside the field.
+ */
+function DiscountCodes({
+  codes,
+  labels,
+  showField,
+  onRemoved,
+}: {
+  readonly codes: ShownCart['discountCodes'];
+  readonly labels: CartLabels;
+  readonly showField: boolean;
+  /** The button pressed goes with its code. */
+  readonly onRemoved: () => void;
+}): JSX.Element | null {
+  const { applyDiscountCode, removeDiscountCode } = useCart();
+  const id = useId();
+  const [typed, setTyped] = useState('');
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  if (codes.length === 0 && !showField) return null;
+  const apply = async () => {
+    const code = typed.trim();
+    if (code === '' || applying) return;
+    setApplying(true);
+    const { ok, message } = await applyDiscountCode(code);
+    setApplying(false);
+    setRefusal(ok ? null : (message ?? labels.failed));
+    if (ok) setTyped('');
+  };
+  return (
+    <div className="cart-discounts">
+      <ul aria-live="polite">
+        {codes.map(({ code, title, effect, problem }) => (
+          <li key={code}>
+            <div>
+              <p>
+                <span className="cart-discounts__code" id={`${id}-${code}`}>
+                  {code}
+                </span>
+                {title === null ? null : <> {title}</>}
+              </p>
+              {effect === null ? null : <p>{effect}</p>}
+              {problem === null ? null : <p className="cart-line__problem">{problem}</p>}
+            </div>
+            <button
+              type="button"
+              className="cart-line__remove"
+              aria-labelledby={`${id}-remove-${code} ${id}-${code}`}
+              onClick={() => {
+                void removeDiscountCode(code);
+                onRemoved();
+              }}
+            >
+              <span id={`${id}-remove-${code}`}>{labels.remove}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {showField ? (
+        <form
+          className="field"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void apply();
+          }}
+        >
+          <label className="field__label" htmlFor={id}>
+            {labels.discountCode}
+          </label>
+          <div className="cart-discounts__entry">
+            <input
+              className="input"
+              id={id}
+              type="text"
+              maxLength={50}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              aria-invalid={refusal !== null}
+              aria-describedby={refusal === null ? undefined : `${id}-refusal`}
+              value={typed}
+              onChange={(event) => {
+                setTyped(event.target.value);
+                setRefusal(null);
+              }}
+            />
+            <button type="submit" className="button button--secondary" aria-disabled={applying}>
+              {labels.applyCode}
+            </button>
+          </div>
+          {refusal === null ? null : (
+            <p className="cart-line__problem" id={`${id}-refusal`} role="alert">
+              {refusal}
+            </p>
+          )}
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 /** The cart's lines, notices and totals, with every state it can be in. */
 export function CartContents({
   labels,
   showNote,
+  showDiscountCode,
   emptyAction,
   footer,
 }: {
   readonly labels: CartLabels;
   readonly showNote: boolean;
+  /** Whether there is a field for a discount code; one the cart has always shows. */
+  readonly showDiscountCode: boolean;
   /** A way on from an empty cart, rendered by the server. */
   readonly emptyAction: ReactNode;
   /** Under the totals, rendered by the server; the drawer links to the cart's page. */
@@ -364,6 +473,12 @@ export function CartContents({
               }}
             />
           ) : null}
+          <DiscountCodes
+            codes={cart.discountCodes}
+            labels={labels}
+            showField={showDiscountCode}
+            onRemoved={() => rootRef.current?.focus()}
+          />
           <Totals cart={cart} labels={labels} />
           {footer}
         </>
@@ -456,6 +571,7 @@ export function CartDrawer({
             <CartContents
               labels={labels}
               showNote={false}
+              showDiscountCode={false}
               emptyAction={emptyAction}
               footer={footer}
             />

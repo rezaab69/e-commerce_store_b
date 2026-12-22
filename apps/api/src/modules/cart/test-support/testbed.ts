@@ -1,7 +1,10 @@
 // The cart use cases over memory (unit tests): carts and lines in maps, variants and stock the test
 // sets, a clock it moves, and tokens that are their own hash.
-import type { Uuid } from '@sb/core';
+import { appError, err, money, ok, type Uuid } from '@sb/core';
 
+import { multiplyMoney, sumMoney } from '@sb/pricing';
+
+import type { Basket, DiscountRefusal, EvaluatedCode } from '../../discounts/index.ts';
 import { CartUseCases } from '../application/carts.ts';
 import { CartCleanup } from '../application/cleanup.ts';
 import type {
@@ -19,12 +22,8 @@ function uuid(n: number): Uuid {
   return `0193a9c4-1a2b-7c3d-8e4f-${n.toString(16).padStart(12, '0')}` as Uuid;
 }
 
-interface StoredCart extends CartRecord {
-  readonly email: string | null;
-}
-
 class MemoryCarts implements CartRepository {
-  readonly carts = new Map<Uuid, StoredCart>();
+  readonly carts = new Map<Uuid, CartRecord>();
   readonly stored = new Map<Uuid, CartLineRecord & { readonly cartId: Uuid }>();
   locks = 0;
   seenWrites = 0;
@@ -63,7 +62,7 @@ class MemoryCarts implements CartRepository {
   }
 
   insertCart(record: CartRecord): Promise<void> {
-    this.carts.set(record.id, { ...record, email: null });
+    this.carts.set(record.id, record);
     return Promise.resolve();
   }
 
@@ -134,6 +133,11 @@ export interface CartTestbed {
   /** Sets or removes (with `undefined`) a variant shoppers can buy. */
   readonly variants: Map<Uuid, CartVariant>;
   readonly stock: Map<Uuid, LiveStock>;
+  /**
+   * Percentages by code, in upper case, with the subtotal they need: a stand-in for the discounts
+   * module, whose own rules its tests prove.
+   */
+  readonly discounts: Map<string, { readonly bps: number; readonly minimum: number }>;
   /** A new variant on sale at `priceAmount`, unlimited unless `stock` says. */
   addVariant(priceAmount: number, stock?: LiveStock): Uuid;
   /** Moves the clock on. */
@@ -147,6 +151,18 @@ export function cartTestbed(): CartTestbed {
   const carts = new MemoryCarts();
   const variants = new Map<Uuid, CartVariant>();
   const stock = new Map<Uuid, LiveStock>();
+  const discounts = new Map<string, { readonly bps: number; readonly minimum: number }>();
+  const refusalOf = (code: string, basket: Basket): DiscountRefusal | null => {
+    const discount = discounts.get(code.toUpperCase());
+    if (discount === undefined) return { reason: 'not_found' };
+    const subtotal = sumMoney(
+      basket.currency,
+      basket.lines.map(({ unitPrice, quantity }) => multiplyMoney(unitPrice, quantity)),
+    );
+    return subtotal.amount < discount.minimum
+      ? { reason: 'minimum_subtotal', minimum: money(discount.minimum, basket.currency) }
+      : null;
+  };
   const clock = { now: () => new Date(now) };
   const ids = { next: () => uuid(next++) };
   let tokens = 0;
@@ -175,6 +191,37 @@ export function cartTestbed(): CartTestbed {
           ),
         ),
     },
+    discounts: {
+      evaluate: (codes: readonly string[], basket: Basket) =>
+        Promise.resolve(
+          codes.map((code): EvaluatedCode => {
+            const refusal = refusalOf(code, basket);
+            const percentageBps = discounts.get(code)?.bps ?? 0;
+            const base = { code, title: '' };
+            return {
+              ...base,
+              kind: refusal?.reason === 'not_found' ? null : 'percentage',
+              refusal,
+              pricing:
+                refusal === null
+                  ? { ...base, id: code, kind: 'percentage', percentageBps, target: 'order' }
+                  : null,
+            };
+          }),
+        ),
+      check: (code: string, basket: Basket) => {
+        const refusal = refusalOf(code, basket);
+        return Promise.resolve(
+          refusal === null
+            ? ok(code.toUpperCase())
+            : err(
+                appError('discount_not_applicable', 'It does not apply.', {
+                  meta: { reason: refusal.reason },
+                }),
+              ),
+        );
+      },
+    },
     taxes: {
       beforeDestination: () =>
         Promise.resolve({ pricesIncludeTax: false, taxShipping: false, rates: [] }),
@@ -193,6 +240,7 @@ export function cartTestbed(): CartTestbed {
     carts,
     variants,
     stock,
+    discounts,
     addVariant(priceAmount, level) {
       const id = ids.next();
       variants.set(id, {

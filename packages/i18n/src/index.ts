@@ -12,6 +12,7 @@ export {
   type SupportedLocale,
 } from './catalog.ts';
 export { type CountryOption, countryOptions } from './countries.ts';
+export { dateTimeInputOf, parseDateTimeInput } from './date-time-input.ts';
 export {
   createFormatters,
   type DateStyle,

@@ -65,7 +65,16 @@ export function sampleCart(empty: boolean): CartAnswer {
       ],
       itemCount: 8,
       subtotal: '$138.00',
-      total: '$138.00',
+      discount: '$13.80',
+      discountCodes: [
+        {
+          code: 'LANTERNS10',
+          title: 'Lantern week',
+          effect: t('storefront.cart.discount.amountOff', { amount: '$13.80' }),
+          problem: null,
+        },
+      ],
+      total: '$124.20',
       announcement: t('storefront.cart.items', { count: 8 }),
       notices: [
         {

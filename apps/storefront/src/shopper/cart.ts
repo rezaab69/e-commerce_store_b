@@ -9,6 +9,7 @@ import {
   CART_NOTE_MAX_LENGTH,
   CartLineId,
   CartLineInput,
+  DISCOUNT_CODE_MAX_LENGTH,
   ProductId,
 } from '@sb/contracts';
 import type { Clock } from '@sb/core';
@@ -57,7 +58,7 @@ export interface CartRequestScope {
   readonly onFailure: (error: unknown) => void;
 }
 
-export type CartAction = 'read' | 'add' | 'change' | 'note';
+export type CartAction = 'read' | 'add' | 'change' | 'note' | 'discount';
 
 const additionSchema = CartLineInput.pick({ variantId: true, quantity: true, properties: true });
 const changeSchema = z.object({
@@ -65,6 +66,10 @@ const changeSchema = z.object({
   quantity: z.int().min(0).max(CART_LINE_QUANTITY_MAX),
 });
 const noteSchema = z.object({ note: z.string().max(CART_NOTE_MAX_LENGTH) });
+const discountSchema = z.object({
+  code: z.string().trim().min(1).max(DISCOUNT_CODE_MAX_LENGTH),
+  applied: z.boolean(),
+});
 
 /** What the product form posts without JavaScript (`id`, `quantity`). */
 /** What a posted product form asks for, or the page that lets the shopper ask again. */
@@ -227,6 +232,18 @@ function changeOf(
         scope.api(token).updateCart({ params: { cartId }, body: { note } }),
       );
   }
+  if (action === 'discount') {
+    const parsed = discountSchema.safeParse(body);
+    if (!parsed.success) return null;
+    const { code, applied } = parsed.data;
+    return (shopper) =>
+      changed(scope, shopper, ({ cartId, token }) => {
+        const api = scope.api(token);
+        return applied
+          ? api.applyCartDiscountCode({ params: { cartId }, body: { code } })
+          : api.removeCartDiscountCode({ params: { cartId, code } });
+      });
+  }
   const parsed = changeSchema.safeParse(body);
   if (!parsed.success) return null;
   const { lineId, quantity } = parsed.data;
@@ -284,7 +301,11 @@ async function respond(scope: CartRequestScope, action: CartAction, body: unknow
       const now = await read(scope, shopper);
       // The line was removed elsewhere, or the cart is gone: what was asked for is moot.
       const moot = isGone(error);
-      return answered(scope, now, moot ? null : refusalText(error.problem, text.t));
+      return answered(
+        scope,
+        now,
+        moot ? null : refusalText(error.problem, now.cart?.currency ?? scope.currency, text),
+      );
     }
   } catch (error) {
     scope.onFailure(error);
