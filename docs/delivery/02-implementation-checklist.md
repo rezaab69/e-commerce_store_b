@@ -1693,6 +1693,7 @@ Notes:
 Notes:
 
 - **Schema** (P4.2.1): migration `0018_carts.sql`, `tenant.carts` and `tenant.cart_lines`, and the nightly `scheduled.cart_cleanup`. A line also keeps what the shopper last saw (price, availability, titles), which data model §6 did not have. `cart_lines.variant_id` has no foreign key, so that a deleted variant leaves a line that can say so; `carts.customer_id` gets its key with customers (P4-WP3).
+- **Corrected before the merge** by migration `0020_cart_amounts.sql`: the price a line keeps was an `integer`, so a product above 2,147,483,647 minor units, an ordinary price in some currencies, answered 500 when added. It is now `bigint`, with an integration test at the catalog's highest price. The migration also adds the `pii` tags the `carts` table lacked.
 - **Cart routes** (P4.2.2): `CART_ROUTES` in `@sb/contracts`, apart from the Storefront API's reading routes because they are never cached. The token travels in `X-Cart-Token`. `Idempotency-Key` works on added lines but not on `POST /carts`, whose answer holds the token.
 - **Purchasable quantity** (P4.2.3) is counted over all the cart's lines of a variant. A shopper can always lower a quantity, also of a line no longer sold.
 - **Notices** (P4.2.5) are told once by the API; the storefront's browser code keeps them until dismissed. Totals have no taxes, shipping or discounts before P4-WP4 and P4-WP5, and the page says that shipping and taxes come at checkout.

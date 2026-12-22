@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  AMOUNT_MAX,
   CART_TOKEN_HEADER,
   etagOf,
   IDEMPOTENCY_KEY_HEADER,
@@ -136,6 +137,14 @@ afterAll(async () => {
 beforeEach(() => harness.resetRateLimits());
 
 describe('the cart (P4-WP2)', () => {
+  it('holds the dearest product the catalog allows', async () => {
+    const dearest = await product(AMOUNT_MAX);
+
+    const cart = await newCart({ lines: [{ variantId: dearest.variantId, quantity: 2 }] });
+
+    expect((await read(cart)).totals.total.amount).toBe(2 * AMOUNT_MAX);
+  });
+
   it('adds, changes and removes lines, and is there on the next visit', async () => {
     const mug = await product(1_250);
     const cart = await newCart({ note: 'Gift' });

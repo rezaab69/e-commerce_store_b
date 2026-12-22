@@ -141,6 +141,13 @@
       "when": 1797914111019,
       "tag": "0019_cart_template",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797928829744,
+      "tag": "0020_cart_amounts",
+      "breakpoints": true
     }
   ]
 }

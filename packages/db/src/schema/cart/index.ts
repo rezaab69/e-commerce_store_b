@@ -7,6 +7,7 @@
 // sets them from its injected clock.
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   foreignKey,
@@ -79,7 +80,7 @@ export const cartLines = tenantTable(
     /** The place among the cart's lines, in the order they were added. */
     position: integer().notNull(),
     /** The unit price the shopper last saw, in minor units. */
-    seenPriceAmount: integer().notNull(),
+    seenPriceAmount: bigint({ mode: 'number' }).notNull(),
     /** Whether the shopper last saw the line as one that could be bought. */
     seenAvailable: boolean().notNull(),
     /** Its titles when last seen, shown once the variant is gone. */
