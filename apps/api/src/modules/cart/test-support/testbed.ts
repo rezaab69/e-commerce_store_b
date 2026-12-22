@@ -160,6 +160,7 @@ export function cartTestbed(): CartTestbed {
     tokens: {
       create: () => `token-${String((tokens += 1)).padStart(37, '0')}`,
       hash: (token: string) => `hash:${token}`,
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- a test double without secrets: infrastructure/cart-tokens.ts compares in constant time
       matches: (token: string, hash: string) => hash === `hash:${token}`,
     },
     lifetimeDays: 30,
