@@ -195,7 +195,13 @@ describe('decideRoute', () => {
     });
 
     it('sends the cart’s endpoints to the shopper’s routes, kept nowhere, in a preview too', () => {
-      for (const path of ['/cart/data', '/cart/add', '/cart/change', '/cart/note?preview=tok']) {
+      for (const path of [
+        '/cart/data',
+        '/cart/add',
+        '/cart/change',
+        '/cart/discount',
+        '/cart/note?preview=tok',
+      ]) {
         expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
           kind: 'live',
           rewrite: `/shopper/${STORE.id}${path}`,

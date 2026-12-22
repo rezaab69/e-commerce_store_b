@@ -8,6 +8,7 @@ import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
 import { CustomersModule } from '../customers/index.ts';
+import { CartDiscounts, DiscountsModule } from '../discounts/index.ts';
 import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
 import { MediaModule } from '../media/index.ts';
 import { StoreTaxes, TaxModule } from '../tax/index.ts';
@@ -25,7 +26,14 @@ import { CartsController } from './interface/carts.controller.ts';
 
 /** The cart module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, CustomersModule, InventoryModule, MediaModule, TaxModule],
+  imports: [
+    CatalogModule,
+    CustomersModule,
+    DiscountsModule,
+    InventoryModule,
+    MediaModule,
+    TaxModule,
+  ],
   controllers: [CartsController],
   providers: [
     {
@@ -37,6 +45,7 @@ import { CartsController } from './interface/carts.controller.ts';
         UnitOfWork,
         StorefrontCatalog,
         InventoryAvailability,
+        CartDiscounts,
         StoreTaxes,
       ],
       useFactory: (
@@ -46,6 +55,7 @@ import { CartsController } from './interface/carts.controller.ts';
         units: UnitOfWork,
         catalog: StorefrontCatalog,
         stock: InventoryAvailability,
+        discounts: CartDiscounts,
         taxes: StoreTaxes,
       ) =>
         new CartUseCases({
@@ -54,6 +64,7 @@ import { CartsController } from './interface/carts.controller.ts';
           carts: cartRepositoryOf(units),
           catalog,
           stock,
+          discounts,
           taxes,
           tokens: cartTokens,
           lifetimeDays: env.CART_LIFETIME_DAYS,

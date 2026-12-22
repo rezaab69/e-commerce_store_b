@@ -169,6 +169,13 @@
       "when": 1797941713481,
       "tag": "0023_shipping_tax",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797954767551,
+      "tag": "0024_discounts",
+      "breakpoints": true
     }
   ]
 }

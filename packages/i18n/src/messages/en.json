@@ -63,6 +63,7 @@
       "onlineStore": "Online store",
       "themes": "Themes",
       "customers": "Customers",
+      "discounts": "Discounts",
       "settingsCustomerAccounts": "Customer accounts",
       "settingsShipping": "Shipping & delivery",
       "settingsTaxes": "Taxes"
@@ -1306,6 +1307,184 @@
         "chooseRegion": "Choose from the list"
       }
     },
+    "discounts": {
+      "title": "Discounts",
+      "add": "Create discount",
+      "search": "Search discounts",
+      "state": "Status",
+      "anyState": "Any status",
+      "states": {
+        "active": "Active",
+        "scheduled": "Scheduled",
+        "expired": "Expired",
+        "disabled": "Off"
+      },
+      "sort": "Sort by",
+      "sorts": {
+        "createdAtDesc": "Newest",
+        "createdAt": "Oldest",
+        "updatedAtDesc": "Last updated"
+      },
+      "loading": "Loading discounts",
+      "noMatchTitle": "No discounts match",
+      "noMatchDescription": "Try other words or fewer filters.",
+      "emptyTitle": "Offer your first discount",
+      "emptyDescription": "Create a code that shoppers enter in their cart for a percentage or an amount off, or for free shipping.",
+      "pages": "Discount pages",
+      "columns": {
+        "code": "Code",
+        "discount": "Discount",
+        "state": "Status",
+        "used": "Used",
+        "dates": "Dates"
+      },
+      "values": {
+        "percentage": "{percent} off",
+        "fixedAmount": "{amount} off",
+        "freeShipping": "Free shipping"
+      },
+      "scopes": {
+        "order": "the whole order",
+        "products": "{count, plural, one {# product} other {# products}}",
+        "collections": "{count, plural, one {# collection} other {# collections}}"
+      },
+      "summary": "{value}, {scope}",
+      "used": "{used}",
+      "usedOf": "{used} of {limit}",
+      "from": "From {start}",
+      "between": "{start} to {end}",
+      "editor": {
+        "loading": "Loading the discount",
+        "newTitle": "Create discount",
+        "back": "Discounts",
+        "created": "Discount created",
+        "saved": "Discount saved",
+        "saveFailed": "The discount was not saved",
+        "conflictTitle": "Someone else changed this discount",
+        "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
+        "readOnly": "You can view this discount, but your role does not let you change it.",
+        "code": "Code",
+        "codeDescription": "Shoppers enter the code in their cart, in upper or lower case. A cart takes one code.",
+        "value": "Discount",
+        "conditions": "Conditions",
+        "conditionsDescription": "Counted over everything in the cart, before discounts. Leave a field empty for no condition.",
+        "limits": "Limits",
+        "limitsDescription": "A use counts from the moment a shopper goes on to pay, and is given back if they do not finish. Leave a field empty for no limit.",
+        "dates": "Dates",
+        "datesDescription": "In your store’s time zone, {timeZone}.",
+        "kinds": {
+          "percentage": "Percentage",
+          "fixedAmount": "Fixed amount",
+          "freeShipping": "Free shipping"
+        },
+        "scopes": {
+          "order": "The whole order",
+          "products": "Chosen products",
+          "collections": "Chosen collections"
+        },
+        "fields": {
+          "code": "Discount code",
+          "title": "Name shown to shoppers",
+          "enabled": "Shoppers can use this code",
+          "kind": "Type",
+          "percent": "Percentage off",
+          "amount": "Amount off ({currency})",
+          "scope": "Applies to",
+          "minSubtotal": "Minimum order value ({currency})",
+          "minQuantity": "Minimum number of items",
+          "usageLimit": "Uses in total",
+          "usageLimitPerCustomer": "Uses per customer",
+          "startsAt": "Starts",
+          "endsAt": "Ends"
+        },
+        "titleHelp": "Optional. Shown beside the code, for example “Summer sale”.",
+        "amountHelp": "Taken off once per order, and never more than the items cost.",
+        "freeShippingHelp": "Shipping costs nothing, whichever rate the shopper chooses.",
+        "customerHelp": "Customers are recognized by their account and by their email address.",
+        "startsHelp": "Empty starts it when you save.",
+        "endsHelp": "Empty keeps it running.",
+        "targets": {
+          "products": "Products",
+          "collections": "Collections",
+          "addProducts": "Add products",
+          "addCollections": "Add collections",
+          "emptyProducts": "Choose at least one product.",
+          "emptyCollections": "Choose at least one collection.",
+          "gone": "No longer in your catalog",
+          "remove": "Remove {title}"
+        },
+        "usage": "Usage",
+        "usedCount": "{count, plural, =0 {Not used yet.} one {Used once.} other {Used # times.}}",
+        "usedOfLimit": "{used} of {limit} uses.",
+        "stateHelp": {
+          "active": "Shoppers can use it now.",
+          "scheduled": "Starts on {date}.",
+          "expired": "Ended on {date}.",
+          "disabled": "Turned off."
+        },
+        "delete": "Delete discount",
+        "deleteTitle": "Delete the code {code}?",
+        "deleteDescription": "Carts that hold the code no longer get the discount. This cannot be undone.",
+        "deleteConfirm": "Delete",
+        "deleted": "{code} deleted",
+        "deleteFailed": "The discount was not deleted",
+        "keptOnceUsed": "A discount that has been used cannot be deleted. Turn it off instead.",
+        "cancel": "Cancel",
+        "unsavedNew": "New discount",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "create": "Create discount",
+        "save": "Save",
+        "errors": {
+          "code": {
+            "tooSmall": "Enter a code.",
+            "tooBig": "Use at most 50 characters.",
+            "invalidFormat": "Use letters, digits, hyphens and underscores, without spaces.",
+            "taken": "Another discount has this code."
+          },
+          "title": {
+            "tooBig": "Use at most 100 characters."
+          },
+          "percent": {
+            "invalidPercent": "Enter a percentage above 0 and up to 100, such as 15."
+          },
+          "amount": {
+            "invalidAmount": "Enter an amount above 0."
+          },
+          "minSubtotal": {
+            "invalidAmount": "Enter an amount above 0, or leave it empty."
+          },
+          "minQuantity": {
+            "invalidNumber": "Enter a whole number above 0, or leave it empty."
+          },
+          "usageLimit": {
+            "invalidNumber": "Enter a whole number above 0, or leave it empty."
+          },
+          "usageLimitPerCustomer": {
+            "invalidNumber": "Enter a whole number above 0, or leave it empty."
+          },
+          "startsAt": {
+            "invalidDate": "Enter a date and a time."
+          },
+          "endsAt": {
+            "invalidDate": "Enter a date and a time, or leave it empty.",
+            "invalidRange": "The end must be after the start."
+          },
+          "products": {
+            "tooSmall": "Choose at least one product.",
+            "tooBig": "Choose at most 100 products.",
+            "notFound": "One of these products no longer exists."
+          },
+          "collections": {
+            "tooSmall": "Choose at least one collection.",
+            "tooBig": "Choose at most 100 collections.",
+            "notFound": "One of these collections no longer exists."
+          }
+        }
+      }
+    },
     "inventory": {
       "title": "Inventory",
       "description": "What is on hand, committed to orders and available to sell, by variant.",
@@ -1830,7 +2009,21 @@
       "refusedTooMany": "The cart cannot hold that many.",
       "refusedPaying": "This cart is being paid for, so it cannot change now.",
       "refusedBusy": "That was too quick. Please wait a moment and try again.",
-      "failed": "The cart could not be changed. Please try again."
+      "failed": "The cart could not be changed. Please try again.",
+      "discount": {
+        "amountOff": "{amount} off",
+        "freeShipping": "Free shipping at checkout",
+        "notFound": "This code is not valid. Check its spelling.",
+        "notActive": "This code cannot be used at the moment.",
+        "notStarted": "This code cannot be used yet.",
+        "expired": "This code has expired.",
+        "usageLimitReached": "This code has been used up.",
+        "customerLimitReached": "You have used this code as often as it allows.",
+        "noEligibleItems": "This code does not apply to anything in your cart.",
+        "minimumSubtotal": "This code needs an order of at least {amount}.",
+        "minimumQuantity": "{count, plural, one {This code needs at least # item in the cart.} other {This code needs at least # items in the cart.}}",
+        "notApplicable": "This code does not apply to your cart."
+      }
     },
     "seo": {
       "home": "Shop {store} online.",

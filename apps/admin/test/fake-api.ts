@@ -55,6 +55,8 @@ const OWNER_PERMISSIONS = [
   'settings:write',
   'customers:read',
   'customers:write',
+  'discounts:read',
+  'discounts:write',
   'staff:manage',
   'products:read',
   'products:write',
@@ -396,6 +398,27 @@ export const CUSTOMER: Answer<'getCustomer'> = {
   addresses: [CUSTOMER_ADDRESS],
 };
 
+export const DISCOUNT: Answer<'getDiscount'> = {
+  id: 'disc_01h455vb4pex5vsknk084sn02q',
+  code: 'LAMPS15',
+  title: 'Winter lamps',
+  value: { kind: 'percentage', percentageBps: 1_250 },
+  target: { type: 'products', items: [{ id: IDS.product, title: 'Desk lamp' }] },
+  minSubtotal: { amount: 5_000 },
+  minQuantity: null,
+  usageLimit: 100,
+  usageLimitPerCustomer: 1,
+  startsAt: '2026-12-01T09:00:30.000Z',
+  endsAt: null,
+  enabled: true,
+  state: 'active',
+  currency: 'EUR',
+  usedCount: 0,
+  createdAt: '2026-12-01T09:00:30.000Z',
+  updatedAt: '2026-12-01T09:00:30.000Z',
+  version: 3,
+};
+
 export const MEMBERS: Answer<'listMembers'> = {
   data: [
     {
@@ -681,6 +704,8 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     listCustomers: () =>
       Promise.resolve({ data: [CUSTOMER], page: { nextCursor: null, hasMore: false } }),
     getCustomer: () => Promise.resolve(CUSTOMER),
+    listDiscounts: () => Promise.resolve(page([DISCOUNT])),
+    getDiscount: () => Promise.resolve(DISCOUNT),
     listRoles: () => Promise.resolve(ROLES),
     listMembers: () => Promise.resolve(MEMBERS),
     listInvitations: () =>

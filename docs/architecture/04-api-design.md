@@ -287,7 +287,7 @@ Store level — all under `/stores/{storeId}`:
 | `GET /pages/{handle}` · `GET /blogs/{handle}` · `GET /blogs/{handle}/articles/{articleHandle}` · `GET /policies/{type}` · `GET /redirects/resolve` | Content | P3–P5 |
 | `POST /carts` · `GET, PATCH /carts/{id}` · `POST /carts/{id}/lines` · `PATCH, DELETE /carts/{id}/lines/{lineId}` | Cart (P4-WP2). Creating one answers its token, once; every other route needs it in `X-Cart-Token`. A missing or wrong token, an expired cart and another store's cart all answer the same 404. Every answer is the whole cart with totals, each line's availability and notices, `no-store`. Changes take no `If-Match`: they apply one after the other to the cart's current state | P4 |
 | `POST /carts/claim` | Makes a cart the signed-in customer's and merges the one they left on another device (commerce flows §3). Answers the cart with a new token | P4 |
-| `POST /carts/{id}/discount-codes` · `DELETE /carts/{id}/discount-codes/{code}` | Discount codes | P4 |
+| `POST /carts/{id}/discount-codes` · `DELETE /carts/{id}/discount-codes/{code}` | Apply a discount code in the place of the cart's own, or remove it; both answer the cart. The reasons of a 422 `discount_not_applicable`: [commerce flows §9](06-commerce-flows.md#9-discounts) | P4 |
 | `GET /carts/{id}/shipping-rates` · `PUT /carts/{id}/shipping-rate` · `GET /carts/{id}/payment-methods` | Checkout options | P4 |
 | `POST /carts/{id}/payment-sessions` · `POST /carts/{id}/complete` | Payment and order creation (idempotent) | P4 |
 | `GET /orders/{token}` | Order status page data | P4 |

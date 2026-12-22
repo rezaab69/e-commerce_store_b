@@ -28,6 +28,8 @@ const LABELS: CartLabels = {
   later: 'Shipping and taxes are worked out at checkout.',
   laterWithTax: 'Taxes are included. Shipping is worked out at checkout.',
   note: 'Note for the store',
+  discountCode: 'Discount code',
+  applyCode: 'Apply',
 };
 
 function line(id: string, changes: Partial<ShownCartLine> = {}): ShownCartLine {
@@ -55,6 +57,7 @@ function cartOf(lines: ShownCartLine[], changes: Partial<ShownCart> = {}): Shown
     itemCount,
     subtotal: '$50.00',
     discount: null,
+    discountCodes: [],
     total: '$48.00',
     taxesIncluded: false,
     note: '',
@@ -97,10 +100,11 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-const contents = (showNote = false) => (
+const contents = (showNote = false, showDiscountCode = false) => (
   <CartContents
     labels={LABELS}
     showNote={showNote}
+    showDiscountCode={showDiscountCode}
     emptyAction={<a href="/collections">Continue shopping</a>}
     footer={<a href="/cart">View cart</a>}
   />
@@ -252,6 +256,72 @@ describe('the cart’s contents', () => {
     fireEvent.blur(note);
     await answered();
     expect(bodies()).toEqual([{ note: 'Ring once' }]);
+  });
+});
+
+describe('a discount code', () => {
+  const code = { code: 'TEN', title: 'Summer', effect: '$4.80 off', problem: null };
+
+  it('is entered on the page, and says beside the field why it was refused', async () => {
+    answers(cartOf([line('a')]));
+    render(contents(false, true));
+    await answered();
+    const field = screen.getByLabelText('Discount code');
+    const apply = screen.getByRole('button', { name: 'Apply' });
+    fireEvent.click(apply);
+    expect(bodies()).toEqual([]);
+
+    answers(cartOf([line('a')]), 'This code has expired.');
+    fireEvent.change(field, { target: { value: ' ten ' } });
+    fireEvent.click(apply);
+    await answered();
+    expect(screen.getAllByRole('alert').map((alert) => alert.textContent)).toEqual([
+      'This code has expired.',
+    ]);
+    expect(field.getAttribute('aria-invalid')).toBe('true');
+    expect(field).toHaveProperty('value', ' ten ');
+    fireEvent.change(field, { target: { value: 'ten' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    answers(cartOf([line('a')], { discount: '$4.80', discountCodes: [code] }));
+    fireEvent.click(apply);
+    await answered();
+    expect(screen.getByText('$4.80 off')).toBeTruthy();
+    expect(field).toHaveProperty('value', '');
+    expect(bodies()).toEqual([
+      { code: 'ten', applied: true },
+      { code: 'ten', applied: true },
+    ]);
+  });
+
+  it('says that nothing answered, and keeps what was typed', async () => {
+    answers(cartOf([line('a')]));
+    render(contents(false, true));
+    await answered();
+    fetchMock.mockRejectedValue(new Error('offline'));
+    const field = screen.getByLabelText('Discount code');
+    fireEvent.change(field, { target: { value: 'TEN' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    await answered();
+    expect(screen.getByRole('alert').textContent).toBe('Your cart could not be changed.');
+    expect(field).toHaveProperty('value', 'TEN');
+  });
+
+  it('is removed in the drawer too, where there is no field for one', async () => {
+    const problem = 'This code needs an order of at least $50.00.';
+    answers(
+      cartOf([line('a')], { discountCodes: [{ ...code, title: null, effect: null, problem }] }),
+    );
+    render(contents());
+    await answered();
+    expect(screen.queryByLabelText('Discount code')).toBeNull();
+    expect(screen.getByText(problem)).toBeTruthy();
+    answers(cartOf([line('a')]));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove TEN' }));
+    expect(screen.queryByText('TEN')).toBeNull();
+    expect(document.activeElement?.className).toBe('cart');
+    await answered();
+    expect(bodies()).toEqual([{ code: 'TEN', applied: false }]);
   });
 });
 

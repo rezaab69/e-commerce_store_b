@@ -16,6 +16,8 @@ export const CART_PATHS = Object.freeze({
   change: '/cart/change',
   /** POST `{ note }`. */
   note: '/cart/note',
+  /** POST `{ code, applied }`: applies a discount code, or removes it. */
+  discount: '/cart/discount',
 });
 
 interface ShownCartImage {
@@ -50,12 +52,26 @@ export interface CartNoticeText {
   readonly text: string;
 }
 
+/** A discount code of the cart (DSC-001; P4.5.4). */
+export interface ShownCartDiscountCode {
+  /** As the merchant writes it. */
+  readonly code: string;
+  /** The merchant's name for it; `null` without one. */
+  readonly title: string | null;
+  /** What it does, as "$5.00 off"; `null` while it takes nothing off. */
+  readonly effect: string | null;
+  /** Why it does not apply to the cart as it is; `null` when it does. */
+  readonly problem: string | null;
+}
+
 export interface ShownCart {
   readonly lines: readonly ShownCartLine[];
   readonly itemCount: number;
   readonly subtotal: string;
   /** `null` without a discount. */
   readonly discount: string | null;
+  /** The codes the shopper entered, applying or not; a cart takes one at a time. */
+  readonly discountCodes: readonly ShownCartDiscountCode[];
   readonly total: string;
   /** Whether the prices include their tax (TAX-001): the cart then does not promise to add it. */
   readonly taxesIncluded: boolean;
@@ -119,6 +135,9 @@ const isCart = shaped({
   itemCount: isCount,
   subtotal: isText,
   discount: isTextOrNull,
+  discountCodes: listOf(
+    shaped({ code: isText, title: isTextOrNull, effect: isTextOrNull, problem: isTextOrNull }),
+  ),
   total: isText,
   note: isText,
   checkoutReady: isFlag,

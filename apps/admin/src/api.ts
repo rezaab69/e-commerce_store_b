@@ -8,6 +8,7 @@ import {
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
+  DISCOUNT_ROUTES,
   SHIPPING_ROUTES,
   TAX_ROUTES,
   INVENTORY_ROUTES,
@@ -37,6 +38,7 @@ const ADMIN_ROUTES = [
   ...CATALOG_ROUTES,
   ...COLLECTION_ROUTES,
   ...CUSTOMER_ROUTES,
+  ...DISCOUNT_ROUTES,
   ...SHIPPING_ROUTES,
   ...TAX_ROUTES,
   ...INVENTORY_ROUTES,
@@ -213,6 +215,7 @@ export type Product = Answer<'getProduct'>;
 export type ProductSummary = Answer<'listProducts'>['data'][number];
 export type Collection = Answer<'getCollection'>;
 export type Customer = Answer<'getCustomer'>;
+export type Discount = Answer<'getDiscount'>;
 export type CustomerSummary = Answer<'listCustomers'>['data'][number];
 export type Media = Answer<'getMedia'>;
 export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
@@ -302,6 +305,33 @@ export function collectionProductsQuery(
       } while (cursor !== undefined);
       return products;
     },
+  });
+}
+
+/** A page of the store's discounts (DSC-001). */
+export function discountsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listDiscounts'>,
+): AdminQuery<
+  Answer<'listDiscounts'>,
+  readonly ['stores', string, 'discounts', 'list', ListQuery<'listDiscounts'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'discounts', 'list', query] as const,
+    queryFn: ({ signal }) => api.listDiscounts({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function discountQuery(
+  api: AdminApi,
+  storeId: string,
+  discountId: string,
+): AdminQuery<Discount, readonly ['stores', string, 'discounts', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'discounts', discountId] as const,
+    queryFn: ({ signal }) => api.getDiscount({ params: { storeId, discountId } }, { signal }),
   });
 }
 

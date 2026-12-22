@@ -6,12 +6,14 @@
 import { Controller, Headers, Inject } from '@nestjs/common';
 import {
   addCartLine,
+  applyCartDiscountCode,
   CART_TOKEN_HEADER,
   CART_TOKEN_PATTERN,
   claimCart,
   createCart,
   CUSTOMER_TOKEN_HEADER,
   getCart,
+  removeCartDiscountCode,
   removeCartLine,
   type RouteInput,
   type RouteReplyBody,
@@ -191,5 +193,25 @@ export class CartsController {
     const key = this.#key(params.cartId, token);
     const lineId = uuidOf(ID_PREFIXES.cartLine, params.lineId);
     return this.#answer(caller, () => this.#carts.removeLine(key, lineId));
+  }
+
+  @Endpoint(applyCartDiscountCode)
+  applyDiscountCode(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, body }: RouteInput<typeof applyCartDiscountCode>,
+    @Headers(CART_TOKEN_HEADER) token: string | undefined,
+  ): Promise<CartBody> {
+    const key = this.#key(params.cartId, token);
+    return this.#answer(caller, () => this.#carts.applyDiscountCode(key, body.code));
+  }
+
+  @Endpoint(removeCartDiscountCode)
+  removeDiscountCode(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof removeCartDiscountCode>,
+    @Headers(CART_TOKEN_HEADER) token: string | undefined,
+  ): Promise<CartBody> {
+    const key = this.#key(params.cartId, token);
+    return this.#answer(caller, () => this.#carts.removeDiscountCode(key, params.code));
   }
 }

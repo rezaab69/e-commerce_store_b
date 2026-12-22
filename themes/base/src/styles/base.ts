@@ -382,6 +382,36 @@ export const baseStyles = css`
     text-decoration: underline;
     cursor: pointer;
   }
+  .cart-discounts {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .cart-discounts ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cart-discounts li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 1rem;
+  }
+  .cart-discounts__code {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .cart-discounts__entry {
+    display: flex;
+    gap: 0.5rem;
+  }
+  .cart-discounts__entry .input {
+    flex: 1;
+    min-inline-size: 0;
+  }
   .cart-totals {
     display: grid;
     grid-template-columns: 1fr auto;

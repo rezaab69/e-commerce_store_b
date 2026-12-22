@@ -1,7 +1,12 @@
 // A cart's amounts (CRT-002; commerce flows §2): the one totals engine (`@sb/pricing`) computes them
 // from live prices.
 import { type CurrencyCode, type Money, money, type Uuid } from '@sb/core';
-import { calculateTotals, multiplyMoney, type TotalsBreakdown } from '@sb/pricing';
+import {
+  calculateTotals,
+  multiplyMoney,
+  type PricingDiscount,
+  type TotalsBreakdown,
+} from '@sb/pricing';
 
 import type { LiveLine } from '../domain/cart.ts';
 import type { CartTaxes } from './ports.ts';
@@ -21,14 +26,15 @@ export interface PricedCart {
 
 /**
  * The cart's totals (commerce flows §2), recalculated from live prices. Lines no longer sold are
- * left out of the totals and shown at their last price. `taxes` says whether the prices include tax;
- * it has no rates and there is no shipping until the checkout knows the destination (P4-WP7), and
- * discounts join with P4-WP5.
+ * left out of the totals and shown at their last price. `discounts` are those that apply (§9).
+ * `taxes` says whether the prices include tax; it has no rates and there is no shipping until the
+ * checkout knows the destination (P4-WP7).
  */
 export function priceCart(
   currency: CurrencyCode,
   lines: readonly LiveLine[],
   taxes: CartTaxes,
+  discounts: readonly PricingDiscount[],
 ): PricedCart {
   const sold = lines.filter(({ variant }) => variant !== undefined);
   const totals = calculateTotals({
@@ -39,7 +45,7 @@ export function priceCart(
       quantity: line.quantity,
       taxable: variant?.taxable ?? true,
     })),
-    discounts: [],
+    discounts,
     shipping: null,
     tax: taxes,
   });

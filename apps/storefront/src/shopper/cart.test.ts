@@ -71,6 +71,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
       taxesIncluded: false,
       calculationVersion: 1,
     },
+    discounts: [],
     notices: [],
     checkoutReady: true,
     version: 2,
@@ -310,6 +311,7 @@ describe('reading the cart', () => {
         itemCount: 2,
         subtotal: '$48.00',
         discount: null,
+        discountCodes: [],
         taxesIncluded: false,
         total: '$48.00',
         note: 'Hi',
@@ -640,6 +642,9 @@ describe('changing the cart', () => {
     ['change', { lineId: LINE, quantity: 10_000 }],
     ['note', { note: 'x'.repeat(5_001) }],
     ['note', 'not json'],
+    ['discount', { code: ' ', applied: true }],
+    ['discount', { code: 'x'.repeat(51), applied: true }],
+    ['discount', { code: 'TEN' }],
   ] as const)('refuses %s with %j without asking the API', async (action, body) => {
     expect((await ask(action, [], { body, cookie: COOKIE })).response.status).toBe(400);
   });
@@ -647,6 +652,101 @@ describe('changing the cart', () => {
   it('refuses a body that is too long', async () => {
     const { response } = await ask('note', [], { body: { note: 'x'.repeat(70_000) } });
     expect(response.status).toBe(413);
+  });
+});
+
+describe('a discount code on the cart (P4.5.4)', () => {
+  const discount = (changes: Partial<CartBody['discounts'][number]> = {}) => ({
+    code: 'TEN-OFF',
+    title: 'Summer',
+    kind: 'percentage' as const,
+    applicable: true,
+    reason: null,
+    minimumSubtotal: null,
+    minimumQuantity: null,
+    amount: usd(480),
+    ...changes,
+  });
+
+  it('is applied and removed, and shown with what it does', async () => {
+    const applied = await ask(
+      'discount',
+      [
+        Response.json(
+          cartBody({
+            discounts: [
+              discount(),
+              discount({ code: 'SHIP', title: '', kind: 'free_shipping', amount: usd(0) }),
+            ],
+          }),
+        ),
+      ],
+      { body: { code: ' ten-off ', applied: true }, cookie: COOKIE },
+    );
+    expect(applied.answer?.cart?.discountCodes).toEqual([
+      { code: 'TEN-OFF', title: 'Summer', effect: '$4.80 off', problem: null },
+      { code: 'SHIP', title: null, effect: 'Free shipping at checkout', problem: null },
+    ]);
+    const removed = await ask('discount', [Response.json(cartBody())], {
+      body: { code: 'TEN-OFF', applied: false },
+      cookie: COOKIE,
+    });
+    expect([...applied.calls, ...removed.calls]).toEqual([
+      { route: `POST /${CART}/discount-codes`, token: TOKEN, body: { code: 'ten-off' } },
+      { route: `DELETE /${CART}/discount-codes/TEN-OFF`, token: TOKEN, body: undefined },
+    ]);
+  });
+
+  const REASONS = [
+    ['not_found', 'This code is not valid. Check its spelling.'],
+    ['not_active', 'This code cannot be used at the moment.'],
+    ['not_started', 'This code cannot be used yet.'],
+    ['expired', 'This code has expired.'],
+    ['usage_limit_reached', 'This code has been used up.'],
+    ['customer_limit_reached', 'You have used this code as often as it allows.'],
+    ['no_eligible_items', 'This code does not apply to anything in your cart.'],
+    ['minimum_subtotal', 'This code needs an order of at least $50.00.'],
+    ['minimum_quantity', 'This code needs at least 3 items in the cart.'],
+  ] as const;
+
+  it.each(REASONS)('that does not apply says so: %s', async (reason, message) => {
+    const meta = { reason, minimumAmount: 5_000, minimumQuantity: 3 };
+    const refused = await ask(
+      'discount',
+      [problem(422, 'discount_not_applicable', { meta }), Response.json(cartBody())],
+      { body: { code: 'TEN', applied: true }, cookie: COOKIE },
+    );
+    expect(refused.response.status).toBe(409);
+    expect(refused.answer).toMatchObject({ message, cart: { itemCount: 2 } });
+
+    // The same of one that the cart has and that no longer applies.
+    const held = discount({
+      applicable: false,
+      reason,
+      minimumSubtotal: usd(5_000),
+      minimumQuantity: 3,
+      amount: usd(0),
+    });
+    const { answer } = await ask('read', [Response.json(cartBody({ discounts: [held] }))], {
+      cookie: COOKIE,
+    });
+    expect(answer?.cart?.discountCodes).toEqual([
+      { code: 'TEN-OFF', title: 'Summer', effect: null, problem: message },
+    ]);
+  });
+
+  it.each([
+    {},
+    { reason: 'later' },
+    { reason: 'minimum_subtotal' },
+    { reason: 'minimum_quantity' },
+  ])('is refused in general words when the answer is incomplete (%j)', async (meta) => {
+    const { answer } = await ask(
+      'discount',
+      [problem(422, 'discount_not_applicable', { meta }), Response.json(cartBody())],
+      { body: { code: 'TEN', applied: true }, cookie: COOKIE },
+    );
+    expect(answer?.message).toBe('This code does not apply to your cart.');
   });
 });
 

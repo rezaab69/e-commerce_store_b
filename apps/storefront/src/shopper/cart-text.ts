@@ -1,8 +1,13 @@
 // A cart as the store's host shows it (P4.2.4): the API's cart with every amount formatted and
 // every sentence written in the store's language, so that the browser does neither.
-import type { Cart, CartNotice, Problem } from '@sb/contracts';
+import { type Cart, type CartNotice, DISCOUNT_REFUSALS, type Problem } from '@sb/contracts';
 import type { Formatters } from '@sb/i18n';
-import type { CartNoticeText, ShownCart, ShownCartLine } from '@sb/theme-sdk/runtime';
+import type {
+  CartNoticeText,
+  ShownCart,
+  ShownCartDiscountCode,
+  ShownCartLine,
+} from '@sb/theme-sdk/runtime';
 import type { z } from 'zod';
 
 import type { Translator } from '../i18n.ts';
@@ -10,6 +15,7 @@ import { moneyOf, previewPath, thumbnailOf } from '../render/suggest.ts';
 
 type CartBody = z.output<typeof Cart>;
 type LineBody = CartBody['lines'][number];
+type DiscountBody = CartBody['discounts'][number];
 
 export interface CartText {
   readonly formatters: Formatters;
@@ -94,6 +100,58 @@ function noticeText(
   };
 }
 
+/** Why a discount code does not apply: the reason, and the minimum it asks for. */
+function discountProblem(
+  reason: DiscountBody['reason'],
+  minimum: { readonly subtotal: LineBody['total'] | null; readonly quantity: number | null },
+  { formatters, t }: CartText,
+): string {
+  switch (reason) {
+    case 'not_active':
+      return t('storefront.cart.discount.notActive');
+    case 'not_started':
+      return t('storefront.cart.discount.notStarted');
+    case 'expired':
+      return t('storefront.cart.discount.expired');
+    case 'usage_limit_reached':
+      return t('storefront.cart.discount.usageLimitReached');
+    case 'customer_limit_reached':
+      return t('storefront.cart.discount.customerLimitReached');
+    case 'no_eligible_items':
+      return t('storefront.cart.discount.noEligibleItems');
+    case 'minimum_subtotal':
+      return minimum.subtotal === null
+        ? t('storefront.cart.discount.notApplicable')
+        : t('storefront.cart.discount.minimumSubtotal', {
+            amount: formatters.money(moneyOf(minimum.subtotal)),
+          });
+    case 'minimum_quantity':
+      return minimum.quantity === null
+        ? t('storefront.cart.discount.notApplicable')
+        : t('storefront.cart.discount.minimumQuantity', { count: minimum.quantity });
+    case 'not_found':
+      return t('storefront.cart.discount.notFound');
+    case null:
+      return t('storefront.cart.discount.notApplicable');
+  }
+}
+
+function shownDiscount(discount: DiscountBody, text: CartText): ShownCartDiscountCode {
+  const { formatters, t } = text;
+  const { code, title, kind, applicable, reason, amount } = discount;
+  const effect =
+    kind === 'free_shipping'
+      ? t('storefront.cart.discount.freeShipping')
+      : t('storefront.cart.discount.amountOff', { amount: formatters.money(moneyOf(amount)) });
+  const minimum = { subtotal: discount.minimumSubtotal, quantity: discount.minimumQuantity };
+  return {
+    code,
+    title: title === '' ? null : title,
+    effect: applicable ? effect : null,
+    problem: applicable ? null : discountProblem(reason, minimum, text),
+  };
+}
+
 export function shownCart(cart: CartBody, text: CartText): ShownCart {
   const { formatters, t } = text;
   const { totals } = cart;
@@ -111,6 +169,7 @@ export function shownCart(cart: CartBody, text: CartText): ShownCart {
     subtotal: formatters.money(moneyOf(totals.subtotal)),
     discount:
       totals.discountTotal.amount === 0 ? null : formatters.money(moneyOf(totals.discountTotal)),
+    discountCodes: cart.discounts.map((discount) => shownDiscount(discount, text)),
     total: formatters.money(moneyOf(totals.total)),
     taxesIncluded: totals.taxesIncluded,
     note: cart.note ?? '',
@@ -128,6 +187,7 @@ export function emptyCart(currency: string, { formatters, t }: CartText): ShownC
     itemCount: 0,
     subtotal: nothing,
     discount: null,
+    discountCodes: [],
     total: nothing,
     taxesIncluded: false,
     note: '',
@@ -143,8 +203,21 @@ function invalidText(errors: Problem['errors'], t: Translator): string {
   return codes.has('too_big') ? t('storefront.cart.refusedTooMany') : t('storefront.cart.failed');
 }
 
-/** Why the API refused a change, for the shopper. */
-export function refusalText(problem: Problem | null, t: Translator): string {
+/** Why the API refused a discount code; its minimum is in the cart's `currency`. */
+function refusedDiscount({ meta }: Problem, currency: string, text: CartText): string {
+  const { minimumAmount: amount, minimumQuantity: quantity } = meta;
+  const minimum = {
+    subtotal: typeof amount === 'number' ? { amount, currency } : null,
+    quantity: typeof quantity === 'number' ? quantity : null,
+  };
+  const reason = DISCOUNT_REFUSALS.find((known) => known === meta.reason) ?? null;
+  return discountProblem(reason, minimum, text);
+}
+
+/** Why the API refused a change of a cart in `currency`, for the shopper. */
+export function refusalText(problem: Problem | null, currency: string, text: CartText): string {
+  const { t } = text;
+  if (problem?.code === 'discount_not_applicable') return refusedDiscount(problem, currency, text);
   if (problem?.code === 'insufficient_stock') {
     const { available } = problem.meta;
     const count = typeof available === 'number' ? Math.max(0, available) : 0;

@@ -37,6 +37,10 @@ const ACTIONS = Object.freeze({
     pageCart().setQuantity(lineId, quantity)) satisfies CartStore['setQuantity'],
   remove: (lineId: string) => pageCart().setQuantity(lineId, 0),
   setNote: ((note) => pageCart().setNote(note)) satisfies CartStore['setNote'],
+  applyDiscountCode: ((code) =>
+    pageCart().applyDiscountCode(code)) satisfies CartStore['applyDiscountCode'],
+  removeDiscountCode: ((code) =>
+    pageCart().removeDiscountCode(code)) satisfies CartStore['removeDiscountCode'],
   refresh: () => pageCart().refresh(),
   dismissNotices: () => {
     pageCart().dismissNotices();

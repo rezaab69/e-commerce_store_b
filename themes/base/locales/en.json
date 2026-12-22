@@ -55,7 +55,9 @@
     "later": "Shipping and taxes are worked out at checkout.",
     "laterWithTax": "Taxes are included. Shipping is worked out at checkout.",
     "note": "Note for the store",
-    "needsScript": "Your cart needs JavaScript. Please turn it on in your browser to see and change it."
+    "needsScript": "Your cart needs JavaScript. Please turn it on in your browser to see and change it.",
+    "discountCode": "Discount code",
+    "applyCode": "Apply"
   },
   "collection": {
     "empty": "There are no products in this collection yet.",
@@ -238,7 +240,8 @@
     "mainCart": {
       "name": "Cart",
       "settings": {
-        "showNote": "Let shoppers write a note"
+        "showNote": "Let shoppers write a note",
+        "showDiscountCode": "Let shoppers enter a discount code"
       }
     },
     "notFound": {

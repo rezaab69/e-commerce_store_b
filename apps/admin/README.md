@@ -23,6 +23,7 @@ The merchant admin: a static single-page app built with Vite 8, React 19, TanSta
 | `src/lists/` | What every list screen shares: filters, sort and cursor kept in the URL (`pages.ts`), the debounced search box, filter chips, the load-failure banner, and `runBulk`, which runs a bulk action four products at a time until bulk jobs exist (P2-WP7) |
 | `src/media/` | Uploads (`upload.ts`: slot, file to storage, completion, waiting for the worker's inspection) and the media picker every image field uses |
 | `src/customers/` | The customer editor and the address dialog (P4-WP3): the form values and their translation to and from the API (`customer-form.ts`) |
+| `src/discounts/` | The discount editor (P4-WP5): the form values and their translation to and from the API (`discount-form.ts`), with dates in the store's time zone, and a discount in words (`discount-text.ts`) |
 | `src/inventory/` | Counted quantities typed in the inventory table, as adjustments |
 | `src/stores/` | The current store's details and formatters: money in its currency, dates in its time zone |
 | `src/errors.ts`, `src/query-client.ts`, `src/components/api-error-bridge.tsx` | What a failed call does: field issues go onto their fields; an ended session sends the user to sign in and back; a failed change nobody describes becomes a toast |

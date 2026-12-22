@@ -56,6 +56,8 @@ export default defineConfig({
         'src/modules/shipping/infrastructure/postgres-shipping-repository.ts',
         'src/modules/tax/infrastructure/postgres-tax-rate-repository.ts',
         'src/modules/customers/infrastructure/postgres-sign-in-repository.ts',
+        // The discounts module's database (discounts.int.test.ts).
+        'src/modules/discounts/infrastructure/postgres-discount-repository.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

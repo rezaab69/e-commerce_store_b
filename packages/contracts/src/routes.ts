@@ -4,6 +4,7 @@ import { CART_ROUTES } from './carts.ts';
 import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
 import { CUSTOMER_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
+import { DISCOUNT_ROUTES } from './discounts.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
 import { MEDIA_ROUTES } from './media.ts';
 import { MENU_ROUTES } from './menus.ts';
@@ -42,4 +43,5 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...SHOPPER_ACCOUNT_ROUTES,
   ...SHIPPING_ROUTES,
   ...TAX_ROUTES,
+  ...DISCOUNT_ROUTES,
 ]);

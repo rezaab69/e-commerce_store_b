@@ -397,3 +397,114 @@ describe('a cart after signing in (CRT-004)', () => {
     expect(raised).toEqual([{ id: line(3).id, quantity: 5 }]);
   });
 });
+
+describe('a discount code (P4.5.4)', () => {
+  async function cartOf(bed: ReturnType<typeof cartTestbed>, variantId: Uuid) {
+    const lines = [{ variantId, quantity: 2, properties: [] }];
+    const { view, token } = value(
+      await bed.useCases.create({ currencyCode: 'EUR', lines, note: null, attributes: [] }),
+    );
+    return { cartId: view.cart.id, token };
+  }
+
+  it('comes off the totals until it is removed, in any case', async () => {
+    const bed = cartTestbed();
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 0 });
+    const key = await cartOf(bed, bed.addVariant(1_000));
+    const applied = value(await bed.useCases.applyDiscountCode(key, 'ten'));
+    expect(applied).toMatchObject({
+      cart: { discountCodes: ['TEN'], version: 2 },
+      discounts: [{ code: 'TEN', refusal: null, amount: { amount: 200 } }],
+      totals: { discountTotal: { amount: 200 }, total: { amount: 1_800 } },
+    });
+    expect(value(await bed.useCases.get(key)).totals.total.amount).toBe(1_800);
+    const kept = value(await bed.useCases.removeDiscountCode(key, 'other'));
+    expect(kept.discounts).toHaveLength(1);
+    expect(value(await bed.useCases.removeDiscountCode(key, 'Ten'))).toMatchObject({
+      discounts: [],
+      totals: { total: { amount: 2_000 } },
+    });
+  });
+
+  it('takes the place of the one before, but only when it applies', async () => {
+    const bed = cartTestbed();
+    bed.discounts
+      .set('TEN', { bps: 1_000, minimum: 0 })
+      .set('HALF', { bps: 5_000, minimum: 5_000 });
+    const key = await cartOf(bed, bed.addVariant(1_000));
+    value(await bed.useCases.applyDiscountCode(key, 'TEN'));
+    expect(await bed.useCases.applyDiscountCode(key, 'HALF')).toMatchObject({
+      error: { code: 'discount_not_applicable', meta: { reason: 'minimum_subtotal' } },
+    });
+    expect(value(await bed.useCases.get(key)).cart).toMatchObject({
+      discountCodes: ['TEN'],
+      version: 2,
+    });
+    bed.discounts.set('HALF', { bps: 5_000, minimum: 0 });
+    expect(value(await bed.useCases.applyDiscountCode(key, 'HALF')).cart.discountCodes).toEqual([
+      'HALF',
+    ]);
+  });
+
+  it('is checked on every read: it stops, says why, and applies again', async () => {
+    const bed = cartTestbed();
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 2_000 });
+    const variant = bed.addVariant(1_000);
+    const key = await cartOf(bed, variant);
+    const { lines } = value(await bed.useCases.applyDiscountCode(key, 'TEN'));
+    const [first] = lines;
+    if (first === undefined) throw new Error('no line');
+    const lineId = first.line.id;
+    const fewer = value(await bed.useCases.updateLine(key, lineId, { quantity: 1 }));
+    expect(fewer).toMatchObject({
+      discounts: [{ code: 'TEN', refusal: { reason: 'minimum_subtotal' }, amount: { amount: 0 } }],
+      totals: { total: { amount: 1_000 } },
+    });
+    const more = value(await bed.useCases.updateLine(key, lineId, { quantity: 3 }));
+    expect(more).toMatchObject({
+      discounts: [{ refusal: null }],
+      totals: { total: { amount: 2_700 } },
+    });
+    // What is no longer sold counts for nothing.
+    bed.variants.delete(variant);
+    expect(value(await bed.useCases.get(key)).discounts).toMatchObject([
+      { refusal: { reason: 'minimum_subtotal' } },
+    ]);
+  });
+
+  it('cannot change on a cart that is being paid for, nor without its token', async () => {
+    const bed = cartTestbed();
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 0 });
+    const key = await cartOf(bed, bed.addVariant(1_000));
+    const stored = bed.carts.carts.get(key.cartId);
+    if (stored === undefined) throw new Error('no cart');
+    bed.carts.carts.set(key.cartId, { ...stored, status: 'locked' });
+    const locked = { error: { code: 'cart_locked' } };
+    expect(await bed.useCases.applyDiscountCode(key, 'TEN')).toMatchObject(locked);
+    expect(await bed.useCases.removeDiscountCode(key, 'TEN')).toMatchObject(locked);
+    const stranger = { ...key, token: 'x' };
+    expect(await bed.useCases.applyDiscountCode(stranger, 'TEN')).toMatchObject({
+      error: { code: 'not_found' },
+    });
+  });
+
+  it('follows the shopper to the merged cart, this device’s first (CRT-004)', async () => {
+    const bed = cartTestbed();
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 0 }).set('HALF', { bps: 5_000, minimum: 0 });
+    const customerId = 'c0000000-0000-7000-8000-000000000001' as Uuid;
+    const variant = bed.addVariant(1_000);
+    const elsewhere = await cartOf(bed, variant);
+    value(await bed.useCases.applyDiscountCode(elsewhere, 'TEN'));
+    value(await bed.useCases.claim(customerId, elsewhere));
+    bed.advance(1_000);
+    const plain = await cartOf(bed, variant);
+    const merged = value(await bed.useCases.claim(customerId, plain));
+    expect(merged.view.cart.discountCodes).toEqual(['TEN']);
+    bed.advance(1_000);
+    const own = await cartOf(bed, variant);
+    value(await bed.useCases.applyDiscountCode(own, 'HALF'));
+    expect(value(await bed.useCases.claim(customerId, own)).view.cart.discountCodes).toEqual([
+      'HALF',
+    ]);
+  });
+});

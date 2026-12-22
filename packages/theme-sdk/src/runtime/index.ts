@@ -26,6 +26,7 @@ export {
   type CartNoticeText,
   parseCartAnswer,
   type ShownCart,
+  type ShownCartDiscountCode,
   type ShownCartLine,
 } from '../client/cart.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';

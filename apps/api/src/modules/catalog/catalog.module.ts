@@ -97,6 +97,13 @@ const stockProvider = {
   useFactory: () => new CollectionStockRegistry(),
 };
 
+/** The products as other modules read them: the search index, and what a discount targets. */
+const productsProvider = {
+  provide: CatalogProducts,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new CatalogProducts(units),
+};
+
 /** Tells the media library where products and collections show its images (MED-003). */
 @Injectable()
 class CatalogMediaRegistration implements OnModuleInit {
@@ -144,8 +151,10 @@ class CatalogMediaRegistration implements OnModuleInit {
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new StorefrontCatalog(units),
     },
+    productsProvider,
   ],
   exports: [
+    CatalogProducts,
     StorefrontCatalog,
     VariantListenerRegistry,
     StockedVariantsRegistry,
@@ -195,12 +204,7 @@ export class CatalogModule {}
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
-    {
-      // The products as the search index reads them (P2-WP5).
-      provide: CatalogProducts,
-      inject: [UnitOfWork],
-      useFactory: (units: UnitOfWork) => new CatalogProducts(units),
-    },
+    productsProvider,
   ],
   exports: [
     CollectionMembershipSubscriber,

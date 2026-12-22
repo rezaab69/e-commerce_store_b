@@ -15,6 +15,10 @@ export const mainCart = defineSection({
   maxPerTemplate: 1,
   settings: {
     showNote: s.checkbox({ label: 'sections.mainCart.settings.showNote' }),
+    showDiscountCode: s.checkbox({
+      label: 'sections.mainCart.settings.showDiscountCode',
+      default: true,
+    }),
   },
   presets: [{ name: 'sections.mainCart.name' }],
   Component: ({ settings }) => (
@@ -27,6 +31,7 @@ export const mainCart = defineSection({
         <CartContents
           labels={cartLabels()}
           showNote={settings.showNote}
+          showDiscountCode={settings.showDiscountCode}
           emptyAction={
             <p>
               <Link to="/collections" className="button button--secondary">

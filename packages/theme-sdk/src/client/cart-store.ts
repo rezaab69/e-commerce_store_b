@@ -40,7 +40,8 @@ type Operation =
   | { readonly kind: 'read' }
   | { readonly kind: 'add'; readonly input: CartAddition }
   | { readonly kind: 'change'; readonly lineId: string; readonly quantity: number }
-  | { readonly kind: 'note'; readonly note: string };
+  | { readonly kind: 'note'; readonly note: string }
+  | { readonly kind: 'discount'; readonly code: string; readonly applied: boolean };
 
 interface Queued {
   readonly operation: Operation;
@@ -67,6 +68,12 @@ export interface CartStore {
   /** `0` removes the line. */
   setQuantity(lineId: string, quantity: number): Promise<CartOutcome>;
   setNote(note: string): Promise<CartOutcome>;
+  /**
+   * Applies a discount code in the place of the one the cart has. Why it was refused is only in the
+   * outcome: it belongs beside the field, not with the cart's other messages.
+   */
+  applyDiscountCode(code: string): Promise<CartOutcome>;
+  removeDiscountCode(code: string): Promise<CartOutcome>;
   dismissNotices(): void;
   /** Shows the cart: the theme's drawer if the page has one, the cart's page otherwise. */
   open(): void;
@@ -99,6 +106,14 @@ function applied(cart: ShownCart, operation: Operation): ShownCart {
       return { ...cart, itemCount: cart.itemCount + operation.input.quantity };
     case 'note':
       return { ...cart, note: operation.note };
+    case 'discount':
+      // Whether a code applies is the store's to say; one that is removed goes at once.
+      return operation.applied
+        ? cart
+        : {
+            ...cart,
+            discountCodes: cart.discountCodes.filter(({ code }) => code !== operation.code),
+          };
     case 'change': {
       const { lineId, quantity } = operation;
       const before = itemCountOf(cart);
@@ -127,13 +142,18 @@ function requestOf(operation: Operation): { path: string; body: unknown } {
       };
     case 'note':
       return { path: CART_PATHS.note, body: { note: operation.note } };
+    case 'discount':
+      return {
+        path: CART_PATHS.discount,
+        body: { code: operation.code, applied: operation.applied },
+      };
   }
 }
 
 /** Whether `later` makes a waiting `earlier` pointless. */
 function replaces(later: Operation, earlier: Operation): boolean {
   if (later.kind === 'change') return earlier.kind === 'change' && earlier.lineId === later.lineId;
-  return later.kind === earlier.kind && later.kind !== 'add';
+  return later.kind === earlier.kind && (later.kind === 'read' || later.kind === 'note');
 }
 
 export function createCartStore(environment: CartEnvironment): CartStore {
@@ -216,13 +236,17 @@ export function createCartStore(environment: CartEnvironment): CartStore {
     for (let next = queue[0]; next !== undefined; next = queue[0]) {
       const answer = await send(next.operation);
       queue.shift();
-      const reading = next.operation.kind === 'read';
+      const { kind } = next.operation;
       const cart = answer?.cart ?? null;
       if (cart !== null) confirmed = cart;
       const failed = answer === null || (cart === null && answer.message === null);
       publish({
         status: confirmed === null ? 'unavailable' : 'ready',
-        ...(reading ? {} : { failed, message: answer?.message ?? null }),
+        ...(kind === 'read'
+          ? {}
+          : kind === 'discount'
+            ? { failed: false, message: null }
+            : { failed, message: answer?.message ?? null }),
         ...(cart === null ? {} : { notices: noticesWith(cart) }),
       });
       const outcome = failed ? FAILED : { ok: answer.message === null, message: answer.message };
@@ -264,6 +288,8 @@ export function createCartStore(environment: CartEnvironment): CartStore {
     add: (input) => enqueue({ kind: 'add', input }),
     setQuantity: (lineId, quantity) => enqueue({ kind: 'change', lineId, quantity }),
     setNote: (note) => enqueue({ kind: 'note', note }),
+    applyDiscountCode: (code) => enqueue({ kind: 'discount', code, applied: true }),
+    removeDiscountCode: (code) => enqueue({ kind: 'discount', code, applied: false }),
     dismissNotices() {
       keepNotices([]);
       publish({ notices: [] });
@@ -287,6 +313,7 @@ const EMPTY: ShownCart = {
   itemCount: 0,
   subtotal: '',
   discount: null,
+  discountCodes: [],
   total: '',
   taxesIncluded: false,
   note: '',

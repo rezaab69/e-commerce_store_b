@@ -276,6 +276,7 @@ describe('signing in with a code (IDN-013)', () => {
         taxesIncluded: false,
         calculationVersion: 1,
       },
+      discounts: [],
       notices: [],
       checkoutReady: false,
       version: 2,

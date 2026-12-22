@@ -5,6 +5,7 @@
 import type { Uuid } from '@sb/core';
 import {
   collectionProducts,
+  collections,
   productMedia,
   productOptions,
   products,
@@ -160,6 +161,51 @@ class ProductReader extends TenantRepository {
     return rows.map(({ id }) => id as Uuid);
   }
 
+  async titles(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.tx
+      .select({ id: products.id, title: products.title })
+      .from(products)
+      .where(this.#live(inArray(products.id, [...ids])));
+    return new Map(rows.map(({ id, title }) => [id as Uuid, title]));
+  }
+
+  async collectionTitles(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.tx
+      .select({ id: collections.id, title: collections.title })
+      .from(collections)
+      .where(and(this.ofStore(collections.storeId), inArray(collections.id, [...ids])));
+    return new Map(rows.map(({ id, title }) => [id as Uuid, title]));
+  }
+
+  async membershipsOf(
+    productIds: readonly Uuid[],
+    collectionIds: readonly Uuid[],
+  ): Promise<ReadonlyMap<Uuid, ReadonlySet<Uuid>>> {
+    const memberships = new Map<Uuid, Set<Uuid>>();
+    if (productIds.length === 0 || collectionIds.length === 0) return memberships;
+    const rows = await this.tx
+      .select({
+        productId: collectionProducts.productId,
+        collectionId: collectionProducts.collectionId,
+      })
+      .from(collectionProducts)
+      .where(
+        and(
+          this.ofStore(collectionProducts.storeId),
+          inArray(collectionProducts.productId, [...productIds]),
+          inArray(collectionProducts.collectionId, [...collectionIds]),
+        ),
+      );
+    for (const row of rows) {
+      const productId = row.productId as Uuid;
+      const found = memberships.get(productId) ?? new Set<Uuid>();
+      memberships.set(productId, found.add(row.collectionId as Uuid));
+    }
+    return memberships;
+  }
+
   async productOfVariant(variantId: Uuid): Promise<Uuid | null> {
     const [row] = await this.tx
       .select({ productId: productVariants.productId })
@@ -204,6 +250,24 @@ export class CatalogProducts {
   /** Every product the collection holds, deleted ones included (they are indexed as gone). */
   idsInCollection(collectionId: Uuid): Promise<readonly Uuid[]> {
     return this.#reader().idsInCollection(collectionId);
+  }
+
+  /** The titles of the live products among `ids`. */
+  productTitles(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
+    return this.#reader().titles(ids);
+  }
+
+  /** The titles of the collections among `ids` that exist, published or not. */
+  collectionTitles(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
+    return this.#reader().collectionTitles(ids);
+  }
+
+  /** Which of `collectionIds` each product is in; a product in none of them is absent. */
+  membershipsOf(
+    productIds: readonly Uuid[],
+    collectionIds: readonly Uuid[],
+  ): Promise<ReadonlyMap<Uuid, ReadonlySet<Uuid>>> {
+    return this.#reader().membershipsOf(productIds, collectionIds);
   }
 
   /** The product of a variant, removed variants included. */

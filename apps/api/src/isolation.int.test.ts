@@ -247,6 +247,19 @@ async function taxRateOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+/** The store's discount, made again once a route has deleted it. */
+async function discountOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/discounts`;
+  const { cookie } = merchant;
+  const discounts = await call('GET', path, { cookie });
+  const existing = (discounts.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const body = { code: 'TEN', value: { kind: 'percentage', percentageBps: 1_000 } };
+  const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
  * invitation, a fresh media upload, a fresh product and a fresh export, so that a route that
@@ -352,6 +365,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     shippingZoneId,
     shippingRateId,
     taxRateId: await taxRateOf(merchant),
+    discountId: await discountOf(merchant),
+    code: 'TEN',
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,

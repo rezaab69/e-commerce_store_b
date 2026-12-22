@@ -14,6 +14,7 @@ type NavigationLabel =
   | 'inventory'
   | 'importsAndExports'
   | 'customers'
+  | 'discounts'
   | 'content'
   | 'mediaLibrary'
   | 'menus'
@@ -34,6 +35,7 @@ type NavigationPath =
   | '/stores/$storeId/inventory'
   | '/stores/$storeId/bulk-jobs'
   | '/stores/$storeId/customers'
+  | '/stores/$storeId/discounts'
   | '/stores/$storeId/content/media'
   | '/stores/$storeId/content/menus'
   | '/stores/$storeId/online-store/themes'
@@ -67,7 +69,8 @@ export interface VisibleEntry {
 
 /**
  * UX §3 as far as it is built: Home; Products with All products, Collections, Inventory and
- * Imports & exports; Customers; Content with Menus and the Media library; Online store with Themes;
+ * Imports & exports; Customers; Discounts; Content with Menus and the Media library; Online store
+ * with Themes;
  * Settings with General, Staff & permissions, Locations, Customer accounts, Shipping & delivery and
  * Taxes.
  */
@@ -89,6 +92,7 @@ const NAVIGATION: readonly NavigationEntry[] = [
     ],
   },
   { label: 'customers', to: '/stores/$storeId/customers', permission: 'customers:read' },
+  { label: 'discounts', to: '/stores/$storeId/discounts', permission: 'discounts:read' },
   {
     label: 'content',
     to: '/stores/$storeId/content/media',

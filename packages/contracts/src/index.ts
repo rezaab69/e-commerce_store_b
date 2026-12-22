@@ -582,6 +582,9 @@ export {
   claimCart,
   updateCart,
   updateCartLine,
+  applyCartDiscountCode,
+  removeCartDiscountCode,
+  CartDiscount,
 } from './carts.ts';
 export {
   createCustomer,
@@ -652,3 +655,23 @@ export {
   TaxRateId,
   updateTaxRate,
 } from './taxes.ts';
+export {
+  createDiscount,
+  deleteDiscount,
+  Discount,
+  DISCOUNT_CODE_MAX_LENGTH,
+  DISCOUNT_CODE_PATTERN,
+  DISCOUNT_COUNT_MAX,
+  DISCOUNT_REFUSALS,
+  DISCOUNT_ROUTES,
+  DISCOUNT_STATES,
+  DISCOUNT_TARGETS_MAX,
+  DISCOUNT_TITLE_MAX_LENGTH,
+  DiscountId,
+  DiscountTarget,
+  DiscountTargetInput,
+  DiscountValue,
+  getDiscount,
+  listDiscounts,
+  updateDiscount,
+} from './discounts.ts';

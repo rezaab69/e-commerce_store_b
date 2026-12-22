@@ -24,7 +24,8 @@ import { z } from 'zod';
  * product and the collection as the Storefront API addresses them, by identifiers that no other
  * store has; the kind of resource a sitemap lists (`products`), the same in every store; and a
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
- * an address and the token of a session; and a shipping zone with a rate, and a tax rate.
+ * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
+ * discount with its code, which both stores write alike.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -52,6 +53,8 @@ const FIXTURE_IDENTIFIERS = [
   'shippingZoneId',
   'shippingRateId',
   'taxRateId',
+  'discountId',
+  'code',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -72,6 +75,7 @@ export interface IsolationCase {
 const VALID_BODIES: Readonly<
   Record<string, (ids: StoreIdentifiers) => Readonly<Record<string, unknown>>>
 > = Object.freeze({
+  applyCartDiscountCode: ({ code }: StoreIdentifiers) => ({ code }),
   addCartLine: ({ variantId }: StoreIdentifiers) => ({ variantId, quantity: 1 }),
   createOwnAddress: () => ({
     address1: '1 Main St',

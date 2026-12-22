@@ -6,7 +6,7 @@
 // The cart has a page, a drawer and a count in the header (1.5.0).
 // The header links to the shopper's account where the store offers one (1.6.0). The cart says when
 // the prices include tax (1.7.0). A product form sent before the page's script runs names
-// what was picked (1.7.1).
+// what was picked (1.7.1). The cart takes a discount code (1.8.0).
 import { defineTheme, s } from '@sb/theme-sdk';
 
 import { announcementBar } from './sections/announcement-bar.tsx';
@@ -33,7 +33,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.7.1',
+  version: '1.8.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',
