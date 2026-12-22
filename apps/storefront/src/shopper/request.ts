@@ -13,7 +13,7 @@ import { fontFaceCss, fontsInUse, scriptOf } from '../fonts/faces.ts';
 import { translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
 import { cssVariables, fontSettings } from '../render/css-variables.ts';
-import { storeLayout, storeSnapshot } from '../render/request.ts';
+import { storeLayout, storeRequest, storeSnapshot } from '../render/request.ts';
 import { accountResponse } from './account.ts';
 import { type CartAction, cartResponse } from './cart.ts';
 import { shopperIp } from './shopper-ip.ts';
@@ -58,6 +58,7 @@ export function cartRoute(action: CartAction): ShopperRoute {
         request,
         api: (cartToken) =>
           createCartApi({ baseUrl: env.API_URL, keys, storeId, cartToken, clock: systemClock }),
+        product: (id) => storeRequest(storeId, null).storefront.products.get({ id }),
         customer: customerApiFor(request, storeId),
         currency: store.currencyCode,
         text: {

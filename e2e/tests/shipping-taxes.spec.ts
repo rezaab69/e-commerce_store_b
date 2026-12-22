@@ -95,8 +95,6 @@ test('sets up shipping and taxes; the cart says that tax is included', async ({
   await expect(page.getByText('Settings saved', { exact: true })).toBeVisible();
 
   await page.goto(storeUrl(store.handle, `/products/${mug.handle}`));
-  // Until the page’s script runs, the form does not name the variant (a follow-up of P4-WP2).
-  await expect(page.locator('form input[name="id"]')).toBeAttached();
   await page.getByRole('button', { name: 'Add to cart' }).click();
   await expect(page.getByText(/taxes are included/i).first()).toBeVisible();
 });

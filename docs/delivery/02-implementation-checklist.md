@@ -1774,7 +1774,7 @@ Notes:
 - **Taxes** (P4.4.4): the `tax` module. `StoreTaxes.forSale` waits for the checkout too. The cart has no destination, so it computes no tax; it says whether prices include it (base theme 1.7.0).
 - **Admin** (P4.4.5): Settings → Shipping & delivery, and Settings → Taxes.
 - **New stores ship nowhere and charge no tax** until the merchant adds a zone and rates; launch readiness should check the zone (P5). The demo stores have both.
-- **Follow-up of P4-WP2, not fixed here.** A shopper who presses "Add to cart" before the page's script has run sends a form without the variant, because the fallback list is in `noscript`; they reach an empty cart. A fix has to know the variant picked before hydration.
+- **Follow-up of P4-WP2, fixed after this package** (base theme 1.7.1). A shopper who pressed "Add to cart" before the page's script had run sent a form without the variant and reached an empty cart; one who picked a variant that early and pressed the button later got the variant the page had started with. The form now sends the product and the values picked, and `/cart/add` finds the variant; the script takes over what was picked (storefront §9).
 - **Coverage.** The API's unit coverage leaves out the two modules' PostgreSQL repositories; `shipping-tax.int.test.ts` runs them.
 - Results:
 

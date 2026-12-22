@@ -286,6 +286,7 @@ The cart (P4-WP2) has four endpoints on the store's host, `GET /cart/data` and `
 - **Changes come from the store's own pages only** ([Security §6.3](07-security-and-compliance.md)).
 - **Answers are ready to show**: prices formatted, problems, notices and refusals written in the store's language. They are `private, no-store`, and the client that reads carts has no cache.
 - **A cart that expired or was bought** is forgotten; adding starts another.
+- **Before the page's script runs** the product form posts itself, with the product and the option values picked (`product`, `option.0`, …, and the variant `shown`). `/cart/add` finds the variant and goes on to `/cart`; a combination that is sold out or does not exist leads back to the product. Once the script runs, it takes over what was picked.
 - **Without JavaScript** the product form still adds and goes on to `/cart`, which says that the cart needs JavaScript: its page is the same for everyone.
 - **In a preview** the cart is the live store's, and its links keep the preview's token.
 - **A signed-in shopper's cart follows them** (P4-WP3). When a device has no cart, or its cart was taken over by another device, these endpoints claim the shopper's own through the session cookie.

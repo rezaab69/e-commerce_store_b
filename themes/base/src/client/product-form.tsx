@@ -42,6 +42,8 @@ export type ClientVariants = readonly [ClientVariant, ...ClientVariant[]];
 interface ProductState {
   readonly variants: ClientVariants;
   readonly selected: ClientVariant;
+  /** The variant the server rendered. */
+  readonly initial: ClientVariant;
   readonly select: (variant: ClientVariant) => void;
   readonly mediaId: string | null;
   readonly showMedia: (id: string) => void;
@@ -110,10 +112,12 @@ export function ProductProvider({
 
   const state = useMemo((): ProductState => {
     const byId = (id: string | null) => variants.find((variant) => variant.id === id);
-    const selected = byId(chosenId) ?? byId(addressId) ?? byId(initialVariantId) ?? variants[0];
+    const initial = byId(initialVariantId) ?? variants[0];
+    const selected = byId(chosenId) ?? byId(addressId) ?? initial;
     return {
       variants,
       selected,
+      initial,
       select: (variant) => {
         setChosenId(variant.id);
         if (variant.imageId !== null) setChosenMedia(variant.imageId);
@@ -201,6 +205,23 @@ export interface PickerOption {
 }
 
 /**
+ * The buy form's field for option `index`. The store finds the variant by these when the form is
+ * sent before this script runs; afterwards the hidden `id` names it.
+ */
+const optionField = (index: number) => `option.${String(index)}`;
+
+/** The values picked on the screen, one per option; what cannot be read is left out. */
+function pickedValues(picker: HTMLElement, count: number): (string | undefined)[] {
+  return Array.from({ length: count }, (_, index) => {
+    const name = optionField(index);
+    const field = picker.querySelector<HTMLInputElement | HTMLSelectElement>(
+      `select[name="${name}"], input[name="${name}"]:checked`,
+    );
+    return field?.value;
+  });
+}
+
+/**
  * One group per option. Values that would give a sold-out variant say so; a combination that does
  * not exist cannot be picked as buttons and says so in the dropdown.
  */
@@ -214,14 +235,34 @@ export function VariantPicker({
   /** "Sold out", shown beside a sold-out value's button. */
   readonly soldOutLabel: string;
 }): JSX.Element {
-  const { variants, selected, select } = useProduct();
+  const { variants, selected, initial, select, formId } = useProduct();
   const id = useId();
+  const pickerRef = useRef<HTMLDivElement>(null);
+  const startedRef = useRef(false);
   const choose = (index: number, value: string) => {
     const variant = variantFor(variants, selected, index, value);
     if (variant !== null) select(variant);
   };
+
+  // What was picked before this script ran is on the screen, and React keeps the page as it is: the
+  // choice is taken over once, or the form would add the server's variant instead.
+  useEffect(() => {
+    if (startedRef.current || pickerRef.current === null) return;
+    startedRef.current = true;
+    const picked = pickedValues(pickerRef.current, initial.options.length);
+    const changed = picked.findIndex(
+      (value, index) => value !== undefined && value !== initial.options[index],
+    );
+    const value = picked[changed];
+    if (value === undefined) return;
+    const variant =
+      variants.find(({ options: own }) => own.every((option, at) => option === picked[at])) ??
+      variantFor(variants, initial, changed, value);
+    if (variant !== null) select(variant);
+  }, [variants, initial, select]);
+
   return (
-    <div className="picker">
+    <div className="picker" ref={pickerRef}>
       {options.map((option, index) => {
         const states = option.values.map(
           ({ value }) => [value, optionState(variants, selected, index, value)] as const,
@@ -237,6 +278,8 @@ export function VariantPicker({
               <select
                 className="select"
                 id={selectId}
+                name={optionField(index)}
+                form={formId}
                 value={selected.options[index]}
                 onChange={(event: ChangeEvent<HTMLSelectElement>) => {
                   choose(index, event.target.value);
@@ -265,7 +308,8 @@ export function VariantPicker({
                   <label className="picker__value" key={value} data-state={state}>
                     <input
                       type="radio"
-                      name={`${id}-${String(index)}`}
+                      name={optionField(index)}
+                      form={formId}
                       value={value}
                       checked={selected.options[index] === value}
                       disabled={state === 'unavailable'}
@@ -401,8 +445,9 @@ export function QuantityField({
 /**
  * The buy form's fields: the chosen variant and the buttons, which say "Sold out" for a variant
  * that cannot be bought. Without JavaScript the server's variant list stands in for the hidden
- * field (`noscript` in the section), and the form posts to `/cart/add`; with it the product is added
- * from the page, which then shows the cart.
+ * field (`noscript` in the section), and the form posts to `/cart/add`; until the script runs it
+ * posts there too, with the picker's values; afterwards the product is added from the page, which
+ * then shows the cart.
  */
 export function BuyFields({
   addLabel,
