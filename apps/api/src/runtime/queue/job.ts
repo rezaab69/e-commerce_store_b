@@ -17,6 +17,7 @@ export const QUEUE_NAMES = [
   'email',
   'events',
   'media',
+  'payments',
   'scheduled',
   'search-index',
   'storefront-cache',

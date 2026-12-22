@@ -193,6 +193,40 @@ export const customerUpdated = defineEvent({
   data: customerData,
 });
 
+const paymentData = z.object({
+  paymentSessionId: typeIdSchema('paymentSession'),
+  cartId: typeIdSchema('cart'),
+  /** A test payment moved no money. */
+  mode: z.enum(['test', 'live']),
+});
+
+/**
+ * A payment is approved and waits to be captured (P4-WP6): the shopper paid, and the provider gives
+ * the money back unless it is. Consumers read the session for the amount.
+ */
+export const paymentAuthorized = defineEvent({
+  type: 'payment.authorized',
+  version: 1,
+  aggregate: 'paymentSession',
+  data: paymentData,
+});
+
+/** The money of a payment is the merchant's (P4-WP6). */
+export const paymentCaptured = defineEvent({
+  type: 'payment.captured',
+  version: 1,
+  aggregate: 'paymentSession',
+  data: paymentData,
+});
+
+/** The provider declined a payment, or could not capture it (P4-WP6). */
+export const paymentFailed = defineEvent({
+  type: 'payment.failed',
+  version: 1,
+  aggregate: 'paymentSession',
+  data: paymentData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -210,6 +244,9 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   menuDeleted,
   customerCreated,
   customerUpdated,
+  paymentAuthorized,
+  paymentCaptured,
+  paymentFailed,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

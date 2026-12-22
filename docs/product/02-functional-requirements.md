@@ -187,7 +187,7 @@ There are 197 requirements in 25 areas:
 | CHK-006 | A successful payment creates exactly one order, even if the shopper retries, the browser closes, or the provider notifies more than once. | M | P4 |
 | CHK-007 | After payment the shopper sees an order status page, reachable later from the confirmation email, showing fulfillment progress and tracking. | M | P4 |
 | CHK-008 | Checkout runs on the store's own domain and carries the store's logo, colors and fonts. | M | P4 |
-| CHK-009 | Express wallets offered by the payment provider (for example Apple Pay, Google Pay) are available where supported. | S | P4 |
+| CHK-009 | Express wallets offered by the payment provider (for example Apple Pay, Google Pay) are available where supported. The reference provider offers none (ADR-021); the port has the capability for the first one that does. | S | P6 |
 | CHK-010 | Checkouts abandoned after the email was entered are listed in the admin, and recovery emails with a link that restores the cart are sent automatically. | S | P6 |
 | CHK-011 | Merchants configure checkout fields (phone, company: hidden, optional or required), order notes, the marketing opt-in, and a terms acknowledgement. | M | P4 |
 | CHK-012 | Post-purchase offers, tips and gift options. | C | P9 |
@@ -197,7 +197,7 @@ There are 197 requirements in 25 areas:
 | ID | Requirement | Pri | Phase |
 | --- | --- | --- | --- |
 | PAY-001 | Payments run through a provider-independent interface. Merchants connect their own provider accounts. The platform never holds shopper funds. | M | P4 |
-| PAY-002 | A reference card provider is supported with provider-hosted payment fields and strong customer authentication (3-D Secure). Card data never reaches platform systems. | M | P4 |
+| PAY-002 | A reference card provider is supported, with card details entered only on pages or in fields of the provider or the bank, and with strong customer authentication. The reference is Zarinpal, on the bank's page (ADR-021). Card data never reaches platform systems. | M | P4 |
 | PAY-003 | Manual payment methods — cash on delivery and bank transfer — with merchant-defined instructions. Such orders stay pending until marked as paid. | M | P4 |
 | PAY-004 | Full and partial refunds, by line item and/or amount, executed with the payment provider and reflected on the order. | M | P4 |
 | PAY-005 | Payment status is reconciled from provider notifications, tolerating duplicates, delays and out-of-order delivery. | M | P4 |

@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { emailedLink } from './mail.ts';
+import { RATE_LIMIT_PATIENCE, waitForRateLimit } from './rate-limit.ts';
 import { ADMIN_URL, API_URL } from './urls.ts';
 
 const PASSWORD = 'lamps and candles 2026';
@@ -14,9 +15,6 @@ interface Reply {
   readonly body: Record<string, unknown>;
   readonly headers: Headers;
 }
-
-/** The most a call waits in all for the API's rate limits before it fails, in seconds. */
-const RATE_LIMIT_PATIENCE = 60;
 
 async function call(
   method: string,
@@ -44,10 +42,8 @@ async function call(
   let response = await send();
   let waited = 0;
   while (response.status === 429 && waited < RATE_LIMIT_PATIENCE) {
-    const seconds = Math.max(1, Number(response.headers.get('retry-after') ?? '1') || 1);
     await response.body?.cancel();
-    await new Promise((resolve) => setTimeout(resolve, seconds * 1_000));
-    waited += seconds;
+    waited += await waitForRateLimit(response.headers.get('retry-after'));
     response = await send();
   }
   const text = await response.text();
@@ -87,12 +83,19 @@ export interface CreatedStore {
 /** A store, provisioned with the default theme published. */
 export async function createStore(
   merchant: Merchant,
-  store: { readonly name: string; readonly handle: string; readonly defaultLocale: string },
+  store: {
+    readonly name: string;
+    readonly handle: string;
+    readonly defaultLocale: string;
+    /** Germany unless given, with the currency. */
+    readonly countryCode?: string;
+    readonly currencyCode?: string;
+  },
 ): Promise<CreatedStore> {
   const created = await call('POST', `/admin/v1/organizations/${merchant.organizationId}/stores`, {
     cookie: merchant.cookie,
     headers: { 'idempotency-key': randomUUID() },
-    body: { ...store, countryCode: 'DE', currencyCode: 'EUR', timezone: 'Europe/Berlin' },
+    body: { countryCode: 'DE', currencyCode: 'EUR', timezone: 'Europe/Berlin', ...store },
   });
   return { id: String(created.body.id), handle: store.handle };
 }

@@ -23,6 +23,8 @@ export const ID_PREFIXES = Object.freeze({
   customerAddress: 'addr',
   cart: 'cart',
   cartLine: 'cl',
+  /** A payment method a store has set up (`tenant.payment_provider_configs`). */
+  paymentProvider: 'pm',
   paymentSession: 'ps',
   order: 'ord',
   orderLine: 'ol',

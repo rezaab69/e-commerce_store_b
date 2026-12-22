@@ -164,9 +164,10 @@ Error responses carry a stable code and a request identifier — never stack tra
 
 ## 8. Payment security and PCI scope
 
-- Card details are entered only into fields hosted by the payment provider. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
+- Card details are entered only on pages of the payment provider or the bank, or into fields the provider hosts. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
 - Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change.
-- Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI.
+- Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI: an answer has only the last four characters of the account's identifier.
+- As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when no `credentials_key_id` names it. Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
 - Test and live credentials are stored and used separately; test mode can never touch live credentials.
 - Open point for legal review in P7-WP6: the platform's own PCI obligations as a service provider to merchants.
 

@@ -55,6 +55,7 @@ const production = {
   MEILISEARCH_API_KEY: 'a-long-enough-search-key',
   STOREFRONT_SERVICE_KEYS: `new:${'ab'.repeat(32)},old:${'cd'.repeat(32)}`,
   PREVIEW_TOKEN_KEYS: `only:${'ef'.repeat(32)}`,
+  CREDENTIAL_KEYS: `only:${'12'.repeat(32)}`,
 };
 
 describe('loadApiEnv', () => {
@@ -128,6 +129,7 @@ describe('loadApiEnv', () => {
     for (const APP_ENV of ['staging', 'production']) {
       expect(issuesOf(() => loadApiEnv({ envFile: missingFile, source: { APP_ENV } }))).toEqual([
         { variable: 'ADMIN_URL', message: 'is required' },
+        { variable: 'CREDENTIAL_KEYS', message: 'is required' },
         { variable: 'DATABASE_URL', message: 'is required' },
         { variable: 'EMAIL_FROM', message: 'is required' },
         { variable: 'HOST', message: 'is required' },

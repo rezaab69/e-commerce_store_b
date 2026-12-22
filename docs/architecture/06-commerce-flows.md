@@ -157,9 +157,11 @@ Cash on delivery and bank transfer have no provider payment. `complete` creates 
 ### 5.1 Model
 
 - Merchants connect **their own** provider accounts ([ADR-008](../adr/0001-foundational-decisions.md)). The platform never holds shopper funds.
-- Card data is entered only in provider-hosted fields. Platform systems see a provider reference, the amount and the status — nothing else.
-- Each provider is an adapter implementing `PaymentProvider`: create, update, retrieve, capture, cancel, refund, parse webhook. Adapters declare capabilities (redirect flow, manual capture, partial refunds, wallets).
-- A shared **conformance suite** runs the same scenarios against every adapter (PAY-008).
+- Card data is entered only on the provider's or the bank's page, or in fields the provider hosts. Platform systems see a provider reference, the amount and the status — nothing else.
+- Each provider is an adapter implementing `PaymentProvider`: create, retrieve, capture, cancel, refund, parse a notification. There is no update: an edited cart cancels its payment and starts another. Adapters declare capabilities (redirect or hosted fields, wallets, manual capture, full or partial refunds and their window, notifications).
+- The reference provider is **Zarinpal** ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)): the shopper pays on the bank's page. Its "paid" is `authorized` here and its verification is the capture. It takes rials only, so a store in another currency cannot turn it on.
+- A store has at most one configuration per provider and mode, and one of a provider is on at a time: turning the live account on turns the test one off. Manual methods have no test mode. A method shoppers have paid with is turned off, not deleted.
+- A shared **conformance suite** runs the same scenarios against every adapter (PAY-008): in the pipeline against the fake provider and against a stand-in with Zarinpal's recorded answers, and by hand against the real sandbox (`pnpm test:providers`).
 
 ### 5.2 Payment session states
 
@@ -170,9 +172,14 @@ stateDiagram-v2
     requires_action --> authorized: authentication succeeded
     pending --> authorized: authorized
     authorized --> captured: captured
+    authorized --> canceled: voided before capture
+    authorized --> failed: capture refused
+    authorized --> expired: given back by the provider
     pending --> captured: authorized and captured in one step
     pending --> failed: declined
     requires_action --> failed: authentication failed
+    requires_action --> captured: authorized and captured in one step
+    requires_action --> expired: time limit reached
     pending --> canceled: cart edited or shopper left
     requires_action --> canceled: cart edited or shopper left
     pending --> expired: time limit reached
@@ -184,6 +191,8 @@ stateDiagram-v2
 
 Transitions are monotonic: a late or out-of-order notification can never move a session backwards.
 
+A session moves by asking the provider, never by believing what a browser or a notification says. No transaction stays open during the call: a short lease on the session's row (`leased_until`) keeps a second worker or request off the same payment, and is given back in the same unit of work that records the answer. Every move that holds, takes, refuses or gives back money adds one row to `transactions`, in that unit too.
+
 ### 5.3 Provider notifications
 
 1. The raw request is stored, then its signature is verified with the secret of the matching provider configuration.
@@ -191,9 +200,11 @@ Transitions are monotonic: a late or out-of-order notification can never move a 
 3. It is queued and processed asynchronously, serialized per payment.
 4. Processing updates the session state and triggers `CompleteCheckout`, refund reconciliation, or nothing.
 
+As built in P4-WP6: a notification with a wrong signature is kept as `rejected` and answered 401; a repeated one is kept as `duplicate` and answered as the first was. A provider that sends none, such as Zarinpal, is asked instead: when the shopper returns, and by the `payments.check` job until the payment ends. The nightly round asks about every payment that is past its time. `CompleteCheckout` comes with P4-WP7.
+
 ### 5.4 Capture modes
 
-Automatic capture is the default. Manual capture — authorize at checkout, capture later from the order page, with reminders before the authorization expires — is a store setting from P6 (PAY-009).
+Automatic capture is the default: the checkout captures as soon as the payment is authorized. Manual capture — authorize at checkout, capture later from the order page, with reminders before the authorization expires — is a store setting from P6 (PAY-009).
 
 ## 6. Inventory
 

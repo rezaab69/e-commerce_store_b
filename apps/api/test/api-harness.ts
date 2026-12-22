@@ -96,7 +96,12 @@ function mediaSettings(media: TestMediaServices): Record<string, string> {
   };
 }
 
-export async function startHarness(): Promise<Harness> {
+export interface HarnessOptions {
+  /** Receives every log line of the API and the worker, at the most talkative level. */
+  readonly onLog?: (line: string) => void;
+}
+
+export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harness> {
   const { database, valkeyUrl, media, search } = inject('testServices');
   const env = loadApiEnv({
     overrides: {
@@ -113,11 +118,12 @@ export async function startHarness(): Promise<Harness> {
   });
   const logger = createLogger({
     service: 'api',
-    level: 'silent',
+    level: onLog === undefined ? 'silent' : 'trace',
     environment: env.APP_ENV,
     version: '0',
     destination: new Writable({
-      write: (_chunk, _encoding, callback) => {
+      write: (chunk, _encoding, callback) => {
+        onLog?.(String(chunk));
         callback();
       },
     }),
@@ -164,6 +170,7 @@ export async function startHarness(): Promise<Harness> {
       ...(await valkey.keys('ratelimit:admin:*')),
       ...(await valkey.keys('ratelimit:storefront:*')),
       ...(await valkey.keys('ratelimit:customer-sign-in:*')),
+      ...(await valkey.keys('ratelimit:webhooks:*')),
     ];
     if (keys.length > 0) await valkey.del(...keys);
   }

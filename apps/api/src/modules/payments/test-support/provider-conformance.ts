@@ -1,0 +1,250 @@
+// The conformance suite of payment providers (P4.6.8; PAY-008): the same scenarios for every
+// adapter, against its sandbox and against whatever stands in for it. What an adapter cannot do, by
+// its capabilities, must be refused rather than half done.
+import { type Money, money } from '@sb/core';
+import { describe, expect, it } from 'vitest';
+
+import type { PaymentProvider, ProviderAccount } from '../application/provider.ts';
+
+export interface ConformanceSetup {
+  readonly provider: PaymentProvider;
+  readonly account: ProviderAccount;
+  /** Another merchant's account at the same provider. */
+  readonly stranger: ProviderAccount;
+  /** An amount the provider takes, and another one. */
+  readonly amount: Money;
+  readonly otherAmount: Money;
+  /** A reference of the provider's form that names no payment. */
+  readonly unknownRef: string;
+  /** Does what the shopper does on the provider's page. */
+  pay(ref: string, outcome: 'approved' | 'declined'): Promise<void>;
+  /** A notification about the payment, where the provider sends them. */
+  notify?(
+    ref: string,
+    eventId: string,
+  ): { readonly body: string; readonly headers: Record<string, string> };
+  /** The provider with nothing at the other end. */
+  readonly offline: PaymentProvider;
+}
+
+let created = 0;
+
+export function describeProviderConformance(
+  name: string,
+  setup: () => ConformanceSetup,
+  {
+    timeout = 5_000,
+    separatesMerchants = true,
+  }: {
+    readonly timeout?: number;
+    /** `false` for a sandbox that lets any account touch any payment; reported as skipped. */
+    readonly separatesMerchants?: boolean;
+  } = {},
+): void {
+  describe(`${name} conforms to PaymentProvider`, { timeout }, () => {
+    const newPayment = ({ amount }: ConformanceSetup) => {
+      created += 1;
+      return {
+        amount,
+        reference: `ps_conformance_${String(created)}`,
+        description: 'Conformance test',
+        returnUrl: 'https://example.com/checkout/return?session=1',
+        idempotencyKey: `conformance-${String(created)}`,
+      };
+    };
+
+    async function opened(from: ConformanceSetup) {
+      const result = await from.provider.create(from.account, newPayment(from));
+      if (!result.ok) throw new Error(`No payment: ${result.error.code}`);
+      return { ref: result.value.ref, amount: from.amount, created: result.value };
+    }
+
+    async function approved(from: ConformanceSetup) {
+      const payment = await opened(from);
+      await from.pay(payment.ref, 'approved');
+      return payment;
+    }
+
+    it('creates a payment the shopper still has to make', async () => {
+      const from = setup();
+      const { created: payment, ref } = await opened(from);
+
+      expect(payment).toMatchObject({ status: 'requires_action', errorCode: null });
+      expect(ref).not.toBe('');
+      if (from.provider.capabilities.flow === 'redirect') {
+        expect(new URL(payment.redirectUrl ?? '').protocol).toBe('https:');
+      }
+      expect(
+        await from.provider.retrieve(from.account, { ref, amount: from.amount }),
+      ).toMatchObject({
+        ok: true,
+        value: { ref, status: 'requires_action' },
+      });
+    });
+
+    it('holds an approved payment until it is captured, and captures it once', async () => {
+      const from = setup();
+      const payment = await approved(from);
+
+      expect(await from.provider.retrieve(from.account, payment)).toMatchObject({
+        ok: true,
+        value: { status: 'authorized' },
+      });
+      // The second time is the answer to a retry whose first answer was lost.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        expect(await from.provider.capture(from.account, payment)).toMatchObject({
+          ok: true,
+          value: { ref: payment.ref, status: 'captured' },
+        });
+      }
+      expect(await from.provider.retrieve(from.account, payment)).toMatchObject({
+        ok: true,
+        value: { status: 'captured' },
+      });
+    });
+
+    it('does not capture a payment of another amount, which stays held', async () => {
+      const from = setup();
+      const payment = await approved(from);
+
+      expect(
+        await from.provider.capture(from.account, { ...payment, amount: from.otherAmount }),
+      ).toMatchObject({ ok: false, error: { kind: 'refused' } });
+      expect(await from.provider.retrieve(from.account, payment)).toMatchObject({
+        ok: true,
+        value: { status: 'authorized' },
+      });
+    });
+
+    it('does not capture what was not paid, or was declined', async () => {
+      const from = setup();
+      const unpaid = await opened(from);
+      expect((await from.provider.capture(from.account, unpaid)).ok).toBe(false);
+
+      await from.pay(unpaid.ref, 'declined');
+      const captured = await from.provider.capture(from.account, unpaid);
+      expect(captured.ok && captured.value.status === 'captured').toBe(false);
+      const after = await from.provider.retrieve(from.account, unpaid);
+      // A provider whose page stays open lets the shopper try again.
+      expect(after.ok ? after.value.status : after.error).toBeOneOf(['failed', 'requires_action']);
+    });
+
+    it('cancels a payment before and after approval, but not a captured one', async () => {
+      const from = setup();
+      const [unpaid, held, taken] = [
+        await opened(from),
+        await approved(from),
+        await approved(from),
+      ];
+
+      for (const payment of [unpaid, held]) {
+        expect(await from.provider.cancel(from.account, payment)).toMatchObject({
+          ok: true,
+          value: { status: 'canceled' },
+        });
+        const captured = await from.provider.capture(from.account, payment);
+        expect(captured.ok && captured.value.status === 'captured').toBe(false);
+      }
+      await from.provider.capture(from.account, taken);
+      expect(await from.provider.cancel(from.account, taken)).toMatchObject({
+        ok: true,
+        value: { status: 'captured' },
+      });
+    });
+
+    it('gives captured money back once, and a part of it only where it can', async () => {
+      const from = setup();
+      const payment = await approved(from);
+      await from.provider.capture(from.account, payment);
+      const refund = (amount: Money) =>
+        from.provider.refund(from.account, payment, { amount, idempotencyKey: 'refund-1' });
+
+      if (from.provider.capabilities.refunds === 'full') {
+        expect(await refund(from.otherAmount)).toMatchObject({
+          ok: false,
+          error: { kind: 'refused' },
+        });
+      }
+      expect((await refund(payment.amount)).ok).toBe(true);
+      expect((await refund(payment.amount)).ok).toBe(false);
+    });
+
+    it('knows nothing of a payment that does not exist', async () => {
+      const from = setup();
+
+      expect(
+        await from.provider.capture(from.account, { ref: from.unknownRef, amount: from.amount }),
+      ).toMatchObject({ ok: false, error: { kind: 'refused' } });
+    });
+
+    it.runIf(separatesMerchants)('knows nothing of another merchant’s payment', async () => {
+      const from = setup();
+      const payment = await approved(from);
+
+      expect((await from.provider.capture(from.stranger, payment)).ok).toBe(false);
+      expect(await from.provider.retrieve(from.account, payment)).toMatchObject({
+        ok: true,
+        value: { status: 'authorized' },
+      });
+    });
+
+    it('refuses an amount in a currency it does not take', async () => {
+      const from = setup();
+      if (from.provider.currencies === null) return;
+      expect(from.provider.currencies).not.toContain('XPF');
+
+      expect(
+        await from.provider.create(from.account, {
+          ...newPayment(from),
+          amount: money(10_000, 'XPF'),
+        }),
+      ).toMatchObject({ ok: false, error: { kind: 'refused' } });
+    });
+
+    it('answers `unavailable` when nobody is there, so that asking again is safe', async () => {
+      const from = setup();
+      const payment = { ref: from.unknownRef, amount: from.amount };
+
+      for (const result of [
+        await from.offline.create(from.account, newPayment(from)),
+        await from.offline.retrieve(from.account, payment),
+        await from.offline.capture(from.account, payment),
+        await from.offline.cancel(from.account, payment),
+      ]) {
+        expect(result).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
+      }
+    });
+
+    it('never shows a credential in an answer', async () => {
+      const from = setup();
+      const payment = await approved(from);
+      const answers = JSON.stringify([
+        payment.created,
+        await from.provider.capture(from.account, payment),
+        await from.provider.capture(from.stranger, payment),
+        await from.offline.retrieve(from.account, payment),
+      ]);
+
+      for (const secret of Object.values(from.account.credentials)) {
+        expect(answers).not.toContain(secret);
+      }
+    });
+
+    it('accepts a notification only with the account’s signature', () => {
+      const from = setup();
+      const parse = (body: string, headers: Record<string, string>, account = from.account) =>
+        from.provider.parseNotification(account, { headers, body: Buffer.from(body) });
+      if (from.notify === undefined) {
+        expect(from.provider.capabilities.notifications).toBe(false);
+        expect(parse('{}', {})).toBeNull();
+        return;
+      }
+      const { body, headers } = from.notify('ref-1', 'event-1');
+
+      expect(parse(body, headers)).toEqual({ eventId: 'event-1', ref: 'ref-1' });
+      expect(parse(`${body} `, headers)).toBeNull();
+      expect(parse(body, {})).toBeNull();
+      expect(parse(body, headers, from.stranger)).toBeNull();
+    });
+  });
+}

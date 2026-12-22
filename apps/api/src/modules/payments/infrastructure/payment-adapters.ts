@@ -1,0 +1,103 @@
+// The payments module's small adapters: credentials through the platform's `SecretBox`, events into
+// the outbox, units of work, and the providers this process offers.
+import { paymentAuthorized, paymentCaptured, paymentFailed } from '@sb/contracts';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
+import { z } from 'zod';
+
+import type { ApiEnv } from '../../../env.ts';
+import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
+import { recordEvent } from '../../../runtime/events/record-event.ts';
+import type { SecretBox } from '../../../runtime/security/key-management.ts';
+import type {
+  CredentialVault,
+  PaymentEventKind,
+  PaymentEvents,
+  PaymentSession,
+  PaymentUnits,
+  SealedCredentials,
+} from '../application/ports.ts';
+import type {
+  PaymentProvider,
+  PaymentProviders,
+  ProviderCredentials,
+} from '../application/provider.ts';
+import { fakeBank, FakePaymentProvider } from './fake-provider.ts';
+import { ZarinpalProvider } from './zarinpal-provider.ts';
+
+/** The gateways this process offers; the fake one exists in automated tests alone. */
+export function paymentProviders({ APP_ENV }: Pick<ApiEnv, 'APP_ENV'>): PaymentProviders {
+  const providers: PaymentProvider[] = [new ZarinpalProvider()];
+  if (APP_ENV === 'test') providers.push(new FakePaymentProvider(fakeBank));
+  return new Map(providers.map((provider) => [provider.name, provider]));
+}
+
+const Credentials = z.record(z.string(), z.string());
+
+/** Sealed for one method of one store: a row's ciphertext opens nowhere else. */
+export class SecretBoxVault implements CredentialVault {
+  readonly #box: SecretBox;
+
+  constructor(box: SecretBox) {
+    this.#box = box;
+  }
+
+  seal(
+    storeId: Uuid,
+    methodId: Uuid,
+    credentials: ProviderCredentials,
+  ): Promise<SealedCredentials> {
+    return this.#box.seal(JSON.stringify(credentials), contextOf(storeId, methodId));
+  }
+
+  async open(
+    storeId: Uuid,
+    methodId: Uuid,
+    sealed: SealedCredentials,
+  ): Promise<ProviderCredentials> {
+    return Credentials.parse(
+      JSON.parse(await this.#box.open(sealed, contextOf(storeId, methodId))),
+    );
+  }
+}
+
+function contextOf(storeId: Uuid, methodId: Uuid): string {
+  return `payment_provider_configs/${storeId}/${methodId}`;
+}
+
+const DEFINITIONS = {
+  authorized: paymentAuthorized,
+  captured: paymentCaptured,
+  failed: paymentFailed,
+} as const;
+
+export class OutboxPaymentEvents implements PaymentEvents {
+  readonly #units: UnitOfWork;
+
+  constructor(units: UnitOfWork) {
+    this.#units = units;
+  }
+
+  async record(kind: PaymentEventKind, session: PaymentSession, occurredAt: Date): Promise<void> {
+    const transaction = this.#units.controlTransaction();
+    invariant(transaction !== undefined, 'Payment events are recorded in a unit of work');
+    await recordEvent(transaction, DEFINITIONS[kind], {
+      aggregateId: session.id,
+      storeId: this.#units.context.storeId,
+      // The provider's word, whoever asked for it.
+      actor: { type: 'system', id: null },
+      occurredAt,
+      data: {
+        paymentSessionId: encodeTypeId(ID_PREFIXES.paymentSession, session.id),
+        cartId: encodeTypeId(ID_PREFIXES.cart, session.cartId),
+        mode: session.mode,
+      },
+    });
+  }
+}
+
+export function paymentUnits(units: UnitOfWork): PaymentUnits {
+  return {
+    run: (context, fn) => units.run(context, fn),
+    isOpen: () => units.controlTransaction() !== undefined,
+  };
+}

@@ -148,7 +148,7 @@ The baseline makes each decision below with a default so work is never blocked. 
 | # | Decision | Default assumed | What changes if different | Needed by |
 | --- | --- | --- | --- | --- |
 | D1 | **Launch market(s) and languages** | International; admin ships in English; stores may use any supported language, including right-to-left | Payment, shipping and SMS adapters; tax rules; legal documents; language packs; possibly hosting region | Before P4; ideally P0 |
-| D2 | **Launch payment gateway(s)** | Stripe as the reference card provider, plus cash on delivery and bank transfer | Which adapter is built in P4 and P6. The payment port and checkout flow are unchanged | P4 start |
+| D2 | **Launch payment gateway(s)** | **Decided 2026-12-22 ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)):** Zarinpal, whose shoppers pay on their bank's page, plus cash on delivery and bank transfer | Which adapter is built in P4 and P6. The payment port and checkout flow are unchanged | P4 start |
 | D3 | **Hosting and data residency** | AWS as the reference cloud with Cloudflare at the edge; every dependency is portable | Infrastructure code and managed-service choices only | P0-WP8 |
 | D4 | **Brand name and domains** | Working title "StoreBuilder"; `PLATFORM_DOMAIN` and `STORES_DOMAIN` placeholders | Naming, package scope, DNS setup | P0-WP8; hard deadline P5-WP7 |
 | D5 | **Pricing and plans** | Four placeholder tiers; entitlement keys as in §9 | Plan catalog data and marketing site | P7 start |

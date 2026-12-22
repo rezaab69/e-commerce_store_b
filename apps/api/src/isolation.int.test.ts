@@ -247,6 +247,19 @@ async function taxRateOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+/** The store's payment method, made again once a route has deleted it. */
+async function paymentMethodOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/payments/providers`;
+  const { cookie } = merchant;
+  const methods = await call('GET', path, { cookie });
+  const existing = (methods.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const body = { provider: 'cash_on_delivery', displayName: 'Cash' };
+  const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
 /** The store's discount, made again once a route has deleted it. */
 async function discountOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/discounts`;
@@ -366,6 +379,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     shippingRateId,
     taxRateId: await taxRateOf(merchant),
     discountId: await discountOf(merchant),
+    paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',
     publishableKeyId,
     productHandle: productId,

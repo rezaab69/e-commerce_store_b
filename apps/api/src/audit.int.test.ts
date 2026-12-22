@@ -225,6 +225,16 @@ function createCode(code: string): Promise<Reply> {
   return as(merchant.cookie)('POST', storePath('/discounts'), { code, value });
 }
 
+async function createPaymentMethod(provider: string): Promise<{ reply: Reply; path: string }> {
+  const providers = storePath('/payments/providers');
+  const reply = await as(merchant.cookie)('POST', providers, {
+    provider,
+    displayName: 'Audited',
+    ...(provider === 'zarinpal' ? { mode: 'test', credentials: { merchantId: randomUUID() } } : {}),
+  });
+  return { reply, path: `${providers}/${String(reply.body.id)}` };
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   installTheme: async () => {
     const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
@@ -324,6 +334,13 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       headers: { 'if-match': `"${String(body.version)}"` },
     });
   },
+  createPaymentProvider: async () => (await createPaymentMethod('cash_on_delivery')).reply,
+  updatePaymentProvider: async () =>
+    as(merchant.cookie)('PATCH', (await createPaymentMethod('bank_transfer')).path, {
+      enabled: true,
+    }),
+  deletePaymentProvider: async () =>
+    as(merchant.cookie)('DELETE', (await createPaymentMethod('zarinpal')).path),
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();

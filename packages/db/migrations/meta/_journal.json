@@ -176,6 +176,13 @@
       "when": 1797954767551,
       "tag": "0024_discounts",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797962885763,
+      "tag": "0025_payments",
+      "breakpoints": true
     }
   ]
 }

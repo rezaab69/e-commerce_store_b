@@ -1,0 +1,122 @@
+// `PaymentProvider`, the port behind which every payment gateway sits (PAY-001; commerce flows §5;
+// ADR-008, ADR-021). An adapter talks to one provider's API with the merchant's own account. It holds
+// no state and reads no table: what it needs comes with each call. Every adapter passes the
+// conformance suite (test-support/provider-conformance.ts).
+//
+// Every call goes over the network, so none is made inside a unit of work.
+import type { Money, Result } from '@sb/core';
+
+import type { PaymentMode } from '../domain/method.ts';
+
+/** What a provider can do; the rest of the platform asks these, never a provider's name. */
+interface ProviderCapabilities {
+  /** `redirect`: the shopper pays on the provider's page; `hosted_fields`: in its fields on ours. */
+  readonly flow: 'redirect' | 'hosted_fields';
+  /** Apple Pay, Google Pay and their like (CHK-009). */
+  readonly wallets: boolean;
+  /** Whether an approved payment can wait for days before it is captured (PAY-009). */
+  readonly manualCapture: boolean;
+  readonly refunds: 'full' | 'partial';
+  /** How long after the capture a refund is possible; `null` without a limit. */
+  readonly refundWindowMinutes: number | null;
+  /** Whether it notifies the platform. One that does not is asked instead. */
+  readonly notifications: boolean;
+}
+
+export type ProviderCredentials = Readonly<Record<string, string>>;
+
+/** The merchant's account at the provider, for one call. */
+export interface ProviderAccount {
+  readonly mode: PaymentMode;
+  readonly credentials: ProviderCredentials;
+}
+
+/** A payment as the provider knows it. */
+export interface ProviderPaymentRef {
+  readonly ref: string;
+  readonly amount: Money;
+}
+
+export interface ProviderPayment {
+  readonly ref: string;
+  readonly status: 'requires_action' | 'authorized' | 'captured' | 'failed' | 'canceled';
+  /** Where the shopper pays, while they still have to and the provider has a page for it. */
+  readonly redirectUrl: string | null;
+  /** The provider's code of a failure. */
+  readonly errorCode: string | null;
+}
+
+/**
+ * `unavailable`: no answer, or none that can be trusted; asking again is safe. `refused`: the
+ * provider said no, and will again. `code` is the provider's own and never holds a credential.
+ */
+export interface ProviderFailure {
+  readonly kind: 'unavailable' | 'refused';
+  readonly code: string;
+}
+
+export interface NewProviderPayment {
+  readonly amount: Money;
+  /** What the merchant sees beside the payment in the provider's own dashboard. */
+  readonly reference: string;
+  readonly description: string;
+  /** Where the provider sends the shopper back to. */
+  readonly returnUrl: string;
+  /** The same key never makes two payments, where the provider knows keys. */
+  readonly idempotencyKey: string;
+}
+
+export interface ProviderNotification {
+  /** The provider's identifier of the event: the same for a repeated one. */
+  readonly eventId: string;
+  /** The payment it is about; what it says of it is never trusted, the provider is asked. */
+  readonly ref: string;
+}
+
+export interface PaymentProvider {
+  /** Stored with every payment: never changed. */
+  readonly name: string;
+  readonly capabilities: ProviderCapabilities;
+  /** The currencies it takes, by ISO 4217 code; `null` for any. */
+  readonly currencies: readonly string[] | null;
+  /** The credential whose end the merchant recognizes the account by. */
+  identifierOf(credentials: ProviderCredentials): string;
+  create(
+    account: ProviderAccount,
+    payment: NewProviderPayment,
+  ): Promise<Result<ProviderPayment, ProviderFailure>>;
+  retrieve(
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+  ): Promise<Result<ProviderPayment, ProviderFailure>>;
+  /**
+   * Takes the money of an approved payment. Refused when the payment is of another amount; the same
+   * answer again when it is captured already.
+   */
+  capture(
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+  ): Promise<Result<ProviderPayment, ProviderFailure>>;
+  /** Gives up a payment that is not captured; the answer says so when it was captured already. */
+  cancel(
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+  ): Promise<Result<ProviderPayment, ProviderFailure>>;
+  /** Gives captured money back, all of it or, where the provider can, a part. */
+  refund(
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+    refund: { readonly amount: Money; readonly idempotencyKey: string },
+  ): Promise<Result<{ readonly ref: string }, ProviderFailure>>;
+  /** What a notification says; `null` when its signature is not the account's. */
+  parseNotification(
+    account: ProviderAccount,
+    request: {
+      readonly headers: Readonly<Record<string, string | string[] | undefined>>;
+      readonly body: Buffer;
+    },
+  ): ProviderNotification | null;
+}
+
+/** The adapters of this process by name. */
+export type PaymentProviders = ReadonlyMap<string, PaymentProvider>;

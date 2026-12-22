@@ -49,6 +49,7 @@ const victim: StoreIdentifiers = {
   shippingRateId: 'sr_victim',
   taxRateId: 'tax_victim',
   discountId: 'disc_victim',
+  paymentProviderId: 'pm_victim',
   code: 'TEN',
 };
 const attacker: StoreIdentifiers = {
@@ -78,6 +79,7 @@ const attacker: StoreIdentifiers = {
   shippingRateId: 'sr_attacker',
   taxRateId: 'tax_attacker',
   discountId: 'disc_attacker',
+  paymentProviderId: 'pm_attacker',
   code: 'TEN',
 };
 

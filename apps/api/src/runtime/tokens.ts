@@ -20,6 +20,8 @@ export const DATABASE_POOL = Symbol('DATABASE_POOL');
 export const VALKEY = Symbol('VALKEY');
 /** The HTTP process's `CacheInvalidationBus` (runtime/cache). */
 export const CACHE_INVALIDATION = Symbol('CACHE_INVALIDATION');
+/** The `SecretBox` that seals credentials (runtime/security/key-management). */
+export const SECRET_BOX = Symbol('SECRET_BOX');
 /** The `DependencyCheck`s behind `GET /readyz`. */
 export const READINESS_CHECKS = Symbol('READINESS_CHECKS');
 /** The `VersionInfo` behind `GET /version`. */

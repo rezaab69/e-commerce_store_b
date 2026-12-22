@@ -9,6 +9,7 @@ import {
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
   DISCOUNT_ROUTES,
+  PAYMENT_ROUTES,
   SHIPPING_ROUTES,
   TAX_ROUTES,
   INVENTORY_ROUTES,
@@ -39,6 +40,7 @@ const ADMIN_ROUTES = [
   ...COLLECTION_ROUTES,
   ...CUSTOMER_ROUTES,
   ...DISCOUNT_ROUTES,
+  ...PAYMENT_ROUTES,
   ...SHIPPING_ROUTES,
   ...TAX_ROUTES,
   ...INVENTORY_ROUTES,
@@ -122,6 +124,19 @@ export function customerAccountsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'customer-accounts'] as const,
     queryFn: ({ signal }) => api.getCustomerAccountsSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function paymentMethodsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getPaymentProvider'>[], readonly ['stores', string, 'payment-methods']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'payment-methods'] as const,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.listPaymentProviders({ params: { storeId } }, { signal });
+      return data;
+    },
   });
 }
 

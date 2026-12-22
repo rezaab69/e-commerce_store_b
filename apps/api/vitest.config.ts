@@ -5,7 +5,12 @@ import { configDefaults, defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['src/**/*.test.ts'],
-    exclude: [...configDefaults.exclude, 'src/**/*.int.test.ts'],
+    exclude: [
+      ...configDefaults.exclude,
+      'src/**/*.int.test.ts',
+      // Against the providers' own servers: vitest.sandbox.config.ts.
+      'src/**/*.sandbox.test.ts',
+    ],
     // Tests run with telemetry, as the processes do.
     setupFiles: ['reflect-metadata', 'test/telemetry-setup.ts'],
     coverage: {
@@ -58,6 +63,8 @@ export default defineConfig({
         'src/modules/customers/infrastructure/postgres-sign-in-repository.ts',
         // The discounts module's database (discounts.int.test.ts).
         'src/modules/discounts/infrastructure/postgres-discount-repository.ts',
+        // The payments module's database and wiring to the queue (payments.int.test.ts).
+        'src/modules/payments/infrastructure/postgres-payment-repositories.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

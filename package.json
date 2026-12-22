@@ -47,6 +47,7 @@
     "test:quality": "pnpm --filter @sb/e2e test:quality",
     "load:storefront": "pnpm --filter @sb/e2e load:storefront --",
     "test:integration": "turbo run test:integration",
+    "test:providers": "pnpm --filter @sb/api test:providers",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {

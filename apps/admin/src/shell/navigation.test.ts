@@ -32,6 +32,7 @@ describe('visibleNavigation', () => {
           'settingsStaff',
           'settingsLocations',
           'settingsCustomerAccounts',
+          'settingsPayments',
           'settingsShipping',
           'settingsTaxes',
         ],

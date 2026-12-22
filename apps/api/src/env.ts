@@ -116,6 +116,12 @@ const apiEnvSchema = z.object({
   STOREFRONT_SERVICE_KEYS: envKeyRing(),
   /** Sign and verify preview tokens of draft themes (storefront §11); the API's alone. */
   PREVIEW_TOKEN_KEYS: envKeyRing(),
+  /**
+   * Wrap the data keys of the credentials merchants entrust to the platform, such as those of their
+   * payment providers (security §8). The API and the worker share them. Whoever loses them loses the
+   * credentials: every key stays in the ring while something is sealed with it.
+   */
+  CREDENTIAL_KEYS: envKeyRing(),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -145,6 +151,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   IMGPROXY_SALT: 'fedcba9876543210'.repeat(4),
   STOREFRONT_SERVICE_KEYS: `local:${'00112233445566778899aabbccddeeff'.repeat(2)}`,
   PREVIEW_TOKEN_KEYS: `local:${'ffeeddccbbaa99887766554433221100'.repeat(2)}`,
+  CREDENTIAL_KEYS: `local:${'0f1e2d3c4b5a69788796a5b4c3d2e1f0'.repeat(2)}`,
   // Meilisearch of `pnpm infra:up`: the application key the bootstrap derives from the root
   // .env.example's master key (HMAC-SHA256 of the key's fixed uid), the same on every machine.
   MEILISEARCH_URL: 'http://127.0.0.1:7700',
