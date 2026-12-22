@@ -1,4 +1,4 @@
-// The countries, currencies, time zones and languages a store can be created with (TEN-002),
+// The currencies, time zones and languages a store can be created with (TEN-002),
 // named in the admin's language through `Intl`, and the defaults the browser suggests. The API
 // checks the same values (store profile rules).
 
@@ -6,11 +6,6 @@ export interface RegionalOption {
   readonly value: string;
   readonly label: string;
 }
-
-/** Region codes that are not countries; the API refuses them too. */
-const NOT_COUNTRIES: ReadonlySet<string> = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ']);
-
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 /** Languages a storefront can start in; more join with the language packs (P7.9.4). */
 const STORE_LANGUAGES = [
@@ -113,30 +108,6 @@ const COUNTRY_CURRENCIES: Readonly<Record<string, string>> = {
 
 function byLabel(a: RegionalOption, b: RegionalOption): number {
   return a.label.localeCompare(b.label);
-}
-
-/** Whether `code` is not a retired code, such as DD for Germany: it would name a country twice. */
-function isCurrentCode(code: string): boolean {
-  try {
-    return new Intl.Locale(`und-${code}`).region === code;
-  } catch {
-    return false;
-  }
-}
-
-/** Every country, named in `locale` and sorted by name. */
-export function countryOptions(locale: string): readonly RegionalOption[] {
-  const names = new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' });
-  const options: RegionalOption[] = [];
-  for (const first of LETTERS) {
-    for (const second of LETTERS) {
-      const code = `${first}${second}`;
-      if (NOT_COUNTRIES.has(code) || !isCurrentCode(code)) continue;
-      const label = names.of(code);
-      if (label !== undefined) options.push({ value: code, label });
-    }
-  }
-  return options.toSorted(byLabel);
 }
 
 /** Every currency `Intl` knows, named in `locale` with its code: "Euro (EUR)". */

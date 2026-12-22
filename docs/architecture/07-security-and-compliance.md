@@ -81,7 +81,11 @@ The threat model is reviewed at the start of every phase that adds a new surface
 
 - Guest checkout needs no account.
 - Sign-in uses a six-digit one-time code sent by email: valid 10 minutes, five attempts, rate-limited per email and IP.
-- The session cookie is host-only on the store's domain, `HttpOnly`, `Secure`, `SameSite=Lax`, and valid for that store only.
+  - Asking for a code answers the same whether or not the store knows the email. A wrong, used or expired code and a disabled account are refused with the same words.
+  - Only the newest code of an email works. The worker makes the code when it sends it, so it is in neither the database, which keeps an HMAC under a key derived from `PREVIEW_TOKEN_KEYS`, nor the queue.
+  - Limits, each per 15 minutes: 5 codes per email and store, 20 codes and 30 attempts per IP. The storefront server names the shopper's IP (`X-Shopper-IP`) when its own `TRUST_PROXY_HOPS` says how many proxies to believe. **Without that setting only the limits per email and per code apply.**
+- The session cookie is host-only on the store's domain, `HttpOnly`, `Secure`, `SameSite=Lax`, and valid for that store only. A session lasts 30 days. Signing out, a changed email and a disabled account end it on the server; signing out also forgets the cart on that device.
+- The account's pages (storefront §10) run no script. Their policy is `default-src 'none'` with their one stylesheet by its hash, the store's own fonts, and forms to the store itself; every form passes the same-origin check of §6.3.
 
 ### 5.3 Services and platform staff
 
@@ -178,7 +182,8 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Carts with an email (abandoned checkouts) | 90 days | Deleted |
 | Merchant sessions | 30 days after they end (revoked, idle or expired) | Deleted nightly (`scheduled.identity_cleanup`) |
 | Emailed account tokens (email verification, password reset) | 1 day after they were used or expired | Deleted nightly (`scheduled.identity_cleanup`) |
-| Shopper sign-in codes · idempotency keys | 24 hours | Deleted |
+| Shopper sign-in codes and sessions | 1 day after they end | Deleted nightly (`scheduled.customer_sign_in_cleanup`) |
+| Idempotency keys | 24 hours | Deleted |
 | Store audit log | 24 months (minimum 12) | Partition dropped |
 | Outbox events | 30 days after publication | Partition dropped |
 | Provider notification payloads · email log · form submissions | 90 days | Deleted |

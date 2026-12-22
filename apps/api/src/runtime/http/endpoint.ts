@@ -38,6 +38,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import {
   CART_TOKEN_HEADER,
+  CUSTOMER_TOKEN_HEADER,
   ETAG_HEADER,
   etagOf,
   type HttpMethod,
@@ -335,21 +336,30 @@ export class EndpointInterceptor implements NestInterceptor {
     const scope = idempotencyScopeOf(route, {
       ...(store === undefined ? {} : { storeId: store.storeId }),
       ...(store?.actor.kind === 'user' ? { userId: store.actor.userId } : {}),
-      ...this.#cartCaller(route, request),
+      ...this.#shopperCaller(route, request),
       ...withSession(sessionTokenOf(request.headers.cookie)),
     });
     return scope === null ? null : { scope, key };
   }
 
-  /** Whose cart a route of a cart acts on: the store it was admitted to and the cart's token. */
-  #cartCaller(
+  /**
+   * Whose cart or account a route acts on: the store it was admitted to, and the cart's or the
+   * session's token.
+   */
+  #shopperCaller(
     route: RouteContract,
     request: FastifyRequest,
-  ): { storeId?: string; cartToken?: string } {
+  ): { storeId?: string; shopperToken?: string } {
     const caller = callers.get(request);
-    const cartToken = singleHeader(request.headers[CART_TOKEN_HEADER]);
-    if (route.cartToken !== true || caller === undefined || cartToken === undefined) return {};
-    return { storeId: caller.context.storeId, cartToken };
+    const header =
+      route.cartToken === true
+        ? CART_TOKEN_HEADER
+        : route.customerToken === true
+          ? CUSTOMER_TOKEN_HEADER
+          : null;
+    const shopperToken = header === null ? undefined : singleHeader(request.headers[header]);
+    if (caller === undefined || shopperToken === undefined) return {};
+    return { storeId: caller.context.storeId, shopperToken };
   }
 
   /** Claims the key; the stored response to replay, if the same request already succeeded. */

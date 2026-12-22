@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CreateStoreRequest, OrganizationId } from '@sb/contracts';
+import { countryOptions } from '@sb/i18n';
 import { Banner, Button, Form, PageHeader, SelectField, TextField } from '@sb/ui';
 import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -20,7 +21,6 @@ import {
 } from '../../../errors.ts';
 import { AppShell, canCreateStores } from '../../../shell/app-shell.tsx';
 import {
-  countryOptions,
   currencyOf,
   currencyOptions,
   languageOptions,

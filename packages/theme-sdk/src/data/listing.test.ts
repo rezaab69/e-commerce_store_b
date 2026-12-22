@@ -30,7 +30,7 @@ function context(locale: string, currency: 'USD' | 'EUR' | 'JPY'): RenderContext
     previewToken: null,
     labels: { regularPrice: '', salePrice: '', priceFrom: (price) => price },
     text: (key) => key,
-    store: { name: 'Lamp Works' },
+    store: { name: 'Lamp Works', customerAccounts: false },
   };
 }
 

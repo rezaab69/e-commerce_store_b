@@ -7,6 +7,7 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
+import { CustomersModule } from '../customers/index.ts';
 import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
 import { MediaModule } from '../media/index.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
@@ -23,7 +24,7 @@ import { CartsController } from './interface/carts.controller.ts';
 
 /** The cart module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, InventoryModule, MediaModule],
+  imports: [CatalogModule, CustomersModule, InventoryModule, MediaModule],
   controllers: [CartsController],
   providers: [
     {

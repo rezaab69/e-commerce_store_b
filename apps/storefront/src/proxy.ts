@@ -150,6 +150,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         },
       });
     }
+    case 'account':
+      // Its own route sends the strict policy of its pages: one here would be a second.
+      return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl));
     case 'draft':
       // Drafts are never cached nor indexed, and only the admin may frame them (storefront §11).
       return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl), {

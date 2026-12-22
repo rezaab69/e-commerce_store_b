@@ -46,13 +46,15 @@ const ANALYST = { id: IDS.analystRole, key: 'analyst', name: 'Analyst' };
 /** The Analyst preset's permissions, as the API grants them: every `read` permission. */
 const ANALYST_PERMISSIONS = ROLE_DEFINITIONS.analyst.permissions;
 
-/** Every permission the Owner role has in P2. */
+/** The Owner role's permissions that the admin's screens ask for. */
 const OWNER_PERMISSIONS = [
   'store:read',
   'store:manage',
   'store:transfer',
   'settings:read',
   'settings:write',
+  'customers:read',
+  'customers:write',
   'staff:manage',
   'products:read',
   'products:write',
@@ -300,6 +302,40 @@ const ROLES: Answer<'listRoles'> = {
     { ...ANALYST, kind: 'preset', permissions: [...ANALYST_PERMISSIONS] },
   ],
   page: { nextCursor: null, hasMore: false },
+};
+
+export const CUSTOMER_ADDRESS: Answer<'createCustomerAddress'> = {
+  id: 'addr_01h455vb4pex5vsknk084sn02q',
+  firstName: 'Ada',
+  lastName: 'Byron',
+  company: '',
+  address1: '12 St James’s Square',
+  address2: '',
+  city: 'London',
+  regionCode: '',
+  postalCode: 'SW1Y 4JH',
+  countryCode: 'GB',
+  phone: '',
+  isDefault: true,
+};
+
+export const CUSTOMER: Answer<'getCustomer'> = {
+  id: 'cus_01h455vb4pex5vsknk084sn02q',
+  email: 'ada@example.com',
+  firstName: 'Ada',
+  lastName: 'Byron',
+  phone: '',
+  state: 'registered',
+  marketing: { accepted: true, changedAt: '2026-11-02T09:00:00.000Z', source: 'account' },
+  tags: ['wholesale'],
+  ordersCount: 0,
+  totalSpent: { amount: 0, currency: 'EUR' },
+  lastOrderAt: null,
+  createdAt: '2026-11-01T09:00:00.000Z',
+  updatedAt: '2026-11-02T09:00:00.000Z',
+  version: 3,
+  note: 'Prefers brass.',
+  addresses: [CUSTOMER_ADDRESS],
 };
 
 export const MEMBERS: Answer<'listMembers'> = {
@@ -578,6 +614,10 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getMe: () => Promise.resolve(me()),
     getStore: () => Promise.resolve(STORE),
     getGeneralSettings: () => Promise.resolve(GENERAL),
+    getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
+    listCustomers: () =>
+      Promise.resolve({ data: [CUSTOMER], page: { nextCursor: null, hasMore: false } }),
+    getCustomer: () => Promise.resolve(CUSTOMER),
     listRoles: () => Promise.resolve(ROLES),
     listMembers: () => Promise.resolve(MEMBERS),
     listInvitations: () =>

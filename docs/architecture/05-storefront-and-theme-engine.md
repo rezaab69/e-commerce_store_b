@@ -288,14 +288,22 @@ The cart (P4-WP2) has four endpoints on the store's host, `GET /cart/data` and `
 - **A cart that expired or was bought** is forgotten; adding starts another.
 - **Without JavaScript** the product form still adds and goes on to `/cart`, which says that the cart needs JavaScript: its page is the same for everyone.
 - **In a preview** the cart is the live store's, and its links keep the preview's token.
+- **A signed-in shopper's cart follows them** (P4-WP3). When a device has no cart, or its cart was taken over by another device, these endpoints claim the shopper's own through the session cookie.
 
 ## 10. First-party pages
 
 Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`/account`) are part of the storefront app but **not** part of any theme ([ADR-018](../adr/0001-foundational-decisions.md)).
 
-- They take branding from the published theme's global settings: logo, colors, fonts, button style.
+- They take branding from the published theme's global settings: colors, fonts, corners. The logo is a setting of the header section, not a global one, so these pages show the store's name.
 - They never render theme sections, custom CSS, custom HTML, or third-party scripts other than the payment provider's hosted fields.
 - They ship with a strict content-security policy.
+
+The account (P4-WP3, `apps/storefront/src/shopper/account.ts`) has `/account` (orders, empty until P4-WP8), `/account/addresses`, `/account/profile` and `/account/sign-in`:
+
+- **Plain HTML from a route handler** in the `app/shopper` tree, with no React and no script. Every form posts to the store and answers a redirect, so all of it works without JavaScript. Values are escaped by the template (`html.ts`).
+- **The session's cookie** is `__Host-sb_customer` over HTTPS, with the attributes of the cart's. Without a session, or with one that ended, every page leads to signing in.
+- **Where a store offers no accounts** (Settings → Customer accounts) `/account` is the theme's 404 page. The base theme's header links to the account only where there is one (`currentStore().customerAccounts`).
+- **In a preview** the account is the live store's.
 
 ## 11. Draft mode and preview
 

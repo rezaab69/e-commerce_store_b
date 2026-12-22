@@ -33,7 +33,7 @@ export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
       priceFrom: (price) => `From ${price}`,
     },
     text: (key, values) => (translate as (k: string, v?: object) => string)(key, values),
-    store: { name: 'Lamp Works' },
+    store: { name: 'Lamp Works', customerAccounts: false },
     ...overrides,
   };
   configureRenderContext(() => context);

@@ -3,6 +3,7 @@ import { BULK_ROUTES } from './bulk.ts';
 import { CART_ROUTES } from './carts.ts';
 import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
+import { CUSTOMER_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
 import { MEDIA_ROUTES } from './media.ts';
 import { MENU_ROUTES } from './menus.ts';
@@ -35,4 +36,6 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...CART_ROUTES,
+  ...CUSTOMER_ROUTES,
+  ...SHOPPER_ACCOUNT_ROUTES,
 ]);

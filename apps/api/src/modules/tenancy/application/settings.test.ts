@@ -180,3 +180,39 @@ describe('the general settings (TEN-005)', () => {
     ).resolves.toMatchObject({ ok: false, error: { code: 'not_found' } });
   });
 });
+
+describe('customer accounts (IDN-013)', () => {
+  it('are on until turned off, which the storefront is told once', async () => {
+    const { bed, useCases, storeId } = await world();
+    const updates = () => bed.store.events.filter(({ type }) => type === 'store.updated').length;
+
+    await expect(useCases.getCustomerAccounts.execute()).resolves.toEqual({
+      enabled: true,
+      version: 1,
+    });
+    await expect(
+      useCases.updateCustomerAccounts.execute(storeId, 1, { enabled: false }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { kind: 'updated', settings: { enabled: false, version: 2 } },
+    });
+    expect(updates()).toBe(1);
+    await useCases.updateCustomerAccounts.execute(storeId, 2, {});
+    expect(updates()).toBe(1);
+  });
+
+  it('share the version of the other settings', async () => {
+    const { useCases, storeId } = await world();
+    await useCases.updateGeneralSettings.execute(storeId, 1, { legalName: 'Northwind GmbH' });
+
+    await expect(
+      useCases.updateCustomerAccounts.execute(storeId, 1, { enabled: false }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { kind: 'conflict', current: { enabled: true, version: 2 } },
+    });
+    await expect(
+      useCases.updateCustomerAccounts.execute(nowhere, 1, { enabled: false }),
+    ).resolves.toMatchObject({ ok: false, error: { code: 'not_found' } });
+  });
+});

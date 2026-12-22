@@ -18,6 +18,8 @@ function cartOf(row: CartRow): CartRecord {
   return {
     id: row.id as Uuid,
     tokenHash: row.tokenHash,
+    // Verified boundary: a customer's identifier is a UUID.
+    customerId: row.customerId as Uuid | null,
     status: row.status,
     currencyCode: row.currencyCode,
     note: row.note,
@@ -58,6 +60,31 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
     return row === undefined ? null : cartOf(row);
   }
 
+  async claimable(customerId: Uuid, deviceCartId: Uuid | null): Promise<readonly CartRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(carts)
+      .where(
+        and(
+          this.ofStore(carts.storeId),
+          eq(carts.status, 'active'),
+          or(
+            eq(carts.customerId, customerId),
+            deviceCartId === null ? undefined : eq(carts.id, deviceCartId),
+          ),
+        ),
+      )
+      .orderBy(asc(carts.id))
+      .for('update');
+    return rows
+      .map(cartOf)
+      .toSorted((left, right) => right.updatedAt.getTime() - left.updatedAt.getTime());
+  }
+
+  async deleteCart(id: Uuid): Promise<void> {
+    await this.tx.delete(carts).where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
   async lines(cartId: Uuid): Promise<readonly CartLineRecord[]> {
     const rows = await this.tx
       .select()
@@ -72,6 +99,7 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       id: record.id,
       storeId: this.storeId,
       tokenHash: record.tokenHash,
+      customerId: record.customerId,
       status: record.status,
       currencyCode: record.currencyCode,
       note: record.note,
@@ -87,6 +115,8 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
     await this.tx
       .update(carts)
       .set({
+        ...(change.tokenHash === undefined ? {} : { tokenHash: change.tokenHash }),
+        ...(change.customerId === undefined ? {} : { customerId: change.customerId }),
         ...(change.note === undefined ? {} : { note: change.note }),
         ...(change.attributes === undefined ? {} : { attributes: propertiesOf(change.attributes) }),
         version: change.version,

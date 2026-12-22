@@ -33,6 +33,7 @@ const STORE = {
   timezone: 'UTC',
   primaryDomain: 'lamps.stores.localhost',
   theme: { id: THEME_ID, slug: 'base', major: 1, themeVersion: '1.0.0' },
+  customerAccounts: true,
 };
 
 function image(id: string) {

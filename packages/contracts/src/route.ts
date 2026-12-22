@@ -52,9 +52,10 @@ export interface RouteDefinition {
   /**
    * `required`: the route refuses a request without an `Idempotency-Key` (API design §6.2), as
    * payment sessions, cart completion, refunds, order actions and bulk jobs do. Every other `POST`
-   * route of the Admin and Storefront APIs accepts one; see `idempotencyOf`.
+   * route of the Admin and Storefront APIs accepts one; see `idempotencyOf`. `never`: the answer
+   * holds a secret, which must not be stored for a replay.
    */
-  readonly idempotency?: 'required';
+  readonly idempotency?: 'required' | 'never';
   /**
    * The resource carries a `version` (data model §2, concurrency): the success response sends it as
    * the `ETag`, and a `PATCH`, `PUT` or `DELETE` must send `If-Match` and declares 412, the
@@ -72,6 +73,12 @@ export interface RouteDefinition {
    * its path with the token in `X-Cart-Token` (`CART_TOKEN_HEADER`), and a wrong one answers 404.
    */
   readonly cartToken?: true;
+  /**
+   * A route of the Storefront API for a signed-in shopper (P4-WP3): the request carries the session
+   * token in `X-Customer-Token` (`CUSTOMER_TOKEN_HEADER`), and one that is missing, ended or of
+   * another store answers 401.
+   */
+  readonly customerToken?: true;
   /** One property per placeholder of `path`; required when the path has placeholders. */
   readonly params?: z.ZodObject;
   /** Query parameters arrive as strings: number and boolean fields use `z.coerce`. */
@@ -251,18 +258,20 @@ const IDEMPOTENT_SURFACES: ReadonlySet<ApiSurface> = new Set(['admin', 'storefro
 
 /**
  * Whether a route takes an `Idempotency-Key`: `required`, `optional` (every other `POST` of the
- * Admin and Storefront APIs), or `null`. The Auth API takes none: its responses set cookies.
+ * Admin and Storefront APIs), or `null`. The Auth API takes none: its responses set cookies; nor
+ * does a route that answers a secret (`never`).
  */
 export function idempotencyOf(
   route: Pick<RouteDefinition, 'surface' | 'method' | 'idempotency'>,
 ): 'required' | 'optional' | null {
   if (route.method !== 'POST' || !IDEMPOTENT_SURFACES.has(route.surface)) return null;
-  return route.idempotency ?? 'optional';
+  return route.idempotency === 'never' ? null : (route.idempotency ?? 'optional');
 }
 
 function checkIdempotency(name: string, definition: RouteDefinition): void {
   invariant(
-    definition.idempotency === undefined || idempotencyOf(definition) !== null,
+    definition.idempotency === undefined ||
+      idempotencyOf({ ...definition, idempotency: 'required' }) !== null,
     `${name}: only POST routes of the Admin and Storefront APIs take an idempotency key`,
   );
 }
@@ -307,6 +316,10 @@ function checkStorefront(name: string, definition: RouteDefinition): void {
   invariant(
     definition.cartToken !== true || (storefront && definition.cacheable !== true),
     `${name}: only a Storefront API route takes a cart token, and its answers are not cacheable`,
+  );
+  invariant(
+    definition.customerToken !== true || (storefront && definition.cacheable !== true),
+    `${name}: only a Storefront API route takes a customer token, and its answers are not cacheable`,
   );
 }
 

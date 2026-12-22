@@ -50,6 +50,9 @@ export default defineConfig({
         // The search module's engine and queue table (search.int.test.ts).
         'src/modules/search/infrastructure/meilisearch-engine.ts',
         'src/modules/search/infrastructure/postgres-index-queue.ts',
+        // The customers module's database (customers.int.test.ts, isolation.int.test.ts).
+        'src/modules/customers/infrastructure/postgres-customer-repository.ts',
+        'src/modules/customers/infrastructure/postgres-sign-in-repository.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

@@ -14,6 +14,12 @@ import {
   CartCleanupScheduleProcessor,
   CartWorkerModule,
 } from './modules/cart/index.ts';
+import {
+  CustomersWorkerModule,
+  SignInCleanupProcessor,
+  SignInCleanupScheduleProcessor,
+  SignInCodeEmailProcessor,
+} from './modules/customers/index.ts';
 import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
 import {
   AccountEmailProcessor,
@@ -86,6 +92,8 @@ export class WorkerModule {
         BulkWorkerModule,
         // The nightly cleanup of carts (P4-WP2).
         CartWorkerModule,
+        // Sign-in codes of shoppers by email, and their nightly deletion (P4-WP3).
+        CustomersWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -126,6 +134,9 @@ export class WorkerModule {
             CacheInvalidationProcessor,
             CartCleanupProcessor,
             CartCleanupScheduleProcessor,
+            SignInCodeEmailProcessor,
+            SignInCleanupProcessor,
+            SignInCleanupScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

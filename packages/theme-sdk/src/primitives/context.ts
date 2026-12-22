@@ -32,6 +32,11 @@ export interface RenderContext {
 /** The store a page belongs to, as a theme may show it (a header without a logo shows its name). */
 export interface StoreInfo {
   readonly name: string;
+  /**
+   * Whether shoppers can sign in: a header then links to `/account`, a page of the platform that no
+   * theme renders (storefront §10).
+   */
+  readonly customerAccounts: boolean;
 }
 
 let current: (() => RenderContext) | null = null;

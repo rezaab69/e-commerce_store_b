@@ -7,6 +7,7 @@ import {
   BULK_ROUTES,
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
+  CUSTOMER_ROUTES,
   INVENTORY_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
@@ -33,6 +34,7 @@ const ADMIN_ROUTES = [
   ...SETTINGS_ROUTES,
   ...CATALOG_ROUTES,
   ...COLLECTION_ROUTES,
+  ...CUSTOMER_ROUTES,
   ...INVENTORY_ROUTES,
   ...MEDIA_ROUTES,
   ...BULK_ROUTES,
@@ -104,6 +106,19 @@ export function generalSettingsQuery(
   });
 }
 
+export function customerAccountsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'getCustomerAccountsSettings'>,
+  readonly ['stores', string, 'settings', 'customer-accounts']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'customer-accounts'] as const,
+    queryFn: ({ signal }) => api.getCustomerAccountsSettings({ params: { storeId } }, { signal }),
+  });
+}
+
 export function membersQuery(
   api: AdminApi,
   storeId: string,
@@ -147,6 +162,8 @@ export type ListQuery<K extends keyof AdminApi> =
 export type Product = Answer<'getProduct'>;
 export type ProductSummary = Answer<'listProducts'>['data'][number];
 export type Collection = Answer<'getCollection'>;
+export type Customer = Answer<'getCustomer'>;
+export type CustomerSummary = Answer<'listCustomers'>['data'][number];
 export type Media = Answer<'getMedia'>;
 export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
 export type BulkJob = Answer<'getBulkJob'>;
@@ -235,6 +252,33 @@ export function collectionProductsQuery(
       } while (cursor !== undefined);
       return products;
     },
+  });
+}
+
+/** A page of the store's customers (CUS-001). */
+export function customersQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listCustomers'>,
+): AdminQuery<
+  Answer<'listCustomers'>,
+  readonly ['stores', string, 'customers', 'list', ListQuery<'listCustomers'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'customers', 'list', query] as const,
+    queryFn: ({ signal }) => api.listCustomers({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function customerQuery(
+  api: AdminApi,
+  storeId: string,
+  customerId: string,
+): AdminQuery<Customer, readonly ['stores', string, 'customers', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'customers', customerId] as const,
+    queryFn: ({ signal }) => api.getCustomer({ params: { storeId, customerId } }, { signal }),
   });
 }
 

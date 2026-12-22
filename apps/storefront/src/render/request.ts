@@ -110,12 +110,14 @@ export function renderContextFor(
   theme: ThemeDefinition,
   {
     storeName,
+    customerAccounts,
     locale,
     timeZone,
     currency,
     previewToken,
   }: {
     readonly storeName: string;
+    readonly customerAccounts: boolean;
     readonly locale: string;
     readonly timeZone: string;
     readonly currency: CurrencyCode;
@@ -136,7 +138,7 @@ export function renderContextFor(
       priceFrom: (price) => t('storefront.price.from', { price }),
     },
     text: themeText(theme, { locale, timeZone }),
-    store: { name: storeName },
+    store: { name: storeName, customerAccounts },
   };
 }
 
@@ -155,6 +157,7 @@ export function setRenderContext(snapshot: StoreSnapshot, previewToken: string |
   assignRenderContext(
     renderContextFor(snapshot.definition, {
       storeName: snapshot.store.name,
+      customerAccounts: snapshot.store.customerAccounts ?? false,
       locale: snapshot.store.defaultLocale,
       timeZone: snapshot.store.timezone,
       currency: storeCurrency(snapshot.store.currencyCode),

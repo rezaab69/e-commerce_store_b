@@ -16,6 +16,7 @@ describe('loadStorefrontEnv', () => {
       STORES_SCHEME: 'http',
       STORES_PORT: 3000,
       WEB_VITALS_SAMPLE_RATE: 0.1,
+      TRUST_PROXY_HOPS: 0,
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     };
@@ -55,6 +56,7 @@ describe('loadStorefrontEnv', () => {
       OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector.internal:4318',
       STORES_SCHEME: 'https',
       WEB_VITALS_SAMPLE_RATE: 0.1,
+      TRUST_PROXY_HOPS: 0,
       TRACE_SAMPLE_RATIO: 1,
       METRIC_EXPORT_INTERVAL_MS: 60_000,
     });

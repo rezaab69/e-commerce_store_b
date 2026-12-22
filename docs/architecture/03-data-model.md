@@ -181,9 +181,9 @@ erDiagram
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
 | `customers` | `email` (citext), `phone`, `first_name`, `last_name`, `locale`, `state` (`guest`, `registered`, `disabled`, `erased`), `accepts_email_marketing`, `marketing_consent_at`, `marketing_consent_source`, `tags text[]`, `note`, `orders_count`, `total_spent_amount`, `last_order_at`, `deleted_at` | Unique `(store_id, email)`. The same email in two stores is two unrelated customers. A newsletter sign-up creates a `guest` customer with consent. Aggregates are maintained from order events |
-| `customer_addresses` | `customer_id`, `first_name`, `last_name`, `company`, `address1`, `address2`, `city`, `region_code`, `postal_code`, `country_code`, `phone`, `is_default` | — |
-| `customer_auth_codes` | `email`, `code_hash`, `expires_at`, `attempts`, `consumed_at` | One-time sign-in codes; ten-minute lifetime; attempt limit |
-| `customer_sessions` | `customer_id`, `token_hash`, `ip`, `user_agent`, `expires_at`, `revoked_at` | Valid only on the store that issued them |
+| `customer_addresses` | `customer_id`, `first_name`, `last_name`, `company`, `address1`, `address2`, `city`, `region_code`, `postal_code`, `country_code`, `phone`, `is_default` | At most one default per customer, and 20 addresses (the API). The first is the default; when the default is deleted, the oldest left takes over |
+| `customer_auth_codes` | `email`, `code_hash`, `expires_at`, `attempts`, `consumed_at` | One-time sign-in codes; ten-minute lifetime; five attempts; only the newest of an email counts. The hash is an HMAC, and null until the worker has made the code |
+| `customer_sessions` | `customer_id`, `token_hash`, `ip`, `user_agent`, `expires_at`, `revoked_at` | Valid only on the store that issued them, for 30 days; the token is stored as its SHA-256 |
 
 ## 6. Selling: carts, payments, orders
 

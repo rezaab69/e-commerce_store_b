@@ -11,7 +11,7 @@ import type { JSX } from 'react';
 
 import { CartCount, CartDrawer } from '../client/cart.tsx';
 import { cartLabels } from '../components/cart-labels.ts';
-import { CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
+import { AccountIcon, CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
 import { SearchForm } from '../components/search-form.tsx';
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
@@ -200,6 +200,12 @@ export const header = defineSection({
                     </div>
                   </div>
                 </details>
+              ) : null}
+              {store.customerAccounts ? (
+                <Link to="/account" className="icon-button">
+                  <AccountIcon />
+                  <span className="visually-hidden">{t('general.account')}</span>
+                </Link>
               ) : null}
               <HeaderCart drawer={settings.showCartDrawer} />
             </div>

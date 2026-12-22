@@ -39,6 +39,7 @@ function profile(id: string, primaryDomain = `${id}.stores.localhost`): StorePro
     timezone: 'UTC',
     primaryDomain,
     theme: null,
+    customerAccounts: true,
   };
 }
 

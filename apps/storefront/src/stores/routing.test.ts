@@ -14,6 +14,7 @@ const STORE: StoreProfile = {
   timezone: 'Europe/Berlin',
   primaryDomain: 'lamps.stores.localhost',
   theme: { id: 'thi_01jxq6fd1ve7t9w5a8m2b3c4d6', slug: 'base', major: 1, themeVersion: '1.0.0' },
+  customerAccounts: true,
 };
 
 function address(path: string, port = '3000'): RequestAddress {
@@ -69,6 +70,25 @@ describe('decideRoute', () => {
       expect(decideRoute(STORE.primaryDomain, { ...STORE, status }, address('/')).kind).toBe(
         'live',
       );
+    }
+  });
+
+  it('sends the account to the shopper’s own routes, where the store offers one', () => {
+    for (const path of ['/account', '/account/addresses/new', '/account/profile?done=saved']) {
+      expect(decideRoute(STORE.primaryDomain, STORE, address(path))).toEqual({
+        kind: 'account',
+        rewrite: `/shopper/${STORE.id}${path}`,
+      });
+    }
+    const without = { ...STORE, customerAccounts: false };
+    for (const [path, store] of [
+      ['/account', without],
+      ['/accounts', STORE],
+    ] as const) {
+      expect(decideRoute(STORE.primaryDomain, store, address(path))).toMatchObject({
+        kind: 'live',
+        page: { kind: 'missing' },
+      });
     }
   });
 

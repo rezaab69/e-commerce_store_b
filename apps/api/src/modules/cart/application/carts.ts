@@ -1,5 +1,5 @@
 // The cart's use cases (P4-WP2; commerce flows §3): create a cart, read it, change its note and
-// attributes, add, change and remove lines. Each runs in the caller's
+// attributes, add, change and remove lines, claim it for a signed-in customer. Each runs in the caller's
 // open unit of work of the store. A change locks the cart's row first, so concurrent changes to
 // one cart apply one after another, each to the cart as the one before left it. Every answer is
 // recalculated from live prices and stock (P4.2.5), and keeps what the shopper saw so that the
@@ -25,6 +25,7 @@ import {
   type LineAvailability,
   type LiveLine,
   matchingLine,
+  mergeLines,
   noticesOf,
 } from '../domain/cart.ts';
 import { type LineAmounts, priceCart, type PricedCart } from './pricing.ts';
@@ -160,7 +161,9 @@ export class CartUseCases {
   /** The cart after a change: its version and expiry moved on, then seen as it is now. */
   async #changed(
     cart: CartRecord,
-    change: Pick<CartRecord, 'note' | 'attributes'> | null = null,
+    change: Partial<
+      Pick<CartRecord, 'note' | 'attributes' | 'tokenHash'> & { readonly customerId: Uuid }
+    > | null = null,
   ): Promise<CartView> {
     const now = this.#deps.clock.now();
     const next: CartRecord = {
@@ -235,6 +238,7 @@ export class CartUseCases {
     const cart: CartRecord = {
       id: this.#deps.ids.next(),
       tokenHash: this.#deps.tokens.hash(token),
+      customerId: null,
       status: 'active',
       currencyCode: input.currencyCode,
       note: input.note,
@@ -266,6 +270,52 @@ export class CartUseCases {
     await repository.insertCart(cart);
     for (const line of lines) await repository.insertLine(cart.id, line, now);
     return ok({ view: await this.#view(cart, true), token });
+  }
+
+  /**
+   * Makes the cart of this device the signed-in customer's, merged with those left on other devices
+   * (CRT-004). Without a cart on this device, the customer's last one comes back. The cart gets a
+   * new token, as only the hash of its own is known; the device that held it claims again. The
+   * cart of another customer is not taken. Nothing is refused for its stock: the cart says what
+   * cannot be bought, as after any other change.
+   */
+  async claim(
+    customerId: Uuid,
+    device: CartKey | null,
+  ): Promise<Result<{ readonly view: CartView; readonly token: string }, AppError>> {
+    const repository = this.#deps.carts();
+    const now = this.#deps.clock.now().getTime();
+    const carts = (await repository.claimable(customerId, device?.cartId ?? null)).filter(
+      (cart) =>
+        cart.expiresAt.getTime() > now &&
+        (cart.customerId === customerId ||
+          (cart.customerId === null &&
+            device !== null &&
+            this.#deps.tokens.matches(device.token, cart.tokenHash))),
+    );
+    const kept = carts.find(({ id }) => id === device?.cartId) ?? carts[0];
+    if (kept === undefined) return err(CART_NOT_FOUND);
+    const others = carts.filter(({ id }) => id !== kept.id);
+    const lines: CartLineRecord[] = [];
+    for (const other of others) lines.push(...(await repository.lines(other.id)));
+    const { raised, added } = mergeLines(await repository.lines(kept.id), lines);
+    const at = this.#deps.clock.now();
+    for (const { id, quantity } of raised) await repository.updateLine(id, { quantity }, at);
+    for (const line of added) {
+      await repository.insertLine(kept.id, { ...line, id: this.#deps.ids.next() }, at);
+    }
+    for (const { id } of others) await repository.deleteCart(id);
+    const token = this.#deps.tokens.create();
+    const view = await this.#changed(kept, {
+      tokenHash: this.#deps.tokens.hash(token),
+      customerId,
+      note: kept.note ?? others.find(({ note }) => note !== null)?.note ?? null,
+      attributes:
+        kept.attributes.length > 0
+          ? kept.attributes
+          : (others.find(({ attributes }) => attributes.length > 0)?.attributes ?? []),
+    });
+    return ok({ view, token });
   }
 
   /**

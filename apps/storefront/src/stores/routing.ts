@@ -39,6 +39,8 @@ export type RoutingDecision =
       readonly cacheClass: PageCacheClass;
       readonly page: LivePage;
     }
+  /** The shopper's account, whose route sends every header itself (`src/shopper/account.ts`). */
+  | { readonly kind: 'account'; readonly rewrite: string }
   | { readonly kind: 'draft'; readonly rewrite: string };
 
 /**
@@ -77,6 +79,8 @@ const SEO_ROOT = '/seo';
  */
 const SHOPPER_ROOT = '/shopper';
 const SHOPPER_PATHS: ReadonlySet<string> = new Set(Object.values(CART_PATHS));
+/** The account's address, and every one under it (storefront §10); a preview has the live one. */
+const ACCOUNT_PATH = '/account';
 /** The route of the theme's 404 template, under a store's live tree, followed by the path. */
 const MISSING_ROUTE = '/missing';
 
@@ -155,6 +159,17 @@ export function decideRoute(
       rewrite: `${SHOPPER_ROOT}/${storeSegment}${pathname}${queryOf(searchParams)}`,
       cacheClass: 'private',
       page: { kind: 'served' },
+    };
+  }
+
+  // A store that offers no accounts has nothing there: its 404 page answers.
+  if (
+    store.customerAccounts &&
+    (pathname === ACCOUNT_PATH || pathname.startsWith(`${ACCOUNT_PATH}/`))
+  ) {
+    return {
+      kind: 'account',
+      rewrite: `${SHOPPER_ROOT}/${storeSegment}${pathname}${queryOf(searchParams)}`,
     };
   }
 

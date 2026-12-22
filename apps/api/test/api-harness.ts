@@ -163,6 +163,7 @@ export async function startHarness(): Promise<Harness> {
       ...(await valkey.keys('ratelimit:auth:*')),
       ...(await valkey.keys('ratelimit:admin:*')),
       ...(await valkey.keys('ratelimit:storefront:*')),
+      ...(await valkey.keys('ratelimit:customer-sign-in:*')),
     ];
     if (keys.length > 0) await valkey.del(...keys);
   }

@@ -13,6 +13,7 @@ type NavigationLabel =
   | 'collections'
   | 'inventory'
   | 'importsAndExports'
+  | 'customers'
   | 'content'
   | 'mediaLibrary'
   | 'menus'
@@ -21,7 +22,8 @@ type NavigationLabel =
   | 'settings'
   | 'settingsGeneral'
   | 'settingsStaff'
-  | 'settingsLocations';
+  | 'settingsLocations'
+  | 'settingsCustomerAccounts';
 
 type NavigationPath =
   | '/stores/$storeId'
@@ -29,13 +31,15 @@ type NavigationPath =
   | '/stores/$storeId/collections'
   | '/stores/$storeId/inventory'
   | '/stores/$storeId/bulk-jobs'
+  | '/stores/$storeId/customers'
   | '/stores/$storeId/content/media'
   | '/stores/$storeId/content/menus'
   | '/stores/$storeId/online-store/themes'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
   | '/stores/$storeId/settings/staff'
-  | '/stores/$storeId/settings/locations';
+  | '/stores/$storeId/settings/locations'
+  | '/stores/$storeId/settings/customer-accounts';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -58,9 +62,9 @@ export interface VisibleEntry {
 }
 
 /**
- * UX §3 as far as P3 builds it: Home; Products with All products, Collections, Inventory and
- * Imports & exports; Content with Menus and the Media library; Online store with Themes; Settings
- * with General, Staff & permissions and Locations.
+ * UX §3 as far as it is built: Home; Products with All products, Collections, Inventory and
+ * Imports & exports; Customers; Content with Menus and the Media library; Online store with Themes;
+ * Settings with General, Staff & permissions, Locations and Customer accounts.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
@@ -79,6 +83,7 @@ const NAVIGATION: readonly NavigationEntry[] = [
       },
     ],
   },
+  { label: 'customers', to: '/stores/$storeId/customers', permission: 'customers:read' },
   {
     label: 'content',
     to: '/stores/$storeId/content/media',
@@ -115,6 +120,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         label: 'settingsLocations',
         to: '/stores/$storeId/settings/locations',
         permission: 'inventory:read',
+      },
+      {
+        label: 'settingsCustomerAccounts',
+        to: '/stores/$storeId/settings/customer-accounts',
+        permission: 'settings:read',
       },
     ],
   },

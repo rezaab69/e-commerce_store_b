@@ -1,7 +1,7 @@
 // Configuration of the storefront process, and the only module here that reads the environment
 // (engineering standards §4.2). Next.js loads apps/storefront/.env into the environment; the
 // shell takes precedence. Development and test have defaults; staging and production do not.
-import { type EnvSource, envUrl, validateEnv } from '@sb/config/env';
+import { envInteger, type EnvSource, envUrl, validateEnv } from '@sb/config/env';
 import { KEY_RING_PATTERN } from '@sb/contracts/signed-token';
 import { TELEMETRY_ENV_SHAPE } from '@sb/telemetry';
 import { z } from 'zod';
@@ -44,6 +44,12 @@ const storefrontEnvSchema = z.object({
    * §8): from 0, none, to 1, every one.
    */
   WEB_VITALS_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
+  /**
+   * How many proxies in front of the storefront add to `X-Forwarded-For`, as the API's setting of
+   * the same name. With one or more, the storefront names each shopper's address to the API, which
+   * limits sign-ins by it (security §5.2); with none, only limits per email apply.
+   */
+  TRUST_PROXY_HOPS: envInteger({ min: 0, max: 5 }).default(0),
   // Telemetry export, error tracking and `RELEASE_COMMIT`.
   ...TELEMETRY_ENV_SHAPE,
 });

@@ -6,7 +6,11 @@ import { and, eq, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
-import type { GeneralSettingsRecord, StoreSettingsRepository } from '../application/ports.ts';
+import type {
+  CustomerAccountsRecord,
+  GeneralSettingsRecord,
+  StoreSettingsRepository,
+} from '../application/ports.ts';
 import { type GeneralDocument, readGeneralDocument } from '../domain/general-settings.ts';
 
 const generalColumns = {
@@ -33,6 +37,25 @@ function recordOf(row: GeneralRow): GeneralSettingsRecord {
     orderNumberSuffix: row.orderNumberSuffix,
     version: row.version,
   };
+}
+
+const customerAccountsColumns = {
+  document: storeSettings.customerAccounts,
+  version: storeSettings.version,
+};
+
+/** Accounts are on until the merchant turns them off. */
+function customerAccountsOf(row: {
+  readonly document: unknown;
+  readonly version: number;
+}): CustomerAccountsRecord {
+  const { document } = row;
+  const off =
+    typeof document === 'object' &&
+    document !== null &&
+    'enabled' in document &&
+    document.enabled === false;
+  return { enabled: !off, version: row.version };
 }
 
 class PostgresStoreSettingsRepository extends TenantRepository implements StoreSettingsRepository {
@@ -69,6 +92,32 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
       .returning(generalColumns);
     return row === undefined ? null : recordOf(row);
+  }
+
+  async readCustomerAccounts(): Promise<CustomerAccountsRecord | null> {
+    const [row] = await this.tx
+      .select(customerAccountsColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined ? null : customerAccountsOf(row);
+  }
+
+  async writeCustomerAccounts(
+    { enabled }: Omit<CustomerAccountsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<CustomerAccountsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        customerAccounts: sql`${storeSettings.customerAccounts} || ${JSON.stringify({ enabled })}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(customerAccountsColumns);
+    return row === undefined ? null : customerAccountsOf(row);
   }
 
   async touch(now: Date): Promise<void> {

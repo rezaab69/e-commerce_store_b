@@ -1,6 +1,7 @@
 import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
+import { CART_LIMITS, mergeLines } from '../domain/cart.ts';
 import { cartTestbed } from '../test-support/testbed.ts';
 import type { CartKey, CartView } from './carts.ts';
 
@@ -305,5 +306,94 @@ describe('the nightly cleanup (P4.2.1)', () => {
     bed.advance(60 * DAY_MS);
     expect(await bed.cleanup.batch()).toBe(1);
     expect(bed.carts.carts.size).toBe(0);
+  });
+});
+
+describe('a cart after signing in (CRT-004)', () => {
+  const ADA = '0193a9c4-1a2b-7c3d-8e4f-0000000a0001' as Uuid;
+  const EVE = '0193a9c4-1a2b-7c3d-8e4f-0000000a0002' as Uuid;
+  const keyOf = ({ view, token }: { view: CartView; token: string }): CartKey => ({
+    cartId: view.cart.id,
+    token,
+  });
+
+  it('merges the cart of this device with the one left on another', async () => {
+    const bed = cartTestbed();
+    const [shirt, hat, sock] = [bed.addVariant(1000), bed.addVariant(500), bed.addVariant(100)];
+    const phone = await newCart(bed);
+    await bed.useCases.addLine(phone, { variantId: shirt, quantity: 3, properties: [] });
+    await bed.useCases.addLine(phone, { variantId: hat, quantity: 1, properties: [] });
+    await bed.useCases.update(phone, { note: 'Ring twice' });
+    await bed.useCases.claim(ADA, phone);
+    const laptop = await newCart(bed);
+    await bed.useCases.addLine(laptop, { variantId: sock, quantity: 2, properties: [] });
+    await bed.useCases.addLine(laptop, { variantId: shirt, quantity: 1, properties: [] });
+
+    const claimed = value(await bed.useCases.claim(ADA, laptop));
+
+    expect(claimed.view.cart).toMatchObject({ id: laptop.cartId, note: 'Ring twice' });
+    expect(claimed.view.lines.map(({ line }) => [line.variantId, line.quantity])).toEqual([
+      [sock, 2],
+      [shirt, 3],
+      [hat, 1],
+    ]);
+    expect(claimed.view.totals.total.amount).toBe(3700);
+    expect([...bed.carts.carts.keys()]).toEqual([laptop.cartId]);
+    // Claiming again, as a repeated request would, changes nothing.
+    const again = value(await bed.useCases.claim(ADA, keyOf(claimed)));
+    expect(quantities(again.view)).toEqual([2, 3, 1]);
+  });
+
+  it('brings the cart back on a device without one, under a new token', async () => {
+    const bed = cartTestbed();
+    const phone = await newCart(bed);
+    const first = value(await bed.useCases.claim(ADA, phone));
+
+    const second = value(await bed.useCases.claim(ADA, null));
+
+    expect(second.view.cart.id).toBe(phone.cartId);
+    expect(errorOf(await bed.useCases.get(keyOf(first)))).toBe('not_found');
+    expect(value(await bed.useCases.get(keyOf(second))).cart.id).toBe(phone.cartId);
+    expect(errorOf(await bed.useCases.claim(EVE, null))).toBe('not_found');
+  });
+
+  it('takes no cart it cannot prove, nor another customer’s', async () => {
+    const bed = cartTestbed();
+    const cart = await newCart(bed);
+
+    expect(errorOf(await bed.useCases.claim(EVE, { ...cart, token: 'wrong' }))).toBe('not_found');
+    const adas = value(await bed.useCases.claim(ADA, cart));
+    expect(errorOf(await bed.useCases.claim(EVE, keyOf(adas)))).toBe('not_found');
+    expect(value(await bed.useCases.get(keyOf(adas))).cart.customerId).toBe(ADA);
+  });
+
+  it('leaves alone a cart that has expired', async () => {
+    const bed = cartTestbed();
+    await bed.useCases.claim(ADA, await newCart(bed));
+    bed.advance(31 * DAY_MS);
+
+    expect(errorOf(await bed.useCases.claim(ADA, null))).toBe('not_found');
+  });
+
+  it('drops what a full cart has no room for', () => {
+    const line = (n: number) => ({
+      id: `0193a9c4-1a2b-7c3d-8e4f-${n.toString(16).padStart(12, '0')}` as Uuid,
+      variantId: `0193a9c4-1a2b-7c3d-8e4f-${(n + 5000).toString(16).padStart(12, '0')}` as Uuid,
+      quantity: 1,
+      properties: [],
+      position: n,
+      seenPriceAmount: 1,
+      seenAvailable: true,
+      productTitle: '',
+      variantTitle: '',
+    });
+    const kept = Array.from({ length: CART_LIMITS.lines - 1 }, (_, index) => line(index));
+
+    const { added, raised } = mergeLines(kept, [line(200), line(201), { ...line(3), quantity: 5 }]);
+
+    expect(added.map(({ id, position }) => [id, position])).toEqual([
+      [line(200).id, CART_LIMITS.lines - 1],
+    ]);
+    expect(raised).toEqual([{ id: line(3).id, quantity: 5 }]);
   });
 });

@@ -2,6 +2,8 @@ export {
   collectionCreated,
   collectionDeleted,
   collectionUpdated,
+  customerCreated,
+  customerUpdated,
   EVENT_CATALOG,
   eventDefinition,
   inventoryLevelChanged,

@@ -1,6 +1,6 @@
 // The cart's endpoints on a store's host (P4.2.4): the cookie that remembers a cart, who may change
 // it, what a shopper reads of prices, stock and refusals, and what happens when a cart is gone.
-import { type Cart, CART_TOKEN_HEADER } from '@sb/contracts';
+import { type Cart, CART_TOKEN_HEADER, CUSTOMER_TOKEN_HEADER } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { createFormatters } from '@sb/i18n';
 import { type CartAnswer, parseCartAnswer } from '@sb/theme-sdk/runtime';
@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
 
 import { createCartApi } from '../data/cart-api.ts';
+import { createCustomerApi } from '../data/customer-api.ts';
 import { translatorFor } from '../i18n.ts';
 import { type CartAction, type CartRequestScope, cartResponse } from './cart.ts';
 import { cartCookie, cartOfCookies, clearedCartCookie } from './cart-cookie.ts';
@@ -118,6 +119,25 @@ async function ask(
   const calls: Call[] = [];
   const waiting = [...answers];
   const failures: unknown[] = [];
+  const api = {
+    baseUrl: 'http://api.test',
+    keys: parseKeyRing(`test:${'ab'.repeat(32)}`),
+    storeId: STORE,
+    clock: { now: () => NOW },
+    fetch: ((input, init) => {
+      const sent = new Headers(init?.headers);
+      expect(sent.get('authorization')).toMatch(/^Bearer /);
+      expect(init?.cache).toBe('no-store');
+      calls.push({
+        route: `${init?.method ?? ''} ${new URL(input instanceof Request ? input.url : input).pathname.replace('/storefront/v1/carts', '')}`,
+        token: sent.get(CART_TOKEN_HEADER) ?? sent.get(CUSTOMER_TOKEN_HEADER),
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      });
+      const next = waiting.shift();
+      if (next === undefined) throw new Error('The API was asked more than expected');
+      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+    }) satisfies typeof fetch,
+  };
   const scope: CartRequestScope = {
     request: new Request(`http://lamps.stores.localhost/cart/${action}`, {
       method: action === 'read' ? 'GET' : 'POST',
@@ -132,27 +152,9 @@ async function ask(
         ? {}
         : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     }),
-    api: (cartToken) =>
-      createCartApi({
-        baseUrl: 'http://api.test',
-        keys: parseKeyRing(`test:${'ab'.repeat(32)}`),
-        storeId: STORE,
-        cartToken,
-        clock: { now: () => NOW },
-        fetch: (input, init) => {
-          const sent = new Headers(init?.headers);
-          expect(sent.get('authorization')).toMatch(/^Bearer /);
-          expect(init?.cache).toBe('no-store');
-          calls.push({
-            route: `${init?.method ?? ''} ${new URL(input instanceof Request ? input.url : input).pathname.replace('/storefront/v1/carts', '')}`,
-            token: sent.get(CART_TOKEN_HEADER),
-            body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
-          });
-          const next = waiting.shift();
-          if (next === undefined) throw new Error('The API was asked more than expected');
-          return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
-        },
-      }),
+    api: (cartToken) => createCartApi({ ...api, cartToken }),
+    customer: (customerToken) =>
+      createCustomerApi({ ...api, customerToken, shopper: { ip: null, userAgent: null } }),
     currency: 'USD',
     text: {
       formatters: createFormatters({ locale: 'en', timeZone: 'UTC' }),
@@ -560,6 +562,90 @@ describe('changing the cart', () => {
   it('refuses a body that is too long', async () => {
     const { response } = await ask('note', [], { body: { note: 'x'.repeat(70_000) } });
     expect(response.status).toBe(413);
+  });
+});
+
+describe('the cart of a signed-in shopper (P4.3.5; CRT-004)', () => {
+  const SESSION = 'c'.repeat(43);
+  const signedIn = `sb_customer=${SESSION}`;
+  const claimed = (changes: Partial<CartBody> = {}) =>
+    Response.json({ ...cartBody(changes), token: NEW_TOKEN });
+  const claiming = (cart: object | null) => ({
+    route: 'POST /claim',
+    token: SESSION,
+    body: { cart },
+  });
+  const newCookie = [
+    `sb_cart=${CART}.${NEW_TOKEN}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax`,
+  ];
+
+  it('follows them to a device that has none', async () => {
+    const { answer, calls, cookies } = await ask('read', [claimed()], { cookie: signedIn });
+    expect(calls).toEqual([claiming(null)]);
+    expect(answer?.cart?.itemCount).toBe(2);
+    expect(cookies).toEqual(newCookie);
+    expect(JSON.stringify(answer)).not.toContain(NEW_TOKEN);
+  });
+
+  it('is claimed again once another device took it over, for reads and changes', async () => {
+    const cookie = `${COOKIE}; ${signedIn}`;
+    const read = await ask('read', [problem(404, 'not_found'), claimed()], { cookie });
+    expect(read.calls.map(({ route }) => route)).toEqual([`GET /${CART}`, 'POST /claim']);
+    expect(read.cookies).toEqual(newCookie);
+
+    const changed = await ask(
+      'change',
+      [problem(404, 'not_found'), claimed(), Response.json(cartBody())],
+      { body: { lineId: LINE, quantity: 5 }, cookie },
+    );
+    const line = { route: `PATCH /${CART}/lines/${LINE}`, body: { quantity: 5 } };
+    expect(changed.calls).toEqual([
+      { ...line, token: TOKEN },
+      claiming(null),
+      { ...line, token: NEW_TOKEN },
+    ]);
+    expect(changed.answer?.message).toBeNull();
+    expect(changed.cookies).toEqual(newCookie);
+  });
+
+  it('takes what is added on a device without one, and is started there when there is none', async () => {
+    const added = await ask('add', [claimed(), Response.json(cartBody())], {
+      body: ADDITION,
+      cookie: signedIn,
+    });
+    expect(added.calls.map(({ route }) => route)).toEqual(['POST /claim', `POST /${CART}/lines`]);
+
+    const other = 'd'.repeat(43);
+    const created = () => Response.json({ ...cartBody(), token: other }, { status: 201 });
+    const started = await ask('add', [problem(404, 'not_found'), created(), claimed()], {
+      body: ADDITION,
+      cookie: signedIn,
+    });
+    expect(started.calls.map(({ route }) => route)).toEqual([
+      'POST /claim',
+      'POST ',
+      'POST /claim',
+    ]);
+    expect(started.calls[2]).toEqual(claiming({ id: CART, token: other }));
+    expect(started.cookies).toEqual(newCookie);
+
+    // Claiming failed: the cart is still theirs on this device.
+    const kept = await ask(
+      'add',
+      [problem(404, 'not_found'), created(), problem(500, 'internal_error')],
+      { body: ADDITION, cookie: signedIn },
+    );
+    expect(kept.response.status).toBe(200);
+    expect(kept.failures).toHaveLength(1);
+    expect(kept.cookies[0]).toContain(other);
+  });
+
+  it('is none when the session has ended', async () => {
+    const { answer, response } = await ask('read', [problem(401, 'unauthenticated')], {
+      cookie: signedIn,
+    });
+    expect(response.status).toBe(200);
+    expect(answer?.cart?.lines).toEqual([]);
   });
 });
 
