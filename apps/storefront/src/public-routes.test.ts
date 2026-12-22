@@ -104,6 +104,17 @@ describe('the store pages', () => {
     expect(offenders).toEqual([]);
   });
 
+  it('leave the shopper’s cookie to the shopper’s own routes, which no page imports', () => {
+    // `app/shopper` acts for one shopper and is never cached (storefront §9): the one exception.
+    const shopper = [...graph.keys()]
+      .map((path) => relative(SOURCE, path))
+      .filter((path) => /^(?:app\/)?shopper\//.test(path));
+    expect(shopper).toEqual([]);
+    const routes = [...moduleGraph(filesUnder(join(SOURCE, 'app/shopper'))).entries()];
+    const setting = routes.filter(([, source]) => violationsOf(source).length > 0);
+    expect(setting.map(([path]) => relative(SOURCE, path))).toEqual(['shopper/cart.ts']);
+  });
+
   it('would be caught reading them', () => {
     expect(violationsOf("import { cookies } from 'next/headers';")).toEqual([
       'imports next/headers',

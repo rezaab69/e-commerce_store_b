@@ -46,7 +46,7 @@ type InStore = <T>(context: StoreContext, fn: () => Promise<T>) => Promise<T>;
 
 export interface StorefrontCatalogDependencies {
   readonly inStore: InStore;
-  readonly catalog: Pick<StorefrontCatalog, keyof StorefrontCatalog>;
+  readonly catalog: Omit<StorefrontCatalog, 'cartVariants'>;
   readonly availability: Pick<InventoryAvailability, 'forSale'>;
   readonly media: Pick<MediaAccess, 'views'>;
   readonly filtering: Pick<ProductFiltering, 'matching' | 'facets' | 'search' | 'suggest'>;

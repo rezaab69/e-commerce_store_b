@@ -40,7 +40,7 @@ import {
 } from './browser-policy.ts';
 import { toRouterPath } from './endpoint.ts';
 import { AppErrorException } from './problem-filter.ts';
-import { bucketOf, type RateLimiter } from './rate-limit.ts';
+import { bucketOf, cartBucketOf, type RateLimiter } from './rate-limit.ts';
 import { REFERENCE_PREFIX, registerReferenceUi } from './reference-ui.ts';
 import {
   collectBoundHandlers,
@@ -206,11 +206,15 @@ function installRequestPolicies(
     const route = routeOf(request);
     void reply.headers(corsHeaders(policy, request.headers.origin, route));
     if (route === undefined) return;
-    const bucket =
+    const buckets =
       limiter === undefined
-        ? null
-        : bucketOf(route, request, storefront?.identify(request) ?? null);
-    if (limiter !== undefined && bucket !== null) {
+        ? []
+        : [
+            bucketOf(route, request, storefront?.identify(request) ?? null),
+            cartBucketOf(route, request),
+          ];
+    for (const bucket of buckets) {
+      if (limiter === undefined || bucket === null) continue;
       const verdict = await limiter.take(bucket.key, bucket.rule);
       setRateLimitHeaders(reply, verdict);
       if (!verdict.allowed) {

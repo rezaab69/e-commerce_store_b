@@ -9,14 +9,17 @@
 // picking another replaces the parameter without a new history entry, so the address can be
 // shared. The server renders the first available variant; the browser reads the address as it
 // hydrates, so the server's markup and the first render in the browser agree.
+import { useCart } from '@sb/theme-sdk/client';
 import {
   type ChangeEvent,
   createContext,
   type JSX,
   type ReactNode,
   use,
+  useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from 'react';
@@ -398,25 +401,73 @@ export function QuantityField({
 /**
  * The buy form's fields: the chosen variant and the buttons, which say "Sold out" for a variant
  * that cannot be bought. Without JavaScript the server's variant list stands in for the hidden
- * field (`noscript` in the section).
+ * field (`noscript` in the section), and the form posts to `/cart/add`; with it the product is added
+ * from the page, which then shows the cart.
  */
 export function BuyFields({
   addLabel,
   soldOutLabel,
   buyNowLabel,
+  addingLabel,
+  failedLabel,
 }: {
   readonly addLabel: string;
   readonly soldOutLabel: string;
   /** Shown when the merchant offers the buy-it-now button. */
   readonly buyNowLabel: string | null;
+  readonly addingLabel: string;
+  /** Said when the store did not answer; otherwise it says itself why it refused. */
+  readonly failedLabel: string;
 }): JSX.Element {
   const { selected } = useProduct();
   const hydrated = useHydrated();
+  const { add, open } = useCart();
+  const fieldsRef = useRef<HTMLDivElement>(null);
+  // A second press while adding is ignored; the button stays enabled, so it keeps the focus that
+  // the cart's drawer gives back.
+  const busyRef = useRef(false);
+  const [adding, setAdding] = useState(false);
+  const [refusal, setRefusal] = useState<string | null>(null);
+
+  // The form is the server's; its submission is taken over once the page is in the browser.
+  useEffect(() => {
+    const form = fieldsRef.current?.closest('form');
+    if (form === null || form === undefined) return undefined;
+    const submitting = async () => {
+      const data = new FormData(form);
+      const variantId = data.get('id');
+      busyRef.current = true;
+      setAdding(true);
+      setRefusal(null);
+      const { ok, message } = await add({
+        variantId: typeof variantId === 'string' ? variantId : '',
+        quantity: Number(data.get('quantity') ?? '1'),
+      });
+      busyRef.current = false;
+      setAdding(false);
+      if (ok) open();
+      else setRefusal(message ?? failedLabel);
+    };
+    const onSubmit = (event: SubmitEvent) => {
+      event.preventDefault();
+      if (!busyRef.current) void submitting();
+    };
+    form.addEventListener('submit', onSubmit);
+    return () => {
+      form.removeEventListener('submit', onSubmit);
+    };
+  }, [add, open, failedLabel]);
+
   return (
-    <div className="buy-buttons">
+    <div className="buy-buttons" ref={fieldsRef}>
       {hydrated ? <input type="hidden" name="id" value={selected.id} /> : null}
-      <button type="submit" className="button button--full" disabled={!selected.available}>
-        {selected.available ? addLabel : soldOutLabel}
+      <button
+        type="submit"
+        className="button button--full"
+        disabled={!selected.available}
+        aria-busy={adding}
+      >
+        {selected.available ? (adding ? addingLabel : addLabel) : soldOutLabel}
       </button>
       {buyNowLabel === null || !selected.available ? null : (
         <button
@@ -427,6 +478,11 @@ export function BuyFields({
         >
           {buyNowLabel}
         </button>
+      )}
+      {refusal === null ? null : (
+        <p className="notice" role="alert">
+          {refusal}
+        </p>
       )}
     </div>
   );

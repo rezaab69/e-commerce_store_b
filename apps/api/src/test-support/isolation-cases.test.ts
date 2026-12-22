@@ -2,6 +2,7 @@
 // runs with the unit tests, so a tenant route the two-store fixture cannot exercise fails
 // `pnpm test`, before the integration run.
 import {
+  addCartLine,
   defineRoute,
   getStorefrontTheme,
   Problem,
@@ -36,6 +37,10 @@ const victim: StoreIdentifiers = {
   menuId: 'menu_victim',
   menuHandle: 'menu_victim',
   resource: 'products',
+  cartId: 'cart_victim',
+  lineId: 'cl_victim',
+  variantId: 'var_victim',
+  cartToken: 'token_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -53,6 +58,10 @@ const attacker: StoreIdentifiers = {
   menuId: 'menu_attacker',
   menuHandle: 'menu_attacker',
   resource: 'products',
+  cartId: 'cart_attacker',
+  lineId: 'cl_attacker',
+  variantId: 'var_attacker',
+  cartToken: 'token_attacker',
 };
 
 const getThing = defineRoute({
@@ -173,5 +182,19 @@ describe('buildIsolationCases', () => {
       true,
       false,
     ]);
+  });
+
+  it('tries another store’s cart even with its token, and its variant in the attacker’s cart', () => {
+    const { cases } = buildIsolationCases([addCartLine], victim, attacker);
+    const lines = (who: string) => `/storefront/v1/carts/cart_${who}/lines`;
+
+    expect(
+      cases.map(({ channel, url, body, cartToken }) => [channel, url, body, cartToken]),
+    ).toEqual([
+      ['path', lines('victim'), { variantId: 'var_attacker', quantity: 1 }, 'token_victim'],
+      ['body', lines('attacker'), { variantId: 'var_victim', quantity: 1 }, 'token_attacker'],
+      ['own', lines('victim'), { variantId: 'var_victim', quantity: 1 }, 'token_victim'],
+    ]);
+    expect(namesStoreResource(addCartLine)).toBe(true);
   });
 });

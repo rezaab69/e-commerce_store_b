@@ -246,6 +246,11 @@ export const baseStyles = css`
     cursor: pointer;
   }
 
+  .icon-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.4;
+  }
+
   .field {
     display: grid;
     gap: 0.25rem;
@@ -264,6 +269,164 @@ export const baseStyles = css`
     background-color: var(--c-bg);
     color: var(--c-fg);
     font: inherit;
+  }
+
+  .quantity__control {
+    display: inline-flex;
+    align-items: center;
+    inline-size: fit-content;
+    border: 1px solid var(--c-border);
+    border-radius: var(--radius);
+  }
+  .quantity__input {
+    inline-size: 4rem;
+    border: 0;
+    text-align: center;
+    appearance: textfield;
+  }
+  .quantity__input::-webkit-inner-spin-button,
+  .quantity__input::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+  }
+
+  .cart-link {
+    display: contents;
+  }
+  .cart-link__link {
+    position: relative;
+  }
+  /* Over the icon's corner, so that its arrival moves nothing. */
+  .cart-count {
+    position: absolute;
+    inset-block-start: 0.125rem;
+    inset-inline-end: 0;
+    min-inline-size: 1.25rem;
+    padding-inline: 0.25rem;
+    border-radius: 999px;
+    background-color: var(--c-accent);
+    color: var(--c-on-accent);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.25rem;
+    text-align: center;
+  }
+  .cart {
+    display: grid;
+    gap: 1.5rem;
+    align-content: start;
+  }
+  .cart:focus {
+    outline: none;
+  }
+  .cart p {
+    margin: 0;
+  }
+  .cart__lines,
+  .cart__notices ul,
+  .cart-line__properties {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .cart__notices {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+  .cart-line {
+    display: grid;
+    grid-template-columns: 5rem minmax(0, 1fr) auto;
+    gap: 1rem;
+    padding-block: 1rem;
+    border-block-end: 1px solid var(--c-border);
+  }
+  .cart-line__media {
+    align-self: start;
+  }
+  .cart-line__info {
+    display: grid;
+    gap: 0.25rem;
+    justify-items: start;
+  }
+  .cart-line__title,
+  .cart-line__problem,
+  .cart-line__total {
+    font-weight: 600;
+  }
+  .cart-line__title a {
+    text-decoration: none;
+  }
+  .cart-line__title a:hover {
+    text-decoration: underline;
+  }
+  .cart-line__problem {
+    padding-inline-start: 0.5rem;
+    border-inline-start: 0.25rem solid currentColor;
+  }
+  .cart-line__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-block-start: 0.5rem;
+  }
+  .cart-line__remove {
+    min-block-size: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .cart-totals {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+  .cart-totals dd {
+    margin: 0;
+    text-align: end;
+  }
+  .cart-totals__total {
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  .cart-totals__later {
+    font-size: 0.875rem;
+  }
+  .cart-drawer {
+    inset-block: 0;
+    inset-inline: auto 0;
+    inline-size: min(28rem, 100vw);
+    max-inline-size: none;
+    block-size: 100dvh;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background-color: var(--c-bg);
+    color: var(--c-fg);
+  }
+  .cart-drawer::backdrop {
+    background-color: rgb(0 0 0 / 0.5);
+  }
+  .cart-drawer__panel {
+    min-block-size: 100%;
+    padding: 1rem;
+  }
+  .cart-drawer__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-block-end: 1rem;
+  }
+  .cart-drawer__header h2 {
+    margin: 0;
   }
 
   .search-form {

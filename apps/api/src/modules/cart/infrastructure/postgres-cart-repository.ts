@@ -1,0 +1,197 @@
+// `tenant.carts` and `tenant.cart_lines` (data model §6), in the open unit of work of a store. A
+// change locks the cart's row (`FOR UPDATE`) before it reads the lines, so that changes to one cart
+// are serialized; its lines go with it when it is deleted.
+import type { Uuid } from '@sb/core';
+import { cartLines, carts } from '@sb/db';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
+
+import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
+import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
+import type { CartChange, CartRecord, CartRepository, SeenState } from '../application/ports.ts';
+import type { CartLineRecord, CartProperty } from '../domain/cart.ts';
+
+type CartRow = typeof carts.$inferSelect;
+type LineRow = typeof cartLines.$inferSelect;
+
+function cartOf(row: CartRow): CartRecord {
+  // Verified boundary: identifiers are the UUIDs the database holds.
+  return {
+    id: row.id as Uuid,
+    tokenHash: row.tokenHash,
+    status: row.status,
+    currencyCode: row.currencyCode,
+    note: row.note,
+    attributes: row.attributes,
+    version: row.version,
+    expiresAt: row.expiresAt,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function lineOf(row: LineRow): CartLineRecord {
+  return {
+    id: row.id as Uuid,
+    variantId: row.variantId as Uuid,
+    quantity: row.quantity,
+    properties: row.properties,
+    position: row.position,
+    seenPriceAmount: row.seenPriceAmount,
+    seenAvailable: row.seenAvailable,
+    productTitle: row.productTitle,
+    variantTitle: row.variantTitle,
+  };
+}
+
+/** Plain objects for `jsonb`: names and values only, in their order. */
+function propertiesOf(list: readonly CartProperty[]): CartProperty[] {
+  return list.map(({ name, value }) => ({ name, value }));
+}
+
+class PostgresCartRepository extends TenantRepository implements CartRepository {
+  async find(id: Uuid, { lock }: { readonly lock: boolean }): Promise<CartRecord | null> {
+    const query = this.tx
+      .select()
+      .from(carts)
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+    const [row] = lock ? await query.for('update') : await query;
+    return row === undefined ? null : cartOf(row);
+  }
+
+  async lines(cartId: Uuid): Promise<readonly CartLineRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(cartLines)
+      .where(and(this.ofStore(cartLines.storeId), eq(cartLines.cartId, cartId)))
+      .orderBy(asc(cartLines.position), asc(cartLines.id));
+    return rows.map(lineOf);
+  }
+
+  async insertCart(record: CartRecord): Promise<void> {
+    await this.tx.insert(carts).values({
+      id: record.id,
+      storeId: this.storeId,
+      tokenHash: record.tokenHash,
+      status: record.status,
+      currencyCode: record.currencyCode,
+      note: record.note,
+      attributes: propertiesOf(record.attributes),
+      version: record.version,
+      expiresAt: record.expiresAt,
+      createdAt: record.createdAt,
+      updatedAt: record.updatedAt,
+    });
+  }
+
+  async updateCart(id: Uuid, change: CartChange): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({
+        ...(change.note === undefined ? {} : { note: change.note }),
+        ...(change.attributes === undefined ? {} : { attributes: propertiesOf(change.attributes) }),
+        version: change.version,
+        expiresAt: change.expiresAt,
+        updatedAt: change.updatedAt,
+      })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
+  async touch(id: Uuid, expiresAt: Date): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({ expiresAt })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
+  async insertLine(cartId: Uuid, line: CartLineRecord, now: Date): Promise<void> {
+    await this.tx.insert(cartLines).values({
+      id: line.id,
+      storeId: this.storeId,
+      cartId,
+      variantId: line.variantId,
+      quantity: line.quantity,
+      properties: propertiesOf(line.properties),
+      position: line.position,
+      seenPriceAmount: line.seenPriceAmount,
+      seenAvailable: line.seenAvailable,
+      productTitle: line.productTitle,
+      variantTitle: line.variantTitle,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  async updateLine(
+    lineId: Uuid,
+    change: { readonly quantity?: number; readonly properties?: readonly CartProperty[] },
+    now: Date,
+  ): Promise<void> {
+    await this.tx
+      .update(cartLines)
+      .set({
+        ...(change.quantity === undefined ? {} : { quantity: change.quantity }),
+        ...(change.properties === undefined ? {} : { properties: propertiesOf(change.properties) }),
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(cartLines.storeId), eq(cartLines.id, lineId)));
+  }
+
+  async deleteLine(lineId: Uuid): Promise<void> {
+    await this.tx
+      .delete(cartLines)
+      .where(and(this.ofStore(cartLines.storeId), eq(cartLines.id, lineId)));
+  }
+
+  async saveSeen(seen: readonly SeenState[], now: Date): Promise<void> {
+    for (const state of seen) {
+      await this.tx
+        .update(cartLines)
+        .set({
+          seenPriceAmount: state.seenPriceAmount,
+          seenAvailable: state.seenAvailable,
+          productTitle: state.productTitle,
+          variantTitle: state.variantTitle,
+          updatedAt: now,
+        })
+        .where(and(this.ofStore(cartLines.storeId), eq(cartLines.id, state.lineId)));
+    }
+  }
+
+  async deleteExpired(now: Date, withEmailBefore: Date, limit: number): Promise<number> {
+    const removable = inArray(carts.status, ['active', 'expired']);
+    await this.tx
+      .update(carts)
+      .set({ status: 'expired' })
+      .where(
+        and(
+          this.ofStore(carts.storeId),
+          eq(carts.status, 'active'),
+          isNotNull(carts.email),
+          lt(carts.expiresAt, now),
+        ),
+      );
+    const doomed = this.tx
+      .select({ id: carts.id })
+      .from(carts)
+      .where(
+        and(
+          this.ofStore(carts.storeId),
+          removable,
+          or(
+            and(isNull(carts.email), lt(carts.expiresAt, now)),
+            lt(carts.expiresAt, withEmailBefore),
+          ),
+        ),
+      )
+      .limit(limit);
+    const deleted = await this.tx
+      .delete(carts)
+      .where(and(this.ofStore(carts.storeId), inArray(carts.id, sql`(${doomed})`)))
+      .returning({ id: carts.id });
+    return deleted.length;
+  }
+}
+
+export function cartRepositoryOf(units: Pick<UnitOfWork, 'scope'>): () => CartRepository {
+  return () => new PostgresCartRepository(units.scope);
+}

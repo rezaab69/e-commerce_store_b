@@ -117,6 +117,8 @@ Cookie-authenticated, state-changing requests must present an `Origin` on the al
 
 The API applies this to every request other than `GET` to the Auth and Admin APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an API token (P8) carry no cookie and will be exempt. The typed client (`packages/api-client`) sends the header.
 
+The storefront's own endpoints that change a shopper's cart (P4-WP2) are on each store's host, and stores are siblings under one domain, where `SameSite` does not help. They accept a change only when the browser says it comes from the same origin: `Sec-Fetch-Site: same-origin`, or, from a browser that does not send it, an `Origin` that names the request's own host. Anything else is refused with 403 before its body is read.
+
 ### 6.4 Uploads
 
 Declared type and size are checked before an upload slot is issued; after upload the real content type is sniffed, images are measured, and SVG is sanitized. Originals are private. Public delivery is through signed transform URLs on a separate domain. Anything that is not an image is served as a download.

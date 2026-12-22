@@ -30,6 +30,9 @@ export const RATE_LIMIT_RULES: Readonly<Partial<Record<ApiSurface, TokenBucketRu
     storefront: { ratePerSecond: 50, burst: 100 },
   });
 
+/** Changes of one cart, whichever client makes them (API design §8; P4-WP2). */
+export const CART_CHANGE_RULE: TokenBucketRule = Object.freeze({ ratePerSecond: 10, burst: 20 });
+
 export interface RateLimiter {
   /** Takes a token from the bucket of `key`. */
   take(key: string, rule: TokenBucketRule): Promise<RateLimitVerdict>;
@@ -74,6 +77,21 @@ export function bucketOf(
       : undefined;
   const subject = typeof storeId === 'string' ? `store:${storeId}|${client}` : client;
   return { key: bucketKey(route, subject), rule };
+}
+
+/**
+ * The second bucket a change to a cart draws from: the cart's own, on top of its client's. It is
+ * the only one for the storefront server, which is not limited otherwise.
+ */
+export function cartBucketOf(
+  route: RouteContract,
+  request: Pick<LimitedRequest, 'params'>,
+): { readonly key: string; readonly rule: TokenBucketRule } | null {
+  if (route.cartToken !== true || route.method === 'GET') return null;
+  const cartId: unknown = Reflect.get(Object(request.params), 'cartId');
+  return typeof cartId === 'string'
+    ? { key: bucketKey(route, `cart:${cartId}`), rule: CART_CHANGE_RULE }
+    : null;
 }
 
 function bucketKey(route: RouteContract, subject: string): string {

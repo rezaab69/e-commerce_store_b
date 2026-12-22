@@ -174,6 +174,18 @@ describe('decideRoute', () => {
       }
     });
 
+    it('sends the cart’s endpoints to the shopper’s routes, kept nowhere, in a preview too', () => {
+      for (const path of ['/cart/data', '/cart/add', '/cart/change', '/cart/note?preview=tok']) {
+        expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
+          kind: 'live',
+          rewrite: `/shopper/${STORE.id}${path}`,
+          cacheClass: 'private',
+          page: { kind: 'served' },
+        });
+      }
+      expect(pageOf('/cart/other').kind).toBe('missing');
+    });
+
     it('names the resource a route needs, decoded, and where its 404 is', () => {
       expect(pageOf('/products/brass-lamp?variant=v1')).toEqual({
         kind: 'resource',
@@ -220,6 +232,9 @@ describe('isPlaygroundRequest', () => {
   it('serves the playground on the stores domain itself, where it is enabled', () => {
     expect(isPlaygroundRequest('stores.localhost', '/playground', on)).toBe(true);
     expect(isPlaygroundRequest('stores.localhost', '/playground/base/en/default', on)).toBe(true);
+    // Its pages ask for a cart as a store's do.
+    expect(isPlaygroundRequest('stores.localhost', '/cart/data', on)).toBe(true);
+    expect(isPlaygroundRequest('lamps.stores.localhost', '/cart/data', on)).toBe(false);
   });
 
   it('never on a store’s host, at another path, or where it is disabled', () => {

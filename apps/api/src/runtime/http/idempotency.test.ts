@@ -1,4 +1,11 @@
-import { createStore, defineRoute, Problem, updateStore } from '@sb/contracts';
+import {
+  addCartLine,
+  createCart,
+  createStore,
+  defineRoute,
+  Problem,
+  updateStore,
+} from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
@@ -122,5 +129,13 @@ describe('idempotencyScopeOf', () => {
     expect(scope).toMatch(/^admin:createStore:-:session:[0-9a-f]{64}$/);
     expect(scope).not.toContain('secret-token');
     expect(idempotencyScopeOf(createStore, {})).toBeNull();
+  });
+
+  it('uses a digest of the cart’s token on a route of a cart, and keeps none for a new cart', () => {
+    const scope = idempotencyScopeOf(addCartLine, { storeId: 's1', cartToken: 'secret-token' });
+
+    expect(scope).toMatch(/^storefront:addCartLine:s1:cart:[0-9a-f]{64}$/);
+    expect(idempotencyScopeOf(addCartLine, { storeId: 's1' })).toBeNull();
+    expect(idempotencyScopeOf(createCart, { storeId: 's1', cartToken: 'secret-token' })).toBeNull();
   });
 });

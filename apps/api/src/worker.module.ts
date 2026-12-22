@@ -9,6 +9,11 @@ import {
   BulkRunProcessor,
   BulkWorkerModule,
 } from './modules/bulk/index.ts';
+import {
+  CartCleanupProcessor,
+  CartCleanupScheduleProcessor,
+  CartWorkerModule,
+} from './modules/cart/index.ts';
 import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
 import {
   AccountEmailProcessor,
@@ -79,6 +84,8 @@ export class WorkerModule {
         // The storefront's cache invalidation (P3-WP9).
         StorefrontWorkerModule,
         BulkWorkerModule,
+        // The nightly cleanup of carts (P4-WP2).
+        CartWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -117,6 +124,8 @@ export class WorkerModule {
             BulkCleanupProcessor,
             BulkCleanupScheduleProcessor,
             CacheInvalidationProcessor,
+            CartCleanupProcessor,
+            CartCleanupScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

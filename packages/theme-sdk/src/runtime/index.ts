@@ -19,6 +19,15 @@ export {
   type Suggestions,
   SUGGESTIONS_LIMIT_MAX,
 } from '../client/suggestions.ts';
+export {
+  CART_PAGE,
+  CART_PATHS,
+  type CartAnswer,
+  type CartNoticeText,
+  parseCartAnswer,
+  type ShownCart,
+  type ShownCartLine,
+} from '../client/cart.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';
 export { loadSection, type SectionLoadInput, trustedHtml } from './sections.ts';
 export {

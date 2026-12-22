@@ -175,7 +175,9 @@ describe('what the sections show', () => {
     expect(home).toContain('<h1 class="header__brand"><a href="/" class="header__home">Lamp Works');
     expect(home).toContain('Skip to content');
     expect(home).toContain('<summary class="header__link">Lighting</summary>');
-    expect(home).toContain('aria-label="Cart"');
+    // The cart's link is named by its text, to which the browser adds the number of items.
+    expect(home).toMatch(/<a href="\/cart"[^>]*>.*?<span class="visually-hidden">Cart<\/span>/);
+    expect(home).toContain('<dialog class="cart-drawer"');
     // Without a choice, the store's `main-menu`; without that either, home and the catalog.
     const product = await renderSection(
       { type: 'header', settings: { showSearch: false } },

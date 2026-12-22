@@ -37,5 +37,6 @@ export const THEME_TEMPLATES = [
   'search',
   'page',
   'policy',
+  'cart',
   '404',
 ] as const;

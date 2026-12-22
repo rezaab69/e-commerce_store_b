@@ -671,6 +671,9 @@ importers:
       '@sb/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@sb/pricing':
+        specifier: workspace:*
+        version: link:../../packages/pricing
       '@sb/telemetry':
         specifier: workspace:*
         version: link:../../packages/telemetry

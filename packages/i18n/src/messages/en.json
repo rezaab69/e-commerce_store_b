@@ -1397,6 +1397,22 @@
     "search": {
       "suggestions": "{products, plural, =0 {No products} one {# product} other {# products}} and {collections, plural, =0 {no collections} one {# collection} other {# collections}}"
     },
+    "cart": {
+      "items": "{count, plural, =0 {No items} one {# item} other {# items}}",
+      "priceChanged": "The price of {product} changed from {previous} to {price}.",
+      "backInStock": "{product} is available again.",
+      "noLongerSold": "This product is no longer available. Remove it to continue.",
+      "soldOut": "Sold out. Remove it to continue.",
+      "onlyLeft": "{count, plural, one {Only # is} other {Only # are}} available. Reduce the quantity to continue.",
+      "noLongerSoldNotice": "{product} is no longer available.",
+      "onlyLeftNotice": "{count, plural, =0 {{product} has sold out.} one {Only # of {product} is available now.} other {Only # of {product} are available now.}}",
+      "refusedStock": "{count, plural, =0 {This is sold out.} one {Only # is available.} other {Only # are available.}}",
+      "refusedUnavailable": "This product is not available for sale.",
+      "refusedTooMany": "The cart cannot hold that many.",
+      "refusedPaying": "This cart is being paid for, so it cannot change now.",
+      "refusedBusy": "That was too quick. Please wait a moment and try again.",
+      "failed": "The cart could not be changed. Please try again."
+    },
     "seo": {
       "home": "Shop {store} online.",
       "product": "{product}, from {store}.",

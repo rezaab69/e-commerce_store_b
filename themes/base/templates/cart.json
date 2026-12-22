@@ -1,5 +1,9 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "cart": {
+      "type": "main-cart"
+    }
+  },
+  "order": ["cart"]
 }

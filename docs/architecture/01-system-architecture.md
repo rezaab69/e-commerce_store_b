@@ -333,7 +333,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `payments` | Provider webhook processing, reconciliation | Serialized per payment |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
-| `scheduled` | Reservation reaper, abandoned-checkout detection, retention, rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
+| `scheduled` | Reservation reaper, abandoned-checkout detection, retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
 | `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
 

@@ -23,6 +23,7 @@
     "sale": "Sale",
     "soldOut": "Sold out",
     "addToCart": "Add to cart",
+    "adding": "Adding…",
     "buyNow": "Buy it now",
     "unavailable": "Unavailable",
     "variant": "Variant",
@@ -33,6 +34,26 @@
     "increaseQuantity": "Increase quantity",
     "vendor": "Vendor",
     "recommendations": "You may also like"
+  },
+  "cart": {
+    "title": "Your cart",
+    "close": "Close the cart",
+    "view": "View cart",
+    "loading": "Loading your cart…",
+    "empty": "Your cart is empty.",
+    "unavailable": "Your cart is unavailable for a moment.",
+    "failed": "Your cart could not be changed. Please try again.",
+    "retry": "Try again",
+    "changes": "What changed in your cart",
+    "dismiss": "Dismiss these changes",
+    "remove": "Remove",
+    "formerPrice": "Regular price",
+    "subtotal": "Subtotal",
+    "discount": "Discount",
+    "total": "Total",
+    "later": "Shipping and taxes are worked out at checkout.",
+    "note": "Note for the store",
+    "needsScript": "Your cart needs JavaScript. Please turn it on in your browser to see and change it."
   },
   "collection": {
     "empty": "There are no products in this collection yet.",
@@ -126,6 +147,8 @@
         "logoWidth": "Logo width",
         "sticky": "Stay at the top while scrolling",
         "showSearch": "Show search",
+        "showCartDrawer": "Open the cart in a drawer",
+        "showCartDrawerInfo": "Otherwise the cart opens on its own page.",
         "menuInfo": "Without a choice, the store’s main menu."
       }
     },
@@ -209,6 +232,12 @@
     },
     "mainPage": {
       "name": "Page content"
+    },
+    "mainCart": {
+      "name": "Cart",
+      "settings": {
+        "showNote": "Let shoppers write a note"
+      }
     },
     "notFound": {
       "name": "Page not found"

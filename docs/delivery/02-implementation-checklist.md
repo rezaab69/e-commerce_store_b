@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 1 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 2 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **31** | |
+| | **Total** | **82** | **32** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1683,12 +1683,39 @@ Notes:
 
 **Covers:** CRT-001, CRT-003, CRT-005 · **Depends on:** P4-WP1 · **Spec:** [Commerce flows §3][flows] · [Storefront §9][theme]
 
-- [ ] P4.2.1 — Schema: `carts`, `cart_lines`; hashed tokens; expiry and cleanup job
-- [ ] P4.2.2 — Storefront API: create, read, add, update and remove lines; note, attributes, line properties — responses carry totals and availability per line
-- [ ] P4.2.3 — Validation: purchasable variant, stock according to policy, quantity and line limits
-- [ ] P4.2.4 — Storefront: cart cookie on the store domain, same-origin cart routes, `useCart` with optimistic updates, cart drawer and cart page, cart-count island
-- [ ] P4.2.5 — Recalculation on read; notices when a price or availability changed
-- [ ] Verify — add, update and remove pass end to end; the cart survives a reload; concurrent updates to one cart stay consistent
+- [x] P4.2.1 — Schema: `carts`, `cart_lines`; hashed tokens; expiry and cleanup job
+- [x] P4.2.2 — Storefront API: create, read, add, update and remove lines; note, attributes, line properties — responses carry totals and availability per line
+- [x] P4.2.3 — Validation: purchasable variant, stock according to policy, quantity and line limits
+- [x] P4.2.4 — Storefront: cart cookie on the store domain, same-origin cart routes, `useCart` with optimistic updates, cart drawer and cart page, cart-count island
+- [x] P4.2.5 — Recalculation on read; notices when a price or availability changed
+- [x] Verify — add, update and remove pass end to end; the cart survives a reload; concurrent updates to one cart stay consistent
+
+Notes:
+
+- **Schema** (P4.2.1): migration `0018_carts.sql`, `tenant.carts` and `tenant.cart_lines`, and the nightly `scheduled.cart_cleanup`. A line also keeps what the shopper last saw (price, availability, titles), which data model §6 did not have. `cart_lines.variant_id` has no foreign key, so that a deleted variant leaves a line that can say so; `carts.customer_id` gets its key with customers (P4-WP3).
+- **Corrected before the merge** by migration `0020_cart_amounts.sql`: the price a line keeps was an `integer`, so a product above 2,147,483,647 minor units, an ordinary price in some currencies, answered 500 when added. It is now `bigint`, with an integration test at the catalog's highest price. The migration also adds the `pii` tags the `carts` table lacked.
+- **Cart routes** (P4.2.2): `CART_ROUTES` in `@sb/contracts`, apart from the Storefront API's reading routes because they are never cached. The token travels in `X-Cart-Token`. `Idempotency-Key` works on added lines but not on `POST /carts`, whose answer holds the token.
+- **Purchasable quantity** (P4.2.3) is counted over all the cart's lines of a variant. A shopper can always lower a quantity, also of a line no longer sold.
+- **Notices** (P4.2.5) are told once by the API; the storefront's browser code keeps them until dismissed. Totals have no taxes, shipping or discounts before P4-WP4 and P4-WP5, and the page says that shipping and taxes come at checkout.
+- **Storefront** (P4.2.4): four same-origin endpoints in the route tree `app/shopper`, the only one that touches a cookie. `useCart` in `@sb/theme-sdk/client`; base theme 1.5.0 with the count, the drawer (a header setting) and the cart page. The storefront's design named an `AddToCartButton`; the product form uses `useCart` instead, and storefront §6 now says so.
+- **Existing stores**: migration `0019_cart_template.sql` puts the `main-cart` section into the base theme's `cart` template where a store's is still empty. A template with any section is left alone.
+- **Deviations.** The cart has no checkout button, because `/checkout` does not exist before P4-WP7; "Buy it now" adds the product and shows the cart until then. A locked cart answers `409 cart_locked` until P4-WP7 can cancel its payment. Without JavaScript a product can be added, but the cart page only says that it needs JavaScript.
+- **Pricing sits in `application/`**, not `domain/`: the dependency rule lets domain code import only `@sb/core`.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: `cart.spec.ts` (add, update and remove; a reload; eight additions at once from two tabs) | Passed on desktop and mobile, against the development servers and a production build |
+  | Verify: concurrent changes at the API | `cart.int.test.ts`: passed |
+  | Unit tests with coverage floors | API 1228 passed (branches 80.1%, floor 80%); storefront 287; theme SDK 218; base theme 67; contracts 226; db 90; i18n 1155. One flag test of the API timed out once beside other suites; the whole suite passed alone |
+  | Integration tests | API: all 26 files, run in parts; db 53 passed. Three search tests and two performance budgets missed their time limits while other suites ran, and passed when run alone |
+  | End-to-end | All ten specs passed on desktop and mobile. Three tests failed first in development mode on the busy machine and passed when run again |
+  | JavaScript per template | 150,700 of 170,000 bytes gzip on every template (147,180 before) |
+  | Lighthouse | **Not passed here.** Home page total blocking time: median 914 ms, limit 600; every other assertion passed. Compared with a build of `main` on the same machine, seven runs each in turn: `main` 342–1020 ms, median 521; this change 358–1456 ms, median 624. The ranges overlap, so a small cost is neither shown nor excluded; the pull request's run decides |
+  | Visual baselines | Regenerated and compared with the old: the cart's count, the disabled look of quantity buttons, a few pixels of anti-aliasing, and the new cart template |
+  | Contracts, migrations | `api:diff main`: no breaking change; `db:check` passed |
+  | ESLint, `tsc` (the changed packages), Prettier, dependency-cruiser, knip | Passed |
+  | Not run locally | `security:code`, `security:secrets`, the k6 load baseline, container images, and the whole-repository `pnpm lint`, `typecheck` and `test` |
 
 ### P4-WP3 — Customers and shopper accounts
 

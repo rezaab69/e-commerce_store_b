@@ -46,5 +46,14 @@ describe('what shoppers can buy, for other modules (P2-WP5)', () => {
       ]),
     );
     expect(await availability.forSale([])).toEqual(new Map());
+    // The cart's limit (P4-WP2): what is available, and no limit when it does not count.
+    expect(await availability.stockOf([stocked, empty, untracked, continues, PRODUCT])).toEqual(
+      new Map([
+        [stocked, { available: 2, limited: true }],
+        [empty, { available: 0, limited: true }],
+        [untracked, { available: 0, limited: false }],
+        [continues, { available: 0, limited: false }],
+      ]),
+    );
   });
 });
