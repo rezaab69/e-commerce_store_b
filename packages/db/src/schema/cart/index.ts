@@ -20,6 +20,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { tenantTable } from '../../tenant-table.ts';
+import { customers } from '../customers/index.ts';
 
 export const CART_STATUSES = ['active', 'locked', 'completed', 'expired'] as const;
 
@@ -35,7 +36,7 @@ export const carts = tenantTable(
   {
     /** SHA-256 of the cart's token, in hexadecimal. */
     tokenHash: text().notNull(),
-    /** The shopper's account; its foreign key comes with customers (P4-WP3). */
+    /** The account the cart is saved in (CRT-004). */
     customerId: uuid(),
     status: text({ enum: CART_STATUSES }).notNull(),
     currencyCode: text().notNull(),
@@ -64,6 +65,13 @@ export const carts = tenantTable(
     check('carts_status_check', sql`status in ('active', 'locked', 'completed', 'expired')`),
     check('carts_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),
     check('carts_version_check', sql`version >= 1`),
+    foreignKey({
+      name: 'carts_customer_fk',
+      columns: [table.storeId, table.customerId],
+      foreignColumns: [customers.storeId, customers.id],
+    }),
+    // A customer's saved carts, for the merge on sign-in.
+    index('carts_store_id_customer_id_idx').on(table.storeId, table.customerId),
     // The nightly cleanup: carts past their time, by store.
     index('carts_store_id_expires_at_idx').on(table.storeId, table.expiresAt),
   ],
