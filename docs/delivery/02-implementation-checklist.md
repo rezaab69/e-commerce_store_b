@@ -1781,7 +1781,7 @@ Notes:
   | Check | Result |
   | --- | --- |
   | Verify: the matrix of addresses and carts (`shipping-tax.int.test.ts`) | Passed: rates and tax amounts, with prices without and with tax, shipping taxed, regions, and carts with nothing to ship |
-  | Unit tests with coverage floors | API 1340 passed (branches 80.6%, floor 80%); admin 206; storefront 318; theme SDK 218; base theme 70; contracts 245; core 191; db 95; i18n 1533; generators 16. One flag test of the API timed out once beside other suites; the whole suite passed when run again |
+  | Unit tests with coverage floors | API 1340 passed (branches 80.6%, floor 80%); admin 206; storefront 318; theme SDK 218; base theme 70; contracts 245; core 191; db 100; i18n 1533; generators 16. One flag test of the API timed out once beside other suites; the whole suite passed when run again |
   | Integration tests | API: every file, run in parts; db 54 passed. One media test failed once beside the code scan, on a file the worker had not deleted yet, and passed when run again |
   | End-to-end | All twelve specs passed on desktop and mobile against the development servers, the new `shipping-taxes.spec.ts` among them. A cart test and a keyboard test failed first, while the server compiled its routes, and passed when run again |
   | JavaScript per template | Within 170 KB gzip on every template; the admin starts with 223.1 of 300 kB |
