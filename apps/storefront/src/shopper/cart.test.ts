@@ -23,6 +23,7 @@ const CART = 'cart_01jcz7m3k8e4rt5v6w7x8y9zab';
 const TOKEN = 'a'.repeat(43);
 const NEW_TOKEN = 'b'.repeat(43);
 const VARIANT = 'var_01jcz7m3k8e4rt5v6w7x8y9zab';
+const PRODUCT = 'prod_01jcz7m3k8e4rt5v6w7x8y9zab';
 const LINE = 'cl_01jcz7m3k8e4rt5v6w7x8y9zab';
 const LINE_2 = 'cl_01jcz7m3k8e4rt5v6w7x8y9zac';
 const COOKIE = `sb_cart=${CART}.${TOKEN}`;
@@ -108,13 +109,22 @@ interface AskOptions {
   readonly headers?: Readonly<Record<string, string>>;
   readonly previewToken?: string | null;
   readonly secure?: boolean;
+  /** The live store's product `PRODUCT`, or why it cannot be read. */
+  readonly product?: Awaited<ReturnType<CartRequestScope['product']>> | Error;
 }
 
 /** A shopper's request to the store, answered by the API as `answers` says, one after the other. */
 async function ask(
   action: CartAction,
   answers: readonly (Response | Error)[],
-  { cookie = null, body, headers = {}, previewToken = null, secure = false }: AskOptions = {},
+  {
+    cookie = null,
+    body,
+    headers = {},
+    previewToken = null,
+    secure = false,
+    product = null,
+  }: AskOptions = {},
 ) {
   const calls: Call[] = [];
   const waiting = [...answers];
@@ -153,6 +163,10 @@ async function ask(
         : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     }),
     api: (cartToken) => createCartApi({ ...api, cartToken }),
+    product: (id) => {
+      if (product instanceof Error) return Promise.reject(product);
+      return Promise.resolve(id === PRODUCT ? product : null);
+    },
     customer: (customerToken) =>
       createCustomerApi({ ...api, customerToken, shopper: { ip: null, userAgent: null } }),
     currency: 'USD',
@@ -406,8 +420,10 @@ describe('reading the cart', () => {
   });
 });
 
+/** The API’s answer to a cart it made. */
+const created = () => Response.json({ ...cartBody(), token: NEW_TOKEN }, { status: 201 });
+
 describe('adding to the cart', () => {
-  const created = () => Response.json({ ...cartBody(), token: NEW_TOKEN }, { status: 201 });
   const newCookie = [
     `sb_cart=${CART}.${NEW_TOKEN}; Max-Age=2592000; Path=/; HttpOnly; SameSite=Lax`,
   ];
@@ -504,6 +520,74 @@ describe('adding to the cart', () => {
     });
     const other = await ask('change', [], { body: 'lineId=x', headers: form });
     expect(other.response.status).toBe(415);
+  });
+});
+
+describe('the product form sent before the page’s script ran', () => {
+  const variant = (id: string, options: string[], available = true) => ({
+    id,
+    options,
+    available,
+  });
+  const SOLD_OUT = VARIANT.replace(/.$/, 'b');
+  const product = {
+    handle: 'paper-lantern',
+    variants: [
+      variant(VARIANT.replace(/.$/, 'c'), ['S', 'Red']),
+      variant(VARIANT, ['M', 'Red / Matt']),
+      variant(SOLD_OUT, ['S', 'Blue'], false),
+    ],
+  };
+  const send = (
+    fields: Record<string, string>,
+    answers: readonly Response[] = [],
+    options: AskOptions = {},
+  ) =>
+    ask('add', answers, {
+      body: new URLSearchParams({ product: PRODUCT, ...fields }).toString(),
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'sec-fetch-site': 'same-origin',
+      },
+      product,
+      ...options,
+    });
+  const added = [{ variantId: VARIANT, quantity: 3, properties: [] }];
+
+  it('adds the variant of the values picked, not the one shown first', async () => {
+    const { response, calls } = await send(
+      { 'option.0': 'M', 'option.1': 'Red / Matt', shown: SOLD_OUT, quantity: '3' },
+      [created()],
+    );
+    expect(calls[0]?.body).toEqual({ lines: added });
+    expect(response.headers.get('location')).toBe('/cart');
+  });
+
+  it('adds the variant shown where there is nothing to pick', async () => {
+    const { calls } = await send({ shown: VARIANT, quantity: '3' }, [created()]);
+    expect(calls[0]?.body).toEqual({ lines: added });
+  });
+
+  it('leads back to the product for what is sold out or does not exist', async () => {
+    const soldOut = await send({ 'option.0': 'S', 'option.1': 'Blue' });
+    expect(soldOut.response.status).toBe(303);
+    expect(soldOut.response.headers.get('location')).toBe(
+      `/products/paper-lantern?variant=${SOLD_OUT}`,
+    );
+    const missing = await send({ 'option.0': 'M', 'option.1': 'Blue' }, [], {
+      previewToken: 'tok',
+    });
+    expect(missing.response.headers.get('location')).toBe('/products/paper-lantern?preview=tok');
+    expect([...soldOut.calls, ...missing.calls]).toEqual([]);
+  });
+
+  it('goes to the cart when the product is gone or cannot be read', async () => {
+    const picked = { 'option.0': 'S', 'option.1': 'Red' };
+    const gone = await send(picked, [], { product: null });
+    expect(gone.response.headers.get('location')).toBe('/cart');
+    const failed = await send(picked, [], { product: new Error('away') });
+    expect(failed.response.headers.get('location')).toBe('/cart');
+    expect(failed.failures).toHaveLength(1);
   });
 });
 

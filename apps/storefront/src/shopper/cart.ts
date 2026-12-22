@@ -9,9 +9,11 @@ import {
   CART_NOTE_MAX_LENGTH,
   CartLineId,
   CartLineInput,
+  ProductId,
 } from '@sb/contracts';
 import type { Clock } from '@sb/core';
-import { CART_PAGE, type CartAnswer } from '@sb/theme-sdk/runtime';
+import type { StorefrontVariant } from '@sb/theme-sdk';
+import { CART_PAGE, type CartAnswer, PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
 import { z } from 'zod';
 
 import type { CartApi } from '../data/cart-api.ts';
@@ -33,10 +35,18 @@ type CartBody = z.output<typeof Cart>;
 /** What the browser posts, at most: a line with every property at its longest, in UTF-8. */
 const MAX_BODY_BYTES = 64 * 1_024;
 
+/** What finding a variant by its options needs of a product. */
+interface SoldProduct {
+  readonly handle: string;
+  readonly variants: readonly Pick<StorefrontVariant, 'id' | 'options' | 'available'>[];
+}
+
 export interface CartRequestScope {
   readonly request: Request;
   /** The API as the holder of a cart's token, or as a shopper without a cart. */
   readonly api: (cartToken: string | null) => CartApi;
+  /** A product of the live store; `null` when it is not for sale. */
+  readonly product: (id: string) => Promise<SoldProduct | null>;
   /** The API as a signed-in shopper, whose cart follows them from device to device. */
   readonly customer: (customerToken: string) => Pick<CustomerApi, 'claimCart'>;
   readonly currency: string;
@@ -57,9 +67,36 @@ const changeSchema = z.object({
 const noteSchema = z.object({ note: z.string().max(CART_NOTE_MAX_LENGTH) });
 
 /** What the product form posts without JavaScript (`id`, `quantity`). */
-function additionOfForm(body: string): unknown {
+/** What a posted product form asks for, or the page that lets the shopper ask again. */
+type FormAddition = { readonly line: unknown } | { readonly page: string };
+
+/**
+ * Reads the product form as the browser posts it. `id` names the variant once the page's script
+ * runs, or where scripts are off. Until then the form says what the shopper sees: the product, the
+ * values picked (`option.0`, `option.1`, …) and, for a page without a picker, the variant `shown`.
+ * A combination that does not exist or is sold out leads back to the product, never to a cart in
+ * which it is silently missing.
+ */
+async function additionOfForm(scope: CartRequestScope, body: string): Promise<FormAddition> {
   const form = new URLSearchParams(body);
-  return { variantId: form.get('id'), quantity: Number(form.get('quantity') ?? '1') };
+  const line = (variantId: string | null): FormAddition => ({
+    line: { variantId, quantity: Number(form.get('quantity') ?? '1') },
+  });
+  const named = form.get('id');
+  const productId = ProductId.safeParse(form.get('product'));
+  if (named !== null || !productId.success) return line(named);
+  if (!form.has('option.0')) return line(form.get('shown'));
+  const product = await scope.product(productId.data);
+  if (product === null) return line(null);
+  const variant = product.variants.find(({ options }) =>
+    options.every((value, index) => form.get(`option.${String(index)}`) === value),
+  );
+  if (variant?.available === true) return line(variant.id);
+  const page = new URL(`/products/${encodeURIComponent(product.handle)}`, scope.request.url);
+  if (variant !== undefined) page.searchParams.set('variant', variant.id);
+  const { previewToken } = scope.text;
+  if (previewToken !== null) page.searchParams.set(PREVIEW_PARAMETER, previewToken);
+  return { page: `${page.pathname}${page.search}` };
 }
 
 /** The cart, `null` for none, and the credential to remember it by. */
@@ -264,12 +301,23 @@ export async function cartResponse(scope: CartRequestScope, action: CartAction):
   const type = request.headers.get('content-type') ?? '';
   if (type.startsWith('application/json')) return respond(scope, action, parsedJson(sent));
   if (action !== 'add' || !type.startsWith('application/x-www-form-urlencoded')) return plain(415);
-  // The product form without JavaScript: the browser goes on to the cart's page.
-  const answer = await respond(scope, action, additionOfForm(sent));
+  // The product form without JavaScript, or before it ran: the browser goes on to the cart's page.
   const headers = new Headers({
     'cache-control': 'private, no-store',
     location: previewPath(CART_PAGE, text.previewToken),
   });
+  let addition: FormAddition;
+  try {
+    addition = await additionOfForm(scope, sent);
+  } catch (error) {
+    scope.onFailure(error);
+    return new Response(null, { status: 303, headers });
+  }
+  if ('page' in addition) {
+    headers.set('location', addition.page);
+    return new Response(null, { status: 303, headers });
+  }
+  const answer = await respond(scope, action, addition.line);
   for (const cookie of answer.headers.getSetCookie()) headers.append('set-cookie', cookie);
   return new Response(null, { status: 303, headers });
 }

@@ -194,6 +194,50 @@ test.describe.serial('cart', () => {
     await expect(page.locator('main').getByRole('spinbutton')).toHaveValue('1');
   });
 
+  test('adds what was picked before the page’s script has loaded', async ({ page }) => {
+    // The scripts wait until the test lets them through, as on a slow connection.
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/_next\/.*\.js/, async (route) => {
+      await released;
+      await route.continue();
+    });
+    const product = storeUrl(store.handle, `/products/${lantern.handle}`);
+    await page.goto(product, { waitUntil: 'commit' });
+    await page.getByRole('radio', { name: 'Blue', exact: true }).check();
+    await page.getByRole('button', { name: 'Add to cart' }).click();
+    await expect(page).toHaveURL(storeUrl(store.handle, '/cart'));
+    release();
+    const main = page.locator('main');
+    await expect(main.getByText('S / Blue')).toBeVisible({ timeout: 30_000 });
+    await expect(main.getByRole('spinbutton')).toHaveValue('1');
+  });
+
+  test('keeps what was picked before the page’s script ran', async ({ page }) => {
+    let release = (): void => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/\/_next\/.*\.js/, async (route) => {
+      await released;
+      await route.continue();
+    });
+    await page.goto(storeUrl(store.handle, `/products/${lantern.handle}`), {
+      waitUntil: 'commit',
+    });
+    const blue = page.getByRole('radio', { name: 'Blue', exact: true });
+    await blue.check();
+    release();
+    // The page's script runs: the form names a variant itself.
+    const id = page.locator('form input[name="id"]');
+    await expect(id).toBeAttached({ timeout: 30_000 });
+    await expect(blue).toBeChecked();
+    await page.getByRole('button', { name: 'Add to cart' }).click();
+    await expect(page.getByRole('dialog').getByText('S / Blue')).toBeVisible();
+  });
+
   test('takes a shopper without JavaScript to the cart’s page', async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false });
     const page = await context.newPage();

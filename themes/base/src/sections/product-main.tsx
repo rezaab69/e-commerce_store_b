@@ -232,6 +232,9 @@ export const productMain = defineSection({
                     return (
                       <Block key={block.id} block={block}>
                         <Form action="/cart/add" method="post" id={formId}>
+                          {/* For a form sent before the page's script runs (cart.ts). */}
+                          <input type="hidden" name="product" value={product.id} />
+                          <input type="hidden" name="shown" value={initial.id} />
                           <noscript>
                             <div className="field">
                               <label className="field__label" htmlFor={`${formId}-variant`}>

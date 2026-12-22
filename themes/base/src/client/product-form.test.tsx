@@ -1,7 +1,8 @@
 // The product form in the browser (SFR-003): the picker knows which combinations exist and which
 // are sold out, the price and the image follow the chosen variant, and the address names it.
 import { resetPageCart } from '@sb/theme-sdk/client';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -151,6 +152,27 @@ describe('the product form', () => {
     expect(screen.queryByRole('button', { name: 'Buy it now' })).toBeNull();
     expect(window.location.search).toBe('?variant=v-s-blue');
   });
+
+  it.each(['buttons', 'dropdown'] as const)(
+    'takes over what was picked before the script ran, as %s',
+    (style) => {
+      const container = document.createElement('div');
+      document.body.append(container);
+      container.innerHTML = renderToString(<ProductForm style={style} />);
+      if (style === 'buttons') {
+        within(container).getByRole<HTMLInputElement>('radio', { name: 'M' }).checked = true;
+      } else {
+        within(container).getByRole<HTMLSelectElement>('combobox', { name: 'Size' }).value = 'M';
+      }
+      // The address names another variant: what the shopper picked wins.
+      window.history.replaceState(null, '', '/?variant=v-s-blue');
+      render(<ProductForm style={style} />, { container, hydrate: true });
+      expect(container.querySelector('input[name="id"]')).toHaveProperty('value', 'v-m-red');
+      expect(within(container).getByText('$28.00')).toBeTruthy();
+      expect(window.location.search).toBe('?variant=v-m-red');
+      container.remove();
+    },
+  );
 
   it('picks the variant the address names once hydrated', () => {
     window.history.replaceState(null, '', '/products/lantern?variant=v-m-red&preview=tok');

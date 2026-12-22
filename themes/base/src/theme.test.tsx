@@ -232,6 +232,11 @@ describe('what the sections show', () => {
     expect(markup).toContain('Add to cart');
     expect(markup).toContain('Show image 2 of 5');
     expect(markup).toContain('form="product-form-s"');
+    // Sent before the page's script runs, the form names the product and the values picked.
+    expect(markup).toMatch(/<input type="hidden" name="product" value="prod_/);
+    expect(markup).toMatch(/<input type="hidden" name="shown" value="var_/);
+    expect(markup).toMatch(/<input[^>]*form="product-form-s"[^>]*name="option\.0"/);
+    expect(markup).toMatch(/<input[^>]*form="product-form-s"[^>]*name="option\.1"/);
   });
 
   it('product: stacked images, a dropdown, and no picker for a product without options', async () => {
