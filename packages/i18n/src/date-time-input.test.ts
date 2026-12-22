@@ -25,7 +25,8 @@ describe('a date and time in the store’s zone', () => {
     );
   });
 
-  it('is the same every hour of a year, there and back', () => {
+  // 26,280 hours there and back take five seconds on a slow machine, the default limit.
+  it('is the same every hour of a year, there and back', { timeout: 60_000 }, () => {
     for (const zone of ['Europe/Berlin', 'America/New_York', 'Australia/Lord_Howe']) {
       let repeated = 0;
       const start = Date.UTC(2026, 0, 1);

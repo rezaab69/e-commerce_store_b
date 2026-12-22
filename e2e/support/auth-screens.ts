@@ -3,10 +3,9 @@
 // address: a screen that is refused shows the limit's message, which is right for a person but
 // would fail a test that only lost a race with another spec. As the API helpers in `merchant.ts`
 // do, a `429` waits as long as `Retry-After` says, then the button is clicked again.
-import { type Locator, type Page, test } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
-/** The most a submission waits in all for the rate limit before it gives up, in seconds. */
-const RATE_LIMIT_PATIENCE = 60;
+import { RATE_LIMIT_PATIENCE, waitForRateLimit } from './rate-limit.ts';
 
 /**
  * Clicks `button`, which sends a form to the Auth API at `path` (such as `/auth/v1/login`), and
@@ -27,9 +26,6 @@ export async function submitPastRateLimit(
     await button.click();
     const response = await answer;
     if (response.status() !== 429 || waited >= RATE_LIMIT_PATIENCE) return;
-    const seconds = Math.max(1, Number(response.headers()['retry-after'] ?? '1') || 1);
-    test.info().setTimeout(test.info().timeout + seconds * 1_000);
-    await new Promise((resolve) => setTimeout(resolve, seconds * 1_000));
-    waited += seconds;
+    waited += await waitForRateLimit(response.headers()['retry-after']);
   }
 }
