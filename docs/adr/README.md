@@ -48,6 +48,7 @@ The decisions made at the inception of the project are recorded together in [000
 | ADR-018 | Checkout, order status and account pages are first-party | Accepted (baseline) |
 | ADR-019 | TypeScript pinned to 6.0.x | Accepted (baseline) |
 | [ADR-020](0020-storefront-api-module.md) | The Storefront API is a module of its own, above the modules it reads | Accepted |
+| [ADR-021](0021-zarinpal-reference-gateway.md) | Zarinpal, a redirect gateway, is the reference payment provider | Accepted |
 
 Decisions already scheduled for the future:
 

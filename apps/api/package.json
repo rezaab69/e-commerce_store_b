@@ -16,6 +16,7 @@
     "start:worker": "node --enable-source-maps --import ./dist/telemetry.js dist/worker.js",
     "test": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:providers": "vitest run --config vitest.sandbox.config.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

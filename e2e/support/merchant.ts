@@ -87,12 +87,19 @@ export interface CreatedStore {
 /** A store, provisioned with the default theme published. */
 export async function createStore(
   merchant: Merchant,
-  store: { readonly name: string; readonly handle: string; readonly defaultLocale: string },
+  store: {
+    readonly name: string;
+    readonly handle: string;
+    readonly defaultLocale: string;
+    /** Germany unless given, with the currency. */
+    readonly countryCode?: string;
+    readonly currencyCode?: string;
+  },
 ): Promise<CreatedStore> {
   const created = await call('POST', `/admin/v1/organizations/${merchant.organizationId}/stores`, {
     cookie: merchant.cookie,
     headers: { 'idempotency-key': randomUUID() },
-    body: { ...store, countryCode: 'DE', currencyCode: 'EUR', timezone: 'Europe/Berlin' },
+    body: { countryCode: 'DE', currencyCode: 'EUR', timezone: 'Europe/Berlin', ...store },
   });
   return { id: String(created.body.id), handle: store.handle };
 }

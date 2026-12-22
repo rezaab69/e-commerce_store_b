@@ -330,10 +330,10 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `email` | Rendering and sending; a shopper's sign-in code is made here, so the queue never holds it (`email.customer_sign_in_code`) | Rate-limited per provider |
 | `search-index` | Syncs of each store's queued changes (`search-index.sync`), reindexes of a store (`search-index.reindex_store`) and of every store (`search-index.reindex_all`, `search-index.reindex_build`), consistency checks (`search-index.check`) | One job at a time across every worker (BullMQ global concurrency 1), so that index writes never overtake each other; long work is a chain of short jobs; rebuildable from the database (§11) |
 | `storefront-cache` | Tag invalidation in the storefront's shared cache and the CDN purge of an event's store (`storefront-cache.invalidate`, P3-WP9) | Enqueued by the `storefront.invalidate_cache` subscriber after the event's unit commits; 8 attempts, exponential backoff from 250 ms, for the five seconds of NFR-PERF-10 |
-| `payments` | Provider webhook processing, reconciliation | Serialized per payment |
+| `payments` | Asking a provider about an open payment (`payments.check`), processing a notification (`payments.process_notification`); P4-WP6 | Serialized per payment by a lease on the session's row, never by a transaction held open; 6 attempts, exponential backoff from 30 s. A check comes back every minute for five minutes, then every five, until the payment ends |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
-| `scheduled` | Reservation reaper, abandoned-checkout detection, retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2; ended sign-in codes and sessions, `scheduled.customer_sign_in_cleanup`, P4-WP3), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
+| `scheduled` | Reservation reaper, abandoned-checkout detection, retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2; ended sign-in codes and sessions, `scheduled.customer_sign_in_cleanup`, P4-WP3), payments nobody finished and old provider notifications (`scheduled.payment_nightly`, P4-WP6), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
 | `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
 
@@ -384,7 +384,7 @@ Every external capability is an interface owned by a module, with one or more ad
 
 | Port | Owner | First adapter | Later adapters |
 | --- | --- | --- | --- |
-| `PaymentProvider` | `payments` | Stripe (reference), manual methods | Market-specific gateways, PayPal |
+| `PaymentProvider` | `payments` | Zarinpal (reference, [ADR-021](../adr/0021-zarinpal-reference-gateway.md)); a fake one in tests. Manual methods need no adapter | Further gateways, with hosted fields or a redirect |
 | `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
@@ -395,7 +395,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `ImageTransformer` | `media` | imgproxy | CDN image services |
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
 | `CdnProvider` | `storefront` (its invalidation worker, P3-WP9) | None: purges nothing until a CDN is chosen (D3, D4) | Edge purge API, others |
-| `KeyManagement` | `payments`, `identity` | Cloud key service; local key in development | Others |
+| `KeyManagement` | Runtime (`apps/api/src/runtime/security/key-management.ts`), used by `payments` and later `identity` | A key ring in the process's settings (`CREDENTIAL_KEYS`, P4-WP6); a cloud key service with P0-WP8 | Others |
 | `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
 | `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |

@@ -2,7 +2,7 @@
 // computed: the shared lint rule refuses arithmetic on amount fields everywhere else. Every
 // operation is exact, on integers; a result past the largest exact integer is refused, never
 // rounded. Mixing currencies is a defect and throws.
-import { type CurrencyCode, type Money, money } from '@sb/core';
+import { type CurrencyCode, currencyExponent, type Money, money } from '@sb/core';
 
 import { allocateUnits } from './units.ts';
 
@@ -62,4 +62,14 @@ export function allocateMoney(total: Money, weights: readonly number[]): Money[]
   return allocateUnits(BigInt(total.amount), weights.map(BigInt)).map((share) =>
     moneyOf(share, total.currency),
   );
+}
+
+/**
+ * An amount in whole units of its currency, for a payment provider that takes no minor units, such
+ * as rials; `null` when it has a fraction of one, which such a provider cannot charge.
+ */
+export function wholeUnitsOf({ amount, currency }: Money): number | null {
+  const scale = 10n ** BigInt(currencyExponent(currency));
+  const units = BigInt(amount);
+  return units % scale === 0n ? Number(units / scale) : null;
 }

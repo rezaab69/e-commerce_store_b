@@ -40,7 +40,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Object storage client | AWS SDK v3 S3 client and pre-signer | 3.x | Works with any S3-compatible store |
 | Search client | meilisearch-js | 0.63.x | Behind the `SearchEngine` port (from P2-WP5) |
 | Upload inspection and rich text | image-size; DOMPurify on jsdom | 2.x; 3.x on 31.x | Type and dimensions from the header, without decoding; SVG sanitized (security §6.4); rich text sanitized on write (security §6.1, from P2-WP2) |
-| Payments (reference adapter) | Stripe SDK | 23.x | Behind `PaymentProvider` and `BillingProvider` |
+| Payments (reference adapter) | None: Zarinpal's JSON API (v4) through `fetch` | — | Behind `PaymentProvider` ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)). `BillingProvider` still assumes Stripe Billing, to be settled before P7 (D6) |
 
 ### Data and infrastructure services
 

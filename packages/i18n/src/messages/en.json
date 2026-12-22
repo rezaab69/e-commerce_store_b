@@ -65,6 +65,7 @@
       "customers": "Customers",
       "discounts": "Discounts",
       "settingsCustomerAccounts": "Customer accounts",
+      "settingsPayments": "Payments",
       "settingsShipping": "Shipping & delivery",
       "settingsTaxes": "Taxes"
     },
@@ -341,6 +342,7 @@
         "settingsStaff": "Who can open this store, and what each person may do.",
         "settingsLocations": "Where the store keeps its stock.",
         "settingsCustomerAccounts": "Whether customers can sign in to see their details.",
+        "settingsPayments": "How shoppers pay: online, on delivery or by bank transfer.",
         "settingsShipping": "Where you ship and what it costs.",
         "settingsTaxes": "Tax rates, and whether prices include tax."
       },
@@ -536,6 +538,110 @@
         "unsaved": "Unsaved changes",
         "discard": "Discard",
         "save": "Save"
+      },
+      "payments": {
+        "title": "Payments",
+        "description": "How shoppers pay you. The money goes straight to your own accounts.",
+        "loading": "Loading payment methods",
+        "loadFailed": "The payment methods could not be loaded",
+        "retry": "Try again",
+        "cancel": "Cancel",
+        "testMode": "Test mode is on",
+        "testModeDescription": "Shoppers who pay with a test account are not charged, and you receive no money. Turn on your live account before you sell.",
+        "methods": "Payment methods",
+        "methodsDescription": "Shoppers choose from the methods that are on.",
+        "noMethods": "No payment methods yet, so shoppers cannot pay.",
+        "columns": {
+          "name": "Name",
+          "provider": "Method",
+          "status": "Status",
+          "actions": "Actions"
+        },
+        "providers": {
+          "zarinpal": "Zarinpal",
+          "cashOnDelivery": "Cash on delivery",
+          "bankTransfer": "Bank transfer"
+        },
+        "modes": {
+          "test": "Test",
+          "live": "Live"
+        },
+        "nameInMode": "{name} ({mode})",
+        "merchantIdEnds": "Merchant ID ends in {hint}",
+        "on": "On",
+        "off": "Off",
+        "turnOn": "Turn on",
+        "turnOff": "Turn off",
+        "turnOnNamed": "Turn on {name}",
+        "turnOffNamed": "Turn off {name}",
+        "turnedOn": "{name} is on",
+        "turnedOff": "{name} is off",
+        "saveFailed": "The change was not saved",
+        "edit": "Edit",
+        "editNamed": "Edit {name}",
+        "delete": "Delete",
+        "deleteNamed": "Delete {name}",
+        "deleted": "Payment method deleted",
+        "deleteFailed": "The payment method was not deleted",
+        "deleteTitle": "Delete {name}?",
+        "deleteDescription": "Shoppers can no longer pay with it, and its credentials are erased. A method shoppers have paid with cannot be deleted; turn it off instead.",
+        "add": "Add a payment method",
+        "addDescription": "You need an account of your own with an online payment provider.",
+        "addNamed": "Add {name}",
+        "connectNamed": "Connect {name}",
+        "connect": "Connect",
+        "addOne": "Add",
+        "about": {
+          "zarinpal": "Shoppers pay by bank card on their bank’s page and come back to your store.",
+          "cashOnDelivery": "Shoppers pay when the order arrives.",
+          "bankTransfer": "Shoppers transfer the money themselves, by your instructions."
+        },
+        "otherCurrency": "It takes {takes} only. This store sells in {store}.",
+        "method": {
+          "addTitle": "Add {name}",
+          "editTitle": "Edit {name}",
+          "descriptions": {
+            "zarinpal": "Connect your own Zarinpal gateway. Card details are entered on the bank’s page and never reach your store.",
+            "cashOnDelivery": "The order stays unpaid until you mark it as paid.",
+            "bankTransfer": "The order stays unpaid until you mark it as paid."
+          },
+          "suggested": {
+            "zarinpal": "Pay online",
+            "cashOnDelivery": "Cash on delivery",
+            "bankTransfer": "Bank transfer"
+          },
+          "save": "Save payment method",
+          "saved": "Payment method saved",
+          "fields": {
+            "mode": "Account",
+            "displayName": "Name",
+            "merchantId": "Merchant ID",
+            "instructions": "Instructions",
+            "enabled": "Offer it to shoppers"
+          },
+          "testTitle": "This is a test account",
+          "testDescription": "Payments go to Zarinpal’s sandbox and move no money. Any ID of the right form works there.",
+          "displayNameHelp": "What shoppers read when they choose how to pay.",
+          "merchantIdHelp": "36 characters, from your gateway in the Zarinpal panel. It is stored encrypted and never shown again.",
+          "merchantIdKeep": "The stored ID ends in {hint}. Leave this empty to keep it.",
+          "instructionsHelp": "Shown to the shopper with the order, such as the account to transfer to.",
+          "enabledHelp": "Turning this account on turns the other one off.",
+          "errors": {
+            "displayName": {
+              "tooSmall": "Give the method a name.",
+              "tooBig": "Use at most 60 characters."
+            },
+            "merchantId": {
+              "invalidFormat": "Enter the merchant ID: 36 characters, with its hyphens."
+            },
+            "instructions": {
+              "tooBig": "Use at most 1,000 characters."
+            },
+            "enabled": {
+              "unsupportedCurrency": "This provider does not take your store’s currency."
+            }
+          }
+        }
       },
       "shipping": {
         "title": "Shipping & delivery",

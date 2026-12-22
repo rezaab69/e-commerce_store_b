@@ -1,4 +1,11 @@
-export { addMoney, allocateMoney, multiplyMoney, subtractMoney, sumMoney } from './money.ts';
+export {
+  addMoney,
+  allocateMoney,
+  multiplyMoney,
+  subtractMoney,
+  sumMoney,
+  wholeUnitsOf,
+} from './money.ts';
 export { parseTaxRate, type TaxRate, taxRateDecimal } from './rates.ts';
 export {
   CALCULATION_VERSION,

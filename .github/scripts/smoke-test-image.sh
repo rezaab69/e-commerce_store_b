@@ -42,6 +42,7 @@ backend_settings=(
   --env MEILISEARCH_API_KEY=smoke-search-key-smoke
   --env STOREFRONT_SERVICE_KEYS=smoke:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef # gitleaks:allow (a made-up key)
   --env PREVIEW_TOKEN_KEYS=smoke:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 # gitleaks:allow (a made-up key)
+  --env CREDENTIAL_KEYS=smoke:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff # gitleaks:allow (a made-up key)
 )
 
 # Waits until the URL answers 200, for at most 60 seconds.

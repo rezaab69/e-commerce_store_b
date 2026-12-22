@@ -46,6 +46,10 @@ export const REDACTED_KEYS = Object.freeze([
   'otp',
   'verificationCode',
   'connectionString',
+  // Of a merchant's payment provider, under both spellings (PAY-007)
+  'credentials',
+  'merchantId',
+  'merchant_id',
   'DATABASE_URL',
   'VALKEY_URL',
   // Payment data, which should never reach the platform at all (security §8)

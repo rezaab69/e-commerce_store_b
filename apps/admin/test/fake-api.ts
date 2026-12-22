@@ -57,6 +57,7 @@ const OWNER_PERMISSIONS = [
   'customers:write',
   'discounts:read',
   'discounts:write',
+  'payments:manage',
   'staff:manage',
   'products:read',
   'products:write',
@@ -311,6 +312,31 @@ export const TAX_SETTINGS: Answer<'getTaxSettings'> = {
   taxShipping: false,
   version: 1,
 };
+
+const TIMES = { createdAt: '2026-12-22T10:00:00.000Z', updatedAt: '2026-12-22T10:00:00.000Z' };
+
+export const PAYMENT_METHODS = {
+  zarinpal: {
+    id: 'pm_01h455vb4pex5vsknk084sn02q',
+    provider: 'zarinpal',
+    mode: 'test',
+    displayName: 'Pay online',
+    enabled: true,
+    instructions: '',
+    credentialsHint: '05be',
+    ...TIMES,
+  },
+  cash: {
+    id: 'pm_01h455vb4pex5vsknk084sn02r',
+    provider: 'cash_on_delivery',
+    mode: 'live',
+    displayName: 'Cash',
+    enabled: false,
+    instructions: 'Have the exact amount ready.',
+    credentialsHint: null,
+    ...TIMES,
+  },
+} satisfies Record<string, Answer<'getPaymentProvider'>>;
 
 export const TAX_RATES: readonly Answer<'createTaxRate'>[] = [
   {
@@ -697,6 +723,8 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getGeneralSettings: () => Promise.resolve(GENERAL),
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
     getTaxSettings: () => Promise.resolve(TAX_SETTINGS),
+    listPaymentProviders: () =>
+      Promise.resolve({ data: [PAYMENT_METHODS.zarinpal, PAYMENT_METHODS.cash] }),
     listTaxRates: () =>
       Promise.resolve({ data: [...TAX_RATES], page: { nextCursor: null, hasMore: false } }),
     listShippingZones: () =>

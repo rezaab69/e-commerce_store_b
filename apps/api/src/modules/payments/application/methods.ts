@@ -1,0 +1,188 @@
+// The merchant's payment methods (PAY-001, PAY-003, PAY-006, PAY-007; API design §10.2), in the
+// store's unit of work, which the tenant interceptor opened after checking `payments:manage`.
+// Credentials are sealed as they come in; nothing here ever returns them.
+import {
+  type AppError,
+  appError,
+  err,
+  invariant,
+  notFoundError,
+  ok,
+  type Result,
+  type Uuid,
+  validationError,
+} from '@sb/core';
+
+import {
+  hintOf,
+  methodIssues,
+  type MethodRules,
+  type PaymentMethod,
+  type PaymentMode,
+} from '../domain/method.ts';
+import type { MethodDependencies } from './ports.ts';
+import type { ProviderCredentials } from './provider.ts';
+
+/** The store the change is made in. */
+export interface PaymentStore {
+  readonly storeId: Uuid;
+  readonly currency: string;
+}
+
+export interface NewMethod {
+  readonly provider: string;
+  readonly mode: PaymentMode;
+  readonly displayName: string;
+  readonly enabled: boolean;
+  readonly instructions?: string;
+  readonly credentials?: ProviderCredentials;
+}
+
+export interface MethodChange {
+  readonly displayName?: string;
+  readonly enabled?: boolean;
+  readonly instructions?: string;
+  readonly credentials?: ProviderCredentials;
+}
+
+const NOT_FOUND = notFoundError('Payment method');
+
+const TAKEN = appError('conflict', 'The store has this payment method already.', {
+  issues: [
+    { path: 'provider', code: 'taken', message: 'The store has this payment method already.' },
+  ],
+});
+
+const IN_USE = appError(
+  'conflict',
+  'Shoppers have paid with this method, and its payments still need it. Disable it instead.',
+);
+
+const MANUAL: MethodRules = Object.freeze({ manual: true, currencies: null });
+
+export class PaymentMethods {
+  readonly #deps: MethodDependencies;
+
+  constructor(deps: MethodDependencies) {
+    this.#deps = deps;
+  }
+
+  #rulesOf(provider: string): MethodRules {
+    const adapter = this.#deps.providers.get(provider);
+    return adapter === undefined ? MANUAL : { manual: false, currencies: adapter.currencies };
+  }
+
+  list(): Promise<readonly PaymentMethod[]> {
+    return this.#deps.methods().list();
+  }
+
+  /** What a shopper may pay with in `currency`. */
+  async offered(currency: string): Promise<readonly PaymentMethod[]> {
+    const methods = await this.list();
+    return methods.filter(({ enabled, provider }) => {
+      const { currencies } = this.#rulesOf(provider);
+      return enabled && (currencies === null || currencies.includes(currency));
+    });
+  }
+
+  async get(id: Uuid): Promise<Result<PaymentMethod, AppError>> {
+    const method = await this.#deps.methods().find(id);
+    return method === null ? err(NOT_FOUND) : ok(method);
+  }
+
+  async create(store: PaymentStore, input: NewMethod): Promise<Result<PaymentMethod, AppError>> {
+    const { provider, credentials, instructions } = input;
+    const rules = this.#rulesOf(provider);
+    invariant(rules.manual || credentials !== undefined, `${provider} needs credentials`);
+    const issues = methodIssues(
+      rules,
+      {
+        enabled: input.enabled,
+        credentials: credentials !== undefined,
+        instructions: instructions !== undefined,
+      },
+      store.currency,
+    );
+    if (issues.length > 0) return err(validationError(issues));
+    const repository = this.#deps.methods();
+    await repository.lock();
+    const others = await repository.list();
+    const now = this.#deps.clock.now();
+    const id = this.#deps.ids.next();
+    const method: PaymentMethod = {
+      id,
+      provider,
+      mode: input.mode,
+      displayName: input.displayName,
+      enabled: input.enabled,
+      position: Math.max(0, ...others.map(({ position }) => position + 1)),
+      instructions: instructions ?? '',
+      credentialsHint: credentials === undefined ? null : this.#hint(provider, credentials),
+      createdAt: now,
+      updatedAt: now,
+    };
+    const sealed =
+      credentials === undefined
+        ? null
+        : await this.#deps.vault.seal(store.storeId, id, credentials);
+    if (method.enabled) await repository.disableOthers(method, now);
+    return (await repository.insert(method, sealed)) ? ok(method) : err(TAKEN);
+  }
+
+  async update(
+    store: PaymentStore,
+    id: Uuid,
+    change: MethodChange,
+  ): Promise<Result<PaymentMethod, AppError>> {
+    const repository = this.#deps.methods();
+    await repository.lock();
+    const current = await repository.find(id);
+    if (current === null) return err(NOT_FOUND);
+    const { credentials, instructions } = change;
+    const issues = methodIssues(
+      this.#rulesOf(current.provider),
+      {
+        // Only turning it on is checked: an enabled method stays editable whatever changed since.
+        enabled: change.enabled === true && !current.enabled,
+        credentials: credentials !== undefined,
+        instructions: instructions !== undefined,
+      },
+      store.currency,
+    );
+    if (issues.length > 0) return err(validationError(issues));
+    const now = this.#deps.clock.now();
+    const method: PaymentMethod = {
+      ...current,
+      displayName: change.displayName ?? current.displayName,
+      enabled: change.enabled ?? current.enabled,
+      instructions: instructions ?? current.instructions,
+      credentialsHint:
+        credentials === undefined
+          ? current.credentialsHint
+          : this.#hint(current.provider, credentials),
+      updatedAt: now,
+    };
+    if (method.enabled && !current.enabled) await repository.disableOthers(method, now);
+    if (credentials === undefined) await repository.update(method);
+    else {
+      await repository.update(method, await this.#deps.vault.seal(store.storeId, id, credentials));
+    }
+    return ok(method);
+  }
+
+  async delete(id: Uuid): Promise<Result<PaymentMethod, AppError>> {
+    const repository = this.#deps.methods();
+    await repository.lock();
+    const method = await repository.find(id);
+    if (method === null) return err(NOT_FOUND);
+    if (await repository.isUsed(id)) return err(IN_USE);
+    await repository.delete(id);
+    return ok(method);
+  }
+
+  #hint(provider: string, credentials: ProviderCredentials): string {
+    const adapter = this.#deps.providers.get(provider);
+    invariant(adapter !== undefined, `No adapter for ${provider}`);
+    return hintOf(adapter.identifierOf(credentials));
+  }
+}

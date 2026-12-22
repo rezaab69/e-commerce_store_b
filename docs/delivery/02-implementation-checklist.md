@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 5 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 6 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **34** | |
+| | **Total** | **82** | **35** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1812,17 +1812,29 @@ Notes:
 
 ### P4-WP6 — Payments core
 
-**Covers:** PAY-001, PAY-002, PAY-003, PAY-005, PAY-006, PAY-007, CHK-009 · **Depends on:** P4-WP2 · **Needs decision:** D2 · **Spec:** [Commerce flows §5][flows] · [Security §8][sec]
+**Covers:** PAY-001, PAY-002, PAY-003, PAY-005, PAY-006, PAY-007 · **Depends on:** P4-WP2 · **Needs decision:** D2 · **Spec:** [Commerce flows §5][flows] · [Security §8][sec]
 
-- [ ] P4.6.1 — `PaymentProvider` port with capability flags; a fake provider for tests
-- [ ] P4.6.2 — `payment_provider_configs` with envelope encryption through a `KeyManagement` port (local key adapter); test and live modes
-- [ ] P4.6.3 — Reference card adapter: hosted fields, strong customer authentication, wallets, idempotency keys
-- [ ] P4.6.4 — Manual methods: cash on delivery and bank transfer
-- [ ] P4.6.5 — `payment_sessions` and `transactions` with their state machines
-- [ ] P4.6.6 — Inbound notifications: raw storage, signature verification, deduplication, asynchronous processing serialized per payment
-- [ ] P4.6.7 — Admin: Settings → Payments (connect, enable, test-mode banner); credentials are write-only
-- [ ] P4.6.8 — Provider conformance suite
+- [x] P4.6.1 — `PaymentProvider` port with capability flags; a fake provider for tests
+- [x] P4.6.2 — `payment_provider_configs` with envelope encryption through a `KeyManagement` port (local key adapter); test and live modes
+- [x] P4.6.3 — Reference card adapter: Zarinpal, on the bank's page with its second factor, idempotent by the platform's own keys (was: hosted fields and wallets; decision D2, [ADR-021](../adr/0021-zarinpal-reference-gateway.md))
+- [x] P4.6.4 — Manual methods: cash on delivery and bank transfer
+- [x] P4.6.5 — `payment_sessions` and `transactions` with their state machines
+- [x] P4.6.6 — Inbound notifications: raw storage, signature verification, deduplication, asynchronous processing serialized per payment
+- [x] P4.6.7 — Admin: Settings → Payments (connect, enable, test-mode banner); credentials are write-only
+- [x] P4.6.8 — Provider conformance suite
 - [ ] Verify — the conformance suite passes against the provider sandbox and against the fake; a test proves credentials never appear in logs or responses
+
+Notes:
+
+- **Decision D2**: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)). It has no hosted fields and no wallets, so PAY-002 is reworded and CHK-009 waits for the first provider that offers wallets (P6-WP9).
+- **The port** (P4.6.1) has no `update`: an edited cart cancels its payment and starts another. Zarinpal knows no idempotency keys; the unique key of a session and its lease do the work. If the platform stops between asking for a payment and recording it, a retry asks for another; no shopper was sent to the first, which expires unpaid.
+- **Credentials** (P4.6.2): `SecretBox` over `KeyManagement`, whose local adapter takes its keys from the new setting `CREDENTIAL_KEYS`, required outside development and tests. A cloud key service (P0-WP8) would make sealing a network call, which must then leave the admin route's unit of work.
+- **Manual methods** (P4.6.4) are configured and offered (`PaymentMethods.offered`); the orders they leave pending come with P4-WP7 and P4-WP8.
+- **States** (P4.6.5): `authorized` can also be canceled, fail or expire, and work on one payment is serialized by a lease, not a transaction (commerce flows §5.2).
+- **Notifications** (P4.6.6): the address names the store too, because row-level security needs it. Zarinpal sends none and is asked instead, by `payments.check` and a nightly round. Nothing completes a checkout yet: P4-WP7 connects both triggers.
+- **Admin** (P4.6.7): a merchant ID is checked for its form only when it is saved; a wrong one shows at the first payment. The order of the methods cannot be changed yet.
+- **Verify**: `pnpm test:providers` against Zarinpal's sandbox: 11 of 12 scenarios pass, and one is skipped. The sandbox lets any merchant read and capture any payment, so "another merchant's payment" cannot be tested there; it passes against the stand-in, which answers -53 as the documentation says the live service does. The sandbox answers 500 now and then, and the run asks again, as the platform does. The fake provider and the stand-in pass all 12 in `pnpm test`. The live service was not called: that needs a merchant's account.
+- **Verify**: `payments.int.test.ts` stores and uses a credential, then finds it in no log line (at trace level), no answer and no table.
 
 ### P4-WP7 — Checkout
 
@@ -2090,7 +2102,7 @@ Goal: merchants grow their business and see how it is doing. Gate: **M2 Private 
 
 ### P6-WP9 — Second payment provider and adapter kit
 
-**Covers:** PAY-008 · **Depends on:** P4-WP6 · **Needs decision:** D1, D2 · **Spec:** [Commerce flows §5][flows]
+**Covers:** PAY-008, CHK-009 · **Depends on:** P4-WP6 · **Needs decision:** D1, D2 · **Spec:** [Commerce flows §5][flows]
 
 - [ ] P6.9.1 — Provider chosen for the launch market and recorded as an ADR
 - [ ] P6.9.2 — Redirect-based payment flow supported in checkout

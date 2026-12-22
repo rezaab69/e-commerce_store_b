@@ -2,7 +2,14 @@ import { money } from '@sb/core';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { addMoney, allocateMoney, multiplyMoney, subtractMoney, sumMoney } from './money.ts';
+import {
+  addMoney,
+  allocateMoney,
+  multiplyMoney,
+  subtractMoney,
+  sumMoney,
+  wholeUnitsOf,
+} from './money.ts';
 
 describe('addMoney, subtractMoney, sumMoney', () => {
   it('adds and subtracts amounts of one currency', () => {
@@ -100,5 +107,24 @@ describe('allocateMoney', () => {
         },
       ),
     );
+  });
+});
+
+describe('wholeUnitsOf', () => {
+  it('gives an amount without minor units, by the currency’s own exponent', () => {
+    expect(wholeUnitsOf(money(2_500_000, 'IRR'))).toBe(25_000);
+    expect(wholeUnitsOf(money(500, 'JPY'))).toBe(500);
+    expect(wholeUnitsOf(money(12_000, 'KWD'))).toBe(12);
+    expect(wholeUnitsOf(money(0, 'USD'))).toBe(0);
+  });
+
+  it('refuses a fraction of a unit rather than rounding it', () => {
+    expect(wholeUnitsOf(money(2_500_050, 'IRR'))).toBeNull();
+    expect(wholeUnitsOf(money(1, 'USD'))).toBeNull();
+    expect(wholeUnitsOf(money(12_001, 'KWD'))).toBeNull();
+  });
+
+  it('is exact at the largest amount', () => {
+    expect(wholeUnitsOf(money(9_007_199_254_740_900, 'IRR'))).toBe(90_071_992_547_409);
   });
 });

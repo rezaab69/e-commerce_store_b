@@ -34,6 +34,13 @@ import {
 } from './modules/media/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
 import {
+  PaymentCheckProcessor,
+  PaymentNightlyProcessor,
+  PaymentNightlyScheduleProcessor,
+  PaymentNotificationProcessor,
+  PaymentsWorkerModule,
+} from './modules/payments/index.ts';
+import {
   ProductIndexSubscriber,
   SearchCheckProcessor,
   SearchConsistencyScheduleProcessor,
@@ -94,6 +101,8 @@ export class WorkerModule {
         CartWorkerModule,
         // Sign-in codes of shoppers by email, and their nightly deletion (P4-WP3).
         CustomersWorkerModule,
+        // Payments whose shopper has not come back, and notifications of providers (P4-WP6).
+        PaymentsWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -137,6 +146,10 @@ export class WorkerModule {
             SignInCodeEmailProcessor,
             SignInCleanupProcessor,
             SignInCleanupScheduleProcessor,
+            PaymentCheckProcessor,
+            PaymentNotificationProcessor,
+            PaymentNightlyProcessor,
+            PaymentNightlyScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

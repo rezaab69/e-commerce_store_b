@@ -25,7 +25,7 @@ import { z } from 'zod';
  * store has; the kind of resource a sitemap lists (`products`), the same in every store; and a
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
  * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
- * discount with its code, which both stores write alike.
+ * discount with its code, which both stores write alike; and a payment method.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -54,6 +54,7 @@ const FIXTURE_IDENTIFIERS = [
   'shippingRateId',
   'taxRateId',
   'discountId',
+  'paymentProviderId',
   'code',
 ] as const;
 

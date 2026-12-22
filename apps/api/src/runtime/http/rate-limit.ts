@@ -28,6 +28,8 @@ export const RATE_LIMIT_RULES: Readonly<Partial<Record<ApiSurface, TokenBucketRu
     auth: { ratePerSecond: 20, burst: 40 },
     admin: { ratePerSecond: 20, burst: 40 },
     storefront: { ratePerSecond: 50, burst: 100 },
+    // A provider's notifications of every store come from its few addresses.
+    webhooks: { ratePerSecond: 50, burst: 200 },
   });
 
 /** Changes of one cart, whichever client makes them (API design §8; P4-WP2). */
