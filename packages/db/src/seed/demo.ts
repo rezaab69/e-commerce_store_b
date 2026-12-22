@@ -1,7 +1,8 @@
 // The demo organization (P1.9.2): two stores and a user for each store role, all signing in with
 // DEMO_PASSWORD. It writes what creating an organization and its stores, inviting staff and
 // provisioning would write (tenancy, domains, billing, inventory): a platform domain, a trial on the
-// latest growth plan, the store's settings and counters, and its default location. No events are recorded: nothing subscribes to
+// latest growth plan, the store's settings and counters, its default location, and its
+// shipping rates and taxes. No events are recorded: nothing subscribes to
 // them in P1, and a seed has no request to answer. For local development and end-to-end tests only.
 import type { Uuid } from '@sb/core';
 import { desc, eq, isNull } from 'drizzle-orm';
@@ -13,13 +14,17 @@ import {
   organizations,
   plans,
   roles,
+  shippingRates,
+  shippingZones,
   storeCounters,
   storeMembers,
   stores,
   storeSettings,
   subscriptions,
+  taxRates,
   users,
 } from '../schema/index.ts';
+import type { SystemDatabase } from '../system.ts';
 import { defineSeed, type SeedStep } from './seed.ts';
 
 // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_password -- the published password of local demo accounts
@@ -72,6 +77,56 @@ export const DEMO_STORES = Object.freeze([
   },
 ] as const);
 
+/**
+ * What each store charges for shipping and tax, by its country: a zone at home with three kinds of
+ * rate, and taxes as an example, not as advice. Amounts in minor units, weights in grams.
+ */
+const DEMO_SELLING = Object.freeze({
+  US: {
+    pricesIncludeTax: false,
+    zone: { name: 'United States', countries: ['US'] },
+    taxes: [
+      { countryCode: 'US', regionCode: 'CA', name: 'CA sales tax', rate: '0.072500' },
+      { countryCode: 'US', regionCode: 'NY', name: 'NY sales tax', rate: '0.040000' },
+    ],
+  },
+  DE: {
+    pricesIncludeTax: true,
+    zone: { name: 'Europe', countries: ['DE', 'AT', 'FR', 'NL'] },
+    taxes: [
+      { countryCode: 'DE', regionCode: '', name: 'MwSt', rate: '0.190000' },
+      { countryCode: 'AT', regionCode: '', name: 'USt', rate: '0.200000' },
+    ],
+  },
+} as const);
+
+const DEMO_SHIPPING_RATES = Object.freeze([
+  {
+    name: 'Standard',
+    kind: 'price_based',
+    amount: 590,
+    minValue: 0,
+    maxValue: 5000,
+    deliveryEstimate: '3–5 working days',
+  },
+  {
+    name: 'Free standard',
+    kind: 'price_based',
+    amount: 0,
+    minValue: 5000,
+    maxValue: null,
+    deliveryEstimate: '3–5 working days',
+  },
+  {
+    name: 'Express',
+    kind: 'flat',
+    amount: 1490,
+    minValue: null,
+    maxValue: null,
+    deliveryEstimate: '1–2 working days',
+  },
+] as const);
+
 const TRIAL_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The single cell of v1 (system architecture §7.6). */
@@ -80,6 +135,59 @@ const CELL_ID = 'cell-1';
 export interface DemoSeedSettings {
   /** Each store is served at `<handle>.<storesDomain>`, as the API's STORES_DOMAIN. */
   readonly storesDomain: string;
+}
+
+interface SellingIds {
+  readonly zoneId: Uuid;
+  readonly rateIds: readonly Uuid[];
+  readonly taxIds: readonly [Uuid, Uuid];
+}
+
+/** The store's zone, rates and taxes, each only where it has none: what someone set up stays. */
+async function seedSelling(
+  tx: Pick<SystemDatabase, 'select' | 'insert'>,
+  storeId: Uuid,
+  countryCode: keyof typeof DEMO_SELLING,
+  { zoneId, rateIds, taxIds }: SellingIds,
+  now: Date,
+): Promise<void> {
+  const { zone, taxes } = DEMO_SELLING[countryCode];
+  const written = { storeId, createdAt: now, updatedAt: now };
+  const zones = await tx
+    .select({ id: shippingZones.id })
+    .from(shippingZones)
+    .where(eq(shippingZones.storeId, storeId))
+    .limit(1);
+  if (zones.length === 0) {
+    const { name, countries } = zone;
+    await tx.insert(shippingZones).values({
+      ...written,
+      id: zoneId,
+      name,
+      countries: [...countries],
+      regions: {},
+      position: 0,
+    });
+    await tx.insert(shippingRates).values(
+      DEMO_SHIPPING_RATES.map((rate, index) => ({
+        ...written,
+        ...rate,
+        id: rateIds[index],
+        zoneId,
+        isActive: true,
+      })),
+    );
+  }
+  const rates = await tx
+    .select({ id: taxRates.id })
+    .from(taxRates)
+    .where(eq(taxRates.storeId, storeId))
+    .limit(1);
+  if (rates.length === 0) {
+    await tx
+      .insert(taxRates)
+      .values(taxes.map((tax, index) => ({ ...written, ...tax, id: taxIds[index] })));
+  }
 }
 
 export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
@@ -91,6 +199,11 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
       const demoUsers = DEMO_USERS.map((user) => ({ ...user, id: ids.next() }));
       const organizationId = ids.next();
       const demoStores = DEMO_STORES.map((store) => ({ ...store, id: ids.next() }));
+      const selling = DEMO_STORES.map(() => ({
+        zoneId: ids.next(),
+        rateIds: DEMO_SHIPPING_RATES.map(() => ids.next()),
+        taxIds: [ids.next(), ids.next()] as const,
+      }));
       const owner = demoUsers.find(({ role }) => role === 'owner');
       if (owner === undefined) throw new Error('The demo has no owner');
 
@@ -204,7 +317,7 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
             .insert(storeSettings)
             .values({
               storeId,
-              pricesIncludeTax: false,
+              pricesIncludeTax: DEMO_SELLING[store.countryCode].pricesIncludeTax,
               taxShipping: false,
               orderNumberPrefix: '#',
               orderNumberSuffix: '',
@@ -239,6 +352,8 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
               updatedAt: now,
             })
             .onConflictDoNothing();
+          const own = selling[index];
+          if (own !== undefined) await seedSelling(tx, storeId, store.countryCode, own, now);
           // The owner owns every store; the staff work in the first one.
           const members = demoUsers
             .filter((user) => user.role === 'owner' || index === 0)

@@ -57,6 +57,8 @@ export interface ShownCart {
   /** `null` without a discount. */
   readonly discount: string | null;
   readonly total: string;
+  /** Whether the prices include their tax (TAX-001): the cart then does not promise to add it. */
+  readonly taxesIncluded: boolean;
   readonly note: string;
   /** Whether every line can be bought as it is. */
   readonly checkoutReady: boolean;

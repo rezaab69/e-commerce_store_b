@@ -80,6 +80,7 @@ const NO_CART = {
   subtotal: '$0.00',
   discount: null,
   total: '$0.00',
+  taxesIncluded: false,
   note: '',
   checkoutReady: false,
   announcement: 'No items',

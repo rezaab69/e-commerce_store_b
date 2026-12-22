@@ -4,6 +4,7 @@ import { type CurrencyCode, type Money, money, type Uuid } from '@sb/core';
 import { calculateTotals, multiplyMoney, type TotalsBreakdown } from '@sb/pricing';
 
 import type { LiveLine } from '../domain/cart.ts';
+import type { CartTaxes } from './ports.ts';
 
 /** A line's amounts: from the engine while it is sold, from its last price once it is not. */
 export interface LineAmounts {
@@ -20,10 +21,15 @@ export interface PricedCart {
 
 /**
  * The cart's totals (commerce flows §2), recalculated from live prices. Lines no longer sold are
- * left out of the totals and shown at their last price. Discounts (P4-WP5), shipping and taxes
- * (P4-WP4) join at checkout; until then a cart has none and its taxes are not included.
+ * left out of the totals and shown at their last price. `taxes` says whether the prices include tax;
+ * it has no rates and there is no shipping until the checkout knows the destination (P4-WP7), and
+ * discounts join with P4-WP5.
  */
-export function priceCart(currency: CurrencyCode, lines: readonly LiveLine[]): PricedCart {
+export function priceCart(
+  currency: CurrencyCode,
+  lines: readonly LiveLine[],
+  taxes: CartTaxes,
+): PricedCart {
   const sold = lines.filter(({ variant }) => variant !== undefined);
   const totals = calculateTotals({
     currency,
@@ -31,11 +37,11 @@ export function priceCart(currency: CurrencyCode, lines: readonly LiveLine[]): P
       id: line.id,
       unitPrice: money(variant?.priceAmount ?? 0, currency),
       quantity: line.quantity,
-      taxable: true,
+      taxable: variant?.taxable ?? true,
     })),
     discounts: [],
     shipping: null,
-    tax: { pricesIncludeTax: false, taxShipping: false, rates: [] },
+    tax: taxes,
   });
   // The prices come from the catalog, which keeps them within the contract's bounds, and a cart
   // holds at most 100 lines of 9,999 units: an error here is a defect.

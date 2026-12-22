@@ -12,6 +12,7 @@ import {
   type Uuid,
   validationError,
 } from '@sb/core';
+import { addressIssues, normalizeAddress } from '@sb/core/addresses';
 
 import {
   ADDRESSES_MAX,
@@ -199,9 +200,16 @@ export class CustomerUseCases {
         ]),
       );
     }
+    const checked = checkedAddress(fields);
+    if (!checked.ok) return checked;
     const now = this.#deps.clock.now();
     const isDefault = becomesDefault(addresses, asDefault);
-    const address = { ...fields, id: this.#deps.ids.next(), isDefault: false, createdAt: now };
+    const address = {
+      ...checked.value,
+      id: this.#deps.ids.next(),
+      isDefault: false,
+      createdAt: now,
+    };
     await this.#deps.customers().insertAddress(customerId, address);
     if (isDefault) await this.#deps.customers().setDefaultAddress(customerId, address.id, now);
     await this.#deps.events.record('updated', customerId, by, now);
@@ -219,8 +227,12 @@ export class CustomerUseCases {
     if (!found.ok) return found;
     const address = found.value.addresses.find(({ id }) => id === addressId);
     if (address === undefined) return err(ADDRESS_NOT_FOUND);
+    // An address kept from before a rule changed can still become the default as it is.
+    const checked =
+      Object.keys(changes).length === 0 ? ok(address) : checkedAddress({ ...address, ...changes });
+    if (!checked.ok) return checked;
     const now = this.#deps.clock.now();
-    const next = { ...address, ...changes };
+    const next = checked.value;
     await this.#deps.customers().updateAddress(addressId, next, now);
     if (asDefault) await this.#deps.customers().setDefaultAddress(customerId, addressId, now);
     await this.#deps.events.record('updated', customerId, by, now);
@@ -249,6 +261,13 @@ export class CustomerUseCases {
     const customer = await this.#deps.customers().find(customerId, { lock: true });
     return customer === null ? err(CUSTOMER_NOT_FOUND) : ok(await this.#view(customer));
   }
+}
+
+/** The address in its country's form, when it is complete there (CHK-003). */
+function checkedAddress<T extends AddressFields>(address: T): Result<T, AppError> {
+  const normalized = normalizeAddress(address);
+  const issues = addressIssues(normalized);
+  return issues.length === 0 ? ok(normalized) : err(validationError(issues));
 }
 
 function consentOf(

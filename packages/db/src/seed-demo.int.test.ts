@@ -37,6 +37,9 @@ async function snapshot(): Promise<unknown[]> {
            (select count(*) from tenant.product_variants v where v.store_id = s.id) as variants,
            (select count(*) from tenant.locations l
              where l.store_id = s.id and l.is_default) as locations,
+           (select count(*) from tenant.shipping_zones z where z.store_id = s.id) as zones,
+           (select count(*) from tenant.shipping_rates r where r.store_id = s.id) as rates,
+           (select count(*) from tenant.tax_rates t where t.store_id = s.id) as taxes,
            (select count(*) from tenant.inventory_levels i where i.store_id = s.id) as levels
       from platform.organizations o
       join platform.stores s on s.organization_id = o.id
@@ -69,10 +72,24 @@ describe('the demo seed', () => {
           variants: handle === LARGE_STORE_HANDLE ? '22500' : '0',
           // Every store has its default location, and every variant a level there.
           locations: '1',
+          zones: '1',
+          rates: '3',
+          taxes: '2',
           levels: handle === LARGE_STORE_HANDLE ? '22500' : '0',
         })),
     );
     expect(await snapshot()).toEqual(first);
+  });
+
+  it('leaves the shipping and taxes someone set up as they are', async () => {
+    await runSeeds(steps, system.db);
+    await system.db.execute(sql`update tenant.shipping_zones set name = 'Mine'`);
+    await system.db.execute(sql`delete from tenant.tax_rates where name = 'MwSt'`);
+    const zones = () => rows(sql`select id, name from tenant.shipping_zones order by id`);
+    const taxes = () => rows(sql`select id, name from tenant.tax_rates order by id`);
+    const before = [await zones(), await taxes()];
+    await runSeeds(steps, system.db);
+    expect([await zones(), await taxes()]).toEqual(before);
   });
 
   it('has a verified, active user for each store role, with that role in the first store', async () => {

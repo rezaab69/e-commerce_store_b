@@ -62,6 +62,7 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 | `pnpm infra:up` · `infra:down` · `infra:reset` · `infra:logs` · `infra:status` · `infra:bootstrap` | Local backing services: start, wait until healthy and bootstrap; stop; delete their data; follow logs; report health; re-run the idempotent bootstrap |
 | `pnpm db:generate` · `db:migrate` · `db:check` · `db:seed` | Migration from schema changes; apply; lint; demo data |
 | `pnpm gen:module <name>` | Scaffold a backend module |
+| `pnpm gen:address-data` | Regenerate the address formats of `@sb/core/addresses` |
 | `pnpm openapi` · `pnpm api:diff [ref]` | Generate OpenAPI documents from contracts; compare them with those of `ref` and fail on a breaking change |
 | `pnpm events [status \| dead-letters \| retry <id> \| retry --all \| discard <id>]` | Inspect the outbox and the queues; list, retry or discard dead letters |
 | `pnpm coverage:report` · `pnpm check:budgets` | Every package against its coverage floors; bundle budgets of the built front ends |

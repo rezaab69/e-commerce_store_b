@@ -7,8 +7,13 @@ export interface CountryOption {
   readonly label: string;
 }
 
-/** Region codes that are not countries; the API refuses them too. */
-const NOT_COUNTRIES: ReadonlySet<string> = new Set(['EU', 'EZ', 'UN', 'QO', 'XA', 'XB', 'ZZ']);
+/**
+ * Region codes that are not countries: groupings, private-use codes, and those CLDR has for parts of
+ * a country, such as IC for the Canary Islands, which no address uses.
+ */
+const NOT_COUNTRIES: ReadonlySet<string> = new Set(
+  'EU EZ UN QO XA XB ZZ CP CQ DG EA IC'.split(' '),
+);
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 

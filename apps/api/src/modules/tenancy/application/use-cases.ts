@@ -34,6 +34,7 @@ import {
   ResolveStoreAccess,
   UpdateStore,
 } from './stores.ts';
+import { GetTaxSettings, UpdateTaxSettings } from './tax-settings.ts';
 
 export interface TenancyUseCases {
   readonly createAccountOrganization: CreateAccountOrganization;
@@ -51,6 +52,8 @@ export interface TenancyUseCases {
   readonly updateGeneralSettings: UpdateGeneralSettings;
   readonly getCustomerAccounts: GetCustomerAccounts;
   readonly updateCustomerAccounts: UpdateCustomerAccounts;
+  readonly getTaxSettings: GetTaxSettings;
+  readonly updateTaxSettings: UpdateTaxSettings;
   readonly getMe: GetMe;
   readonly listOrganizationMembers: ListOrganizationMembers;
   readonly listRoles: ListRoles;
@@ -84,6 +87,8 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     updateGeneralSettings: new UpdateGeneralSettings(deps),
     getCustomerAccounts: new GetCustomerAccounts(deps),
     updateCustomerAccounts: new UpdateCustomerAccounts(deps),
+    getTaxSettings: new GetTaxSettings(deps),
+    updateTaxSettings: new UpdateTaxSettings(deps),
     getMe: new GetMe(deps),
     listOrganizationMembers: new ListOrganizationMembers(deps),
     listRoles: new ListRoles(deps),

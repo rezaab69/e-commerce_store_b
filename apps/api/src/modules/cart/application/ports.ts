@@ -95,6 +95,13 @@ interface CartStock {
   stockOf(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, LiveStock>>;
 }
 
+/** How the store charges tax, as the totals engine takes it. */
+export interface CartTaxes {
+  readonly pricesIncludeTax: boolean;
+  readonly taxShipping: boolean;
+  readonly rates: readonly { readonly name: string; readonly rate: string }[];
+}
+
 export interface CartTokens {
   /** A new token: secret, unguessable. */
   create(): string;
@@ -110,6 +117,7 @@ export interface CartDependencies {
   readonly carts: () => CartRepository;
   readonly catalog: CartCatalog;
   readonly stock: CartStock;
+  readonly taxes: { beforeDestination(): Promise<CartTaxes> };
   readonly tokens: CartTokens;
   /** How long a cart lives after its last visit (CRT-001: 30 days unless configured). */
   readonly lifetimeDays: number;

@@ -8,6 +8,8 @@ import {
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
+  SHIPPING_ROUTES,
+  TAX_ROUTES,
   INVENTORY_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
@@ -35,6 +37,8 @@ const ADMIN_ROUTES = [
   ...CATALOG_ROUTES,
   ...COLLECTION_ROUTES,
   ...CUSTOMER_ROUTES,
+  ...SHIPPING_ROUTES,
+  ...TAX_ROUTES,
   ...INVENTORY_ROUTES,
   ...MEDIA_ROUTES,
   ...BULK_ROUTES,
@@ -116,6 +120,52 @@ export function customerAccountsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'customer-accounts'] as const,
     queryFn: ({ signal }) => api.getCustomerAccountsSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function taxSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getTaxSettings'>, readonly ['stores', string, 'settings', 'taxes']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'taxes'] as const,
+    queryFn: ({ signal }) => api.getTaxSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+/** Every rate of the store: the API answers at most 100 at a time. */
+export function taxRatesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'createTaxRate'>[], readonly ['stores', string, 'tax-rates']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'tax-rates'] as const,
+    queryFn: async ({ signal }) => {
+      const rates: Answer<'createTaxRate'>[] = [];
+      let cursor: string | null = null;
+      do {
+        const query = { limit: 100, ...(cursor === null ? {} : { cursor }) };
+        const page: Answer<'listTaxRates'> = await api.listTaxRates(
+          { params: { storeId }, query },
+          { signal },
+        );
+        rates.push(...page.data);
+        cursor = page.page.nextCursor;
+      } while (cursor !== null);
+      return rates;
+    },
+  });
+}
+
+/** Every zone of the store with its rates: a store has at most 50 zones. */
+export function shippingZonesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listShippingZones'>, readonly ['stores', string, 'shipping-zones']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'shipping-zones'] as const,
+    queryFn: ({ signal }) =>
+      api.listShippingZones({ params: { storeId }, query: { limit: 100 } }, { signal }),
   });
 }
 

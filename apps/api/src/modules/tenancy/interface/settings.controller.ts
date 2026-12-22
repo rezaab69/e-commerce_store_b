@@ -8,11 +8,14 @@ import {
   getGeneralSettings,
   type RouteInput,
   type RouteReplyBody,
+  getTaxSettings,
   updateCustomerAccountsSettings,
+  updateTaxSettings,
   updateGeneralSettings,
 } from '@sb/contracts';
 
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
@@ -80,5 +83,23 @@ export class SettingsController {
     );
     if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
     return { ...outcome.settings };
+  }
+
+  @Endpoint(getTaxSettings)
+  async getTaxes(): Promise<RouteReplyBody<typeof getTaxSettings, 200>> {
+    return { ...(await this.#useCases.getTaxSettings.execute()) };
+  }
+
+  @Endpoint(updateTaxSettings)
+  async updateTaxes(
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateTaxSettings>,
+  ): Promise<RouteReplyBody<typeof updateTaxSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateTaxSettings.execute(expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    const { version, ...settings } = outcome.settings;
+    noteAudit(settings);
+    return { ...settings, version };
   }
 }

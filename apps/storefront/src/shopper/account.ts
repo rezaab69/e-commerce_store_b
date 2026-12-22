@@ -11,6 +11,12 @@ import {
   verifyCustomerCode,
 } from '@sb/contracts';
 import type { Clock } from '@sb/core';
+import {
+  addressFormat,
+  addressIssues,
+  isAddressCountry,
+  normalizeAddress,
+} from '@sb/core/addresses';
 
 import type { CustomerApi } from '../data/customer-api.ts';
 import { bodyOf } from '../render/request-body.ts';
@@ -95,6 +101,15 @@ function fieldErrors(
   return Object.fromEntries(
     issues.map(({ path }) => {
       if ((values[path] ?? '').trim() === '') return [path, t('storefront.account.required')];
+      if (path === 'regionCode') return [path, t('address.unknownRegion')];
+      if (path === 'postalCode') {
+        const example = addressFormat(values.countryCode ?? '').postalExample;
+        const message =
+          example === null
+            ? t('address.invalidPostalCode')
+            : t('address.invalidPostalCodeLike', { example });
+        return [path, message];
+      }
       return [
         path,
         t(path === 'phone' ? 'storefront.account.invalidPhone' : 'storefront.account.invalidField'),
@@ -217,8 +232,19 @@ async function saveAddress(
     ...Object.fromEntries(ADDRESS_FIELD_NAMES.map((name) => [name, form[name] ?? ''])),
     isDefault: form.isDefault !== undefined,
   });
-  if (!parsed.success) {
-    const errors = fieldErrors(scope, issuesOf(parsed.error), form);
+  // Both what any address needs and what the country's does, so that one answer names it all.
+  const general = parsed.success ? [] : issuesOf(parsed.error);
+  const { countryCode = '', regionCode = '', city = '', postalCode = '' } = form;
+  const { address1 = '', address2 = '' } = form;
+  const ofCountry = addressIssues(
+    normalizeAddress({ countryCode, regionCode, city, postalCode, address1, address2 }),
+  );
+  const issues = [
+    ...general,
+    ...ofCountry.filter(({ path }) => !general.some((issue) => issue.path === path)),
+  ];
+  if (!parsed.success || issues.length > 0) {
+    const errors = fieldErrors(scope, issues, form);
     return page(scope, addressPage(look, address, { values: form, errors }), 422);
   }
   try {
@@ -233,16 +259,16 @@ async function saveAddress(
     }
   } catch (error) {
     if (!hasStatus(error, 422)) throw error;
-    // The API knows more than the form: which codes are countries, how many addresses fit.
-    const issues = (error.problem?.errors ?? []).filter(({ path }) =>
+    // The API knows more than the form: how many addresses fit.
+    const refused = (error.problem?.errors ?? []).filter(({ path }) =>
       ADDRESS_FIELD_NAMES.some((name) => name === path),
     );
     return page(
       scope,
       addressPage(look, address, {
         values: form,
-        errors: fieldErrors(scope, issues, form),
-        message: issues.length === 0 ? look.t('storefront.account.tooManyAddresses') : null,
+        errors: fieldErrors(scope, refused, form),
+        message: refused.length === 0 ? look.t('storefront.account.tooManyAddresses') : null,
       }),
       422,
     );
@@ -256,9 +282,12 @@ async function addressRoute(
   id: string,
   form: FormValues | null,
 ): Promise<Response> {
+  // The country chosen on the form, whose fields it then shows (CHK-003).
+  const asked = new URL(scope.request.url).searchParams.get('country') ?? '';
+  const chosen: FormValues = isAddressCountry(asked) ? { countryCode: asked } : {};
   if (id === 'new') {
     return form === null
-      ? page(scope, addressPage(scope.look, null, { values: {} }))
+      ? page(scope, addressPage(scope.look, null, { values: chosen }))
       : saveAddress(scope, api, null, form);
   }
   const { data } = CustomerAddressId.safeParse(id).success
@@ -267,7 +296,8 @@ async function addressRoute(
   const address = data.find((candidate) => candidate.id === id);
   if (address === undefined) return notFound(scope);
   if (form === null) {
-    return page(scope, addressPage(scope.look, address, { values: addressValues(address) }));
+    const values = { ...addressValues(address), ...chosen };
+    return page(scope, addressPage(scope.look, address, { values }));
   }
   if (form.intent !== 'delete') return saveAddress(scope, api, address, form);
   await api.deleteOwnAddress({ params: { addressId: address.id } });

@@ -27,6 +27,7 @@ import type {
   Store,
   StoreMembership,
   StoreSettingsRepository,
+  TaxSettingsRecord,
   TenancyDependencies,
   TenancyAuditEntry,
   TenancyEvent,
@@ -432,6 +433,12 @@ class InMemoryStoreSettings {
   }
 
   /** The repository of the open store, as `UnitOfWork.scope` gives it. */
+  readonly taxes = new Map<Uuid, Omit<TaxSettingsRecord, 'version'>>();
+
+  #taxesOf(storeId: Uuid): Omit<TaxSettingsRecord, 'version'> {
+    return this.taxes.get(storeId) ?? { pricesIncludeTax: false, taxShipping: false };
+  }
+
   repository(): StoreSettingsRepository {
     const storeId = this.#current;
     if (storeId === null) throw new Error('No unit of work is open: call settings.open first');
@@ -459,6 +466,19 @@ class InMemoryStoreSettings {
         if (enabled) this.off.delete(storeId);
         else this.off.add(storeId);
         return Promise.resolve({ enabled, version });
+      },
+      readTaxes: () => {
+        const row = rows.get(storeId);
+        if (row === undefined) return Promise.resolve(null);
+        return Promise.resolve({ ...this.#taxesOf(storeId), version: row.version });
+      },
+      writeTaxes: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.taxes.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
       },
       touch: () => {
         const row = rows.get(storeId);

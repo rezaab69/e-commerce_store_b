@@ -176,10 +176,48 @@ async function customerAddress(): Promise<{ reply: Reply; path: string }> {
   const addresses = customersPath(`/${String(body.id)}/addresses`);
   const reply = await as(merchant.cookie)('POST', addresses, {
     address1: 'Lampenweg 1',
+    postalCode: '10115',
     city: 'Berlin',
     countryCode: 'DE',
   });
   return { reply, path: `${addresses}/${String(reply.body.id)}` };
+}
+
+/** Settings of the merchant's store below `/settings` are changed at the version read. */
+async function changeSettings(group: string, body: Record<string, unknown>): Promise<Reply> {
+  const path = `/admin/v1/stores/${merchant.storeId}/settings/${group}`;
+  const read = await harness.call('GET', path, { cookie: merchant.cookie });
+  return harness.call('PATCH', path, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': read.headers.get('etag') ?? '' },
+    body,
+  });
+}
+
+function storePath(suffix: string): string {
+  return `/admin/v1/stores/${merchant.storeId}${suffix}`;
+}
+
+/** A zone of the country: each scenario names its own, as a country is in one zone only. */
+function createZone(countryCode: string): Promise<Reply> {
+  return as(merchant.cookie)('POST', storePath('/shipping/zones'), {
+    name: `To ${countryCode}`,
+    countries: [{ countryCode }],
+  });
+}
+
+async function createRate(countryCode: string): Promise<{ reply: Reply; path: string }> {
+  const zone = await createZone(countryCode);
+  const rates = storePath(`/shipping/zones/${String(zone.body.id)}/rates`);
+  const body = { name: 'Standard', kind: 'flat', price: { amount: 490 } };
+  const reply = await as(merchant.cookie)('POST', rates, body);
+  return { reply, path: storePath(`/shipping/rates/${String(reply.body.id)}`) };
+}
+
+async function createTax(countryCode: string): Promise<{ reply: Reply; path: string }> {
+  const rates = storePath('/taxes/rates');
+  const reply = await as(merchant.cookie)('POST', rates, { countryCode, name: 'VAT', rate: '0.2' });
+  return { reply, path: `${rates}/${String(reply.body.id)}` };
 }
 
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
@@ -246,6 +284,25 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateCustomerAddress: async () =>
     as(merchant.cookie)('PATCH', (await customerAddress()).path, { city: 'Hamburg' }),
   deleteCustomerAddress: async () => as(merchant.cookie)('DELETE', (await customerAddress()).path),
+  createShippingZone: () => createZone('AT'),
+  updateShippingZone: async () => {
+    const { body } = await createZone('BE');
+    const path = storePath(`/shipping/zones/${String(body.id)}`);
+    return as(merchant.cookie)('PATCH', path, { name: 'Belgium' });
+  },
+  deleteShippingZone: async () => {
+    const { body } = await createZone('CZ');
+    return as(merchant.cookie)('DELETE', storePath(`/shipping/zones/${String(body.id)}`));
+  },
+  createShippingRate: async () => (await createRate('DK')).reply,
+  updateShippingRate: async () =>
+    as(merchant.cookie)('PATCH', (await createRate('EE')).path, { price: { amount: 0 } }),
+  deleteShippingRate: async () => as(merchant.cookie)('DELETE', (await createRate('FI')).path),
+  createTaxRate: async () => (await createTax('AT')).reply,
+  updateTaxRate: async () =>
+    as(merchant.cookie)('PATCH', (await createTax('BE')).path, { rate: '0.21' }),
+  deleteTaxRate: async () => as(merchant.cookie)('DELETE', (await createTax('CZ')).path),
+  updateTaxSettings: () => changeSettings('taxes', { taxShipping: true }),
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();
@@ -269,24 +326,8 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     }),
   updateStore: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
-  updateGeneralSettings: async () => {
-    const path = `/admin/v1/stores/${merchant.storeId}/settings/general`;
-    const read = await harness.call('GET', path, { cookie: merchant.cookie });
-    return harness.call('PATCH', path, {
-      cookie: merchant.cookie,
-      headers: { 'if-match': read.headers.get('etag') ?? '' },
-      body: { legalName: 'Audited Lamps GmbH' },
-    });
-  },
-  updateCustomerAccountsSettings: async () => {
-    const path = `/admin/v1/stores/${merchant.storeId}/settings/customer-accounts`;
-    const read = await harness.call('GET', path, { cookie: merchant.cookie });
-    return harness.call('PATCH', path, {
-      cookie: merchant.cookie,
-      headers: { 'if-match': read.headers.get('etag') ?? '' },
-      body: { enabled: false },
-    });
-  },
+  updateGeneralSettings: () => changeSettings('general', { legalName: 'Audited Lamps GmbH' }),
+  updateCustomerAccountsSettings: () => changeSettings('customer-accounts', { enabled: false }),
   updateMember: async () => {
     const person = await harness.staff(merchant, 'analyst', 'promoted');
     return as(merchant.cookie)(

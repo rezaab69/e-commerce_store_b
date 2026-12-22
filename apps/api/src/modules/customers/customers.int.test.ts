@@ -326,7 +326,12 @@ describe('customers for staff (CUS-001, CUS-002)', () => {
 });
 
 describe('addresses', () => {
-  const HOME = { address1: '1 Main St', city: 'Berlin', countryCode: 'DE' };
+  const HOME = {
+    address1: '1 Main St',
+    postalCode: '10115',
+    city: 'Berlin',
+    countryCode: 'DE',
+  };
 
   it('are the customer’s own, with one default', async () => {
     const { session } = await signIn(lamps, newEmail());
@@ -353,6 +358,21 @@ describe('addresses', () => {
 
     await shop(lamps, 'DELETE', `/customers/me/addresses/${String(spare?.id)}`, { session });
     expect(await list()).toMatchObject([{ id: preferred?.id, isDefault: true }]);
+  });
+
+  it('have the fields their country needs, in its form (CHK-003)', async () => {
+    const { session } = await signIn(lamps, newEmail());
+    const add = (body: Body) => shop(lamps, 'POST', '/customers/me/addresses', { session, body });
+    const refused = await add({ ...HOME, countryCode: 'US', regionCode: 'Atlantis' });
+    expect(refused.status).toBe(422);
+    expect(refused.body.errors).toMatchObject([{ path: 'regionCode', code: 'unknown_region' }]);
+
+    const american = { ...HOME, countryCode: 'US', regionCode: 'california', postalCode: '94103' };
+    const added = await add(american);
+    expect(added.body).toMatchObject({ regionCode: 'CA', postalCode: '94103' });
+    const path = `/customers/me/addresses/${String(added.body.id)}`;
+    const moved = await shop(lamps, 'PATCH', path, { session, body: { countryCode: 'GB' } });
+    expect(moved.body.errors).toMatchObject([{ path: 'postalCode', code: 'invalid_postal_code' }]);
   });
 });
 

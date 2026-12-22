@@ -296,6 +296,7 @@ describe('reading the cart', () => {
         itemCount: 2,
         subtotal: '$48.00',
         discount: null,
+        taxesIncluded: false,
         total: '$48.00',
         note: 'Hi',
         checkoutReady: true,

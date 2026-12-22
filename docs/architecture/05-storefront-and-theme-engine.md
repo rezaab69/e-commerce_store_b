@@ -301,6 +301,7 @@ Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`
 The account (P4-WP3, `apps/storefront/src/shopper/account.ts`) has `/account` (orders, empty until P4-WP8), `/account/addresses`, `/account/profile` and `/account/sign-in`:
 
 - **Plain HTML from a route handler** in the `app/shopper` tree, with no React and no script. Every form posts to the store and answers a redirect, so all of it works without JavaScript. Values are escaped by the template (`html.ts`).
+- **The address form** has the fields of its country (`@sb/core/addresses`). Without a script, choosing another country is a small form of its own that loads the page again (P4-WP4).
 - **The session's cookie** is `__Host-sb_customer` over HTTPS, with the attributes of the cart's. Without a session, or with one that ended, every page leads to signing in.
 - **Where a store offers no accounts** (Settings → Customer accounts) `/account` is the theme's 404 page. The base theme's header links to the account only where there is one (`currentStore().customerAccounts`).
 - **In a preview** the account is the live store's.

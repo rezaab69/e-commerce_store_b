@@ -10,9 +10,11 @@ import { MENU_ROUTES } from './menus.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
+import { SHIPPING_ROUTES } from './shipping.ts';
 import { STAFF_ROUTES } from './staff.ts';
 import { STOREFRONT_ROUTES } from './storefront.ts';
 import { SYSTEM_ROUTES } from './system.ts';
+import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
 import { THEME_ROUTES } from './themes.ts';
 
@@ -38,4 +40,6 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CART_ROUTES,
   ...CUSTOMER_ROUTES,
   ...SHOPPER_ACCOUNT_ROUTES,
+  ...SHIPPING_ROUTES,
+  ...TAX_ROUTES,
 ]);

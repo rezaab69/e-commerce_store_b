@@ -45,6 +45,9 @@ const victim: StoreIdentifiers = {
   customerId: 'cus_victim',
   addressId: 'addr_victim',
   customerToken: 'session_victim',
+  shippingZoneId: 'sz_victim',
+  shippingRateId: 'sr_victim',
+  taxRateId: 'tax_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -69,6 +72,9 @@ const attacker: StoreIdentifiers = {
   customerId: 'cus_attacker',
   addressId: 'addr_attacker',
   customerToken: 'session_attacker',
+  shippingZoneId: 'sz_attacker',
+  shippingRateId: 'sr_attacker',
+  taxRateId: 'tax_attacker',
 };
 
 const getThing = defineRoute({

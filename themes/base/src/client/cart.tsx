@@ -37,6 +37,8 @@ export interface CartLabels {
   readonly discount: string;
   readonly total: string;
   readonly later: string;
+  /** Instead of `later` where the prices include tax (TAX-001). */
+  readonly laterWithTax: string;
   readonly note: string;
 }
 
@@ -221,7 +223,9 @@ function Totals({
         <dt className="cart-totals__total">{labels.total}</dt>
         <dd className="cart-totals__total">{cart.total}</dd>
       </dl>
-      <p className="cart-totals__later">{labels.later}</p>
+      <p className="cart-totals__later">
+        {cart.taxesIncluded ? labels.laterWithTax : labels.later}
+      </p>
     </>
   );
 }

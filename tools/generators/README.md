@@ -26,6 +26,12 @@ The generator refuses:
 
 `pnpm lint` then enforces the boundaries with dependency-cruiser: another module only through its `index.ts`, never a higher tier, `domain/` free of frameworks and I/O, `application/` free of adapters, HTTP and SQL.
 
+## `pnpm gen:address-data`
+
+Writes `packages/core/src/addresses/country-data.ts`: per country the fields of an address, their order and names, which are required, the regions and the postal pattern (CHK-003). The source is the address data of [libaddressinput](https://github.com/google/libaddressinput), licensed under CC BY 4.0; the generated file names it.
+
+Run it to take over corrections, look at the difference, and commit it. The same data gives the same file.
+
 ## Commands
 
 | Command | Does |

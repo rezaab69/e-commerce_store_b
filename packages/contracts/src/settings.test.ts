@@ -32,9 +32,11 @@ describe('the settings routes', () => {
       ['PATCH', '/admin/v1/stores/{storeId}/settings/general', 'settings:write'],
       ['GET', '/admin/v1/stores/{storeId}/settings/customer-accounts', 'settings:read'],
       ['PATCH', '/admin/v1/stores/{storeId}/settings/customer-accounts', 'settings:write'],
+      ['GET', '/admin/v1/stores/{storeId}/settings/taxes', 'settings:read'],
+      ['PATCH', '/admin/v1/stores/{storeId}/settings/taxes', 'settings:write'],
     ]);
-    expect(SETTINGS_ROUTES.map((route) => route.versioned)).toEqual([true, true, true, true]);
-    expect(SETTINGS_ROUTES.map(requiresIfMatch)).toEqual([false, true, false, true]);
+    expect(new Set(SETTINGS_ROUTES.map((route) => route.versioned))).toEqual(new Set([true]));
+    expect(SETTINGS_ROUTES.map(requiresIfMatch)).toEqual([false, true, false, true, false, true]);
     expect(ROUTE_CONTRACTS).toEqual(expect.arrayContaining([...SETTINGS_ROUTES]));
   });
 });

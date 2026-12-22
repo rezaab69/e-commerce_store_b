@@ -76,6 +76,10 @@ export interface ShownCartVariant extends ShownVariant {
   readonly productId: Uuid;
   readonly productHandle: string;
   readonly productTitle: string;
+  readonly taxable: boolean;
+  readonly requiresShipping: boolean;
+  /** `null` when the merchant gave none. */
+  readonly weightGrams: number | null;
   /** The variant's own image, else its product's first. */
   readonly imageId: Uuid | null;
 }
@@ -216,6 +220,9 @@ class ShownCatalogReader extends TenantRepository {
         optionValues: productVariants.optionValues,
         priceAmount: productVariants.priceAmount,
         compareAtAmount: productVariants.compareAtAmount,
+        taxable: productVariants.isTaxable,
+        requiresShipping: productVariants.requiresShipping,
+        weightGrams: productVariants.weightGrams,
         mediaId: productVariants.mediaId,
         productId: products.id,
         productHandle: products.handle,

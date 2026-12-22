@@ -143,7 +143,11 @@ export class CartUseCases {
     const { notices, seen } = noticesOf(live);
     if (seen.length > 0 && write) await repository.saveSeen(seen, this.#deps.clock.now());
     // Verified boundary: a cart is created in its store's currency, which the platform knows.
-    const priced = priceCart(cart.currencyCode as CurrencyCode, live);
+    const priced = priceCart(
+      cart.currencyCode as CurrencyCode,
+      live,
+      await this.#deps.taxes.beforeDestination(),
+    );
     return {
       unseen: !write && seen.length > 0,
       cart,

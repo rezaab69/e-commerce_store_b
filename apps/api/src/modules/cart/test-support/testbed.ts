@@ -175,6 +175,10 @@ export function cartTestbed(): CartTestbed {
           ),
         ),
     },
+    taxes: {
+      beforeDestination: () =>
+        Promise.resolve({ pricesIncludeTax: false, taxShipping: false, rates: [] }),
+    },
     tokens: {
       create: () => `token-${String((tokens += 1)).padStart(37, '0')}`,
       hash: (token: string) => `hash:${token}`,
@@ -200,6 +204,7 @@ export function cartTestbed(): CartTestbed {
         sku: null,
         optionValues: ['M'],
         priceAmount,
+        taxable: true,
         compareAtAmount: null,
         imageId: null,
       });

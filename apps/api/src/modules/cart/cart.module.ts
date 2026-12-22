@@ -10,6 +10,7 @@ import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
 import { CustomersModule } from '../customers/index.ts';
 import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
 import { MediaModule } from '../media/index.ts';
+import { StoreTaxes, TaxModule } from '../tax/index.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
 import { CartUseCases } from './application/carts.ts';
 import { CartCleanup } from './application/cleanup.ts';
@@ -24,12 +25,20 @@ import { CartsController } from './interface/carts.controller.ts';
 
 /** The cart module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, CustomersModule, InventoryModule, MediaModule],
+  imports: [CatalogModule, CustomersModule, InventoryModule, MediaModule, TaxModule],
   controllers: [CartsController],
   providers: [
     {
       provide: CartUseCases,
-      inject: [API_ENV, CLOCK, ID_GENERATOR, UnitOfWork, StorefrontCatalog, InventoryAvailability],
+      inject: [
+        API_ENV,
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        StorefrontCatalog,
+        InventoryAvailability,
+        StoreTaxes,
+      ],
       useFactory: (
         env: ApiEnv,
         clock: Clock,
@@ -37,6 +46,7 @@ import { CartsController } from './interface/carts.controller.ts';
         units: UnitOfWork,
         catalog: StorefrontCatalog,
         stock: InventoryAvailability,
+        taxes: StoreTaxes,
       ) =>
         new CartUseCases({
           clock,
@@ -44,6 +54,7 @@ import { CartsController } from './interface/carts.controller.ts';
           carts: cartRepositoryOf(units),
           catalog,
           stock,
+          taxes,
           tokens: cartTokens,
           lifetimeDays: env.CART_LIFETIME_DAYS,
         }),

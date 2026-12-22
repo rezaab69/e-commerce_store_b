@@ -216,3 +216,41 @@ describe('customer accounts (IDN-013)', () => {
     ).resolves.toMatchObject({ ok: false, error: { code: 'not_found' } });
   });
 });
+
+describe('the tax settings (TAX-001, TAX-002)', () => {
+  it('start with taxes on top of prices and none on shipping; a change keeps the rest', async () => {
+    const { useCases } = await world();
+    const initial = { pricesIncludeTax: false, taxShipping: false, version: 1 };
+
+    await expect(useCases.getTaxSettings.execute()).resolves.toEqual(initial);
+    await useCases.updateTaxSettings.execute(1, { pricesIncludeTax: true });
+    await useCases.updateTaxSettings.execute(2, { taxShipping: true });
+    await expect(useCases.getTaxSettings.execute()).resolves.toEqual({
+      pricesIncludeTax: true,
+      taxShipping: true,
+      version: 3,
+    });
+  });
+
+  it('refuse a change of a version that has passed', async () => {
+    const { useCases, storeId } = await world();
+    await useCases.updateGeneralSettings.execute(storeId, 1, { legalName: 'Northwind GmbH' });
+
+    await expect(useCases.updateTaxSettings.execute(1, { taxShipping: true })).resolves.toEqual({
+      ok: true,
+      value: {
+        kind: 'conflict',
+        current: { pricesIncludeTax: false, taxShipping: false, version: 2 },
+      },
+    });
+  });
+
+  it('tell the region of the store’s address', async () => {
+    const { useCases, storeId } = await world();
+    await expect(useCases.getTaxSettings.storeRegion()).resolves.toBe('');
+    await useCases.updateGeneralSettings.execute(storeId, 1, {
+      address: { line1: '', line2: '', city: '', region: 'Bavaria', postalCode: '' },
+    });
+    await expect(useCases.getTaxSettings.storeRegion()).resolves.toBe('Bavaria');
+  });
+});

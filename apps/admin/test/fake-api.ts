@@ -304,6 +304,64 @@ const ROLES: Answer<'listRoles'> = {
   page: { nextCursor: null, hasMore: false },
 };
 
+export const TAX_SETTINGS: Answer<'getTaxSettings'> = {
+  pricesIncludeTax: false,
+  taxShipping: false,
+  version: 1,
+};
+
+export const TAX_RATES: readonly Answer<'createTaxRate'>[] = [
+  {
+    id: 'tax_01h455vb4pex5vsknk084sn02q',
+    countryCode: 'DE',
+    regionCode: '',
+    name: 'MwSt',
+    rate: '0.19',
+  },
+  {
+    id: 'tax_01h455vb4pex5vsknk084sn02r',
+    countryCode: 'US',
+    regionCode: 'CA',
+    name: 'State tax',
+    rate: '0.0725',
+  },
+];
+
+const ZONE_ID = 'sz_01h455vb4pex5vsknk084sn02q';
+
+export const SHIPPING_ZONE: Answer<'getShippingZone'> = {
+  id: ZONE_ID,
+  name: 'Europe',
+  countries: [
+    { countryCode: 'DE', regionCodes: [] },
+    { countryCode: 'US', regionCodes: ['CA', 'OR'] },
+  ],
+  rates: [
+    {
+      id: 'sr_01h455vb4pex5vsknk084sn02q',
+      zoneId: ZONE_ID,
+      name: 'Free',
+      kind: 'price_based',
+      price: { amount: 0 },
+      minValue: 5000,
+      maxValue: null,
+      deliveryEstimate: '',
+      isActive: false,
+    },
+    {
+      id: 'sr_01h455vb4pex5vsknk084sn02r',
+      zoneId: ZONE_ID,
+      name: 'Parcel',
+      kind: 'weight_based',
+      price: { amount: 490 },
+      minValue: 0,
+      maxValue: 2500,
+      deliveryEstimate: '2–4 days',
+      isActive: true,
+    },
+  ],
+};
+
 export const CUSTOMER_ADDRESS: Answer<'createCustomerAddress'> = {
   id: 'addr_01h455vb4pex5vsknk084sn02q',
   firstName: 'Ada',
@@ -615,6 +673,11 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getStore: () => Promise.resolve(STORE),
     getGeneralSettings: () => Promise.resolve(GENERAL),
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
+    getTaxSettings: () => Promise.resolve(TAX_SETTINGS),
+    listTaxRates: () =>
+      Promise.resolve({ data: [...TAX_RATES], page: { nextCursor: null, hasMore: false } }),
+    listShippingZones: () =>
+      Promise.resolve({ data: [SHIPPING_ZONE], page: { nextCursor: null, hasMore: false } }),
     listCustomers: () =>
       Promise.resolve({ data: [CUSTOMER], page: { nextCursor: null, hasMore: false } }),
     getCustomer: () => Promise.resolve(CUSTOMER),

@@ -1,7 +1,7 @@
 // A customer's addresses in the admin (CUS-001; P4.3.6): each is saved on its own, apart from the
 // customer's form, as the API keeps them.
-import { zodResolver } from '@hookform/resolvers/zod';
 import { CUSTOMER_ADDRESSES_MAX } from '@sb/contracts';
+import { addressLines } from '@sb/core/addresses';
 import { countryOptions } from '@sb/i18n';
 import {
   Badge,
@@ -22,7 +22,7 @@ import {
 } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type JSX, useId, useMemo, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { type AdminApi, type Customer, customerQuery, type MeStore } from '../api.ts';
@@ -34,11 +34,12 @@ import {
   useDescribeFailure,
 } from '../errors.ts';
 import { useStoreDetails } from '../stores/use-store-formatters.ts';
+import { AddressFields } from './address-fields.tsx';
 import {
   ADDRESS_FIELDS,
   type AddressBody,
   type AddressInput,
-  addressSchema,
+  addressResolver,
   addressValues,
   type CustomerAddress,
   customerName,
@@ -91,7 +92,7 @@ export function CustomerAddresses({ api, store, customer, editable }: AddressesP
             >
               {address.isDefault ? <Badge>{t('default')}</Badge> : null}
               <address className="wrap-break-word whitespace-pre-line not-italic">
-                {linesOf(address, countries).join('\n')}
+                {linesOf(address, countries, locale).join('\n')}
               </address>
               {editable ? (
                 <div className="flex flex-wrap gap-2">
@@ -143,16 +144,18 @@ export function CustomerAddresses({ api, store, customer, editable }: AddressesP
   );
 }
 
-function linesOf(address: CustomerAddress, countries: ReadonlyMap<string, string>): string[] {
+/** The address as its country writes it (I18N-002). */
+function linesOf(
+  address: CustomerAddress,
+  countries: ReadonlyMap<string, string>,
+  locale: string,
+): string[] {
+  const { firstName, lastName, countryCode, phone } = address;
   return [
-    `${address.firstName} ${address.lastName}`,
-    address.company,
-    address.address1,
-    address.address2,
-    [address.postalCode, address.city, address.regionCode].filter((part) => part !== '').join(' '),
-    countries.get(address.countryCode) ?? address.countryCode,
-    address.phone,
-  ].filter((line) => line.trim() !== '');
+    ...addressLines({ ...address, name: `${firstName} ${lastName}` }, locale),
+    countries.get(countryCode) ?? countryCode,
+    phone,
+  ].filter((line) => line !== '');
 }
 
 /** Reads the customer again: another address may have become the default. */
@@ -187,9 +190,10 @@ function AddressDialog({
   const countries = useMemo(() => countryOptions(locale), [locale]);
   const storeCountry = useStoreDetails().data?.countryCode ?? '';
   const form = useForm<AddressInput, unknown, AddressBody>({
-    resolver: zodResolver(addressSchema),
+    resolver: addressResolver,
     defaultValues: addressValues(address, storeCountry),
   });
+  const countryCode = useWatch({ control: form.control, name: 'countryCode' });
   const save = useMutation({
     mutationFn: ({ isDefault, ...fields }: AddressBody) => {
       const params = { storeId: store.id, customerId: customer.id };
@@ -246,19 +250,13 @@ function AddressDialog({
               <TextField name="lastName" label={t('fields.lastName')} autoComplete="off" />
             </div>
             <TextField name="company" label={t('fields.company')} autoComplete="off" />
-            <TextField name="address1" label={t('fields.address1')} autoComplete="off" />
-            <TextField name="address2" label={t('fields.address2')} autoComplete="off" />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <TextField name="postalCode" label={t('fields.postalCode')} autoComplete="off" />
-              <TextField name="city" label={t('fields.city')} autoComplete="off" />
-              <TextField name="regionCode" label={t('fields.regionCode')} autoComplete="off" />
-              <SelectField
-                name="countryCode"
-                label={t('fields.countryCode')}
-                options={countries}
-                placeholder={t('chooseCountry')}
-              />
-            </div>
+            <SelectField
+              name="countryCode"
+              label={t('fields.countryCode')}
+              options={countries}
+              placeholder={t('chooseCountry')}
+            />
+            <AddressFields countryCode={countryCode} />
             <TextField name="phone" type="tel" label={t('fields.phone')} autoComplete="off" />
             {address?.isDefault === true ? null : (
               <CheckboxField name="isDefault" label={t('fields.isDefault')} />

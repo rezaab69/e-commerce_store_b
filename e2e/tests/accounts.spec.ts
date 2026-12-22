@@ -97,10 +97,15 @@ test.describe.serial('customer accounts', () => {
     await page.getByRole('link', { name: 'Addresses' }).click();
     await page.getByRole('link', { name: 'Add an address' }).click();
     await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Fill in this field.')).toHaveCount(2);
+    // The store’s country needs an address, a city and a postal code.
+    await expect(page.getByText('Fill in this field.')).toHaveCount(3);
     await expectAccessible(page);
-    await page.getByLabel('Address', { exact: true }).fill('12 St James’s Square');
+    // Another country has other fields: its form is loaded, without a script.
     await page.getByLabel('Country').selectOption('GB');
+    await page.getByRole('button', { name: 'Change country' }).click();
+    await page.getByLabel('Address', { exact: true }).fill('12 St James’s Square');
+    await page.getByLabel('Town or city').fill('London');
+    await page.getByLabel('Postal code').fill('sw1y 4jh');
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('The address was saved.')).toBeVisible();
     await expect(page.getByText('United Kingdom')).toBeVisible();

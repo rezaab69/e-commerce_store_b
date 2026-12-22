@@ -19,7 +19,12 @@ const LINE_B = '0193a9c4-1a2b-7c3d-8e4f-00000000000b' as Uuid;
 const VARIANT = '0193a9c4-1a2b-7c3d-8e4f-0000000000f1' as Uuid;
 const OTHER_VARIANT = '0193a9c4-1a2b-7c3d-8e4f-0000000000f2' as Uuid;
 
-const SHIRT: LiveVariant = { priceAmount: 1999, title: 'M / Blue', productTitle: 'Shirt' };
+const SHIRT: LiveVariant = {
+  priceAmount: 1999,
+  title: 'M / Blue',
+  productTitle: 'Shirt',
+  taxable: true,
+};
 const UNLIMITED = { available: 0, limited: false };
 
 function line(overrides: Partial<CartLineRecord> = {}): CartLineRecord {

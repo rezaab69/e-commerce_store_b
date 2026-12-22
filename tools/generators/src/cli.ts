@@ -1,12 +1,19 @@
-// Entry point of `pnpm gen:module <name>` (root package.json). Node.js runs this file directly.
+// Entry point of `pnpm gen:module <name>` and `pnpm gen:address-data` (root package.json). Node.js runs this file directly.
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { addressData, readSource } from './address-data.ts';
 import { GenModuleError, generateModule } from './gen-module.ts';
 
-const apiRoot = join(import.meta.dirname, '..', '..', '..', 'apps', 'api');
+const root = join(import.meta.dirname, '..', '..', '..');
+const apiRoot = join(root, 'apps', 'api');
 const [generator, name, ...rest] = process.argv.slice(2);
 
-if (generator !== 'module' || name === undefined || rest.length > 0) {
+if (generator === 'address-data' && name === undefined) {
+  const { file, countries } = await addressData(readSource);
+  await writeFile(join(root, 'packages', 'core', 'src', 'addresses', 'country-data.ts'), file);
+  process.stdout.write(`${String(countries)} countries\n`);
+} else if (generator !== 'module' || name === undefined || rest.length > 0) {
   process.stderr.write('Usage: pnpm gen:module <name>, for example pnpm gen:module catalog\n');
   process.exitCode = 2;
 } else {
