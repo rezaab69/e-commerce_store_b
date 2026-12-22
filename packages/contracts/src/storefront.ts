@@ -253,6 +253,10 @@ export const StorefrontStore = z
     timezone: z.string(),
     primaryDomain: z.string().meta({ description: 'The hostname the store is served at.' }),
     theme: StorefrontThemeReference.nullable().meta({ description: 'The published theme.' }),
+    // Off by default, for answers a storefront kept from before the field was there.
+    customerAccounts: z.boolean().default(false).meta({
+      description: 'Whether shoppers can sign in to an account (Settings → Customer accounts).',
+    }),
   })
   .meta({ id: 'StorefrontStore' });
 

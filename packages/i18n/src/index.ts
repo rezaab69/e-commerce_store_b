@@ -11,6 +11,7 @@ export {
   SUPPORTED_LOCALES,
   type SupportedLocale,
 } from './catalog.ts';
+export { type CountryOption, countryOptions } from './countries.ts';
 export {
   createFormatters,
   type DateStyle,

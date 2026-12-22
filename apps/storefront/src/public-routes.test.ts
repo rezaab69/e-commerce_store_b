@@ -112,7 +112,10 @@ describe('the store pages', () => {
     expect(shopper).toEqual([]);
     const routes = [...moduleGraph(filesUnder(join(SOURCE, 'app/shopper'))).entries()];
     const setting = routes.filter(([, source]) => violationsOf(source).length > 0);
-    expect(setting.map(([path]) => relative(SOURCE, path))).toEqual(['shopper/cart.ts']);
+    expect(setting.map(([path]) => relative(SOURCE, path))).toEqual(
+      expect.arrayContaining(['shopper/account.ts', 'shopper/cart.ts']),
+    );
+    expect(setting).toHaveLength(2);
   });
 
   it('would be caught reading them', () => {

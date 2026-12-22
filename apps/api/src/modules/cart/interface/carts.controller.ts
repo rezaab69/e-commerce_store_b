@@ -8,7 +8,9 @@ import {
   addCartLine,
   CART_TOKEN_HEADER,
   CART_TOKEN_PATTERN,
+  claimCart,
   createCart,
+  CUSTOMER_TOKEN_HEADER,
   getCart,
   removeCartLine,
   type RouteInput,
@@ -29,6 +31,7 @@ import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
+import { ShopperSessions } from '../../customers/index.ts';
 import { MediaAccess } from '../../media/index.ts';
 import { type CartKey, CartUseCases, type CartView, type LineInput } from '../application/carts.ts';
 import { cartBody, imageIdsOf } from './cart-bodies.ts';
@@ -60,12 +63,15 @@ export class CartsController {
   readonly #carts: CartUseCases;
   readonly #units: UnitOfWork;
   readonly #media: MediaAccess;
+  readonly #sessions: ShopperSessions;
 
   constructor(
     @Inject(CartUseCases) carts: CartUseCases,
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(MediaAccess) media: MediaAccess,
+    @Inject(ShopperSessions) sessions: ShopperSessions,
   ) {
+    this.#sessions = sessions;
     this.#carts = carts;
     this.#units = units;
     this.#media = media;
@@ -107,6 +113,21 @@ export class CartsController {
       );
       const images = await this.#media.views(imageIdsOf(created.view));
       return { ...cartBody(created.view, images), token: created.token };
+    });
+  }
+
+  @Endpoint(claimCart)
+  async claim(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { body }: RouteInput<typeof claimCart>,
+    @Headers(CUSTOMER_TOKEN_HEADER) token: string | undefined,
+  ): Promise<RouteReplyBody<typeof claimCart, 200>> {
+    const device = body.cart === null ? null : this.#key(body.cart.id, body.cart.token);
+    return this.#units.run(caller.context, async () => {
+      const customer = orProblem(await this.#sessions.customerOf(token));
+      const claimed = orProblem(await this.#carts.claim(customer.id, device));
+      const images = await this.#media.views(imageIdsOf(claimed.view));
+      return { ...cartBody(claimed.view, images), token: claimed.token };
     });
   }
 

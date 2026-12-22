@@ -20,6 +20,7 @@ const STORE = {
   timezone: 'UTC',
   primaryDomain: 'lamps.stores.localhost',
   theme: null,
+  customerAccounts: true,
 };
 
 function reply(cacheControl = 'private, no-cache'): Response {

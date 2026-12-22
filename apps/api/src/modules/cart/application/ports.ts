@@ -10,6 +10,8 @@ type CartStatus = 'active' | 'locked' | 'completed' | 'expired';
 export interface CartRecord {
   readonly id: Uuid;
   readonly tokenHash: string;
+  /** Whose it is once a signed-in customer claimed it (CRT-004). */
+  readonly customerId: Uuid | null;
   readonly status: CartStatus;
   readonly currencyCode: string;
   readonly note: string | null;
@@ -22,6 +24,8 @@ export interface CartRecord {
 
 /** What a change writes to the cart itself; every change moves its version on. */
 export interface CartChange {
+  readonly tokenHash?: string;
+  readonly customerId?: Uuid;
   readonly note?: string | null;
   readonly attributes?: readonly CartProperty[];
   readonly version: number;
@@ -41,6 +45,13 @@ export interface SeenState {
 export interface CartRepository {
   /** With `lock`, the cart's row stays locked until the unit ends: its changes are serialized. */
   find(id: Uuid, options: { readonly lock: boolean }): Promise<CartRecord | null>;
+  /**
+   * The customer's active carts and the cart `deviceCartId` if it is active, locked in one order,
+   * so that two devices signing in at once wait for each other; the last changed first.
+   */
+  claimable(customerId: Uuid, deviceCartId: Uuid | null): Promise<readonly CartRecord[]>;
+  /** With its lines. */
+  deleteCart(id: Uuid): Promise<void>;
   /** In position order. */
   lines(cartId: Uuid): Promise<readonly CartLineRecord[]>;
   insertCart(record: CartRecord): Promise<void>;

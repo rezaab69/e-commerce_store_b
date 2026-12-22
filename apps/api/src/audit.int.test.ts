@@ -159,6 +159,29 @@ function createKey(): Promise<Reply> {
   });
 }
 
+function customersPath(suffix = ''): string {
+  return `/admin/v1/stores/${merchant.storeId}/customers${suffix}`;
+}
+
+/** A fresh customer of the merchant's store. */
+function createAuditedCustomer(): Promise<Reply> {
+  return as(merchant.cookie)('POST', customersPath(), {
+    email: `shopper-${randomUUID()}@example.com`,
+  });
+}
+
+/** A fresh customer's fresh address: the path of the customer's addresses, and its own. */
+async function customerAddress(): Promise<{ reply: Reply; path: string }> {
+  const { body } = await createAuditedCustomer();
+  const addresses = customersPath(`/${String(body.id)}/addresses`);
+  const reply = await as(merchant.cookie)('POST', addresses, {
+    address1: 'Lampenweg 1',
+    city: 'Berlin',
+    countryCode: 'DE',
+  });
+  return { reply, path: `${addresses}/${String(reply.body.id)}` };
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   installTheme: async () => {
     const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
@@ -210,6 +233,19 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       headers: { 'if-match': `"${String(body.version)}"` },
     });
   },
+  createCustomer: () => createAuditedCustomer(),
+  updateCustomer: async () => {
+    const { body } = await createAuditedCustomer();
+    return harness.call('PATCH', customersPath(`/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { note: 'Audited' },
+    });
+  },
+  createCustomerAddress: async () => (await customerAddress()).reply,
+  updateCustomerAddress: async () =>
+    as(merchant.cookie)('PATCH', (await customerAddress()).path, { city: 'Hamburg' }),
+  deleteCustomerAddress: async () => as(merchant.cookie)('DELETE', (await customerAddress()).path),
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();
@@ -240,6 +276,15 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       cookie: merchant.cookie,
       headers: { 'if-match': read.headers.get('etag') ?? '' },
       body: { legalName: 'Audited Lamps GmbH' },
+    });
+  },
+  updateCustomerAccountsSettings: async () => {
+    const path = `/admin/v1/stores/${merchant.storeId}/settings/customer-accounts`;
+    const read = await harness.call('GET', path, { cookie: merchant.cookie });
+    return harness.call('PATCH', path, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': read.headers.get('etag') ?? '' },
+      body: { enabled: false },
     });
   },
   updateMember: async () => {

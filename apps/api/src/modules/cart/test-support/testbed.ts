@@ -34,6 +34,24 @@ class MemoryCarts implements CartRepository {
     return Promise.resolve(this.carts.get(id) ?? null);
   }
 
+  claimable(customerId: Uuid, deviceCartId: Uuid | null): Promise<readonly CartRecord[]> {
+    return Promise.resolve(
+      [...this.carts.values()]
+        .filter(
+          (cart) =>
+            cart.status === 'active' &&
+            (cart.customerId === customerId || cart.id === deviceCartId),
+        )
+        .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()),
+    );
+  }
+
+  deleteCart(id: Uuid): Promise<void> {
+    this.carts.delete(id);
+    for (const line of this.lines_(id)) this.stored.delete(line.id);
+    return Promise.resolve();
+  }
+
   lines_(cartId: Uuid): (CartLineRecord & { readonly cartId: Uuid })[] {
     return [...this.stored.values()]
       .filter((line) => line.cartId === cartId)

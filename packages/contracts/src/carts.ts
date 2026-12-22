@@ -271,6 +271,33 @@ export const removeCartLine = defineRoute({
   responses: { 200: Cart, ...refusals, 409: Problem },
 });
 
+export const claimCart = defineRoute({
+  operationId: 'claimCart',
+  surface: 'storefront',
+  method: 'POST',
+  path: `${CARTS_PATH}/claim`,
+  summary: 'Make a cart the signed-in customer’s',
+  description:
+    'Merges the cart of this device, named by its identifier and token, with the cart the customer ' +
+    'left on another (CRT-004): lines of the same variant and properties hold the larger of the ' +
+    'two quantities, and the others are added. Answers the one cart with a new token; an earlier ' +
+    'token of it stops working, and the device that held it claims again. 404 when the customer ' +
+    'has no cart and none, or one that is gone, was named.',
+  tags,
+  customerToken: true,
+  idempotency: 'never',
+  body: z
+    .object({
+      cart: z
+        .object({ id: CartId, token: z.string().regex(CART_TOKEN_PATTERN) })
+        .nullable()
+        .default(null)
+        .meta({ description: 'The cart of this device; `null` without one.' }),
+    })
+    .meta({ id: 'ClaimCartBody' }),
+  responses: { 200: CreatedCart, ...refusals },
+});
+
 /** Not part of `STOREFRONT_ROUTES`: a cart's answers are never kept by a shared cache. */
 export const CART_ROUTES = Object.freeze([
   createCart,
@@ -279,4 +306,5 @@ export const CART_ROUTES = Object.freeze([
   addCartLine,
   updateCartLine,
   removeCartLine,
+  claimCart,
 ] as const);

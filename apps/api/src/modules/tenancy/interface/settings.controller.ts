@@ -1,11 +1,14 @@
-// Store settings in the Admin API (API design §10.2): the general group (TEN-005). The tenant
+// Store settings in the Admin API (API design §10.2): the general group (TEN-005) and customer
+// accounts (IDN-013). The tenant
 // interceptor admits the caller to the store, checks the route's permission and opens the store's
 // unit of work (P1.3.1, P1.4.2); `If-Match` arrives as `expectedVersion` (API design §6.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
+  getCustomerAccountsSettings,
   getGeneralSettings,
   type RouteInput,
   type RouteReplyBody,
+  updateCustomerAccountsSettings,
   updateGeneralSettings,
 } from '@sb/contracts';
 
@@ -59,5 +62,23 @@ export class SettingsController {
     );
     if (outcome.kind === 'conflict') versionConflict(generalSettingsBody(outcome.current));
     return generalSettingsBody(outcome.settings);
+  }
+
+  @Endpoint(getCustomerAccountsSettings)
+  async getCustomerAccounts(): Promise<RouteReplyBody<typeof getCustomerAccountsSettings, 200>> {
+    const { enabled, version } = await this.#useCases.getCustomerAccounts.execute();
+    return { enabled, version };
+  }
+
+  @Endpoint(updateCustomerAccountsSettings)
+  async updateCustomerAccounts(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateCustomerAccountsSettings>,
+  ): Promise<RouteReplyBody<typeof updateCustomerAccountsSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateCustomerAccounts.execute(store.storeId, expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    return { ...outcome.settings };
   }
 }

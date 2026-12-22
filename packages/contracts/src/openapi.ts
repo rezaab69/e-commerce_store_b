@@ -4,6 +4,7 @@ import { invariant } from '@sb/core';
 import { z } from 'zod';
 
 import { CART_TOKEN_PATTERN } from './carts.ts';
+import { CUSTOMER_TOKEN_PATTERN } from './customers.ts';
 import { IDEMPOTENCY_KEY_PATTERN } from './headers.ts';
 import { PUBLISHABLE_KEY_PATTERN } from './publishable-keys.ts';
 import { isProblemSchema, Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
@@ -246,6 +247,15 @@ function headerParametersOf(route: RouteContract): JsonObject[] {
       required: true,
       description: 'The token answered when the cart was created; another answers 404.',
       schema: { type: 'string', pattern: CART_TOKEN_PATTERN.source },
+    });
+  }
+  if (route.customerToken === true) {
+    headers.push({
+      name: 'X-Customer-Token',
+      in: 'header',
+      required: true,
+      description: 'The token of the shopper’s session on this store; any other answers 401.',
+      schema: { type: 'string', pattern: CUSTOMER_TOKEN_PATTERN.source },
     });
   }
   if (requiresIfMatch(route)) {

@@ -148,6 +148,20 @@
       "when": 1797928829744,
       "tag": "0020_cart_amounts",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797929094493,
+      "tag": "0021_customers",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797929124396,
+      "tag": "0022_carts_customer_index",
+      "breakpoints": true
     }
   ]
 }

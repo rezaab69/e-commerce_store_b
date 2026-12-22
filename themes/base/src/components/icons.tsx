@@ -34,6 +34,14 @@ export function SearchIcon(): JSX.Element {
   );
 }
 
+export function AccountIcon(): JSX.Element {
+  return (
+    <Icon>
+      <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.5 8.5c.6-3.6 3.6-5.5 7.5-5.5s6.9 1.9 7.5 5.5" />
+    </Icon>
+  );
+}
+
 export function CartIcon(): JSX.Element {
   return (
     <Icon>

@@ -47,6 +47,18 @@ describe('renderEmailLayout (P1.1.6)', () => {
     expect(html).not.toMatch(/text-align:\s*(left|right)/);
   });
 
+  it('shows a one-time code left to right, whatever the language', () => {
+    const { html, text } = renderEmailLayout({
+      ...content,
+      locale: 'ar',
+      action: undefined,
+      code: '012345',
+    });
+
+    expect(html).toMatch(/<p dir="ltr"[^>]*>012345<\/p>/);
+    expect(text).toContain('\n\n012345\n\n--\n');
+  });
+
   it('leaves out the button when there is no action', () => {
     const { html, text } = renderEmailLayout({ ...content, action: undefined });
 

@@ -23,7 +23,8 @@ import { z } from 'zod';
  * collection, a bulk job, its published theme and a template of it, and a publishable key; the
  * product and the collection as the Storefront API addresses them, by identifiers that no other
  * store has; the kind of resource a sitemap lists (`products`), the same in every store; and a
- * cart with a line, a variant it can hold, and the token that proves the cart.
+ * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
+ * an address and the token of a session.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -45,6 +46,9 @@ const FIXTURE_IDENTIFIERS = [
   'lineId',
   'variantId',
   'cartToken',
+  'customerId',
+  'addressId',
+  'customerToken',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -57,6 +61,8 @@ export interface IsolationCase {
   readonly body: Readonly<Record<string, unknown>> | undefined;
   /** The token of the cart in the path: the attacker is given even the victim's. */
   readonly cartToken?: string;
+  /** The token of the shopper's session, on routes that need one: again even the victim's. */
+  readonly customerToken?: string;
 }
 
 /** Bodies of routes that check their input before they look for the resource of the path. */
@@ -64,6 +70,11 @@ const VALID_BODIES: Readonly<
   Record<string, (ids: StoreIdentifiers) => Readonly<Record<string, unknown>>>
 > = Object.freeze({
   addCartLine: ({ variantId }: StoreIdentifiers) => ({ variantId, quantity: 1 }),
+  createOwnAddress: () => ({ address1: '1 Main St', countryCode: 'DE' }),
+  // Without a cart there is nothing to claim.
+  claimCart: ({ cartId, cartToken }: StoreIdentifiers) => ({
+    cart: { id: cartId, token: cartToken },
+  }),
 });
 
 /** Whether a route's path names a resource of one store: another store's answers 404. */
@@ -114,8 +125,10 @@ export function buildIsolationCases(
     }
     const bodyOf = (ids: StoreIdentifiers) =>
       route.body === undefined ? undefined : (VALID_BODIES[route.operationId]?.(ids) ?? {});
-    const proof = ({ cartToken }: StoreIdentifiers) =>
-      route.cartToken === true ? { cartToken } : {};
+    const proof = ({ cartToken, customerToken }: StoreIdentifiers) => ({
+      ...(route.cartToken === true ? { cartToken } : {}),
+      ...(route.customerToken === true ? { customerToken } : {}),
+    });
     cases.push({
       route,
       channel: 'path',

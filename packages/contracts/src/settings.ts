@@ -133,4 +133,62 @@ export const updateGeneralSettings = defineRoute({
   },
 });
 
-export const SETTINGS_ROUTES = Object.freeze([getGeneralSettings, updateGeneralSettings] as const);
+const accountsEnabled = z.boolean().meta({
+  description:
+    'Whether shoppers can sign in to an account with a code sent by email. While off, no one ' +
+    'signs in and signed-in shoppers do not reach their account; customers are kept.',
+});
+
+export const CustomerAccountsSettings = z
+  .object({ enabled: accountsEnabled, version: z.int().positive() })
+  .meta({ id: 'CustomerAccountsSettings', description: 'Customer accounts (IDN-013).' });
+
+const CUSTOMER_ACCOUNTS_PATH = '/admin/v1/stores/{storeId}/settings/customer-accounts';
+
+export const getCustomerAccountsSettings = defineRoute({
+  operationId: 'getCustomerAccountsSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: CUSTOMER_ACCOUNTS_PATH,
+  summary: 'Get the settings of customer accounts',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: CustomerAccountsSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateCustomerAccountsSettings = defineRoute({
+  operationId: 'updateCustomerAccountsSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: CUSTOMER_ACCOUNTS_PATH,
+  summary: 'Update the settings of customer accounts',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since. The settings groups of a store share one version.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.customer_accounts_updated',
+  versioned: true,
+  params: storeParams,
+  body: z
+    .object({ enabled: accountsEnabled })
+    .partial()
+    .meta({ id: 'UpdateCustomerAccountsSettingsRequest' }),
+  responses: {
+    200: CustomerAccountsSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(CustomerAccountsSettings),
+    422: Problem,
+  },
+});
+
+export const SETTINGS_ROUTES = Object.freeze([
+  getGeneralSettings,
+  updateGeneralSettings,
+  getCustomerAccountsSettings,
+  updateCustomerAccountsSettings,
+] as const);

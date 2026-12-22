@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  countryOptions,
   currencyOf,
   currencyOptions,
   languageOptions,
@@ -50,16 +49,6 @@ describe('regionalDefaults', () => {
 });
 
 describe('the options', () => {
-  it('names countries in the admin language and leaves out regions that are not countries', () => {
-    const countries = countryOptions('en');
-    expect(countries).toContainEqual({ value: 'DE', label: 'Germany' });
-    expect(countries.some(({ value }) => value === 'EU' || value === 'ZZ')).toBe(false);
-    // Retired codes would name a country twice: DD (Germany), UK (United Kingdom)…
-    expect(new Set(countries.map(({ label }) => label)).size).toBe(countries.length);
-    expect(countries.some(({ value }) => value === 'DD' || value === 'UK')).toBe(false);
-    expect(countryOptions('de')).toContainEqual({ value: 'DE', label: 'Deutschland' });
-  });
-
   it('names currencies with their code, languages, and every time zone', () => {
     expect(currencyOptions('en')).toContainEqual({ value: 'EUR', label: 'Euro (EUR)' });
     expect(languageOptions('en')).toContainEqual({ value: 'fa', label: 'Persian' });

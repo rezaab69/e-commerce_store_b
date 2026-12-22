@@ -146,7 +146,7 @@ export function requestHashOf(
 
 /**
  * Whose key it is: keys of different callers, stores or routes never meet. The caller is the user
- * on a route of a store, the cart's token on a route of a cart, and the session elsewhere. A
+ * on a route of a store, the token on a route of a cart or a customer, and the session elsewhere. A
  * request with none keeps no key: its handler refuses it, or, as with a new cart, its answer holds
  * a secret that is never stored.
  */
@@ -156,13 +156,15 @@ export function idempotencyScopeOf(
     readonly storeId?: string;
     readonly userId?: string;
     readonly sessionToken?: string;
-    readonly cartToken?: string;
+    /** Of the cart, or of the shopper's session, that the route acts on. */
+    readonly shopperToken?: string;
   },
 ): string | null {
-  if (route.cartToken === true) {
-    if (caller.cartToken === undefined) return null;
-    const cart = createHash('sha256').update(caller.cartToken).digest('hex');
-    return `${route.surface}:${route.operationId}:${caller.storeId ?? '-'}:cart:${cart}`;
+  if (route.cartToken === true || route.customerToken === true) {
+    if (caller.shopperToken === undefined) return null;
+    const digest = createHash('sha256').update(caller.shopperToken).digest('hex');
+    const kind = route.cartToken === true ? 'cart' : 'customer';
+    return `${route.surface}:${route.operationId}:${caller.storeId ?? '-'}:${kind}:${digest}`;
   }
   const principal =
     caller.userId === undefined

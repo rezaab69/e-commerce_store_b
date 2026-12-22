@@ -12,7 +12,7 @@ const labels = (entries: ReturnType<typeof visibleNavigation>) =>
   }));
 
 describe('visibleNavigation', () => {
-  it('shows an owner everything P3 builds', () => {
+  it('shows an owner everything that is built', () => {
     expect(labels(visibleNavigation(storeOfMe()))).toEqual([
       { label: 'home', locked: false, children: [] },
       {
@@ -20,12 +20,18 @@ describe('visibleNavigation', () => {
         locked: false,
         children: ['allProducts', 'collections', 'inventory', 'importsAndExports'],
       },
+      { label: 'customers', locked: false, children: [] },
       { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
       { label: 'onlineStore', locked: false, children: ['themes'] },
       {
         label: 'settings',
         locked: false,
-        children: ['settingsGeneral', 'settingsStaff', 'settingsLocations'],
+        children: [
+          'settingsGeneral',
+          'settingsStaff',
+          'settingsLocations',
+          'settingsCustomerAccounts',
+        ],
       },
     ]);
   });
@@ -46,7 +52,7 @@ describe('visibleNavigation', () => {
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({
       label: 'settings',
       locked: false,
-      children: ['settingsGeneral'],
+      children: ['settingsGeneral', 'settingsCustomerAccounts'],
     });
   });
 

@@ -412,6 +412,8 @@ class RecordingStep implements ProvisioningStep {
  */
 class InMemoryStoreSettings {
   readonly rows = new Map<Uuid, GeneralSettingsRecord>();
+  /** The stores whose customer accounts are off. */
+  readonly off = new Set<Uuid>();
   #current: Uuid | null = null;
 
   open(storeId: Uuid, weightUnit: GeneralSettingsRecord['weightUnit'] = 'kg'): void {
@@ -442,6 +444,21 @@ class InMemoryStoreSettings {
         const written = { ...settings, version: row.version + 1 };
         rows.set(storeId, written);
         return Promise.resolve(written);
+      },
+      readCustomerAccounts: () => {
+        const row = rows.get(storeId);
+        return Promise.resolve(
+          row === undefined ? null : { enabled: !this.off.has(storeId), version: row.version },
+        );
+      },
+      writeCustomerAccounts: ({ enabled }, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        if (enabled) this.off.delete(storeId);
+        else this.off.add(storeId);
+        return Promise.resolve({ enabled, version });
       },
       touch: () => {
         const row = rows.get(storeId);

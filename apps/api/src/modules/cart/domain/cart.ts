@@ -153,6 +153,44 @@ export function matchingLine<T extends Pick<CartLineRecord, 'variantId' | 'prope
   );
 }
 
+/**
+ * The lines of the shopper's one cart after signing in (CRT-004): those of this device first, then
+ * what the carts left on other devices add. The same variant with the same properties holds the
+ * larger quantity, not the sum: both carts are what the shopper wanted once. A line for which the
+ * cart has no room left is dropped. Answers what to change in the kept cart.
+ */
+export function mergeLines(
+  kept: readonly CartLineRecord[],
+  others: readonly CartLineRecord[],
+): {
+  readonly raised: readonly { readonly id: Uuid; readonly quantity: number }[];
+  readonly added: readonly CartLineRecord[];
+} {
+  const merged = [...kept];
+  const raised = new Map<Uuid, number>();
+  const added = new Map<Uuid, CartLineRecord>();
+  let position = kept.reduce((last, line) => Math.max(last, line.position + 1), 0);
+  for (const line of others) {
+    const twin = matchingLine(merged, line.variantId, line.properties);
+    if (twin === undefined) {
+      if (merged.length >= CART_LIMITS.lines) continue;
+      const moved = { ...line, position };
+      position += 1;
+      merged.push(moved);
+      added.set(line.id, moved);
+    } else if (line.quantity > twin.quantity) {
+      const grown = { ...twin, quantity: line.quantity };
+      merged[merged.indexOf(twin)] = grown;
+      if (added.has(twin.id)) added.set(twin.id, grown);
+      else raised.set(twin.id, line.quantity);
+    }
+  }
+  return {
+    raised: [...raised].map(([id, quantity]) => ({ id, quantity })),
+    added: [...added.values()],
+  };
+}
+
 export type CartNotice =
   | {
       readonly code: 'price_changed';

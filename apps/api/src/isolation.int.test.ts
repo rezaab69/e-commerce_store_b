@@ -10,6 +10,7 @@ import { Writable } from 'node:stream';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
   CART_TOKEN_HEADER,
+  CUSTOMER_TOKEN_HEADER,
   etagOf,
   PUBLISHABLE_KEY_HEADER,
   ROUTE_CONTRACTS,
@@ -31,6 +32,7 @@ import { UnitOfWork } from './runtime/database/unit-of-work.ts';
 import { createHttpApp } from './runtime/http/http-app.ts';
 import { createLogger } from './runtime/logging/logger.ts';
 import type { JobQueue } from './runtime/queue/job.ts';
+import { RandomSecretTokens } from './runtime/security/secret-tokens.ts';
 import {
   defineTenantJob,
   enqueueTenantJob,
@@ -185,9 +187,28 @@ beforeEach(async () => {
   const keys = [
     ...(await valkey.keys('ratelimit:auth:*')),
     ...(await valkey.keys('ratelimit:admin:*')),
+    ...(await valkey.keys('ratelimit:storefront:*')),
+    ...(await valkey.keys('ratelimit:customer-sign-in:*')),
   ];
   if (keys.length > 0) await valkey.del(...keys);
 });
+
+/** A session of the customer, written to the table: this suite runs no worker to email a code. */
+async function sessionOf(merchant: Merchant, customerId: string): Promise<string> {
+  const decoded = decodeTypeId('cus', customerId);
+  if (!decoded.ok) throw new Error(`not a customer: ${customerId}`);
+  const { token, hash } = new RandomSecretTokens().create();
+  await system.query(`update tenant.customers set state = 'registered' where id = $1`, [
+    decoded.value,
+  ]);
+  await system.query(
+    `insert into tenant.customer_sessions
+       (id, store_id, customer_id, token_hash, created_at, expires_at)
+     values ($1, $2, $3, $4, now(), now() + interval '1 day')`,
+    [randomUUID(), merchant.storeUuid, decoded.value, hash],
+  );
+  return token;
+}
 
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
@@ -228,6 +249,19 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     body: { lines: [{ variantId, quantity: 1 }] },
   });
   expect(cart.status, cart.text).toBe(201);
+  const customer = await call('POST', `/admin/v1/stores/${merchant.storeId}/customers`, {
+    cookie: merchant.cookie,
+    body: { email: `shopper-${randomUUID()}@example.com`, firstName: 'Sam' },
+  });
+  expect(customer.status, customer.text).toBe(201);
+  const customerId = String(customer.body.id);
+  const address = await call(
+    'POST',
+    `/admin/v1/stores/${merchant.storeId}/customers/${customerId}/addresses`,
+    { cookie: merchant.cookie, body: { address1: '1 Main St', countryCode: 'DE' } },
+  );
+  expect(address.status, address.text).toBe(201);
+  const customerToken = await sessionOf(merchant, customerId);
   const collection = await call('POST', `/admin/v1/stores/${merchant.storeId}/collections`, {
     cookie: merchant.cookie,
     body: { title: 'Lamps', published: true },
@@ -286,6 +320,9 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     lineId: String((cart.body.lines as { id: string }[])[0]?.id),
     variantId,
     cartToken: String(cart.body.token),
+    customerId,
+    addressId: String(address.body.id),
+    customerToken,
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
@@ -308,7 +345,7 @@ const STORE_ROUTES: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
 const exercised = new Set<string>();
 
 async function attempt(testCase: IsolationCase): Promise<void> {
-  const { route, channel, url: path, body, cartToken } = testCase;
+  const { route, channel, url: path, body, cartToken, customerToken } = testCase;
   const label = `${route.operationId} by ${channel}`;
   const options = {
     ...(body === undefined ? {} : { body }),
@@ -316,6 +353,7 @@ async function attempt(testCase: IsolationCase): Promise<void> {
       // A route that requires a key gets a fresh one, so that the tenant's answer is what counts.
       ...(route.idempotency === 'required' ? { 'idempotency-key': randomUUID() } : {}),
       ...(cartToken === undefined ? {} : { [CART_TOKEN_HEADER]: cartToken }),
+      ...(customerToken === undefined ? {} : { [CUSTOMER_TOKEN_HEADER]: customerToken }),
     },
   };
   const storefront = storeScopeOf(route) === 'storefront';
@@ -339,6 +377,10 @@ async function attempt(testCase: IsolationCase): Promise<void> {
     if (namesStoreResource(route)) {
       expect(attack.status, `${label}: 404, never a detailed 403`).toBe(404);
       expect(attack.body.code).toBe('not_found');
+    }
+    // A session is of one store (P4-WP3 Verify); signing out answers the same for any token.
+    if (route.customerToken === true && route.operationId !== 'signOutCustomer') {
+      expect(attack.status, `${label}: no session on this store`).toBe(401);
     }
     const anonymous = await call(route.method, path, options);
     expect(anonymous.status, `${label} without a credential`).toBe(401);

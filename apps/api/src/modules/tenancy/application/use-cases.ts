@@ -16,6 +16,7 @@ import {
 } from './invitations.ts';
 import { GetMe } from './me.ts';
 import type { TenancyDependencies } from './ports.ts';
+import { GetCustomerAccounts, UpdateCustomerAccounts } from './customer-accounts.ts';
 import { GetGeneralSettings, UpdateGeneralSettings } from './settings.ts';
 import {
   ChangeMemberRole,
@@ -48,6 +49,8 @@ export interface TenancyUseCases {
   readonly changeStoreStatus: ChangeStoreStatus;
   readonly getGeneralSettings: GetGeneralSettings;
   readonly updateGeneralSettings: UpdateGeneralSettings;
+  readonly getCustomerAccounts: GetCustomerAccounts;
+  readonly updateCustomerAccounts: UpdateCustomerAccounts;
   readonly getMe: GetMe;
   readonly listOrganizationMembers: ListOrganizationMembers;
   readonly listRoles: ListRoles;
@@ -79,6 +82,8 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     changeStoreStatus: new ChangeStoreStatus(deps),
     getGeneralSettings: new GetGeneralSettings(deps),
     updateGeneralSettings: new UpdateGeneralSettings(deps),
+    getCustomerAccounts: new GetCustomerAccounts(deps),
+    updateCustomerAccounts: new UpdateCustomerAccounts(deps),
     getMe: new GetMe(deps),
     listOrganizationMembers: new ListOrganizationMembers(deps),
     listRoles: new ListRoles(deps),

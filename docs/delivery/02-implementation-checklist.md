@@ -24,7 +24,7 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 2 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 3 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
@@ -1721,13 +1721,40 @@ Notes:
 
 **Covers:** CUS-001, CUS-002, CUS-003, IDN-013, SFR-009, CRT-004 · **Depends on:** P4-WP2 · **Spec:** [Security §5.2][sec] · [Storefront §10][theme] · [Data model §5][data]
 
-- [ ] P4.3.1 — Schema: `customers`, `customer_addresses`, `customer_auth_codes`, `customer_sessions`
-- [ ] P4.3.2 — Customer matching by store and email; guest and registered states; marketing consent with time and source; withdrawal
-- [ ] P4.3.3 — Shopper sign-in with a one-time email code; session cookie valid for one store
-- [ ] P4.3.4 — First-party account pages: orders, addresses, profile, sign-out
-- [ ] P4.3.5 — Cart merge on sign-in
-- [ ] P4.3.6 — Admin: customer list, detail, create and edit; Settings → Customer accounts
-- [ ] Verify — the same email in two stores yields two independent customers; a session is not valid on another store
+- [x] P4.3.1 — Schema: `customers`, `customer_addresses`, `customer_auth_codes`, `customer_sessions`
+- [x] P4.3.2 — Customer matching by store and email; guest and registered states; marketing consent with time and source; withdrawal
+- [x] P4.3.3 — Shopper sign-in with a one-time email code; session cookie valid for one store
+- [x] P4.3.4 — First-party account pages: orders, addresses, profile, sign-out
+- [x] P4.3.5 — Cart merge on sign-in
+- [x] P4.3.6 — Admin: customer list, detail, create and edit; Settings → Customer accounts
+- [x] Verify — the same email in two stores yields two independent customers; a session is not valid on another store
+
+Notes:
+
+- **Schema** (P4.3.1): migrations `0021` and `0022`. `carts.customer_id` has its foreign key and an index now.
+- **Customers** (P4.3.2): the `customers` module. One customer per store and email; a guest who signs in becomes registered and keeps what the store knew. Consent keeps when it changed and who changed it (`account` or `admin`), also for a withdrawal. Checkout's matching uses the same rules in P4-WP7.
+- **Sign-in** (P4.3.3): security §5.2 has the rules. The worker makes the code, so that neither the database nor the queue ever holds it. The signing key of the codes is derived from `PREVIEW_TOKEN_KEYS`, so no new secret is needed. A code sent before a rotation still works while the old key is in the ring.
+- **New setting**: `TRUST_PROXY_HOPS` for the storefront (default 0). A storefront behind a proxy needs it for the limits per IP; without it only the limits per email and per code apply.
+- **Account pages** (P4.3.4): plain HTML from a route handler, no script, a policy of `default-src 'none'`. They work without JavaScript. The base theme (1.6.0) links to them from its header; stores on it get the link with the release.
+- **Cart** (P4.3.5): `POST /storefront/v1/carts/claim`. The same variant keeps the larger quantity, not the sum.
+- **Admin** (P4.3.6): Customers, and Settings → Customer accounts. Country names moved from the admin to `@sb/i18n`, which the account pages share.
+- **Deviations.** The orders page is empty, and `GET /customers/me/orders` missing, until P4-WP8. Address forms are the same for every country until P4-WP4. The account pages show the store's name instead of its logo, because the logo is a setting of the header section. Turning accounts off takes up to 30 seconds to reach the storefront, which keeps a store's profile that long. The sign-in email has its own layout until the notification templates of P4-WP10.
+- **Coverage.** The API's unit coverage leaves out the module's two PostgreSQL repositories, as it does those of the catalog, media, search and bulk modules; `customers.int.test.ts` runs them.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: `accounts.spec.ts` (one email in two stores is two customers; a session is none in the other store; the cart on two devices; staff and turning accounts off) | Passed on desktop and mobile, against the development servers and a production build |
+  | Verify: the same at the API | `customers.int.test.ts`: passed |
+  | Unit tests with coverage floors | API 1292 passed (branches 80.3%, floor 80%); admin 186; storefront 317; theme SDK 218; base theme 68; contracts 234; i18n 1362 |
+  | Integration tests | API: every file passed, run in parts. The audit suite first failed for the six new audited routes without a scenario, which were added |
+  | End-to-end | All eleven specs passed on desktop and mobile. The accounts, cart, keyboard and journeys specs first failed in development mode, on time limits, while the server compiled its routes; they passed when run again |
+  | JavaScript per template | Within 170 KB gzip on every template; the admin starts with 219.2 of 300 kB |
+  | Lighthouse | Passed |
+  | Contracts, migrations | `api:diff` against P4-WP2: no breaking change; `db:check` passed |
+  | Security | `security:audit`, `licenses`, `secrets` (commits only) and `code` passed; two false positives of the code scan are annotated |
+  | ESLint, `tsc` (the changed packages), Prettier, dependency-cruiser, knip | Passed |
+  | Not run locally | Visual baselines (the base theme's header differs only where a store offers accounts, which the playground does not), the k6 load baseline, `security:workflows`, container images, and the whole-repository `pnpm lint`, `typecheck` and `test` |
 
 ### P4-WP4 — Shipping and tax configuration
 

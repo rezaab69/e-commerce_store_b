@@ -10,6 +10,7 @@ import {
   revokeInvitation,
   ROUTE_CONTRACTS,
   storeScopeOf,
+  updateOwnAddress,
   updateStore,
 } from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +42,9 @@ const victim: StoreIdentifiers = {
   lineId: 'cl_victim',
   variantId: 'var_victim',
   cartToken: 'token_victim',
+  customerId: 'cus_victim',
+  addressId: 'addr_victim',
+  customerToken: 'session_victim',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -62,6 +66,9 @@ const attacker: StoreIdentifiers = {
   lineId: 'cl_attacker',
   variantId: 'var_attacker',
   cartToken: 'token_attacker',
+  customerId: 'cus_attacker',
+  addressId: 'addr_attacker',
+  customerToken: 'session_attacker',
 };
 
 const getThing = defineRoute({
@@ -196,5 +203,15 @@ describe('buildIsolationCases', () => {
       ['own', lines('victim'), { variantId: 'var_victim', quantity: 1 }, 'token_victim'],
     ]);
     expect(namesStoreResource(addCartLine)).toBe(true);
+  });
+
+  it('tries another store’s shopper even with the token of the session', () => {
+    const { cases } = buildIsolationCases([updateOwnAddress], victim, attacker);
+    const address = '/storefront/v1/customers/me/addresses/addr_victim';
+
+    expect(cases.map(({ channel, url, customerToken }) => [channel, url, customerToken])).toEqual([
+      ['path', address, 'session_victim'],
+      ['own', address, 'session_victim'],
+    ]);
   });
 });

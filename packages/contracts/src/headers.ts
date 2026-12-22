@@ -33,6 +33,15 @@ export const PREVIEW_TOKEN_HEADER = 'x-preview-token';
 /** Proves the cart a route of the Storefront API names in its path (P4-WP2). */
 export const CART_TOKEN_HEADER = 'x-cart-token';
 
+/** Proves a signed-in shopper to the Storefront API, on the store that signed them in (P4-WP3). */
+export const CUSTOMER_TOKEN_HEADER = 'x-customer-token';
+
+/**
+ * The shopper's own address, named by the storefront server, through whose few addresses every
+ * shopper's request comes (P4-WP3). Believed only beside the server's service token.
+ */
+export const SHOPPER_IP_HEADER = 'x-shopper-ip';
+
 /** The cache tags of a Storefront API response, separated by commas (storefront §8). */
 export const CACHE_TAGS_HEADER = 'x-cache-tags';
 

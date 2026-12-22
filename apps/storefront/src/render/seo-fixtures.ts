@@ -18,6 +18,7 @@ export const STORE: StoreProfile = {
   timezone: 'Europe/Berlin',
   primaryDomain: 'lamps.example',
   theme: null,
+  customerAccounts: true,
 };
 
 export const t = translatorFor('en-GB');

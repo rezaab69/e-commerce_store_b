@@ -24,15 +24,17 @@ const SETTINGS = {
 } as const;
 
 describe('the settings routes', () => {
-  it('read and change the general group as a versioned resource, registered', () => {
+  it('read and change each group as a versioned resource, registered', () => {
     expect(
       SETTINGS_ROUTES.map(({ method, path, permission }) => [method, path, permission]),
     ).toEqual([
       ['GET', '/admin/v1/stores/{storeId}/settings/general', 'settings:read'],
       ['PATCH', '/admin/v1/stores/{storeId}/settings/general', 'settings:write'],
+      ['GET', '/admin/v1/stores/{storeId}/settings/customer-accounts', 'settings:read'],
+      ['PATCH', '/admin/v1/stores/{storeId}/settings/customer-accounts', 'settings:write'],
     ]);
-    expect(SETTINGS_ROUTES.map((route) => route.versioned)).toEqual([true, true]);
-    expect(SETTINGS_ROUTES.map(requiresIfMatch)).toEqual([false, true]);
+    expect(SETTINGS_ROUTES.map((route) => route.versioned)).toEqual([true, true, true, true]);
+    expect(SETTINGS_ROUTES.map(requiresIfMatch)).toEqual([false, true, false, true]);
     expect(ROUTE_CONTRACTS).toEqual(expect.arrayContaining([...SETTINGS_ROUTES]));
   });
 });

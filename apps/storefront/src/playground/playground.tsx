@@ -85,6 +85,7 @@ interface Prepared {
 function prepare({ theme, locale }: Playground, templateKey: TemplateKey): Prepared {
   const context = renderContextFor(theme, {
     storeName: STORE_NAME,
+    customerAccounts: false,
     locale,
     timeZone: TIME_ZONE,
     // The sample store's prices are in dollars.

@@ -172,6 +172,27 @@ export const menuDeleted = defineEvent({
   data: menuData,
 });
 
+const customerData = z.object({ customerId: typeIdSchema('customer') });
+
+/**
+ * A store has a new customer (P4-WP3): created by staff, or by a first sign-in. Events never carry
+ * personal data: consumers read the customer.
+ */
+export const customerCreated = defineEvent({
+  type: 'customer.created',
+  version: 1,
+  aggregate: 'customer',
+  data: customerData,
+});
+
+/** A customer's details, state, consent or addresses changed (P4-WP3). */
+export const customerUpdated = defineEvent({
+  type: 'customer.updated',
+  version: 1,
+  aggregate: 'customer',
+  data: customerData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -187,6 +208,8 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   menuCreated,
   menuUpdated,
   menuDeleted,
+  customerCreated,
+  customerUpdated,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

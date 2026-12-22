@@ -1,10 +1,14 @@
 import {
   addCartLine,
+  claimCart,
   createCart,
+  createOwnAddress,
   createStore,
   defineRoute,
+  idempotencyOf,
   Problem,
   updateStore,
+  verifyCustomerCode,
 } from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -132,10 +136,22 @@ describe('idempotencyScopeOf', () => {
   });
 
   it('uses a digest of the cart’s token on a route of a cart, and keeps none for a new cart', () => {
-    const scope = idempotencyScopeOf(addCartLine, { storeId: 's1', cartToken: 'secret-token' });
+    const scope = idempotencyScopeOf(addCartLine, { storeId: 's1', shopperToken: 'secret-token' });
 
     expect(scope).toMatch(/^storefront:addCartLine:s1:cart:[0-9a-f]{64}$/);
     expect(idempotencyScopeOf(addCartLine, { storeId: 's1' })).toBeNull();
-    expect(idempotencyScopeOf(createCart, { storeId: 's1', cartToken: 'secret-token' })).toBeNull();
+    expect(
+      idempotencyScopeOf(createCart, { storeId: 's1', shopperToken: 'secret-token' }),
+    ).toBeNull();
+  });
+
+  it('uses a digest of the session’s token on a route of a signed-in shopper', () => {
+    const scope = idempotencyScopeOf(createOwnAddress, { storeId: 's1', shopperToken: 'secret' });
+
+    expect(scope).toMatch(/^storefront:createOwnAddress:s1:customer:[0-9a-f]{64}$/);
+    expect(idempotencyScopeOf(createOwnAddress, { storeId: 's1' })).toBeNull();
+    // Their answers hold a secret, which is never stored.
+    expect(idempotencyOf(claimCart)).toBeNull();
+    expect(idempotencyOf(verifyCustomerCode)).toBeNull();
   });
 });

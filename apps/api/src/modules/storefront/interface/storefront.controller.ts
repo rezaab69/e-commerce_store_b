@@ -44,6 +44,7 @@ import {
   productTags,
   summaryBody,
 } from './storefront-bodies.ts';
+import { GetCustomerAccounts } from '../../tenancy/index.ts';
 import {
   cursorKeyOf,
   cursorValuesOf,
@@ -74,13 +75,16 @@ export class StorefrontController {
   readonly #themes: ShownThemes;
   readonly #units: UnitOfWork;
   readonly #menus: StorefrontMenus;
+  readonly #accounts: GetCustomerAccounts;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
     @Inject(ShownThemes) themes: ShownThemes,
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(StorefrontMenus) menus: StorefrontMenus,
+    @Inject(GetCustomerAccounts) accounts: GetCustomerAccounts,
   ) {
+    this.#accounts = accounts;
     this.#reads = reads;
     this.#themes = themes;
     this.#units = units;
@@ -101,7 +105,10 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const theme = await this.#units.run(context, () => this.#themes.published());
+    const { theme, accounts } = await this.#units.run(context, async () => ({
+      theme: await this.#themes.published(),
+      accounts: await this.#accounts.execute(),
+    }));
     const reference =
       theme === null
         ? null
@@ -124,6 +131,7 @@ export class StorefrontController {
         timezone: profile.timezone,
         primaryDomain: profile.primaryDomain,
         theme: reference,
+        customerAccounts: accounts.enabled,
       },
       reference === null ? [] : [cacheTags.theme(reference.id)],
     );

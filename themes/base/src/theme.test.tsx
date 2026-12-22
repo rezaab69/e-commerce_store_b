@@ -190,6 +190,15 @@ describe('what the sections show', () => {
     expect(bare).toContain('>Catalog</a>');
   });
 
+  it('header: links to the account only where the store offers one', async () => {
+    expect(await renderSection({ type: 'header' })).not.toContain('/account');
+    configureEnglish({ store: { name: 'Lamp Works', customerAccounts: true } });
+    expect(await renderSection({ type: 'header' })).toMatch(
+      /<a href="\/account"[^>]*>.*?<span class="visually-hidden">Account<\/span>/,
+    );
+    configureEnglish();
+  });
+
   it('footer: the menu chosen, or the store’s `footer`', async () => {
     const footer = await renderSection({ type: 'footer' });
     expect(footer).toContain('>Refund policy</a>');

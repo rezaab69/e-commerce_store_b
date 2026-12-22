@@ -15,6 +15,7 @@ import { CART_PAGE, type CartAnswer } from '@sb/theme-sdk/runtime';
 import { z } from 'zod';
 
 import type { CartApi } from '../data/cart-api.ts';
+import type { CustomerApi } from '../data/customer-api.ts';
 import { bodyOf, parsedJson } from '../render/request-body.ts';
 import { previewPath } from '../render/suggest.ts';
 import {
@@ -25,6 +26,7 @@ import {
 } from './cart-cookie.ts';
 import { type CartText, emptyCart, refusalText, shownCart } from './cart-text.ts';
 import { isSameOrigin } from './same-origin.ts';
+import { sessionOfCookies } from './session-cookie.ts';
 
 type CartBody = z.output<typeof Cart>;
 
@@ -35,6 +37,8 @@ export interface CartRequestScope {
   readonly request: Request;
   /** The API as the holder of a cart's token, or as a shopper without a cart. */
   readonly api: (cartToken: string | null) => CartApi;
+  /** The API as a signed-in shopper, whose cart follows them from device to device. */
+  readonly customer: (customerToken: string) => Pick<CustomerApi, 'claimCart'>;
   readonly currency: string;
   readonly text: CartText;
   readonly clock: Clock;
@@ -59,12 +63,17 @@ function additionOfForm(body: string): unknown {
 }
 
 /** The cart, `null` for none, and the credential to remember it by. */
-interface Found {
-  readonly cart: CartBody | null;
-  readonly credential: CartCredential | null;
-}
+type Found =
+  | { readonly cart: CartBody; readonly credential: CartCredential }
+  | { readonly cart: null; readonly credential: null };
 
 const NONE: Found = { cart: null, credential: null };
+
+/** Who asks: the cart and the session their cookies name. */
+interface Shopper {
+  readonly credential: CartCredential | null;
+  readonly session: string | null;
+}
 
 const hasStatus = (error: unknown, ...statuses: number[]): boolean =>
   error instanceof ApiError && error.status !== null && statuses.includes(error.status);
@@ -77,36 +86,89 @@ const isRefusal = (error: unknown): error is ApiError =>
 const isCompleted = (error: unknown) =>
   error instanceof ApiError && error.status === 409 && error.problem?.code === 'conflict';
 
-/** The shopper's cart as it is now; none once it expired, was deleted or was bought. */
-async function read(scope: CartRequestScope, credential: CartCredential | null): Promise<Found> {
-  if (credential === null) return NONE;
+/** Whether the cart the cookie names can no longer be used: another takes its place. */
+const isGone = (error: unknown) => hasStatus(error, 404) || isCompleted(error);
+
+/**
+ * The cart of a signed-in shopper, whatever device it was filled on, merged with `held` when this
+ * device has one (P4.3.5). The API answers it with a new token, and the older one stops working:
+ * that is why a cookie's cart can be gone while the shopper still has one. None for a shopper who
+ * is not signed in or has no cart.
+ */
+async function claim(
+  scope: CartRequestScope,
+  { session }: Shopper,
+  held: CartCredential | null,
+): Promise<Found> {
+  if (session === null) return NONE;
   try {
-    const cart = await scope
-      .api(credential.token)
-      .getCart({ params: { cartId: credential.cartId } });
-    return cart.status === 'completed' ? NONE : { cart, credential };
+    const { token, ...cart } = await scope.customer(session).claimCart({
+      body: { cart: held === null ? null : { id: held.cartId, token: held.token } },
+    });
+    return { cart, credential: { cartId: cart.id, token } };
   } catch (error) {
-    if (hasStatus(error, 404)) return NONE;
+    // No cart, a session that has ended, or a store that turned accounts off.
+    if (hasStatus(error, 401, 403, 404)) return NONE;
     throw error;
   }
 }
 
-async function add(
+/** The shopper's cart as it is now; none once it expired, was deleted or was bought. */
+async function read(scope: CartRequestScope, shopper: Shopper): Promise<Found> {
+  const { credential } = shopper;
+  if (credential === null) return claim(scope, shopper, null);
+  try {
+    const cart = await scope
+      .api(credential.token)
+      .getCart({ params: { cartId: credential.cartId } });
+    if (cart.status !== 'completed') return { cart, credential };
+  } catch (error) {
+    if (!hasStatus(error, 404)) throw error;
+  }
+  return claim(scope, shopper, null);
+}
+
+/** Makes `change` to the cart the cookie names, or once that is gone, to the shopper's own. */
+async function changed(
   scope: CartRequestScope,
-  credential: CartCredential | null,
-  line: z.output<typeof additionSchema>,
+  shopper: Shopper,
+  change: (credential: CartCredential) => Promise<CartBody>,
 ): Promise<Found> {
+  const { credential } = shopper;
   if (credential !== null) {
-    const { cartId, token } = credential;
     try {
-      const cart = await scope.api(token).addCartLine({ params: { cartId }, body: line });
-      return { cart, credential };
+      return { cart: await change(credential), credential };
     } catch (error) {
-      if (!hasStatus(error, 404) && !isCompleted(error)) throw error;
+      if (!isGone(error) || shopper.session === null) throw error;
     }
   }
+  const { credential: own } = await claim(scope, shopper, null);
+  return own === null ? NONE : { cart: await change(own), credential: own };
+}
+
+async function add(
+  scope: CartRequestScope,
+  shopper: Shopper,
+  line: z.output<typeof additionSchema>,
+): Promise<Found> {
+  try {
+    const found = await changed(scope, shopper, ({ cartId, token }) =>
+      scope.api(token).addCartLine({ params: { cartId }, body: line }),
+    );
+    if (found.cart !== null) return found;
+  } catch (error) {
+    if (!isGone(error)) throw error;
+  }
   const { token, ...cart } = await scope.api(null).createCart({ body: { lines: [line] } });
-  return { cart, credential: { cartId: cart.id, token } };
+  const created = { cart, credential: { cartId: cart.id, token } };
+  try {
+    const own = await claim(scope, shopper, created.credential);
+    return own.cart === null ? created : own;
+  } catch (error) {
+    // The line is in the cart: that it is not the account's yet is no reason to say otherwise.
+    scope.onFailure(error);
+    return created;
+  }
 }
 
 /** Makes the change `body` asks for; `null` when it asks for nothing this action does. */
@@ -114,46 +176,38 @@ function changeOf(
   scope: CartRequestScope,
   action: Exclude<CartAction, 'read'>,
   body: unknown,
-): ((credential: CartCredential | null) => Promise<Found>) | null {
+): ((shopper: Shopper) => Promise<Found>) | null {
   if (action === 'add') {
     const line = additionSchema.safeParse(body);
-    return line.success ? (credential) => add(scope, credential, line.data) : null;
+    return line.success ? (shopper) => add(scope, shopper, line.data) : null;
   }
   if (action === 'note') {
     const parsed = noteSchema.safeParse(body);
     if (!parsed.success) return null;
     const note = parsed.data.note.trim() === '' ? null : parsed.data.note;
-    return async (credential) => {
-      if (credential === null) return NONE;
-      const { cartId, token } = credential;
-      return {
-        cart: await scope.api(token).updateCart({ params: { cartId }, body: { note } }),
-        credential,
-      };
-    };
+    return (shopper) =>
+      changed(scope, shopper, ({ cartId, token }) =>
+        scope.api(token).updateCart({ params: { cartId }, body: { note } }),
+      );
   }
   const parsed = changeSchema.safeParse(body);
   if (!parsed.success) return null;
   const { lineId, quantity } = parsed.data;
-  return async (credential) => {
-    if (credential === null) return NONE;
-    const api = scope.api(credential.token);
-    const params = { cartId: credential.cartId, lineId };
-    return {
-      cart:
-        quantity === 0
-          ? await api.removeCartLine({ params })
-          : await api.updateCartLine({ params, body: { quantity } }),
-      credential,
-    };
-  };
+  return (shopper) =>
+    changed(scope, shopper, ({ cartId, token }) => {
+      const api = scope.api(token);
+      const params = { cartId, lineId };
+      return quantity === 0
+        ? api.removeCartLine({ params })
+        : api.updateCartLine({ params, body: { quantity } });
+    });
 }
 
 function answered(scope: CartRequestScope, found: Found, message: string | null): Response {
   const { secure, clock, currency, text } = scope;
   const { cart, credential } = found;
   const headers = new Headers({ 'cache-control': 'private, no-store' });
-  if (cart !== null && credential !== null) {
+  if (cart !== null) {
     const expiresAt = new Date(cart.expiresAt);
     headers.append('set-cookie', cartCookie(credential, { expiresAt, now: clock.now(), secure }));
   } else if (cartOfCookies(scope.request.headers.get('cookie'), secure) !== null) {
@@ -177,18 +231,22 @@ function plain(status: number, message: string | null = null): Response {
  */
 async function respond(scope: CartRequestScope, action: CartAction, body: unknown) {
   const { request, secure, text } = scope;
-  const credential = cartOfCookies(request.headers.get('cookie'), secure);
+  const cookies = request.headers.get('cookie');
+  const shopper: Shopper = {
+    credential: cartOfCookies(cookies, secure),
+    session: sessionOfCookies(cookies, secure),
+  };
   try {
-    if (action === 'read') return answered(scope, await read(scope, credential), null);
+    if (action === 'read') return answered(scope, await read(scope, shopper), null);
     const change = changeOf(scope, action, body);
     if (change === null) return plain(400);
     try {
-      return answered(scope, await change(credential), null);
+      return answered(scope, await change(shopper), null);
     } catch (error) {
       if (!isRefusal(error)) throw error;
-      const now = await read(scope, credential);
+      const now = await read(scope, shopper);
       // The line was removed elsewhere, or the cart is gone: what was asked for is moot.
-      const moot = hasStatus(error, 404) || isCompleted(error);
+      const moot = isGone(error);
       return answered(scope, now, moot ? null : refusalText(error.problem, text.t));
     }
   } catch (error) {

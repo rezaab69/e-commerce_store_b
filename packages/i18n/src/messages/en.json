@@ -30,7 +30,9 @@
       "importsAndExports": "Imports & exports",
       "menus": "Menus",
       "onlineStore": "Online store",
-      "themes": "Themes"
+      "themes": "Themes",
+      "customers": "Customers",
+      "settingsCustomerAccounts": "Customer accounts"
     },
     "home": {
       "title": "Home",
@@ -303,7 +305,8 @@
       "summaries": {
         "settingsGeneral": "Name, contact details, business address, units and order numbers.",
         "settingsStaff": "Who can open this store, and what each person may do.",
-        "settingsLocations": "Where the store keeps its stock."
+        "settingsLocations": "Where the store keeps its stock.",
+        "settingsCustomerAccounts": "Whether customers can sign in to see their details."
       },
       "general": {
         "title": "General",
@@ -476,6 +479,27 @@
         "active": "Active",
         "inactive": "Inactive",
         "more": "Every store has a default location. Adding more locations comes in a later release."
+      },
+      "customerAccounts": {
+        "title": "Customer accounts",
+        "description": "Let customers sign in on your storefront.",
+        "back": "Settings",
+        "loading": "Loading customer account settings",
+        "loadFailed": "The settings could not be loaded",
+        "retry": "Try again",
+        "saved": "Settings saved",
+        "saveFailed": "The settings were not saved",
+        "conflictTitle": "The store’s settings changed while you were here",
+        "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "signIn": "Signing in",
+        "fields": {
+          "enabled": "Customers can sign in to an account"
+        },
+        "enabledHelp": "They sign in with a code sent by email, without a password, and manage their addresses and details. When this is off, nobody can sign in, and accounts are kept.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save"
       }
     },
     "lists": {
@@ -892,6 +916,160 @@
         "loading": "Loading collections",
         "loadMore": "Load more",
         "alreadyAdded": "Already added"
+      }
+    },
+    "customers": {
+      "title": "Customers",
+      "add": "Add customer",
+      "search": "Search customers",
+      "state": "Account",
+      "anyState": "Any account",
+      "states": {
+        "guest": "Guest",
+        "registered": "Registered",
+        "disabled": "Disabled"
+      },
+      "sort": "Sort by",
+      "sorts": {
+        "createdAtDesc": "Newest",
+        "createdAt": "Oldest",
+        "updatedAtDesc": "Last updated"
+      },
+      "loading": "Loading customers",
+      "noMatchTitle": "No customers match",
+      "noMatchDescription": "Try other words or fewer filters.",
+      "emptyTitle": "Your customers will appear here",
+      "emptyDescription": "People join the list when they sign in on your storefront. You can also add them yourself.",
+      "pages": "Customer pages",
+      "columns": {
+        "customer": "Customer",
+        "email": "Email",
+        "account": "Account",
+        "marketing": "Marketing emails",
+        "orders": "Orders",
+        "spent": "Total spent"
+      },
+      "subscribed": "Subscribed",
+      "notSubscribed": "Not subscribed",
+      "editor": {
+        "loading": "Loading the customer",
+        "newTitle": "Add customer",
+        "back": "Customers",
+        "created": "Customer added",
+        "saved": "Customer saved",
+        "saveFailed": "The customer was not saved",
+        "conflictTitle": "Someone else changed this customer",
+        "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
+        "readOnly": "You can view this customer, but your role does not let you change it.",
+        "contact": "Contact",
+        "fields": {
+          "firstName": "First name",
+          "lastName": "Last name",
+          "email": "Email",
+          "phone": "Phone",
+          "acceptsMarketing": "Agreed to marketing emails",
+          "note": "Note",
+          "tags": "Tags"
+        },
+        "emailHelp": "The customer signs in with this email. Changing it signs them out everywhere.",
+        "marketingHelp": "Ask the customer before you turn this on.",
+        "consentNever": "The customer has not been asked.",
+        "consentGiven": "Agreed on {date} ({source}).",
+        "consentWithdrawn": "Withdrawn on {date} ({source}).",
+        "sources": {
+          "checkout": "at checkout",
+          "account": "in their account",
+          "newsletter": "by newsletter form",
+          "admin": "recorded by staff",
+          "import": "imported"
+        },
+        "internal": "For your team",
+        "internalDescription": "Customers never see these.",
+        "tagsHelp": "Separate tags with commas.",
+        "addressesAfterCreate": "Add the customer first, then their addresses.",
+        "account": "Account",
+        "stateHelp": {
+          "guest": "Has not signed in yet.",
+          "registered": "Signs in with a code sent by email.",
+          "disabled": "Cannot sign in."
+        },
+        "customerSince": "Customer since",
+        "orders": "Orders",
+        "totalSpent": "Total spent",
+        "disable": "Disable account",
+        "enable": "Enable account",
+        "disableTitle": "Disable the account of {name}?",
+        "disableDescription": "They are signed out everywhere and cannot sign in until you enable the account again. Their details are kept.",
+        "disableConfirm": "Disable account",
+        "accountDisabled": "Account disabled",
+        "accountEnabled": "Account enabled",
+        "cancel": "Cancel",
+        "unsavedNew": "New customer, not saved",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "create": "Add customer",
+        "save": "Save",
+        "errors": {
+          "email": {
+            "taken": "Another customer has this email.",
+            "invalidFormat": "Enter an email address like name@example.com."
+          },
+          "phone": {
+            "invalidFormat": "Use digits, spaces and + ( ) . - only."
+          },
+          "tags": {
+            "tooBig": "Use at most 50 tags of 40 characters."
+          }
+        }
+      },
+      "addresses": {
+        "title": "Addresses",
+        "add": "Add address",
+        "empty": "No addresses yet.",
+        "full": "A customer can have at most 20 addresses.",
+        "default": "Default",
+        "edit": "Edit",
+        "editNamed": "Edit {address}",
+        "delete": "Delete",
+        "deleteNamed": "Delete {address}",
+        "addTitle": "Add address",
+        "editTitle": "Edit address",
+        "dialogDescription": "For {name}.",
+        "fields": {
+          "firstName": "First name",
+          "lastName": "Last name",
+          "company": "Company",
+          "address1": "Address",
+          "address2": "Apartment, suite, etc.",
+          "city": "City",
+          "regionCode": "State or province",
+          "postalCode": "Postal code",
+          "countryCode": "Country",
+          "phone": "Phone",
+          "isDefault": "Use as the default address"
+        },
+        "chooseCountry": "Choose a country",
+        "save": "Save address",
+        "saved": "Address saved",
+        "cancel": "Cancel",
+        "deleted": "Address deleted",
+        "deleteFailed": "The address was not deleted",
+        "deleteTitle": "Delete this address?",
+        "deleteDescription": "“{address}” is removed from the customer.",
+        "deleteConfirm": "Delete address",
+        "errors": {
+          "address1": {
+            "tooSmall": "Enter the address."
+          },
+          "countryCode": {
+            "invalidFormat": "Choose a country."
+          },
+          "phone": {
+            "invalidFormat": "Use digits, spaces and + ( ) . - only."
+          }
+        }
       }
     },
     "inventory": {
@@ -1359,6 +1537,13 @@
       "action": "Accept the invitation",
       "ignore": "If you do not know this store, ignore this email: nothing happens until you accept.",
       "footer": "You receive this email because someone invited this address to a {productName} store."
+    },
+    "signInCode": {
+      "subject": "{code} is your sign-in code for {storeName}",
+      "title": "Your sign-in code",
+      "body": "Enter this code to sign in to your account at {storeName}. It works once, for 10 minutes.",
+      "ignore": "If you did not ask for it, ignore this email, and give the code to no one.",
+      "footer": "You receive this email because someone asked to sign in to {storeName} with this address."
     }
   },
   "storefront": {
@@ -1423,6 +1608,70 @@
       "searchFor": "Search results for “{query}”",
       "notFound": "Page not found",
       "breadcrumbHome": "Home"
+    },
+    "account": {
+      "title": "Your account",
+      "pageTitle": "{page} – {store}",
+      "backToStore": "Back to {store}",
+      "navigation": "Account",
+      "skip": "Skip to content",
+      "orders": "Orders",
+      "addresses": "Addresses",
+      "profile": "Profile",
+      "signOut": "Sign out",
+      "signedInAs": "Signed in as {email}",
+      "noOrders": "You have no orders yet.",
+      "shop": "Start shopping",
+      "signIn": "Sign in",
+      "signInHelp": "Enter your email and we will send you a code to sign in. You do not need a password.",
+      "email": "Email",
+      "sendCode": "Send code",
+      "enterCode": "Enter your code",
+      "codeSent": "If {email} can be reached, a six-digit code is on its way. It works for 10 minutes.",
+      "code": "Six-digit code",
+      "resend": "Send another code",
+      "otherEmail": "Use another email",
+      "invalidEmail": "Enter an email address, such as name@example.com.",
+      "invalidCode": "This code is wrong or has expired. Check the newest email, or ask for another code.",
+      "tooMany": "Too many attempts. Please wait a few minutes and try again.",
+      "failed": "Something went wrong on our side. Please try again in a moment.",
+      "failedTitle": "Your account cannot be shown right now",
+      "notFoundTitle": "This page does not exist",
+      "notFound": "It may have been removed.",
+      "problem": "Nothing was saved. Check the fields marked below.",
+      "required": "Fill in this field.",
+      "invalidPhone": "Use digits, spaces and + ( ) . - only.",
+      "invalidField": "Check this field.",
+      "chooseCountry": "Choose a country",
+      "saved": "Your changes were saved.",
+      "addressSaved": "The address was saved.",
+      "addressDeleted": "The address was deleted.",
+      "firstName": "First name",
+      "lastName": "Last name",
+      "phone": "Phone",
+      "optional": "{label} (optional)",
+      "marketing": "Email me news and offers",
+      "save": "Save",
+      "emailFixed": "You sign in with this email.",
+      "noAddresses": "You have no saved addresses.",
+      "addAddress": "Add an address",
+      "editAddress": "Edit address",
+      "defaultAddress": "Default address",
+      "makeDefault": "Use as the default address",
+      "edit": "Edit",
+      "editNamed": "Edit {address}",
+      "delete": "Delete",
+      "deleteConfirm": "This address will be removed from your account.",
+      "deleteAddress": "Delete this address",
+      "tooManyAddresses": "You cannot save more addresses. Delete one first.",
+      "company": "Company",
+      "address1": "Address",
+      "address2": "Apartment, suite, etc.",
+      "city": "City",
+      "regionCode": "State or province",
+      "postalCode": "Postal code",
+      "countryCode": "Country",
+      "cancel": "Cancel"
     }
   },
   "ui": {

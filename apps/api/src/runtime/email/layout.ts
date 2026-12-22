@@ -1,5 +1,5 @@
 // The base layout of every email the platform sends (P1.1.6): one column, a title, paragraphs,
-// an optional button and a footer, in HTML and plain text. All text is escaped here, so callers
+// an optional code, an optional button and a footer, in HTML and plain text. All text is escaped here, so callers
 // pass plain strings, never markup. The direction follows the locale, and alignment is logical
 // (`start`), so right-to-left languages need nothing else (engineering standards §7.3).
 import { textDirection } from '@sb/i18n';
@@ -8,6 +8,8 @@ export interface EmailContent {
   readonly locale: string;
   readonly title: string;
   readonly paragraphs: readonly string[];
+  /** A one-time code, shown large between the paragraphs and the button. */
+  readonly code?: string | undefined;
   readonly action?: { readonly label: string; readonly url: string } | undefined;
   /** Shown under the button, with the address, for clients that block buttons. */
   readonly linkHint: string;
@@ -38,9 +40,17 @@ const STYLE = {
   button:
     'display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;' +
     `color:#ffffff;${FONT};font-size:16px;font-weight:600;text-decoration:none`,
+  code:
+    `margin:24px 0;${FONT};font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;` +
+    'color:#1f2933',
   hint: `margin:0 0 16px;${FONT};font-size:13px;line-height:20px;color:#52606d`,
   footer: `margin:32px 0 0;${FONT};font-size:12px;line-height:18px;color:#7b8794`,
 };
+
+/** Digits read left to right in every language. */
+function codeHtml({ code }: EmailContent): string {
+  return code === undefined ? '' : `<p dir="ltr" style="${STYLE.code}">${escape(code)}</p>\n`;
+}
 
 function actionHtml(content: EmailContent): string {
   if (content.action === undefined) return '';
@@ -72,7 +82,7 @@ export function renderEmailLayout(content: EmailContent): RenderedEmail {
 <tr><td dir="${dir}" style="padding:32px;text-align:start">
 <h1 style="${STYLE.title}">${escape(content.title)}</h1>
 ${paragraphs}
-${actionHtml(content)}
+${codeHtml(content)}${actionHtml(content)}
 <p style="${STYLE.footer}">${escape(content.footer)}</p>
 </td></tr>
 </table>
@@ -82,6 +92,7 @@ ${actionHtml(content)}
 </html>
 `;
   const lines = content.paragraphs.flatMap((paragraph) => [paragraph, '']);
+  if (content.code !== undefined) lines.push(content.code, '');
   if (content.action !== undefined) {
     lines.push(`${content.action.label}: ${content.action.url}`, '');
   }

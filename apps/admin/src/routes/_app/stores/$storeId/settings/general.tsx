@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '@sb/api-client';
 import { GeneralSettings, UNIT_SYSTEMS, WEIGHT_UNITS_BY_SYSTEM } from '@sb/contracts';
+import { countryOptions } from '@sb/i18n';
 import {
   Banner,
   Button,
@@ -37,7 +38,7 @@ import {
 } from '../../../../../errors.ts';
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
-import { countryOptions, timeZoneOptions } from '../../../../../stores/regional.ts';
+import { timeZoneOptions } from '../../../../../stores/regional.ts';
 import { useCurrentStore } from '../route.tsx';
 
 /** Settings → General (TEN-005, P1.8.5). */

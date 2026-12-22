@@ -4,6 +4,7 @@
 // Changes are additive within a major version (storefront §13): 1.0.0's settings and sections are
 // all still here. Text and headings take fonts from the curated catalog (1.4.0).
 // The cart has a page, a drawer and a count in the header (1.5.0).
+// The header links to the shopper's account where the store offers one (1.6.0).
 import { defineTheme, s } from '@sb/theme-sdk';
 
 import { announcementBar } from './sections/announcement-bar.tsx';
@@ -30,7 +31,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.5.0',
+  version: '1.6.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',
