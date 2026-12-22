@@ -17,6 +17,7 @@ export default defineConfig({
         // `notFound`); the end-to-end tests cover them.
         'src/render/request.ts',
         'src/render/store-page.tsx',
+        'src/shopper/request.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

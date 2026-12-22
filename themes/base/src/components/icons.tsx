@@ -59,6 +59,14 @@ export function ArrowIcon(): JSX.Element {
   );
 }
 
+export function CloseIcon(): JSX.Element {
+  return (
+    <Icon>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  );
+}
+
 export function MinusIcon(): JSX.Element {
   return (
     <Icon>

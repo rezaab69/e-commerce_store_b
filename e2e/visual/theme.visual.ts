@@ -15,6 +15,9 @@ async function open(page: Page, url: string, dir: 'ltr' | 'rtl'): Promise<void> 
   // React streams sections into hidden containers and moves them into place with a script.
   await expect(page.locator('div[hidden][id^="S:"]')).toHaveCount(0);
   await expect(page.locator('[data-sb-section-error]')).toHaveCount(0);
+  // The sample cart arrives in the browser: its count in the header, its lines on its page.
+  await expect(page.locator('.cart-count')).toHaveCount(1);
+  await expect(page.locator('.cart[aria-busy="true"]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
 }
 

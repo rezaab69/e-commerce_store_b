@@ -30,6 +30,9 @@ export const PUBLISHABLE_KEY_HEADER = 'x-publishable-key';
 /** A preview token: the Storefront API answers with the draft theme it names (storefront §11). */
 export const PREVIEW_TOKEN_HEADER = 'x-preview-token';
 
+/** Proves the cart a route of the Storefront API names in its path (P4-WP2). */
+export const CART_TOKEN_HEADER = 'x-cart-token';
+
 /** The cache tags of a Storefront API response, separated by commas (storefront §8). */
 export const CACHE_TAGS_HEADER = 'x-cache-tags';
 

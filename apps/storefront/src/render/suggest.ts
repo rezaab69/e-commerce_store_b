@@ -5,7 +5,7 @@
 import { ApiError } from '@sb/api-client';
 import { SEARCH_MAX_LENGTH } from '@sb/contracts';
 import type { Formatters } from '@sb/i18n';
-import { parseMoney } from '@sb/core';
+import { type Money, parseMoney } from '@sb/core';
 import {
   PREVIEW_PARAMETER,
   type SuggestedProduct,
@@ -43,7 +43,8 @@ export function suggestRequestOf(searchParams: URLSearchParams): SuggestRequest 
 type Answered = Awaited<ReturnType<StoreApi['suggestStorefrontSearch']>>;
 type AnsweredImage = Answered['products'][number]['featuredImage'];
 
-function thumbnailOf(image: AnsweredImage): SuggestedProduct['image'] {
+/** A small picture of `image`: its smallest size that is wide enough. */
+export function thumbnailOf(image: AnsweredImage): SuggestedProduct['image'] {
   if (image === null) return null;
   const fitting = [...image.sizes]
     .sort((a, b) => a.width - b.width)
@@ -58,7 +59,7 @@ function thumbnailOf(image: AnsweredImage): SuggestedProduct['image'] {
 }
 
 /** A price as the API answers it: the API answers only currencies the platform knows. */
-function moneyOf({ amount, currency }: Answered['products'][number]['price']) {
+export function moneyOf({ amount, currency }: Answered['products'][number]['price']): Money {
   const parsed = parseMoney(amount, currency);
   if (!parsed.ok) throw new Error(`The API answered a price the platform cannot show: ${currency}`);
   return parsed.value;
@@ -71,16 +72,20 @@ export interface SuggestionText {
   readonly previewToken: string | null;
 }
 
+/** `path` of the store, without a query, with the preview token that keeps a shopper on the draft. */
+export function previewPath(path: string, previewToken: string | null): string {
+  return previewToken === null
+    ? path
+    : `${path}?${new URLSearchParams({ [PREVIEW_PARAMETER]: previewToken }).toString()}`;
+}
+
 /** What the store's host answers: the API's suggestions, ready to show. */
 export function suggestionsOf(
   words: string,
   answered: Answered,
   { formatters, t, previewToken }: SuggestionText,
 ): Suggestions {
-  const href = (path: string) =>
-    previewToken === null
-      ? path
-      : `${path}?${new URLSearchParams({ [PREVIEW_PARAMETER]: previewToken }).toString()}`;
+  const href = (path: string) => previewPath(path, previewToken);
   const products = answered.products.map((product) => {
     const price = formatters.money(moneyOf(product.price));
     return {

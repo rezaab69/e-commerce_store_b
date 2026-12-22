@@ -1,9 +1,20 @@
-import { createStore, getHealth, getStore, getStorefrontStore, signIn } from '@sb/contracts';
+import {
+  addCartLine,
+  createCart,
+  createStore,
+  getCart,
+  getHealth,
+  getStore,
+  getStorefrontStore,
+  signIn,
+} from '@sb/contracts';
 import { manualClock, type Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import {
   bucketOf,
+  CART_CHANGE_RULE,
+  cartBucketOf,
   InProcessRateLimiter,
   RATE_LIMIT_RULES,
   type ValkeyEval,
@@ -86,6 +97,16 @@ describe('bucketOf (API design §8)', () => {
       4,
     );
     expect(bucketOf(getStorefrontStore, request(), { kind: 'first_party' })).toBeNull();
+  });
+
+  it('gives the changes of each cart a bucket of their own, and its reads none', () => {
+    const add = (cartId: string) => cartBucketOf(addCartLine, request({ params: { cartId } }));
+
+    expect(add('cart_a')?.rule).toBe(CART_CHANGE_RULE);
+    expect(add('cart_a')?.key).toBe(add('cart_a')?.key);
+    expect(add('cart_a')?.key).not.toBe(add('cart_b')?.key);
+    expect(cartBucketOf(getCart, request({ params: { cartId: 'cart_a' } }))).toBeNull();
+    expect(cartBucketOf(createCart, request())).toBeNull();
   });
 
   it('does not limit the system routes', () => {

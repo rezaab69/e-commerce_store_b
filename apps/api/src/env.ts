@@ -64,6 +64,8 @@ const apiEnvSchema = z.object({
    * known to the rate limits; 0 when clients connect directly.
    */
   TRUST_PROXY_HOPS: envInteger({ min: 0, max: 5 }).default(0),
+  /** How long a cart lives after the shopper's last visit (CRT-001), in days. */
+  CART_LIFETIME_DAYS: envInteger({ min: 1, max: 90 }).default(30),
   /** A separate registrable domain; each store's free address is `<handle>.<STORES_DOMAIN>`. */
   STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
   /** The admin's origin, which account emails link to: `https://admin.<domain>`. */

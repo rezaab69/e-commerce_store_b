@@ -127,6 +127,20 @@
       "when": 1797490415905,
       "tag": "0017_media_placeholder_color",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797882545150,
+      "tag": "0018_carts",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797914111019,
+      "tag": "0019_cart_template",
+      "breakpoints": true
     }
   ]
 }

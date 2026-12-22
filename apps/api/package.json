@@ -35,6 +35,7 @@
     "@sb/core": "workspace:*",
     "@sb/db": "workspace:*",
     "@sb/i18n": "workspace:*",
+    "@sb/pricing": "workspace:*",
     "@sb/telemetry": "workspace:*",
     "@sb/theme-base": "workspace:*",
     "@sb/theme-sdk": "workspace:*",

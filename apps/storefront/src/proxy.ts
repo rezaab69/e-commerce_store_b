@@ -6,7 +6,7 @@
 import { ApiError } from '@sb/api-client';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
-import { createStorefrontClient } from '@sb/theme-sdk/runtime';
+import { CART_PATHS, createStorefrontClient } from '@sb/theme-sdk/runtime';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { answers } from './data/answers.ts';
@@ -19,7 +19,7 @@ import type { NamedResource } from './render/routes.ts';
 import { pageCacheHeaders } from './stores/cache-policy.ts';
 import { HostMap, normalizeHost, type StoreProfile } from './stores/host.ts';
 import { resolveLivePage } from './stores/live-page.ts';
-import { decideRoute, isPlaygroundRequest } from './stores/routing.ts';
+import { decideRoute, isPlaygroundRequest, PLAYGROUND_CART_ROUTE } from './stores/routing.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
 const adminOrigin = new URL(env.ADMIN_URL).origin;
@@ -111,7 +111,11 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const hostname = normalizeHost(request.headers.get('host'));
   const playground = { enabled: PLAYGROUND_ENABLED, storesDomain: env.STORES_DOMAIN };
   if (isPlaygroundRequest(hostname, request.nextUrl.pathname, playground)) {
-    const response = NextResponse.next();
+    // Its pages ask for a cart as a store's do.
+    const response =
+      request.nextUrl.pathname === CART_PATHS.read
+        ? NextResponse.rewrite(new URL(PLAYGROUND_CART_ROUTE, request.nextUrl))
+        : NextResponse.next();
     response.headers.set('x-robots-tag', 'noindex, nofollow');
     response.headers.set('cache-control', 'no-store');
     return response;

@@ -146,13 +146,24 @@ export function requestHashOf(
 
 /**
  * Whose key it is: keys of different callers, stores or routes never meet. The caller is the user
- * on a route of a store, and the session elsewhere; a request without either keeps no key, as its
- * handler refuses it anyway.
+ * on a route of a store, the cart's token on a route of a cart, and the session elsewhere. A
+ * request with none keeps no key: its handler refuses it, or, as with a new cart, its answer holds
+ * a secret that is never stored.
  */
 export function idempotencyScopeOf(
   route: RouteContract,
-  caller: { readonly storeId?: string; readonly userId?: string; readonly sessionToken?: string },
+  caller: {
+    readonly storeId?: string;
+    readonly userId?: string;
+    readonly sessionToken?: string;
+    readonly cartToken?: string;
+  },
 ): string | null {
+  if (route.cartToken === true) {
+    if (caller.cartToken === undefined) return null;
+    const cart = createHash('sha256').update(caller.cartToken).digest('hex');
+    return `${route.surface}:${route.operationId}:${caller.storeId ?? '-'}:cart:${cart}`;
+  }
   const principal =
     caller.userId === undefined
       ? caller.sessionToken === undefined

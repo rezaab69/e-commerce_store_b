@@ -9,6 +9,7 @@ import { Writable } from 'node:stream';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import {
+  CART_TOKEN_HEADER,
   etagOf,
   PUBLISHABLE_KEY_HEADER,
   ROUTE_CONTRACTS,
@@ -213,9 +214,20 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const product = await call('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
     cookie: merchant.cookie,
     // Shoppers can see it, so that the Storefront API has something to keep to its store.
-    body: { title: 'Desk lamp', status: 'active' },
+    // Untracked, so that a cart can hold it.
+    body: {
+      title: 'Desk lamp',
+      status: 'active',
+      variants: [{ price: { amount: 500 }, inventoryTracked: false }],
+    },
   });
   expect(product.status, product.text).toBe(201);
+  const variantId = String((product.body.variants as { id: string }[])[0]?.id);
+  const cart = await call('POST', '/storefront/v1/carts', {
+    headers: { [PUBLISHABLE_KEY_HEADER]: merchant.publishableKey },
+    body: { lines: [{ variantId, quantity: 1 }] },
+  });
+  expect(cart.status, cart.text).toBe(201);
   const collection = await call('POST', `/admin/v1/stores/${merchant.storeId}/collections`, {
     cookie: merchant.cookie,
     body: { title: 'Lamps', published: true },
@@ -270,6 +282,10 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     menuHandle: menuId,
     // A sitemap's kind of resource: each store's lists its own products.
     resource: 'products',
+    cartId: String(cart.body.id),
+    lineId: String((cart.body.lines as { id: string }[])[0]?.id),
+    variantId,
+    cartToken: String(cart.body.token),
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
@@ -292,17 +308,23 @@ const STORE_ROUTES: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
 const exercised = new Set<string>();
 
 async function attempt(testCase: IsolationCase): Promise<void> {
-  const { route, channel, url: path, body } = testCase;
+  const { route, channel, url: path, body, cartToken } = testCase;
   const label = `${route.operationId} by ${channel}`;
   const options = {
     ...(body === undefined ? {} : { body }),
-    // A route that requires a key gets a fresh one, so that the tenant's answer is what counts.
-    ...(route.idempotency === 'required' ? { headers: { 'idempotency-key': randomUUID() } } : {}),
+    headers: {
+      // A route that requires a key gets a fresh one, so that the tenant's answer is what counts.
+      ...(route.idempotency === 'required' ? { 'idempotency-key': randomUUID() } : {}),
+      ...(cartToken === undefined ? {} : { [CART_TOKEN_HEADER]: cartToken }),
+    },
   };
   const storefront = storeScopeOf(route) === 'storefront';
   const as = (merchant: Merchant) =>
     storefront
-      ? { ...options, headers: { [PUBLISHABLE_KEY_HEADER]: merchant.publishableKey } }
+      ? {
+          ...options,
+          headers: { ...options.headers, [PUBLISHABLE_KEY_HEADER]: merchant.publishableKey },
+        }
       : { ...options, cookie: merchant.cookie };
   if (channel === 'own') {
     const own = await call(route.method, path, as(victim));

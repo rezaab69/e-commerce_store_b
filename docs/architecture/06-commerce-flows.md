@@ -85,9 +85,11 @@ stateDiagram-v2
 
 Rules:
 
-- A guest cart is addressed by an opaque token stored in a first-party cookie; the database stores only its hash.
-- Totals are **recomputed from live data on every read** while the cart is `active`. If a price or availability changed since the shopper last saw it, the response says so.
-- A line whose variant is no longer purchasable is flagged and must be removed before checkout.
+- A guest cart is addressed by an opaque token stored in a first-party cookie; the database stores only its hash. A cart lives 30 days after its last visit (`CART_LIFETIME_DAYS`).
+- A cart holds at most 100 lines of 9,999 units. An added line joins the line with the same variant and the same properties. A quantity may grow only to what is available of a variant that stops selling, counted over all the cart's lines; a smaller quantity is always accepted.
+- Every change locks the cart's row, so concurrent changes of one cart apply one after the other and none is lost.
+- Totals are **recomputed from live data on every read** while the cart is `active`. If a price or availability changed since the shopper last saw it, the response says so, once: the cart keeps what was seen, and the storefront keeps the notice until the shopper dismisses it.
+- A line whose variant is no longer purchasable is flagged, left out of the totals, shown at its last price, and must be removed before checkout.
 - Creating a payment session **locks** the cart: totals are frozen, stock is reserved, discount usage is claimed. Editing a locked cart cancels the open payment session first, releases everything, and returns the cart to `active`.
 - `checkout_started_at` is set when the email is first captured; this is what makes a cart recoverable as an abandoned checkout (CHK-010).
 

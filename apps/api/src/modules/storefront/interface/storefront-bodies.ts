@@ -10,6 +10,7 @@ import {
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
+import { storefrontImageOf } from '../../media/index.ts';
 import type { ProductFacets } from '../../search/index.ts';
 import type { CollectionCard, ProductCard, ProductPage } from '../application/storefront-reads.ts';
 import { formerPrice, shownPrice } from '../domain/shown-price.ts';
@@ -31,22 +32,8 @@ function optionalMoney(amount: number | null, currency: string): MoneyBody | nul
   return amount === null ? null : moneyBody(amount, currency);
 }
 
-/** `null` for a file that is not an image ready to be shown. */
 function imageBody(media: Image | null): ImageBody | null {
-  const sizes = media?.image?.sizes ?? [];
-  const widest = sizes.at(-1);
-  if (media === null || widest === undefined) return null;
-  if (media.width === null || media.height === null) return null;
-  return {
-    id: encodeTypeId(ID_PREFIXES.media, media.id),
-    url: widest.url,
-    width: media.width,
-    height: media.height,
-    alt: media.alt ?? '',
-    focalPoint: media.focalPoint,
-    sizes: sizes.map(({ width, url }) => ({ width, url })),
-    placeholder: media.placeholderColor,
-  };
+  return storefrontImageOf(media);
 }
 
 /** The images that are ready to be shown, in the order given. */

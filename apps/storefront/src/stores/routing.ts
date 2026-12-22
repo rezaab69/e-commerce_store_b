@@ -2,7 +2,7 @@
 // P3.4.1, P3.4.5, P3.4.6): the platform's own page for a host without a store, a store out of
 // service or one without a theme; a redirect to the store's primary domain; or the store's pages,
 // live or as the draft a preview token names. Pure, so every case is tested here.
-import { PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
+import { CART_PATHS, PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
 
 import { matchRoute, type NamedResource, pathSegments } from '../render/routes.ts';
 import { sitemapFileAt } from '../render/sitemaps.ts';
@@ -71,6 +71,12 @@ const LIVE_ROOT = '/live';
 const DRAFT_ROOT = '/draft';
 /** The routes of what a store tells crawlers (`src/app/seo`); live data whatever the address asks. */
 const SEO_ROOT = '/seo';
+/**
+ * The routes that act for one shopper (`src/app/shopper`; storefront §9): the only ones that read
+ * or set a cookie. A preview uses the live store's: its token stays in their query, for links.
+ */
+const SHOPPER_ROOT = '/shopper';
+const SHOPPER_PATHS: ReadonlySet<string> = new Set(Object.values(CART_PATHS));
 /** The route of the theme's 404 template, under a store's live tree, followed by the path. */
 const MISSING_ROUTE = '/missing';
 
@@ -143,6 +149,15 @@ export function decideRoute(
     };
   }
 
+  if (SHOPPER_PATHS.has(pathname)) {
+    return {
+      kind: 'live',
+      rewrite: `${SHOPPER_ROOT}/${storeSegment}${pathname}${queryOf(searchParams)}`,
+      cacheClass: 'private',
+      page: { kind: 'served' },
+    };
+  }
+
   const query = new URLSearchParams(searchParams);
   const token = query.get(PREVIEW_PARAMETER);
   query.delete(PREVIEW_PARAMETER);
@@ -162,6 +177,9 @@ export function decideRoute(
   };
 }
 
+/** Where the playground's sample cart is answered (`src/app/playground/cart`). */
+export const PLAYGROUND_CART_ROUTE = '/playground/cart';
+
 /** The theme playground's route tree (`src/app/playground`, storefront §16). */
 const PLAYGROUND_ROOT = '/playground';
 
@@ -177,6 +195,8 @@ export function isPlaygroundRequest(
   return (
     enabled &&
     hostname === storesDomain &&
-    (pathname === PLAYGROUND_ROOT || pathname.startsWith(`${PLAYGROUND_ROOT}/`))
+    (pathname === PLAYGROUND_ROOT ||
+      pathname.startsWith(`${PLAYGROUND_ROOT}/`) ||
+      pathname === CART_PATHS.read)
   );
 }

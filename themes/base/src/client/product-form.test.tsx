@@ -1,7 +1,8 @@
 // The product form in the browser (SFR-003): the picker knows which combinations exist and which
 // are sold out, the price and the image follow the chosen variant, and the address names it.
+import { resetPageCart } from '@sb/theme-sdk/client';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   BuyFields,
@@ -61,14 +62,48 @@ function ProductForm({ style = 'buttons' }: { readonly style?: 'buttons' | 'drop
       <VariantPicker options={OPTIONS} style={style} soldOutLabel="Sold out" />
       <QuantityField label="Quantity" decrease="Decrease quantity" increase="Increase quantity" />
       <form id="form-1">
-        <BuyFields addLabel="Add to cart" soldOutLabel="Sold out" buyNowLabel="Buy it now" />
+        <BuyFields
+          addLabel="Add to cart"
+          soldOutLabel="Sold out"
+          buyNowLabel="Buy it now"
+          addingLabel="Adding…"
+          failedLabel="It could not be added."
+        />
       </form>
     </ProductProvider>
   );
 }
 
+const NO_CART = {
+  lines: [],
+  itemCount: 0,
+  subtotal: '$0.00',
+  discount: null,
+  total: '$0.00',
+  note: '',
+  checkoutReady: false,
+  announcement: 'No items',
+  notices: [],
+};
+const fetchMock = vi.fn<typeof fetch>();
+const assign = vi.fn<(url: string) => void>();
+
+function answers(message: string | null): void {
+  fetchMock.mockImplementation(() => Promise.resolve(Response.json({ cart: NO_CART, message })));
+}
+/** Lets the requests under way be answered. */
+const answered = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+
+beforeEach(() => {
+  resetPageCart();
+  answers(null);
+  assign.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   window.history.replaceState(null, '', '/');
 });
 
@@ -164,5 +199,48 @@ describe('the product form', () => {
 
   it('needs its provider', () => {
     expect(() => render(<VariantPrice prices={{}} />)).toThrow('outside its ProductProvider');
+  });
+});
+
+describe('adding to the cart', () => {
+  const press = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add to cart' }));
+  };
+
+  it('adds the chosen variant and quantity once, then shows the cart', async () => {
+    render(<ProductForm />);
+    fireEvent.click(screen.getByRole('radio', { name: 'M' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Increase quantity' }));
+    await answered();
+    // This page has no drawer: the cart's page shows it.
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ search: '', assign } as never);
+    fetchMock.mockClear();
+    press();
+    expect(screen.getByRole('button', { name: 'Adding…' })).toHaveProperty('disabled', false);
+    // A second press while adding adds nothing.
+    fireEvent.click(screen.getByRole('button', { name: 'Adding…' }));
+    await answered();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/cart/add');
+    expect(fetchMock.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ variantId: 'v-m-red', quantity: 2 }),
+    );
+    expect(assign).toHaveBeenCalledWith('/cart');
+    expect(screen.getByRole('button', { name: 'Add to cart' })).toBeTruthy();
+  });
+
+  it('says why the store refused, or that it did not answer', async () => {
+    render(<ProductForm />);
+    await answered();
+    answers('Only 3 are available.');
+    press();
+    await answered();
+    expect(screen.getByRole('alert').textContent).toBe('Only 3 are available.');
+
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+    press();
+    await answered();
+    expect(screen.getByRole('alert').textContent).toBe('It could not be added.');
   });
 });

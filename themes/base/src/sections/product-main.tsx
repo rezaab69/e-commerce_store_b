@@ -129,7 +129,7 @@ function StackedImages({ product }: { readonly product: StorefrontProduct }): JS
 /**
  * The product page's main section (SFR-003): gallery, title, price, the availability-aware
  * variant picker, quantity, buy buttons and description, as blocks in the merchant's order. The
- * buy form posts to `/cart/add`, which the cart answers from P4.
+ * buy form posts to `/cart/add` on the store's host (P4.2.4).
  */
 export const productMain = defineSection({
   type: 'product-main',
@@ -260,6 +260,8 @@ export const productMain = defineSection({
                           <BuyFields
                             addLabel={t('product.addToCart')}
                             soldOutLabel={t('product.soldOut')}
+                            addingLabel={t('product.adding')}
+                            failedLabel={t('cart.failed')}
                             buyNowLabel={block.settings.showBuyNow ? t('product.buyNow') : null}
                           />
                         </Form>
@@ -401,24 +403,6 @@ export const productMain = defineSection({
       border-style: dashed;
       cursor: not-allowed;
       opacity: 0.6;
-    }
-    .quantity__control {
-      display: inline-flex;
-      align-items: center;
-      inline-size: fit-content;
-      border: 1px solid var(--c-border);
-      border-radius: var(--radius);
-    }
-    .quantity__input {
-      inline-size: 4rem;
-      border: 0;
-      text-align: center;
-      appearance: textfield;
-    }
-    .quantity__input::-webkit-inner-spin-button,
-    .quantity__input::-webkit-outer-spin-button {
-      margin: 0;
-      appearance: none;
     }
     .buy-buttons {
       display: grid;

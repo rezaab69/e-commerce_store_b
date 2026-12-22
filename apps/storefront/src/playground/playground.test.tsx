@@ -156,7 +156,7 @@ describe('PlaygroundTemplate', () => {
 
   it('renders a template that the package does not ship as nothing', async () => {
     const { html: page } = await html(
-      <PlaygroundTemplate playground={await playground()} templateKey="cart" empty />,
+      <PlaygroundTemplate playground={await playground()} templateKey="blog" empty />,
     );
 
     expect(page).toContain('<main id="main-content"></main>');

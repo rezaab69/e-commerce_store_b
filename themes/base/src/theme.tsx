@@ -3,6 +3,7 @@
 // and footer groups, the home page's sections, and the sections of every template a store renders.
 // Changes are additive within a major version (storefront §13): 1.0.0's settings and sections are
 // all still here. Text and headings take fonts from the curated catalog (1.4.0).
+// The cart has a page, a drawer and a count in the header (1.5.0).
 import { defineTheme, s } from '@sb/theme-sdk';
 
 import { announcementBar } from './sections/announcement-bar.tsx';
@@ -15,6 +16,7 @@ import { footer } from './sections/footer.tsx';
 import { header } from './sections/header.tsx';
 import { hero } from './sections/hero.tsx';
 import { imageWithText } from './sections/image-with-text.tsx';
+import { mainCart } from './sections/main-cart.tsx';
 import { mainPage } from './sections/main-page.tsx';
 import { mainSearch } from './sections/main-search.tsx';
 import { multiColumn } from './sections/multi-column.tsx';
@@ -28,7 +30,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.4.0',
+  version: '1.5.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',
@@ -143,6 +145,7 @@ export const theme = defineTheme({
     collectionGrid,
     mainSearch,
     mainPage,
+    mainCart,
     notFound,
   ],
 });

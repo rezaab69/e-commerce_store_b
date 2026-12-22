@@ -21,6 +21,8 @@ async function expectRendered(page: Page, dir: 'ltr' | 'rtl'): Promise<void> {
   await expect(page.locator('[data-sb-section-type="header"]')).toHaveCount(1);
   await expect(page.locator('[data-sb-section-type="footer"]')).toHaveCount(1);
   await expect(page.locator('[data-sb-section-error]')).toHaveCount(0);
+  // The sample cart arrives in the browser.
+  await expect(page.locator('.cart[aria-busy="true"]')).toHaveCount(0);
 }
 
 // P3-WP5 Verify: the reference theme passes axe on every template, left to right and right to

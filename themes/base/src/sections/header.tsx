@@ -9,6 +9,8 @@ import {
 } from '@sb/theme-sdk';
 import type { JSX } from 'react';
 
+import { CartCount, CartDrawer } from '../client/cart.tsx';
+import { cartLabels } from '../components/cart-labels.ts';
 import { CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
 import { SearchForm } from '../components/search-form.tsx';
 import { colorScheme } from '../settings.ts';
@@ -73,6 +75,40 @@ function DrawerItems({ items }: { readonly items: readonly StorefrontMenuItem[] 
   );
 }
 
+function CartLink(): JSX.Element {
+  return (
+    <Link to="/cart" className="icon-button cart-link__link">
+      <CartIcon />
+      <span className="visually-hidden">{t('general.cart')}</span> <CartCount />
+    </Link>
+  );
+}
+
+/** The cart in the header: a link to its page, or what opens it in a drawer. */
+function HeaderCart({ drawer }: { readonly drawer: boolean }): JSX.Element {
+  if (!drawer) return <CartLink />;
+  return (
+    <CartDrawer
+      link={<CartLink />}
+      cartPath="/cart"
+      closeLabel={t('cart.close')}
+      labels={cartLabels()}
+      emptyAction={
+        <p>
+          <Link to="/collections" className="button button--secondary">
+            {t('notFound.continue')}
+          </Link>
+        </p>
+      }
+      footer={
+        <Link to="/cart" className="button button--full">
+          {t('cart.view')}
+        </Link>
+      }
+    />
+  );
+}
+
 /**
  * The header group's section: the logo or the store's name, the menu, search and the cart. On the
  * home page the store's name is the page's one `h1` (storefront §14 SEO); elsewhere the template's
@@ -97,6 +133,11 @@ export const header = defineSection({
     sticky: s.checkbox({ label: 'sections.header.settings.sticky', default: true }),
     menu: s.menu({ label: 'settings.menu', info: 'sections.header.settings.menuInfo' }),
     showSearch: s.checkbox({ label: 'sections.header.settings.showSearch', default: true }),
+    showCartDrawer: s.checkbox({
+      label: 'sections.header.settings.showCartDrawer',
+      info: 'sections.header.settings.showCartDrawerInfo',
+      default: true,
+    }),
     colorScheme: colorScheme(),
   },
   async loader({ settings, storefront }) {
@@ -160,9 +201,7 @@ export const header = defineSection({
                   </div>
                 </details>
               ) : null}
-              <Link to="/cart" className="icon-button" aria-label={t('general.cart')}>
-                <CartIcon />
-              </Link>
+              <HeaderCart drawer={settings.showCartDrawer} />
             </div>
           </div>
         </header>

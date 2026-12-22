@@ -67,6 +67,11 @@ export interface RouteDefinition {
    * `If-None-Match` answers 304 while nothing changed.
    */
   readonly cacheable?: true;
+  /**
+   * A route of the Storefront API that acts on one cart (P4-WP2): the request proves the cart of
+   * its path with the token in `X-Cart-Token` (`CART_TOKEN_HEADER`), and a wrong one answers 404.
+   */
+  readonly cartToken?: true;
   /** One property per placeholder of `path`; required when the path has placeholders. */
   readonly params?: z.ZodObject;
   /** Query parameters arrive as strings: number and boolean fields use `z.coerce`. */
@@ -298,6 +303,10 @@ function checkStorefront(name: string, definition: RouteDefinition): void {
   invariant(
     definition.cacheable !== true || (storefront && definition.method === 'GET'),
     `${name}: only a GET of the Storefront API is cacheable`,
+  );
+  invariant(
+    definition.cartToken !== true || (storefront && definition.cacheable !== true),
+    `${name}: only a Storefront API route takes a cart token, and its answers are not cacheable`,
   );
 }
 

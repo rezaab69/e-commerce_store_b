@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "base",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "major": 1,
   "settings": {
     "colorBackground": {
@@ -207,6 +207,12 @@
         "showSearch": {
           "kind": "checkbox",
           "label": "sections.header.settings.showSearch",
+          "default": true
+        },
+        "showCartDrawer": {
+          "kind": "checkbox",
+          "label": "sections.header.settings.showCartDrawer",
+          "info": "sections.header.settings.showCartDrawerInfo",
           "default": true
         },
         "colorScheme": {
@@ -949,6 +955,30 @@
         }
       ],
       "loader": true
+    },
+    "main-cart": {
+      "name": "sections.mainCart.name",
+      "settings": {
+        "showNote": {
+          "kind": "checkbox",
+          "label": "sections.mainCart.settings.showNote",
+          "default": false
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "cart"
+      ],
+      "presets": [
+        {
+          "name": "sections.mainCart.name",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
     },
     "not-found": {
       "name": "sections.notFound.name",

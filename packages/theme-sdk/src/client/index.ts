@@ -7,3 +7,6 @@ export {
   usePredictiveSearch,
 } from './use-predictive-search.ts';
 export type { SuggestedCollection, SuggestedProduct, Suggestions } from './suggestions.ts';
+export { type UseCart, resetPageCart, useCart } from './use-cart.ts';
+export type { CartOutcome, CartState } from './cart-store.ts';
+export type { CartAddition, CartNoticeText, ShownCart, ShownCartLine } from './cart.ts';

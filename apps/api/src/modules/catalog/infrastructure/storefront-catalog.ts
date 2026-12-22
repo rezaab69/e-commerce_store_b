@@ -71,6 +71,15 @@ export interface ShownCollection {
   readonly updatedAt: Date;
 }
 
+/** A variant shoppers can buy, with its product's names, as a cart line shows it (P4-WP2). */
+export interface ShownCartVariant extends ShownVariant {
+  readonly productId: Uuid;
+  readonly productHandle: string;
+  readonly productTitle: string;
+  /** The variant's own image, else its product's first. */
+  readonly imageId: Uuid | null;
+}
+
 /** A resource by its identifier, or by its handle. */
 export type ShownReference = { readonly id: Uuid } | { readonly handle: string };
 
@@ -195,6 +204,66 @@ class ShownCatalogReader extends TenantRepository {
       mediaId: (mediaOf.get(row.id) ?? null) as Uuid | null,
       variants: variants.get(row.id) ?? [],
     }));
+  }
+
+  async cartVariants(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, ShownCartVariant>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.tx
+      .select({
+        id: productVariants.id,
+        title: productVariants.title,
+        sku: productVariants.sku,
+        optionValues: productVariants.optionValues,
+        priceAmount: productVariants.priceAmount,
+        compareAtAmount: productVariants.compareAtAmount,
+        mediaId: productVariants.mediaId,
+        productId: products.id,
+        productHandle: products.handle,
+        productTitle: products.title,
+      })
+      .from(productVariants)
+      .innerJoin(
+        products,
+        and(
+          eq(products.storeId, productVariants.storeId),
+          eq(products.id, productVariants.productId),
+        ),
+      )
+      .where(
+        this.#shownProducts(
+          this.ofStore(productVariants.storeId),
+          inArray(productVariants.id, [...ids]),
+          isNull(productVariants.deletedAt),
+        ),
+      );
+    const productIds = [...new Set(rows.map(({ productId }) => productId))];
+    const media =
+      productIds.length === 0
+        ? []
+        : await this.tx
+            .selectDistinctOn([productMedia.productId], {
+              productId: productMedia.productId,
+              mediaId: productMedia.mediaId,
+            })
+            .from(productMedia)
+            .where(
+              and(this.ofStore(productMedia.storeId), inArray(productMedia.productId, productIds)),
+            )
+            .orderBy(asc(productMedia.productId), asc(productMedia.position));
+    const firstImage = new Map(media.map(({ productId, mediaId }) => [productId, mediaId]));
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    return new Map(
+      rows.map((row) => [
+        row.id as Uuid,
+        {
+          ...row,
+          id: row.id as Uuid,
+          productId: row.productId as Uuid,
+          mediaId: row.mediaId as Uuid | null,
+          imageId: (row.mediaId ?? firstImage.get(row.productId) ?? null) as Uuid | null,
+        },
+      ]),
+    );
   }
 
   async productsByIds(ids: readonly Uuid[]): Promise<readonly ShownProduct[]> {
@@ -453,6 +522,11 @@ export class StorefrontCatalog {
 
   product(reference: ShownReference): Promise<ShownProductDetails | null> {
     return this.#reader().product(reference);
+  }
+
+  /** The variants among `ids` shoppers can buy: live, of an active product. Others are absent. */
+  cartVariants(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, ShownCartVariant>> {
+    return this.#reader().cartVariants(ids);
   }
 
   related(

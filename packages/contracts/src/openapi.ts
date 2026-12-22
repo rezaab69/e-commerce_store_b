@@ -3,6 +3,7 @@
 import { invariant } from '@sb/core';
 import { z } from 'zod';
 
+import { CART_TOKEN_PATTERN } from './carts.ts';
 import { IDEMPOTENCY_KEY_PATTERN } from './headers.ts';
 import { PUBLISHABLE_KEY_PATTERN } from './publishable-keys.ts';
 import { isProblemSchema, Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
@@ -236,6 +237,15 @@ function headerParametersOf(route: RouteContract): JsonObject[] {
       required: false,
       description: 'The key of a headless storefront; required unless the platform’s own calls.',
       schema: { type: 'string', pattern: PUBLISHABLE_KEY_PATTERN.source },
+    });
+  }
+  if (route.cartToken === true) {
+    headers.push({
+      name: 'X-Cart-Token',
+      in: 'header',
+      required: true,
+      description: 'The token answered when the cart was created; another answers 404.',
+      schema: { type: 'string', pattern: CART_TOKEN_PATTERN.source },
     });
   }
   if (requiresIfMatch(route)) {

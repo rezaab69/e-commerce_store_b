@@ -22,7 +22,8 @@ import { z } from 'zod';
  * member of it (its owner), an open invitation to it, a media file of its library, a product, a
  * collection, a bulk job, its published theme and a template of it, and a publishable key; the
  * product and the collection as the Storefront API addresses them, by identifiers that no other
- * store has; and the kind of resource a sitemap lists (`products`), the same in every store.
+ * store has; the kind of resource a sitemap lists (`products`), the same in every store; and a
+ * cart with a line, a variant it can hold, and the token that proves the cart.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -40,6 +41,10 @@ const FIXTURE_IDENTIFIERS = [
   'menuId',
   'menuHandle',
   'resource',
+  'cartId',
+  'lineId',
+  'variantId',
+  'cartToken',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -49,13 +54,23 @@ export interface IsolationCase {
   readonly channel: 'path' | 'query' | 'body' | 'own';
   readonly url: string;
   /** `undefined` for routes without a body. */
-  readonly body: Readonly<Record<string, string>> | undefined;
+  readonly body: Readonly<Record<string, unknown>> | undefined;
+  /** The token of the cart in the path: the attacker is given even the victim's. */
+  readonly cartToken?: string;
 }
+
+/** Bodies of routes that check their input before they look for the resource of the path. */
+const VALID_BODIES: Readonly<
+  Record<string, (ids: StoreIdentifiers) => Readonly<Record<string, unknown>>>
+> = Object.freeze({
+  addCartLine: ({ variantId }: StoreIdentifiers) => ({ variantId, quantity: 1 }),
+});
 
 /** Whether a route's path names a resource of one store: another store's answers 404. */
 export function namesStoreResource(route: RouteContract): boolean {
   return (
-    storeScopeOf(route) === 'store-path' || /\{(product|collection|menu)Handle\}/.test(route.path)
+    storeScopeOf(route) === 'store-path' ||
+    /\{((product|collection|menu)Handle|cartId)\}/.test(route.path)
   );
 }
 
@@ -97,8 +112,17 @@ export function buildIsolationCases(
       );
       continue;
     }
-    const emptyBody = route.body === undefined ? undefined : {};
-    cases.push({ route, channel: 'path', url: fill(route.path, victim), body: emptyBody });
+    const bodyOf = (ids: StoreIdentifiers) =>
+      route.body === undefined ? undefined : (VALID_BODIES[route.operationId]?.(ids) ?? {});
+    const proof = ({ cartToken }: StoreIdentifiers) =>
+      route.cartToken === true ? { cartToken } : {};
+    cases.push({
+      route,
+      channel: 'path',
+      url: fill(route.path, victim),
+      body: bodyOf(attacker),
+      ...proof(victim),
+    });
     const queryFields = identifierFields(route.query);
     if (queryFields.length > 0) {
       const query = new URLSearchParams(queryFields.map((field) => [field, victim[field]]));
@@ -106,7 +130,8 @@ export function buildIsolationCases(
         route,
         channel: 'query',
         url: `${fill(route.path, attacker)}?${query.toString()}`,
-        body: emptyBody,
+        body: bodyOf(attacker),
+        ...proof(attacker),
       });
     }
     const bodyFields = identifierFields(route.body);
@@ -115,10 +140,20 @@ export function buildIsolationCases(
         route,
         channel: 'body',
         url: fill(route.path, attacker),
-        body: Object.fromEntries(bodyFields.map((field) => [field, victim[field]])),
+        body: {
+          ...bodyOf(attacker),
+          ...Object.fromEntries(bodyFields.map((field) => [field, victim[field]])),
+        },
+        ...proof(attacker),
       });
     }
-    cases.push({ route, channel: 'own', url: fill(route.path, victim), body: emptyBody });
+    cases.push({
+      route,
+      channel: 'own',
+      url: fill(route.path, victim),
+      body: bodyOf(victim),
+      ...proof(victim),
+    });
   }
   return { cases, problems };
 }
