@@ -213,6 +213,14 @@ describe('a customer’s addresses', () => {
     await user.click(save);
     expect(await within(dialog).findByText('Enter the address.')).toBeTruthy();
     await user.type(within(dialog).getByLabelText('Address'), 'Hauptstr. 1');
+    await user.type(within(dialog).getByLabelText('City'), 'Berlin');
+    await user.type(within(dialog).getByLabelText('Postal code'), '1');
+    await user.click(save);
+    expect(
+      await within(dialog).findByText('This postal code does not match the country.'),
+    ).toBeTruthy();
+    expect(api.createCustomerAddress).not.toHaveBeenCalled();
+    await user.type(within(dialog).getByLabelText('Postal code'), '0115');
     await user.click(save);
     expect(await within(dialog).findByText('x')).toBeTruthy();
 
@@ -247,7 +255,7 @@ describe('a customer’s addresses', () => {
     const { user } = renderAdmin(PAGE, api);
     await user.click(await screen.findByRole('button', { name: 'Edit 12 St James’s Square' }));
     const dialog = await screen.findByRole('dialog', { name: 'Edit address' });
-    await user.type(within(dialog).getByLabelText('City'), ' West');
+    await user.type(within(dialog).getByLabelText('Town or city'), ' West');
     await user.click(within(dialog).getByRole('button', { name: 'Save address' }));
     expect(await screen.findByText('Address saved')).toBeTruthy();
     expect(api.updateCustomerAddress).toHaveBeenCalledWith({
@@ -265,6 +273,45 @@ describe('a customer’s addresses', () => {
     api.deleteCustomerAddress.mockImplementation(() => Promise.resolve(undefined));
     await remove();
     expect(await screen.findByText('Address deleted')).toBeTruthy();
+  });
+});
+
+describe('an address in another country (CHK-003)', () => {
+  it('has that country’s fields and regions, and forgets those of the one before', async () => {
+    const api = fakeApi({ createCustomerAddress: () => Promise.resolve(CUSTOMER_ADDRESS) });
+    const { user } = renderAdmin(PAGE, api);
+    await user.click(await screen.findByRole('button', { name: 'Add address' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add address' });
+    const choose = async (name: string, option: string) => {
+      await user.click(within(dialog).getByRole('combobox', { name }));
+      await user.click(await screen.findByRole('option', { name: option }));
+    };
+    expect(within(dialog).queryByRole('combobox', { name: 'State' })).toBeNull();
+    await choose('Country', 'United States');
+    await user.type(within(dialog).getByLabelText('Address'), '1 Main St');
+    await user.type(within(dialog).getByLabelText('City'), 'Cupertino');
+    await user.type(within(dialog).getByLabelText('ZIP code'), '95014');
+    const save = within(dialog).getByRole('button', { name: 'Save address' });
+    await user.click(save);
+    expect(await within(dialog).findByText('Choose one of the list.')).toBeTruthy();
+    await choose('State', 'California');
+
+    // The Emirates name neither a city nor a postal code, and need an emirate.
+    await choose('Country', 'United Arab Emirates');
+    expect(within(dialog).queryByLabelText('ZIP code')).toBeNull();
+    await choose('Emirate', 'Dubai');
+    await user.click(save);
+    expect(await screen.findByText('Address saved')).toBeTruthy();
+    expect(api.createCustomerAddress).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        body: expect.objectContaining({
+          countryCode: 'AE',
+          regionCode: 'DU',
+          city: '',
+          postalCode: '',
+        }) as unknown,
+      }),
+    );
   });
 });
 

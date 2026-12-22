@@ -376,6 +376,13 @@ export interface CustomerAccountsRecord {
   readonly version: number;
 }
 
+/** Settings → Taxes (TAX-001, TAX-002), as `store_settings` holds them. */
+export interface TaxSettingsRecord {
+  readonly pricesIncludeTax: boolean;
+  readonly taxShipping: boolean;
+  readonly version: number;
+}
+
 /**
  * The settings row of the store of the current unit of work (`tenant.store_settings`), through a
  * tenant repository. Every change raises its version.
@@ -397,6 +404,14 @@ export interface StoreSettingsRepository {
     expectedVersion: number,
     now: Date,
   ): Promise<CustomerAccountsRecord | null>;
+  /** `null` before provisioning has written the row. */
+  readTaxes(): Promise<TaxSettingsRecord | null>;
+  /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
+  writeTaxes(
+    settings: Omit<TaxSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<TaxSettingsRecord | null>;
   /** Raises the version, for a change made to the general settings' fields on the store. */
   touch(now: Date): Promise<void>;
 }

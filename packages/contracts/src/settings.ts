@@ -186,9 +186,64 @@ export const updateCustomerAccountsSettings = defineRoute({
   },
 });
 
+const taxSettings = {
+  pricesIncludeTax: z.boolean().meta({
+    description:
+      'Whether the prices of products and shipping contain their tax (TAX-001). A change does not ' +
+      'change any price, only what the price means.',
+  }),
+  taxShipping: z.boolean().meta({ description: 'Whether shipping is taxed (TAX-002).' }),
+};
+
+export const TaxSettings = z
+  .object({ ...taxSettings, version: z.int().positive() })
+  .meta({ id: 'TaxSettings', description: 'How a store charges tax; its rates: `/taxes/rates`.' });
+
+const TAXES_PATH = '/admin/v1/stores/{storeId}/settings/taxes';
+
+export const getTaxSettings = defineRoute({
+  operationId: 'getTaxSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: TAXES_PATH,
+  summary: 'Get the tax settings',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: TaxSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateTaxSettings = defineRoute({
+  operationId: 'updateTaxSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: TAXES_PATH,
+  summary: 'Update the tax settings',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since. The settings groups of a store share one version.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.taxes_updated',
+  versioned: true,
+  params: storeParams,
+  body: z.object(taxSettings).partial().meta({ id: 'UpdateTaxSettingsRequest' }),
+  responses: {
+    200: TaxSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(TaxSettings),
+    422: Problem,
+  },
+});
+
 export const SETTINGS_ROUTES = Object.freeze([
   getGeneralSettings,
   updateGeneralSettings,
   getCustomerAccountsSettings,
   updateCustomerAccountsSettings,
+  getTaxSettings,
+  updateTaxSettings,
 ] as const);

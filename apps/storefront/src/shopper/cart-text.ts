@@ -112,6 +112,7 @@ export function shownCart(cart: CartBody, text: CartText): ShownCart {
     discount:
       totals.discountTotal.amount === 0 ? null : formatters.money(moneyOf(totals.discountTotal)),
     total: formatters.money(moneyOf(totals.total)),
+    taxesIncluded: totals.taxesIncluded,
     note: cart.note ?? '',
     checkoutReady: cart.checkoutReady,
     announcement: t('storefront.cart.items', { count: cart.itemCount }),
@@ -128,6 +129,7 @@ export function emptyCart(currency: string, { formatters, t }: CartText): ShownC
     subtotal: nothing,
     discount: null,
     total: nothing,
+    taxesIncluded: false,
     note: '',
     checkoutReady: false,
     announcement: t('storefront.cart.items', { count: 0 }),

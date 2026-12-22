@@ -102,6 +102,7 @@ export async function accountRoute(
     api: customerApiFor(request, storeId),
     look: {
       storeName: store.name,
+      countryCode: store.countryCode,
       locale: store.defaultLocale,
       t: translatorFor(store.defaultLocale),
       variables: cssVariables(schema, settings, script),

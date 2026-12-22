@@ -22,6 +22,7 @@ export function cartLabels(): CartLabels {
     discount: t('cart.discount'),
     total: t('cart.total'),
     later: t('cart.later'),
+    laterWithTax: t('cart.laterWithTax'),
     note: t('cart.note'),
   };
 }

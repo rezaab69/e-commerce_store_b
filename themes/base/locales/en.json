@@ -53,6 +53,7 @@
     "discount": "Discount",
     "total": "Total",
     "later": "Shipping and taxes are worked out at checkout.",
+    "laterWithTax": "Taxes are included. Shipping is worked out at checkout.",
     "note": "Note for the store",
     "needsScript": "Your cart needs JavaScript. Please turn it on in your browser to see and change it."
   },

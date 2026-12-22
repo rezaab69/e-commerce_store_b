@@ -288,6 +288,7 @@ const EMPTY: ShownCart = {
   subtotal: '',
   discount: null,
   total: '',
+  taxesIncluded: false,
   note: '',
   checkoutReady: false,
   announcement: '',

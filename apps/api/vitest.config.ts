@@ -52,6 +52,9 @@ export default defineConfig({
         'src/modules/search/infrastructure/postgres-index-queue.ts',
         // The customers module's database (customers.int.test.ts, isolation.int.test.ts).
         'src/modules/customers/infrastructure/postgres-customer-repository.ts',
+        // The shipping and tax modules' databases (shipping-tax.int.test.ts).
+        'src/modules/shipping/infrastructure/postgres-shipping-repository.ts',
+        'src/modules/tax/infrastructure/postgres-tax-rate-repository.ts',
         'src/modules/customers/infrastructure/postgres-sign-in-repository.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',

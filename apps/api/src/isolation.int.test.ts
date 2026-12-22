@@ -210,6 +210,43 @@ async function sessionOf(merchant: Merchant, customerId: string): Promise<string
   return token;
 }
 
+/** The store's zone and its rate, made again once a route has deleted either. */
+async function shippingOf(
+  merchant: Merchant,
+): Promise<{ readonly shippingZoneId: string; readonly shippingRateId: string }> {
+  const path = `/admin/v1/stores/${merchant.storeId}/shipping/zones`;
+  const { cookie } = merchant;
+  const zones = await call('GET', path, { cookie });
+  let zone = (zones.body.data as { id: string; rates: { id: string }[] }[])[0];
+  if (zone === undefined) {
+    const body = { name: 'Home', countries: [{ countryCode: 'DE' }] };
+    const created = await call('POST', path, { cookie, body });
+    expect(created.status, created.text).toBe(201);
+    zone = { id: String(created.body.id), rates: [] };
+  }
+  let rate = zone.rates[0];
+  if (rate === undefined) {
+    const body = { name: 'Standard', kind: 'flat', price: { amount: 490 } };
+    const created = await call('POST', `${path}/${zone.id}/rates`, { cookie, body });
+    expect(created.status, created.text).toBe(201);
+    rate = { id: String(created.body.id) };
+  }
+  return { shippingZoneId: zone.id, shippingRateId: rate.id };
+}
+
+/** The store's tax rate, made again once a route has deleted it. */
+async function taxRateOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/taxes/rates`;
+  const { cookie } = merchant;
+  const rates = await call('GET', path, { cookie });
+  const existing = (rates.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const body = { countryCode: 'DE', name: 'VAT', rate: '0.19' };
+  const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
  * invitation, a fresh media upload, a fresh product and a fresh export, so that a route that
@@ -258,7 +295,10 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   const address = await call(
     'POST',
     `/admin/v1/stores/${merchant.storeId}/customers/${customerId}/addresses`,
-    { cookie: merchant.cookie, body: { address1: '1 Main St', countryCode: 'DE' } },
+    {
+      cookie: merchant.cookie,
+      body: { address1: '1 Main St', postalCode: '10115', city: 'Berlin', countryCode: 'DE' },
+    },
   );
   expect(address.status, address.text).toBe(201);
   const customerToken = await sessionOf(merchant, customerId);
@@ -307,7 +347,11 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     expect(key.status, key.text).toBe(201);
     publishableKeyId = String(key.body.id);
   }
+  const { shippingZoneId, shippingRateId } = await shippingOf(merchant);
   return {
+    shippingZoneId,
+    shippingRateId,
+    taxRateId: await taxRateOf(merchant),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,

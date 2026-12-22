@@ -31,6 +31,8 @@ describe('visibleNavigation', () => {
           'settingsStaff',
           'settingsLocations',
           'settingsCustomerAccounts',
+          'settingsShipping',
+          'settingsTaxes',
         ],
       },
     ]);
@@ -52,7 +54,12 @@ describe('visibleNavigation', () => {
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({
       label: 'settings',
       locked: false,
-      children: ['settingsGeneral', 'settingsCustomerAccounts'],
+      children: [
+        'settingsGeneral',
+        'settingsCustomerAccounts',
+        'settingsShipping',
+        'settingsTaxes',
+      ],
     });
   });
 

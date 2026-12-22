@@ -14,7 +14,13 @@ const LINE_B = '0193a9c4-1a2b-7c3d-8e4f-00000000000b' as Uuid;
 const VARIANT = '0193a9c4-1a2b-7c3d-8e4f-0000000000f1' as Uuid;
 const OTHER_VARIANT = '0193a9c4-1a2b-7c3d-8e4f-0000000000f2' as Uuid;
 
-const SHIRT: LiveVariant = { priceAmount: 1999, title: 'M / Blue', productTitle: 'Shirt' };
+const SHIRT: LiveVariant = {
+  priceAmount: 1999,
+  title: 'M / Blue',
+  productTitle: 'Shirt',
+  taxable: true,
+};
+const TAXES = { pricesIncludeTax: false, taxShipping: false, rates: [] };
 const UNLIMITED = { available: 0, limited: false };
 
 function line(overrides: Partial<CartLineRecord> = {}): CartLineRecord {
@@ -42,13 +48,17 @@ function live(
 
 describe('the cart’s totals (CRT-002)', () => {
   it('are the engine’s, from live prices', () => {
-    const priced = priceCart('EUR', [
-      live(line({ quantity: 2, seenPriceAmount: 1500 }), SHIRT),
-      live(line({ id: LINE_B, variantId: OTHER_VARIANT, quantity: 1 }), {
-        ...SHIRT,
-        priceAmount: 4500,
-      }),
-    ]);
+    const priced = priceCart(
+      'EUR',
+      [
+        live(line({ quantity: 2, seenPriceAmount: 1500 }), SHIRT),
+        live(line({ id: LINE_B, variantId: OTHER_VARIANT, quantity: 1 }), {
+          ...SHIRT,
+          priceAmount: 4500,
+        }),
+      ],
+      TAXES,
+    );
 
     expect(priced.totals.subtotal.amount).toBe(8498);
     expect(priced.totals.total.amount).toBe(8498);
@@ -59,10 +69,14 @@ describe('the cart’s totals (CRT-002)', () => {
   });
 
   it('leave out a line no longer sold, which shows its last price', () => {
-    const priced = priceCart('JPY', [
-      live(line({ quantity: 3, seenPriceAmount: 500 }), undefined),
-      live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 1200 }),
-    ]);
+    const priced = priceCart(
+      'JPY',
+      [
+        live(line({ quantity: 3, seenPriceAmount: 500 }), undefined),
+        live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 1200 }),
+      ],
+      TAXES,
+    );
 
     expect(priced.totals.total.amount).toBe(1200);
     expect(priced.lines.get(LINE_A)).toMatchObject({
@@ -72,7 +86,24 @@ describe('the cart’s totals (CRT-002)', () => {
     });
   });
 
+  it('say that prices include tax where the store’s do, and tax only what is taxable', () => {
+    const rates = [{ name: 'VAT', rate: '0.25' }];
+    const priced = priceCart(
+      'EUR',
+      [
+        live(line({ quantity: 1 }), { ...SHIRT, priceAmount: 1000 }),
+        live(line({ id: LINE_B, quantity: 1 }), { ...SHIRT, priceAmount: 1000, taxable: false }),
+      ],
+      { pricesIncludeTax: true, taxShipping: false, rates },
+    );
+    expect(priced.totals).toMatchObject({
+      taxesIncluded: true,
+      taxTotal: { amount: 200 },
+      total: { amount: 2000 },
+    });
+  });
+
   it('are zero for an empty cart', () => {
-    expect(priceCart('KWD', []).totals.total).toEqual({ amount: 0, currency: 'KWD' });
+    expect(priceCart('KWD', [], TAXES).totals.total).toEqual({ amount: 0, currency: 'KWD' });
   });
 });

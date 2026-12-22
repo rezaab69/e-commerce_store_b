@@ -23,7 +23,9 @@ type NavigationLabel =
   | 'settingsGeneral'
   | 'settingsStaff'
   | 'settingsLocations'
-  | 'settingsCustomerAccounts';
+  | 'settingsCustomerAccounts'
+  | 'settingsShipping'
+  | 'settingsTaxes';
 
 type NavigationPath =
   | '/stores/$storeId'
@@ -39,7 +41,9 @@ type NavigationPath =
   | '/stores/$storeId/settings/general'
   | '/stores/$storeId/settings/staff'
   | '/stores/$storeId/settings/locations'
-  | '/stores/$storeId/settings/customer-accounts';
+  | '/stores/$storeId/settings/customer-accounts'
+  | '/stores/$storeId/settings/shipping'
+  | '/stores/$storeId/settings/taxes';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -64,7 +68,8 @@ export interface VisibleEntry {
 /**
  * UX §3 as far as it is built: Home; Products with All products, Collections, Inventory and
  * Imports & exports; Customers; Content with Menus and the Media library; Online store with Themes;
- * Settings with General, Staff & permissions, Locations and Customer accounts.
+ * Settings with General, Staff & permissions, Locations, Customer accounts, Shipping & delivery and
+ * Taxes.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
@@ -124,6 +129,16 @@ const NAVIGATION: readonly NavigationEntry[] = [
       {
         label: 'settingsCustomerAccounts',
         to: '/stores/$storeId/settings/customer-accounts',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsShipping',
+        to: '/stores/$storeId/settings/shipping',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsTaxes',
+        to: '/stores/$storeId/settings/taxes',
         permission: 'settings:read',
       },
     ],

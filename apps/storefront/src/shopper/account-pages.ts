@@ -10,6 +10,13 @@ import {
   type CustomerAddress,
   type CustomerProfile,
 } from '@sb/contracts';
+import {
+  addressFormat,
+  type AddressFormat,
+  addressLines,
+  isAddressCountry,
+  regionOptions,
+} from '@sb/core/addresses';
 import { countryOptions, textDirection } from '@sb/i18n';
 import type { z } from 'zod';
 
@@ -22,6 +29,8 @@ export type ProfileBody = z.output<typeof CustomerProfile>;
 /** What every page is drawn with. */
 export interface AccountLook {
   readonly storeName: string;
+  /** The store's country: a new address starts in it. */
+  readonly countryCode: string;
   /** The store's language. */
   readonly locale: string;
   readonly t: Translator;
@@ -354,17 +363,18 @@ ${[
   );
 }
 
-/** An address on lines, as on an envelope; its order per country comes with P4-WP4. */
-function addressLines(address: AddressBody, countries: ReadonlyMap<string, string>): string[] {
+/** An address as its country writes it, for a reader of the store's language (I18N-002). */
+function envelopeOf(
+  address: AddressBody,
+  countries: ReadonlyMap<string, string>,
+  locale: string,
+): readonly string[] {
+  const { firstName, lastName, countryCode, phone } = address;
   return [
-    `${address.firstName} ${address.lastName}`,
-    address.company,
-    address.address1,
-    address.address2,
-    [address.postalCode, address.city, address.regionCode].filter((part) => part !== '').join(' '),
-    countries.get(address.countryCode) ?? address.countryCode,
-    address.phone,
-  ].filter((line) => line.trim() !== '');
+    ...addressLines({ ...address, name: `${firstName} ${lastName}` }, locale),
+    countries.get(countryCode) ?? countryCode,
+    phone,
+  ].filter((line) => line !== '');
 }
 
 const countriesIn = (locale: string) => countryOptions(catalogLocale(locale));
@@ -379,7 +389,7 @@ export function addressesPage(
   const cards = addresses.map(
     (address) => markup`<li class="card">
 ${address.isDefault ? markup`<p class="tag">${t('storefront.account.defaultAddress')}</p>` : null}
-<address>${addressLines(address, countries).map((line) => markup`${line}<br>`)}</address>
+<address>${envelopeOf(address, countries, look.locale).map((line) => markup`${line}<br>`)}</address>
 <a class="link" href="${ADDRESSES}/${address.id}" aria-label="${t('storefront.account.editNamed', {
       address: address.address1,
     })}">${t('storefront.account.edit')}</a>
@@ -399,31 +409,51 @@ ${
   );
 }
 
-/** The address form's fields in order: name, autocomplete token, longest value. */
-const ADDRESS_FIELDS = [
-  ['firstName', 'given-name', CUSTOMER_NAME_MAX_LENGTH],
-  ['lastName', 'family-name', CUSTOMER_NAME_MAX_LENGTH],
-  ['company', 'organization', 200],
-  ['address1', 'address-line1', 200],
-  ['address2', 'address-line2', 200],
-  ['postalCode', 'postal-code', 20],
-  ['city', 'address-level2', 100],
-  ['regionCode', 'address-level1', 100],
-  ['countryCode', 'country', 2],
-  ['phone', 'tel', CUSTOMER_PHONE_MAX_LENGTH],
-] as const;
+/** The fields of an address form: autocomplete token, longest value. */
+const ADDRESS_FIELDS = {
+  firstName: ['given-name', CUSTOMER_NAME_MAX_LENGTH],
+  lastName: ['family-name', CUSTOMER_NAME_MAX_LENGTH],
+  company: ['organization', 200],
+  address1: ['address-line1', 200],
+  address2: ['address-line2', 200],
+  postalCode: ['postal-code', 20],
+  city: ['address-level2', 100],
+  regionCode: ['address-level1', 100],
+  countryCode: ['country', 2],
+  phone: ['tel', CUSTOMER_PHONE_MAX_LENGTH],
+} as const;
+
+type AddressFormField = keyof typeof ADDRESS_FIELDS;
 
 const WIDE: ReadonlySet<string> = new Set(['company', 'address1', 'address2']);
 
 /** The names of the fields an address form posts. */
-export const ADDRESS_FIELD_NAMES = ADDRESS_FIELDS.map(([name]) => name);
+// Verified boundary: the keys of the object above.
+export const ADDRESS_FIELD_NAMES = Object.keys(ADDRESS_FIELDS) as readonly AddressFormField[];
+
+/** What the country calls a field of its addresses, in the store's language. */
+function addressLabel(t: Translator, name: AddressFormField, format: AddressFormat): string {
+  const { cityLabel, postalLabel, regionLabel } = format;
+  if (name === 'city') {
+    return t(`address.city.${cityLabel === 'post_town' ? 'postTown' : cityLabel}`);
+  }
+  if (name === 'postalCode') return t(`address.postal.${postalLabel}`);
+  if (name === 'regionCode') {
+    return t(`address.region.${regionLabel === 'do_si' ? 'doSi' : regionLabel}`);
+  }
+  return t(`storefront.account.${name}`);
+}
 
 /** What the form of an address starts with. */
 export function addressValues(address: AddressBody): FormValues {
-  return Object.fromEntries(ADDRESS_FIELDS.map(([name]) => [name, address[name]]));
+  return Object.fromEntries(ADDRESS_FIELD_NAMES.map((name) => [name, address[name]]));
 }
 
-/** The form of a new address, or of `address`, which can also be deleted. */
+/**
+ * The form of a new address, or of `address`, which can also be deleted. It has the fields of the
+ * chosen country in its order (CHK-003); without a script, another country is a page of its own,
+ * asked for with `?country=`.
+ */
 export function addressPage(
   look: AccountLook,
   address: AddressBody | null,
@@ -437,24 +467,36 @@ export function addressPage(
   const action = address === null ? NEW_ADDRESS : `${ADDRESSES}/${address.id}`;
   const problem =
     message ?? (Object.keys(errors).length === 0 ? null : t('storefront.account.problem'));
-  const fields = ADDRESS_FIELDS.map(([name, autocomplete, maxLength]) => {
-    const required = name === 'address1' || name === 'countryCode';
-    const label = t(`storefront.account.${name}`);
+  const countries = countriesIn(look.locale);
+  const chosen = values.countryCode ?? '';
+  const countryCode = isAddressCountry(chosen) ? chosen : look.countryCode;
+  const format = addressFormat(countryCode);
+  const regions = regionOptions(countryCode, look.locale);
+  const required = new Set<string>(
+    format.fields.flatMap((entry) => (entry.required ? [entry.name] : [])),
+  );
+  const names: readonly AddressFormField[] = [
+    'firstName',
+    'lastName',
+    'company',
+    ...format.fields.map(({ name }) => name),
+    'phone',
+  ];
+  const fields = names.map((name) => {
+    const [autocomplete, maxLength] = ADDRESS_FIELDS[name];
+    const label = addressLabel(t, name, format);
     return field({
       name,
-      label: required ? label : t('storefront.account.optional', { label }),
+      label: required.has(name) ? label : t('storefront.account.optional', { label }),
       value: values[name] ?? '',
       error: errors[name],
       autocomplete,
       maxLength,
-      required,
+      required: required.has(name),
       wide: WIDE.has(name),
       ...(name === 'phone' ? { type: 'tel' as const } : {}),
-      ...(name === 'countryCode'
-        ? {
-            options: countriesIn(look.locale),
-            placeholder: t('storefront.account.chooseCountry'),
-          }
+      ...(name === 'regionCode'
+        ? { options: regions, placeholder: t('storefront.account.chooseRegion') }
         : {}),
     });
   });
@@ -469,7 +511,18 @@ export function addressPage(
     'addresses',
     t(address === null ? 'storefront.account.addAddress' : 'storefront.account.editAddress'),
     markup`${problemNotice(problem)}
+<form method="get" action="${action}">
+<div class="fields">
+<div><label for="country">${t('storefront.account.countryCode')}</label>
+<select id="country" name="country" autocomplete="country">${countries.map(
+      ({ value, label }) =>
+        markup`<option value="${value}"${value === countryCode ? markup` selected` : null}>${label}</option>`,
+    )}</select></div>
+</div>
+<div class="actions"><button class="plain">${t('storefront.account.changeCountry')}</button></div>
+</form>
 <form method="post" action="${action}" novalidate>
+<input type="hidden" name="countryCode" value="${countryCode}">
 <div class="fields">
 ${fields}
 ${isDefault}

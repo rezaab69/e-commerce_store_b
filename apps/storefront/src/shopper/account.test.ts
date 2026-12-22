@@ -123,6 +123,7 @@ async function ask(
       }),
     look: {
       storeName: 'Lamps <& Co>',
+      countryCode: 'GB',
       locale: 'en',
       t: translatorFor('en'),
       variables: { '--sb-color-accent': '#123456' },
@@ -408,7 +409,7 @@ describe('addresses', () => {
       cookie: COOKIE,
     });
     expect(body).toContain(
-      'Ada Byron<br>12 St James’s Square<br>SW1Y 4JH London<br>United Kingdom',
+      'Ada Byron<br>12 St James’s Square<br>London<br>SW1Y 4JH<br>United Kingdom',
     );
     expect(body).toContain('Default address');
     expect(body).toContain('The address was saved.');
@@ -418,7 +419,9 @@ describe('addresses', () => {
 
   it('add one', async () => {
     const { body } = await ask('/account/addresses/new', [], { cookie: COOKIE });
-    expect(body).toContain('<option value="GB">United Kingdom</option>');
+    expect(body).toContain('<option value="GB" selected>United Kingdom</option>');
+    expect(body).toContain('Town or city');
+    expect(body).not.toContain('name="regionCode"');
     expect(body).not.toContain('Delete');
     const { location, calls } = await ask(
       '/account/addresses/new',
@@ -427,6 +430,27 @@ describe('addresses', () => {
     );
     expect(calls[0]?.body).toEqual({ ...fields, isDefault: true });
     expect(location).toBe('/account/addresses?done=address');
+  });
+
+  it('have the fields of the country chosen, in its order (CHK-003)', async () => {
+    const { body } = await ask('/account/addresses/new?country=US', [], { cookie: COOKIE });
+    expect(body).toContain('<input type="hidden" name="countryCode" value="US">');
+    expect(body).toContain('<option value="CA">California</option>');
+    expect(body).toMatch(/City<\/label>[\s\S]*State<\/label>[\s\S]*ZIP code<\/label>/);
+    const kept = await ask(`/account/addresses/${ADDRESS}?country=DE`, [addresses(HOME)], {
+      cookie: COOKIE,
+    });
+    expect(kept.body).toContain('value="12 St James’s Square"');
+    expect(kept.body).toContain('name="countryCode" value="DE"');
+
+    const wrong = await ask('/account/addresses/new', [], {
+      form: { ...fields, countryCode: 'US', regionCode: 'XX', postalCode: '1' },
+      cookie: COOKIE,
+    });
+    expect(wrong.status).toBe(422);
+    expect(wrong.calls).toEqual([]);
+    expect(wrong.body).toContain('id="regionCode-error">Choose one of the list.');
+    expect(wrong.body).toContain('Use one like 95014.');
   });
 
   it('change and delete one', async () => {
@@ -456,7 +480,7 @@ describe('addresses', () => {
 
   it('say what is missing, what the API refuses, and when there are too many', async () => {
     const missing = await ask('/account/addresses/new', [], {
-      form: { ...fields, address1: ' ', countryCode: '' },
+      form: { ...fields, address1: ' ', city: '' },
       cookie: COOKIE,
     });
     expect(missing.status).toBe(422);
@@ -465,12 +489,12 @@ describe('addresses', () => {
       '/account/addresses/new',
       [
         problem(422, 'validation_error', [
-          { path: 'countryCode', code: 'invalid_country', message: 'x' },
+          { path: 'postalCode', code: 'invalid_postal_code', message: 'x' },
         ]),
       ],
-      { form: { ...fields, countryCode: 'ZZ' }, cookie: COOKIE },
+      { form: fields, cookie: COOKIE },
     );
-    expect(refused.body).toContain('id="countryCode-error">Check this field.');
+    expect(refused.body).toContain('id="postalCode-error">This does not match the country.');
     const full = await ask(
       '/account/addresses/new',
       [problem(422, 'validation_error', [{ path: '', code: 'too_many', message: 'x' }])],

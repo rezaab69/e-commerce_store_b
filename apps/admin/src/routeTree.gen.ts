@@ -38,7 +38,9 @@ import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app
 import { Route as AppStoresStoreIdSettingsCustomerAccountsRouteImport } from './routes/_app/stores/$storeId/settings/customer-accounts';
 import { Route as AppStoresStoreIdSettingsGeneralRouteImport } from './routes/_app/stores/$storeId/settings/general';
 import { Route as AppStoresStoreIdSettingsLocationsRouteImport } from './routes/_app/stores/$storeId/settings/locations';
+import { Route as AppStoresStoreIdSettingsShippingRouteImport } from './routes/_app/stores/$storeId/settings/shipping';
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
+import { Route as AppStoresStoreIdSettingsTaxesRouteImport } from './routes/_app/stores/$storeId/settings/taxes';
 import { Route as AppStoresStoreIdContentMenusIndexRouteImport } from './routes/_app/stores/$storeId/content/menus/index';
 import { Route as AppStoresStoreIdContentMenusMenuIdRouteImport } from './routes/_app/stores/$storeId/content/menus/$menuId';
 import { Route as AppStoresStoreIdContentMenusNewRouteImport } from './routes/_app/stores/$storeId/content/menus/new';
@@ -203,10 +205,22 @@ const AppStoresStoreIdSettingsLocationsRoute =
     path: '/settings/locations',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsShippingRoute =
+  AppStoresStoreIdSettingsShippingRouteImport.update({
+    id: '/settings/shipping',
+    path: '/settings/shipping',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsStaffRoute =
   AppStoresStoreIdSettingsStaffRouteImport.update({
     id: '/settings/staff',
     path: '/settings/staff',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsTaxesRoute =
+  AppStoresStoreIdSettingsTaxesRouteImport.update({
+    id: '/settings/taxes',
+    path: '/settings/taxes',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdContentMenusIndexRoute =
@@ -251,7 +265,9 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
@@ -283,7 +299,9 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/stores/$storeId/collections': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/stores/$storeId/customers': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/inventory': typeof AppStoresStoreIdInventoryIndexRoute;
@@ -319,7 +337,9 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/_app/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/_app/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/_app/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
+  '/_app/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/_app/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/_app/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/_app/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
@@ -354,7 +374,9 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
+    | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/settings/taxes'
     | '/stores/$storeId/collections/'
     | '/stores/$storeId/customers/'
     | '/stores/$storeId/inventory/'
@@ -386,7 +408,9 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
+    | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
+    | '/stores/$storeId/settings/taxes'
     | '/stores/$storeId/collections'
     | '/stores/$storeId/customers'
     | '/stores/$storeId/inventory'
@@ -421,7 +445,9 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/customer-accounts'
     | '/_app/stores/$storeId/settings/general'
     | '/_app/stores/$storeId/settings/locations'
+    | '/_app/stores/$storeId/settings/shipping'
     | '/_app/stores/$storeId/settings/staff'
+    | '/_app/stores/$storeId/settings/taxes'
     | '/_app/stores/$storeId/collections/'
     | '/_app/stores/$storeId/customers/'
     | '/_app/stores/$storeId/inventory/'
@@ -642,11 +668,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsLocationsRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/shipping': {
+      id: '/_app/stores/$storeId/settings/shipping';
+      path: '/settings/shipping';
+      fullPath: '/stores/$storeId/settings/shipping';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsShippingRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/staff': {
       id: '/_app/stores/$storeId/settings/staff';
       path: '/settings/staff';
       fullPath: '/stores/$storeId/settings/staff';
       preLoaderRoute: typeof AppStoresStoreIdSettingsStaffRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/taxes': {
+      id: '/_app/stores/$storeId/settings/taxes';
+      path: '/settings/taxes';
+      fullPath: '/stores/$storeId/settings/taxes';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsTaxesRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
     '/_app/stores/$storeId/content/menus/': {
@@ -687,7 +727,9 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdSettingsCustomerAccountsRoute: typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   AppStoresStoreIdSettingsGeneralRoute: typeof AppStoresStoreIdSettingsGeneralRoute;
   AppStoresStoreIdSettingsLocationsRoute: typeof AppStoresStoreIdSettingsLocationsRoute;
+  AppStoresStoreIdSettingsShippingRoute: typeof AppStoresStoreIdSettingsShippingRoute;
   AppStoresStoreIdSettingsStaffRoute: typeof AppStoresStoreIdSettingsStaffRoute;
+  AppStoresStoreIdSettingsTaxesRoute: typeof AppStoresStoreIdSettingsTaxesRoute;
   AppStoresStoreIdCollectionsIndexRoute: typeof AppStoresStoreIdCollectionsIndexRoute;
   AppStoresStoreIdCustomersIndexRoute: typeof AppStoresStoreIdCustomersIndexRoute;
   AppStoresStoreIdInventoryIndexRoute: typeof AppStoresStoreIdInventoryIndexRoute;
@@ -718,7 +760,9 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdSettingsGeneralRoute: AppStoresStoreIdSettingsGeneralRoute,
   AppStoresStoreIdSettingsLocationsRoute:
     AppStoresStoreIdSettingsLocationsRoute,
+  AppStoresStoreIdSettingsShippingRoute: AppStoresStoreIdSettingsShippingRoute,
   AppStoresStoreIdSettingsStaffRoute: AppStoresStoreIdSettingsStaffRoute,
+  AppStoresStoreIdSettingsTaxesRoute: AppStoresStoreIdSettingsTaxesRoute,
   AppStoresStoreIdCollectionsIndexRoute: AppStoresStoreIdCollectionsIndexRoute,
   AppStoresStoreIdCustomersIndexRoute: AppStoresStoreIdCustomersIndexRoute,
   AppStoresStoreIdInventoryIndexRoute: AppStoresStoreIdInventoryIndexRoute,

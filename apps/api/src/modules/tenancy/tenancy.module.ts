@@ -43,6 +43,7 @@ import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
+import { GetTaxSettings } from './application/tax-settings.ts';
 import { ProvisioningSteps } from './application/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
 import { InvitationAcceptanceController } from './interface/invitation-acceptance.controller.ts';
@@ -222,8 +223,14 @@ class InvitationQueueCloser implements OnApplicationShutdown {
       useFactory: (units: UnitOfWork) =>
         new GetCustomerAccounts({ settings: storeSettingsOf(units) }),
     },
+    {
+      // How a store charges tax, in the open unit of work (P4-WP4).
+      provide: GetTaxSettings,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new GetTaxSettings({ settings: storeSettingsOf(units) }),
+    },
   ],
-  exports: [STORE_ACCESS, ProvisioningSteps, StoreDirectory, GetCustomerAccounts],
+  exports: [STORE_ACCESS, ProvisioningSteps, StoreDirectory, GetCustomerAccounts, GetTaxSettings],
 })
 export class TenancyModule {}
 

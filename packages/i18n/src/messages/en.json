@@ -1,4 +1,35 @@
 {
+  "address": {
+    "city": {
+      "city": "City",
+      "district": "District",
+      "postTown": "Town or city",
+      "suburb": "Suburb"
+    },
+    "region": {
+      "area": "Area",
+      "county": "County",
+      "department": "Department",
+      "district": "District",
+      "doSi": "Province or city",
+      "emirate": "Emirate",
+      "island": "Island",
+      "oblast": "Region",
+      "parish": "Parish",
+      "prefecture": "Prefecture",
+      "province": "Province",
+      "state": "State"
+    },
+    "postal": {
+      "eircode": "Eircode",
+      "pin": "PIN code",
+      "postal": "Postal code",
+      "zip": "ZIP code"
+    },
+    "invalidPostalCode": "This postal code does not match the country.",
+    "invalidPostalCodeLike": "This does not match the country. Use one like {example}.",
+    "unknownRegion": "Choose one of the list."
+  },
   "admin": {
     "shell": {
       "productName": "StoreBuilder",
@@ -32,7 +63,9 @@
       "onlineStore": "Online store",
       "themes": "Themes",
       "customers": "Customers",
-      "settingsCustomerAccounts": "Customer accounts"
+      "settingsCustomerAccounts": "Customer accounts",
+      "settingsShipping": "Shipping & delivery",
+      "settingsTaxes": "Taxes"
     },
     "home": {
       "title": "Home",
@@ -306,7 +339,9 @@
         "settingsGeneral": "Name, contact details, business address, units and order numbers.",
         "settingsStaff": "Who can open this store, and what each person may do.",
         "settingsLocations": "Where the store keeps its stock.",
-        "settingsCustomerAccounts": "Whether customers can sign in to see their details."
+        "settingsCustomerAccounts": "Whether customers can sign in to see their details.",
+        "settingsShipping": "Where you ship and what it costs.",
+        "settingsTaxes": "Tax rates, and whether prices include tax."
       },
       "general": {
         "title": "General",
@@ -500,6 +535,193 @@
         "unsaved": "Unsaved changes",
         "discard": "Discard",
         "save": "Save"
+      },
+      "shipping": {
+        "title": "Shipping & delivery",
+        "description": "The countries you ship to, and what shipping costs.",
+        "loading": "Loading shipping zones",
+        "loadFailed": "The settings could not be loaded",
+        "retry": "Try again",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "empty": "You do not ship anywhere yet",
+        "emptyDescription": "Add a shipping zone: the countries you ship to and the rates shoppers choose from. Until then, shoppers cannot order products that need shipping.",
+        "addZone": "Add zone",
+        "editZoneNamed": "Edit zone {name}",
+        "deleteZone": "Delete zone",
+        "deleteZoneNamed": "Delete zone {name}",
+        "someRegions": "{country} ({count, plural, one {# region} other {# regions}})",
+        "moreCountries": "{countries} and {count, plural, one {# more country} other {# more countries}}",
+        "noRates": "This zone has no rates. Shoppers there cannot order products that need shipping until you add one.",
+        "addRate": "Add rate",
+        "addRateNamed": "Add rate to {name}",
+        "rates": "Rates of {name}",
+        "columns": {
+          "name": "Rate",
+          "condition": "Applies to",
+          "price": "Price",
+          "estimate": "Delivery time",
+          "actions": "Actions"
+        },
+        "free": "Free",
+        "inactive": "Off",
+        "edit": "Edit",
+        "editRateNamed": "Edit rate {name}",
+        "delete": "Delete",
+        "deleteRateNamed": "Delete rate {name}",
+        "conditions": {
+          "all": "Every order",
+          "orderFrom": "Orders from {min}",
+          "orderBelow": "Orders below {max}",
+          "orderBetween": "Orders from {min} to below {max}",
+          "weightFrom": "From {min}",
+          "weightBelow": "Below {max}",
+          "weightBetween": "From {min} to below {max}"
+        },
+        "zone": {
+          "addTitle": "Add shipping zone",
+          "editTitle": "Edit shipping zone",
+          "description": "All countries of a zone share the same rates. A country can be in one zone only.",
+          "name": "Name",
+          "nameHelp": "Only you see it.",
+          "countries": "Countries",
+          "search": "Search countries",
+          "noMatch": "No country matches.",
+          "inZone": "{country} (in {zone})",
+          "selected": "{count, plural, =0 {No country selected} one {# country selected} other {# countries selected}}",
+          "regionsOf": "Regions of {country}",
+          "regionsHelp": "Select none to ship to the whole country.",
+          "save": "Save zone",
+          "saved": "Zone saved",
+          "errors": {
+            "name": {
+              "tooSmall": "Give the zone a name."
+            },
+            "countries": {
+              "required": "Select at least one country.",
+              "taken": "A country you selected was added to another zone meanwhile. Close this window and try again."
+            }
+          }
+        },
+        "rate": {
+          "addTitle": "Add rate",
+          "editTitle": "Edit rate",
+          "description": "For {zone}. Shoppers see the name, the price and the delivery time.",
+          "save": "Save rate",
+          "saved": "Rate saved",
+          "fields": {
+            "name": "Name",
+            "kind": "Depends on",
+            "price": "Price ({currency})",
+            "minAmount": "From order value ({currency})",
+            "maxAmount": "Below order value ({currency})",
+            "minWeight": "From weight ({unit})",
+            "maxWeight": "Below weight ({unit})",
+            "deliveryEstimate": "Delivery time (optional)",
+            "isActive": "Offer this rate"
+          },
+          "nameHelp": "For example, Standard or Express.",
+          "priceHelp": "Enter 0 for free shipping.",
+          "maxHelp": "Leave empty for no limit.",
+          "estimateHelp": "For example, 2–4 working days.",
+          "kinds": {
+            "flat": "Nothing: the same price for every order",
+            "priceBased": "The value of the order",
+            "weightBased": "The weight of the order"
+          },
+          "errors": {
+            "name": {
+              "tooSmall": "Give the rate a name."
+            },
+            "price": {
+              "required": "Enter a price, or 0 for free."
+            },
+            "maxValue": {
+              "belowMinimum": "The upper limit must be above the lower one."
+            }
+          }
+        },
+        "cancel": "Cancel",
+        "deleted": "Deleted",
+        "deleteFailed": "It was not deleted",
+        "deleteZoneTitle": "Delete the zone {name}?",
+        "deleteZoneDescription": "Its rates are deleted too. Shoppers in its countries can no longer order products that need shipping.",
+        "deleteRateTitle": "Delete the rate {name}?",
+        "deleteRateDescription": "Shoppers can no longer choose it."
+      },
+      "taxes": {
+        "title": "Taxes",
+        "description": "How your store charges tax.",
+        "loading": "Loading tax settings",
+        "loadFailed": "The settings could not be loaded",
+        "retry": "Try again",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "calculation": "Prices",
+        "fields": {
+          "pricesIncludeTax": "Prices include tax",
+          "taxShipping": "Charge tax on shipping"
+        },
+        "pricesIncludeTaxHelp": "When on, the tax is part of the price shoppers see. When off, it is added at checkout. Your prices themselves do not change.",
+        "taxShippingHelp": "Uses the same rates as the products.",
+        "saved": "Settings saved",
+        "saveFailed": "The settings were not saved",
+        "conflictTitle": "The store’s settings changed while you were here",
+        "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save",
+        "rates": "Tax rates",
+        "ratesDescription": "Shoppers pay the rates of the place the order goes to. A country’s rates and those of its region are added together.",
+        "ratesLoading": "Loading tax rates",
+        "exempt": "To sell a product without tax, open it and turn off “Charge tax on this product”.",
+        "noRates": "No tax rates yet, so no tax is charged.",
+        "addRate": "Add tax rate",
+        "columns": {
+          "place": "Charged in",
+          "name": "Tax",
+          "rate": "Rate",
+          "actions": "Actions"
+        },
+        "wholeCountry": "Whole country",
+        "edit": "Edit",
+        "editNamed": "Edit {name} in {place}",
+        "delete": "Delete",
+        "deleteNamed": "Delete {name} in {place}",
+        "rate": {
+          "addTitle": "Add tax rate",
+          "editTitle": "Edit tax rate",
+          "description": "Ask your tax office or adviser which rates you must charge.",
+          "save": "Save tax rate",
+          "saved": "Tax rate saved",
+          "chooseCountry": "Choose a country",
+          "fields": {
+            "countryCode": "Country",
+            "regionCode": "Region",
+            "name": "Name",
+            "percent": "Rate (%)"
+          },
+          "nameHelp": "As receipts show it, such as VAT.",
+          "errors": {
+            "countryCode": {
+              "invalidFormat": "Choose a country.",
+              "unknownCountry": "Choose a country."
+            },
+            "name": {
+              "tooSmall": "Give the tax a name.",
+              "taken": "This place has a tax of this name already."
+            },
+            "percent": {
+              "invalidFormat": "Enter a percentage from 0 to 100, such as 19."
+            },
+            "regionCode": {
+              "unknownRegion": "Choose one of the list."
+            }
+          }
+        },
+        "cancel": "Cancel",
+        "deleted": "Tax rate deleted",
+        "deleteFailed": "The tax rate was not deleted",
+        "deleteTitle": "Delete {name} in {place}?",
+        "deleteDescription": "It is no longer charged on new orders."
       }
     },
     "lists": {
@@ -1043,12 +1265,10 @@
           "company": "Company",
           "address1": "Address",
           "address2": "Apartment, suite, etc.",
-          "city": "City",
-          "regionCode": "State or province",
-          "postalCode": "Postal code",
           "countryCode": "Country",
           "phone": "Phone",
-          "isDefault": "Use as the default address"
+          "isDefault": "Use as the default address",
+          "optional": "{label} (optional)"
         },
         "chooseCountry": "Choose a country",
         "save": "Save address",
@@ -1061,15 +1281,29 @@
         "deleteConfirm": "Delete address",
         "errors": {
           "address1": {
-            "tooSmall": "Enter the address."
+            "tooSmall": "Enter the address.",
+            "required": "Enter the address."
           },
           "countryCode": {
-            "invalidFormat": "Choose a country."
+            "invalidFormat": "Choose a country.",
+            "unknownCountry": "Choose a country."
           },
           "phone": {
             "invalidFormat": "Use digits, spaces and + ( ) . - only."
+          },
+          "city": {
+            "required": "Fill in this field."
+          },
+          "regionCode": {
+            "required": "Choose one of the list.",
+            "unknownRegion": "Choose one of the list."
+          },
+          "postalCode": {
+            "required": "Fill in this field.",
+            "invalidPostalCode": "This postal code does not match the country."
           }
-        }
+        },
+        "chooseRegion": "Choose from the list"
       }
     },
     "inventory": {
@@ -1667,11 +1901,10 @@
       "company": "Company",
       "address1": "Address",
       "address2": "Apartment, suite, etc.",
-      "city": "City",
-      "regionCode": "State or province",
-      "postalCode": "Postal code",
       "countryCode": "Country",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "changeCountry": "Change country",
+      "chooseRegion": "Choose from the list"
     }
   },
   "ui": {

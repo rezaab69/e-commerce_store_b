@@ -38,6 +38,7 @@ export interface LiveVariant {
   readonly priceAmount: number;
   readonly title: string;
   readonly productTitle: string;
+  readonly taxable: boolean;
 }
 
 /** How many units can be bought: `available` limits only when `limited`. */

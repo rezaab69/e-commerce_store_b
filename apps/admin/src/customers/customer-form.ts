@@ -1,6 +1,8 @@
 // The values of the customer form and of an address's, and what the API is sent for them (CUS-001).
 // Both check themselves with the API's own contracts.
 import { createCustomer, CustomerAddressInput } from '@sb/contracts';
+import { addressFormat, addressIssues, normalizeAddress } from '@sb/core/addresses';
+import type { Resolver } from 'react-hook-form';
 import type { z } from 'zod';
 
 import type { Customer } from '../api.ts';
@@ -64,9 +66,8 @@ export function customerFieldOf(path: string): keyof CustomerValues | null {
   return CUSTOMER_FIELDS.find((field) => path === field || path.startsWith(`${field}[`)) ?? null;
 }
 
-export const addressSchema = CustomerAddressInput;
-export type AddressInput = z.input<typeof addressSchema>;
-export type AddressBody = z.output<typeof addressSchema>;
+export type AddressInput = z.input<typeof CustomerAddressInput>;
+export type AddressBody = z.output<typeof CustomerAddressInput>;
 export type CustomerAddress = Customer['addresses'][number];
 
 export const ADDRESS_FIELDS = [
@@ -92,6 +93,37 @@ export function addressValues(address: CustomerAddress | null, countryCode: stri
     isDefault: address?.isDefault ?? false,
   };
 }
+
+/** What the fields the country's form does not show hold: nothing. */
+function shownFields(values: AddressInput): AddressInput {
+  const shown = new Set<string>(addressFormat(values.countryCode).fields.map(({ name }) => name));
+  const hidden = (['city', 'regionCode', 'postalCode'] as const).filter((name) => !shown.has(name));
+  return { ...values, ...Object.fromEntries(hidden.map((name) => [name, ''])) };
+}
+
+/** Checks an address with the API's contract, then as its country needs it (CHK-003). */
+export const addressResolver: Resolver<AddressInput, unknown, AddressBody> = (values) => {
+  const shown = shownFields(values);
+  const parsed = CustomerAddressInput.safeParse(shown);
+  const {
+    countryCode,
+    address1,
+    address2 = '',
+    city = '',
+    regionCode = '',
+    postalCode = '',
+  } = shown;
+  const ofCountry = addressIssues(
+    normalizeAddress({ countryCode, address1, address2, city, regionCode, postalCode }),
+  );
+  if (parsed.success && ofCountry.length === 0) {
+    return { values: normalizeAddress(parsed.data), errors: {} };
+  }
+  const errors: Record<string, { type: string }> = {};
+  for (const { path, code } of ofCountry) errors[path] = { type: code };
+  for (const { path, code } of parsed.error?.issues ?? []) errors[String(path[0])] = { type: code };
+  return { values: {}, errors };
+};
 
 /** The customer's name, or the email for one who never gave a name. */
 export function customerName({

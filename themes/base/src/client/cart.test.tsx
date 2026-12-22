@@ -26,6 +26,7 @@ const LABELS: CartLabels = {
   discount: 'Discount',
   total: 'Total',
   later: 'Shipping and taxes are worked out at checkout.',
+  laterWithTax: 'Taxes are included. Shipping is worked out at checkout.',
   note: 'Note for the store',
 };
 
@@ -55,6 +56,7 @@ function cartOf(lines: ShownCartLine[], changes: Partial<ShownCart> = {}): Shown
     subtotal: '$50.00',
     discount: null,
     total: '$48.00',
+    taxesIncluded: false,
     note: '',
     checkoutReady: true,
     announcement: `${String(itemCount)} items`,
@@ -140,6 +142,19 @@ describe('the cart’s contents', () => {
     expect(screen.getByRole('link', { name: 'View cart' })).toBeTruthy();
     expect(screen.queryByLabelText('Note for the store')).toBeNull();
   });
+
+  it.each([
+    [false, LABELS.later],
+    [true, LABELS.laterWithTax],
+  ])(
+    'tell what checkout still adds; prices with tax: %s (TAX-001)',
+    async (taxesIncluded, text) => {
+      answers(cartOf([line('a')], { taxesIncluded }));
+      render(contents());
+      await answered();
+      expect(screen.getByText(text)).toBeTruthy();
+    },
+  );
 
   it('say that the cart is empty, with a way on', async () => {
     answers(cartOf([]));

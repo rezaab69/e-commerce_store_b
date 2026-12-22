@@ -40,6 +40,7 @@ function cartOf(lines: ShownCartLine[], changes: Partial<ShownCart> = {}): Shown
     subtotal: `$${String(count)}.00`,
     discount: null,
     total: `$${String(count)}.00`,
+    taxesIncluded: false,
     note: '',
     checkoutReady: count > 0,
     announcement: `${String(count)} items`,

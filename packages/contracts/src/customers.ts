@@ -2,7 +2,9 @@
 // API staff list, create and edit a store's customers. In the Storefront API a shopper asks for a
 // one-time code by email, exchanges it for a session of that one store, and reaches the account
 // with the session's token in `X-Customer-Token`. The answer to a request for a code never tells
-// whether the store knows the email. Nothing here is cacheable.
+// whether the store knows the email. An address has the fields its country needs (CHK-003): which are
+// required, the regions and the postal code are checked by the use cases with `@sb/core/addresses`,
+// and refused with 422. Nothing here is cacheable.
 import { z } from 'zod';
 
 import { EmailAddress } from './auth.ts';
@@ -45,9 +47,16 @@ const addressFields = {
   address1: z.string().trim().min(1).max(200),
   address2: z.string().trim().max(200),
   city: z.string().trim().max(100),
-  regionCode: z.string().trim().max(100).meta({
-    description: 'The state, province or region; its form per country comes with P4-WP4.',
-  }),
+  regionCode: z
+    .string()
+    .trim()
+    .max(100)
+    .meta({
+      description:
+        'The state, province or region: the part after the country in its ISO 3166-2 code, such as ' +
+        '`CA`. A name the platform knows is accepted and answered as its code. Empty where the ' +
+        'country’s addresses name no region.',
+    }),
   postalCode: z.string().trim().max(20),
   countryCode: z
     .string()

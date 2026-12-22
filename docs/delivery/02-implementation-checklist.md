@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 3 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 4 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **32** | |
+| | **Total** | **82** | **33** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1760,12 +1760,36 @@ Notes:
 
 **Covers:** FUL-001, FUL-003, TAX-001, TAX-002, CHK-003 · **Depends on:** P4-WP1 · **Spec:** [Commerce flows §10–11][flows] · [Data model §7][data]
 
-- [ ] P4.4.1 — Address model and country dataset: formats, required fields, regions, postal-code patterns; shared validation
-- [ ] P4.4.2 — Schema: `shipping_zones`, `shipping_rates`; rate types flat, price-based and weight-based
-- [ ] P4.4.3 — Rate resolution for an address and a cart; carts without shippable lines skip shipping
-- [ ] P4.4.4 — Schema `tax_rates`; store tax settings; `TaxProvider` port with the rate-table adapter
-- [ ] P4.4.5 — Admin: Settings → Shipping & delivery; Settings → Taxes
-- [ ] Verify — a matrix of addresses and carts produces the expected rates and tax amounts
+- [x] P4.4.1 — Address model and country dataset: formats, required fields, regions, postal-code patterns; shared validation
+- [x] P4.4.2 — Schema: `shipping_zones`, `shipping_rates`; rate types flat, price-based and weight-based
+- [x] P4.4.3 — Rate resolution for an address and a cart; carts without shippable lines skip shipping
+- [x] P4.4.4 — Schema `tax_rates`; store tax settings; `TaxProvider` port with the rate-table adapter
+- [x] P4.4.5 — Admin: Settings → Shipping & delivery; Settings → Taxes
+- [x] Verify — a matrix of addresses and carts produces the expected rates and tax amounts
+
+Notes:
+
+- **Addresses** (P4.4.1): `@sb/core/addresses`, generated from libaddressinput (CC BY 4.0) by `pnpm gen:address-data`; commerce flows §11.1 has the rules. The API checks customers' addresses with it, and the admin's dialog and the account's form show the fields of the chosen country. Addresses saved before stay as they are until edited.
+- **Shipping** (P4.4.2, P4.4.3): the `shipping` module, migration `0023`. `ShippingQuotes` tells "does not ship there" from "no rate for this cart". The Storefront API's `/carts/{id}/shipping-rates` comes with the checkout (P4-WP7), which is its first caller.
+- **Taxes** (P4.4.4): the `tax` module. `StoreTaxes.forSale` waits for the checkout too. The cart has no destination, so it computes no tax; it says whether prices include it (base theme 1.7.0).
+- **Admin** (P4.4.5): Settings → Shipping & delivery, and Settings → Taxes.
+- **New stores ship nowhere and charge no tax** until the merchant adds a zone and rates; launch readiness should check the zone (P5). The demo stores have both.
+- **Follow-up of P4-WP2, not fixed here.** A shopper who presses "Add to cart" before the page's script has run sends a form without the variant, because the fallback list is in `noscript`; they reach an empty cart. A fix has to know the variant picked before hydration.
+- **Coverage.** The API's unit coverage leaves out the two modules' PostgreSQL repositories; `shipping-tax.int.test.ts` runs them.
+- Results:
+
+  | Check | Result |
+  | --- | --- |
+  | Verify: the matrix of addresses and carts (`shipping-tax.int.test.ts`) | Passed: rates and tax amounts, with prices without and with tax, shipping taxed, regions, and carts with nothing to ship |
+  | Unit tests with coverage floors | API 1340 passed (branches 80.6%, floor 80%); admin 206; storefront 318; theme SDK 218; base theme 70; contracts 245; core 191; db 95; i18n 1533; generators 16. One flag test of the API timed out once beside other suites; the whole suite passed when run again |
+  | Integration tests | API: every file, run in parts; db 54 passed. One media test failed once beside the code scan, on a file the worker had not deleted yet, and passed when run again |
+  | End-to-end | All twelve specs passed on desktop and mobile against the development servers, the new `shipping-taxes.spec.ts` among them. A cart test and a keyboard test failed first, while the server compiled its routes, and passed when run again |
+  | JavaScript per template | Within 170 KB gzip on every template; the admin starts with 223.1 of 300 kB |
+  | Lighthouse | Failed once on total blocking time (604 and 775 ms, limit 600), then passed on the same build; the machine was busy |
+  | Contracts, migrations | `api:diff`: no breaking change; `db:check` passed |
+  | Security | `security:audit`, `licenses` and `secrets` (commits only) passed; `code` passed, with two false positives annotated |
+  | ESLint, `tsc` (the changed packages), Prettier, dependency-cruiser, knip | Passed |
+  | Not run locally | Visual baselines (the base theme's text changes only where prices include tax), the k6 load baseline, `security:workflows`, container images, and the whole-repository `pnpm lint`, `typecheck` and `test` |
 
 ### P4-WP5 — Discount codes
 

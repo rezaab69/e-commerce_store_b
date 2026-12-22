@@ -10,6 +10,7 @@ import type {
   CustomerAccountsRecord,
   GeneralSettingsRecord,
   StoreSettingsRepository,
+  TaxSettingsRecord,
 } from '../application/ports.ts';
 import { type GeneralDocument, readGeneralDocument } from '../domain/general-settings.ts';
 
@@ -41,6 +42,12 @@ function recordOf(row: GeneralRow): GeneralSettingsRecord {
 
 const customerAccountsColumns = {
   document: storeSettings.customerAccounts,
+  version: storeSettings.version,
+};
+
+const taxColumns = {
+  pricesIncludeTax: storeSettings.pricesIncludeTax,
+  taxShipping: storeSettings.taxShipping,
   version: storeSettings.version,
 };
 
@@ -118,6 +125,32 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
       .returning(customerAccountsColumns);
     return row === undefined ? null : customerAccountsOf(row);
+  }
+
+  async readTaxes(): Promise<TaxSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(taxColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row ?? null;
+  }
+
+  async writeTaxes(
+    { pricesIncludeTax, taxShipping }: Omit<TaxSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<TaxSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        pricesIncludeTax,
+        taxShipping,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(taxColumns);
+    return row ?? null;
   }
 
   async touch(now: Date): Promise<void> {

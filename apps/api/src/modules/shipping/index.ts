@@ -1,0 +1,4 @@
+// The public interface of the shipping module (system architecture §6.2): the only file
+// other modules may import. Export the NestJS module and what other modules may call.
+export { ShippingQuotes } from './application/quotes.ts';
+export { ShippingModule } from './shipping.module.ts';
