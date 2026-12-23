@@ -33,7 +33,12 @@ describe('the cart tables', () => {
       getTableConfig(carts)
         .checks.map(({ name }) => name)
         .sort(),
-    ).toEqual(['carts_status_check', 'carts_token_hash_check', 'carts_version_check']);
+    ).toEqual([
+      'carts_locked_check',
+      'carts_status_check',
+      'carts_token_hash_check',
+      'carts_version_check',
+    ]);
     expect(CART_STATUSES).toEqual(['active', 'locked', 'completed', 'expired']);
     expect(getTableConfig(cartLines).checks.map(({ name }) => name)).toContain(
       'cart_lines_quantity_check',

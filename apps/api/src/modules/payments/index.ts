@@ -2,8 +2,10 @@
 // other modules may import. Export the NestJS module and what other modules may call.
 export { PaymentsModule, PaymentsWorkerModule } from './payments.module.ts';
 /** For the checkout (P4-WP7): what a shopper may pay with, and the payments themselves. */
-export { PaymentMethods } from './application/methods.ts';
-export { PaymentSessions } from './application/sessions.ts';
+export { type OfferedMethod, PaymentMethods } from './application/methods.ts';
+export { PaymentSessions, SESSION_LIFETIME_MS } from './application/sessions.ts';
+export type { PaymentSession } from './application/ports.ts';
+export type { PaymentMethod } from './domain/method.ts';
 export {
   PaymentCheckProcessor,
   PaymentNightlyProcessor,

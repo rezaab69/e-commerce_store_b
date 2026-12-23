@@ -44,7 +44,7 @@ import {
   productTags,
   summaryBody,
 } from './storefront-bodies.ts';
-import { GetCustomerAccounts } from '../../tenancy/index.ts';
+import { GetCheckoutSettings, GetCustomerAccounts } from '../../tenancy/index.ts';
 import {
   cursorKeyOf,
   cursorValuesOf,
@@ -76,6 +76,7 @@ export class StorefrontController {
   readonly #units: UnitOfWork;
   readonly #menus: StorefrontMenus;
   readonly #accounts: GetCustomerAccounts;
+  readonly #checkout: GetCheckoutSettings;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
@@ -83,8 +84,10 @@ export class StorefrontController {
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(StorefrontMenus) menus: StorefrontMenus,
     @Inject(GetCustomerAccounts) accounts: GetCustomerAccounts,
+    @Inject(GetCheckoutSettings) checkout: GetCheckoutSettings,
   ) {
     this.#accounts = accounts;
+    this.#checkout = checkout;
     this.#reads = reads;
     this.#themes = themes;
     this.#units = units;
@@ -105,9 +108,10 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const { theme, accounts } = await this.#units.run(context, async () => ({
+    const { theme, accounts, checkout } = await this.#units.run(context, async () => ({
       theme: await this.#themes.published(),
       accounts: await this.#accounts.execute(),
+      checkout: await this.#checkout.execute(),
     }));
     const reference =
       theme === null
@@ -132,6 +136,13 @@ export class StorefrontController {
         primaryDomain: profile.primaryDomain,
         theme: reference,
         customerAccounts: accounts.enabled,
+        checkout: {
+          phone: checkout.phone,
+          company: checkout.company,
+          orderNotes: checkout.orderNotes,
+          marketingOptIn: checkout.marketingOptIn,
+          termsRequired: checkout.termsRequired,
+        },
       },
       reference === null ? [] : [cacheTags.theme(reference.id)],
     );

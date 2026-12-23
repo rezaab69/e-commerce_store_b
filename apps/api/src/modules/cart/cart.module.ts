@@ -8,14 +8,28 @@ import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
 import { CustomersModule } from '../customers/index.ts';
-import { CartDiscounts, DiscountsModule } from '../discounts/index.ts';
-import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
+import {
+  CartDiscounts,
+  DiscountRedemptions,
+  DiscountsModule,
+  DiscountsWorkerModule,
+} from '../discounts/index.ts';
+import {
+  InventoryAvailability,
+  InventoryModule,
+  InventoryReservations,
+  InventoryWorkerModule,
+} from '../inventory/index.ts';
 import { MediaModule } from '../media/index.ts';
+import { PaymentSessions, PaymentsModule, PaymentsWorkerModule } from '../payments/index.ts';
+import { ShippingModule, ShippingQuotes } from '../shipping/index.ts';
 import { StoreTaxes, TaxModule } from '../tax/index.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
 import { CartUseCases } from './application/carts.ts';
 import { CartCleanup } from './application/cleanup.ts';
+import { CartLocks } from './application/locks.ts';
 import { CART_SCHEDULED_QUEUE } from './cart.tokens.ts';
+import { OutboxCartEvents } from './infrastructure/cart-events.ts';
 import { cartTokens } from './infrastructure/cart-tokens.ts';
 import { cartRepositoryOf } from './infrastructure/postgres-cart-repository.ts';
 import {
@@ -23,6 +37,19 @@ import {
   CartCleanupScheduleProcessor,
 } from './interface/cart-cleanup.processor.ts';
 import { CartsController } from './interface/carts.controller.ts';
+
+/** Carts being paid for: for the checkout, in both processes, and for a change to such a cart. */
+const locksProvider = {
+  provide: CartLocks,
+  inject: [CLOCK, UnitOfWork, PaymentSessions, InventoryReservations, DiscountRedemptions],
+  useFactory: (
+    clock: Clock,
+    units: UnitOfWork,
+    payments: PaymentSessions,
+    stock: InventoryReservations,
+    discounts: DiscountRedemptions,
+  ) => new CartLocks({ clock, units, carts: cartRepositoryOf(units), payments, stock, discounts }),
+};
 
 /** The cart module; its responsibility is its row in system architecture §6.1. */
 @Module({
@@ -32,6 +59,8 @@ import { CartsController } from './interface/carts.controller.ts';
     DiscountsModule,
     InventoryModule,
     MediaModule,
+    PaymentsModule,
+    ShippingModule,
     TaxModule,
   ],
   controllers: [CartsController],
@@ -45,7 +74,9 @@ import { CartsController } from './interface/carts.controller.ts';
         UnitOfWork,
         StorefrontCatalog,
         InventoryAvailability,
+        InventoryReservations,
         CartDiscounts,
+        ShippingQuotes,
         StoreTaxes,
       ],
       useFactory: (
@@ -55,7 +86,9 @@ import { CartsController } from './interface/carts.controller.ts';
         units: UnitOfWork,
         catalog: StorefrontCatalog,
         stock: InventoryAvailability,
+        holds: InventoryReservations,
         discounts: CartDiscounts,
+        shipping: ShippingQuotes,
         taxes: StoreTaxes,
       ) =>
         new CartUseCases({
@@ -64,13 +97,18 @@ import { CartsController } from './interface/carts.controller.ts';
           carts: cartRepositoryOf(units),
           catalog,
           stock,
+          holds,
           discounts,
+          shipping,
           taxes,
+          events: new OutboxCartEvents(units),
           tokens: cartTokens,
           lifetimeDays: env.CART_LIFETIME_DAYS,
         }),
     },
+    locksProvider,
   ],
+  exports: [CartLocks, CartUseCases],
 })
 export class CartModule {}
 
@@ -89,7 +127,12 @@ class CartWorkerResources implements OnApplicationShutdown {
 
 /** The cart module of the worker: the nightly cleanup of every store's carts (P4.2.1). */
 @Module({
-  imports: [TenancyWorkerModule],
+  imports: [
+    DiscountsWorkerModule,
+    InventoryWorkerModule,
+    PaymentsWorkerModule,
+    TenancyWorkerModule,
+  ],
   providers: [
     {
       provide: CART_SCHEDULED_QUEUE,
@@ -110,7 +153,8 @@ class CartWorkerResources implements OnApplicationShutdown {
     },
     CartCleanupProcessor,
     CartCleanupScheduleProcessor,
+    locksProvider,
   ],
-  exports: [CartCleanupProcessor, CartCleanupScheduleProcessor],
+  exports: [CartLocks, CartCleanupProcessor, CartCleanupScheduleProcessor],
 })
 export class CartWorkerModule {}

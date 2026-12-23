@@ -295,7 +295,7 @@ The cart (P4-WP2) has five endpoints on the store's host, `GET /cart/data` and `
 
 Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`/account`) are part of the storefront app but **not** part of any theme ([ADR-018](../adr/0001-foundational-decisions.md)).
 
-- They take branding from the published theme's global settings: colors, fonts, corners. The logo is a setting of the header section, not a global one, so these pages show the store's name.
+- They take branding from the published theme's global settings: colors, fonts, corners. The logo is the `logo` setting of a section of the header, by convention; a theme without one gets the store's name.
 - They never render theme sections, custom CSS, custom HTML, or third-party scripts other than the payment provider's hosted fields.
 - They ship with a strict content-security policy.
 
@@ -306,6 +306,13 @@ The account (P4-WP3, `apps/storefront/src/shopper/account.ts`) has `/account` (o
 - **The session's cookie** is `__Host-sb_customer` over HTTPS, with the attributes of the cart's. Without a session, or with one that ended, every page leads to signing in.
 - **Where a store offers no accounts** (Settings → Customer accounts) `/account` is the theme's 404 page. The base theme's header links to the account only where there is one (`currentStore().customerAccounts`).
 - **In a preview** the account is the live store's.
+
+The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.ts`) are plain HTML too, and share the account's parts (`page-parts.ts`):
+
+- **One address, three steps.** `/checkout` shows the first step the cart is not through: contact and delivery, shipping method, payment. The finished ones are shown above it with a link to change them (`?step=`), and the summary with the discount code is always there, folded on a phone. Every form posts to the store and answers a redirect.
+- **One small script** says what is wrong when a field is left, asks for the form of another country, and guards against sending twice. Everything works without it, and it is allowed by its hash.
+- **Leaving to pay** goes through a page of the store that sends the shopper on: with `form-action 'self'`, browsers also refuse a form's redirect to another origin. **Coming back** is `/checkout/return`, which asks the API to complete the checkout; while there is no outcome it asks again by itself a few times.
+- **The order** is at `/orders/{token}`, for whoever has the address: `no-store`, `noindex`, and without a referrer.
 
 ## 11. Draft mode and preview
 

@@ -22,6 +22,7 @@ import {
 } from '../../runtime/tokens.ts';
 import { GetCustomerAccounts, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
 import { CustomerUseCases } from './application/customers.ts';
+import { OrderCustomers } from './application/order-customers.ts';
 import type { CustomerDependencies, SignInCodeRequests } from './application/ports.ts';
 import { SignInUseCases } from './application/sign-in.ts';
 import {
@@ -55,6 +56,14 @@ function dependencies(clock: Clock, ids: IdGenerator, units: UnitOfWork): Custom
     events: new OutboxCustomerEvents(units),
   };
 }
+
+/** The customers of orders, for the checkout (P4-WP7). */
+const orderCustomersProvider = {
+  provide: OrderCustomers,
+  inject: [CLOCK, ID_GENERATOR, UnitOfWork],
+  useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
+    new OrderCustomers(dependencies(clock, ids, units)),
+};
 
 function signInUseCases(
   env: ApiEnv,
@@ -152,8 +161,9 @@ class EmailQueueCloser implements OnApplicationShutdown {
       useFactory: (signIn: SignInUseCases, accounts: GetCustomerAccounts) =>
         new ShopperSessions(signIn, accounts),
     },
+    orderCustomersProvider,
   ],
-  exports: [ShopperSessions],
+  exports: [OrderCustomers, ShopperSessions],
 })
 export class CustomersModule {}
 
@@ -198,7 +208,13 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     SignInCodeEmailProcessor,
     SignInCleanupProcessor,
     SignInCleanupScheduleProcessor,
+    orderCustomersProvider,
   ],
-  exports: [SignInCodeEmailProcessor, SignInCleanupProcessor, SignInCleanupScheduleProcessor],
+  exports: [
+    OrderCustomers,
+    SignInCodeEmailProcessor,
+    SignInCleanupProcessor,
+    SignInCleanupScheduleProcessor,
+  ],
 })
 export class CustomersWorkerModule {}

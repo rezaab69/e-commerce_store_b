@@ -8,6 +8,7 @@ import type { FetchLike } from '../infrastructure/zarinpal-provider.ts';
 interface StubPayment {
   readonly merchant: string;
   readonly amount: number;
+  readonly callbackUrl: string;
   status: 'IN_BANK' | 'PAID' | 'VERIFIED' | 'REVERSED';
 }
 
@@ -44,6 +45,7 @@ export class ZarinpalStub {
       this.payments.set(authority, {
         merchant: String(body.merchant_id),
         amount: Number(body.amount),
+        callbackUrl: String(body.callback_url),
         status: 'IN_BANK',
       });
       const data = { authority, fee: 1_000, fee_type: 'Merchant', code: 100, message: 'Success' };

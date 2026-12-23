@@ -7,11 +7,13 @@ import { and, eq, sql } from 'drizzle-orm';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
+  CheckoutSettingsRecord,
   CustomerAccountsRecord,
   GeneralSettingsRecord,
   StoreSettingsRepository,
   TaxSettingsRecord,
 } from '../application/ports.ts';
+import { type CheckoutDocument, readCheckoutDocument } from '../domain/checkout-settings.ts';
 import { type GeneralDocument, readGeneralDocument } from '../domain/general-settings.ts';
 
 const generalColumns = {
@@ -42,6 +44,11 @@ function recordOf(row: GeneralRow): GeneralSettingsRecord {
 
 const customerAccountsColumns = {
   document: storeSettings.customerAccounts,
+  version: storeSettings.version,
+};
+
+const checkoutColumns = {
+  document: storeSettings.checkout,
   version: storeSettings.version,
 };
 
@@ -125,6 +132,36 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
       .returning(customerAccountsColumns);
     return row === undefined ? null : customerAccountsOf(row);
+  }
+
+  async readCheckout(): Promise<CheckoutSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(checkoutColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined
+      ? null
+      : { ...readCheckoutDocument(row.document), version: row.version };
+  }
+
+  async writeCheckout(
+    settings: CheckoutDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<CheckoutSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        checkout: sql`${storeSettings.checkout} || ${JSON.stringify(settings)}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(checkoutColumns);
+    return row === undefined
+      ? null
+      : { ...readCheckoutDocument(row.document), version: row.version };
   }
 
   async readTaxes(): Promise<TaxSettingsRecord | null> {

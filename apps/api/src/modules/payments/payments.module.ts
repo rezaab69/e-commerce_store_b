@@ -17,6 +17,7 @@ import {
   SECRET_BOX,
 } from '../../runtime/tokens.ts';
 import { TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
+import { ProviderHealth } from './application/health.ts';
 import { PaymentMethods } from './application/methods.ts';
 import { PaymentNotifications } from './application/notifications.ts';
 import type { NotificationDependencies, SessionDependencies } from './application/ports.ts';
@@ -82,6 +83,7 @@ const providers = [
       errors: ErrorReporter,
     ): SessionDependencies & NotificationDependencies => ({
       clock,
+      health: new ProviderHealth(clock),
       ids,
       providers: adapters,
       vault: new SecretBoxVault(box),
@@ -172,6 +174,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     PaymentNightlyScheduleProcessor,
   ],
   exports: [
+    PaymentSessions,
     PaymentCheckProcessor,
     PaymentNotificationProcessor,
     PaymentNightlyProcessor,

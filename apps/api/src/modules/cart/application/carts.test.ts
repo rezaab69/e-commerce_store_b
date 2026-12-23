@@ -508,3 +508,117 @@ describe('a discount code (P4.5.4)', () => {
     ]);
   });
 });
+
+describe('the checkout’s part of a cart (CHK-001, CHK-003, CHK-005)', () => {
+  const ADDRESS = {
+    firstName: 'Ada',
+    lastName: 'Lovelace',
+    company: '',
+    address1: ' Hauptstraße 1 ',
+    address2: '',
+    city: 'Berlin',
+    regionCode: '',
+    postalCode: '10115',
+    countryCode: 'DE',
+  };
+
+  async function shipped() {
+    const bed = cartTestbed();
+    bed.rates.push(
+      { code: 'free', amount: 0, minimum: 10_000 },
+      { code: 'std', amount: 490, minimum: 0 },
+    );
+    bed.taxRates.push({ name: 'MwSt', rate: '0.19' });
+    const variant = bed.addVariant(4_000, { available: 5, limited: true });
+    const key = await newCart(bed);
+    value(await bed.useCases.addLine(key, { variantId: variant, quantity: 1, properties: [] }));
+    return { bed, key, variant };
+  }
+
+  it('is taxed and shipped once the address is known, and keeps the rate while it is offered', async () => {
+    const { bed, key } = await shipped();
+    expect(value(await bed.useCases.get(key)).shipping).toEqual({ kind: 'address_needed' });
+
+    const addressed = value(
+      await bed.useCases.update(key, { email: 'ada@example.test', shippingAddress: ADDRESS }),
+    );
+    expect(addressed.cart.shippingAddress?.address1).toBe('Hauptstraße 1');
+    expect(addressed.totals.total.amount).toBe(4_760);
+    expect(addressed.shipping).toMatchObject({ kind: 'rates', rates: [{ code: 'std' }] });
+    expect(errorOf(await bed.useCases.selectShippingRate(key, 'free'))).toBe('validation_error');
+
+    const chosen = value(await bed.useCases.selectShippingRate(key, 'std'));
+    expect(chosen.shippingRate).toMatchObject({ code: 'std', amount: 490 });
+    expect(chosen.totals.total.amount).toBe(5_250);
+    // Another country, where it is not offered: nothing is charged for it.
+    const moved = value(
+      await bed.useCases.update(key, {
+        shippingAddress: { ...ADDRESS, countryCode: 'AT', postalCode: '1010', city: 'Wien' },
+      }),
+    );
+    expect(moved.shipping).toEqual({ kind: 'unavailable', reason: 'no_zone' });
+    expect(moved.shippingRate).toBeNull();
+    expect(moved.totals.total.amount).toBe(4_000);
+  });
+
+  it('is taxed where the shopper is billed, else at the store, when nothing ships', async () => {
+    const bed = cartTestbed();
+    bed.taxRates.push({ name: 'MwSt', rate: '0.19' });
+    const file = bed.addVariant(1_000, undefined, { requiresShipping: false });
+    const key = await newCart(bed);
+    const before = value(
+      await bed.useCases.addLine(key, { variantId: file, quantity: 1, properties: [] }),
+    );
+    expect(before).toMatchObject({ requiresShipping: false, shipping: { kind: 'not_required' } });
+    expect(before.totals.taxTotal.amount).toBe(0);
+
+    const known = value(await bed.useCases.update(key, { email: 'ada@example.test' }));
+    expect(known.totals.taxTotal.amount).toBe(190);
+    const abroad = value(
+      await bed.useCases.update(key, {
+        billingAddress: { ...ADDRESS, countryCode: 'AT', postalCode: '1010', city: 'Wien' },
+      }),
+    );
+    expect(abroad.totals.taxTotal.amount).toBe(0);
+  });
+
+  it('says which part of which address is wrong, and changes nothing then', async () => {
+    const { bed, key } = await shipped();
+    const refused = await bed.useCases.update(key, {
+      note: 'Hi',
+      shippingAddress: { ...ADDRESS, postalCode: '1' },
+      billingAddress: { ...ADDRESS, city: '' },
+    });
+
+    expect(!refused.ok && refused.error.issues.map(({ path }) => path)).toEqual([
+      'shippingAddress.postalCode',
+      'billingAddress.city',
+    ]);
+    expect(value(await bed.useCases.get(key)).cart.note).toBeNull();
+  });
+
+  it('starts a checkout once, with the first email', async () => {
+    const { bed, key } = await shipped();
+    await bed.useCases.update(key, { phone: '123' });
+    expect(bed.events).toEqual([]);
+    await bed.useCases.update(key, { email: 'ada@example.test' });
+    await bed.useCases.update(key, { email: 'other@example.test' });
+
+    expect(bed.events).toEqual([`checkout.started ${key.cartId}`]);
+  });
+
+  it('counts what it holds as its own while it is paid for', async () => {
+    const { bed, key, variant } = await shipped();
+    await bed.carts.lock(key.cartId, { paymentSessionId: UNKNOWN }, bed.now());
+    bed.stock.set(variant, { available: 0, limited: true });
+    expect(value(await bed.useCases.review(key)).lines[0]?.availability.available).toBe(false);
+
+    bed.held.set(key.cartId, new Map([[variant, 1]]));
+
+    expect(value(await bed.useCases.review(key)).lines[0]?.availability.available).toBe(true);
+    expect(await bed.useCases.isLocked(key)).toBe(true);
+    expect(await bed.useCases.isLocked({ ...key, token: 'wrong' })).toBe(false);
+    expect(errorOf(await bed.useCases.review({ ...key, token: 'wrong' }))).toBe('not_found');
+    expect(errorOf(await bed.useCases.selectShippingRate(key, 'std'))).toBe('cart_locked');
+  });
+});

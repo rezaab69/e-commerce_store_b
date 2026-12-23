@@ -227,6 +227,36 @@ export const paymentFailed = defineEvent({
   data: paymentData,
 });
 
+/** A shopper gave their email at the checkout, for the first time for this cart (P4-WP7). */
+export const checkoutStarted = defineEvent({
+  type: 'checkout.started',
+  version: 1,
+  aggregate: 'cart',
+  data: z.object({ cartId: typeIdSchema('cart') }),
+});
+
+const orderData = z.object({
+  orderId: typeIdSchema('order'),
+  /** Paid in a provider's sandbox: no money moved. */
+  test: z.boolean(),
+});
+
+/** An order was placed, paid or to be paid later (P4-WP7). */
+export const orderPlaced = defineEvent({
+  type: 'order.placed',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
+/** The money of an order is the merchant's (P4-WP7), or it cost nothing. */
+export const orderPaid = defineEvent({
+  type: 'order.paid',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -247,6 +277,9 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   paymentAuthorized,
   paymentCaptured,
   paymentFailed,
+  checkoutStarted,
+  orderPlaced,
+  orderPaid,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

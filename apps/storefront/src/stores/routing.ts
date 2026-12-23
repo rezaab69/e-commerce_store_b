@@ -39,8 +39,8 @@ export type RoutingDecision =
       readonly cacheClass: PageCacheClass;
       readonly page: LivePage;
     }
-  /** The shopper's account, whose route sends every header itself (`src/shopper/account.ts`). */
-  | { readonly kind: 'account'; readonly rewrite: string }
+  /** A first-party page of one shopper, whose route sends every header itself (`src/shopper`). */
+  | { readonly kind: 'shopper-page'; readonly rewrite: string }
   | { readonly kind: 'draft'; readonly rewrite: string };
 
 /**
@@ -79,7 +79,12 @@ const SEO_ROOT = '/seo';
  */
 const SHOPPER_ROOT = '/shopper';
 const SHOPPER_PATHS: ReadonlySet<string> = new Set(Object.values(CART_PATHS));
-/** The account's address, and every one under it (storefront §10); a preview has the live one. */
+/**
+ * The first-party pages of a shopper, with every address under them (storefront §10): the
+ * checkout, an order by its token, and the account. A preview has the live store's.
+ */
+const CHECKOUT_PATH = '/checkout';
+const ORDER_PATH = /^\/orders\/[^/]+$/;
 const ACCOUNT_PATH = '/account';
 /** The route of the theme's 404 template, under a store's live tree, followed by the path. */
 const MISSING_ROUTE = '/missing';
@@ -162,13 +167,15 @@ export function decideRoute(
     };
   }
 
-  // A store that offers no accounts has nothing there: its 404 page answers.
+  const isUnder = (root: string) => pathname === root || pathname.startsWith(`${root}/`);
   if (
-    store.customerAccounts &&
-    (pathname === ACCOUNT_PATH || pathname.startsWith(`${ACCOUNT_PATH}/`))
+    isUnder(CHECKOUT_PATH) ||
+    ORDER_PATH.test(pathname) ||
+    // A store that offers no accounts has nothing there: its 404 page answers.
+    (store.customerAccounts && isUnder(ACCOUNT_PATH))
   ) {
     return {
-      kind: 'account',
+      kind: 'shopper-page',
       rewrite: `${SHOPPER_ROOT}/${storeSegment}${pathname}${queryOf(searchParams)}`,
     };
   }

@@ -28,7 +28,7 @@ import {
 } from '@sb/core';
 import type { ErrorReport, ErrorReporter } from '@sb/telemetry';
 import type { Logger } from 'pino';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { testTelemetry } from '../../../test/telemetry.ts';
@@ -435,6 +435,10 @@ async function start(options: StartOptions = {}): Promise<Harness> {
 }
 
 const REQUEST_ID = /^req_[0-9a-z]{26}$/;
+
+// Every test builds the whole application, and the first one also loads it: over three seconds on
+// a busy CI machine, too close to the default limit of five.
+vi.setConfig({ testTimeout: 20_000 });
 
 describe('the HTTP application', () => {
   describe('system routes', () => {

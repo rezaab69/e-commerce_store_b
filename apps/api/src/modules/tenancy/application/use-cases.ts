@@ -16,6 +16,7 @@ import {
 } from './invitations.ts';
 import { GetMe } from './me.ts';
 import type { TenancyDependencies } from './ports.ts';
+import { GetCheckoutSettings, UpdateCheckoutSettings } from './checkout-settings.ts';
 import { GetCustomerAccounts, UpdateCustomerAccounts } from './customer-accounts.ts';
 import { GetGeneralSettings, UpdateGeneralSettings } from './settings.ts';
 import {
@@ -52,6 +53,8 @@ export interface TenancyUseCases {
   readonly updateGeneralSettings: UpdateGeneralSettings;
   readonly getCustomerAccounts: GetCustomerAccounts;
   readonly updateCustomerAccounts: UpdateCustomerAccounts;
+  readonly getCheckoutSettings: GetCheckoutSettings;
+  readonly updateCheckoutSettings: UpdateCheckoutSettings;
   readonly getTaxSettings: GetTaxSettings;
   readonly updateTaxSettings: UpdateTaxSettings;
   readonly getMe: GetMe;
@@ -87,6 +90,8 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     updateGeneralSettings: new UpdateGeneralSettings(deps),
     getCustomerAccounts: new GetCustomerAccounts(deps),
     updateCustomerAccounts: new UpdateCustomerAccounts(deps),
+    getCheckoutSettings: new GetCheckoutSettings(deps),
+    updateCheckoutSettings: new UpdateCheckoutSettings(deps),
     getTaxSettings: new GetTaxSettings(deps),
     updateTaxSettings: new UpdateTaxSettings(deps),
     getMe: new GetMe(deps),

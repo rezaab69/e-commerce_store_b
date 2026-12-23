@@ -25,7 +25,7 @@ import type {
   ProviderPaymentRef,
 } from '../application/provider.ts';
 
-const HOSTS = Object.freeze({
+const HOSTS: { readonly live: string; readonly test: string } = Object.freeze({
   live: 'https://payment.zarinpal.com',
   test: 'https://sandbox.zarinpal.com',
 });
@@ -72,8 +72,11 @@ export class ZarinpalProvider implements PaymentProvider {
     notifications: false,
   } as const);
   readonly #fetch: FetchLike;
+  readonly #hosts: typeof HOSTS;
 
-  constructor(fetchLike: FetchLike = fetch) {
+  /** `sandboxUrl` is the stand-in of `pnpm test-bank`, on a developer's machine. */
+  constructor(fetchLike: FetchLike = fetch, sandboxUrl: string | null = null) {
+    this.#hosts = sandboxUrl === null ? HOSTS : { ...HOSTS, test: new URL(sandboxUrl).origin };
     this.#fetch = fetchLike;
   }
 
@@ -174,6 +177,11 @@ export class ZarinpalProvider implements PaymentProvider {
     return answer.ok ? ok({ ref }) : answer;
   }
 
+  /** After a refusal the inquiry goes on saying `IN_BANK`: only the shopper's return tells. */
+  gaveUp(returned: URLSearchParams): boolean {
+    return returned.get('Status') === 'NOK';
+  }
+
   /** It sends none. */
   parseNotification(): null {
     return null;
@@ -187,7 +195,7 @@ export class ZarinpalProvider implements PaymentProvider {
     return {
       ref,
       status,
-      redirectUrl: status === 'requires_action' ? `${HOSTS[mode]}/pg/StartPay/${ref}` : null,
+      redirectUrl: status === 'requires_action' ? `${this.#hosts[mode]}/pg/StartPay/${ref}` : null,
       errorCode: null,
     };
   }
@@ -201,7 +209,7 @@ export class ZarinpalProvider implements PaymentProvider {
   ): Promise<Result<z.output<T>, ProviderFailure>> {
     let answer: unknown;
     try {
-      const response = await this.#fetch(`${HOSTS[mode]}/pg/v4/payment/${endpoint}.json`, {
+      const response = await this.#fetch(`${this.#hosts[mode]}/pg/v4/payment/${endpoint}.json`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', accept: 'application/json' },
         body: JSON.stringify({ ...body, merchant_id: this.identifierOf(credentials) }),

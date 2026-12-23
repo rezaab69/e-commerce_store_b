@@ -147,4 +147,9 @@ export class DiscountRedemptions {
   async release(cartId: Uuid): Promise<void> {
     await this.#deps.discounts().release(cartId);
   }
+
+  /** Keeps for good what the cart claimed: it became this order. */
+  async assignOrder(cartId: Uuid, orderId: Uuid, customerId: Uuid | null): Promise<void> {
+    await this.#deps.discounts().assignOrder(cartId, orderId, customerId);
+  }
 }

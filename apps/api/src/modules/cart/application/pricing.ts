@@ -5,6 +5,8 @@ import {
   calculateTotals,
   multiplyMoney,
   type PricingDiscount,
+  type PricingShipping,
+  sumMoney,
   type TotalsBreakdown,
 } from '@sb/pricing';
 
@@ -27,14 +29,14 @@ export interface PricedCart {
 /**
  * The cart's totals (commerce flows §2), recalculated from live prices. Lines no longer sold are
  * left out of the totals and shown at their last price. `discounts` are those that apply (§9).
- * `taxes` says whether the prices include tax; it has no rates and there is no shipping until the
- * checkout knows the destination (P4-WP7).
+ * `taxes` has no rates, and there is no shipping, until the checkout knows the destination.
  */
 export function priceCart(
   currency: CurrencyCode,
   lines: readonly LiveLine[],
-  taxes: CartTaxes,
+  taxes: Omit<CartTaxes, 'place'>,
   discounts: readonly PricingDiscount[],
+  shipping: PricingShipping | null = null,
 ): PricedCart {
   const sold = lines.filter(({ variant }) => variant !== undefined);
   const totals = calculateTotals({
@@ -46,7 +48,7 @@ export function priceCart(
       taxable: variant?.taxable ?? true,
     })),
     discounts,
-    shipping: null,
+    shipping,
     tax: taxes,
   });
   // The prices come from the catalog, which keeps them within the contract's bounds, and a cart
@@ -68,4 +70,12 @@ export function priceCart(
     amounts.set(line.id, { unitPrice, subtotal, discount: money(0, currency), total: subtotal });
   }
   return { totals: totals.value, lines: amounts };
+}
+
+/** What the goods cost after discounts: shipping rates ask for it (commerce flows §11). */
+export function merchandiseOf({ totals }: PricedCart): Money {
+  return sumMoney(
+    totals.currency,
+    totals.lines.map(({ net }) => net),
+  );
 }

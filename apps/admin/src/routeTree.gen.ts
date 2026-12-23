@@ -38,6 +38,7 @@ import { Route as AppStoresStoreIdProductsIndexRouteImport } from './routes/_app
 import { Route as AppStoresStoreIdProductsProductIdRouteImport } from './routes/_app/stores/$storeId/products/$productId';
 import { Route as AppStoresStoreIdProductsNewRouteImport } from './routes/_app/stores/$storeId/products/new';
 import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app/stores/$storeId/settings/index';
+import { Route as AppStoresStoreIdSettingsCheckoutRouteImport } from './routes/_app/stores/$storeId/settings/checkout';
 import { Route as AppStoresStoreIdSettingsCustomerAccountsRouteImport } from './routes/_app/stores/$storeId/settings/customer-accounts';
 import { Route as AppStoresStoreIdSettingsGeneralRouteImport } from './routes/_app/stores/$storeId/settings/general';
 import { Route as AppStoresStoreIdSettingsLocationsRouteImport } from './routes/_app/stores/$storeId/settings/locations';
@@ -209,6 +210,12 @@ const AppStoresStoreIdSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsCheckoutRoute =
+  AppStoresStoreIdSettingsCheckoutRouteImport.update({
+    id: '/settings/checkout',
+    path: '/settings/checkout',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsCustomerAccountsRoute =
   AppStoresStoreIdSettingsCustomerAccountsRouteImport.update({
     id: '/settings/customer-accounts',
@@ -292,6 +299,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
@@ -330,6 +338,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
@@ -372,6 +381,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/_app/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/_app/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/_app/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/_app/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/_app/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/_app/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
@@ -413,6 +423,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/online-store/themes'
     | '/stores/$storeId/products/$productId'
     | '/stores/$storeId/products/new'
+    | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
@@ -451,6 +462,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/online-store/themes'
     | '/stores/$storeId/products/$productId'
     | '/stores/$storeId/products/new'
+    | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
@@ -492,6 +504,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/online-store/themes'
     | '/_app/stores/$storeId/products/$productId'
     | '/_app/stores/$storeId/products/new'
+    | '/_app/stores/$storeId/settings/checkout'
     | '/_app/stores/$storeId/settings/customer-accounts'
     | '/_app/stores/$storeId/settings/general'
     | '/_app/stores/$storeId/settings/locations'
@@ -720,6 +733,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsIndexRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/checkout': {
+      id: '/_app/stores/$storeId/settings/checkout';
+      path: '/settings/checkout';
+      fullPath: '/stores/$storeId/settings/checkout';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsCheckoutRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/customer-accounts': {
       id: '/_app/stores/$storeId/settings/customer-accounts';
       path: '/settings/customer-accounts';
@@ -806,6 +826,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdOnlineStoreThemesRoute: typeof AppStoresStoreIdOnlineStoreThemesRoute;
   AppStoresStoreIdProductsProductIdRoute: typeof AppStoresStoreIdProductsProductIdRoute;
   AppStoresStoreIdProductsNewRoute: typeof AppStoresStoreIdProductsNewRoute;
+  AppStoresStoreIdSettingsCheckoutRoute: typeof AppStoresStoreIdSettingsCheckoutRoute;
   AppStoresStoreIdSettingsCustomerAccountsRoute: typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   AppStoresStoreIdSettingsGeneralRoute: typeof AppStoresStoreIdSettingsGeneralRoute;
   AppStoresStoreIdSettingsLocationsRoute: typeof AppStoresStoreIdSettingsLocationsRoute;
@@ -842,6 +863,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdProductsProductIdRoute:
     AppStoresStoreIdProductsProductIdRoute,
   AppStoresStoreIdProductsNewRoute: AppStoresStoreIdProductsNewRoute,
+  AppStoresStoreIdSettingsCheckoutRoute: AppStoresStoreIdSettingsCheckoutRoute,
   AppStoresStoreIdSettingsCustomerAccountsRoute:
     AppStoresStoreIdSettingsCustomerAccountsRoute,
   AppStoresStoreIdSettingsGeneralRoute: AppStoresStoreIdSettingsGeneralRoute,

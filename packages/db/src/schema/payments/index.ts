@@ -21,6 +21,7 @@ import {
 
 import { bytea } from '../columns.ts';
 import { tenantTable } from '../../tenant-table.ts';
+import { orders } from '../orders/index.ts';
 
 export const PAYMENT_MODES = ['test', 'live'] as const;
 export const PAYMENT_SESSION_STATUSES = [
@@ -152,7 +153,7 @@ export const paymentSessions = tenantTable(
 export const transactions = tenantTable(
   'transactions',
   {
-    /** The order the payment became (P4-WP8 adds the foreign key and sets it). */
+    /** The order the payment became; null until there is one. */
     orderId: uuid(),
     paymentSessionId: uuid(),
     kind: text({ enum: TRANSACTION_KINDS }).notNull(),
@@ -167,6 +168,11 @@ export const transactions = tenantTable(
     processedAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [
+    foreignKey({
+      name: 'transactions_order_fk',
+      columns: [table.storeId, table.orderId],
+      foreignColumns: [orders.storeId, orders.id],
+    }),
     foreignKey({
       name: 'transactions_payment_session_fk',
       columns: [table.storeId, table.paymentSessionId],

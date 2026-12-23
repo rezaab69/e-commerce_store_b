@@ -186,6 +186,69 @@ export const updateCustomerAccountsSettings = defineRoute({
   },
 });
 
+export const CHECKOUT_FIELD_RULES = ['hidden', 'optional', 'required'] as const;
+
+const checkoutSettings = {
+  phone: z.enum(CHECKOUT_FIELD_RULES).meta({ description: 'The phone number.' }),
+  company: z.enum(CHECKOUT_FIELD_RULES).meta({ description: 'The company of an address.' }),
+  orderNotes: z.boolean().meta({ description: 'Whether the shopper may write a note.' }),
+  marketingOptIn: z.boolean().meta({
+    description: 'Whether the shopper is offered marketing email. It is never chosen for them.',
+  }),
+  termsRequired: z.boolean().meta({
+    description: 'Whether the shopper has to accept the terms before paying.',
+  }),
+};
+
+export const CheckoutSettings = z
+  .object({ ...checkoutSettings, version: z.int().positive() })
+  .meta({ id: 'CheckoutSettings', description: 'What the checkout asks for (CHK-011).' });
+
+const CHECKOUT_PATH = '/admin/v1/stores/{storeId}/settings/checkout';
+
+export const getCheckoutSettings = defineRoute({
+  operationId: 'getCheckoutSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: CHECKOUT_PATH,
+  summary: 'Get the checkout settings',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: CheckoutSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateCheckoutSettings = defineRoute({
+  operationId: 'updateCheckoutSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: CHECKOUT_PATH,
+  summary: 'Update the checkout settings',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since. The settings groups of a store share one version.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.checkout_updated',
+  versioned: true,
+  params: storeParams,
+  body: z.object(checkoutSettings).partial().meta({ id: 'UpdateCheckoutSettingsRequest' }),
+  responses: {
+    200: CheckoutSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(CheckoutSettings),
+    422: Problem,
+  },
+});
+
+/** What a storefront's checkout has to know of them. */
+export const StorefrontCheckoutSettings = z
+  .object(checkoutSettings)
+  .meta({ id: 'StorefrontCheckoutSettings' });
+
 const taxSettings = {
   pricesIncludeTax: z.boolean().meta({
     description:
@@ -244,6 +307,8 @@ export const SETTINGS_ROUTES = Object.freeze([
   updateGeneralSettings,
   getCustomerAccountsSettings,
   updateCustomerAccountsSettings,
+  getCheckoutSettings,
+  updateCheckoutSettings,
   getTaxSettings,
   updateTaxSettings,
 ] as const);

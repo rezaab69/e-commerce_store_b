@@ -38,10 +38,12 @@ import {
   adminInvitationLinks,
   LocalizedInvitationEmailSender,
 } from './infrastructure/invitation-email-sender.ts';
+import { OrderNumbers } from './infrastructure/order-numbers.ts';
 import { storeSettingsOf } from './infrastructure/postgres-store-settings.ts';
 import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
+import { GetCheckoutSettings } from './application/checkout-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
 import { GetTaxSettings } from './application/tax-settings.ts';
 import { ProvisioningSteps } from './application/provisioning-steps.ts';
@@ -126,6 +128,13 @@ class InvitationQueueCloser implements OnApplicationShutdown {
     await this.#queue.close();
   }
 }
+
+/** The numbers of orders, in the open unit of work (P4-WP7). */
+const orderNumbersProvider = {
+  provide: OrderNumbers,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new OrderNumbers(units),
+};
 
 /** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
 @Module({
@@ -224,13 +233,29 @@ class InvitationQueueCloser implements OnApplicationShutdown {
         new GetCustomerAccounts({ settings: storeSettingsOf(units) }),
     },
     {
+      // What the checkout asks for, in the open unit of work (P4-WP7).
+      provide: GetCheckoutSettings,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) =>
+        new GetCheckoutSettings({ settings: storeSettingsOf(units) }),
+    },
+    orderNumbersProvider,
+    {
       // How a store charges tax, in the open unit of work (P4-WP4).
       provide: GetTaxSettings,
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new GetTaxSettings({ settings: storeSettingsOf(units) }),
     },
   ],
-  exports: [STORE_ACCESS, ProvisioningSteps, StoreDirectory, GetCustomerAccounts, GetTaxSettings],
+  exports: [
+    STORE_ACCESS,
+    ProvisioningSteps,
+    StoreDirectory,
+    GetCheckoutSettings,
+    GetCustomerAccounts,
+    OrderNumbers,
+    GetTaxSettings,
+  ],
 })
 export class TenancyModule {}
 
@@ -280,12 +305,13 @@ export class TenancyModule {}
         ),
     },
     InvitationEmailProcessor,
+    orderNumbersProvider,
     {
       provide: StoreDirectory,
       inject: [DATABASE],
       useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
     },
   ],
-  exports: [InvitationEmailProcessor, StoreDirectory],
+  exports: [OrderNumbers, InvitationEmailProcessor, StoreDirectory],
 })
 export class TenancyWorkerModule {}

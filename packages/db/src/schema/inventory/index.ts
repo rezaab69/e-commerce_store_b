@@ -178,8 +178,8 @@ export const inventoryMovements = tenantTable(
 
 /**
  * Stock held by an open payment session, until it is committed by an order, released or expired
- * (commerce flows §6.2–6.3). Written from P4; carts and payment sessions get their foreign keys
- * when their tables exist.
+ * (commerce flows §6.2–6.3). The cart and the payment session are named without foreign keys: a
+ * reservation is written before its payment session, and may outlive the cart.
  */
 export const inventoryReservations = tenantTable(
   'inventory_reservations',
@@ -208,6 +208,10 @@ export const inventoryReservations = tenantTable(
     // The reaper's: a store's active reservations by expiry (store_id first, data model §1.5).
     index('inventory_reservations_store_id_expires_at_idx')
       .on(table.storeId, table.expiresAt)
+      .where(sql`status = 'active'`),
+    // What a cart holds, to release or commit it (P4-WP7).
+    index('inventory_reservations_store_id_cart_id_idx')
+      .on(table.storeId, table.cartId)
       .where(sql`status = 'active'`),
     check('inventory_reservations_quantity_check', sql`quantity > 0`),
     check(

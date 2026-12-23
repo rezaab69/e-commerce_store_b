@@ -56,6 +56,8 @@ const FIXTURE_IDENTIFIERS = [
   'discountId',
   'paymentProviderId',
   'code',
+  'orderToken',
+  'returnUrl',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -84,6 +86,11 @@ const VALID_BODIES: Readonly<
     city: 'Berlin',
     countryCode: 'DE',
   }),
+  selectCartShippingRate: () => ({ code: 'standard' }),
+  createPaymentSession: ({ paymentProviderId, returnUrl }: StoreIdentifiers) => ({
+    paymentMethodId: paymentProviderId,
+    returnUrl,
+  }),
   // Without a cart there is nothing to claim.
   claimCart: ({ cartId, cartToken }: StoreIdentifiers) => ({
     cart: { id: cartId, token: cartToken },
@@ -94,7 +101,7 @@ const VALID_BODIES: Readonly<
 export function namesStoreResource(route: RouteContract): boolean {
   return (
     storeScopeOf(route) === 'store-path' ||
-    /\{((product|collection|menu)Handle|cartId)\}/.test(route.path)
+    /\{((product|collection|menu)Handle|cartId|orderToken)\}/.test(route.path)
   );
 }
 

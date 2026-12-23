@@ -3,7 +3,7 @@
 // security apply. A level is changed only while it is locked (`lockLevels`, `FOR UPDATE`), and its
 // ledger row is written in the same transaction; the runtime role cannot change a ledger row.
 import type { Uuid } from '@sb/core';
-import { inventoryLevels, inventoryMovements, locations } from '@sb/db';
+import { inventoryLevels, inventoryMovements, inventoryReservations, locations } from '@sb/db';
 import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
@@ -16,10 +16,12 @@ import type {
   LevelRecord,
   LocationRecord,
   MovementRecord,
+  ReservationRecord,
 } from '../application/ports.ts';
 
 type LocationRow = typeof locations.$inferSelect;
 type LevelRow = typeof inventoryLevels.$inferSelect;
+type ReservationRow = typeof inventoryReservations.$inferSelect;
 type MovementRow = typeof inventoryMovements.$inferSelect;
 
 function locationOf(row: LocationRow): LocationRecord {
@@ -41,6 +43,20 @@ function levelOf(row: LevelRow): LevelRecord {
     committed: row.committed,
     reserved: row.reserved,
     updatedAt: row.updatedAt,
+  };
+}
+
+function reservationOf(row: ReservationRow): ReservationRecord {
+  // Verified boundary: `insertReservation` alone writes these rows, and always with both.
+  return {
+    id: row.id as Uuid,
+    variantId: row.variantId as Uuid,
+    locationId: row.locationId as Uuid,
+    cartId: row.cartId as Uuid,
+    paymentSessionId: row.paymentSessionId as Uuid,
+    quantity: row.quantity,
+    status: row.status,
+    expiresAt: row.expiresAt,
   };
 }
 
@@ -169,6 +185,59 @@ class PostgresInventoryRepository extends TenantRepository implements InventoryR
       .update(inventoryLevels)
       .set({ onHand, updatedAt: now })
       .where(and(this.ofStore(inventoryLevels.storeId), eq(inventoryLevels.id, levelId)));
+  }
+
+  async setHeld(
+    levelId: Uuid,
+    { committed, reserved }: { readonly committed: number; readonly reserved: number },
+    now: Date,
+  ): Promise<void> {
+    await this.tx
+      .update(inventoryLevels)
+      .set({ committed, reserved, updatedAt: now })
+      .where(and(this.ofStore(inventoryLevels.storeId), eq(inventoryLevels.id, levelId)));
+  }
+
+  async activeReservations(
+    cartId: Uuid,
+    { lock }: { readonly lock: boolean },
+  ): Promise<readonly ReservationRecord[]> {
+    const query = this.tx
+      .select()
+      .from(inventoryReservations)
+      .where(
+        and(
+          this.ofStore(inventoryReservations.storeId),
+          eq(inventoryReservations.cartId, cartId),
+          eq(inventoryReservations.status, 'active'),
+        ),
+      )
+      .orderBy(inventoryReservations.id);
+    const rows = lock ? await query.for('update') : await query;
+    return rows.map(reservationOf);
+  }
+
+  async insertReservation(reservation: ReservationRecord, now: Date): Promise<void> {
+    await this.tx
+      .insert(inventoryReservations)
+      .values({ ...reservation, storeId: this.storeId, createdAt: now, updatedAt: now });
+  }
+
+  async settleReservations(
+    ids: readonly Uuid[],
+    status: ReservationRecord['status'],
+    now: Date,
+  ): Promise<void> {
+    if (ids.length === 0) return;
+    await this.tx
+      .update(inventoryReservations)
+      .set({ status, updatedAt: now })
+      .where(
+        and(
+          this.ofStore(inventoryReservations.storeId),
+          inArray(inventoryReservations.id, [...ids]),
+        ),
+      );
   }
 
   async availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>> {

@@ -314,6 +314,19 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       );
   }
 
+  async assignOrder(cartId: Uuid, orderId: Uuid, customerId: Uuid | null): Promise<void> {
+    await this.tx
+      .update(discountRedemptions)
+      .set({ orderId, customerId })
+      .where(
+        and(
+          this.ofStore(discountRedemptions.storeId),
+          eq(discountRedemptions.cartId, cartId),
+          isNull(discountRedemptions.orderId),
+        ),
+      );
+  }
+
   async release(cartId: Uuid): Promise<void> {
     const released = await this.tx
       .delete(discountRedemptions)

@@ -10,11 +10,13 @@ import type {
   LevelRecord,
   LocationRecord,
   MovementRecord,
+  ReservationRecord,
   VariantSettings,
   InventoryDependencies,
 } from '../application/ports.ts';
 import { createInventoryUseCases, type InventoryUseCases } from '../application/inventory.ts';
-import type { InventoryPolicy } from '../domain/stock.ts';
+import { InventoryReservations } from '../application/reservations.ts';
+import type { InventoryPolicy, StockLevel } from '../domain/stock.ts';
 
 function newerFirst(a: CreatedPosition, b: CreatedPosition): number {
   return b.createdAt.getTime() - a.createdAt.getTime() || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
@@ -24,6 +26,7 @@ class InMemoryInventory implements InventoryRepository {
   readonly locations = new Map<Uuid, LocationRecord>();
   readonly levels = new Map<string, LevelRecord>();
   readonly movements: MovementRecord[] = [];
+  reservations: ReservationRecord[] = [];
   readonly #ids: () => Uuid;
 
   constructor(ids: () => Uuid) {
@@ -109,6 +112,36 @@ class InMemoryInventory implements InventoryRepository {
     return Promise.resolve();
   }
 
+  setHeld(
+    levelId: Uuid,
+    { committed, reserved }: Pick<StockLevel, 'committed' | 'reserved'>,
+    now: Date,
+  ): Promise<void> {
+    for (const [key, level] of this.levels) {
+      if (level.id !== levelId) continue;
+      this.levels.set(key, { ...level, committed, reserved, updatedAt: now });
+    }
+    return Promise.resolve();
+  }
+
+  activeReservations(cartId: Uuid): Promise<readonly ReservationRecord[]> {
+    return Promise.resolve(
+      this.reservations.filter((row) => row.cartId === cartId && row.status === 'active'),
+    );
+  }
+
+  insertReservation(reservation: ReservationRecord): Promise<void> {
+    this.reservations.push(reservation);
+    return Promise.resolve();
+  }
+
+  settleReservations(ids: readonly Uuid[], status: ReservationRecord['status']): Promise<void> {
+    this.reservations = this.reservations.map((row) =>
+      ids.includes(row.id) ? { ...row, status } : row,
+    );
+    return Promise.resolve();
+  }
+
   recordMovement(movement: MovementRecord): Promise<void> {
     this.movements.push(movement);
     return Promise.resolve();
@@ -169,6 +202,7 @@ interface RecordedLevelEvent {
 export interface InventoryTestbed {
   readonly deps: InventoryDependencies;
   readonly useCases: InventoryUseCases;
+  readonly reservations: InventoryReservations;
   readonly clock: ManualClock;
   readonly inventory: InMemoryInventory;
   readonly variants: Map<Uuid, TestVariant>;
@@ -288,5 +322,6 @@ export function inventoryTestbed(): InventoryTestbed {
     },
     deps,
     useCases: createInventoryUseCases(deps),
+    reservations: new InventoryReservations(deps),
   };
 }

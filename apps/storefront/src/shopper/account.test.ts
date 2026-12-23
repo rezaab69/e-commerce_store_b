@@ -276,6 +276,13 @@ describe('signing in with a code (IDN-013)', () => {
         taxesIncluded: false,
         calculationVersion: 1,
       },
+      email: null,
+      phone: '',
+      shippingAddress: null,
+      billingAddress: null,
+      marketingOptIn: false,
+      requiresShipping: true,
+      shippingRate: null,
       discounts: [],
       notices: [],
       checkoutReady: false,
@@ -410,7 +417,7 @@ describe('addresses', () => {
       cookie: COOKIE,
     });
     expect(body).toContain(
-      'Ada Byron<br>12 St James’s Square<br>London<br>SW1Y 4JH<br>United Kingdom',
+      '<bdi>Ada Byron</bdi><br><bdi>12 St James’s Square</bdi><br><bdi>London</bdi><br><bdi>SW1Y 4JH</bdi><br><bdi>United Kingdom</bdi><br>',
     );
     expect(body).toContain('Default address');
     expect(body).toContain('The address was saved.');

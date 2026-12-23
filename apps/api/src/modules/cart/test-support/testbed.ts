@@ -5,15 +5,19 @@ import { appError, err, money, ok, type Uuid } from '@sb/core';
 import { multiplyMoney, sumMoney } from '@sb/pricing';
 
 import type { Basket, DiscountRefusal, EvaluatedCode } from '../../discounts/index.ts';
+import type { ShippingQuote } from '../../shipping/index.ts';
 import { CartUseCases } from '../application/carts.ts';
 import { CartCleanup } from '../application/cleanup.ts';
 import type {
   CartChange,
+  CartDependencies,
   CartRecord,
   CartRepository,
   CartVariant,
   SeenState,
 } from '../application/ports.ts';
+import type { LockedCart } from '../application/locks.ts';
+import type { CheckoutSnapshot } from '../domain/checkout.ts';
 import type { CartLineRecord, CartProperty, LiveStock } from '../domain/cart.ts';
 
 const START = new Date('2026-12-01T10:00:00.000Z');
@@ -25,6 +29,7 @@ function uuid(n: number): Uuid {
 class MemoryCarts implements CartRepository {
   readonly carts = new Map<Uuid, CartRecord>();
   readonly stored = new Map<Uuid, CartLineRecord & { readonly cartId: Uuid }>();
+  readonly lockedUntil = new Map<Uuid, Date>();
   locks = 0;
   seenWrites = 0;
 
@@ -70,6 +75,44 @@ class MemoryCarts implements CartRepository {
     const cart = this.carts.get(id);
     if (cart !== undefined) this.carts.set(id, { ...cart, ...change });
     return Promise.resolve();
+  }
+
+  lock(id: Uuid, snapshot: CheckoutSnapshot, until: Date): Promise<void> {
+    const cart = this.carts.get(id);
+    if (cart?.status === 'active') {
+      this.carts.set(id, { ...cart, status: 'locked', snapshot });
+      this.lockedUntil.set(id, until);
+    }
+    return Promise.resolve();
+  }
+
+  unlock(id: Uuid): Promise<void> {
+    const cart = this.carts.get(id);
+    if (cart?.status === 'locked') {
+      this.carts.set(id, { ...cart, status: 'active', snapshot: null });
+      this.lockedUntil.delete(id);
+    }
+    return Promise.resolve();
+  }
+
+  complete(id: Uuid, now: Date): Promise<void> {
+    const cart = this.carts.get(id);
+    if (cart !== undefined) {
+      this.carts.set(id, { ...cart, status: 'completed', snapshot: null, updatedAt: now });
+      this.lockedUntil.delete(id);
+    }
+    return Promise.resolve();
+  }
+
+  overdue(before: Date): Promise<readonly LockedCart[]> {
+    return Promise.resolve(
+      [...this.lockedUntil]
+        .filter(([, until]) => until < before)
+        .flatMap(([cartId]) => {
+          const snapshot = this.carts.get(cartId)?.snapshot;
+          return snapshot ? [{ cartId, paymentSessionId: snapshot.paymentSessionId }] : [];
+        }),
+    );
   }
 
   touch(id: Uuid, expiresAt: Date): Promise<void> {
@@ -138,8 +181,19 @@ export interface CartTestbed {
    * module, whose own rules its tests prove.
    */
   readonly discounts: Map<string, { readonly bps: number; readonly minimum: number }>;
+  /** Units each cart holds of each variant, while it is locked. */
+  readonly held: Map<Uuid, ReadonlyMap<Uuid, number>>;
+  /** Rates offered to Germany, above a minimum of goods; nowhere else is shipped to. */
+  readonly rates: { code: string; amount: number; minimum: number }[];
+  /** The tax rates of Germany; none elsewhere. */
+  readonly taxRates: { name: string; rate: string }[];
+  readonly events: string[];
   /** A new variant on sale at `priceAmount`, unlimited unless `stock` says. */
-  addVariant(priceAmount: number, stock?: LiveStock): Uuid;
+  addVariant(
+    priceAmount: number,
+    stock?: LiveStock,
+    details?: Partial<Pick<CartVariant, 'requiresShipping' | 'weightGrams' | 'taxable'>>,
+  ): Uuid;
   /** Moves the clock on. */
   advance(ms: number): void;
   now(): Date;
@@ -163,6 +217,10 @@ export function cartTestbed(): CartTestbed {
       ? { reason: 'minimum_subtotal', minimum: money(discount.minimum, basket.currency) }
       : null;
   };
+  const held = new Map<Uuid, ReadonlyMap<Uuid, number>>();
+  const rates: { code: string; amount: number; minimum: number }[] = [];
+  const taxRates: { name: string; rate: string }[] = [];
+  const events: string[] = [];
   const clock = { now: () => new Date(now) };
   const ids = { next: () => uuid(next++) };
   let tokens = 0;
@@ -224,7 +282,42 @@ export function cartTestbed(): CartTestbed {
     },
     taxes: {
       beforeDestination: () =>
-        Promise.resolve({ pricesIncludeTax: false, taxShipping: false, rates: [] }),
+        Promise.resolve({ pricesIncludeTax: false, taxShipping: false, rates: [], place: null }),
+      forSale: ({ shipping, billing }: Parameters<CartDependencies['taxes']['forSale']>[0]) => {
+        const place = shipping ?? billing ?? { countryCode: 'DE', regionCode: '' };
+        return Promise.resolve({
+          pricesIncludeTax: false,
+          taxShipping: false,
+          rates: place.countryCode === 'DE' ? taxRates : [],
+          place,
+        });
+      },
+    },
+    holds: { heldBy: (cartId: Uuid) => Promise.resolve(held.get(cartId) ?? new Map()) },
+    shipping: {
+      quote: (
+        _lines: unknown,
+        merchandise: number,
+        { countryCode }: { readonly countryCode: string },
+      ): Promise<ShippingQuote> => {
+        if (countryCode !== 'DE') {
+          return Promise.resolve({ kind: 'unavailable', reason: 'no_zone' });
+        }
+        const offered = rates
+          .filter(({ minimum }) => merchandise >= minimum)
+          .map(({ code, amount }) => ({ code, name: code, amount, deliveryEstimate: '' }));
+        return Promise.resolve(
+          offered.length === 0
+            ? { kind: 'unavailable', reason: 'no_rate' }
+            : { kind: 'rates', rates: offered },
+        );
+      },
+    },
+    events: {
+      checkoutStarted: (cartId: Uuid) => {
+        events.push(`checkout.started ${cartId}`);
+        return Promise.resolve();
+      },
     },
     tokens: {
       create: () => `token-${String((tokens += 1)).padStart(37, '0')}`,
@@ -241,7 +334,11 @@ export function cartTestbed(): CartTestbed {
     variants,
     stock,
     discounts,
-    addVariant(priceAmount, level) {
+    held,
+    rates,
+    taxRates,
+    events,
+    addVariant(priceAmount, level, details = {}) {
       const id = ids.next();
       variants.set(id, {
         id,
@@ -255,6 +352,9 @@ export function cartTestbed(): CartTestbed {
         taxable: true,
         compareAtAmount: null,
         imageId: null,
+        requiresShipping: true,
+        weightGrams: 100,
+        ...details,
       });
       if (level !== undefined) stock.set(id, level);
       return id;

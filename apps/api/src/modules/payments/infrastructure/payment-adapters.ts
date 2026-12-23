@@ -25,8 +25,11 @@ import { fakeBank, FakePaymentProvider } from './fake-provider.ts';
 import { ZarinpalProvider } from './zarinpal-provider.ts';
 
 /** The gateways this process offers; the fake one exists in automated tests alone. */
-export function paymentProviders({ APP_ENV }: Pick<ApiEnv, 'APP_ENV'>): PaymentProviders {
-  const providers: PaymentProvider[] = [new ZarinpalProvider()];
+export function paymentProviders({
+  APP_ENV,
+  ZARINPAL_SANDBOX_URL,
+}: Pick<ApiEnv, 'APP_ENV' | 'ZARINPAL_SANDBOX_URL'>): PaymentProviders {
+  const providers: PaymentProvider[] = [new ZarinpalProvider(fetch, ZARINPAL_SANDBOX_URL ?? null)];
   if (APP_ENV === 'test') providers.push(new FakePaymentProvider(fakeBank));
   return new Map(providers.map((provider) => [provider.name, provider]));
 }

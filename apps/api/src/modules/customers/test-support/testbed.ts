@@ -4,6 +4,7 @@
 import { createUuidV7Generator, type ManualClock, manualClock, type Uuid } from '@sb/core';
 
 import { CustomerUseCases } from '../application/customers.ts';
+import { OrderCustomers } from '../application/order-customers.ts';
 import type {
   AddressRecord,
   CodeRecord,
@@ -22,6 +23,7 @@ interface CustomerTestbed {
   readonly requested: readonly Uuid[];
   readonly useCases: CustomerUseCases;
   readonly signIn: SignInUseCases;
+  readonly orders: OrderCustomers;
 }
 
 /** One store's customers, codes and sessions. */
@@ -141,6 +143,7 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
     events,
     requested,
     useCases: new CustomerUseCases(shared),
+    orders: new OrderCustomers(shared),
     signIn: new SignInUseCases({
       ...shared,
       secrets: {

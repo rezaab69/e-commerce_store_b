@@ -25,6 +25,7 @@ type NavigationLabel =
   | 'settingsStaff'
   | 'settingsLocations'
   | 'settingsCustomerAccounts'
+  | 'settingsCheckout'
   | 'settingsPayments'
   | 'settingsShipping'
   | 'settingsTaxes';
@@ -45,6 +46,7 @@ type NavigationPath =
   | '/stores/$storeId/settings/staff'
   | '/stores/$storeId/settings/locations'
   | '/stores/$storeId/settings/customer-accounts'
+  | '/stores/$storeId/settings/checkout'
   | '/stores/$storeId/settings/payments'
   | '/stores/$storeId/settings/shipping'
   | '/stores/$storeId/settings/taxes';
@@ -135,6 +137,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
       {
         label: 'settingsCustomerAccounts',
         to: '/stores/$storeId/settings/customer-accounts',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsCheckout',
+        to: '/stores/$storeId/settings/checkout',
         permission: 'settings:read',
       },
       {

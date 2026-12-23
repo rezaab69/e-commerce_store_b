@@ -32,6 +32,13 @@ import {
   MediaInspectionProcessor,
   MediaWorkerModule,
 } from './modules/media/index.ts';
+import {
+  CheckoutSweepProcessor,
+  CheckoutSweepScheduleProcessor,
+  CheckoutWorkerModule,
+  PaymentOutcomeSubscriber,
+  SettleCheckoutProcessor,
+} from './modules/checkout/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
 import {
   PaymentCheckProcessor,
@@ -103,6 +110,8 @@ export class WorkerModule {
         CustomersWorkerModule,
         // Payments whose shopper has not come back, and notifications of providers (P4-WP6).
         PaymentsWorkerModule,
+        // Payments that become orders, and carts whose payment is over (P4-WP7).
+        CheckoutWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -113,6 +122,7 @@ export class WorkerModule {
             CollectionMembershipSubscriber,
             ProductIndexSubscriber,
             CacheInvalidationSubscriber,
+            PaymentOutcomeSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -150,6 +160,9 @@ export class WorkerModule {
             PaymentNotificationProcessor,
             PaymentNightlyProcessor,
             PaymentNightlyScheduleProcessor,
+            SettleCheckoutProcessor,
+            CheckoutSweepProcessor,
+            CheckoutSweepScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

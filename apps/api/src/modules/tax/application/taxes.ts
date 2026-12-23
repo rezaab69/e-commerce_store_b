@@ -21,6 +21,8 @@ export interface SaleTaxes {
   readonly pricesIncludeTax: boolean;
   readonly taxShipping: boolean;
   readonly rates: readonly { readonly name: string; readonly rate: string }[];
+  /** Where the sale is taxed; `null` before the destination is known. */
+  readonly place: TaxPlace | null;
 }
 
 export class StoreTaxes {
@@ -34,13 +36,13 @@ export class StoreTaxes {
 
   /** Before the destination is known: what the store's prices mean, and no rates. */
   async beforeDestination(): Promise<SaleTaxes> {
-    return { ...(await this.#store.settings()), rates: [] };
+    return { ...(await this.#store.settings()), rates: [], place: null };
   }
 
   /** Taxed at the shipping address, else the billing address, else where the store is. */
   async forSale({ shipping, billing }: SaleAddresses): Promise<SaleTaxes> {
     const settings = await this.#store.settings();
     const place = shipping ?? billing ?? (await this.#store.place());
-    return { ...settings, rates: await this.#provider.ratesFor(place) };
+    return { ...settings, rates: await this.#provider.ratesFor(place), place };
   }
 }

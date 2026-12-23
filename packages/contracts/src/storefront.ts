@@ -13,6 +13,7 @@ import { FocalPoint, MediaId } from './media.ts';
 import { MenuId } from './menus.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
+import { StorefrontCheckoutSettings } from './settings.ts';
 import { STORE_STATUSES, StoreId } from './tenancy.ts';
 import { TemplateDocument, TemplateKey, ThemeInstanceId } from './themes.ts';
 
@@ -257,6 +258,13 @@ export const StorefrontStore = z
     customerAccounts: z.boolean().default(false).meta({
       description: 'Whether shoppers can sign in to an account (Settings → Customer accounts).',
     }),
+    checkout: StorefrontCheckoutSettings.default({
+      phone: 'optional',
+      company: 'hidden',
+      orderNotes: false,
+      marketingOptIn: false,
+      termsRequired: false,
+    }).meta({ description: 'What the checkout asks for (Settings → Checkout).' }),
   })
   .meta({ id: 'StorefrontStore' });
 

@@ -7,7 +7,7 @@ import {
   paymentSessions,
   transactions,
 } from '@sb/db';
-import { and, asc, eq, inArray, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -341,6 +341,29 @@ class PostgresTransactionLedger extends TenantRepository implements TransactionL
       errorCode: row.errorCode,
       processedAt: row.processedAt,
     }));
+  }
+
+  async orderOf(sessionId: Uuid): Promise<Uuid | null> {
+    const [row] = await this.tx
+      .select({ orderId: transactions.orderId })
+      .from(transactions)
+      .where(
+        and(
+          this.ofStore(transactions.storeId),
+          eq(transactions.paymentSessionId, sessionId),
+          isNotNull(transactions.orderId),
+        ),
+      )
+      .limit(1);
+    // Verified boundary: an order's identifier is a UUID.
+    return (row?.orderId ?? null) as Uuid | null;
+  }
+
+  async assignOrder(sessionId: Uuid, orderId: Uuid): Promise<void> {
+    await this.tx
+      .update(transactions)
+      .set({ orderId })
+      .where(and(this.ofStore(transactions.storeId), eq(transactions.paymentSessionId, sessionId)));
   }
 }
 

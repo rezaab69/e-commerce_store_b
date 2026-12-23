@@ -10,6 +10,25 @@ const account = { mode: 'test' as const, credentials: { merchantId } };
 const unknownRef = `S${'0'.repeat(31)}zzzz`;
 const amount = money(2_500_000, 'IRR');
 
+it('reads from the shopper’s return only that they did not pay', () => {
+  const provider = new ZarinpalProvider();
+  expect(provider.gaveUp(new URLSearchParams('Authority=S1&Status=NOK'))).toBe(true);
+  expect(provider.gaveUp(new URLSearchParams('Authority=S1&Status=OK'))).toBe(false);
+});
+
+it('sends test payments to a stand-in, and live ones never', async () => {
+  const called: string[] = [];
+  const stub = new ZarinpalStub();
+  const provider = new ZarinpalProvider((url, init) => {
+    called.push(new URL(url).host);
+    return stub.fetch(url, init);
+  }, 'http://127.0.0.1:4010');
+  for (const mode of ['test', 'live'] as const) {
+    await provider.create({ ...account, mode }, payment);
+  }
+  expect(called).toEqual(['127.0.0.1:4010', 'payment.zarinpal.com']);
+});
+
 const offline = new ZarinpalProvider(() => Promise.reject(new TypeError('fetch failed')));
 
 describeProviderConformance('Zarinpal, as its sandbox answered', () => {

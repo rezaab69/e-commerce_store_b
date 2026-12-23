@@ -9,6 +9,7 @@ import { TenantRepository } from '../../../runtime/database/tenant-repository.ts
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { CartChange, CartRecord, CartRepository, SeenState } from '../application/ports.ts';
 import type { CartLineRecord, CartProperty } from '../domain/cart.ts';
+import type { CheckoutAddress, CheckoutSnapshot } from '../domain/checkout.ts';
 
 type CartRow = typeof carts.$inferSelect;
 type LineRow = typeof cartLines.$inferSelect;
@@ -21,6 +22,14 @@ function cartOf(row: CartRow): CartRecord {
     // Verified boundary: a customer's identifier is a UUID.
     customerId: row.customerId as Uuid | null,
     email: row.email,
+    phone: row.phone ?? '',
+    // Verified boundary: only this module writes these documents, in these shapes.
+    shippingAddress: row.shippingAddress as CheckoutAddress | null,
+    billingAddress: row.billingAddress as CheckoutAddress | null,
+    shippingRateCode: (row.shippingRate as { readonly code: string } | null)?.code ?? null,
+    marketingOptIn: row.marketingOptIn,
+    checkoutStartedAt: row.checkoutStartedAt,
+    snapshot: row.checkoutSnapshot as CheckoutSnapshot | null,
     status: row.status,
     currencyCode: row.currencyCode,
     discountCodes: row.discountCodes,
@@ -123,11 +132,72 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
         ...(change.discountCodes === undefined ? {} : { discountCodes: [...change.discountCodes] }),
         ...(change.note === undefined ? {} : { note: change.note }),
         ...(change.attributes === undefined ? {} : { attributes: propertiesOf(change.attributes) }),
+        ...(change.email === undefined ? {} : { email: change.email }),
+        ...(change.phone === undefined ? {} : { phone: change.phone }),
+        ...(change.shippingAddress === undefined
+          ? {}
+          : { shippingAddress: change.shippingAddress }),
+        ...(change.billingAddress === undefined ? {} : { billingAddress: change.billingAddress }),
+        ...(change.shippingRateCode === undefined
+          ? {}
+          : {
+              shippingRate:
+                change.shippingRateCode === null ? null : { code: change.shippingRateCode },
+            }),
+        ...(change.marketingOptIn === undefined ? {} : { marketingOptIn: change.marketingOptIn }),
+        ...(change.checkoutStartedAt === undefined
+          ? {}
+          : { checkoutStartedAt: change.checkoutStartedAt }),
         version: change.version,
         expiresAt: change.expiresAt,
         updatedAt: change.updatedAt,
       })
       .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
+  async lock(id: Uuid, snapshot: CheckoutSnapshot, until: Date): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({ status: 'locked', checkoutSnapshot: snapshot, lockedUntil: until })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id), eq(carts.status, 'active')));
+  }
+
+  async unlock(id: Uuid): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({ status: 'active', checkoutSnapshot: null, lockedUntil: null })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id), eq(carts.status, 'locked')));
+  }
+
+  async complete(id: Uuid, now: Date): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({
+        status: 'completed',
+        checkoutSnapshot: null,
+        lockedUntil: null,
+        completedAt: now,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
+  async overdue(
+    before: Date,
+    limit: number,
+  ): Promise<readonly { readonly cartId: Uuid; readonly paymentSessionId: Uuid }[]> {
+    const rows = await this.tx
+      .select({ id: carts.id, snapshot: carts.checkoutSnapshot })
+      .from(carts)
+      .where(
+        and(this.ofStore(carts.storeId), eq(carts.status, 'locked'), lt(carts.lockedUntil, before)),
+      )
+      .orderBy(asc(carts.lockedUntil))
+      .limit(limit);
+    return rows.map(({ id, snapshot }) => ({
+      cartId: id as Uuid,
+      paymentSessionId: (snapshot as CheckoutSnapshot).paymentSessionId,
+    }));
   }
 
   async touch(id: Uuid, expiresAt: Date): Promise<void> {

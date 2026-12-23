@@ -60,6 +60,12 @@ const IN_USE = appError(
 
 const MANUAL: MethodRules = Object.freeze({ manual: true, currencies: null });
 
+/** A method as the checkout offers it. */
+export interface OfferedMethod extends PaymentMethod {
+  /** Paid outside the platform, and marked paid by the merchant. */
+  readonly manual: boolean;
+}
+
 export class PaymentMethods {
   readonly #deps: MethodDependencies;
 
@@ -76,12 +82,17 @@ export class PaymentMethods {
     return this.#deps.methods().list();
   }
 
-  /** What a shopper may pay with in `currency`. */
-  async offered(currency: string): Promise<readonly PaymentMethod[]> {
+  /** What a shopper may pay with in `currency`: not what a provider that is away offers. */
+  async offered(currency: string): Promise<readonly OfferedMethod[]> {
     const methods = await this.list();
-    return methods.filter(({ enabled, provider }) => {
-      const { currencies } = this.#rulesOf(provider);
-      return enabled && (currencies === null || currencies.includes(currency));
+    return methods.flatMap((method) => {
+      const { enabled, provider, mode } = method;
+      const { currencies, manual } = this.#rulesOf(provider);
+      const isOffered =
+        enabled &&
+        (currencies === null || currencies.includes(currency)) &&
+        !this.#deps.health.isAway({ provider, mode });
+      return isOffered ? [{ ...method, manual }] : [];
     });
   }
 

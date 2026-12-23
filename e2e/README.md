@@ -10,6 +10,8 @@ pnpm --filter @sb/e2e install-browsers       # once: downloads Chromium for Play
 pnpm test:e2e
 ```
 
+The checkout's tests pay at a stand-in for Zarinpal's sandbox (`pnpm --filter @sb/api test-bank`, on port 4010), which Playwright starts too. An API that already runs must have been started with `ZARINPAL_SANDBOX_URL=http://127.0.0.1:4010`.
+
 Playwright starts the API, the admin and the storefront in development mode, or reuses them when `pnpm dev` already runs them (not in CI). On Linux, Chromium needs its system libraries once: `pnpm --filter @sb/e2e exec playwright install-deps chromium` (it installs packages with the system's package manager). The journeys read the account emails from Mailpit (`support/mail.ts`). Failures keep a trace and a screenshot in `e2e/test-results/`; the right-to-left test also saves a full-page screenshot there for review.
 
 ## Rules
@@ -28,6 +30,7 @@ Playwright starts the API, the admin and the storefront in development mode, or 
 | `keyboard.spec.ts` (P3-WP10) | Keyboard only through the reference theme: the skip link first, the menu (the drawer on a phone) to the catalog, a collection and a product, a variant chosen with the arrow keys and reflected in the address, the cart button, and a search from the header; a visible focus indicator at every stop |
 | `cart.spec.ts` (P4-WP2) | On a store's own pages: add from the product page into the drawer, reload, change and remove on the cart's page, with axe; eight additions at once from two tabs all counted; a changed price told until dismissed; a sold-out variant and a request from a sibling host refused; adding without JavaScript |
 | `discounts.spec.ts` (P4-WP5) | A merchant creates a code for one product with a minimum; a shopper is refused another code and a small order, applies it, sees what it takes off, falls below the minimum, and removes it, with axe |
+| `checkout.spec.ts` (P4-WP7) | Journey J4 on a store in Iran: a guest pays by card, with the bank's extra step, after a refusal by cash on delivery with a discount code, and buys the last unit before another shopper; three returns at once make one order; everything without JavaScript; Settings → Checkout decides what is asked. Axe on every step |
 | `theme.spec.ts` (P3-WP5) | Through the theme playground, every template of the reference theme, and every section with its presets in both style presets, with data and empty, left to right (`en`) and right to left (`ar-XB`); no axe violations. On a provisioned store, the product page picks variants, keeps the choice in the address, opens on it, and disables what is sold out or does not exist; the home, collection list and search pages pass axe |
 | `seo.spec.ts` (P3-WP8) | On a store with a product that has an image and a collection, built through the Admin API: every page's title, description, canonical URL and Open Graph; their JSON-LD validated against schema.org 30.1 and Google's requirements by `@adobe/structured-data-validator` (`support/structured-data.ts`, the vocabulary kept in `fixtures/`); `robots.txt` and the sitemaps; the product image's placeholder color, measured by the worker through imgproxy, and its preload |
 

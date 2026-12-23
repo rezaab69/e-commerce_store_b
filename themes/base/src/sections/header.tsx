@@ -11,6 +11,7 @@ import type { JSX } from 'react';
 
 import { CartCount, CartDrawer } from '../client/cart.tsx';
 import { cartLabels } from '../components/cart-labels.ts';
+import { CheckoutLink } from '../components/checkout-link.tsx';
 import { AccountIcon, CartIcon, MenuIcon, SearchIcon } from '../components/icons.tsx';
 import { SearchForm } from '../components/search-form.tsx';
 import { colorScheme } from '../settings.ts';
@@ -100,8 +101,9 @@ function HeaderCart({ drawer }: { readonly drawer: boolean }): JSX.Element {
           </Link>
         </p>
       }
+      checkout={<CheckoutLink />}
       footer={
-        <Link to="/cart" className="button button--full">
+        <Link to="/cart" className="button button--secondary button--full">
           {t('cart.view')}
         </Link>
       }

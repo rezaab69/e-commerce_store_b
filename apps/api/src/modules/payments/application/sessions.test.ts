@@ -370,3 +370,80 @@ describe('following a payment', () => {
     });
   });
 });
+
+describe('what the checkout asks of payments (P4-WP7)', () => {
+  it('gives a payment up at the provider when its time is over, so nobody pays it later', async () => {
+    const bed = testbed();
+    const { id, providerRef } = await started(bed);
+    bed.clock.advance(SESSION_LIFETIME_MS);
+
+    expect(await bed.sessions.sync(bed.context, id)).toMatchObject({
+      value: { status: 'expired' },
+    });
+    expect(bed.bank.payments.get(providerRef)?.status).toBe('canceled');
+  });
+
+  it('gives back the money of an order that cannot be made, held or taken, once', async () => {
+    const bed = testbed();
+    const held = await started(bed);
+    bed.bank.pay(held.providerRef);
+    await bed.sessions.sync(bed.context, held.id);
+
+    expect(await bed.sessions.reverse(bed.context, held.id)).toEqual({ ok: true, value: null });
+    expect(bed.bank.payments.get(held.providerRef)?.status).toBe('canceled');
+
+    const [method] = bed.stored.methods.values();
+    const next = await bed.sessions.start(bed.context, bed.request(method!));
+    if (!next.ok || next.value.providerRef === null) throw new Error('Not started');
+    const taken = { id: next.value.id, providerRef: next.value.providerRef };
+    bed.bank.pay(taken.providerRef);
+    await bed.sessions.sync(bed.context, taken.id);
+    await bed.sessions.capture(bed.context, taken.id);
+    for (let time = 0; time < 2; time += 1) {
+      expect(await bed.sessions.reverse(bed.context, taken.id)).toEqual({ ok: true, value: null });
+    }
+    expect(bed.bank.payments.get(taken.providerRef)?.refunded).toBe(true);
+    expect(
+      bed.stored.ledger.filter(({ sessionId }) => sessionId === taken.id).map(({ kind }) => kind),
+    ).toEqual(['authorization', 'capture', 'refund']);
+  });
+
+  it('says so when the money cannot be given back now', async () => {
+    const bed = testbed();
+    const { id, providerRef } = await started(bed);
+    bed.bank.pay(providerRef);
+    await bed.sessions.sync(bed.context, id);
+    await bed.sessions.capture(bed.context, id);
+    bed.bank.online = false;
+
+    expect(await bed.sessions.reverse(bed.context, id)).toMatchObject({
+      error: { code: 'provider_unavailable' },
+    });
+    expect(bed.stored.ledger.some(({ kind }) => kind === 'refund')).toBe(false);
+  });
+
+  it('stops offering a method whose provider does not answer', async () => {
+    const bed = testbed();
+    const method = await bed.gateway();
+    bed.bank.online = false;
+
+    for (let call = 0; call < 3; call += 1) {
+      expect(await bed.methods.offered('EUR')).toHaveLength(1);
+      await bed.sessions.start(bed.context, bed.request(method));
+    }
+
+    expect(await bed.methods.offered('EUR')).toEqual([]);
+  });
+
+  it('uses the identifier the checkout chose', async () => {
+    const bed = testbed();
+    const sessionId = bed.context.storeId;
+    const method = await bed.gateway();
+
+    expect(await bed.sessions.start(bed.context, bed.request(method, { sessionId }))).toMatchObject(
+      { value: { id: sessionId } },
+    );
+    await bed.sessions.assignOrder(sessionId, method.id);
+    expect(await bed.sessions.orderOf(sessionId)).toBe(method.id);
+  });
+});

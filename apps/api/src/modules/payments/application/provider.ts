@@ -108,6 +108,11 @@ export interface PaymentProvider {
     payment: ProviderPaymentRef,
     refund: { readonly amount: Money; readonly idempotencyKey: string },
   ): Promise<Result<{ readonly ref: string }, ProviderFailure>>;
+  /**
+   * Whether the address the provider sent the shopper back to says that they did not pay. Anyone can
+   * write such an address: it is a reason to give the payment up at the provider, never an outcome.
+   */
+  gaveUp(returned: URLSearchParams): boolean;
   /** What a notification says; `null` when its signature is not the account's. */
   parseNotification(
     account: ProviderAccount,

@@ -1,5 +1,7 @@
 // The public interface of the tenancy module (system architecture §6.2): the only file
 // other modules may import. Export the NestJS module and what other modules may call.
+export { GetCheckoutSettings } from './application/checkout-settings.ts';
+export { OrderNumbers } from './infrastructure/order-numbers.ts';
 export { GetCustomerAccounts } from './application/customer-accounts.ts';
 export { GetTaxSettings } from './application/tax-settings.ts';
 export { ProvisioningSteps } from './application/provisioning-steps.ts';

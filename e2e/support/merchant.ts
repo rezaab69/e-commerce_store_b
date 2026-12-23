@@ -302,3 +302,90 @@ export async function changePrice(
     body: { variants: variants.map(({ id }) => ({ id, price: { amount } })) },
   });
 }
+
+/** A request to the store's Admin API, with what the answer to it says. */
+async function admin(
+  { cookie }: Merchant,
+  storeId: string,
+  method: string,
+  path: string,
+  body: unknown,
+  version?: number,
+): Promise<Record<string, unknown>> {
+  const answer = await call(method, `/admin/v1/stores/${storeId}${path}`, {
+    cookie,
+    headers: {
+      'idempotency-key': randomUUID(),
+      ...(version === undefined ? {} : { 'if-match': `"${String(version)}"` }),
+    },
+    body,
+  });
+  return answer.body;
+}
+
+/** What a store in Iran needs to sell: shipping, tax, the test gateway and cash on delivery. */
+export async function openForBusiness(merchant: Merchant, storeId: string): Promise<void> {
+  const zone = await admin(merchant, storeId, 'POST', '/shipping/zones', {
+    name: 'Iran',
+    countries: [{ countryCode: 'IR' }],
+  });
+  const rates = `/shipping/zones/${String(zone.id)}/rates`;
+  for (const [name, amount] of [
+    ['Post', 50_000_00],
+    ['Courier', 120_000_00],
+  ] as const) {
+    await admin(merchant, storeId, 'POST', rates, { name, kind: 'flat', price: { amount } });
+  }
+  await admin(merchant, storeId, 'POST', '/taxes/rates', {
+    countryCode: 'IR',
+    name: 'VAT',
+    rate: '0.10',
+  });
+  await admin(merchant, storeId, 'POST', '/payments/providers', {
+    provider: 'zarinpal',
+    mode: 'test',
+    displayName: 'Pay online',
+    credentials: { merchantId: randomUUID() },
+    enabled: true,
+  });
+  await admin(merchant, storeId, 'POST', '/payments/providers', {
+    provider: 'cash_on_delivery',
+    displayName: 'Cash on delivery',
+    instructions: 'Have the exact amount ready.',
+    enabled: true,
+  });
+}
+
+/** A code that takes a tenth off the whole order. */
+export async function createDiscountCode(
+  merchant: Merchant,
+  storeId: string,
+  code: string,
+): Promise<void> {
+  const value = { kind: 'percentage', percentageBps: 1_000 };
+  await admin(merchant, storeId, 'POST', '/discounts', { code, value });
+}
+
+/** Counts the stock of a product's one variant, which then stops selling at zero. */
+export async function limitStock(
+  merchant: Merchant,
+  storeId: string,
+  product: CreatedProduct,
+  onHand: number,
+): Promise<void> {
+  const path = `/admin/v1/stores/${storeId}/products/${product.id}`;
+  const current = await call('GET', path, { cookie: merchant.cookie });
+  const [variantId] = Object.values(product.variants);
+  await admin(
+    merchant,
+    storeId,
+    'PATCH',
+    `/products/${product.id}`,
+    { variants: [{ id: variantId, inventoryTracked: true, inventoryPolicy: 'deny' }] },
+    Number(current.body.version),
+  );
+  await admin(merchant, storeId, 'POST', '/inventory/adjustments', {
+    reason: 'received',
+    changes: [{ variantId, onHand }],
+  });
+}

@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "dev": "node scripts/dev.ts",
+    "test-bank": "node scripts/test-bank.ts",
     "events": "node scripts/events.ts",
     "flags": "node scripts/flags.ts",
     "platform": "node scripts/platform.ts",
