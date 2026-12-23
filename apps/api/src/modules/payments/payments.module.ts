@@ -16,7 +16,7 @@ import {
   LOGGER,
   SECRET_BOX,
 } from '../../runtime/tokens.ts';
-import { TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
+import { LaunchChecks, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
 import { ProviderHealth } from './application/health.ts';
 import { PaymentMethods } from './application/methods.ts';
 import { PaymentNotifications } from './application/notifications.ts';
@@ -146,7 +146,14 @@ class PaymentsQueueCloser implements OnApplicationShutdown {
   ],
   exports: [OrderPayments, PaymentMethods, PaymentSessions],
 })
-export class PaymentsModule {}
+export class PaymentsModule {
+  constructor(
+    @Inject(LaunchChecks) checks: LaunchChecks,
+    @Inject(PaymentMethods) methods: PaymentMethods,
+  ) {
+    checks.register('payments', ({ currencyCode }) => methods.hasEnabled(currencyCode));
+  }
+}
 
 @Injectable()
 class ScheduledQueueCloser implements OnApplicationShutdown {

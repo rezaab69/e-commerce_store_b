@@ -1,8 +1,9 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module } from '@nestjs/common';
 import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
+import { LaunchChecks, TenancyModule } from '../tenancy/index.ts';
 import { ShippingQuotes, ZoneRates } from './application/quotes.ts';
 import { ShippingUseCases } from './application/shipping.ts';
 import { shippingRepositoryOf } from './infrastructure/postgres-shipping-repository.ts';
@@ -10,6 +11,7 @@ import { ShippingController } from './interface/shipping.controller.ts';
 
 /** The shipping module; its responsibility is its row in system architecture §6.1. */
 @Module({
+  imports: [TenancyModule],
   controllers: [ShippingController],
   providers: [
     {
@@ -28,4 +30,11 @@ import { ShippingController } from './interface/shipping.controller.ts';
   ],
   exports: [ShippingQuotes],
 })
-export class ShippingModule {}
+export class ShippingModule {
+  constructor(
+    @Inject(LaunchChecks) checks: LaunchChecks,
+    @Inject(ShippingUseCases) shipping: ShippingUseCases,
+  ) {
+    checks.register('shipping', ({ countryCode }) => shipping.shipsTo(countryCode));
+  }
+}

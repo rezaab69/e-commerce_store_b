@@ -12,6 +12,7 @@ import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
 import type { TestMediaServices } from '@sb/testing';
 import { Queue } from 'bullmq';
 import { Redis } from 'ioredis';
+import { Pool } from 'pg';
 import { inject } from 'vitest';
 
 import { AppModule } from '../src/app.module.ts';
@@ -149,6 +150,13 @@ export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harn
   });
   await email.obliterate({ force: true });
   await email.close();
+  // And events by the thousand, which this worker would publish before those of its own file.
+  const system = new Pool({ connectionString: database.system, max: 1 });
+  await system.query(
+    `UPDATE platform.outbox_events SET published_at = now(), published_to = '{}'
+     WHERE published_at IS NULL`,
+  );
+  await system.end();
   const api = await createHttpApp(AppModule.forRoot(env, logger), {
     env,
     logger,

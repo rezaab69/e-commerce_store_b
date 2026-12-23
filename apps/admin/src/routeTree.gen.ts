@@ -52,6 +52,8 @@ import { Route as AppStoresStoreIdSettingsTaxesRouteImport } from './routes/_app
 import { Route as AppStoresStoreIdContentMenusIndexRouteImport } from './routes/_app/stores/$storeId/content/menus/index';
 import { Route as AppStoresStoreIdContentMenusMenuIdRouteImport } from './routes/_app/stores/$storeId/content/menus/$menuId';
 import { Route as AppStoresStoreIdContentMenusNewRouteImport } from './routes/_app/stores/$storeId/content/menus/new';
+import { Route as AppStoresStoreIdSettingsPoliciesIndexRouteImport } from './routes/_app/stores/$storeId/settings/policies/index';
+import { Route as AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport } from './routes/_app/stores/$storeId/settings/policies/$policyType';
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -297,6 +299,18 @@ const AppStoresStoreIdContentMenusNewRoute =
     path: '/content/menus/new',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsPoliciesIndexRoute =
+  AppStoresStoreIdSettingsPoliciesIndexRouteImport.update({
+    id: '/settings/policies/',
+    path: '/settings/policies/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsPoliciesPolicyTypeRoute =
+  AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport.update({
+    id: '/settings/policies/$policyType',
+    path: '/settings/policies/$policyType',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute;
@@ -339,7 +353,9 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
   '/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
   '/stores/$storeId/content/menus/': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/stores/$storeId/settings/policies/': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute;
@@ -381,7 +397,9 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings': typeof AppStoresStoreIdSettingsIndexRoute;
   '/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
   '/stores/$storeId/content/menus': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/stores/$storeId/settings/policies': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -427,7 +445,9 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
   '/_app/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/_app/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/_app/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
   '/_app/stores/$storeId/content/menus/': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/_app/stores/$storeId/settings/policies/': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -472,7 +492,9 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/'
     | '/stores/$storeId/content/menus/$menuId'
     | '/stores/$storeId/content/menus/new'
-    | '/stores/$storeId/content/menus/';
+    | '/stores/$storeId/settings/policies/$policyType'
+    | '/stores/$storeId/content/menus/'
+    | '/stores/$storeId/settings/policies/';
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
@@ -514,7 +536,9 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings'
     | '/stores/$storeId/content/menus/$menuId'
     | '/stores/$storeId/content/menus/new'
-    | '/stores/$storeId/content/menus';
+    | '/stores/$storeId/settings/policies/$policyType'
+    | '/stores/$storeId/content/menus'
+    | '/stores/$storeId/settings/policies';
   id:
     | '__root__'
     | '/_app'
@@ -559,7 +583,9 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/'
     | '/_app/stores/$storeId/content/menus/$menuId'
     | '/_app/stores/$storeId/content/menus/new'
-    | '/_app/stores/$storeId/content/menus/';
+    | '/_app/stores/$storeId/settings/policies/$policyType'
+    | '/_app/stores/$storeId/content/menus/'
+    | '/_app/stores/$storeId/settings/policies/';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -870,6 +896,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdContentMenusNewRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/policies/': {
+      id: '/_app/stores/$storeId/settings/policies/';
+      path: '/settings/policies';
+      fullPath: '/stores/$storeId/settings/policies/';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsPoliciesIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/policies/$policyType': {
+      id: '/_app/stores/$storeId/settings/policies/$policyType';
+      path: '/settings/policies/$policyType';
+      fullPath: '/stores/$storeId/settings/policies/$policyType';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
   }
 }
 
@@ -905,7 +945,9 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdSettingsIndexRoute: typeof AppStoresStoreIdSettingsIndexRoute;
   AppStoresStoreIdContentMenusMenuIdRoute: typeof AppStoresStoreIdContentMenusMenuIdRoute;
   AppStoresStoreIdContentMenusNewRoute: typeof AppStoresStoreIdContentMenusNewRoute;
+  AppStoresStoreIdSettingsPoliciesPolicyTypeRoute: typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
   AppStoresStoreIdContentMenusIndexRoute: typeof AppStoresStoreIdContentMenusIndexRoute;
+  AppStoresStoreIdSettingsPoliciesIndexRoute: typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
 }
 
 const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
@@ -949,8 +991,12 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdContentMenusMenuIdRoute:
     AppStoresStoreIdContentMenusMenuIdRoute,
   AppStoresStoreIdContentMenusNewRoute: AppStoresStoreIdContentMenusNewRoute,
+  AppStoresStoreIdSettingsPoliciesPolicyTypeRoute:
+    AppStoresStoreIdSettingsPoliciesPolicyTypeRoute,
   AppStoresStoreIdContentMenusIndexRoute:
     AppStoresStoreIdContentMenusIndexRoute,
+  AppStoresStoreIdSettingsPoliciesIndexRoute:
+    AppStoresStoreIdSettingsPoliciesIndexRoute,
 };
 
 const AppStoresStoreIdRouteRouteWithChildren =

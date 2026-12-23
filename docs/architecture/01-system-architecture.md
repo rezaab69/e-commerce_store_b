@@ -110,7 +110,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | Module | Plane | Responsibility | Publishes |
 | --- | --- | --- | --- |
 | `identity` | Control | Users, credentials, sessions, MFA; shopper sign-in primitives | `user.registered` |
-| `tenancy` | Control | Organizations, memberships, roles, invitations, store registry, lifecycle, provisioning | `store.created`, `store.status_changed` |
+| `tenancy` | Control | Organizations, memberships, roles, invitations, store registry, lifecycle, provisioning, launch readiness | `store.created`, `store.status_changed` |
 | `domains` | Control | Hostnames, verification, TLS state, host-to-store map | `domain.verified`, `domain.removed` |
 | `billing` | Control | Plans, entitlements, subscriptions, dunning | `subscription.changed` |
 | `platform` | Control | Feature flags, platform staff, impersonation, console operations | — |
@@ -127,7 +127,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `cart` | Data | Carts, lines, totals (using the pricing library) | `checkout.started`, `checkout.abandoned` |
 | `checkout` | Data | Orchestrates cart completion into an order | — |
 | `orders` | Data | Orders, lines, timeline, fulfillments, refunds | `order.*`, `fulfillment.*` |
-| `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.*` |
+| `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.*`, `policy.updated` |
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports | — |

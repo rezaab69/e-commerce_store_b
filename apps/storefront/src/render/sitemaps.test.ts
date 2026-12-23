@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import {
   resourcePath,
   robotsTxt,
-  SITEMAP_PAGES,
   sitemapFileAt,
   sitemapIndex,
+  sitemapPages,
   sitemapPath,
   urlSet,
 } from './sitemaps.ts';
@@ -59,7 +59,7 @@ describe('the maps', () => {
   it('list each address, with when it last changed', () => {
     expect(
       urlSet(ORIGIN, [
-        ...SITEMAP_PAGES,
+        ...sitemapPages(['refund', 'terms']),
         { path: resourcePath('products', 'brass-lamp'), updatedAt: '2026-12-02T10:00:00.000Z' },
       ]),
     ).toBe(
@@ -68,6 +68,8 @@ describe('the maps', () => {
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
         '<url><loc>https://lamps.example/</loc></url>',
         '<url><loc>https://lamps.example/collections</loc></url>',
+        '<url><loc>https://lamps.example/policies/refund</loc></url>',
+        '<url><loc>https://lamps.example/policies/terms</loc></url>',
         '<url><loc>https://lamps.example/products/brass-lamp</loc><lastmod>2026-12-02T10:00:00.000Z</lastmod></url>',
         '</urlset>',
         '',

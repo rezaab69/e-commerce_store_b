@@ -8,6 +8,7 @@ import {
   cacheTags,
   getStorefrontCollection,
   getStorefrontMenu,
+  getStorefrontPolicy,
   getStorefrontProduct,
   getStorefrontSitemap,
   getStorefrontStore,
@@ -33,6 +34,7 @@ import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/htt
 import { encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
+import { ShownPolicies } from '../../content/index.ts';
 import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
 import { type ResolvedMenuItem, StorefrontMenus } from '../application/storefront-menus.ts';
 import { StorefrontReads } from '../application/storefront-reads.ts';
@@ -77,6 +79,7 @@ export class StorefrontController {
   readonly #menus: StorefrontMenus;
   readonly #accounts: GetCustomerAccounts;
   readonly #checkout: GetCheckoutSettings;
+  readonly #policies: ShownPolicies;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
@@ -85,7 +88,9 @@ export class StorefrontController {
     @Inject(StorefrontMenus) menus: StorefrontMenus,
     @Inject(GetCustomerAccounts) accounts: GetCustomerAccounts,
     @Inject(GetCheckoutSettings) checkout: GetCheckoutSettings,
+    @Inject(ShownPolicies) policies: ShownPolicies,
   ) {
+    this.#policies = policies;
     this.#accounts = accounts;
     this.#checkout = checkout;
     this.#reads = reads;
@@ -108,10 +113,11 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const { theme, accounts, checkout } = await this.#units.run(context, async () => ({
+    const { theme, accounts, checkout, policies } = await this.#units.run(context, async () => ({
       theme: await this.#themes.published(),
       accounts: await this.#accounts.execute(),
       checkout: await this.#checkout.execute(),
+      policies: await this.#policies.types(),
     }));
     const reference =
       theme === null
@@ -143,6 +149,7 @@ export class StorefrontController {
           marketingOptIn: checkout.marketingOptIn,
           termsRequired: checkout.termsRequired,
         },
+        policies: [...policies],
       },
       reference === null ? [] : [cacheTags.theme(reference.id)],
     );
@@ -352,6 +359,19 @@ export class StorefrontController {
         ),
       ],
     );
+  }
+
+  /** The tag of the store, which every answer has, covers it: a policy changes rarely. */
+  @Endpoint(getStorefrontPolicy)
+  async policy(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof getStorefrontPolicy>,
+  ): Answer<typeof getStorefrontPolicy> {
+    const { type, bodyHtml, updatedAt } = found(
+      await this.#units.run(caller.context, () => this.#policies.get(params.policyType)),
+      'Policy',
+    );
+    return this.#answer(caller, { type, bodyHtml, updatedAt: updatedAt.toISOString() }, []);
   }
 
   @Endpoint(listStorefrontCollectionProducts)

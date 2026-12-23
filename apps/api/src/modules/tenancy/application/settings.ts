@@ -136,3 +136,20 @@ export class UpdateGeneralSettings {
     });
   }
 }
+
+/** Who the business behind the store is, for the content module's policies (P4-WP11). */
+export class StoreBusiness {
+  readonly #settings: TenancyDependencies['settings'];
+
+  constructor({ settings }: Pick<TenancyDependencies, 'settings'>) {
+    this.#settings = settings;
+  }
+
+  /** In the open unit of work; empty while the merchant has not set them. */
+  async current(): Promise<Pick<GeneralSettingsRecord, 'legalName' | 'contactEmail' | 'address'>> {
+    const general = await this.#settings().readGeneral();
+    invariant(general !== null, 'The store of the unit of work has no settings row');
+    const { legalName, contactEmail, address } = general;
+    return { legalName, contactEmail, address };
+  }
+}

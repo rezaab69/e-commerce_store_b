@@ -11,6 +11,7 @@ import { CollectionId } from './collections.ts';
 import { listOf, pageQuery, rangeFilter, SEARCH_MAX_LENGTH, sortParam } from './list.ts';
 import { FocalPoint, MediaId } from './media.ts';
 import { MenuId } from './menus.ts';
+import { PolicyTypeName } from './policies.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { StorefrontCheckoutSettings } from './settings.ts';
@@ -135,6 +136,14 @@ export const StorefrontCollection = z
     updatedAt: Timestamp,
   })
   .meta({ id: 'StorefrontCollection' });
+
+export const StorefrontPolicy = z
+  .object({
+    type: PolicyTypeName,
+    bodyHtml: z.string().meta({ description: 'Sanitized rich text (security §6.1).' }),
+    updatedAt: Timestamp,
+  })
+  .meta({ id: 'StorefrontPolicy', description: 'A policy of the store (CNT-005).' });
 
 export interface StorefrontMenuItem {
   title: string;
@@ -265,6 +274,10 @@ export const StorefrontStore = z
       marketingOptIn: false,
       termsRequired: false,
     }).meta({ description: 'What the checkout asks for (Settings → Checkout).' }),
+    policies: z
+      .array(PolicyTypeName)
+      .default([])
+      .meta({ description: 'The policies that have text, in the order to link to them.' }),
   })
   .meta({ id: 'StorefrontStore' });
 
@@ -659,6 +672,19 @@ export const listStorefrontSitemapEntries = defineRoute({
   responses: { 200: StorefrontSitemapEntries, ...refusals, 422: Problem },
 });
 
+export const getStorefrontPolicy = defineRoute({
+  operationId: 'getStorefrontPolicy',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/policies/{policyType}',
+  summary: 'Get a policy',
+  description: '404 while the store has not written it; `GET /store` lists those it has.',
+  tags: ['Policies'],
+  cacheable: true,
+  params: z.object({ policyType: PolicyTypeName }),
+  responses: { 200: StorefrontPolicy, ...refusals },
+});
+
 export const STOREFRONT_ROUTES = Object.freeze([
   getStorefrontStore,
   getStorefrontTheme,
@@ -672,6 +698,7 @@ export const STOREFRONT_ROUTES = Object.freeze([
   searchStorefrontProducts,
   suggestStorefrontSearch,
   getStorefrontMenu,
+  getStorefrontPolicy,
   getStorefrontSitemap,
   listStorefrontSitemapEntries,
 ] as const);

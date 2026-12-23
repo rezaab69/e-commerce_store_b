@@ -3,7 +3,9 @@
 // resource, and the products and the collections in maps of `SITEMAP_PAGE_SIZE` addresses each, as
 // the Storefront API pages them. A store that is suspended, closed or not ready answers neither:
 // the proxy answers every address of such a store with its platform page.
-import { SITEMAP_PAGE_SIZE, type SITEMAP_RESOURCES } from '@sb/contracts';
+import { type PolicyType, SITEMAP_PAGE_SIZE, type SITEMAP_RESOURCES } from '@sb/contracts';
+
+import { policyPath } from './policies.ts';
 
 type SitemapResource = (typeof SITEMAP_RESOURCES)[number];
 
@@ -91,11 +93,13 @@ export function urlSet(origin: string, urls: readonly SitemapUrl[]): string {
   return `${XML_DECLARATION}\n<urlset xmlns="${NAMESPACE}">\n${entries.join('\n')}\n</urlset>\n`;
 }
 
-/** The pages that name no resource: home and the list of collections. */
-export const SITEMAP_PAGES: readonly SitemapUrl[] = Object.freeze([
-  { path: '/', updatedAt: null },
-  { path: '/collections', updatedAt: null },
-]);
+/** The pages the Storefront API lists no entries for: home, the collections and the policies. */
+export function sitemapPages(policies: readonly PolicyType[]): readonly SitemapUrl[] {
+  return ['/', '/collections', ...policies.map(policyPath)].map((path) => ({
+    path,
+    updatedAt: null,
+  }));
+}
 
 /** The path of a product's or a collection's page. */
 export function resourcePath(resource: SitemapResource, handle: string): string {

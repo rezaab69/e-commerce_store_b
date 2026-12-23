@@ -19,7 +19,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
-import { paymentMethodsQuery } from '../../../../../api.ts';
+import { paymentMethodsQuery, paymentModeQuery } from '../../../../../api.ts';
 import { Section } from '../../../../../catalog/section.tsx';
 import { useDescribeFailure } from '../../../../../errors.ts';
 import { PaymentMethodDialog } from '../../../../../payments/payment-method-dialog.tsx';
@@ -95,7 +95,11 @@ function Methods({ methods }: { readonly methods: readonly PaymentMethod[] }): J
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deletion, setDeletion] = useState<Deletion | null>(null);
   const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: paymentMethodsQuery(api, store.id).queryKey });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: paymentMethodsQuery(api, store.id).queryKey }),
+      // The shell shows whether the store takes real money.
+      queryClient.invalidateQueries({ queryKey: paymentModeQuery(api, store.id).queryKey }),
+    ]);
   const toggle = useMutation({
     mutationFn: ({ id, enabled }: PaymentMethod) =>
       api.updatePaymentProvider({

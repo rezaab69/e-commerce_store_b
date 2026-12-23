@@ -56,6 +56,7 @@ const victim: StoreIdentifiers = {
   orderToken: 'order-token',
   returnUrl: 'https://store.example/checkout/return',
   type: 'order_confirmation',
+  policyType: 'refund',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -91,6 +92,7 @@ const attacker: StoreIdentifiers = {
   orderToken: 'other-order-token',
   returnUrl: 'https://other.example/checkout/return',
   type: 'order_confirmation',
+  policyType: 'refund',
 };
 
 const getThing = defineRoute({

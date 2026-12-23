@@ -2,7 +2,7 @@
 // the API for. The caller makes the typed API client, with the address, the credential and the
 // caching of its requests, and wraps the result in `tagStorefrontClient`.
 import { type ApiClient, ApiError } from '@sb/api-client';
-import type { STOREFRONT_ROUTES } from '@sb/contracts';
+import type { PolicyType, STOREFRONT_ROUTES } from '@sb/contracts';
 
 import type {
   CollectionListing,
@@ -177,5 +177,8 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
     // The Storefront API has no pages yet (P5): a section that asks for one renders its empty
     // state, as it does for one that was deleted.
     pages: Object.freeze({ get: () => Promise.resolve(null) }),
+    policies: Object.freeze({
+      get: (type: PolicyType) => orNull(api.getStorefrontPolicy({ params: { policyType: type } })),
+    }),
   });
 }

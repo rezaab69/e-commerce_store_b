@@ -5,6 +5,7 @@ import { Controller, Inject } from '@nestjs/common';
 import {
   createPaymentProvider,
   deletePaymentProvider,
+  getPaymentMode,
   getPaymentProvider,
   listPaymentProviders,
   PAYMENT_PROVIDERS,
@@ -86,6 +87,11 @@ export class PaymentProvidersController {
     // The fake gateway of the integration tests is no method of the contract.
     const known = methods.filter(({ provider }) => ProviderName.safeParse(provider).success);
     return { data: known.map(providerBody) };
+  }
+
+  @Endpoint(getPaymentMode)
+  async mode(): Promise<RouteReplyBody<typeof getPaymentMode, 200>> {
+    return { mode: await this.#methods.mode() };
   }
 
   @Endpoint(createPaymentProvider)

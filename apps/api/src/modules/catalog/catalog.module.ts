@@ -12,6 +12,7 @@ import {
   MediaReferenceRegistry,
   MediaWorkerModule,
 } from '../media/index.ts';
+import { LaunchChecks, TenancyModule } from '../tenancy/index.ts';
 import { CatalogTransfer } from './application/catalog-transfer.ts';
 import { CollectionMembership } from './application/collection-membership.ts';
 import { CollectionStockRegistry } from './application/collection-stock.ts';
@@ -129,7 +130,7 @@ class CatalogMediaRegistration implements OnModuleInit {
 
 /** The catalog module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [BillingModule, MediaModule],
+  imports: [BillingModule, MediaModule, TenancyModule],
   controllers: [ProductsController, CollectionsController],
   providers: [
     useCasesProvider,
@@ -162,7 +163,14 @@ class CatalogMediaRegistration implements OnModuleInit {
     CatalogVariants,
   ],
 })
-export class CatalogModule {}
+export class CatalogModule {
+  constructor(
+    @Inject(LaunchChecks) checks: LaunchChecks,
+    @Inject(CatalogProducts) products: CatalogProducts,
+  ) {
+    checks.register('products', () => products.hasActive());
+  }
+}
 
 /**
  * The catalog module of the worker: the matching of automated collections (CAT-005), and products

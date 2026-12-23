@@ -10,6 +10,7 @@ export {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  policyUpdated,
   paymentAuthorized,
   paymentCaptured,
   checkoutStarted,

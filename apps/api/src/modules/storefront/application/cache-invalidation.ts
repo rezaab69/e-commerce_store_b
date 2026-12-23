@@ -13,6 +13,7 @@ import {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  policyUpdated,
   productCreated,
   productDeleted,
   productUpdated,
@@ -40,6 +41,7 @@ export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   menuCreated,
   menuUpdated,
   menuDeleted,
+  policyUpdated,
 ]);
 
 export interface Invalidation {
@@ -80,6 +82,8 @@ async function tagsOf(
   switch (event.type) {
     case storeUpdated.type:
     case storeStatusChanged.type:
+    case policyUpdated.type:
+      // A policy too: every page and the checkout link to those that are written.
       return [storeTag];
     case productCreated.type:
     case productUpdated.type:

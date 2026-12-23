@@ -15,8 +15,11 @@ import {
   SHIPPING_ROUTES,
   TAX_ROUTES,
   INVENTORY_ROUTES,
+  LAUNCH_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
+  POLICY_ROUTES,
+  type PolicyType,
   SETTINGS_ROUTES,
   STAFF_ROUTES,
   SYSTEM_ROUTES,
@@ -51,6 +54,8 @@ const ADMIN_ROUTES = [
   ...MEDIA_ROUTES,
   ...BULK_ROUTES,
   ...MENU_ROUTES,
+  ...POLICY_ROUTES,
+  ...LAUNCH_ROUTES,
   ...THEME_ROUTES,
 ] as const;
 
@@ -581,6 +586,41 @@ export function bulkJobQuery(
     queryFn: ({ signal }) => api.getBulkJob({ params: { storeId, jobId } }, { signal }),
     refetchInterval: ({ state }) =>
       state.data === undefined || isBulkJobActive(state.data) ? BULK_POLL_MS : false,
+  });
+}
+
+/** Whether the store takes real money (PAY-006). */
+export function paymentModeQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getPaymentMode'>, readonly ['stores', string, 'payment-mode']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'payment-mode'] as const,
+    queryFn: ({ signal }) => api.getPaymentMode({ params: { storeId } }, { signal }),
+  });
+}
+
+/** Every policy, and whether it is written (CNT-005). */
+export function policiesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listPolicies'>, readonly ['stores', string, 'policies', 'list']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'policies', 'list'] as const,
+    queryFn: ({ signal }) => api.listPolicies({ params: { storeId } }, { signal }),
+  });
+}
+
+export type Policy = Answer<'getPolicy'>;
+
+export function policyQuery(
+  api: AdminApi,
+  storeId: string,
+  policyType: PolicyType,
+): AdminQuery<Policy, readonly ['stores', string, 'policies', PolicyType]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'policies', policyType] as const,
+    queryFn: ({ signal }) => api.getPolicy({ params: { storeId, policyType } }, { signal }),
   });
 }
 

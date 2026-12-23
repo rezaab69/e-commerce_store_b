@@ -212,6 +212,7 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
       defaultLocale: 'de',
       timezone: 'Europe/Berlin',
       primaryDomain: `${merchant.handle}.${harness.env.STORES_DOMAIN}`,
+      policies: [],
       customerAccounts: true,
       checkout: {
         phone: 'optional',

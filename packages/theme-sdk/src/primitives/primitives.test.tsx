@@ -47,7 +47,7 @@ function context(overrides: Partial<RenderContext> = {}): RenderContext {
       priceFrom: (price) => `From ${price}`,
     },
     text: (key) => key,
-    store: { name: 'Lamp Works', customerAccounts: false },
+    store: { name: 'Lamp Works', customerAccounts: false, policies: [] },
     ...overrides,
   };
 }
@@ -67,7 +67,7 @@ describe('the render context', () => {
   });
 
   it('names the store', () => {
-    expect(currentStore()).toEqual({ name: 'Lamp Works', customerAccounts: false });
+    expect(currentStore()).toEqual({ name: 'Lamp Works', customerAccounts: false, policies: [] });
   });
 
   it('fails clearly when the runtime registered none', () => {

@@ -10,18 +10,25 @@
 // results are never indexed.
 import type { Metadata } from 'next';
 
-import type { StorefrontCollection, StorefrontImage, StorefrontProduct } from '@sb/theme-sdk';
+import type {
+  StorefrontCollection,
+  StorefrontImage,
+  StorefrontPolicy,
+  StorefrontProduct,
+} from '@sb/theme-sdk';
 import { LISTING_PARAMETERS } from '@sb/theme-sdk/runtime';
 
 import type { Translator } from '../i18n.ts';
 import type { StoreProfile } from '../stores/host.ts';
 import { excerpt, plainText } from './plain-text.ts';
+import { POLICY_TITLES, policyPath } from './policies.ts';
 import type { RouteMatch } from './routes.ts';
 
 /** What a page shows, as far as its metadata goes. */
 export type PageSubject =
   | { readonly kind: 'product'; readonly product: StorefrontProduct }
   | { readonly kind: 'collection'; readonly collection: StorefrontCollection }
+  | { readonly kind: 'policy'; readonly policy: StorefrontPolicy }
   /** A page of the route table that names no resource, such as home or search. */
   | { readonly kind: 'route' }
   /** No page: the route matches nothing, or its resource is not there. */
@@ -100,6 +107,15 @@ function describe(
       canonicalPath: `/collections/${encodeURIComponent(collection.handle)}`,
       image: collection.image,
       view: LISTING_PARAMETERS.some((name) => (query[name] ?? []).length > 0),
+    };
+  }
+  if (subject.kind === 'policy') {
+    const { type, bodyHtml } = subject.policy;
+    return {
+      ...page,
+      title: t(POLICY_TITLES[type]),
+      description: textOf(bodyHtml),
+      canonicalPath: policyPath(type),
     };
   }
   if (match.templateKey === 'index') {

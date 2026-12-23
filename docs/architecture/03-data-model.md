@@ -100,6 +100,7 @@ ALTER TABLE tenant.product_variants
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
 | API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
 | Payment method | `pm` | Order timeline entry | `oev` | Email of the log | `msg` |
+| Policy | `pol` | | | | |
 
 ## 3. Control plane (`platform` schema)
 
@@ -233,7 +234,7 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `store_settings` | `prices_include_tax`, `tax_shipping`, `order_number_prefix`, `order_number_suffix`, `weight_unit`, `is_test_mode`, `storefront_password_enabled`, `storefront_password_hash`, `general jsonb`, `checkout jsonb`, `customer_accounts jsonb`, `seo jsonb`, `tracking jsonb` | Exactly one row per store. Values used in calculations are typed columns; the rest are schema-validated documents. `general` holds `contactEmail`, `legalName`, `address` (`line1`, `line2`, `city`, `region`, `postalCode`) and `unitSystem` (`metric` or `imperial`, matching `weight_unit`); a missing part reads as empty, and a write merges into the document, so keys added later are kept. `version` covers the `general` group together with the store's name and time zone |
+| `store_settings` | `prices_include_tax`, `tax_shipping`, `order_number_prefix`, `order_number_suffix`, `weight_unit`, `is_test_mode`, `storefront_password_enabled`, `storefront_password_hash`, `general jsonb`, `checkout jsonb`, `customer_accounts jsonb`, `seo jsonb`, `tracking jsonb` | Exactly one row per store. Values used in calculations are typed columns; the rest are schema-validated documents. `general` holds `contactEmail`, `legalName`, `address` (`line1`, `line2`, `city`, `region`, `postalCode`) and `unitSystem` (`metric` or `imperial`, matching `weight_unit`); a missing part reads as empty, and a write merges into the document, so keys added later are kept. `is_test_mode` is not used: each payment method has its own mode, and whether the store takes real money follows from the methods that are on (P4-WP11). `version` covers the `general` group together with the store's name and time zone |
 | `shipping_zones` | `name`, `countries text[]`, `regions jsonb`, `position` | A country belongs to at most one zone per store, kept by the API under a lock of the store. `regions` lists, by country, the regions shipped to (`{"US": ["CA"]}`); a country it does not name is shipped to whole. At most 50 zones |
 | `shipping_rates` | `zone_id`, `name`, `kind` (`flat`, `price_based`, `weight_based`), `amount`, `min_value`, `max_value`, `delivery_estimate`, `is_active` | "Free above a threshold" is a price-based rate with amount zero. A range holds its minimum and not its maximum, in minor units or grams by `kind`; no maximum is no limit, and a flat rate has neither. Deleted with its zone; at most 50 per zone |
 | `tax_rates` | `country_code`, `region_code`, `name`, `rate` | Unique `(store_id, country_code, region_code, name)`. `rate` is a fraction with six decimals (`0.190000` is 19%), from 0 to 1. An empty `region_code` is the whole country. At most 500 per store |
@@ -263,7 +264,7 @@ erDiagram
 | `pages` | `title`, `handle`, `body_html`, `status`, `template_suffix`, `seo_title`, `seo_description`, `published_at`, `version` | Unique `(store_id, handle)` |
 | `blogs` / `articles` | Blog: `title`, `handle`. Article: `blog_id`, `title`, `handle`, `author_name`, `excerpt`, `body_html`, `tags text[]`, `image_media_id`, `status`, `published_at`, SEO fields | Unique handles per store / per blog |
 | `redirects` | `from_path`, `to_path`, `kind` (`auto`, `manual`) | Unique `(store_id, from_path)` |
-| `policies` | `type` (`refund`, `privacy`, `terms`, `shipping`), `body_html` | Unique `(store_id, type)` |
+| `policies` | `type` (`refund`, `privacy`, `terms`, `shipping`), `body_html`, `version` | Unique `(store_id, type)`. Written by the first save, at version 2: a type without a row reads as an empty policy at version 1. Empty text means that shoppers do not see it |
 | `form_submissions` | `form`, `email`, `payload jsonb`, `ip_hash` | Contact-form messages; short retention |
 
 ## 9. Operations

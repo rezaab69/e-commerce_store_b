@@ -205,6 +205,24 @@ export {
   replaceMenu,
 } from './menus.ts';
 export {
+  getPolicy,
+  getPolicyTemplate,
+  listPolicies,
+  Policy,
+  POLICY_BODY_MAX_LENGTH,
+  POLICY_ROUTES,
+  POLICY_TYPES,
+  type PolicyType,
+  replacePolicy,
+} from './policies.ts';
+export {
+  getLaunchReadiness,
+  getPaymentMode,
+  LAUNCH_CHECKS,
+  LAUNCH_ROUTES,
+  type LaunchCheck,
+} from './launch.ts';
+export {
   CatalogTheme,
   deleteTheme,
   getTheme,
@@ -483,6 +501,7 @@ export {
   COLLECTION_PRODUCT_SORTS,
   getStorefrontCollection,
   getStorefrontMenu,
+  getStorefrontPolicy,
   getStorefrontProduct,
   getStorefrontSitemap,
   getStorefrontStore,
@@ -505,6 +524,7 @@ export {
   STOREFRONT_ROUTES,
   StorefrontCollection,
   StorefrontMenu,
+  StorefrontPolicy,
   StorefrontMenuItem,
   StorefrontCollectionProducts,
   StorefrontFacets,
@@ -572,6 +592,7 @@ export {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  policyUpdated,
   paymentAuthorized,
   paymentCaptured,
   checkoutStarted,

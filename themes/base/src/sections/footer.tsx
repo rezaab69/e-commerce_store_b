@@ -1,8 +1,27 @@
+import type { JSX } from 'react';
+
 import { Block, css, currentStore, defineSection, Link, RichText, s } from '@sb/theme-sdk';
 
 import { textBlock } from '../blocks/text.ts';
+import { POLICY_TITLES } from '../policies.ts';
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
+
+/** The store's policies (1.10.0), but for those that the menu above links to already. */
+function Policies({ linked }: { readonly linked: readonly string[] }): JSX.Element | null {
+  const policies = currentStore().policies.filter((type) => !linked.includes(`/policies/${type}`));
+  return policies.length === 0 ? null : (
+    <nav aria-label={t('footer.policies')}>
+      <ul className="footer__menu footer__policies">
+        {policies.map((type) => (
+          <li key={type}>
+            <Link to={`/policies/${type}`}>{t(POLICY_TITLES[type])}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 /** The footer group's section: a menu, columns of text, and a line with the store's name. */
 export const footer = defineSection({
@@ -47,6 +66,7 @@ export const footer = defineSection({
         ))}
       </div>
       <div className="page-width footer__bottom">
+        <Policies linked={data?.items.map(({ href }) => href) ?? []} />
         <p>{t('general.copyright', { store: currentStore().name })}</p>
         {settings.text === null ? null : <p>{settings.text}</p>}
       </div>
@@ -74,9 +94,15 @@ export const footer = defineSection({
       align-items: center;
       min-block-size: 2.75rem;
     }
+    .footer__policies {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0 1.5rem;
+    }
     .footer__bottom {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 0 1.5rem;
       margin-block-start: 2rem;
       font-size: 0.875rem;

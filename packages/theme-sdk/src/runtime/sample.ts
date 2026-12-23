@@ -3,6 +3,7 @@
 // combination does not exist and some are sold out, a product on sale, one sold out, collections
 // with and without images, a nested menu and a page. Images are SVG data addresses with no text,
 // so pages render without the network and look the same on every machine.
+import { POLICY_TYPES, type PolicyType } from '@sb/contracts';
 import { type Money, money } from '@sb/core';
 
 import type { ListingOptions, ListingPage, Reference, StorefrontClient } from '../data/client.ts';
@@ -19,6 +20,7 @@ import type {
   StorefrontImage,
   StorefrontMenu,
   StorefrontPage,
+  StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
   StorefrontVariant,
@@ -320,7 +322,7 @@ const menus: readonly StorefrontMenu[] = [
     items: [
       { title: 'Search', href: '/search', items: [] },
       { title: 'About us', href: '/pages/about', items: [] },
-      { title: 'Refund policy', href: '/policies/refund-policy', items: [] },
+      { title: 'Refund policy', href: '/policies/refund', items: [] },
     ],
   },
 ];
@@ -334,6 +336,14 @@ const pages: readonly StorefrontPage[] = [
   },
 ];
 
+function samplePolicy(type: PolicyType): StorefrontPolicy {
+  return {
+    type,
+    bodyHtml: html('<h2>In short</h2><p>Write to us and we will put it right.</p>'),
+    updatedAt: UPDATED_AT,
+  };
+}
+
 /** What the sample store holds, for tests that check what sections show. */
 export const SAMPLE = Object.freeze({
   ids,
@@ -342,6 +352,7 @@ export const SAMPLE = Object.freeze({
   collections,
   menus,
   pages,
+  policies: POLICY_TYPES,
   /** The product with options and variants. */
   product: lantern,
   collection: lighting,
@@ -506,6 +517,9 @@ export function sampleStorefront(): StorefrontClient {
     pages: Object.freeze({
       get: (reference: Reference) => Promise.resolve(find(pages, reference)),
     }),
+    policies: Object.freeze({
+      get: (type: PolicyType) => Promise.resolve(samplePolicy(type)),
+    }),
   });
 }
 
@@ -664,13 +678,15 @@ export function sampleRoute(templateKey: TemplateKey): RouteContext {
         ? { type: 'collection', id: ids.lighting, handle: 'lighting' }
         : type === 'page'
           ? { type: 'page', id: ids.page, handle: 'about' }
-          : null;
+          : type === 'policy'
+            ? { type: 'policy', id: 'refund', handle: 'refund' }
+            : null;
   const path =
     resource === null
       ? type === 'index'
         ? '/'
         : `/${String(type)}`
-      : `/${resource.type}s/${resource.handle}`;
+      : `/${resource.type === 'policy' ? 'policies' : `${resource.type}s`}/${resource.handle}`;
   return {
     templateKey,
     path,

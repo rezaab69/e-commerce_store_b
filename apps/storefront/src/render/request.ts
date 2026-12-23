@@ -3,6 +3,7 @@
 // and theme. React's `cache` keeps one of each per request: server components cannot share React
 // context, and the SDK's primitives read the render context registered here. Nothing here reads
 // a cookie or a header: the store and the preview token come from the path the proxy rewrote.
+import type { PolicyType } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
 import { createFormatters, textDirection } from '@sb/i18n';
@@ -23,7 +24,7 @@ import { sharingReads } from './shared-reads.ts';
 import {
   resourcePath,
   robotsTxt,
-  SITEMAP_PAGES,
+  sitemapPages,
   type SitemapFile,
   sitemapIndex,
   urlSet,
@@ -111,6 +112,7 @@ export function renderContextFor(
   {
     storeName,
     customerAccounts,
+    policies,
     locale,
     timeZone,
     currency,
@@ -118,6 +120,7 @@ export function renderContextFor(
   }: {
     readonly storeName: string;
     readonly customerAccounts: boolean;
+    readonly policies: readonly PolicyType[];
     readonly locale: string;
     readonly timeZone: string;
     readonly currency: CurrencyCode;
@@ -138,7 +141,7 @@ export function renderContextFor(
       priceFrom: (price) => t('storefront.price.from', { price }),
     },
     text: themeText(theme, { locale, timeZone }),
-    store: { name: storeName, customerAccounts },
+    store: { name: storeName, customerAccounts, policies },
   };
 }
 
@@ -158,6 +161,7 @@ export function setRenderContext(snapshot: StoreSnapshot, previewToken: string |
     renderContextFor(snapshot.definition, {
       storeName: snapshot.store.name,
       customerAccounts: snapshot.store.customerAccounts ?? false,
+      policies: snapshot.store.policies ?? [],
       locale: snapshot.store.defaultLocale,
       timeZone: snapshot.store.timezone,
       currency: storeCurrency(snapshot.store.currencyCode),
@@ -203,7 +207,8 @@ const XML = { 'content-type': 'application/xml; charset=utf-8' };
 export async function crawlerResponse(storeId: string, file: CrawlerFile): Promise<Response> {
   const { api } = storeRequest(storeId, null);
   try {
-    const origin = storeOrigin((await api.getStorefrontStore()).primaryDomain);
+    const store = await api.getStorefrontStore();
+    const origin = storeOrigin(store.primaryDomain);
     switch (file.kind) {
       case 'robots':
         return new Response(robotsTxt(origin), { headers: TEXT });
@@ -212,7 +217,7 @@ export async function crawlerResponse(storeId: string, file: CrawlerFile): Promi
           headers: XML,
         });
       case 'pages':
-        return new Response(urlSet(origin, SITEMAP_PAGES), { headers: XML });
+        return new Response(urlSet(origin, sitemapPages(store.policies)), { headers: XML });
       case 'resource': {
         const { resource, page } = file;
         const { data } = await api.listStorefrontSitemapEntries({

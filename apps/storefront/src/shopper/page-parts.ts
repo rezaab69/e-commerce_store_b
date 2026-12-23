@@ -8,12 +8,14 @@ import {
   CUSTOMER_NAME_MAX_LENGTH,
   CUSTOMER_PHONE_MAX_LENGTH,
   type CheckoutAddress,
+  type PolicyType,
 } from '@sb/contracts';
 import { addressFormat, type AddressFormat, addressLines } from '@sb/core/addresses';
 import { countryOptions, type Formatters, textDirection } from '@sb/i18n';
 import type { z } from 'zod';
 
 import { catalogLocale, type Translator } from '../i18n.ts';
+import { POLICY_TITLES, policyPath } from '../render/policies.ts';
 import { Html, markup } from './html.ts';
 
 /** A person's address, wherever it is kept. */
@@ -29,6 +31,8 @@ export interface PageLook {
   readonly t: Translator;
   /** In the store's language and time zone. */
   readonly formatters: Formatters;
+  /** The policies the store has written, which every page links to (CNT-005). */
+  readonly policies: readonly PolicyType[];
   /** The theme's settings as custom properties (`css-variables.ts`), already safe in CSS. */
   readonly variables: Readonly<Record<string, string>>;
   /** The `@font-face` rules of the fonts those name. */
@@ -50,10 +54,11 @@ const STYLE = `
 --font:var(--sb-font-body,system-ui,sans-serif);font-size:var(--sb-font-scale,100%)}
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font);line-height:1.5;
 overflow-wrap:break-word}
-header,main{max-inline-size:44rem;margin-inline:auto;padding-inline:1rem}
+header,main,footer{max-inline-size:44rem;margin-inline:auto;padding-inline:1rem}
 header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;
 padding-block:1rem;border-block-end:1px solid var(--border)}
 main{padding-block:2rem 4rem}
+footer{padding-block-end:2rem;font-size:.875rem}
 h1,h2{margin-block:0 1rem;font-family:var(--sb-font-heading,var(--font));
 font-weight:var(--sb-heading-weight,700);line-height:1.2}
 h1{font-size:1.75rem}h2{font-size:1.25rem}
@@ -68,7 +73,12 @@ background:var(--bg)}
 nav ul,.cards{margin:0;padding:0;list-style:none}
 nav ul{display:flex;flex-wrap:wrap;gap:.25rem 1.5rem;margin-block-end:1.5rem;
 border-block-end:1px solid var(--border)}
+footer nav ul{margin:0;padding-block-start:1rem;border-block:1px solid var(--border);
+border-block-end:0}
 nav a{text-decoration:none}
+footer nav a{text-decoration:underline}
+.unseen{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
+white-space:nowrap}
 nav a[aria-current]{font-weight:700;box-shadow:inset 0 -3px var(--accent)}
 .fields{display:grid;gap:1rem}
 @media (min-width:36em){.fields{grid-template-columns:1fr 1fr}.wide{grid-column:1/-1}}
@@ -151,6 +161,20 @@ export interface PageLogo {
   readonly height: number;
 }
 
+/** A policy, read beside the page: what is typed into its forms stays. */
+export const policyLink = (t: Translator, type: PolicyType): Html =>
+  markup`<a class="link" href="${policyPath(type)}" target="_blank" rel="noopener">${t(
+    POLICY_TITLES[type],
+  )}<span class="unseen"> ${t('storefront.policies.newTab')}</span></a>`;
+
+function policiesFooter({ t, policies }: PageLook): Html | null {
+  return policies.length === 0
+    ? null
+    : markup`<footer><nav aria-label="${t('storefront.policies.title')}"><ul>${policies.map(
+        (type) => markup`<li>${policyLink(t, type)}</li>`,
+      )}</ul></nav></footer>`;
+}
+
 /** `page` as a response of one shopper: kept by no cache, and by no search engine. */
 export function pageResponse(look: PageLook, page: ShopperPage, status = 200): Response {
   const { t, storeName } = look;
@@ -184,6 +208,7 @@ ${
 <main id="main" tabindex="-1">
 ${page.content}
 </main>
+${policiesFooter(look)}
 ${script === '' ? null : markup`<script>${new Html(script)}</script>`}
 </body>
 </html>

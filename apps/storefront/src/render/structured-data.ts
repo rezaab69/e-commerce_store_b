@@ -19,6 +19,7 @@ import type { Translator } from '../i18n.ts';
 import type { StoreProfile } from '../stores/host.ts';
 import type { PageSubject } from './metadata.ts';
 import { plainText } from './plain-text.ts';
+import { POLICY_TITLES, policyPath } from './policies.ts';
 import type { RouteMatch } from './routes.ts';
 
 type JsonLd = WithContext<Thing>;
@@ -159,6 +160,12 @@ export function structuredData(match: RouteMatch, subject: PageSubject, place: P
             url: `${origin}/collections/${encodeURIComponent(collection.handle)}`,
           },
         ]),
+      ];
+    }
+    case 'policy': {
+      const { type } = subject.policy;
+      return [
+        breadcrumbs([homeCrumb, { name: t(POLICY_TITLES[type]), url: origin + policyPath(type) }]),
       ];
     }
     case 'route':

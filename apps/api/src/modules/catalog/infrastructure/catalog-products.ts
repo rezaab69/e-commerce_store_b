@@ -215,6 +215,15 @@ class ProductReader extends TenantRepository {
     return row === undefined ? null : (row.productId as Uuid);
   }
 
+  async hasActive(): Promise<boolean> {
+    const rows = await this.tx
+      .select({ id: products.id })
+      .from(products)
+      .where(this.#live(eq(products.status, 'active')))
+      .limit(1);
+    return rows.length > 0;
+  }
+
   async count(): Promise<number> {
     const [row] = await this.tx.select({ count: count() }).from(products).where(this.#live());
     return row?.count ?? 0;
@@ -273,6 +282,11 @@ export class CatalogProducts {
   /** The product of a variant, removed variants included. */
   productOfVariant(variantId: Uuid): Promise<Uuid | null> {
     return this.#reader().productOfVariant(variantId);
+  }
+
+  /** Whether any product is active. */
+  hasActive(): Promise<boolean> {
+    return this.#reader().hasActive();
   }
 
   /** How many live products the store has. */

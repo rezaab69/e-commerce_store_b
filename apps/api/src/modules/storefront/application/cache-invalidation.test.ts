@@ -8,6 +8,7 @@ import {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  policyUpdated,
   productCreated,
   productDeleted,
   productUpdated,
@@ -70,6 +71,13 @@ describe('what an event invalidates (storefront §8)', () => {
     await expect(
       tagsOf(event(storeStatusChanged, { storeId: store, from: 'active', to: 'suspended' })),
     ).resolves.toEqual([`store:${store}`]);
+  });
+
+  it('drops everything of a store whose policy changed: every page links to it', async () => {
+    const policyId = encodeTypeId(ID_PREFIXES.policy, storeUuid);
+    await expect(tagsOf(event(policyUpdated, { policyId, policyType: 'refund' }))).resolves.toEqual(
+      [`store:${store}`],
+    );
   });
 
   it('drops a product on its own events and on its stock', async () => {
@@ -155,6 +163,7 @@ describe('what an event invalidates (storefront §8)', () => {
       'menu.created',
       'menu.updated',
       'menu.deleted',
+      'policy.updated',
     ]);
   });
 
