@@ -21,6 +21,7 @@ import { ProviderHealth } from './application/health.ts';
 import { PaymentMethods } from './application/methods.ts';
 import { PaymentNotifications } from './application/notifications.ts';
 import type { NotificationDependencies, SessionDependencies } from './application/ports.ts';
+import { OrderPayments } from './application/order-payments.ts';
 import type { PaymentProviders } from './application/provider.ts';
 import { PaymentSessions } from './application/sessions.ts';
 import {
@@ -137,8 +138,13 @@ class PaymentsQueueCloser implements OnApplicationShutdown {
       inject: [PAYMENT_DEPENDENCIES],
       useFactory: (deps: SessionDependencies) => new PaymentMethods(deps),
     },
+    {
+      provide: OrderPayments,
+      inject: [PAYMENT_DEPENDENCIES],
+      useFactory: (deps: SessionDependencies) => new OrderPayments(deps),
+    },
   ],
-  exports: [PaymentMethods, PaymentSessions],
+  exports: [OrderPayments, PaymentMethods, PaymentSessions],
 })
 export class PaymentsModule {}
 

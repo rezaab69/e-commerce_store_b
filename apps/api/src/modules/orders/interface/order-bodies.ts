@@ -1,12 +1,32 @@
 // An order as its shopper sees it (API design §10.3): what they bought and paid, as it was placed.
-import type { getStorefrontOrder, RouteReplyBody } from '@sb/contracts';
-import { type CurrencyCode, money, type Uuid } from '@sb/core';
+// And as its merchant does (§10.2), with who placed it, its payments and what can be done with it.
+import type {
+  createOrderComment,
+  getOrder,
+  getStorefrontOrder,
+  listOrders,
+  listOwnOrders,
+  RouteReplyBody,
+} from '@sb/contracts';
+import { type CurrencyCode, encodeTypeId, ID_PREFIXES, money, type Uuid } from '@sb/core';
 import { sumMoney } from '@sb/pricing';
 
 import { type MediaView, storefrontImageOf } from '../../media/index.ts';
-import type { WholeOrder } from '../application/ports.ts';
+import type { OrderView } from '../application/managing.ts';
+import type {
+  ListedOrder,
+  OrderRecord,
+  OrderTaxRecord,
+  TimelineEntry,
+  WholeOrder,
+} from '../application/ports.ts';
+import { actionsOf } from '../domain/status.ts';
 
-type OrderBody = RouteReplyBody<typeof getStorefrontOrder, 200>;
+type StorefrontOrderBody = RouteReplyBody<typeof getStorefrontOrder, 200>;
+export type OrderBody = RouteReplyBody<typeof getOrder, 200>;
+type OrderSummaryBody = RouteReplyBody<typeof listOrders, 200>['data'][number];
+type OwnOrderBody = RouteReplyBody<typeof listOwnOrders, 200>['data'][number];
+export type OrderEventBody = RouteReplyBody<typeof createOrderComment, 201>;
 
 /** `9` for `0.090000`: a fraction as people write a percentage. */
 export function percentOf(rate: string): string {
@@ -20,12 +40,31 @@ export function orderImageIds({ lines }: WholeOrder): readonly Uuid[] {
   return [...new Set(lines.flatMap(({ imageId }) => imageId ?? []))];
 }
 
-export function orderBody(whole: WholeOrder, images: ReadonlyMap<Uuid, MediaView>): OrderBody {
+/** Verified boundary: an order is written in its store's currency, which the platform knows. */
+const currencyOf = ({ currencyCode }: OrderRecord) => currencyCode as CurrencyCode;
+
+/** Each rate once, with what it came to (TAX-003). */
+function taxesByRate(taxes: readonly OrderTaxRecord[], currency: CurrencyCode) {
+  return [...Map.groupBy(taxes, ({ title, rate }) => `${title}\n${rate}`).values()].flatMap(
+    (entries) => {
+      const [first] = entries;
+      if (first === undefined) return [];
+      const { amount } = sumMoney(
+        currency,
+        entries.map((entry) => money(entry.amount, currency)),
+      );
+      return [{ title: first.title, rate: percentOf(first.rate), amount: { amount, currency } }];
+    },
+  );
+}
+
+export function storefrontOrderBody(
+  whole: WholeOrder,
+  images: ReadonlyMap<Uuid, MediaView>,
+): StorefrontOrderBody {
   const { order, lines, shipping, discounts } = whole;
-  // Verified boundary: an order is written in its store's currency, which the platform knows.
-  const currency = order.currencyCode as CurrencyCode;
+  const currency = currencyOf(order);
   const inMoney = (amount: number) => ({ amount, currency });
-  const byRate = Map.groupBy(whole.taxes, ({ title, rate }) => `${title}\n${rate}`);
   return {
     name: order.name,
     placedAt: order.placedAt.toISOString(),
@@ -54,15 +93,7 @@ export function orderBody(whole: WholeOrder, images: ReadonlyMap<Uuid, MediaView
     })),
     shipping:
       shipping === null ? null : { title: shipping.title, amount: inMoney(shipping.amount) },
-    taxes: [...byRate.values()].flatMap((entries) => {
-      const [first] = entries;
-      if (first === undefined) return [];
-      const total = sumMoney(
-        currency,
-        entries.map(({ amount }) => money(amount, currency)),
-      );
-      return [{ title: first.title, rate: percentOf(first.rate), amount: inMoney(total.amount) }];
-    }),
+    taxes: taxesByRate(whole.taxes, currency),
     totals: {
       subtotal: inMoney(order.amounts.subtotal),
       discountTotal: inMoney(order.amounts.discountTotal),
@@ -77,5 +108,146 @@ export function orderBody(whole: WholeOrder, images: ReadonlyMap<Uuid, MediaView
       order.payment === null
         ? null
         : { name: order.payment.name, instructions: order.payment.instructions },
+  };
+}
+
+/** Whose order it is, as they wrote it; empty when nothing asked for a name. */
+function customerNameOf({ billingAddress, shippingAddress }: OrderRecord): string {
+  const address = billingAddress ?? shippingAddress;
+  return address === null ? '' : `${address.firstName} ${address.lastName}`.trim();
+}
+
+export function orderSummaryBody(order: ListedOrder): OrderSummaryBody {
+  return {
+    id: encodeTypeId(ID_PREFIXES.order, order.id),
+    name: order.name,
+    placedAt: order.placedAt.toISOString(),
+    status: order.status,
+    financialStatus: order.financialStatus,
+    fulfillmentStatus: order.fulfillmentStatus,
+    test: order.test,
+    customerId:
+      order.customerId === null ? null : encodeTypeId(ID_PREFIXES.customer, order.customerId),
+    customerName: customerNameOf(order),
+    email: order.email,
+    itemCount: order.itemCount,
+    total: { amount: order.amounts.total, currency: order.currencyCode },
+    tags: [...order.tags],
+    version: order.version,
+  };
+}
+
+export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>): OrderBody {
+  const { order, lines, shipping, discounts, taxes, transactions } = view;
+  const currency = currencyOf(order);
+  const inMoney = (amount: number) => ({ amount, currency });
+  const itemCount = lines.reduce((units, { quantity }) => units + quantity, 0);
+  return {
+    ...orderSummaryBody({ ...order, itemCount }),
+    phone: order.phone,
+    locale: order.locale,
+    note: order.note,
+    attributes: order.attributes.map(({ name, value }) => ({ name, value })),
+    lines: lines.map((line) => ({
+      id: encodeTypeId(ID_PREFIXES.orderLine, line.id),
+      productId: encodeTypeId(ID_PREFIXES.product, line.productId),
+      variantId: encodeTypeId(ID_PREFIXES.variant, line.variantId),
+      title: line.title,
+      variantTitle: line.variantTitle,
+      sku: line.sku,
+      image: storefrontImageOf(line.imageId === null ? null : (images.get(line.imageId) ?? null)),
+      quantity: line.quantity,
+      properties: line.properties.map(({ name, value }) => ({ name, value })),
+      requiresShipping: line.requiresShipping,
+      unitPrice: inMoney(line.unitPrice),
+      subtotal: inMoney(line.subtotal),
+      discount: inMoney(line.discount),
+      tax: inMoney(line.tax),
+      total: inMoney(line.total),
+      taxes: taxesByRate(
+        taxes.filter(({ lineId }) => lineId === line.id),
+        currency,
+      ),
+    })),
+    discounts: discounts.map(({ code, title, amount }) => ({
+      code,
+      title,
+      amount: inMoney(amount),
+    })),
+    shipping:
+      shipping === null
+        ? null
+        : {
+            title: shipping.title,
+            amount: inMoney(shipping.amount),
+            discount: inMoney(shipping.discount),
+            tax: inMoney(shipping.tax),
+          },
+    taxes: taxesByRate(taxes, currency),
+    totals: {
+      subtotal: inMoney(order.amounts.subtotal),
+      discountTotal: inMoney(order.amounts.discountTotal),
+      shippingTotal: inMoney(order.amounts.shippingTotal),
+      taxTotal: inMoney(order.amounts.taxTotal),
+      total: inMoney(order.amounts.total),
+      refunded: inMoney(order.refunded),
+      taxesIncluded: order.taxesIncluded,
+    },
+    shippingAddress: order.shippingAddress === null ? null : { ...order.shippingAddress },
+    billingAddress: order.billingAddress === null ? null : { ...order.billingAddress },
+    payment:
+      order.payment === null
+        ? null
+        : { provider: order.payment.provider, name: order.payment.name },
+    transactions: transactions.map((transaction) => ({
+      id: encodeTypeId(ID_PREFIXES.transaction, transaction.id),
+      kind: transaction.kind,
+      status: transaction.status,
+      amount: { amount: transaction.amount.amount, currency: transaction.amount.currency },
+      provider: transaction.provider,
+      // What staff recorded has the order's own identifier there.
+      providerRef: transaction.sessionId === null ? '' : transaction.providerRef,
+      processedAt: transaction.processedAt.toISOString(),
+    })),
+    cancelledAt: order.cancelledAt?.toISOString() ?? null,
+    cancelReason: order.cancelReason,
+    actions: [...actionsOf(order)],
+    updatedAt: order.updatedAt.toISOString(),
+  };
+}
+
+export function orderEventBody(
+  { id, type, message, data, actor, createdAt }: TimelineEntry,
+  names: ReadonlyMap<Uuid, { readonly name: string }>,
+): OrderEventBody {
+  const { reason, restocked, variantIds, added, removed } = data;
+  return {
+    id: encodeTypeId(ID_PREFIXES.orderEvent, id),
+    type,
+    message,
+    data: {
+      ...(reason === undefined ? {} : { reason }),
+      ...(restocked === undefined ? {} : { restocked }),
+      ...(variantIds === undefined ? {} : { variantIds: [...variantIds] }),
+      ...(added === undefined ? {} : { added: [...added] }),
+      ...(removed === undefined ? {} : { removed: [...removed] }),
+    },
+    actor: {
+      type: actor.type,
+      name: actor.type === 'user' ? (names.get(actor.id)?.name ?? null) : null,
+    },
+    createdAt: createdAt.toISOString(),
+  };
+}
+
+export function ownOrderBody(order: OrderRecord, statusToken: string): OwnOrderBody {
+  return {
+    name: order.name,
+    statusToken,
+    placedAt: order.placedAt.toISOString(),
+    status: order.status,
+    financialStatus: order.financialStatus,
+    fulfillmentStatus: order.fulfillmentStatus,
+    total: { amount: order.amounts.total, currency: order.currencyCode },
   };
 }

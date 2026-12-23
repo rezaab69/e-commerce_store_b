@@ -1,7 +1,11 @@
 // What the orders use cases need, and the shapes of an order (data model §6; commerce flows §4.1).
-import type { Clock, IdGenerator, Uuid } from '@sb/core';
+import type { Clock, IdGenerator, Money, Uuid } from '@sb/core';
 import type { PostalAddress } from '@sb/core/addresses';
 import type { TotalsBreakdown } from '@sb/pricing';
+
+import type { OrderTransactionRecord } from '../../payments/index.ts';
+import type { OrderTotals } from '../../customers/index.ts';
+import type { OrderState } from '../domain/status.ts';
 
 export interface OrderAddress extends PostalAddress {
   readonly firstName: string;
@@ -78,12 +82,7 @@ interface OrderAmounts {
   readonly total: number;
 }
 
-type FinancialStatus =
-  'pending' | 'authorized' | 'paid' | 'partially_refunded' | 'refunded' | 'voided';
-
-type FulfillmentStatus = 'unfulfilled' | 'partially_fulfilled' | 'fulfilled' | 'not_required';
-
-export interface OrderRecord extends OrderSummary {
+export interface OrderRecord extends OrderSummary, OrderState {
   readonly number: number;
   readonly cartId: Uuid;
   readonly customerId: Uuid | null;
@@ -92,9 +91,6 @@ export interface OrderRecord extends OrderSummary {
   readonly currencyCode: string;
   readonly amounts: OrderAmounts;
   readonly taxesIncluded: boolean;
-  readonly financialStatus: FinancialStatus;
-  readonly fulfillmentStatus: FulfillmentStatus;
-  readonly status: 'open' | 'archived' | 'cancelled';
   readonly shippingAddress: OrderAddress | null;
   readonly billingAddress: OrderAddress | null;
   readonly note: string;
@@ -104,7 +100,15 @@ export interface OrderRecord extends OrderSummary {
   readonly calculationVersion: number;
   readonly payment: OrderDraft['payment'];
   readonly placedAt: Date;
+  readonly refunded: number;
+  readonly tags: readonly string[];
+  readonly cancelledAt: Date | null;
+  readonly cancelReason: CancelReason | null;
+  readonly version: number;
+  readonly updatedAt: Date;
 }
+
+export type CancelReason = 'customer' | 'out_of_stock' | 'fraud' | 'unpaid' | 'other';
 
 interface OrderLineRecord extends Omit<DraftLine, 'taxable'> {
   readonly position: number;
@@ -147,10 +151,42 @@ interface OrderDiscountRecord {
   readonly amount: number;
 }
 
+/** What the timeline tells (commerce flows §7). */
+export type OrderEventType =
+  | 'placed'
+  | 'paid'
+  | 'oversold'
+  | 'cancelled'
+  | 'archived'
+  | 'unarchived'
+  | 'tags_changed'
+  | 'comment';
+
+export interface OrderEventData {
+  readonly reason?: CancelReason;
+  readonly restocked?: boolean;
+  /** As TypeIDs. */
+  readonly variantIds?: readonly string[];
+  readonly added?: readonly string[];
+  readonly removed?: readonly string[];
+}
+
 export interface OrderEventRecord {
   readonly id: Uuid;
-  readonly type: string;
-  readonly data: Readonly<Record<string, unknown>>;
+  readonly type: OrderEventType;
+  readonly data: OrderEventData;
+}
+
+export type OrderActor =
+  | { readonly type: 'user' | 'shopper' | 'app'; readonly id: Uuid }
+  | { readonly type: 'system'; readonly id: null };
+
+/** An entry of the timeline with who caused it and when. */
+export interface TimelineEntry extends OrderEventRecord {
+  /** A staff member's own words. */
+  readonly message: string | null;
+  readonly actor: OrderActor;
+  readonly createdAt: Date;
 }
 
 /** An order with everything in it. */
@@ -162,7 +198,51 @@ export interface WholeOrder {
   readonly discounts: readonly OrderDiscountRecord[];
 }
 
+/** An order as a list shows it. */
+export interface ListedOrder extends OrderRecord {
+  /** Units over all lines. */
+  readonly itemCount: number;
+}
+
+export interface TimePosition {
+  readonly at: Date;
+  readonly id: Uuid;
+}
+
+export interface OrderListQuery {
+  readonly limit: number;
+  readonly direction: 'asc' | 'desc';
+  readonly after: TimePosition | null;
+  /** Part of the number, the email or the name on an address. */
+  readonly search?: string | undefined;
+  readonly status?: OrderState['status'] | undefined;
+  readonly financialStatus?: OrderState['financialStatus'] | undefined;
+  readonly fulfillmentStatus?: OrderState['fulfillmentStatus'] | undefined;
+  /** Whatever its case. */
+  readonly tag?: string | undefined;
+  readonly customerId?: Uuid | undefined;
+  readonly placedAt?: Partial<Readonly<Record<'gte' | 'gt' | 'lte' | 'lt', Date>>> | undefined;
+}
+
 export interface OrderRepository {
+  /** By when they were placed. */
+  list(query: OrderListQuery): Promise<readonly ListedOrder[]>;
+  /** With `lock`, the order stays locked until the unit ends. */
+  find(id: Uuid, options: { readonly lock: boolean }): Promise<WholeOrder | null>;
+  /** What may change of a placed order: its statuses, its cancellation, its tags, its version. */
+  update(order: OrderRecord): Promise<void>;
+  addEvent(orderId: Uuid, entry: TimelineEntry): Promise<void>;
+  /** The newest first. */
+  timeline(
+    orderId: Uuid,
+    after: TimePosition | null,
+    limit: number,
+  ): Promise<readonly TimelineEntry[]>;
+  /**
+   * The customer's real orders: how many were not cancelled and when the last of them was placed,
+   * and the money received and not given back. Orders paid in a sandbox count for nothing.
+   */
+  totalsOf(customerId: Uuid): Promise<OrderTotals>;
   findByCart(cartId: Uuid): Promise<OrderSummary | null>;
   findByToken(statusTokenHash: string): Promise<WholeOrder | null>;
   /** Refused by the database when the cart has an order already. */
@@ -179,8 +259,9 @@ export interface OrderTokens {
 
 export interface OrderEvents {
   record(
-    kind: 'placed' | 'paid',
-    order: { readonly id: Uuid; readonly customerId: Uuid | null; readonly test: boolean },
+    kind: 'placed' | 'paid' | 'cancelled' | 'updated',
+    order: { readonly id: Uuid; readonly test: boolean },
+    actor: OrderActor,
     occurredAt: Date,
   ): Promise<void>;
 }
@@ -192,4 +273,24 @@ export interface OrderDependencies {
   readonly numbers: { next(): Promise<{ readonly number: number; readonly name: string }> };
   readonly tokens: OrderTokens;
   readonly events: OrderEvents;
+}
+
+interface OrderStock {
+  releaseOrder(
+    orderId: Uuid,
+    options: { readonly restock: boolean; readonly actor: OrderActor },
+  ): Promise<void>;
+}
+
+interface OrderLedger {
+  ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]>;
+  received(orderId: Uuid, provider: string, amount: Money): Promise<void>;
+}
+
+export interface ManagingDependencies extends Pick<
+  OrderDependencies,
+  'clock' | 'ids' | 'orders' | 'events'
+> {
+  readonly stock: OrderStock;
+  readonly payments: OrderLedger;
 }

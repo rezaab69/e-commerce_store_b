@@ -8,6 +8,7 @@ import type { MeStore } from '../api.ts';
 
 type NavigationLabel =
   | 'home'
+  | 'orders'
   | 'products'
   | 'allProducts'
   | 'collections'
@@ -32,6 +33,7 @@ type NavigationLabel =
 
 type NavigationPath =
   | '/stores/$storeId'
+  | '/stores/$storeId/orders'
   | '/stores/$storeId/products'
   | '/stores/$storeId/collections'
   | '/stores/$storeId/inventory'
@@ -72,7 +74,7 @@ export interface VisibleEntry {
 }
 
 /**
- * UX §3 as far as it is built: Home; Products with All products, Collections, Inventory and
+ * UX §3 as far as it is built: Home; Orders; Products with All products, Collections, Inventory and
  * Imports & exports; Customers; Discounts; Content with Menus and the Media library; Online store
  * with Themes;
  * Settings with General, Staff & permissions, Locations, Customer accounts, Shipping & delivery and
@@ -80,6 +82,7 @@ export interface VisibleEntry {
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
+  { label: 'orders', to: '/stores/$storeId/orders', permission: 'orders:read' },
   {
     label: 'products',
     to: '/stores/$storeId/products',

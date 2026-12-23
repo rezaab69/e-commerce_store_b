@@ -173,6 +173,53 @@ export class InventoryReservations {
     return ok({ oversold });
   }
 
+  /**
+   * Frees what the order still has committed, when it is cancelled (commerce flows §6.2): to be
+   * sold again, or, without `restock`, gone from the stock with the order. The ledger says how much
+   * and where, so an order gives back what it took, once, whatever its variants became since.
+   */
+  async releaseOrder(
+    orderId: Uuid,
+    { restock, actor }: { readonly restock: boolean; readonly actor: InventoryActor },
+  ): Promise<void> {
+    const inventory = this.#deps.inventory();
+    const now = this.#deps.clock.now();
+    const byLocation = Map.groupBy(
+      await inventory.committedTo(orderId),
+      ({ locationId }) => locationId,
+    );
+    for (const [locationId, commitments] of byLocation) {
+      const variantIds = commitments.map(({ variantId }) => variantId).sort();
+      // In the order every change of stock locks: the variants, then their levels.
+      await this.#deps.variants.settings(variantIds, { lock: true });
+      const levels = await inventory.lockLevels(locationId, variantIds);
+      for (const { variantId, quantity } of commitments) {
+        const level = this.#levelOf(levels, variantId);
+        const onHandDelta = restock ? 0 : -quantity;
+        const next = {
+          ...level,
+          onHand: level.onHand + onHandDelta,
+          committed: level.committed - quantity,
+        };
+        if (!restock) await inventory.setOnHand(level.id, next.onHand, now);
+        await this.#save(next, now, actor);
+        await inventory.recordMovement({
+          id: this.#deps.ids.next(),
+          variantId,
+          locationId,
+          kind: 'cancel',
+          onHandDelta,
+          committedDelta: -quantity,
+          reason: null,
+          referenceType: 'order',
+          referenceId: orderId,
+          actor,
+          createdAt: now,
+        });
+      }
+    }
+  }
+
   /** The variants' settings, then their levels at the store's location, locked in variant order. */
   async #lock(variantIds: readonly Uuid[]): Promise<{
     readonly variants: ReadonlyMap<Uuid, VariantSettings>;
@@ -189,13 +236,13 @@ export class InventoryReservations {
 
   #levelOf(levels: ReadonlyMap<Uuid, LevelRecord>, variantId: Uuid): LevelRecord {
     const level = levels.get(variantId);
-    invariant(level !== undefined, 'A reservation has its level');
+    invariant(level !== undefined, 'Stock that is held has its level');
     return level;
   }
 
-  async #save(level: LevelRecord, now: Date): Promise<void> {
+  async #save(level: LevelRecord, now: Date, actor = ACTOR): Promise<void> {
     await this.#deps.inventory().setHeld(level.id, level, now);
-    await this.#deps.events.record({ ...level, updatedAt: now }, ACTOR, now);
+    await this.#deps.events.record({ ...level, updatedAt: now }, actor, now);
   }
 
   async #settle(

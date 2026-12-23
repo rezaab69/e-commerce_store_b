@@ -64,6 +64,11 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
       customers.set(customer.id, customer);
       return Promise.resolve(true);
     },
+    setOrderTotals: (id, totals) => {
+      const customer = customers.get(id);
+      if (customer !== undefined) customers.set(id, { ...customer, ...totals });
+      return Promise.resolve();
+    },
     addresses: (customerId) => Promise.resolve(addressesOf(customerId)),
     insertAddress: (customerId, address) => {
       addresses.set(address.id, { ...address, customerId });

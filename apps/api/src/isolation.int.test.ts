@@ -260,7 +260,13 @@ async function paymentMethodOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
-const ownOrders = new Map<string, { readonly orderToken: string; readonly returnUrl: string }>();
+interface OwnOrder {
+  readonly orderId: string;
+  readonly orderToken: string;
+  readonly returnUrl: string;
+}
+
+const ownOrders = new Map<string, OwnOrder>();
 
 /** An order of the store, of something free that does not ship, and where its payments return to. */
 async function orderOf(merchant: Merchant) {
@@ -287,7 +293,11 @@ async function orderOf(merchant: Merchant) {
   const completed = await call('POST', `${path}/complete`, { headers: proved, body: {} });
   expect(completed.status, completed.text).toBe(200);
   const store = await call('GET', '/storefront/v1/store', { headers });
+  const listed = await call('GET', `/admin/v1/stores/${merchant.storeId}/orders`, {
+    cookie: merchant.cookie,
+  });
   const own = {
+    orderId: String((listed.body.data as { id: string }[])[0]?.id),
     orderToken: (completed.body.order as { statusToken: string }).statusToken,
     returnUrl: `https://${String(store.body.primaryDomain)}/checkout/return`,
   };

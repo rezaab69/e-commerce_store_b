@@ -49,7 +49,7 @@ export const customers = tenantTable(
       .default(sql`'{}'::text[]`),
     /** The merchant's, never shown to the customer. */
     note: text().notNull(),
-    /** Kept from the orders' events (P4-WP8). */
+    /** Kept by the orders module from its events (P4-WP8). */
     ordersCount: integer().notNull().default(0),
     totalSpentAmount: bigint({ mode: 'number' }).notNull().default(0),
     lastOrderAt: timestamp({ withTimezone: true }),

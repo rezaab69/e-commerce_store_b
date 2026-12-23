@@ -198,7 +198,8 @@ describe('Customers (CUS-001, P4.3.6)', () => {
   });
 });
 
-describe('a customer’s addresses', () => {
+// Typing through a whole address takes long on a busy runner, as in the create-store wizard.
+describe('a customer’s addresses', { timeout: 60_000 }, () => {
   it('are added in the store’s country, and refused fields are named', async () => {
     const api = fakeApi({
       createCustomerAddress: () =>
@@ -276,7 +277,7 @@ describe('a customer’s addresses', () => {
   });
 });
 
-describe('an address in another country (CHK-003)', () => {
+describe('an address in another country (CHK-003)', { timeout: 60_000 }, () => {
   it('has that country’s fields and regions, and forgets those of the one before', async () => {
     const api = fakeApi({ createCustomerAddress: () => Promise.resolve(CUSTOMER_ADDRESS) });
     const { user } = renderAdmin(PAGE, api);

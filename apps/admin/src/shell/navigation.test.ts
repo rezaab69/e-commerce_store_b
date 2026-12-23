@@ -15,6 +15,7 @@ describe('visibleNavigation', () => {
   it('shows an owner everything that is built', () => {
     expect(labels(visibleNavigation(storeOfMe()))).toEqual([
       { label: 'home', locked: false, children: [] },
+      { label: 'orders', locked: false, children: [] },
       {
         label: 'products',
         locked: false,

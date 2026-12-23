@@ -28,6 +28,7 @@ export const ID_PREFIXES = Object.freeze({
   paymentSession: 'ps',
   order: 'ord',
   orderLine: 'ol',
+  orderEvent: 'oev',
   transaction: 'txn',
   fulfillment: 'ful',
   refund: 'rfnd',

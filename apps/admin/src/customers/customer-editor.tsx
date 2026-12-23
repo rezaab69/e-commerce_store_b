@@ -352,6 +352,16 @@ function AccountSection({
           <Fact label={t('totalSpent')} value={formatters.money(money(amount, currency))} />
         ) : null}
       </dl>
+      {customer.ordersCount > 0 && can(store, 'orders:read') ? (
+        <Link
+          to="/stores/$storeId/orders"
+          params={{ storeId: store.id }}
+          search={{ customer: customer.id, status: 'all' }}
+          className="text-sm underline"
+        >
+          {t('viewOrders')}
+        </Link>
+      ) : null}
       {can(store, 'customers:write') ? (
         <Button
           variant="secondary"

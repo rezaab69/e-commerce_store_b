@@ -99,7 +99,7 @@ ALTER TABLE tenant.product_variants
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
 | API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
-| Payment method | `pm` | | | | |
+| Payment method | `pm` | Order timeline entry | `oev` | | |
 
 ## 3. Control plane (`platform` schema)
 

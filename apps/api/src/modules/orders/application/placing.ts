@@ -15,9 +15,12 @@ import {
 import type { TaxLineBreakdown } from '@sb/pricing';
 
 import type {
+  OrderActor,
   OrderDependencies,
   OrderDraft,
   OrderEventRecord,
+  OrderListQuery,
+  OrderRecord,
   OrderTaxRecord,
   PlacedOrder,
   WholeOrder,
@@ -61,10 +64,23 @@ export class PlaceOrder {
       placedAt: now,
     });
     await this.#deps.orders().insert(order, this.#timeline(placement));
-    const event = { id, customerId, test: draft.test };
-    await this.#deps.events.record('placed', event, now);
-    if (paid) await this.#deps.events.record('paid', event, now);
+    const actor: OrderActor =
+      customerId === null ? { type: 'system', id: null } : { type: 'shopper', id: customerId };
+    await this.#deps.events.record('placed', order.order, actor, now);
+    if (paid) await this.#deps.events.record('paid', order.order, actor, now);
     return { id, name, statusToken };
+  }
+
+  /** A customer's orders, the newest first, each with the token of its status page (SFR-009). */
+  async ofCustomer(
+    customerId: Uuid,
+    page: Pick<OrderListQuery, 'after' | 'limit'>,
+  ): Promise<readonly { readonly order: OrderRecord; readonly statusToken: string }[]> {
+    const found = await this.#deps.orders().list({ ...page, customerId, direction: 'desc' });
+    return found.map((order) => ({
+      order,
+      statusToken: this.#deps.tokens.recover(order.id, order.statusTokenHash),
+    }));
   }
 
   async byToken(token: string): Promise<Result<WholeOrder, AppError>> {
@@ -73,7 +89,10 @@ export class PlaceOrder {
   }
 
   #timeline({ paid, oversold }: Placement): readonly OrderEventRecord[] {
-    const event = (type: string, data: OrderEventRecord['data'] = {}): OrderEventRecord => ({
+    const event = (
+      type: OrderEventRecord['type'],
+      data: OrderEventRecord['data'] = {},
+    ): OrderEventRecord => ({
       id: this.#deps.ids.next(),
       type,
       data,
@@ -170,6 +189,12 @@ export class PlaceOrder {
         locale: draft.locale,
         calculationVersion: totals.calculationVersion,
         payment: draft.payment,
+        refunded: 0,
+        tags: [],
+        cancelledAt: null,
+        cancelReason: null,
+        version: 1,
+        updatedAt: issued.placedAt,
       },
       lines,
       shipping,

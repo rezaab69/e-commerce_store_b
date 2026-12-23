@@ -291,6 +291,24 @@ async function addressRoute(
   return redirect(`${ADDRESSES}?done=deleted`);
 }
 
+const ORDERS_PER_PAGE = 20;
+
+async function ownOrders(scope: AccountRequestScope, api: CustomerApi): Promise<Response> {
+  const after = new URL(scope.request.url).searchParams.get('after');
+  try {
+    // Only a session that still lives is asked for its orders.
+    const { email } = await api.getCustomerProfile();
+    const orders = await api.listOwnOrders({
+      query: { limit: ORDERS_PER_PAGE, ...(after === null ? {} : { cursor: after }) },
+    });
+    return page(scope, ordersPage(scope.look, { email, orders }));
+  } catch (error) {
+    // An address nobody was given: its cursor is none.
+    if (after !== null && hasStatus(error, 422)) return redirect(ACCOUNT);
+    throw error;
+  }
+}
+
 /** The pages of a signed-in shopper; `form` is what was posted, `null` for a page asked for. */
 async function signedInRoute(
   scope: AccountRequestScope,
@@ -308,7 +326,7 @@ async function signedInRoute(
     return page(scope, profilePage(look, await api.getCustomerProfile(), { done: doneOf(scope) }));
   }
   if (form !== null) return notFound(scope);
-  if (section === undefined) return page(scope, ordersPage(look, await api.getCustomerProfile()));
+  if (section === undefined) return ownOrders(scope, api);
   if (section !== 'addresses') return notFound(scope);
   const { data } = await api.listOwnAddresses();
   return page(scope, addressesPage(look, data, doneOf(scope)));

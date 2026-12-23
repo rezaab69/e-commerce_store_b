@@ -18,6 +18,7 @@ import type {
   PaymentSession,
   SealedCredentials,
   SessionRepository,
+  OrderTransactionRecord,
   TransactionLedger,
   TransactionRecord,
 } from '../application/ports.ts';
@@ -297,6 +298,21 @@ class PostgresSessionRepository extends TenantRepository implements SessionRepos
   }
 }
 
+function transactionOf(
+  row: typeof transactions.$inferSelect,
+): Omit<TransactionRecord, 'sessionId'> {
+  return {
+    id: row.id as Uuid,
+    kind: row.kind,
+    status: row.status,
+    amount: amountOf(row.amount, row.currencyCode),
+    provider: row.provider,
+    providerRef: row.providerRef,
+    errorCode: row.errorCode,
+    processedAt: row.processedAt,
+  };
+}
+
 class PostgresTransactionLedger extends TenantRepository implements TransactionLedger {
   async record(transaction: TransactionRecord): Promise<void> {
     const { sessionId, amount, ...row } = transaction;
@@ -330,17 +346,35 @@ class PostgresTransactionLedger extends TenantRepository implements TransactionL
       .from(transactions)
       .where(and(this.ofStore(transactions.storeId), eq(transactions.paymentSessionId, sessionId)))
       .orderBy(asc(transactions.processedAt), asc(transactions.id));
+    return rows.map((row) => ({ ...transactionOf(row), sessionId }));
+  }
+
+  async ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(transactions)
+      .where(and(this.ofStore(transactions.storeId), eq(transactions.orderId, orderId)))
+      .orderBy(asc(transactions.processedAt), asc(transactions.id));
     return rows.map((row) => ({
-      id: row.id as Uuid,
-      sessionId,
-      kind: row.kind,
-      status: row.status,
-      amount: amountOf(row.amount, row.currencyCode),
-      provider: row.provider,
-      providerRef: row.providerRef,
-      errorCode: row.errorCode,
-      processedAt: row.processedAt,
+      ...transactionOf(row),
+      sessionId: row.paymentSessionId as Uuid | null,
     }));
+  }
+
+  async recordReceived({
+    amount,
+    ...payment
+  }: Parameters<TransactionLedger['recordReceived']>[0]): Promise<void> {
+    await this.tx.insert(transactions).values({
+      ...payment,
+      storeId: this.storeId,
+      kind: 'sale',
+      status: 'success',
+      amount: amount.amount,
+      currencyCode: amount.currency,
+      // No provider names it: the order does, which can have one of these.
+      providerRef: payment.orderId,
+    });
   }
 
   async orderOf(sessionId: Uuid): Promise<Uuid | null> {

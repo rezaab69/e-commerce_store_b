@@ -1,0 +1,206 @@
+// Orders in the Admin API (P4.8.4; API design §10.2; ORD-001 to ORD-005). The tenant interceptor
+// admits the caller to the store, checks `orders:read` or `orders:write` and opens the store's unit
+// of work, in which an action and its stock, payment, timeline and event are one change. The audit
+// log names the order and what was done, never the words of a note.
+import { Controller, Inject } from '@nestjs/common';
+import {
+  archiveOrder,
+  cancelOrder,
+  createOrderComment,
+  getOrder,
+  listOrderEvents,
+  listOrders,
+  markOrderPaid,
+  rangeOf,
+  type RouteInput,
+  type RouteReplyBody,
+  unarchiveOrder,
+  updateOrder,
+} from '@sb/contracts';
+import {
+  type AppError,
+  decodeTypeId,
+  ID_PREFIXES,
+  notFoundError,
+  type Result,
+  type Uuid,
+  validationError,
+} from '@sb/core';
+
+import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
+import { versionConflict } from '../../../runtime/http/concurrency.ts';
+import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
+import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
+import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { IdentityAccounts } from '../../identity/index.ts';
+import { MediaAccess } from '../../media/index.ts';
+import { ManageOrders, type OrderView } from '../application/managing.ts';
+import type { OrderActor, TimelineEntry } from '../application/ports.ts';
+import {
+  type OrderBody,
+  orderBody,
+  type OrderEventBody,
+  orderEventBody,
+  orderImageIds,
+  orderSummaryBody,
+} from './order-bodies.ts';
+import { ORDER_POSITION, positionOf } from './order-cursor.ts';
+
+const TIMELINE_SORT = 'createdAt:desc';
+
+function orderUuid(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.order, id);
+  if (!decoded.ok) throw new AppErrorException(notFoundError('Order'));
+  return decoded.value;
+}
+
+function customerUuid(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.customer, id);
+  if (decoded.ok) return decoded.value;
+  const issue = { path: 'customerId', code: 'invalid', message: 'This is not a customer.' };
+  throw new AppErrorException(validationError([issue]));
+}
+
+const actorOf = ({ actor }: StoreContext): OrderActor =>
+  actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null };
+
+const dates = (range: ReturnType<typeof rangeOf<'placedAt', string>>) =>
+  Object.fromEntries(Object.entries(range).map(([bound, at]) => [bound, new Date(at)]));
+
+@Controller()
+export class OrdersController {
+  readonly #orders: ManageOrders;
+  readonly #media: MediaAccess;
+  readonly #accounts: IdentityAccounts;
+
+  constructor(
+    @Inject(ManageOrders) orders: ManageOrders,
+    @Inject(MediaAccess) media: MediaAccess,
+    @Inject(IdentityAccounts) accounts: IdentityAccounts,
+  ) {
+    this.#orders = orders;
+    this.#media = media;
+    this.#accounts = accounts;
+  }
+
+  async #body(view: OrderView): Promise<OrderBody> {
+    return orderBody(view, await this.#media.views(orderImageIds(view)));
+  }
+
+  async #acted(outcome: Result<OrderView, AppError>): Promise<OrderBody> {
+    return this.#body(orProblem(outcome));
+  }
+
+  /** The entries with the names of the staff who caused them. */
+  async #entries(entries: readonly TimelineEntry[]): Promise<readonly OrderEventBody[]> {
+    const staff = entries.flatMap(({ actor }) => (actor.type === 'user' ? [actor.id] : []));
+    const names = staff.length === 0 ? new Map() : await this.#accounts.byIds([...new Set(staff)]);
+    return entries.map((entry) => orderEventBody(entry, names));
+  }
+
+  @Endpoint(listOrders)
+  async list(
+    @ContractInput() { query }: RouteInput<typeof listOrders>,
+  ): Promise<RouteReplyBody<typeof listOrders, 200>> {
+    const { direction } = query.sort;
+    const sort = `placedAt:${direction}`;
+    const after = positionOf(orProblem(decodeCursor(query.cursor, sort, ORDER_POSITION)));
+    const orders = await this.#orders.list({
+      // One more than the page: it tells whether there is a next one.
+      limit: query.limit + 1,
+      direction,
+      after,
+      search: query.q,
+      status: query.status,
+      financialStatus: query.financialStatus,
+      fulfillmentStatus: query.fulfillmentStatus,
+      tag: query.tag,
+      customerId: query.customerId === undefined ? undefined : customerUuid(query.customerId),
+      placedAt: dates(rangeOf(query, 'placedAt')),
+    });
+    const page = pageOf(orders, query.limit, sort, ({ placedAt, id }) => [
+      placedAt.toISOString(),
+      id,
+    ]);
+    return { data: page.data.map(orderSummaryBody), page: page.page };
+  }
+
+  @Endpoint(getOrder)
+  async get(@ContractInput() { params }: RouteInput<typeof getOrder>): Promise<OrderBody> {
+    return this.#acted(await this.#orders.get(orderUuid(params.orderId)));
+  }
+
+  @Endpoint(updateOrder)
+  async update(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body, expectedVersion }: RouteInput<typeof updateOrder>,
+  ): Promise<OrderBody> {
+    const outcome = orProblem(
+      await this.#orders.tag(orderUuid(params.orderId), expectedVersion, body.tags, actorOf(store)),
+    );
+    if (outcome.kind === 'conflict') versionConflict(await this.#body(outcome.current));
+    return this.#body(outcome.view);
+  }
+
+  @Endpoint(cancelOrder)
+  async cancel(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof cancelOrder>,
+  ): Promise<OrderBody> {
+    noteAudit({ reason: body.reason, restock: body.restock });
+    return this.#acted(await this.#orders.cancel(orderUuid(params.orderId), body, actorOf(store)));
+  }
+
+  @Endpoint(archiveOrder)
+  async archive(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof archiveOrder>,
+  ): Promise<OrderBody> {
+    return this.#acted(await this.#orders.archive(orderUuid(params.orderId), actorOf(store)));
+  }
+
+  @Endpoint(unarchiveOrder)
+  async unarchive(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof unarchiveOrder>,
+  ): Promise<OrderBody> {
+    return this.#acted(await this.#orders.unarchive(orderUuid(params.orderId), actorOf(store)));
+  }
+
+  @Endpoint(markOrderPaid)
+  async markPaid(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof markOrderPaid>,
+  ): Promise<OrderBody> {
+    return this.#acted(await this.#orders.markPaid(orderUuid(params.orderId), actorOf(store)));
+  }
+
+  @Endpoint(listOrderEvents)
+  async timeline(
+    @ContractInput() { params, query }: RouteInput<typeof listOrderEvents>,
+  ): Promise<RouteReplyBody<typeof listOrderEvents, 200>> {
+    const after = positionOf(orProblem(decodeCursor(query.cursor, TIMELINE_SORT, ORDER_POSITION)));
+    const entries = orProblem(
+      await this.#orders.timeline(orderUuid(params.orderId), after, query.limit + 1),
+    );
+    const page = pageOf(entries, query.limit, TIMELINE_SORT, ({ createdAt, id }) => [
+      createdAt.toISOString(),
+      id,
+    ]);
+    return { data: [...(await this.#entries(page.data))], page: page.page };
+  }
+
+  @Endpoint(createOrderComment)
+  async comment(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof createOrderComment>,
+  ): Promise<OrderEventBody> {
+    const entry = orProblem(
+      await this.#orders.comment(orderUuid(params.orderId), body.message, actorOf(store)),
+    );
+    const names =
+      entry.actor.type === 'user' ? await this.#accounts.byIds([entry.actor.id]) : new Map();
+    return orderEventBody(entry, names);
+  }
+}

@@ -160,6 +160,10 @@ export const inventoryMovements = tenantTable(
       table.createdAt,
       table.id,
     ),
+    // What an order took, when it is cancelled (P4-WP8).
+    index('inventory_movements_store_id_reference_id_idx')
+      .on(table.storeId, table.referenceId)
+      .where(sql`reference_id is not null`),
     check(
       'inventory_movements_kind_check',
       sql`kind in ('adjustment', 'sale', 'fulfillment', 'cancel', 'restock')`,

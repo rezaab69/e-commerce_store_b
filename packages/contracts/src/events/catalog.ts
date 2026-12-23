@@ -257,6 +257,22 @@ export const orderPaid = defineEvent({
   data: orderData,
 });
 
+/** Staff cancelled an order (P4-WP8). */
+export const orderCancelled = defineEvent({
+  type: 'order.cancelled',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
+/** An order was archived, opened again or tagged anew (P4-WP8). */
+export const orderUpdated = defineEvent({
+  type: 'order.updated',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -280,6 +296,8 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   checkoutStarted,
   orderPlaced,
   orderPaid,
+  orderCancelled,
+  orderUpdated,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

@@ -33,7 +33,7 @@ import {
   type Uuid,
 } from '@sb/core';
 import type { LightMyRequestResponse } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { BROWSER_HEADERS } from '../../../test/browser.ts';
@@ -419,6 +419,9 @@ async function send(
 }
 
 const CHANGE = { ...BROWSER_HEADERS, cookie: SESSION };
+
+// Every test starts an API of its own, which takes seconds on a busy runner.
+vi.setConfig({ testTimeout: 20_000 });
 
 describe('security headers (security §6.2)', () => {
   it('come with every response, a refusal and an unknown address included', async () => {

@@ -85,10 +85,24 @@ export interface TransactionRecord {
   readonly processedAt: Date;
 }
 
+/** A transaction as its order shows it. */
+export interface OrderTransactionRecord extends Omit<TransactionRecord, 'sessionId'> {
+  /** `null` for a payment staff received outside the platform. */
+  readonly sessionId: Uuid | null;
+}
+
 export interface TransactionLedger {
   /** Records it once per payment and kind; a capture or void names its authorization. */
   record(transaction: TransactionRecord): Promise<void>;
   ofSession(sessionId: Uuid): Promise<readonly TransactionRecord[]>;
+  /** The oldest first. */
+  ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]>;
+  /** Records a manual payment of an order, once. */
+  recordReceived(
+    payment: Pick<TransactionRecord, 'id' | 'provider' | 'amount' | 'processedAt'> & {
+      readonly orderId: Uuid;
+    },
+  ): Promise<void>;
   /** The order a session paid for; `null` while there is none. */
   orderOf(sessionId: Uuid): Promise<Uuid | null>;
   /** Names the order a session's transactions belong to, those to come excepted. */

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 
 import { CUSTOMER_TOKEN_HEADER, SHOPPER_IP_HEADER } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
+import { createFormatters } from '@sb/i18n';
 import { describe, expect, it } from 'vitest';
 
 import { createCustomerApi } from '../data/customer-api.ts';
@@ -63,6 +64,17 @@ function problem(status: number, code: string, errors: readonly object[] = []): 
 
 const empty = (status: number) => new Response(null, { status });
 const profile = () => Response.json(PROFILE);
+const ORDER = {
+  name: '#1002',
+  statusToken: 'c'.repeat(43),
+  placedAt: '2026-12-21T23:30:00.000Z',
+  status: 'open',
+  financialStatus: 'paid',
+  fulfillmentStatus: 'unfulfilled',
+  total: { amount: 5_250, currency: 'EUR' },
+};
+const orders = (data: readonly object[] = [], nextCursor: string | null = null) =>
+  Response.json({ data, page: { nextCursor, hasMore: nextCursor !== null } });
 const addresses = (...data: AddressBody[]) => Response.json({ data });
 
 interface AskOptions {
@@ -126,6 +138,7 @@ async function ask(
       countryCode: 'GB',
       locale: 'en',
       t: translatorFor('en'),
+      formatters: createFormatters({ locale: 'en', timeZone: 'Europe/Berlin' }),
       variables: { '--sb-color-accent': '#123456' },
       fontFaces: '@font-face{font-family:"inter"}',
     },
@@ -373,10 +386,34 @@ describe('signing out', () => {
 
 describe('orders and profile', () => {
   it('say who is signed in, and that there are no orders yet', async () => {
-    const { body } = await ask('/account', [profile()], { cookie: COOKIE });
+    const { body } = await ask('/account', [profile(), orders()], { cookie: COOKIE });
     expect(body).toContain('Signed in as ada@example.test');
     expect(body).toContain('You have no orders yet.');
     expect(body).toContain('href="/account" aria-current="page"');
+  });
+
+  it('list the orders, each leading to its page, by the store’s clock (SFR-009)', async () => {
+    const cancelled = { ...ORDER, name: '#1001', status: 'cancelled', financialStatus: 'voided' };
+    const answers = [profile(), orders([ORDER, cancelled], 'next+page')];
+    const { body, calls } = await ask('/account', answers, { cookie: COOKIE });
+
+    expect(calls.map(({ route }) => route)).toEqual([
+      'GET /customers/me',
+      'GET /customers/me/orders',
+    ]);
+    expect(body).toContain(`href="/orders/${ORDER.statusToken}">Order #1002</a>`);
+    expect(body).toContain('December 22, 2026 · €52.50');
+    expect(body).toContain('Paid · Being prepared');
+    expect(body).toContain('Cancelled</p>');
+    expect(body.match(/Being prepared/g)).toHaveLength(1);
+    expect(body).toContain('href="/account?after=next%2Bpage"');
+    expect(body).not.toContain('You have no orders yet.');
+  });
+
+  it('start again at the newest order from an address nobody was given', async () => {
+    const refused = [profile(), problem(422, 'validation_failed')];
+    const { location } = await ask('/account?after=made-up', refused, { cookie: COOKIE });
+    expect(location).toBe('/account');
   });
 
   it('save the profile, an unchecked box as a withdrawal', async () => {

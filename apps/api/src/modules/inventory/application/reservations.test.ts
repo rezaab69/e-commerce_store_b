@@ -208,3 +208,85 @@ describe('stock an order takes', () => {
     );
   });
 });
+
+describe('stock of a cancelled order (P4.8.4; commerce flows §6.2)', () => {
+  const line = (variantId: Uuid, quantity: number) => ({ variantId, quantity });
+  const sell = (bed: InventoryTestbed, lines: Parameters<typeof hold>[1], orderId = ORDER) =>
+    bed.reservations.commit({ cartId: CART, orderId, whenShort: 'oversell' }, lines);
+
+  it('can be sold again, once, whoever else has some committed', async () => {
+    const bed = inventoryTestbed();
+    const variant = await stocked(bed, 5);
+    await sell(bed, [line(variant, 2), line(variant, 1)]);
+    await sell(bed, [line(variant, 1)], uuid(0x02));
+
+    await bed.reservations.releaseOrder(ORDER, { restock: true, actor: STAFF });
+    expect(levelOf(bed, variant)).toEqual({ onHand: 5, committed: 1, reserved: 0 });
+    expect(bed.inventory.movements.at(-1)).toMatchObject({
+      kind: 'cancel',
+      onHandDelta: 0,
+      committedDelta: -3,
+      referenceId: ORDER,
+      actor: STAFF,
+    });
+
+    const written = bed.inventory.movements.length;
+    await bed.reservations.releaseOrder(ORDER, { restock: true, actor: STAFF });
+    expect(levelOf(bed, variant).committed).toBe(1);
+    expect(bed.inventory.movements).toHaveLength(written);
+  });
+
+  it('leaves the stock with the order when it is not to be sold again', async () => {
+    const bed = inventoryTestbed();
+    const variant = await stocked(bed, 5);
+    await sell(bed, [line(variant, 2)]);
+
+    await bed.reservations.releaseOrder(ORDER, { restock: false, actor: STAFF });
+
+    expect(levelOf(bed, variant)).toEqual({ onHand: 3, committed: 0, reserved: 0 });
+  });
+
+  it('is nothing for goods that were not tracked', async () => {
+    const bed = inventoryTestbed();
+    const variant = await stocked(bed, 0, { tracked: false });
+    await sell(bed, [line(variant, 2)]);
+
+    await bed.reservations.releaseOrder(ORDER, { restock: false, actor: STAFF });
+
+    expect(levelOf(bed, variant)).toEqual({ onHand: 0, committed: 0, reserved: 0 });
+  });
+
+  it('keeps the ledger equal to the levels after any sales and cancellations', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(
+          fc.record({
+            order: fc.integer({ min: 1, max: 4 }),
+            quantity: fc.integer({ min: 1, max: 5 }),
+            cancel: fc.boolean(),
+            restock: fc.boolean(),
+          }),
+          { maxLength: 12 },
+        ),
+        async (steps) => {
+          const bed = inventoryTestbed();
+          const variant = await stocked(bed, 10);
+          for (const { order, quantity, cancel, restock } of steps) {
+            const id = uuid(order);
+            if (cancel) await bed.reservations.releaseOrder(id, { restock, actor: STAFF });
+            else await sell(bed, [line(variant, quantity)], id);
+          }
+          const sum = (pick: 'onHandDelta' | 'committedDelta') =>
+            bed.inventory.movements.reduce((total, movement) => total + movement[pick], 0);
+          expect(levelOf(bed, variant)).toEqual({
+            onHand: sum('onHandDelta'),
+            committed: sum('committedDelta'),
+            reserved: 0,
+          });
+          expect(levelOf(bed, variant).committed).toBeGreaterThanOrEqual(0);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});

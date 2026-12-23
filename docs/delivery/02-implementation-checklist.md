@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 7 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 8 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **36** | |
+| | **Total** | **82** | **37** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1866,12 +1866,26 @@ Notes:
 **Covers:** ORD-001, ORD-002, ORD-003, ORD-004, ORD-005, TAX-003 · **Depends on:** P4-WP7 · **Spec:** [Commerce flows §7][flows] · [Data model §6][data]
 
 - [x] P4.8.1 — Schema: `orders`, `order_lines`, `order_tax_lines`, `order_discount_lines`, `order_shipping_lines`, `order_events` (built with P4-WP7)
-- [ ] P4.8.2 — Order snapshot from the totals breakdown; numbering per store with prefix and suffix
-- [ ] P4.8.3 — Status model with guarded transitions; a timeline event for every change
-- [ ] P4.8.4 — Admin API: list with filters and search, detail, cancel, archive, notes, tags, mark as paid
-- [ ] P4.8.5 — Admin: order list and order detail
-- [ ] P4.8.6 — Customer aggregates maintained from order events
-- [ ] Verify — order totals equal the engine's output for the completed cart; cancelling releases stock correctly
+- [x] P4.8.2 — Order snapshot from the totals breakdown; numbering per store with prefix and suffix (built with P4-WP7)
+- [x] P4.8.3 — Status model with guarded transitions; a timeline event for every change
+- [x] P4.8.4 — Admin API: list with filters and search, detail, cancel, archive, notes, tags, mark as paid
+- [x] P4.8.5 — Admin: order list and order detail
+- [x] P4.8.6 — Customer aggregates maintained from order events
+- [x] Verify — order totals equal the engine's output for the completed cart; cancelling releases stock correctly
+
+Notes:
+
+- **Statuses** (P4.8.3): `orders/domain/status.ts` is the one place that allows a change; commerce flows §7 says how. The API answers each order with the `actions` it allows, and the admin offers those.
+- **Deviation: cancelling does not refund** (ORD-003). Refunds are P4-WP9's; until then a paid order that is cancelled stays paid, and the dialog and the order page say that the money was not returned. P4-WP9 adds the choice to the dialog.
+- **Restocking** (P4.8.4): with it the units can be sold again; without it they leave the stock. What an order still has committed is read from the inventory ledger, through a new index (migration `0028`), so fulfilling part of an order (P4-WP9) needs no change there.
+- **A discount's use is not given back** by a cancellation: the specification does not ask for it.
+- **Internal notes** are entries of the timeline, never changed or deleted. The shopper's note from the checkout is shown and stays theirs.
+- **Search** covers the number, the email and the names on the order's own addresses, without an index of its own: it reads the store's orders. A trigram index is a follow-up if large stores need one.
+- **Mark as paid** writes the whole total to `transactions` as a sale without a payment session. Partial payments are not supported.
+- **Aggregates** (P4.8.6): the worker's subscriber `orders.customer_totals` counts the customer's orders again on every placed, paid and cancelled order. Test orders count for nothing; the total spent is what was received less refunds. P4-WP9 adds its refund event to the subscriber. Orders placed before this package are counted at the customer's next order event.
+- **Shoppers** (left by P4-WP3): `GET /customers/me/orders` and the account's list of orders, each leading to its page. A cancelled order no longer says that it is being prepared.
+- **Admin** (P4.8.5): the list shows open orders until another status is chosen. Bulk actions on orders are not in this package.
+- **Verify**: `orders.int.test.ts` completes a cart with a discount, shipping and tax, and finds the order's totals equal to the cart's, which are the engine's. It cancels with and without restocking, repeats a cancellation and sends three at once, on PostgreSQL: the stock is released once. `e2e/tests/orders.spec.ts` finds, tags, notes, marks as paid and cancels orders in the admin on desktop and mobile, with axe, and reads the cancelled order as its shopper. The screens were also looked at right to left and on a phone.
 
 ### P4-WP9 — Fulfillment and refunds
 

@@ -5,11 +5,15 @@ import {
   CUSTOMER_PHONE_MAX_LENGTH,
   type CustomerAddress,
   type CustomerProfile,
+  type listOwnOrders,
+  type RouteReplyBody,
 } from '@sb/contracts';
 import { addressFormat, isAddressCountry, regionOptions } from '@sb/core/addresses';
 import type { z } from 'zod';
 
+import { moneyOf } from '../render/suggest.ts';
 import { type Html, markup } from './html.ts';
+import { deliveryText, paymentText } from './order-text.ts';
 import {
   ADDRESS_FIELD_NAMES,
   ADDRESS_FIELDS,
@@ -29,6 +33,7 @@ import {
 
 export type AddressBody = z.output<typeof CustomerAddress>;
 export type ProfileBody = z.output<typeof CustomerProfile>;
+type OwnOrders = RouteReplyBody<typeof listOwnOrders, 200>;
 
 export const ACCOUNT = '/account';
 export const SIGN_IN = `${ACCOUNT}/sign-in`;
@@ -116,16 +121,40 @@ ${content}
   };
 }
 
-/** Orders come with P4-WP8; until then nobody has one. */
-export function ordersPage(look: PageLook, { email }: { readonly email: string }): ShopperPage {
-  const { t } = look;
+/** The shopper's orders, the newest first; each leads to its own page (SFR-009). */
+export function ordersPage(
+  look: PageLook,
+  { email, orders }: { readonly email: string; readonly orders: OwnOrders },
+): ShopperPage {
+  const { t, formatters } = look;
+  const { nextCursor } = orders.page;
+  const cards = orders.data.map((order) => {
+    const states =
+      order.status === 'cancelled'
+        ? [t('storefront.account.orderCancelled')]
+        : [paymentText(t, order), deliveryText(t, order)];
+    return markup`<li class="card">
+<p><a class="link" href="/orders/${order.statusToken}">${t('storefront.order.title', { name: order.name })}</a></p>
+<p>${formatters.date(new Date(order.placedAt), 'long')} · ${formatters.money(moneyOf(order.total))}<br>
+${states.filter((state) => state !== null).join(' · ')}</p>
+</li>`;
+  });
   return signedIn(
     look,
     'orders',
     t('storefront.account.orders'),
     markup`<p>${t('storefront.account.signedInAs', { email })}</p>
-<p>${t('storefront.account.noOrders')}</p>
-<p><a class="button" href="/">${t('storefront.account.shop')}</a></p>`,
+${
+  cards.length === 0
+    ? markup`<p>${t('storefront.account.noOrders')}</p>
+<p><a class="button" href="/">${t('storefront.account.shop')}</a></p>`
+    : markup`<ul class="cards">${cards}</ul>`
+}
+${
+  nextCursor === null
+    ? null
+    : markup`<p><a class="link" href="${ACCOUNT}?${new URLSearchParams({ after: nextCursor }).toString()}">${t('storefront.account.olderOrders')}</a></p>`
+}`,
   );
 }
 

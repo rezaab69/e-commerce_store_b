@@ -15,7 +15,7 @@ import {
   storeScopeOf,
 } from '@sb/contracts';
 import { createUuidV7Generator, encodeTypeId } from '@sb/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Harness, type Merchant, type Person, startHarness } from '../test/api-harness.ts';
 
@@ -39,6 +39,12 @@ afterAll(async () => {
   await harness.close();
 });
 
+beforeEach(async () => {
+  // A role calls every route of the store in one session: a fast runner would spend the burst of
+  // its bucket (API design §8) and be answered 429 instead of what the matrix asks about.
+  await harness.resetRateLimits();
+});
+
 const ids = createUuidV7Generator();
 
 /**
@@ -58,6 +64,7 @@ function requestFor(route: RouteContract): { url: string; body: unknown } {
     if (name === 'themeId') return encodeTypeId('thi', ids.next());
     if (name === 'publishableKeyId') return encodeTypeId('pkey', ids.next());
     if (name === 'menuId') return encodeTypeId('menu', ids.next());
+    if (name === 'orderId') return encodeTypeId('ord', ids.next());
     if (name === 'customerId') return encodeTypeId('cus', ids.next());
     if (name === 'addressId') return encodeTypeId('addr', ids.next());
     if (name === 'shippingZoneId') return encodeTypeId('sz', ids.next());
@@ -108,7 +115,7 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
     if (allowed) {
       expect([401, 403], `${operationId} as ${key} is allowed`).not.toContain(reply.status);
       if (
-        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId|menuId|customerId|shippingZoneId|shippingRateId|taxRateId|discountId|paymentProviderId)\}/.test(
+        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId|menuId|customerId|orderId|shippingZoneId|shippingRateId|taxRateId|discountId|paymentProviderId)\}/.test(
           route.path,
         )
       ) {

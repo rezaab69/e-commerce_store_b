@@ -10,6 +10,7 @@ import type {
   LevelRecord,
   LocationRecord,
   MovementRecord,
+  OrderCommitment,
   ReservationRecord,
   VariantSettings,
   InventoryDependencies,
@@ -145,6 +146,17 @@ class InMemoryInventory implements InventoryRepository {
   recordMovement(movement: MovementRecord): Promise<void> {
     this.movements.push(movement);
     return Promise.resolve();
+  }
+
+  committedTo(orderId: Uuid): Promise<readonly OrderCommitment[]> {
+    const committed = new Map<string, OrderCommitment>();
+    for (const { variantId, locationId, committedDelta, referenceId } of this.movements) {
+      if (referenceId !== orderId) continue;
+      const key = `${locationId}:${variantId}`;
+      const quantity = (committed.get(key)?.quantity ?? 0) + committedDelta;
+      committed.set(key, { variantId, locationId, quantity });
+    }
+    return Promise.resolve([...committed.values()].filter(({ quantity }) => quantity > 0));
   }
 
   listLevels(query: {
