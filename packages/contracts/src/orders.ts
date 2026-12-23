@@ -1,0 +1,391 @@
+// Orders for their merchant (P4-WP8; API design §10.2; commerce flows §7; ORD-001 to ORD-005,
+// TAX-003): the list, one order with everything in it, its timeline, and what staff do with it. An
+// order says what was sold: its lines and amounts never change here. Its shopper's side is
+// `checkout.ts` (the status page) and `listOwnOrders` below (the account, SFR-009).
+import { z } from 'zod';
+
+import { CheckoutAddress } from './checkout-address.ts';
+import { OrderId, ORDER_TOKEN_PATTERN } from './checkout.ts';
+import { CartProperty } from './carts.ts';
+import { CustomerId } from './customers.ts';
+import { typeIdSchema } from './ids.ts';
+import { listOf, pageQuery, rangeFilter, searchParam, sortParam } from './list.ts';
+import { Problem, versionConflictOf } from './problem.ts';
+import { defineRoute } from './route.ts';
+import { Money, StorefrontImage } from './storefront.ts';
+import { StoreId } from './tenancy.ts';
+
+const Timestamp = z.iso.datetime({ offset: false, precision: 3 });
+
+export const ORDER_TAGS_MAX = 50;
+export const ORDER_TAG_MAX_LENGTH = 40;
+export const ORDER_COMMENT_MAX_LENGTH = 5_000;
+
+export const ORDER_STATUS_VALUES = ['open', 'archived', 'cancelled'] as const;
+export const ORDER_FINANCIAL_STATUS_VALUES = [
+  'pending',
+  'authorized',
+  'paid',
+  'partially_refunded',
+  'refunded',
+  'voided',
+] as const;
+export const ORDER_FULFILLMENT_STATUS_VALUES = [
+  'unfulfilled',
+  'partially_fulfilled',
+  'fulfilled',
+  'not_required',
+] as const;
+export const ORDER_CANCEL_REASONS = [
+  'customer',
+  'out_of_stock',
+  'fraud',
+  'unpaid',
+  'other',
+] as const;
+export const ORDER_ACTIONS = ['cancel', 'archive', 'unarchive', 'mark_paid'] as const;
+export const ORDER_EVENT_TYPES = [
+  'placed',
+  'paid',
+  'oversold',
+  'cancelled',
+  'archived',
+  'unarchived',
+  'tags_changed',
+  'comment',
+] as const;
+
+const tag = z.string().trim().min(1).max(ORDER_TAG_MAX_LENGTH);
+
+const summaryFields = {
+  id: OrderId,
+  name: z.string().meta({ description: 'The number with the store’s prefix and suffix.' }),
+  placedAt: Timestamp,
+  status: z.enum(ORDER_STATUS_VALUES),
+  financialStatus: z.enum(ORDER_FINANCIAL_STATUS_VALUES),
+  fulfillmentStatus: z.enum(ORDER_FULFILLMENT_STATUS_VALUES),
+  test: z.boolean().meta({ description: 'Paid in a provider’s sandbox: no money moved.' }),
+  customerId: CustomerId.nullable(),
+  customerName: z.string().meta({
+    description: 'As the order’s billing address, or else its shipping address, names them.',
+  }),
+  email: z.string(),
+  itemCount: z.int().nonnegative().meta({ description: 'Units over all lines.' }),
+  total: Money,
+  tags: z.array(z.string()),
+  version: z.int().positive(),
+};
+
+export const OrderSummary = z.object(summaryFields).meta({ id: 'OrderSummary' });
+
+export const OrderLine = z
+  .object({
+    id: typeIdSchema('orderLine'),
+    productId: typeIdSchema('product'),
+    variantId: typeIdSchema('variant'),
+    title: z.string(),
+    variantTitle: z.string(),
+    sku: z.string().nullable(),
+    image: StorefrontImage.nullable(),
+    quantity: z.int().positive(),
+    properties: z.array(CartProperty),
+    requiresShipping: z.boolean(),
+    unitPrice: Money,
+    subtotal: Money,
+    discount: Money,
+    tax: Money,
+    total: Money,
+    taxes: z.array(z.object({ title: z.string(), rate: z.string(), amount: Money })),
+  })
+  .meta({ id: 'OrderLine', description: 'As it was sold, whatever became of the product since.' });
+
+export const OrderTransaction = z
+  .object({
+    id: typeIdSchema('transaction'),
+    kind: z.enum(['authorization', 'capture', 'sale', 'refund', 'void']),
+    status: z.enum(['pending', 'success', 'failure']),
+    amount: Money,
+    provider: z.string(),
+    providerRef: z.string().meta({
+      description: 'What the provider calls it; empty for a payment staff recorded.',
+    }),
+    processedAt: Timestamp,
+  })
+  .meta({ id: 'OrderTransaction' });
+
+export const Order = z
+  .object({
+    ...summaryFields,
+    phone: z.string(),
+    locale: z.string(),
+    note: z.string().meta({ description: 'The shopper’s, from the checkout.' }),
+    attributes: z.array(CartProperty),
+    lines: z.array(OrderLine),
+    discounts: z.array(z.object({ code: z.string().nullable(), title: z.string(), amount: Money })),
+    shipping: z
+      .object({ title: z.string(), amount: Money, discount: Money, tax: Money })
+      .nullable()
+      .meta({ description: '`null` when nothing ships.' }),
+    taxes: z
+      .array(z.object({ title: z.string(), rate: z.string(), amount: Money }))
+      .meta({ description: 'By rate, in percent, over the whole order (TAX-003).' }),
+    totals: z.object({
+      subtotal: Money,
+      discountTotal: Money,
+      shippingTotal: Money,
+      taxTotal: Money,
+      total: Money,
+      refunded: Money,
+      taxesIncluded: z.boolean(),
+    }),
+    shippingAddress: CheckoutAddress.nullable(),
+    billingAddress: CheckoutAddress.nullable().meta({
+      description: '`null` when it is the shipping address.',
+    }),
+    payment: z
+      .object({ provider: z.string(), name: z.string() })
+      .nullable()
+      .meta({ description: '`null` when there was nothing to pay.' }),
+    transactions: z.array(OrderTransaction).meta({ description: 'The oldest first.' }),
+    cancelledAt: Timestamp.nullable(),
+    cancelReason: z.enum(ORDER_CANCEL_REASONS).nullable(),
+    actions: z.array(z.enum(ORDER_ACTIONS)).meta({
+      description: 'What can be done with the order as it is now; anything else answers 409.',
+    }),
+    updatedAt: Timestamp,
+  })
+  .meta({ id: 'Order' });
+
+export const OrderEvent = z
+  .object({
+    id: typeIdSchema('orderEvent'),
+    type: z.enum(ORDER_EVENT_TYPES),
+    message: z.string().nullable().meta({ description: 'In a staff member’s own words.' }),
+    data: z.object({
+      reason: z.enum(ORDER_CANCEL_REASONS).optional(),
+      restocked: z.boolean().optional(),
+      variantIds: z.array(typeIdSchema('variant')).optional(),
+      added: z.array(z.string()).optional(),
+      removed: z.array(z.string()).optional(),
+    }),
+    actor: z.object({
+      type: z.enum(['user', 'staff', 'app', 'shopper', 'system']),
+      name: z.string().nullable().meta({ description: 'Of a member of staff; else `null`.' }),
+    }),
+    createdAt: Timestamp,
+  })
+  .meta({ id: 'OrderEvent', description: 'An entry of an order’s timeline (ORD-002).' });
+
+const adminTags = ['Orders'];
+const storeParams = z.object({ storeId: StoreId });
+const orderParams = z.object({ storeId: StoreId, orderId: OrderId });
+const ORDERS_PATH = '/admin/v1/stores/{storeId}/orders';
+const ORDER_PATH = `${ORDERS_PATH}/{orderId}`;
+const refusals = { 401: Problem, 403: Problem, 404: Problem };
+
+export const listOrders = defineRoute({
+  operationId: 'listOrders',
+  surface: 'admin',
+  method: 'GET',
+  path: ORDERS_PATH,
+  summary: 'List orders',
+  description: '`q` finds a part of the number, the email or the name on the addresses.',
+  tags: adminTags,
+  permission: 'orders:read',
+  params: storeParams,
+  query: z.object({
+    ...pageQuery,
+    sort: sortParam(['placedAt'], '-placedAt'),
+    q: searchParam,
+    status: z.enum(ORDER_STATUS_VALUES).optional(),
+    financialStatus: z.enum(ORDER_FINANCIAL_STATUS_VALUES).optional(),
+    fulfillmentStatus: z.enum(ORDER_FULFILLMENT_STATUS_VALUES).optional(),
+    tag: tag.optional(),
+    customerId: CustomerId.optional(),
+    ...rangeFilter('placedAt', z.iso.datetime({ offset: true })),
+  }),
+  responses: { 200: listOf(OrderSummary), ...refusals, 422: Problem },
+});
+
+export const getOrder = defineRoute({
+  operationId: 'getOrder',
+  surface: 'admin',
+  method: 'GET',
+  path: ORDER_PATH,
+  summary: 'Get an order',
+  tags: adminTags,
+  permission: 'orders:read',
+  versioned: true,
+  params: orderParams,
+  responses: { 200: Order, ...refusals },
+});
+
+export const updateOrder = defineRoute({
+  operationId: 'updateOrder',
+  surface: 'admin',
+  method: 'PATCH',
+  path: ORDER_PATH,
+  summary: 'Change an order’s tags',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.updated',
+  versioned: true,
+  params: orderParams,
+  body: z
+    .object({
+      tags: z
+        .array(tag)
+        .max(ORDER_TAGS_MAX)
+        .refine((list) => new Set(list.map((each) => each.toLowerCase())).size === list.length, {
+          error: 'Each tag may appear once.',
+        }),
+    })
+    .meta({ id: 'UpdateOrderBody' }),
+  responses: { 200: Order, ...refusals, 412: versionConflictOf(Order), 422: Problem },
+});
+
+export const cancelOrder = defineRoute({
+  operationId: 'cancelOrder',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/cancel`,
+  summary: 'Cancel an order',
+  description:
+    'While it is open and not wholly fulfilled. What was not fulfilled is no longer committed: ' +
+    'with `restock` it can be sold again, without it the units leave the stock. An order that ' +
+    'was never paid is voided; what was paid stays paid until it is refunded.',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.cancelled',
+  idempotency: 'required',
+  params: orderParams,
+  body: z
+    .object({
+      reason: z.enum(ORDER_CANCEL_REASONS),
+      restock: z.boolean(),
+      note: z.string().trim().max(ORDER_COMMENT_MAX_LENGTH).default('').meta({
+        description: 'For the timeline; the shopper does not see it.',
+      }),
+    })
+    .meta({ id: 'CancelOrderBody' }),
+  responses: { 200: Order, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const archiveOrder = defineRoute({
+  operationId: 'archiveOrder',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/archive`,
+  summary: 'Archive an order',
+  description: 'Puts a finished order out of sight. An open one only.',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.archived',
+  idempotency: 'required',
+  params: orderParams,
+  responses: { 200: Order, ...refusals, 409: Problem },
+});
+
+export const unarchiveOrder = defineRoute({
+  operationId: 'unarchiveOrder',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/unarchive`,
+  summary: 'Open an archived order again',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.unarchived',
+  idempotency: 'required',
+  params: orderParams,
+  responses: { 200: Order, ...refusals, 409: Problem },
+});
+
+export const markOrderPaid = defineRoute({
+  operationId: 'markOrderPaid',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/mark-paid`,
+  summary: 'Record that an order was paid',
+  description:
+    'For cash on delivery and bank transfers: the whole total, received outside the platform. ' +
+    'Only while the payment is pending and the order is not cancelled.',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.marked_paid',
+  idempotency: 'required',
+  params: orderParams,
+  responses: { 200: Order, ...refusals, 409: Problem },
+});
+
+export const listOrderEvents = defineRoute({
+  operationId: 'listOrderEvents',
+  surface: 'admin',
+  method: 'GET',
+  path: `${ORDER_PATH}/events`,
+  summary: 'List an order’s timeline',
+  description: 'The newest first.',
+  tags: adminTags,
+  permission: 'orders:read',
+  params: orderParams,
+  query: z.object({ ...pageQuery }),
+  responses: { 200: listOf(OrderEvent), ...refusals, 422: Problem },
+});
+
+export const createOrderComment = defineRoute({
+  operationId: 'createOrderComment',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/events`,
+  summary: 'Add a note to an order’s timeline',
+  description: 'For staff only; the shopper never sees it. A note is never changed or deleted.',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.commented',
+  params: orderParams,
+  body: z
+    .object({ message: z.string().trim().min(1).max(ORDER_COMMENT_MAX_LENGTH) })
+    .meta({ id: 'CreateOrderCommentBody' }),
+  responses: { 201: OrderEvent, ...refusals, 422: Problem },
+});
+
+export const ORDER_ROUTES = Object.freeze([
+  listOrders,
+  getOrder,
+  updateOrder,
+  cancelOrder,
+  archiveOrder,
+  unarchiveOrder,
+  markOrderPaid,
+  listOrderEvents,
+  createOrderComment,
+] as const);
+
+/** One of a shopper's orders, in their account. */
+export const OwnOrder = z
+  .object({
+    name: z.string(),
+    statusToken: z.string().regex(ORDER_TOKEN_PATTERN).meta({
+      description: 'Opens the order’s status page (`getStorefrontOrder`).',
+    }),
+    placedAt: Timestamp,
+    status: z.enum(ORDER_STATUS_VALUES),
+    financialStatus: z.enum(ORDER_FINANCIAL_STATUS_VALUES),
+    fulfillmentStatus: z.enum(ORDER_FULFILLMENT_STATUS_VALUES),
+    total: Money,
+  })
+  .meta({ id: 'OwnOrder' });
+
+export const listOwnOrders = defineRoute({
+  operationId: 'listOwnOrders',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/customers/me/orders',
+  summary: 'List the signed-in customer’s orders',
+  description: 'The newest first.',
+  tags: ['Customer account'],
+  customerToken: true,
+  query: z.object({ ...pageQuery }),
+  responses: { 200: listOf(OwnOrder), ...refusals, 422: Problem },
+});
+
+export const SHOPPER_ORDER_ROUTES = Object.freeze([listOwnOrders] as const);

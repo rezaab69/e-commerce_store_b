@@ -6,5 +6,6 @@ export {
   SignInCleanupScheduleProcessor,
   SignInCodeEmailProcessor,
 } from './interface/customer-jobs.processor.ts';
+export type { OrderTotals } from './application/ports.ts';
 export { OrderCustomers } from './application/order-customers.ts';
 export { ShopperSessions } from './interface/shopper-sessions.ts';

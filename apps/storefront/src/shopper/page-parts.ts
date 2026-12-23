@@ -10,7 +10,7 @@ import {
   type CheckoutAddress,
 } from '@sb/contracts';
 import { addressFormat, type AddressFormat, addressLines } from '@sb/core/addresses';
-import { countryOptions, textDirection } from '@sb/i18n';
+import { countryOptions, type Formatters, textDirection } from '@sb/i18n';
 import type { z } from 'zod';
 
 import { catalogLocale, type Translator } from '../i18n.ts';
@@ -27,6 +27,8 @@ export interface PageLook {
   /** The store's language. */
   readonly locale: string;
   readonly t: Translator;
+  /** In the store's language and time zone. */
+  readonly formatters: Formatters;
   /** The theme's settings as custom properties (`css-variables.ts`), already safe in CSS. */
   readonly variables: Readonly<Record<string, string>>;
   /** The `@font-face` rules of the fonts those name. */

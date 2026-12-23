@@ -913,17 +913,22 @@ describe('the order’s page (P4.7.6)', () => {
     for (const text of [
       'This order was cancelled.',
       'This is a test order',
-      'No delivery needed',
       'Ada Byron',
       'Including MwSt (19%)',
       'Free',
     ]) {
       expect(body).toContain(text);
     }
+    // Nothing of a cancelled order is on its way or being prepared.
+    expect(body).not.toContain('Pickup</p>');
     // Paid: how to pay says nothing any more.
     expect(body).not.toContain('IBAN');
     const minimal = { shipping: null, shippingAddress: null, payment: null };
     expect((await order(json({ ...ORDER, ...minimal }))).body).not.toContain('Delivery address');
+    const digital = { ...ORDER, ...minimal, fulfillmentStatus: 'not_required' };
+    expect((await order(json(digital))).body).toContain('No delivery needed');
+    const partly = { ...ORDER, status: 'cancelled', fulfillmentStatus: 'partially_fulfilled' };
+    expect((await order(json(partly))).body).toContain('Partly on its way');
   });
 
   it('says when there is none, and when the platform fails', async () => {

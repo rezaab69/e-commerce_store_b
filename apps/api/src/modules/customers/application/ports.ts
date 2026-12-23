@@ -56,6 +56,13 @@ export interface CustomerListQuery {
   readonly state: CustomerState | null;
 }
 
+/** What a customer's orders add up to. */
+export interface OrderTotals {
+  readonly ordersCount: number;
+  readonly totalSpentAmount: number;
+  readonly lastOrderAt: Date | null;
+}
+
 export interface CustomerRepository {
   /** Erased customers are not listed. */
   list(query: CustomerListQuery): Promise<readonly CustomerRecord[]>;
@@ -67,6 +74,8 @@ export interface CustomerRepository {
   insert(customer: CustomerRecord): Promise<boolean>;
   /** Replaces what may change; `false` when another customer of the store has the email. */
   update(customer: CustomerRecord): Promise<boolean>;
+  /** Not a change of the customer: neither the version nor `updatedAt` moves. */
+  setOrderTotals(id: Uuid, totals: OrderTotals): Promise<void>;
   /** The default first, then the oldest. */
   addresses(customerId: Uuid): Promise<readonly AddressRecord[]>;
   insertAddress(customerId: Uuid, address: AddressRecord): Promise<void>;

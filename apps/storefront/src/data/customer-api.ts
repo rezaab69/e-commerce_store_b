@@ -8,11 +8,12 @@ import {
   CUSTOMER_TOKEN_HEADER,
   SHOPPER_ACCOUNT_ROUTES,
   SHOPPER_IP_HEADER,
+  SHOPPER_ORDER_ROUTES,
 } from '@sb/contracts';
 import { type KeyRing, SERVICE_TOKEN, signToken } from '@sb/contracts/signed-token';
 import type { Clock } from '@sb/core';
 
-const ROUTES = [...SHOPPER_ACCOUNT_ROUTES, claimCart] as const;
+const ROUTES = [...SHOPPER_ACCOUNT_ROUTES, ...SHOPPER_ORDER_ROUTES, claimCart] as const;
 
 export type CustomerApi = ApiClient<typeof ROUTES>;
 

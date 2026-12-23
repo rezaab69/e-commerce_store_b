@@ -295,6 +295,18 @@ stateDiagram-v2
 
 Every transition is validated, changes the order's `version`, appends a timeline event, and emits a domain event.
 
+How staff change an order (P4-WP8, the `orders` module):
+
+| Action | Allowed while | Result | Event |
+| --- | --- | --- | --- |
+| Cancel | `open`, not wholly fulfilled, no authorization held | `cancelled`; a pending payment becomes `voided`, a received one stays `paid` until refunded | `order.cancelled` |
+| Archive · unarchive | `open` · `archived` | `archived` · `open` | `order.updated` |
+| Mark as paid | payment `pending`, not `cancelled` | `paid`, with a `sale` of the whole total in `transactions` | `order.paid` |
+| Change tags | always, at the version read | New tags | `order.updated` |
+| Add a note | always | A timeline entry; the order and its version stay | — |
+
+A refused action answers `409`. The order's row is locked first, so of two actions at once the second one sees what the first did. Lists show open orders by default. A customer's order count, total spent and last order date follow in the worker: each event counts the customer's real orders again, without cancelled and test orders, so a late or repeated event does no harm.
+
 ## 8. Fulfillment, refunds and cancellation
 
 **Fulfillment.** Staff select lines and quantities (never more than remains unfulfilled), optionally add carrier and tracking, and confirm. Stock moves from committed to gone, the fulfillment status is recalculated, and the shopper is notified. Tracking can be updated later, which notifies again.
@@ -308,7 +320,7 @@ Every transition is validated, changes the order's `version`, appends a timeline
 
 The total refunded can never exceed the amount captured (a property-tested invariant). Orders paid by manual methods record refunds without a provider call.
 
-**Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified.
+**Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified. Without restocking, the units leave the stock instead of becoming available. The choice to refund comes with refunds (P4-WP9).
 
 ## 9. Discounts
 

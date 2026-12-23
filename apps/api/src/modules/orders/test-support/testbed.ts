@@ -1,13 +1,18 @@
 // Orders over memory (unit tests), and a draft of one with everything in it.
-import { manualClock, money, type Uuid } from '@sb/core';
+import { type ManualClock, manualClock, money, type Uuid } from '@sb/core';
 import { calculateTotals } from '@sb/pricing';
 
+import type { OrderTotals } from '../../customers/index.ts';
+import type { OrderTransactionRecord } from '../../payments/index.ts';
+import { ManageOrders } from '../application/managing.ts';
 import { PlaceOrder, type Placement } from '../application/placing.ts';
 import type {
+  OrderActor,
   OrderDraft,
   OrderEventRecord,
   OrderRepository,
   PlacedOrder,
+  TimelineEntry,
   WholeOrder,
 } from '../application/ports.ts';
 
@@ -27,10 +32,18 @@ const ADDRESS = {
   countryCode: 'DE',
 };
 
+/** A member of the store's staff. */
+export const STAFF: OrderActor = { type: 'user', id: uuid(0xa1) };
+
 export interface OrderTestbed {
+  readonly clock: ManualClock;
   readonly orders: PlaceOrder;
+  readonly managed: ManageOrders;
+  readonly repository: OrderRepository;
+  /** What was freed, such as `restock` or `gone`. */
+  readonly freed: string[];
   readonly stored: WholeOrder[];
-  readonly timeline: OrderEventRecord[];
+  readonly timeline: (OrderEventRecord & Partial<TimelineEntry>)[];
   readonly events: string[];
   readonly image: Uuid;
   /** Two taxed lines, 10% off, shipped for 5.00 with tax. */
@@ -43,10 +56,45 @@ export function orderTestbed(): OrderTestbed {
   let next = 0x100;
   let number = 1_000;
   const stored: WholeOrder[] = [];
-  const timeline: OrderEventRecord[] = [];
+  const timeline: (OrderEventRecord & Partial<TimelineEntry>)[] = [];
+  const freed: string[] = [];
+  const received: OrderTransactionRecord[] = [];
   const events: string[] = [];
   const image = uuid(0xf1);
+  const totals: OrderTotals = { ordersCount: 0, totalSpentAmount: 0, lastOrderAt: null };
+  // Filters, sorting and the customers' sums are SQL: orders.int.test.ts proves them.
   const repository: OrderRepository = {
+    list: ({ limit }) =>
+      Promise.resolve(
+        stored.slice(0, limit).map(({ order, lines }) => ({
+          ...order,
+          itemCount: lines.reduce((units, { quantity }) => units + quantity, 0),
+        })),
+      ),
+    find: (id) => Promise.resolve(stored.find(({ order }) => order.id === id) ?? null),
+    update: (order) => {
+      const index = stored.findIndex((whole) => whole.order.id === order.id);
+      const whole = stored[index];
+      if (whole !== undefined) stored[index] = { ...whole, order };
+      return Promise.resolve();
+    },
+    addEvent: (_orderId, entry) => {
+      timeline.push(entry);
+      return Promise.resolve();
+    },
+    timeline: (_orderId, _after, limit) =>
+      Promise.resolve(
+        timeline
+          .toReversed()
+          .slice(0, limit)
+          .map((entry) => ({
+            message: null,
+            actor: { type: 'system', id: null },
+            createdAt: clock.now(),
+            ...entry,
+          })),
+      ),
+    totalsOf: () => Promise.resolve(totals),
     findByCart: (cartId) =>
       Promise.resolve(stored.find(({ order }) => order.cartId === cartId)?.order ?? null),
     findByToken: (hash) =>
@@ -58,10 +106,45 @@ export function orderTestbed(): OrderTestbed {
       return Promise.resolve();
     },
   };
-  const orders = new PlaceOrder({
+  const shared = {
     clock,
     ids: { next: () => uuid(next++) },
     orders: () => repository,
+    events: {
+      record: (kind: string) => {
+        events.push(kind);
+        return Promise.resolve();
+      },
+    },
+  };
+  const managed = new ManageOrders({
+    ...shared,
+    stock: {
+      releaseOrder: (_orderId, { restock }) => {
+        freed.push(restock ? 'restock' : 'gone');
+        return Promise.resolve();
+      },
+    },
+    payments: {
+      ofOrder: () => Promise.resolve(received),
+      received: (orderId, provider, amount) => {
+        received.push({
+          id: uuid(next++),
+          sessionId: null,
+          kind: 'sale',
+          status: 'success',
+          amount,
+          provider,
+          providerRef: orderId,
+          errorCode: null,
+          processedAt: clock.now(),
+        });
+        return Promise.resolve();
+      },
+    },
+  });
+  const orders = new PlaceOrder({
+    ...shared,
     numbers: {
       next: () => {
         number += 1;
@@ -72,12 +155,6 @@ export function orderTestbed(): OrderTestbed {
       create: (id) => `token-${id}`,
       recover: (id) => `token-${id}`,
       hash: (token) => `hash:${token}`,
-    },
-    events: {
-      record: (kind) => {
-        events.push(kind);
-        return Promise.resolve();
-      },
     },
   });
   const line = (id: Uuid, title: string, imageId: Uuid | null) => ({
@@ -95,7 +172,11 @@ export function orderTestbed(): OrderTestbed {
     weightGrams: 300,
   });
   return {
+    clock,
     orders,
+    managed,
+    repository,
+    freed,
     stored,
     timeline,
     events,

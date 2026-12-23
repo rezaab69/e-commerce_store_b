@@ -56,6 +56,12 @@ export interface ReservationRecord {
 }
 
 /** A position in a list ordered by creation, newest or oldest first. */
+export interface OrderCommitment {
+  readonly variantId: Uuid;
+  readonly locationId: Uuid;
+  readonly quantity: number;
+}
+
 export interface CreatedPosition {
   readonly createdAt: Date;
   readonly id: Uuid;
@@ -102,6 +108,8 @@ export interface InventoryRepository {
   /** What each variant has available, summed over its locations; variants without levels absent. */
   availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>>;
   recordMovement(movement: MovementRecord): Promise<void>;
+  /** What the ledger still commits to the order: its sale, less what was fulfilled or cancelled. */
+  committedTo(orderId: Uuid): Promise<readonly OrderCommitment[]>;
   /** In variant order, after the variant `after`; only `variantIds` when given. */
   listLevels(query: {
     readonly locationId: Uuid;

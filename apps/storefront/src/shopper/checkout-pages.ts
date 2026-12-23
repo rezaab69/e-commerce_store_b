@@ -14,12 +14,12 @@ import {
   type StorefrontOrder,
 } from '@sb/contracts';
 import { addressFormat, isAddressCountry, regionOptions } from '@sb/core/addresses';
-import type { Formatters } from '@sb/i18n';
 import type { ShownCartDiscountCode } from '@sb/theme-sdk/runtime';
 import type { z } from 'zod';
 
 import { moneyOf, thumbnailOf } from '../render/suggest.ts';
 import { type Html, markup } from './html.ts';
+import { deliveryText, paymentText } from './order-text.ts';
 import {
   ADDRESS_FIELDS,
   type AddressFormField,
@@ -43,7 +43,6 @@ export type OrderBody = z.output<typeof StorefrontOrder>;
 export type CheckoutRules = z.output<typeof StorefrontCheckoutSettings>;
 
 export interface CheckoutLook extends PageLook {
-  readonly formatters: Formatters;
   readonly logo: PageLogo | null;
   readonly rules: CheckoutRules;
 }
@@ -628,22 +627,6 @@ export function noticePage(look: CheckoutLook, kind: keyof typeof MESSAGES): Sho
 
 // The order.
 
-const PAYMENT_TEXT = {
-  pending: 'storefront.order.paymentPending',
-  authorized: 'storefront.order.paymentAuthorized',
-  paid: 'storefront.order.paymentPaid',
-  partially_refunded: 'storefront.order.paymentPartiallyRefunded',
-  refunded: 'storefront.order.paymentRefunded',
-  voided: 'storefront.order.paymentVoided',
-} as const;
-
-const FULFILLMENT_TEXT = {
-  unfulfilled: 'storefront.order.unfulfilled',
-  partially_fulfilled: 'storefront.order.partiallyFulfilled',
-  fulfilled: 'storefront.order.fulfilled',
-  not_required: 'storefront.order.notRequired',
-} as const;
-
 function orderTotals(look: CheckoutLook, order: OrderBody): Html {
   const { t, formatters } = look;
   const { totals } = order;
@@ -686,6 +669,7 @@ export function orderPage(look: CheckoutLook, order: OrderBody): ShopperPage {
     markup`<address>${envelopeOf(address, countries, locale).map((line) => markup`<bdi>${line}</bdi><br>`)}</address>`;
   const lines: SummaryLine[] = order.lines.map((line) => ({ ...line, problem: null }));
   const { shippingAddress, billingAddress, payment } = order;
+  const delivery = deliveryText(t, order);
   const fact = (title: string, content: Html) =>
     markup`<section><h2>${title}</h2>${content}</section>`;
   const title = t('storefront.order.title', { name: order.name });
@@ -708,19 +692,23 @@ ${t('storefront.order.keep')}</p>
 ${[
   fact(
     t('storefront.order.payment'),
-    markup`<p>${t(PAYMENT_TEXT[order.financialStatus])}${payment === null ? null : markup`<br>${payment.name}`}</p>
+    markup`<p>${paymentText(t, order)}${payment === null ? null : markup`<br>${payment.name}`}</p>
 ${
   payment === null || payment.instructions === '' || order.financialStatus !== 'pending'
     ? null
     : markup`<p class="notice preline">${payment.instructions}</p>`
 }`,
   ),
-  fact(
-    t('storefront.order.fulfillment'),
-    markup`<p>${t(FULFILLMENT_TEXT[order.fulfillmentStatus])}${
-      order.shipping === null ? null : markup`<br>${order.shipping.title}`
-    }</p>`,
-  ),
+  ...(delivery === null
+    ? []
+    : [
+        fact(
+          t('storefront.order.fulfillment'),
+          markup`<p>${delivery}${
+            order.shipping === null ? null : markup`<br>${order.shipping.title}`
+          }</p>`,
+        ),
+      ]),
   fact(
     t('storefront.order.contact'),
     markup`<p>${order.email}${order.phone === '' ? null : markup`<br>${order.phone}`}</p>`,

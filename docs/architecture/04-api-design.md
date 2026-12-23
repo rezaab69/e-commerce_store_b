@@ -255,7 +255,7 @@ Store level — all under `/stores/{storeId}`:
 | `POST /themes/{id}/duplicate` · `GET /themes/{id}/revisions` · `POST /themes/{id}/revisions/{revisionId}/restore` · `GET, POST /themes/{id}/preview-links` · `DELETE /themes/{id}/preview-links/{linkId}` · `POST /themes/{id}/preview-session` | Editor lifecycle | P5 |
 | `GET, POST /menus` · `GET, PUT, DELETE /menus/{id}` | Navigation menus (`content:read`, `content:write`; CNT-001, P3-WP6). A menu has a `title`, a `handle` (made from the title when omitted; a taken one answers `409` with the issue at `handle`) and nested `items`, each with a `title`, a `link` and its own `items`, at most three levels deep and 200 items in all (`422` `too_deep` or `too_many` at the item's path). A link is `{ type: 'url', url }` (a store path, or an `http`, `https`, `mailto` or `tel` address), `home`, `search`, `collections`, or `product`, `collection`, `page` or `blog` with an `id`. A store has at most 50 menus (`409` beyond); `main-menu` ("Main menu": Home, Catalog) and `footer` ("Footer menu": Search) are created at provisioning. Versioned (§6.2): `PUT` replaces the title, handle and every item, which get new identifiers. The list sorts by title and carries each menu's `itemCount` | P3 |
 | `GET, POST /customers` · `GET, PATCH /customers/{id}` · `POST /customers/{id}/addresses` · `PATCH, DELETE /customers/{id}/addresses/{addressId}` | Customers (P4-WP3), searched by part of the name, email or phone. A customer carries its addresses, which are not part of its version. A changed email or `disabled: true` ends every session of the customer | P4 |
-| `GET /orders` · `GET, PATCH /orders/{id}` · `POST /orders/{id}/cancel` · `POST /orders/{id}/archive` · `POST /orders/{id}/mark-paid` · `GET, POST /orders/{id}/events` | Orders | P4 |
+| `GET /orders` · `GET, PATCH /orders/{id}` · `POST /orders/{id}/cancel` · `POST /orders/{id}/archive` · `POST /orders/{id}/unarchive` · `POST /orders/{id}/mark-paid` · `GET, POST /orders/{id}/events` | Orders (P4-WP8): `PATCH` changes tags only; an order lists the `actions` it allows now, any other answers `409`; `events` is the timeline, and posting to it adds a note | P4 |
 | `GET, POST /orders/{id}/fulfillments` · `PATCH /orders/{id}/fulfillments/{fulfillmentId}` | Fulfillment | P4 |
 | `POST /orders/{id}/refunds/calculate` · `GET, POST /orders/{id}/refunds` | Refund preview and execution | P4 |
 | `GET, POST /discounts` · `GET, PATCH, DELETE /discounts/{id}` | Discounts | P4 |
@@ -293,7 +293,7 @@ Store level — all under `/stores/{storeId}`:
 | `POST /carts/{id}/payment-sessions` · `POST /carts/{id}/complete` | Payment and order creation (P4-WP7). A payment locks the cart and answers where the shopper pays; `returnUrl` must be on the store's own domain. `complete` takes either `paymentSessionId`, with the return address's query as `returnQuery`, or a manual method, and answers `completed` with the order's name and token, or `pending`. Idempotent by the cart: however often and at the same time it is called, there is one order. `402 payment_failed` opens the cart again | P4 |
 | `GET /orders/{orderToken}` | Order status page data (P4-WP7), by an unguessable token; `no-store`, and `404` on any store but the order's | P4 |
 | `POST /customers/auth/code` · `POST /customers/auth/verify` · `POST /customers/auth/logout` | Shopper sign-in (security §5.2). Asking for a code always answers `202`; every refusal of a code is the same `422 invalid_code`; `403` while the store offers no accounts | P4 |
-| `GET, PATCH /customers/me` · `GET /customers/me/orders` · `GET, POST /customers/me/addresses` · `PATCH, DELETE /customers/me/addresses/{id}` | Shopper account, with `X-Customer-Token`; `401` on any store but the session's. `/me/orders` comes with orders (P4-WP8) | P4 |
+| `GET, PATCH /customers/me` · `GET /customers/me/orders` · `GET, POST /customers/me/addresses` · `PATCH, DELETE /customers/me/addresses/{id}` | Shopper account, with `X-Customer-Token`; `401` on any store but the session's. `/me/orders` lists each order with the token of its page | P4 |
 | `POST /forms/contact` · `POST /subscribers` | Contact form; newsletter sign-up | P5 |
 | `POST /events` | First-party analytics events | P6 |
 
@@ -354,7 +354,7 @@ Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `
 | `menu.created` · `menu.updated` · `menu.deleted` · `page.updated` · `page.deleted` | Content changes (menus since P3-WP6) | Storefront cache |
 | `checkout.started` · `checkout.abandoned` | Email captured; no order after the threshold | Analytics, recovery emails |
 | `payment.authorized` · `payment.captured` · `payment.failed` | Payment session transitions | Checkout completion, alerts |
-| `order.placed` · `order.paid` · `order.cancelled` | Order lifecycle | Notifications, customer aggregates, analytics |
+| `order.placed` · `order.paid` · `order.cancelled` · `order.updated` | Order lifecycle; `order.updated` for tags and archiving | Notifications, customer aggregates, analytics |
 | `order.fulfilled` · `fulfillment.updated` | Fulfillment created or tracking changed | Notifications |
 | `order.refunded` | Refund recorded | Notifications, analytics |
 | `customer.created` · `customer.updated` | Customer changes | Segments, analytics |

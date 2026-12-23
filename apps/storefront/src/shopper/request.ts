@@ -104,6 +104,7 @@ async function storePages(storeId: string) {
     countryCode: store.countryCode,
     locale: store.defaultLocale,
     t: translatorFor(store.defaultLocale),
+    formatters: createFormatters({ locale: store.defaultLocale, timeZone: store.timezone }),
     variables: cssVariables(schema, settings, script),
     fontFaces: fontFaceCss(fontsInUse(fontSettings(schema, settings), script)),
   };
@@ -168,7 +169,6 @@ function checkoutLook(pages: StorePages): CheckoutLook {
   const { store, look } = pages;
   return {
     ...look,
-    formatters: createFormatters({ locale: store.defaultLocale, timeZone: store.timezone }),
     logo: logoOf(pages),
     rules: store.checkout ?? UNKNOWN_RULES,
   };

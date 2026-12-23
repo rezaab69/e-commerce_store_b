@@ -5,8 +5,14 @@
 // fails if an audited route has no scenario below, so a new route cannot go unaudited unnoticed.
 import { randomUUID } from 'node:crypto';
 
-import { ROUTE_CONTRACTS, type RouteContract, storeScopeOf } from '@sb/contracts';
-import { decodeTypeId, systemClock } from '@sb/core';
+import {
+  CART_TOKEN_HEADER,
+  PUBLISHABLE_KEY_HEADER,
+  ROUTE_CONTRACTS,
+  type RouteContract,
+  storeScopeOf,
+} from '@sb/contracts';
+import { decodeTypeId, encodeTypeId, systemClock, type Uuid } from '@sb/core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
@@ -235,6 +241,57 @@ async function createPaymentMethod(provider: string): Promise<{ reply: Reply; pa
   return { reply, path: `${providers}/${String(reply.body.id)}` };
 }
 
+let shopKey: string | undefined;
+
+/** A fresh order of the merchant's store, of something free that does not ship; `paid` or not. */
+async function auditedOrder({ paid }: { readonly paid: boolean }): Promise<string> {
+  shopKey ??= String((await createKey()).body.key);
+  const shop = async (method: string, path: string, body: object, token?: string) => {
+    const reply = await harness.call(method, `/storefront/v1${path}`, {
+      headers: {
+        [PUBLISHABLE_KEY_HEADER]: shopKey ?? '',
+        ...(token === undefined ? {} : { [CART_TOKEN_HEADER]: token }),
+      },
+      body,
+    });
+    expect(reply.status, reply.text).toBeLessThan(300);
+    return reply;
+  };
+  const created = await as(merchant.cookie)('POST', storePath('/products'), {
+    title: 'Audited leaflet',
+    status: 'active',
+    variants: [{ price: { amount: 0 }, requiresShipping: false, inventoryTracked: false }],
+  });
+  const [variant] = created.body.variants as { id: string }[];
+  const cart = await shop('POST', '/carts', { lines: [{ variantId: variant?.id, quantity: 1 }] });
+  const token = String(cart.body.token);
+  const path = `/carts/${String(cart.body.id)}`;
+  await shop('PATCH', path, { email: `order-${randomUUID()}@example.com` }, token);
+  const done = await shop('POST', `${path}/complete`, { termsAccepted: true }, token);
+  const { name } = done.body.order as { name: string };
+  const { rows } = await system.query<{ id: Uuid }>(
+    `UPDATE tenant.orders SET financial_status = $3, total_amount = $4
+      WHERE store_id = $1 AND name = $2 RETURNING id`,
+    // Only an order that costs something waits for its payment.
+    [merchant.storeUuid, name, ...(paid ? ['paid', 0] : ['pending', 1_000])],
+  );
+  const [order] = rows;
+  if (order === undefined) throw new Error(name);
+  return encodeTypeId('ord', order.id);
+}
+
+async function actOnOrder(
+  action: string,
+  body?: object,
+  order: string | Promise<string> = auditedOrder({ paid: true }),
+): Promise<Reply> {
+  return harness.call('POST', storePath(`/orders/${await order}/${action}`), {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    ...(body === undefined ? {} : { body }),
+  });
+}
+
 const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   installTheme: async () => {
     const catalog = await as(merchant.cookie)('GET', themesPath('/catalog'));
@@ -341,6 +398,21 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     }),
   deletePaymentProvider: async () =>
     as(merchant.cookie)('DELETE', (await createPaymentMethod('zarinpal')).path),
+  updateOrder: async () =>
+    harness.call('PATCH', storePath(`/orders/${await auditedOrder({ paid: true })}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': '"1"' },
+      body: { tags: ['audited'] },
+    }),
+  cancelOrder: () => actOnOrder('cancel', { reason: 'customer', restock: true, note: 'Private' }),
+  archiveOrder: () => actOnOrder('archive'),
+  unarchiveOrder: async () => {
+    const order = await auditedOrder({ paid: true });
+    await actOnOrder('archive', undefined, order);
+    return actOnOrder('unarchive', undefined, order);
+  },
+  markOrderPaid: () => actOnOrder('mark-paid', undefined, auditedOrder({ paid: false })),
+  createOrderComment: () => actOnOrder('events', { message: 'Audited' }),
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();

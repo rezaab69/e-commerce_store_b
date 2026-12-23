@@ -9,6 +9,7 @@ import {
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
   DISCOUNT_ROUTES,
+  ORDER_ROUTES,
   PAYMENT_ROUTES,
   SHIPPING_ROUTES,
   TAX_ROUTES,
@@ -38,6 +39,7 @@ const ADMIN_ROUTES = [
   ...SETTINGS_ROUTES,
   ...CATALOG_ROUTES,
   ...COLLECTION_ROUTES,
+  ...ORDER_ROUTES,
   ...CUSTOMER_ROUTES,
   ...DISCOUNT_ROUTES,
   ...PAYMENT_ROUTES,
@@ -239,6 +241,12 @@ export type ListQuery<K extends keyof AdminApi> =
 export type Product = Answer<'getProduct'>;
 export type ProductSummary = Answer<'listProducts'>['data'][number];
 export type Collection = Answer<'getCollection'>;
+export type Order = Answer<'getOrder'>;
+
+export type OrderSummary = Answer<'listOrders'>['data'][number];
+
+export type OrderEvent = Answer<'listOrderEvents'>['data'][number];
+
 export type Customer = Answer<'getCustomer'>;
 export type Discount = Answer<'getDiscount'>;
 export type CustomerSummary = Answer<'listCustomers'>['data'][number];
@@ -357,6 +365,33 @@ export function discountQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'discounts', discountId] as const,
     queryFn: ({ signal }) => api.getDiscount({ params: { storeId, discountId } }, { signal }),
+  });
+}
+
+/** A page of the store's orders (ORD-001). */
+export function ordersQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listOrders'>,
+): AdminQuery<
+  Answer<'listOrders'>,
+  readonly ['stores', string, 'orders', 'list', ListQuery<'listOrders'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'orders', 'list', query] as const,
+    queryFn: ({ signal }) => api.listOrders({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function orderQuery(
+  api: AdminApi,
+  storeId: string,
+  orderId: string,
+): AdminQuery<Order, readonly ['stores', string, 'orders', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'orders', orderId] as const,
+    queryFn: ({ signal }) => api.getOrder({ params: { storeId, orderId } }, { signal }),
   });
 }
 

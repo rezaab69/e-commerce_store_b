@@ -13,6 +13,7 @@ import type {
   CustomerListQuery,
   CustomerRecord,
   CustomerRepository,
+  OrderTotals,
 } from '../application/ports.ts';
 
 const LISTED = ne(customers.state, 'erased');
@@ -173,6 +174,13 @@ class PostgresCustomerRepository extends TenantRepository implements CustomerRep
       if (violates(error, 'customers_store_id_email_key')) return false;
       throw error;
     }
+  }
+
+  async setOrderTotals(id: Uuid, totals: OrderTotals): Promise<void> {
+    await this.tx
+      .update(customers)
+      .set({ ...totals })
+      .where(and(this.ofStore(customers.storeId), eq(customers.id, id)));
   }
 
   async addresses(customerId: Uuid): Promise<readonly AddressRecord[]> {

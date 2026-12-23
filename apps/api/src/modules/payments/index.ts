@@ -4,7 +4,9 @@ export { PaymentsModule, PaymentsWorkerModule } from './payments.module.ts';
 /** For the checkout (P4-WP7): what a shopper may pay with, and the payments themselves. */
 export { type OfferedMethod, PaymentMethods } from './application/methods.ts';
 export { PaymentSessions, SESSION_LIFETIME_MS } from './application/sessions.ts';
-export type { PaymentSession } from './application/ports.ts';
+/** For the orders module (P4-WP8). */
+export { OrderPayments } from './application/order-payments.ts';
+export type { OrderTransactionRecord, PaymentSession } from './application/ports.ts';
 export type { PaymentMethod } from './domain/method.ts';
 export {
   PaymentCheckProcessor,

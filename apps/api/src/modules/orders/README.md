@@ -1,6 +1,6 @@
 # The orders module
 
-What this module owns is its row in the [module map of system architecture §6.1](../../../../../docs/architecture/01-system-architecture.md#61-module-map): placed orders, as they were sold ([data model §6](../../../../../docs/architecture/03-data-model.md)). It serves `/storefront/v1/orders/{orderToken}` and owns `tenant.orders`, its lines and `tenant.order_events`. What merchants do with orders comes with P4-WP8.
+What this module owns is its row in the [module map of system architecture §6.1](../../../../../docs/architecture/01-system-architecture.md#61-module-map): placed orders, as they were sold ([data model §6](../../../../../docs/architecture/03-data-model.md)). It serves `/admin/v1/stores/{storeId}/orders`, `/storefront/v1/orders/{orderToken}` and `/storefront/v1/customers/me/orders`, and owns `tenant.orders`, its lines and `tenant.order_events`.
 
 | Folder | Holds | Must not |
 | --- | --- | --- |
@@ -18,5 +18,8 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | Placing | `application/placing.ts` | In the caller's unit of work, which holds the cart's row. The amounts are those of the totals engine, copied; the number comes from the store's counter, so it has no gaps and no repeats |
 | One order per cart | `orders_store_id_cart_id_key` | The database's own guarantee behind the checkout's |
 | The status page's token | `infrastructure/order-tokens.ts` | Made from the order's identifier under a key of `PREVIEW_TOKEN_KEYS`; the order keeps its hash |
+| What staff may do | `domain/status.ts` | The only place that allows a change of status; `actions` of the API comes from it |
+| Changing an order | `application/managing.ts` | Locks the order, then writes its new version, its timeline entry and its event together, with the stock and the payment |
+| Customers' totals | `interface/customer-totals.subscriber.ts` | Counted again from the orders on each event, never added to |
 
-Tests: `application/` and `interface/` on the adapters of `test-support/testbed.ts`; `src/checkout.int.test.ts` places orders against PostgreSQL.
+Tests: `application/` and `interface/` on the adapters of `test-support/testbed.ts`; `orders.int.test.ts` works with orders, and `src/checkout.int.test.ts` places them, against PostgreSQL.

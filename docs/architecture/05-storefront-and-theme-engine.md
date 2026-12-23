@@ -299,7 +299,7 @@ Checkout (`/checkout`), order status (`/orders/{token}`) and customer account (`
 - They never render theme sections, custom CSS, custom HTML, or third-party scripts other than the payment provider's hosted fields.
 - They ship with a strict content-security policy.
 
-The account (P4-WP3, `apps/storefront/src/shopper/account.ts`) has `/account` (orders, empty until P4-WP8), `/account/addresses`, `/account/profile` and `/account/sign-in`:
+The account (P4-WP3, `apps/storefront/src/shopper/account.ts`) has `/account` (the shopper's orders, each leading to `/orders/{token}`), `/account/addresses`, `/account/profile` and `/account/sign-in`:
 
 - **Plain HTML from a route handler** in the `app/shopper` tree, with no React and no script. Every form posts to the store and answers a redirect, so all of it works without JavaScript. Values are escaped by the template (`html.ts`).
 - **The address form** has the fields of its country (`@sb/core/addresses`). Without a script, choosing another country is a small form of its own that loads the page again (P4-WP4).

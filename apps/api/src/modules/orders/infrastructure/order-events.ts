@@ -1,12 +1,17 @@
-// `order.placed` and `order.paid` into the outbox of the open unit of work, by the order's customer.
-import { orderPaid, orderPlaced } from '@sb/contracts';
+// The events of an order into the outbox of the open unit of work, with who caused them.
+import { orderCancelled, orderPaid, orderPlaced, orderUpdated } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { OrderEvents } from '../application/ports.ts';
 
-const DEFINITIONS = { placed: orderPlaced, paid: orderPaid } as const;
+const DEFINITIONS = {
+  placed: orderPlaced,
+  paid: orderPaid,
+  cancelled: orderCancelled,
+  updated: orderUpdated,
+} as const;
 
 export class OutboxOrderEvents implements OrderEvents {
   readonly #units: Pick<UnitOfWork, 'controlTransaction' | 'context'>;
@@ -15,16 +20,15 @@ export class OutboxOrderEvents implements OrderEvents {
     this.#units = units;
   }
 
-  async record(...[kind, order, occurredAt]: Parameters<OrderEvents['record']>): Promise<void> {
+  async record(
+    ...[kind, order, actor, occurredAt]: Parameters<OrderEvents['record']>
+  ): Promise<void> {
     const transaction = this.#units.controlTransaction();
     invariant(transaction !== undefined, 'Order events are recorded in a unit of work');
     await recordEvent(transaction, DEFINITIONS[kind], {
       aggregateId: order.id,
       storeId: this.#units.context.storeId,
-      actor:
-        order.customerId === null
-          ? { type: 'system', id: null }
-          : { type: 'shopper', id: order.customerId },
+      actor,
       occurredAt,
       data: { orderId: encodeTypeId(ID_PREFIXES.order, order.id), test: order.test },
     });

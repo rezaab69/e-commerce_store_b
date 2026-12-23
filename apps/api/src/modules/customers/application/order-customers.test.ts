@@ -1,3 +1,4 @@
+import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { customerTestbed } from '../test-support/testbed.ts';
@@ -63,5 +64,29 @@ describe('the customer of an order (CUS-001)', () => {
       accepted: true,
       source: 'checkout',
     });
+  });
+});
+
+describe('what a customer’s orders add up to (P4.8.6)', () => {
+  const TOTALS = {
+    ordersCount: 2,
+    totalSpentAmount: 5_250,
+    lastOrderAt: new Date('2026-12-22T09:00:00.000Z'),
+  };
+
+  it('is kept beside what staff change, whose version stays', async () => {
+    const bed = customerTestbed();
+    const before = await customerOf(bed, CONTACT);
+
+    await bed.orders.recount(before.id, () => Promise.resolve(TOTALS));
+
+    expect(await customerOf(bed, CONTACT)).toEqual({ ...before, ...TOTALS });
+  });
+
+  it('is not counted for a customer who is no longer there', async () => {
+    const bed = customerTestbed();
+    const nobody = '0193a9c4-1a2b-7c3d-8e4f-0000000000ff' as Uuid;
+
+    await bed.orders.recount(nobody, () => Promise.reject(new Error('counted')));
   });
 });

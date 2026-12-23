@@ -16,6 +16,7 @@ import type {
   LevelRecord,
   LocationRecord,
   MovementRecord,
+  OrderCommitment,
   ReservationRecord,
 } from '../application/ports.ts';
 
@@ -274,6 +275,29 @@ class PostgresInventoryRepository extends TenantRepository implements InventoryR
       actorId: movement.actor.id,
       createdAt: movement.createdAt,
     });
+  }
+
+  async committedTo(orderId: Uuid): Promise<readonly OrderCommitment[]> {
+    const { variantId, locationId, committedDelta } = inventoryMovements;
+    const total = sql<number>`sum(${committedDelta})::int`;
+    const rows = await this.tx
+      .select({ variantId, locationId, quantity: total })
+      .from(inventoryMovements)
+      .where(
+        and(
+          this.ofStore(inventoryMovements.storeId),
+          eq(inventoryMovements.referenceType, 'order'),
+          eq(inventoryMovements.referenceId, orderId),
+        ),
+      )
+      .groupBy(variantId, locationId)
+      .having(sql`sum(${committedDelta}) > 0`)
+      .orderBy(locationId, variantId);
+    return rows.map((row) => ({
+      variantId: row.variantId as Uuid,
+      locationId: row.locationId as Uuid,
+      quantity: row.quantity,
+    }));
   }
 
   async listLevels(query: {

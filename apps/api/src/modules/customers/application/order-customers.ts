@@ -4,7 +4,7 @@ import type { Uuid } from '@sb/core';
 
 import { answerConsent } from '../domain/customer.ts';
 import { newCustomer } from './customers.ts';
-import type { CustomerDependencies, CustomerRecord } from './ports.ts';
+import type { CustomerDependencies, CustomerRecord, OrderTotals } from './ports.ts';
 
 export interface OrderContact {
   /** The account the shopper was signed in to; `null` for a guest. */
@@ -55,6 +55,17 @@ export class OrderCustomers {
     await customers.update({ ...next, version: known.version + 1, updatedAt: now });
     await this.#deps.events.record('updated', known.id, 'shopper', now);
     return known.id;
+  }
+
+  /**
+   * Keeps what the customer's orders add up to (P4.8.6). The customer is locked first and the
+   * orders are counted after, so that of two events at once the later one counts what the earlier
+   * one saw, and repeating either changes nothing. An erased customer keeps no totals.
+   */
+  async recount(customerId: Uuid, count: () => Promise<OrderTotals>): Promise<void> {
+    const customers = this.#deps.customers();
+    if ((await customers.find(customerId, { lock: true })) === null) return;
+    await customers.setOrderTotals(customerId, await count());
   }
 
   #completed(customer: CustomerRecord, contact: OrderContact, now: Date): CustomerRecord {

@@ -47,6 +47,7 @@
     },
     "navigation": {
       "home": "Home",
+      "orders": "Orders",
       "settings": "Settings",
       "settingsGeneral": "General",
       "settingsStaff": "Staff & permissions",
@@ -899,6 +900,178 @@
       "linkCancel": "Cancel",
       "linkInvalid": "Enter an address that starts with https://, mailto:, tel: or /."
     },
+    "orders": {
+      "title": "Orders",
+      "search": "Search orders",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "statuses": {
+        "open": "Open",
+        "archived": "Archived",
+        "cancelled": "Cancelled"
+      },
+      "payment": "Payment",
+      "anyPayment": "Any payment",
+      "financial": {
+        "pending": "Payment pending",
+        "authorized": "Authorized",
+        "paid": "Paid",
+        "partiallyRefunded": "Partly refunded",
+        "refunded": "Refunded",
+        "voided": "Voided"
+      },
+      "fulfillmentStatus": "Fulfillment",
+      "anyFulfillment": "Any fulfillment",
+      "fulfillment": {
+        "unfulfilled": "Unfulfilled",
+        "partiallyFulfilled": "Partly fulfilled",
+        "fulfilled": "Fulfilled",
+        "notRequired": "Nothing to ship"
+      },
+      "tag": "Tag",
+      "taggedWith": "Tag: {tag}",
+      "from": "Placed from",
+      "to": "Placed until",
+      "placedFrom": "From {date}",
+      "placedTo": "Until {date}",
+      "ofCustomer": "Customer: {name}",
+      "ofOneCustomer": "One customer",
+      "sort": "Sort by",
+      "sorts": {
+        "placedAtDesc": "Newest",
+        "placedAt": "Oldest"
+      },
+      "loading": "Loading orders",
+      "noMatchTitle": "No orders match",
+      "noMatchDescription": "Try other words or fewer filters.",
+      "emptyTitle": "No open orders",
+      "emptyDescription": "New orders appear here the moment they are placed. Archived and cancelled orders are under their status.",
+      "pages": "Order pages",
+      "columns": {
+        "order": "Order",
+        "placedAt": "Placed",
+        "customer": "Customer",
+        "payment": "Payment",
+        "fulfillment": "Fulfillment",
+        "items": "Items",
+        "total": "Total"
+      },
+      "items": "{count, plural, one {# item} other {# items}}",
+      "test": "Test",
+      "page": {
+        "loading": "Loading the order",
+        "title": "Order {name}",
+        "placed": "Placed on {date}",
+        "back": "Orders",
+        "statuses": "Status of the order",
+        "testTitle": "This is a test order: no money moved.",
+        "cancelledTitle": "Cancelled on {date}",
+        "stillPaid": "The payment has not been refunded.",
+        "items": "Items",
+        "sku": "SKU",
+        "lineDiscount": "{amount} off",
+        "unitTimes": "{price} × {quantity}",
+        "subtotal": "Subtotal",
+        "discount": "Discount ({title})",
+        "minus": "−{amount}",
+        "shipping": "Shipping ({title})",
+        "tax": "{title} {rate}%",
+        "taxIncluded": "{title} {rate}%, included",
+        "total": "Total",
+        "refunded": "Refunded",
+        "payment": "Payment",
+        "nothingToPay": "There was nothing to pay.",
+        "paysWith": "Payment method: {name}",
+        "noTransactions": "No payment has been received yet.",
+        "transactions": "Payments",
+        "kinds": {
+          "authorization": "Authorization",
+          "capture": "Capture",
+          "sale": "Payment",
+          "refund": "Refund",
+          "void": "Void"
+        },
+        "transactionStatuses": {
+          "pending": "Pending",
+          "failure": "Failed"
+        },
+        "reference": "Reference",
+        "recordedByStaff": "Recorded by staff",
+        "customer": "Customer",
+        "shippingAddress": "Shipping address",
+        "billingAddress": "Billing address",
+        "sameAddress": "Same as the shipping address",
+        "shopperNote": "From the shopper",
+        "tags": "Tags",
+        "tagsLabel": "Tags of this order",
+        "tagsHelp": "Separate tags with commas. Customers never see them.",
+        "noTags": "No tags.",
+        "saveTags": "Save tags",
+        "tagsSaved": "Tags saved",
+        "tagsReloaded": "The tags are shown as they are now. Make your change again.",
+        "cancelOrder": "Cancel order",
+        "archive": "Archive",
+        "unarchive": "Move back to open",
+        "markPaid": "Mark as paid",
+        "markPaidTitle": "Mark order {name} as paid?",
+        "markPaidDescription": "Do this once you have received {total} yourself. It cannot be undone.",
+        "keep": "Go back",
+        "done": {
+          "cancel": "Order cancelled",
+          "archive": "Order archived",
+          "unarchive": "Order is open again",
+          "markPaid": "Order marked as paid"
+        },
+        "actionFailed": "The order was not changed",
+        "changedMeanwhile": "Someone else changed this order.",
+        "cancelTitle": "Cancel order {name}?",
+        "cancelDescription": "A cancelled order cannot be opened again.",
+        "notRefunded": "This order was paid. Cancelling it does not give the money back: refund the customer through your payment provider.",
+        "reason": "Reason",
+        "reasons": {
+          "customer": "The customer asked for it",
+          "outOfStock": "Items are not available",
+          "fraud": "Suspected fraud",
+          "unpaid": "It was not paid",
+          "other": "Another reason"
+        },
+        "restock": "Return the items to stock",
+        "restockDescription": "They can be sold again at once. Leave this off when the items are gone.",
+        "cancelNote": "Note",
+        "cancelNoteDescription": "Only your team sees it, on the timeline.",
+        "errors": {
+          "tags": {
+            "tooBig": "Use at most 50 different tags of 40 characters."
+          }
+        }
+      },
+      "timeline": {
+        "title": "Timeline",
+        "loading": "Loading the timeline",
+        "failed": "The timeline could not be loaded",
+        "retry": "Try again",
+        "older": "Show older entries",
+        "placed": "The order was placed",
+        "paid": "The payment was received",
+        "oversold": "{count, plural, one {# item was sold beyond the stock} other {# items were sold beyond the stock}}",
+        "cancelled": "Cancelled, items not returned to stock ({reason})",
+        "cancelledRestocked": "Cancelled, items returned to stock ({reason})",
+        "archived": "Archived",
+        "unarchived": "Moved back to open",
+        "tagsAdded": "Tags added: {tags}.",
+        "tagsRemoved": "Tags removed: {tags}.",
+        "comment": "Note",
+        "commentLabel": "Add a note",
+        "commentHelp": "Only your team sees notes. They cannot be changed or deleted later.",
+        "addComment": "Add note",
+        "commentFailed": "The note was not added",
+        "errors": {
+          "message": {
+            "required": "Write the note first."
+          }
+        }
+      }
+    },
     "products": {
       "title": "Products",
       "add": "Add product",
@@ -1385,7 +1558,8 @@
           "tags": {
             "tooBig": "Use at most 50 tags of 40 characters."
           }
-        }
+        },
+        "viewOrders": "View their orders"
       },
       "addresses": {
         "title": "Addresses",
@@ -2237,7 +2411,9 @@
       "countryCode": "Country",
       "cancel": "Cancel",
       "changeCountry": "Change country",
-      "chooseRegion": "Choose from the list"
+      "chooseRegion": "Choose from the list",
+      "orderCancelled": "Cancelled",
+      "olderOrders": "Older orders"
     },
     "checkout": {
       "title": "Checkout",

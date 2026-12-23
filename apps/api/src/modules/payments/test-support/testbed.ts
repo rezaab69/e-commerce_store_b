@@ -235,6 +235,11 @@ export function testbed(currency = 'EUR'): Testbed {
       },
       ofSession: (sessionId) =>
         Promise.resolve(stored.ledger.filter((entry) => entry.sessionId === sessionId)),
+      ofOrder: (orderId) =>
+        Promise.resolve(
+          stored.ledger.filter(({ sessionId }) => stored.orders.get(sessionId) === orderId),
+        ),
+      recordReceived: () => Promise.reject(new Error('Tested by payments.int.test.ts')),
       orderOf: (sessionId) => Promise.resolve(stored.orders.get(sessionId) ?? null),
       assignOrder: (sessionId, orderId) => {
         stored.orders.set(sessionId, orderId);
