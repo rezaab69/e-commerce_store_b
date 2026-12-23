@@ -16,6 +16,7 @@ import type { JobContext, JobProcessor } from '../../../runtime/queue/worker-hos
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { CLOCK } from '../../../runtime/tokens.ts';
 import { CartLocks } from '../../cart/index.ts';
+import { PaymentReconciliation } from '../../payments/index.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
 import { CompleteCheckout } from '../application/completing.ts';
 import { CHECKOUT_SCHEDULED_QUEUE } from '../checkout.tokens.ts';
@@ -63,26 +64,32 @@ export class CheckoutSweepProcessor extends SteppedTenantJobProcessor<
 > {
   readonly job = checkoutSweepJob;
   readonly #completion: CompleteCheckout;
+  readonly #reconciliation: Pick<PaymentReconciliation, 'run'>;
   readonly #locks: CartLocks;
   readonly #clock: Clock;
 
   constructor(
     @Inject(CompleteCheckout) completion: CompleteCheckout,
+    @Inject(PaymentReconciliation) reconciliation: Pick<PaymentReconciliation, 'run'>,
     @Inject(CartLocks) locks: CartLocks,
     @Inject(CLOCK) clock: Clock,
     @Inject(UnitOfWork) units: UnitOfWork,
   ) {
     super(units);
     this.#completion = completion;
+    this.#reconciliation = reconciliation;
     this.#locks = locks;
     this.#clock = clock;
   }
 
-  /** One payment that cannot be settled does not keep the others waiting; it fails the job. */
+  /**
+   * The carts whose payment is over, then what the providers hold that the platform did not expect
+   * (P4.12.3). One payment that cannot be settled does not keep the others waiting; it fails the job.
+   */
   protected async processSteps(
     _data: z.output<typeof checkoutSweepJob.data>,
     { store, inStore }: { readonly store: StoreContext; readonly inStore: StoreStep },
-  ): Promise<{ readonly settled: number }> {
+  ): Promise<{ readonly settled: number; readonly returned: number }> {
     const before = new Date(this.#clock.now().getTime() - SWEEP_AFTER_MS);
     const overdue = await inStore(() => this.#locks.overdue(before, SWEEP_LIMIT));
     const failed: string[] = [];
@@ -97,8 +104,17 @@ export class CheckoutSweepProcessor extends SteppedTenantJobProcessor<
         failed.push(`${id}: ${outcome.error.code}`);
       }
     }
+    const { failures, returned, unsettled } = await this.#reconciliation.run(store);
+    failed.push(...failures);
+    for (const sessionId of unsettled) {
+      const settled = await this.#completion.settle(store, sessionId);
+      if (!settled.ok) {
+        const id = encodeTypeId(ID_PREFIXES.paymentSession, sessionId);
+        failed.push(`${id}: ${settled.error.code}`);
+      }
+    }
     if (failed.length > 0) throw new Error(`Payments not settled: ${failed.join(', ')}`);
-    return { settled: overdue.length };
+    return { settled: overdue.length + unsettled.length, returned };
   }
 }
 

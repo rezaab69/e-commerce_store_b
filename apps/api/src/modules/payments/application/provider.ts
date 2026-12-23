@@ -53,6 +53,19 @@ export interface ProviderPayment {
 export interface ProviderFailure {
   readonly kind: 'unavailable' | 'refused';
   readonly code: string;
+  /**
+   * The provider answers, but not this account or about this payment for now, as after too many
+   * attempts. It says nothing of the provider: other stores go on offering it.
+   */
+  readonly isThrottled?: true;
+}
+
+/** How a call went, for the provider's health and the metrics. */
+export type ProviderOutcome = 'done' | ProviderFailure['kind'] | 'throttled';
+
+export function outcomeOf(answer: Result<unknown, ProviderFailure>): ProviderOutcome {
+  if (answer.ok) return 'done';
+  return answer.error.isThrottled === true ? 'throttled' : answer.error.kind;
 }
 
 export interface NewProviderPayment {
@@ -111,6 +124,12 @@ export interface PaymentProvider {
     payment: ProviderPaymentRef,
     refund: { readonly amount: Money; readonly idempotencyKey: string },
   ): Promise<Result<{ readonly ref: string }, ProviderFailure>>;
+  /**
+   * The payments of the account that are paid, but neither taken nor given back, as far as the
+   * provider lists them; for the reconciliation. The account may be used outside the platform too,
+   * so some of them may be nobody's here.
+   */
+  held(account: ProviderAccount): Promise<Result<readonly string[], ProviderFailure>>;
   /**
    * Whether the address the provider sent the shopper back to says that they did not pay. Anyone can
    * write such an address: it is a reason to give the payment up at the provider, never an outcome.

@@ -1,0 +1,108 @@
+# Alerts on the checkout and payments (P4.12.4; NFR-OBS-03; infrastructure §9), as Prometheus rules.
+# The names are those the collector gives the metrics of the API and the worker: `sb.checkout.orders`
+# is `sb_checkout_orders_total`. `severity: page` wakes somebody; `ticket` waits for working hours.
+# The rules are checked and tested by `pnpm alerts:check` (commerce.test.yaml).
+groups:
+  - name: order-integrity
+    rules:
+      # The objective is zero. Every worker counts the same rows, so the largest is the number.
+      - alert: PaymentWithoutOrder
+        expr: max(sb_payments_without_order{mode="live"}) > 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: '{{ $value }} live payment(s) were taken without an order for more than five minutes.'
+          runbook: docs/operations/payment-anomalies.md#a-payment-without-an-order
+
+      # No number is not zero: the worker that counts is down, or cannot read.
+      - alert: PaymentsNotCounted
+        expr: absent(sb_payments_without_order{mode="live"})
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: No worker has counted the payments without an order for 15 minutes.
+          runbook: docs/operations/payment-anomalies.md#payments-are-not-counted
+
+      - alert: RefundStuck
+        expr: max(sb_refunds_stuck) > 0
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: '{{ $value }} refund(s) have waited for their provider for more than an hour.'
+          runbook: docs/operations/payment-anomalies.md#a-refund-without-an-answer
+
+      - alert: PaymentReturned
+        expr: sum(increase(sb_checkout_payments_returned_total[15m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: A payment was given back because no order could be made of it.
+          runbook: docs/operations/payment-anomalies.md#a-payment-was-given-back
+
+      - alert: OrderOversold
+        expr: sum(increase(sb_checkout_oversold_orders_total{test="false"}[15m])) > 0
+        labels:
+          severity: ticket
+        annotations:
+          summary: An order was paid for beyond the stock.
+          runbook: docs/operations/payment-anomalies.md#an-order-was-oversold
+
+  - name: checkout
+    rules:
+      # Half of at least ten calls, so that one shopper's bad moment wakes nobody.
+      - alert: PaymentProviderAway
+        expr: |
+          sum by (provider) (increase(sb_payments_provider_calls_total{mode="live", outcome="unavailable"}[10m]))
+            / sum by (provider) (increase(sb_payments_provider_calls_total{mode="live"}[10m])) > 0.5
+          and sum by (provider) (increase(sb_payments_provider_calls_total{mode="live"}[10m])) >= 10
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'More than half of the calls to {{ $labels.provider }} get no answer.'
+          runbook: docs/operations/payment-anomalies.md#a-provider-does-not-answer
+
+      - alert: PaymentFailuresHigh
+        expr: |
+          sum by (provider) (increase(sb_payments_sessions_total{mode="live", status="failed"}[30m]))
+            / sum by (provider) (increase(sb_payments_sessions_total{mode="live", status=~"failed|captured"}[30m])) > 0.5
+          and sum by (provider) (increase(sb_payments_sessions_total{mode="live", status=~"failed|captured"}[30m])) >= 10
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'More than half of the payments with {{ $labels.provider }} fail.'
+          runbook: docs/operations/payment-anomalies.md#many-payments-fail
+
+      # Of the payments shoppers start, the share they finish, against the same hour a week ago:
+      # what is normal differs from one provider to another, and by the time of day.
+      - alert: CheckoutSuccessDropped
+        expr: |
+          (
+            sum(increase(sb_payments_sessions_total{mode="live", status="captured"}[1h]))
+              / sum(increase(sb_payments_sessions_total{mode="live", status="requires_action"}[1h]))
+          ) < 0.5 * (
+            sum(increase(sb_payments_sessions_total{mode="live", status="captured"}[1h] offset 1w))
+              / sum(increase(sb_payments_sessions_total{mode="live", status="requires_action"}[1h] offset 1w))
+          )
+          and sum(increase(sb_payments_sessions_total{mode="live", status="requires_action"}[1h])) >= 20
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: Half as many of the payments that shoppers start are finished as a week ago.
+          runbook: docs/operations/payment-anomalies.md#fewer-checkouts-succeed
+
+      # NFR-PERF-09.
+      - alert: OrderCreationSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(sb_checkout_completion_duration_seconds_bucket[15m]))) > 3
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: From a payment to its order takes longer than three seconds at the 95th percentile.
+          runbook: docs/operations/payment-anomalies.md#orders-are-slow-to-appear

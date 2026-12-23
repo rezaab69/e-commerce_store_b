@@ -29,18 +29,38 @@ export interface CheckoutUnits {
   run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T>;
 }
 
+/** What operators see of the checkout: numbers alone (infrastructure §8). */
+export interface CheckoutMeasures {
+  /** An order was placed; counted once the open unit has committed. */
+  placed(order: {
+    /** The provider of its payment; `null` for one that is paid later or costs nothing. */
+    readonly provider: string | null;
+    readonly oversold: boolean;
+    readonly test: boolean;
+  }): Promise<void>;
+  /** How long a payment that was made took to become an order, the provider's answers included. */
+  completed(provider: string, ms: number): void;
+  /** A payment no order can be made of: its money goes back. */
+  returned(): void;
+}
+
 /** In either process: what turns a paid cart into an order. */
 export interface CompletionDependencies {
+  readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly units: CheckoutUnits;
   readonly locks: CartLocks;
+  readonly measures: CheckoutMeasures;
   readonly payments: PaymentSessions;
   readonly stock: Pick<InventoryReservations, 'commit'>;
   readonly discounts: Pick<DiscountRedemptions, 'assignOrder'>;
   readonly customers: OrderCustomers;
   readonly orders: PlaceOrder;
   /** Tells the people who run the platform; never anything about the shopper. */
-  readonly alert: (message: string) => void;
+  readonly alert: (
+    message: string,
+    about: { readonly storeId: Uuid; readonly payment: string },
+  ) => void;
   readonly wait: (ms: number) => Promise<void>;
 }
 

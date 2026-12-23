@@ -2,7 +2,17 @@
 // shopper's return, a provider's notification, the end of the payment's time and the sweep all call
 // `settle`, as often as they like and at the same time; a cart makes one order. The provider is
 // always asked, never the caller believed, and never inside a unit of work.
-import { type AppError, err, invariant, moneyEquals, ok, type Result, type Uuid } from '@sb/core';
+import {
+  type AppError,
+  encodeTypeId,
+  err,
+  ID_PREFIXES,
+  invariant,
+  moneyEquals,
+  ok,
+  type Result,
+  type Uuid,
+} from '@sb/core';
 
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { CartRecord } from '../../cart/index.ts';
@@ -39,7 +49,8 @@ export class CompleteCheckout {
     context: StoreContext,
     paymentSessionId: Uuid,
   ): Promise<Result<Settlement, AppError>> {
-    const { payments, wait } = this.#deps;
+    const { clock, payments, wait } = this.#deps;
+    const startedAt = clock.now().getTime();
     const known = await patiently(wait, () => payments.sync(context, paymentSessionId));
     if (!known.ok) {
       if (isBusy(known.error)) return ok({ kind: 'pending' });
@@ -57,7 +68,7 @@ export class CompleteCheckout {
         return this.#reopen(context, session.id, session.errorCode ?? session.status);
       case 'authorized':
       case 'captured':
-        return this.#take(context, session);
+        return this.#take(context, session, startedAt);
     }
   }
 
@@ -65,11 +76,13 @@ export class CompleteCheckout {
   async #take(
     context: StoreContext,
     session: PaymentSession,
+    startedAt: number,
   ): Promise<Result<Settlement, AppError>> {
     // Looked at before the money is taken: giving back what is only held costs nobody anything.
     const before = await this.#deps.units.run(context, () => this.#find(session, false));
     if (before.kind === 'order') return ok(before);
-    if (before.kind === 'none') return this.#giveBack(context, session.id);
+    if (before.kind === 'returned') return this.#reopen(context, session.id, NO_ORDER);
+    if (before.kind === 'none') return this.#giveBack(context, session);
     if (session.status !== 'captured') {
       const captured = await patiently(this.#deps.wait, () =>
         this.#deps.payments.capture(context, session.id),
@@ -82,13 +95,21 @@ export class CompleteCheckout {
     }
     const placed = await atomically(this.#deps.units, context, async () => {
       const found = await this.#find(session, true);
-      if (found.kind !== 'cart') return ok(found);
+      if (found.kind !== 'cart') return ok({ ...found, isNew: false });
       const { order, buyer } = found.checkout;
-      const made = await this.place(order, buyer, { paid: true, paymentSessionId: session.id });
-      return made.ok ? ok({ kind: 'order' as const, order: made.value }) : made;
+      const made = await this.place(order, buyer, { paid: true, payment: session });
+      return made.ok ? ok({ kind: 'order' as const, order: made.value, isNew: true }) : made;
     });
     if (!placed.ok) return placed;
-    return placed.value.kind === 'none' ? this.#giveBack(context, session.id) : ok(placed.value);
+    const outcome = placed.value;
+    if (outcome.kind === 'returned') return this.#reopen(context, session.id, NO_ORDER);
+    if (outcome.kind === 'none') return this.#giveBack(context, session);
+    const { isNew, order } = outcome;
+    if (isNew) {
+      const ms = this.#deps.clock.now().getTime() - startedAt;
+      this.#deps.measures.completed(session.provider, ms);
+    }
+    return ok({ kind: 'order', order });
   }
 
   /** The order a cart became, or `null`; in an open unit. */
@@ -103,6 +124,7 @@ export class CompleteCheckout {
   ): Promise<
     | { readonly kind: 'order'; readonly order: PlacedOrder }
     | { readonly kind: 'cart'; readonly cart: CartRecord; readonly checkout: FrozenCheckout }
+    | { readonly kind: 'returned' }
     | { readonly kind: 'none' }
   > {
     const cart = await this.#deps.locks.find(cartId, { lock });
@@ -111,6 +133,8 @@ export class CompleteCheckout {
       invariant(order !== null, 'A payment that names an order has one');
       return { kind: 'order', order };
     }
+    // By hand (runbook), or by an earlier try: no order is made of money that is gone.
+    if (await this.#deps.payments.isReturned(id)) return { kind: 'returned' };
     // Verified boundary: only the checkout locks carts, with this document.
     const checkout = cart?.snapshot as FrozenCheckout | null | undefined;
     return cart !== null &&
@@ -129,9 +153,12 @@ export class CompleteCheckout {
   async place(
     draft: OrderDraft,
     buyer: Buyer,
-    { paid, paymentSessionId }: { readonly paid: boolean; readonly paymentSessionId: Uuid | null },
+    {
+      paid,
+      payment,
+    }: { readonly paid: boolean; readonly payment: Pick<PaymentSession, 'id' | 'provider'> | null },
   ): Promise<Result<PlacedOrder, AppError>> {
-    const { customers, discounts, ids, locks, orders, payments, stock } = this.#deps;
+    const { customers, discounts, ids, locks, measures, orders, payments, stock } = this.#deps;
     const { cartId } = draft;
     const orderId = ids.next();
     const address = draft.billingAddress ?? draft.shippingAddress;
@@ -145,15 +172,20 @@ export class CompleteCheckout {
       locale: draft.locale,
     });
     const committed = await stock.commit(
-      { cartId, orderId, whenShort: paymentSessionId === null ? 'refuse' : 'oversell' },
+      { cartId, orderId, whenShort: payment === null ? 'refuse' : 'oversell' },
       draft.lines,
     );
     if (!committed.ok) return committed;
     const { oversold } = committed.value;
     const order = await orders.place(draft, { orderId, customerId, paid, oversold });
     await discounts.assignOrder(cartId, orderId, customerId);
-    if (paymentSessionId !== null) await payments.assignOrder(paymentSessionId, orderId);
+    if (payment !== null) await payments.assignOrder(payment.id, orderId);
     await locks.complete(cartId);
+    await measures.placed({
+      provider: payment?.provider ?? null,
+      oversold: oversold.length > 0,
+      test: draft.test,
+    });
     return ok(order);
   }
 
@@ -175,12 +207,17 @@ export class CompleteCheckout {
 
   async #giveBack(
     context: StoreContext,
-    paymentSessionId: Uuid,
+    { id }: PaymentSession,
   ): Promise<Result<Settlement, AppError>> {
-    this.#deps.alert('A payment arrived for a cart that no longer waits for it: it is given back');
+    this.#deps.alert('A payment arrived for a cart that no longer waits for it: it is given back', {
+      storeId: context.storeId,
+      payment: encodeTypeId(ID_PREFIXES.paymentSession, id),
+    });
     const reversed = await patiently(this.#deps.wait, () =>
-      this.#deps.payments.reverse(context, paymentSessionId),
+      this.#deps.payments.reverse(context, id),
     );
-    return reversed.ok ? ok({ kind: 'failed', reason: NO_ORDER }) : err(reversed.error);
+    if (!reversed.ok) return err(reversed.error);
+    this.#deps.measures.returned();
+    return this.#reopen(context, id, NO_ORDER);
   }
 }

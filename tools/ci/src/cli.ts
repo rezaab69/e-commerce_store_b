@@ -1,5 +1,6 @@
 // Entry point of the pipeline's gates, run through the root package.json: pnpm coverage:report,
-// check:budgets, security:audit, security:licenses, security:secrets, security:code and api:diff.
+// check:budgets, security:audit, security:licenses, security:secrets, security:code,
+// security:workflows, alerts:check and api:diff.
 // The decisions are made by the tested modules next to this file; this one only connects them to
 // pnpm, Docker, Git and the file system. Node.js runs it directly through type stripping.
 import {
@@ -20,6 +21,7 @@ import { pathToFileURL } from 'node:url';
 import { systemClock } from '@sb/core';
 import { z } from 'zod';
 
+import { runbookProblems } from './alerts.ts';
 import { auditPassed, evaluateAudit, formatAuditReport, parsePnpmAudit } from './audit.ts';
 import { formatBudgetResult, measureBudget } from './budgets.ts';
 import { formatSeverityLevels, planContractDiff } from './contracts.ts';
@@ -38,6 +40,7 @@ import { type RunOptions, type RunResult, run } from './process.ts';
 import {
   SEVERITY_LEVELS_FILE,
   type Scanner,
+  alertRuleArgs,
   codeScanArgs,
   contractDiffArgs,
   scannerImage,
@@ -58,6 +61,7 @@ Commands (each has a root script):
   secrets          Secrets anywhere in the Git history            pnpm security:secrets
   code             Static analysis of the code                    pnpm security:code
   workflows        Correctness and security of the workflows      pnpm security:workflows
+  alerts           Alert rules, their tests and runbooks          pnpm alerts:check
   contracts [ref]  Breaking API changes against ref (origin/main) pnpm api:diff [ref]
 `;
 
@@ -184,6 +188,27 @@ function workflows(): number {
   return lint === 0 && audit === 0 ? 0 : 1;
 }
 
+/** Every rule file with its tests, and a runbook that exists behind every alert. */
+function alerts(): number {
+  const directory = join(ROOT, 'infra', 'alerts');
+  const promtool = image('prometheus');
+  let passed = true;
+  for (const file of readdirSync(directory).filter((name) => name.endsWith('.yaml'))) {
+    const isTest = file.endsWith('.test.yaml');
+    if (docker(alertRuleArgs(promtool, ROOT, isTest ? 'test' : 'check', file)) !== 0)
+      passed = false;
+    if (isTest) continue;
+    const rules = readFileSync(join(directory, file), 'utf8');
+    for (const problem of runbookProblems(rules, (path) =>
+      existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, path), 'utf8') : undefined,
+    )) {
+      print(`${file}: ${problem}`);
+      passed = false;
+    }
+  }
+  return passed ? 0 : 1;
+}
+
 /** Writes the OpenAPI documents of a checkout (`pnpm openapi`) and copies them to `destination`. */
 function generateOpenApi(checkout: string, destination: string): void {
   const script = join('apps', 'api', 'scripts', 'openapi.ts');
@@ -252,6 +277,7 @@ const COMMANDS: Readonly<Record<string, (args: readonly string[]) => number | Pr
   secrets,
   code,
   workflows,
+  alerts,
   contracts,
 };
 

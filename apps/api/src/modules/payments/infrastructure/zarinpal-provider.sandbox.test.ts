@@ -55,6 +55,9 @@ class PatientZarinpal extends ZarinpalProvider {
   override cancel(...args: Parameters<ZarinpalProvider['cancel']>) {
     return again(() => super.cancel(...args));
   }
+  override held(...args: Parameters<ZarinpalProvider['held']>) {
+    return again(() => super.held(...args));
+  }
   override refund(...args: Parameters<ZarinpalProvider['refund']>) {
     return again(() => super.refund(...args));
   }
@@ -86,5 +89,6 @@ describeProviderConformance(
   }),
   // Any merchant can read and capture any payment of the sandbox (seen 2026-12-22); live answers -53.
   // Nothing here relies on it: a payment is only ever captured with its own store's credentials.
-  { timeout: 90_000, separatesMerchants: false },
+  // Its list of unverified payments is the same three from 2024 for everybody (seen 2026-12-23).
+  { timeout: 90_000, separatesMerchants: false, listsHeld: false },
 );

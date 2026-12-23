@@ -34,11 +34,25 @@ export function isOpen(status: SessionStatus): boolean {
   return status === 'pending' || status === 'requires_action';
 }
 
+/** Whether it ended without the money being taken. */
+export function isEnded(status: SessionStatus): boolean {
+  return status === 'failed' || status === 'canceled' || status === 'expired';
+}
+
 type TransactionKind = 'authorization' | 'capture' | 'sale' | 'refund' | 'void';
 
 export interface LedgerEntry {
   readonly kind: TransactionKind;
   readonly status: 'success' | 'failure';
+}
+
+/** Whether the money of a payment without an order went back, by the platform or by hand. */
+export function isReturned(
+  entries: readonly { readonly kind: TransactionKind; readonly status: string }[],
+): boolean {
+  return entries.some(
+    ({ kind, status }) => (kind === 'void' || kind === 'refund') && status === 'success',
+  );
 }
 
 /** The transaction a move records; `null` when no money was held, moved or refused. */

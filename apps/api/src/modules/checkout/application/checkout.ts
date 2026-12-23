@@ -194,7 +194,7 @@ export class Checkout {
         if (!claimed.ok) return claimed;
         const placed = await this.#completion.place(draft.value, buyerOf(view), {
           paid: method.value === null,
-          paymentSessionId: null,
+          payment: null,
         });
         return placed.ok ? ok({ kind: 'done' as const, value: placed.value }) : placed;
       }),

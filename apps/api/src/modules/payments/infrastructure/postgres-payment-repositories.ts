@@ -7,7 +7,7 @@ import {
   paymentSessions,
   transactions,
 } from '@sb/db';
-import { and, asc, eq, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -281,6 +281,14 @@ class PostgresSessionRepository extends TenantRepository implements SessionRepos
       .where(this.#is(session.id));
   }
 
+  async methodsUsedSince(since: Date): Promise<readonly Uuid[]> {
+    const rows = await this.tx
+      .selectDistinct({ id: paymentSessions.providerConfigId })
+      .from(paymentSessions)
+      .where(and(this.ofStore(paymentSessions.storeId), gte(paymentSessions.createdAt, since)));
+    return rows.map(({ id }) => id as Uuid);
+  }
+
   async overdue(before: Date, limit: number): Promise<readonly Uuid[]> {
     const rows = await this.tx
       .select({ id: paymentSessions.id })
@@ -495,7 +503,7 @@ class PostgresNotificationRepository extends TenantRepository implements Notific
 }
 
 /** The repositories of the unit of work open when each is asked for. */
-export function paymentRepositories(units: UnitOfWork): {
+export function paymentRepositories(units: Pick<UnitOfWork, 'scope'>): {
   readonly methods: () => MethodRepository;
   readonly sessions: () => SessionRepository;
   readonly ledger: () => TransactionLedger;

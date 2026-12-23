@@ -161,10 +161,10 @@ End-to-end tests use stable, role-based selectors, never timing-based waits. Eac
 
 | Type | What | When |
 | --- | --- | --- |
-| **Load** | Storefront rendering, cached and uncached; Storefront API; checkout throughput at the NFR-SCAL-01 design capacity | Baseline in P3 and P4; full run in P7. The storefront's: `pnpm load:storefront` (k6), its baseline in [operations](../operations/load-baseline.md) |
-| **Flash sale** | One store at 500 checkouts per minute while others are measured (NFR-SCAL-02) | P4, P7 |
+| **Load** | Storefront rendering, cached and uncached; Storefront API; checkout throughput at the NFR-SCAL-01 design capacity | Baseline in P3 and P4; full run in P7. The storefront's: `pnpm load:storefront`; the checkout's: `pnpm load:checkout` (k6). Baselines in [operations](../operations/load-baseline.md) |
+| **Flash sale** | One store at 500 checkouts per minute while others are measured (NFR-SCAL-02) | P4 (part of `pnpm load:checkout`), P7 |
 | **Soak** | Sustained realistic load for several hours; memory, connections, queue depth stay flat | P7 |
-| **Fault injection** | Loss of Valkey, search, worker, a provider, a database failover | P4 for payment paths; P7 for all |
+| **Fault injection** | Loss of Valkey, search, worker, a provider, a database failover | P4 for payment paths (`payment-faults.int.test.ts`: a crash after each step, lost answers, notifications, Valkey cut or silent behind a proxy); P7 for all |
 | **Restore drill** | Point-in-time restore meets recovery objectives | Before M2; quarterly after |
 | **Security** | Dynamic scan before each milestone; independent penetration test | Milestones; before GA |
 | **Accessibility audit** | Manual audit with assistive technology | Before GA |

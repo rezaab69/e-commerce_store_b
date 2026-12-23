@@ -21,6 +21,7 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | Providers that send nothing | `interface/payment.processors.ts`                          | `payments.check` asks until the payment ends; a nightly round asks about what is overdue                                                                                                          |
 | Notifications               | `application/notifications.ts`                             | Stored as sent, verified, deduplicated by event, then processed by a job                                                                                                                          |
 | Refunds                     | `application/sessions.ts`, `application/order-payments.ts` | `OrderPayments.standing` says what was received and what the provider can give back. A refund repeated with its key moves money once, also after an answer that was lost                          |
+| Money nobody expects | `application/reconciling.ts` | Hourly, the provider is asked what it still holds; a payment that had ended here goes back (`returnLate`). A call that is only throttled says nothing of the provider's health |
 
 ## Adding a provider
 

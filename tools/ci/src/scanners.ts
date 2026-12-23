@@ -3,7 +3,14 @@
  * and nothing needs to be installed but Docker. Their images are the stages of
  * tools/ci/scanners.Dockerfile, pinned by digest and updated by Dependabot.
  */
-export const SCANNERS = ['gitleaks', 'semgrep', 'actionlint', 'zizmor', 'oasdiff'] as const;
+export const SCANNERS = [
+  'gitleaks',
+  'semgrep',
+  'actionlint',
+  'zizmor',
+  'oasdiff',
+  'prometheus',
+] as const;
 export type Scanner = (typeof SCANNERS)[number];
 
 const FROM_STAGE = /^\s*FROM\s+(\S+)\s+AS\s+(\S+)\s*$/i;
@@ -83,6 +90,29 @@ export function codeScanArgs(image: string, repository: string): string[] {
     '--metrics=off',
     '--disable-version-check',
     '--error',
+  ];
+}
+
+/** promtool: `check` reads the rules of infra/alerts, `test` runs their tests. */
+export function alertRuleArgs(
+  image: string,
+  repository: string,
+  action: 'check' | 'test',
+  file: string,
+): string[] {
+  return [
+    'run',
+    '--rm',
+    '--network',
+    'none',
+    '--volume',
+    `${repository}/infra/alerts:/alerts:ro`,
+    '--entrypoint',
+    'promtool',
+    image,
+    action,
+    'rules',
+    `/alerts/${file}`,
   ];
 }
 

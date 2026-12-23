@@ -1,0 +1,159 @@
+# What each alert of commerce.yaml fires on, and what it leaves alone (`pnpm alerts:check`).
+rule_files:
+  - commerce.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: a payment without an order pages, a test one does not
+    interval: 1m
+    input_series:
+      - series: 'sb_payments_without_order{mode="live", instance="worker-1"}'
+        values: '0x9 1x20'
+      - series: 'sb_payments_without_order{mode="live", instance="worker-2"}'
+        values: '0x9 1x20'
+      - series: 'sb_payments_without_order{mode="test", instance="worker-1"}'
+        values: '3x30'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: PaymentWithoutOrder
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: PaymentWithoutOrder
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 1 live payment(s) were taken without an order for more than five minutes.
+              runbook: docs/operations/payment-anomalies.md#a-payment-without-an-order
+      - eval_time: 20m
+        alertname: PaymentsNotCounted
+        exp_alerts: []
+
+  - name: numbers that stop coming page
+    interval: 1m
+    input_series:
+      - series: 'sb_payments_without_order{mode="live"}'
+        values: '0x5 stale'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: PaymentsNotCounted
+        exp_alerts: []
+      - eval_time: 30m
+        alertname: PaymentsNotCounted
+        exp_alerts:
+          - exp_labels: { severity: page, mode: live }
+            exp_annotations:
+              summary: No worker has counted the payments without an order for 15 minutes.
+              runbook: docs/operations/payment-anomalies.md#payments-are-not-counted
+
+  - name: rare events are seen the first time
+    interval: 1m
+    input_series:
+      - series: 'sb_refunds_stuck'
+        values: '1x60'
+      - series: 'sb_checkout_payments_returned_total'
+        values: '0x9 1x60'
+      - series: 'sb_checkout_oversold_orders_total{test="false"}'
+        values: '0x60'
+      - series: 'sb_checkout_oversold_orders_total{test="true"}'
+        values: '0x9 1x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: RefundStuck
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 1 refund(s) have waited for their provider for more than an hour.
+              runbook: docs/operations/payment-anomalies.md#a-refund-without-an-answer
+      - eval_time: 12m
+        alertname: PaymentReturned
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: A payment was given back because no order could be made of it.
+              runbook: docs/operations/payment-anomalies.md#a-payment-was-given-back
+      - eval_time: 40m
+        alertname: PaymentReturned
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: OrderOversold
+        exp_alerts: []
+
+  - name: a provider that is away pages, a quiet one does not
+    interval: 1m
+    input_series:
+      - series: 'sb_payments_provider_calls_total{provider="away", mode="live", outcome="unavailable"}'
+        values: '0+4x30'
+      - series: 'sb_payments_provider_calls_total{provider="away", mode="live", outcome="done"}'
+        values: '0+1x30'
+      - series: 'sb_payments_provider_calls_total{provider="quiet", mode="live", outcome="unavailable"}'
+        values: '0x20 1x10'
+      - series: 'sb_payments_provider_calls_total{provider="fine", mode="live", outcome="done"}'
+        values: '0+9x30'
+      - series: 'sb_payments_provider_calls_total{provider="fine", mode="live", outcome="unavailable"}'
+        values: '0+1x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: PaymentProviderAway
+        exp_alerts:
+          - exp_labels: { severity: page, provider: away }
+            exp_annotations:
+              summary: More than half of the calls to away get no answer.
+              runbook: docs/operations/payment-anomalies.md#a-provider-does-not-answer
+
+  - name: failing payments
+    interval: 1m
+    input_series:
+      - series: 'sb_payments_sessions_total{provider="bad", mode="live", status="failed"}'
+        values: '0+3x60'
+      - series: 'sb_payments_sessions_total{provider="bad", mode="live", status="captured"}'
+        values: '0+1x60'
+      - series: 'sb_payments_sessions_total{provider="good", mode="live", status="failed"}'
+        values: '0+1x60'
+      - series: 'sb_payments_sessions_total{provider="good", mode="live", status="captured"}'
+        values: '0+3x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: PaymentFailuresHigh
+        exp_alerts:
+          - exp_labels: { severity: ticket, provider: bad }
+            exp_annotations:
+              summary: More than half of the payments with bad fail.
+              runbook: docs/operations/payment-anomalies.md#many-payments-fail
+
+  - name: the share of finished payments against a week ago
+    interval: 10m
+    input_series:
+      # A week of eight in ten, then two in ten.
+      - series: 'sb_payments_sessions_total{provider="p", mode="live", status="requires_action"}'
+        values: '0+10x1060'
+      - series: 'sb_payments_sessions_total{provider="p", mode="live", status="captured"}'
+        values: '0+8x1030 8242+2x30'
+    alert_rule_test:
+      - eval_time: 10200m
+        alertname: CheckoutSuccessDropped
+        exp_alerts: []
+      - eval_time: 10440m
+        alertname: CheckoutSuccessDropped
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: Half as many of the payments that shoppers start are finished as a week ago.
+              runbook: docs/operations/payment-anomalies.md#fewer-checkouts-succeed
+
+  - name: slow orders
+    interval: 1m
+    input_series:
+      - series: 'sb_checkout_completion_duration_seconds_bucket{provider="p", le="3"}'
+        values: '0+8x60'
+      - series: 'sb_checkout_completion_duration_seconds_bucket{provider="p", le="5"}'
+        values: '0+10x60'
+      - series: 'sb_checkout_completion_duration_seconds_bucket{provider="p", le="+Inf"}'
+        values: '0+10x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: OrderCreationSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: From a payment to its order takes longer than three seconds at the 95th percentile.
+              runbook: docs/operations/payment-anomalies.md#orders-are-slow-to-appear

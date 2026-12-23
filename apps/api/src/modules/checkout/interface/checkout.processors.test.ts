@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { JobQueue } from '../../../runtime/queue/job.ts';
 import type { JobContext } from '../../../runtime/queue/worker-host.ts';
 import type { CartLocks } from '../../cart/index.ts';
+import type { Reconciliation } from '../../payments/index.ts';
 import type { CompleteCheckout } from '../application/completing.ts';
 import { checkoutSweepScheduleJob, QueuedCheckoutWork } from '../infrastructure/checkout-jobs.ts';
 import {
@@ -110,7 +111,11 @@ describe('settling a payment in the worker (P4.7.3)', () => {
 describe('the hourly sweep (P4.7.4; commerce flows §6.2)', () => {
   const locked = (n: number) => ({ cartId: uuid(100 + n), paymentSessionId: uuid(n) });
 
-  function sweep(answers: Record<string, unknown>, overdue = [locked(2), locked(3), locked(4)]) {
+  function sweep(
+    answers: Record<string, unknown>,
+    overdue = [locked(2), locked(3), locked(4)],
+    reconciled: Partial<Reconciliation> = {},
+  ) {
     const released: Uuid[] = [];
     const asked: Date[] = [];
     const locks = {
@@ -125,6 +130,9 @@ describe('the hourly sweep (P4.7.4; commerce flows §6.2)', () => {
     } as unknown as CartLocks;
     const processor = new CheckoutSweepProcessor(
       completion(answers),
+      {
+        run: () => Promise.resolve({ unsettled: [], returned: 0, failures: [], ...reconciled }),
+      },
       locks,
       { now: () => NOW },
       UNITS,
@@ -144,7 +152,7 @@ describe('the hourly sweep (P4.7.4; commerce flows §6.2)', () => {
       [uuid(4)]: failed,
     });
 
-    expect(await run()).toEqual({ settled: 3 });
+    expect(await run()).toEqual({ settled: 3, returned: 0 });
     expect(released).toEqual([uuid(103)]);
     expect(asked[0]?.getTime()).toBe(NOW.getTime() - 5 * 60_000);
   });
@@ -155,6 +163,18 @@ describe('the hourly sweep (P4.7.4; commerce flows §6.2)', () => {
 
     await expect(run()).rejects.toThrow('provider_unavailable');
     expect(released).toEqual([uuid(103)]);
+  });
+
+  it('settles what the provider holds, and fails for what it could not be asked (P4.12.3)', async () => {
+    const order = ok({ kind: 'order' });
+    const found = sweep({ [uuid(7)]: order }, [], { unsettled: [uuid(7)], returned: 2 });
+    expect(await found.run()).toEqual({ settled: 1, returned: 2 });
+
+    const away = sweep({ [uuid(7)]: AWAY, [uuid(8)]: order }, [], {
+      unsettled: [uuid(7), uuid(8)],
+      failures: ['fake: offline'],
+    });
+    await expect(away.run()).rejects.toThrow(/fake: offline, ps_.+: provider_unavailable/);
   });
 
   it('is started for every store, named by the store and the hour', async () => {

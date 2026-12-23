@@ -41,6 +41,10 @@ export class FakeBank {
   calls = 0;
   /** Off: every call is `unavailable`. */
   online = true;
+  /** How many of the next calls do what they are asked, but whose answers are lost on the way. */
+  lostAnswers = 0;
+  /** Runs before each call is answered: what else happens at that moment. */
+  beforeAnswer: ((call: string) => void | Promise<void>) | null = null;
 
   /** The shopper pays on the provider's page, or is declined there. */
   pay(ref: string, outcome: 'approved' | 'declined' = 'approved'): void {
@@ -94,14 +98,14 @@ export class FakePaymentProvider implements PaymentProvider {
     return credentials.apiKey ?? '';
   }
 
-  create(
+  async create(
     account: ProviderAccount,
     { amount, returnUrl, idempotencyKey }: NewProviderPayment,
   ): Promise<Result<ProviderPayment, ProviderFailure>> {
     this.bank.calls += 1;
-    if (!this.bank.online) return Promise.resolve(OFFLINE);
+    if (!this.bank.online) return OFFLINE;
     const owner = this.identifierOf(account.credentials);
-    if (owner === 'invalid') return Promise.resolve(refused('invalid_account'));
+    if (owner === 'invalid') return refused('invalid_account');
     const key = `${owner}/${idempotencyKey}`;
     const ref = this.bank.keys.get(key) ?? `fake_${randomUUID()}`;
     if (!this.bank.payments.has(ref)) {
@@ -116,21 +120,21 @@ export class FakePaymentProvider implements PaymentProvider {
         refunds: new Map(),
       });
     }
-    return Promise.resolve(this.#answer(ref));
+    return this.#reply('create', this.#answer(ref));
   }
 
   retrieve(
     account: ProviderAccount,
     { ref }: ProviderPaymentRef,
   ): Promise<Result<ProviderPayment, ProviderFailure>> {
-    return this.#act(account, ref, () => null);
+    return this.#act('retrieve', account, ref, () => null);
   }
 
   capture(
     account: ProviderAccount,
     { ref, amount }: ProviderPaymentRef,
   ): Promise<Result<ProviderPayment, ProviderFailure>> {
-    return this.#act(account, ref, (payment) => {
+    return this.#act('capture', account, ref, (payment) => {
       if (!moneyEquals(payment.amount, amount)) return 'amount_mismatch';
       if (payment.status === 'requires_action') return 'not_paid';
       if (payment.status === 'authorized') Object.assign(payment, { status: 'captured' });
@@ -142,7 +146,7 @@ export class FakePaymentProvider implements PaymentProvider {
     account: ProviderAccount,
     { ref }: ProviderPaymentRef,
   ): Promise<Result<ProviderPayment, ProviderFailure>> {
-    return this.#act(account, ref, (payment) => {
+    return this.#act('cancel', account, ref, (payment) => {
       if (payment.status === 'requires_action' || payment.status === 'authorized') {
         Object.assign(payment, { status: 'canceled' });
       }
@@ -156,7 +160,7 @@ export class FakePaymentProvider implements PaymentProvider {
     { amount, idempotencyKey }: { readonly amount: Money; readonly idempotencyKey: string },
   ): Promise<Result<{ readonly ref: string }, ProviderFailure>> {
     const refundRef = `${ref}_refund_${idempotencyKey}`;
-    const result = await this.#act(account, ref, (payment) => {
+    const result = await this.#act('refund', account, ref, (payment) => {
       if (payment.status !== 'captured') return 'not_captured';
       if (payment.refunds.has(idempotencyKey)) return null;
       const given = sumMoney(
@@ -168,6 +172,18 @@ export class FakePaymentProvider implements PaymentProvider {
       return null;
     });
     return result.ok ? ok({ ref: refundRef }) : result;
+  }
+
+  async held(account: ProviderAccount): Promise<Result<readonly string[], ProviderFailure>> {
+    const owner = this.identifierOf(account.credentials);
+    return this.#reply(
+      'held',
+      ok(
+        [...this.bank.payments.values()]
+          .filter((payment) => payment.account === owner && payment.status === 'authorized')
+          .map(({ ref }) => ref),
+      ),
+    );
   }
 
   gaveUp(returned: URLSearchParams): boolean {
@@ -192,19 +208,32 @@ export class FakePaymentProvider implements PaymentProvider {
   }
 
   /** Runs `change` on a payment of the account; it returns why it refuses, or `null`. */
-  #act(
+  async #act(
+    call: string,
     account: ProviderAccount,
     ref: string,
     change: (payment: BankPayment) => string | null,
   ): Promise<Result<ProviderPayment, ProviderFailure>> {
     this.bank.calls += 1;
-    if (!this.bank.online) return Promise.resolve(OFFLINE);
+    if (!this.bank.online) return OFFLINE;
     const payment = this.bank.payments.get(ref);
     if (payment?.account !== this.identifierOf(account.credentials)) {
-      return Promise.resolve(refused('unknown_payment'));
+      return refused('unknown_payment');
     }
     const refusal = change(payment);
-    return Promise.resolve(refusal === null ? this.#answer(ref) : refused(refusal));
+    return this.#reply(call, refusal === null ? this.#answer(ref) : refused(refusal));
+  }
+
+  /** What was asked is done; whether the platform hears of it is another matter. */
+  async #reply<T>(
+    call: string,
+    answer: Result<T, ProviderFailure>,
+  ): Promise<Result<T, ProviderFailure>> {
+    if (!this.bank.online) return OFFLINE;
+    await this.bank.beforeAnswer?.(call);
+    if (this.bank.lostAnswers === 0) return answer;
+    this.bank.lostAnswers -= 1;
+    return err({ kind: 'unavailable', code: 'timeout' });
   }
 
   #answer(ref: string): Result<ProviderPayment, ProviderFailure> {

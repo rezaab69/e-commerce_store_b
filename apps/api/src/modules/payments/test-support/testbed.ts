@@ -24,6 +24,7 @@ import type {
   StoredNotification,
   TransactionRecord,
 } from '../application/ports.ts';
+import { PaymentReconciliation } from '../application/reconciling.ts';
 import { type PaymentRequest, PaymentSessions } from '../application/sessions.ts';
 import type { PaymentMethod } from '../domain/method.ts';
 import { FakeBank, FakePaymentProvider } from '../infrastructure/fake-provider.ts';
@@ -52,6 +53,9 @@ export interface Testbed {
   readonly sessions: PaymentSessions;
   readonly orderPayments: OrderPayments;
   readonly notifications: PaymentNotifications;
+  readonly reconciliation: PaymentReconciliation;
+  /** What the people who run the platform were told. */
+  readonly alerts: readonly string[];
   readonly stored: {
     readonly methods: Map<Uuid, PaymentMethod>;
     readonly credentials: Map<Uuid, SealedCredentials>;
@@ -63,6 +67,8 @@ export interface Testbed {
     readonly orders: Map<Uuid, Uuid>;
   };
   readonly events: { readonly kind: PaymentEventKind; readonly sessionId: Uuid }[];
+  /** What was measured, as `state` or `provider call: outcome`. */
+  readonly measured: string[];
   readonly queued: { readonly kind: 'check' | 'notification'; readonly id: Uuid }[];
   /** What happens in another process, at a moment of the test's choosing. */
   readonly hooks: { beforeLease?: () => Promise<void> };
@@ -84,6 +90,7 @@ export function testbed(currency = 'EUR'): Testbed {
     orders: new Map(),
   };
   const events: { kind: PaymentEventKind; sessionId: Uuid }[] = [];
+  const measured: string[] = [];
   const queued: { kind: 'check' | 'notification'; id: Uuid }[] = [];
   const hooks: Testbed['hooks'] = {};
   const bank = new FakeBank();
@@ -163,6 +170,14 @@ export function testbed(currency = 'EUR'): Testbed {
       stored.sessions.set(session.id, session);
       return Promise.resolve();
     },
+    methodsUsedSince: (since) =>
+      Promise.resolve([
+        ...new Set(
+          [...stored.sessions.values()]
+            .filter(({ createdAt }) => createdAt.getTime() >= since.getTime())
+            .map(({ methodId }) => methodId),
+        ),
+      ]),
     overdue: (before, limit) =>
       Promise.resolve(
         [...stored.sessions.values()]
@@ -254,6 +269,15 @@ export function testbed(currency = 'EUR'): Testbed {
         return Promise.resolve();
       },
     },
+    measures: {
+      moved: ({ status }) => {
+        measured.push(status);
+        return Promise.resolve();
+      },
+      asked: ({ provider }, outcome) => {
+        measured.push(`${provider}: ${outcome}`);
+      },
+    },
     work: {
       check: (id) => {
         queued.push({ kind: 'check', id });
@@ -267,6 +291,7 @@ export function testbed(currency = 'EUR'): Testbed {
   };
   const methods = new PaymentMethods(deps);
   const sessions = new PaymentSessions(deps);
+  const alerts: string[] = [];
   return {
     clock,
     store,
@@ -277,9 +302,12 @@ export function testbed(currency = 'EUR'): Testbed {
     sessions,
     orderPayments: new OrderPayments(deps),
     notifications: new PaymentNotifications(deps, sessions),
+    reconciliation: new PaymentReconciliation(deps, sessions, (message) => alerts.push(message)),
+    alerts,
     stored,
     events,
     queued,
+    measured,
     hooks,
     gateway: async (input = {}) => {
       const created = await methods.create(store, {

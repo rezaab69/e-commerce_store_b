@@ -58,6 +58,7 @@ export interface Merchant extends Person {
 export interface Harness {
   readonly env: ApiEnv;
   readonly api: NestFastifyApplication;
+  readonly worker: INestApplicationContext;
   readonly url: string;
   readonly sent: readonly EmailMessage[];
   /** What the mail server answers next instead of accepting an email, one each. */
@@ -102,16 +103,21 @@ function mediaSettings(media: TestMediaServices): Record<string, string> {
 export interface HarnessOptions {
   /** Receives every log line of the API and the worker, at the most talkative level. */
   readonly onLog?: (line: string) => void;
+  /** Where the API and the worker find Valkey, such as a proxy in front of the container. */
+  readonly valkeyUrl?: string;
 }
 
-export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harness> {
+export async function startHarness({
+  onLog,
+  valkeyUrl: proxied,
+}: HarnessOptions = {}): Promise<Harness> {
   const { database, valkeyUrl, media, search } = inject('testServices');
   const env = loadApiEnv({
     overrides: {
       APP_ENV: 'test',
       DATABASE_URL: database.runtime,
       SYSTEM_DATABASE_URL: database.system,
-      VALKEY_URL: valkeyUrl,
+      VALKEY_URL: proxied ?? valkeyUrl,
       ...(media === undefined ? {} : mediaSettings(media)),
       // The master key: the test container has no application key.
       ...(search === undefined
@@ -295,6 +301,7 @@ export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harn
   return {
     env,
     api,
+    worker,
     url,
     sent,
     emailFailures,

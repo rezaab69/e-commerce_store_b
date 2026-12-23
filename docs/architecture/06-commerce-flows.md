@@ -398,7 +398,13 @@ The resolution is `ShippingQuotes` of the `shipping` module, behind `ShippingRat
 | Provider does not answer a refund | Refund stays pending and is asked for again with the same key |
 | Test mode | Sandbox credentials only; orders flagged as test and excluded from analytics; test and live credentials are stored separately. The admin says on every page whether payments are in test or live mode, and marks test orders in the list and on their page (P4-WP11) |
 
-**Reconciliation.** A scheduled job compares the provider's recent payments with payment sessions and orders. A successful payment without an order is completed or reversed by the rules above; an order whose transaction is still pending is re-queried. Orphan and oversold counts are metrics with alerts (NFR-OBS-03).
+**Reconciliation** (P4-WP12) looks from both sides, because either can be the one that knows:
+
+- *From the provider*, every hour with the checkout sweep: each payment method a store used in the last three days is asked for the payments it holds (`PaymentProvider.held`; Zarinpal's list of unverified payments, at most the last 100). A payment still open here is settled like any other. One that had ended here has no cart waiting for it, and goes back.
+- *From the platform*, every five minutes across all stores: money that was taken or held more than five minutes ago and has no order, and refunds without an answer for more than an hour, are given to the worker again (`scheduled.payment_integrity`). The same query is the metric of the order-integrity objective.
+- *By hand*, when neither helps: `pnpm platform payments stuck` and `payments mark-returned` ([runbook](../operations/payment-anomalies.md)).
+
+An order is never made of a payment whose money went back, whoever gave it back; its cart opens again. Payments without an order, payments given back and oversold orders are metrics with alerts (NFR-OBS-03; [infrastructure §8–9](08-infrastructure-and-operations.md)). Not built: the email to a shopper whose payment was reversed; until then the runbook has the merchant told.
 
 ## 13. Notifications triggered
 

@@ -208,7 +208,7 @@ export interface CartLockDependencies {
   readonly clock: Clock;
   readonly units: { run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T> };
   readonly carts: () => CartRepository;
-  readonly payments: Pick<PaymentSessions, 'cancel'>;
+  readonly payments: Pick<PaymentSessions, 'cancel' | 'isReturned'>;
   readonly stock: { release(cartId: Uuid, as: 'released' | 'expired'): Promise<void> };
   readonly discounts: { release(cartId: Uuid): Promise<void> };
 }

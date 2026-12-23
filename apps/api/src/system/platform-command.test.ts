@@ -1,4 +1,12 @@
-import { appError, encodeTypeId, notFoundError, ok, type Uuid, validationError } from '@sb/core';
+import {
+  appError,
+  encodeTypeId,
+  ID_PREFIXES,
+  notFoundError,
+  ok,
+  type Uuid,
+  validationError,
+} from '@sb/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -15,6 +23,7 @@ const ada = '0193c0a0-0000-7000-8000-0000000000a1' as Uuid;
 const AT = new Date('2026-12-08T10:00:00.000Z');
 const ORG = encodeTypeId('org', orgId);
 const STORE = encodeTypeId('store', storeId);
+const PAYMENT = encodeTypeId(ID_PREFIXES.paymentSession, ada);
 
 const DETAILS: StoreDetails = {
   id: storeId,
@@ -112,6 +121,26 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
     themes: {
       installDefault: vi.fn(() => Promise.resolve({ stores: 1, installed: 1 })),
     },
+    stuck: {
+      payments: vi.fn(() =>
+        Promise.resolve([
+          {
+            storeId,
+            sessionId: ada,
+            provider: 'zarinpal',
+            mode: 'live' as const,
+            status: 'captured' as const,
+            amount: 2_500_000,
+            currencyCode: 'IRR',
+            since: AT,
+          },
+        ]),
+      ),
+      refunds: vi.fn(() =>
+        Promise.resolve([{ storeId, orderId: orgId, refundId: ada, since: AT }]),
+      ),
+    },
+    returned: { markReturned: vi.fn(() => Promise.resolve(ok(null))) },
     staff: {
       list: vi.fn(() =>
         Promise.resolve([
@@ -385,6 +414,55 @@ describe('runPlatformCommand', () => {
     expect(await runPlatformCommand(['staff', 'revoke', 'nobody@example.com'], deps)).toBe(1);
 
     expect(lines).toEqual(['role: The role must be one of support.', 'Account not found.']);
+  });
+
+  it('lists payments without an order and refunds without an answer', async () => {
+    const { deps, lines } = setup();
+
+    expect(await runPlatformCommand(['payments', 'stuck'], deps)).toBe(0);
+    expect(lines).toEqual([
+      `payment  ${STORE}  ${PAYMENT}  zarinpal, live, captured  2500000 IRR (minor units)  since ${AT.toISOString()}`,
+      `refund   ${STORE}  ${encodeTypeId(ID_PREFIXES.order, orgId)}  ${encodeTypeId(ID_PREFIXES.refund, ada)}  since ${AT.toISOString()}`,
+    ]);
+
+    vi.mocked(deps.stuck!.payments).mockResolvedValueOnce([]);
+    vi.mocked(deps.stuck!.refunds).mockResolvedValueOnce([]);
+    lines.length = 0;
+    expect(await runPlatformCommand(['payments', 'stuck'], deps)).toBe(0);
+    expect(lines).toEqual(['Nothing is stuck.']);
+
+    const without = setup({ stuck: undefined });
+    expect(await runPlatformCommand(['payments', 'stuck'], without.deps)).toBe(1);
+    expect(without.lines[0]).toContain('SYSTEM_DATABASE_URL');
+  });
+
+  it('records a payment that went back outside the platform, with the reason', async () => {
+    const { deps, lines } = setup();
+    const mark = (...rest: string[]) =>
+      runPlatformCommand(['payments', 'mark-returned', ...rest], deps);
+
+    expect(await mark('northwind', PAYMENT, '--reason', 'Paid back by card, case 7')).toBe(0);
+    expect(deps.returned.markReturned).toHaveBeenCalledWith({
+      storeId,
+      sessionId: ada,
+      reason: 'Paid back by card, case 7',
+      operator: 'ops',
+    });
+    vi.mocked(deps.returned.markReturned).mockResolvedValueOnce({
+      ok: false,
+      error: appError('conflict', 'This payment was given back already.'),
+    });
+    expect(await mark('northwind', PAYMENT, '--reason', 'Again')).toBe(1);
+    expect(await mark('northwind', PAYMENT)).toBe(2);
+    expect(await mark('northwind', 'order_1', '--reason', 'x')).toBe(2);
+    expect(await mark('nowhere', PAYMENT, '--reason', 'x')).toBe(1);
+    expect(lines).toEqual([
+      `${PAYMENT} is recorded as given back.`,
+      'This payment was given back already.',
+      'mark-returned needs --reason <text>: it is kept in the audit log.',
+      'order_1 is not a payment (ps_…).',
+      'No store is named "nowhere" (TypeID, handle or hostname).',
+    ]);
   });
 
   it('needs the system role for staff commands', async () => {

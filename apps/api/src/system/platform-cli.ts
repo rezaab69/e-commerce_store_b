@@ -13,8 +13,10 @@ import { CollectionRebuilder } from './collection-rebuild.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
 import { PlatformDirectory } from './platform-directory.ts';
 import { SearchReindexer } from './search-reindex.ts';
+import { ReturnedPayments } from './returned-payments.ts';
 import { SystemStaffRepository } from './staff-repository.ts';
 import { StoreStatusChanger } from './store-status.ts';
+import { StuckPayments } from './stuck-payments.ts';
 import { ThemeBackfill } from './theme-backfill.ts';
 
 const APPLICATION_NAME = 'sb-platform-command';
@@ -54,6 +56,8 @@ export function openPlatformCli(
       collections: new CollectionRebuilder(runtime.db, clock),
       search: new SearchReindexer(runtime.db, searchQueue, clock),
       themes: new ThemeBackfill(runtime.db, clock),
+      stuck: system === undefined ? undefined : new StuckPayments(system.db, clock),
+      returned: new ReturnedPayments(runtime.db, clock),
       staff:
         system === undefined
           ? undefined

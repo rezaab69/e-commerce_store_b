@@ -1,6 +1,6 @@
 // The Valkey client of the API and worker processes: caches, rate limits, the readiness check,
-// and the search index's reindex flag in the worker. The API starts and serves without Valkey (system architecture §15), so the
-// connection is opened in the background and retried, and commands fail fast while it is down.
+// and the search index's reindex flag in the worker. The API starts and serves without Valkey
+// (system architecture §15), so the connection is opened in the background and retried, and commands fail fast while it is down.
 import {
   Global,
   Inject,
@@ -16,12 +16,19 @@ import type { ApiEnv } from '../../env.ts';
 import type { DependencyCheck } from '../health/readiness.ts';
 import { API_ENV, LOGGER, VALKEY } from '../tokens.ts';
 
+/** Every use is a quick one, in the same network. */
+const COMMAND_TIMEOUT_MS = 500;
+
 function createValkeyClient(env: ApiEnv, logger: Logger): Redis {
   const client = new Redis(env.VALKEY_URL, {
     connectionName: 'sb-api',
     lazyConnect: true,
     enableOfflineQueue: false,
     maxRetriesPerRequest: 1,
+    // A server that takes connections and answers nothing is down too. The first command finds out;
+    // the connection is then dropped, and commands fail at once until a new one is ready.
+    commandTimeout: COMMAND_TIMEOUT_MS,
+    socketTimeout: COMMAND_TIMEOUT_MS,
   });
   // Every failed reconnection emits an error; report the outage once, and the recovery.
   let reported = false;

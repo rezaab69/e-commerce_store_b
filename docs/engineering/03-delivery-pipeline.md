@@ -29,7 +29,7 @@ Each job is a required status check of `main` (§6). Its name below is the name 
 | Secret scan | gitleaks over the whole Git history | `pnpm security:secrets` | A finding not reviewed in `.gitleaksignore` |
 | Static analysis | Semgrep's community rules for JavaScript, TypeScript, React, Node.js, Dockerfiles and workflows | `pnpm security:code` | Any finding |
 | Dependency audit and licenses | `pnpm audit` against the policy; every installed package's license against the allow-list | `pnpm security:audit` · `pnpm security:licenses` | A high or critical advisory without a current exception; a license the policy does not permit |
-| Workflow lint | actionlint (syntax, expressions, shellcheck) and zizmor (workflow security) | `pnpm security:workflows` | Any finding |
+| Workflow lint | actionlint (syntax, expressions, shellcheck) and zizmor (workflow security); then the alert rules, their tests and their runbooks, with promtool | `pnpm security:workflows` · `pnpm alerts:check` | Any finding |
 
 The scanners run in containers pinned in [`tools/ci/scanners.Dockerfile`](../../tools/ci/scanners.Dockerfile), so the local and the pipeline versions are the same and only Docker is needed. On Windows the static analysis takes about fifteen minutes, because Docker Desktop reads the files slowly; in the pipeline it takes a few.
 

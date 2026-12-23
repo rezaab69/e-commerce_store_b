@@ -10,6 +10,7 @@ import {
   parseStageImages,
   scannerImage,
   secretScanArgs,
+  alertRuleArgs,
   workflowAuditArgs,
   workflowLintArgs,
 } from './scanners.ts';
@@ -99,6 +100,25 @@ describe('codeScanArgs', () => {
     for (const ruleset of SEMGREP_RULESETS) {
       expect(args.join(' ')).toContain(`--config ${ruleset}`);
     }
+  });
+});
+
+describe('alertRuleArgs', () => {
+  it('runs promtool over the read-only rules, without a network', () => {
+    expect(alertRuleArgs('prometheus-image', '/work/repo', 'test', 'commerce.test.yaml')).toEqual([
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--volume',
+      '/work/repo/infra/alerts:/alerts:ro',
+      '--entrypoint',
+      'promtool',
+      'prometheus-image',
+      'test',
+      'rules',
+      '/alerts/commerce.test.yaml',
+    ]);
   });
 });
 
