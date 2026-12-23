@@ -179,13 +179,15 @@ test.describe.serial('after the sale', () => {
     // One email for each thing that happened, and no more.
     await expect
       .poll(() => emailedSubjects(ada), FIRST)
-      .toEqual([
-        `Order ${order.name} confirmed`,
-        `A part of your order ${order.name} is on its way`,
-        `New tracking details for your order ${order.name}`,
-        `Your order ${order.name} is on its way`,
-        `A refund for your order ${order.name}`,
-      ]);
+      .toEqual(
+        [
+          `Order ${order.name} confirmed`,
+          `A part of your order ${order.name} is on its way`,
+          `New tracking details for your order ${order.name}`,
+          `Your order ${order.name} is on its way`,
+          `A refund for your order ${order.name}`,
+        ].sort(),
+      );
   });
 
   test('J6: cancels a paid order and gives its money back through the gateway', async ({
@@ -224,10 +226,12 @@ test.describe.serial('after the sale', () => {
     await expect(page.getByText(/930,000.* of this has been refunded/)).toBeVisible();
     await expect
       .poll(() => emailedSubjects(grace), FIRST)
-      .toEqual([
-        `Order ${order.name} confirmed`,
-        `Your order ${order.name} was cancelled`,
-        `A refund for your order ${order.name}`,
-      ]);
+      .toEqual(
+        [
+          `Order ${order.name} confirmed`,
+          `Your order ${order.name} was cancelled`,
+          `A refund for your order ${order.name}`,
+        ].sort(),
+      );
   });
 });

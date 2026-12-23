@@ -59,10 +59,13 @@ export function emailedOrderPage(to: string): Promise<string> {
   return emailed(to, /https?:\/\/[^\s"<>]+\/orders\/[^\s"<>]+/, 'the page of an order');
 }
 
-/** The subjects of the emails to `to`, the oldest first. */
+/**
+ * The subjects of all the emails to `to`, in alphabetical order. Each email is a job of its own, so
+ * two that were asked for moments apart may arrive either way around (commerce flows §13).
+ */
 export async function emailedSubjects(to: string): Promise<string[]> {
   const { messages } = await getJson<{ messages: readonly MessageSummary[] }>(
     `/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
   );
-  return messages.map(({ Subject }) => Subject).reverse();
+  return messages.map(({ Subject }) => Subject).sort();
 }
