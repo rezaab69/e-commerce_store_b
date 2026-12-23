@@ -392,6 +392,9 @@ export function orderQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'orders', orderId] as const,
     queryFn: ({ signal }) => api.getOrder({ params: { storeId, orderId } }, { signal }),
+    // A refund the provider has not answered yet is watched until it has (P4-WP9).
+    refetchInterval: ({ state }) =>
+      state.data?.refunds.some(({ status }) => status === 'pending') === true ? 2_000 : false,
   });
 }
 

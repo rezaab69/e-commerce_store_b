@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 8 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 9 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **37** | |
+| | **Total** | **82** | **38** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1891,12 +1891,26 @@ Notes:
 
 **Covers:** FUL-002, PAY-004 · **Depends on:** P4-WP8 · **Spec:** [Commerce flows §8][flows]
 
-- [ ] P4.9.1 — Schema: `fulfillments`, `fulfillment_lines`, `refunds`, `refund_lines`
-- [ ] P4.9.2 — Fulfill in full or in part, with tracking; stock movements; status recalculation
-- [ ] P4.9.3 — Refund calculation and execution with the provider (idempotent); restock option; failure handling
-- [ ] P4.9.4 — Admin: fulfill dialog, tracking updates, refund dialog with an amount preview
-- [ ] P4.9.5 — Events `order.fulfilled`, `fulfillment.updated`, `order.refunded`
-- [ ] Verify — a property test proves refunds never exceed the captured amount; journeys J5 and J6 pass end to end
+- [x] P4.9.1 — Schema: `fulfillments`, `fulfillment_lines`, `refunds`, `refund_lines`
+- [x] P4.9.2 — Fulfill in full or in part, with tracking; stock movements; status recalculation
+- [x] P4.9.3 — Refund calculation and execution with the provider (idempotent); restock option; failure handling
+- [x] P4.9.4 — Admin: fulfill dialog, tracking updates, refund dialog with an amount preview
+- [x] P4.9.5 — Events `order.fulfilled`, `fulfillment.updated`, `order.refunded`
+- [x] Verify — a property test proves refunds never exceed the captured amount; journeys J5 and J6 pass end to end
+
+Notes:
+
+- **Schema** (P4.9.1): migration `0029`. The runtime role may change a refund's outcome and a shipment's tracking, and nothing of their lines. `order_lines.removed_quantity` counts units refunded before they were sent.
+- **Fulfilling** (P4.9.2): needs `orders:fulfill`. A shipment is `shipped` when it is recorded; nothing sets the other states of the data model yet. The stock of products that need no shipping stays committed after the sale, since nothing sends it.
+- **Deviation: no pending transaction** (P4.9.3, commerce flows §8). `transactions` is append-only, so a refund that waits is `pending` on `refunds`, and the ledger gets a row for the outcome only.
+- **The provider is asked by the worker**: the request records the refund and `refund.requested` in one transaction, and a job calls the provider, with no transaction open, until it answers. The admin watches the order meanwhile.
+- **One refund at a time**: while one is pending, the order takes no other refund and no shipment.
+- **Zarinpal** gives back the whole payment only, for 30 minutes (ADR-021). Otherwise staff pay the money back themselves and record it. The conformance suite now asks that a refund repeated with its key gives the same answer, in place of a refusal the second time.
+- **Cancelling** (left by P4-WP8, ORD-003): the dialog leads to the refund of everything that is left. They are two requests, because refunding needs its own permission.
+- **API**: an order carries its `fulfillments` and `refunds`, so their lists have no routes. `changesNothing` marks a `POST` that only calculates, in place of an audit action.
+- **Reading an order** without a lock could mix two moments when a change committed between its queries; the new integration test found it, and the order is now read again when its version moved.
+- **Shoppers** (CHK-007): their order page shows each shipment with its tracking, and what was given back. The emails that J5 and J6 end with are P4-WP10's.
+- **Verify**: the property tests of `calculateRefund` (JPY, USD, KWD) and of the `orders` module refund at random and never pass what was captured. `after-sale.int.test.ts` does it over HTTP with the worker on PostgreSQL: four refunds at the same moment make one, a repeated request and a provider that was away move the money once, and a refusal changes nothing. `e2e/tests/after-sale.spec.ts` passes J5 and J6 on desktop and mobile with axe, up to the shopper's page instead of their email, and against the stand-in for the gateway: nothing was refunded at Zarinpal's own sandbox.
 
 ### P4-WP10 — Notifications
 

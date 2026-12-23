@@ -15,6 +15,7 @@
 // The completeness gate: a route whose identifiers the two-store fixture does not provide is a
 // problem, and the suite fails until the fixture covers it.
 import { type RouteContract, storeScopeOf } from '@sb/contracts';
+import { encodeTypeId, type Uuid } from '@sb/core';
 import { z } from 'zod';
 
 /**
@@ -26,7 +27,7 @@ import { z } from 'zod';
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
  * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
  * discount with its code, which both stores write alike; a payment method; and an order
- * with the token of its page.
+ * with the token of its page and a shipment.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -58,6 +59,7 @@ const FIXTURE_IDENTIFIERS = [
   'paymentProviderId',
   'code',
   'orderId',
+  'fulfillmentId',
   'orderToken',
   'returnUrl',
 ] as const;
@@ -76,6 +78,9 @@ export interface IsolationCase {
   readonly customerToken?: string;
 }
 
+/** A line of no order: the order is looked for first. */
+const NO_LINE = '0193a9c4-1a2b-7c3d-8e4f-0000000000ff' as Uuid;
+
 /** Bodies of routes that check their input before they look for the resource of the path. */
 const VALID_BODIES: Readonly<
   Record<string, (ids: StoreIdentifiers) => Readonly<Record<string, unknown>>>
@@ -93,6 +98,8 @@ const VALID_BODIES: Readonly<
     paymentMethodId: paymentProviderId,
     returnUrl,
   }),
+  fulfillOrder: () => ({ lines: [{ lineId: encodeTypeId('ol', NO_LINE), quantity: 1 }] }),
+  refundOrder: () => ({ amount: { amount: 1 }, method: 'manual', reason: 'other' }),
   // Without a cart there is nothing to claim.
   claimCart: ({ cartId, cartToken }: StoreIdentifiers) => ({
     cart: { id: cartId, token: cartToken },

@@ -290,3 +290,103 @@ describe('stock of a cancelled order (P4.8.4; commerce flows §6.2)', () => {
     );
   });
 });
+
+describe('stock of what is sent and what comes back (P4.9.2; commerce flows §6.2)', () => {
+  const line = (variantId: Uuid, quantity: number) => ({ variantId, quantity });
+  const sell = (bed: InventoryTestbed, lines: Parameters<typeof hold>[1], orderId = ORDER) =>
+    bed.reservations.commit({ cartId: CART, orderId, whenShort: 'oversell' }, lines);
+
+  it('leaves the stock as it is sent, and no more than the order had', async () => {
+    const bed = inventoryTestbed();
+    const variant = await stocked(bed, 5);
+    await sell(bed, [line(variant, 3)]);
+
+    await bed.reservations.fulfill(ORDER, [line(variant, 1)], STAFF);
+    expect(levelOf(bed, variant)).toEqual({ onHand: 4, committed: 2, reserved: 0 });
+    expect(bed.inventory.movements.at(-1)).toMatchObject({
+      kind: 'fulfillment',
+      onHandDelta: -1,
+      committedDelta: -1,
+      referenceId: ORDER,
+      actor: STAFF,
+    });
+
+    await bed.reservations.fulfill(ORDER, [line(variant, 2), line(variant, 2)], STAFF);
+    expect(levelOf(bed, variant)).toEqual({ onHand: 2, committed: 0, reserved: 0 });
+  });
+
+  it('gives up single units before they are sent, and cancels only the rest', async () => {
+    const bed = inventoryTestbed();
+    const variant = await stocked(bed, 5);
+    await sell(bed, [line(variant, 4)]);
+
+    await bed.reservations.releaseUnits(ORDER, [line(variant, 1)], { restock: true, actor: STAFF });
+    expect(levelOf(bed, variant)).toEqual({ onHand: 5, committed: 3, reserved: 0 });
+    await bed.reservations.releaseUnits(ORDER, [line(variant, 1)], {
+      restock: false,
+      actor: STAFF,
+    });
+    expect(levelOf(bed, variant)).toEqual({ onHand: 4, committed: 2, reserved: 0 });
+    await bed.reservations.fulfill(ORDER, [line(variant, 1)], STAFF);
+    await bed.reservations.releaseOrder(ORDER, { restock: true, actor: STAFF });
+    expect(levelOf(bed, variant)).toEqual({ onHand: 3, committed: 0, reserved: 0 });
+  });
+
+  it('comes back on the shelf, unless nobody counts it', async () => {
+    const bed = inventoryTestbed();
+    const counted = await stocked(bed, 5);
+    const uncounted = await stocked(bed, 0, { tracked: false });
+    await sell(bed, [line(counted, 2), line(uncounted, 2)]);
+    await bed.reservations.fulfill(ORDER, [line(counted, 2), line(uncounted, 2)], STAFF);
+
+    await bed.reservations.restock(ORDER, [line(counted, 1), line(uncounted, 1)], STAFF);
+
+    expect(levelOf(bed, counted)).toEqual({ onHand: 4, committed: 0, reserved: 0 });
+    expect(levelOf(bed, uncounted)).toMatchObject({ onHand: 0 });
+    expect(bed.inventory.movements.at(-1)).toMatchObject({
+      kind: 'restock',
+      onHandDelta: 1,
+      committedDelta: 0,
+    });
+  });
+
+  it('keeps the ledger equal to the levels, whatever happens to orders in any order', async () => {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(
+          fc.record({
+            order: fc.integer({ min: 1, max: 3 }),
+            quantity: fc.integer({ min: 1, max: 4 }),
+            step: fc.constantFrom('sell', 'fulfill', 'release', 'restock', 'cancel'),
+            restock: fc.boolean(),
+          }),
+          { maxLength: 15 },
+        ),
+        async (steps) => {
+          const bed = inventoryTestbed();
+          const variant = await stocked(bed, 10);
+          for (const { order, quantity, step, restock } of steps) {
+            const id = uuid(order);
+            const lines = [line(variant, quantity)];
+            const how = { restock, actor: STAFF };
+            if (step === 'sell') await sell(bed, lines, id);
+            if (step === 'fulfill') await bed.reservations.fulfill(id, lines, STAFF);
+            if (step === 'release') await bed.reservations.releaseUnits(id, lines, how);
+            if (step === 'restock') await bed.reservations.restock(id, lines, STAFF);
+            if (step === 'cancel') await bed.reservations.releaseOrder(id, how);
+          }
+          const sum = (pick: 'onHandDelta' | 'committedDelta') =>
+            bed.inventory.movements.reduce((total, movement) => total + movement[pick], 0);
+          const level = levelOf(bed, variant);
+          expect(level).toEqual({
+            onHand: sum('onHandDelta'),
+            committed: sum('committedDelta'),
+            reserved: 0,
+          });
+          expect(level.committed).toBeGreaterThanOrEqual(0);
+        },
+      ),
+      { numRuns: 50 },
+    );
+  });
+});

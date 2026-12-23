@@ -855,8 +855,10 @@ describe('the order’s page (P4.7.6)', () => {
       shippingTotal: eur(490),
       taxTotal: eur(435),
       total: eur(2_725),
+      refunded: eur(0),
       taxesIncluded: false,
     },
+    fulfillments: [],
     shippingAddress: ADDRESS,
     billingAddress: null,
     payment: { name: 'Bank transfer', instructions: 'IBAN\nDE00' },
@@ -929,6 +931,42 @@ describe('the order’s page (P4.7.6)', () => {
     expect((await order(json(digital))).body).toContain('No delivery needed');
     const partly = { ...ORDER, status: 'cancelled', fulfillmentStatus: 'partially_fulfilled' };
     expect((await order(json(partly))).body).toContain('Partly on its way');
+  });
+
+  it('says what was sent, where to follow it, and what was given back (P4.9.4)', async () => {
+    const shipment = {
+      shippedAt: '2026-12-23T10:00:00.000Z',
+      trackingCompany: 'DHL <Express>',
+      trackingNumber: '1Z',
+      trackingUrl: 'https://post.example/1Z?a=1&b=2',
+      lines: [{ title: 'Mug', variantTitle: 'Blue', quantity: 1 }],
+    };
+    const untracked = { trackingCompany: '', trackingNumber: '', trackingUrl: '' };
+    const { body } = await order(
+      json({
+        ...ORDER,
+        financialStatus: 'partially_refunded',
+        fulfillmentStatus: 'partially_fulfilled',
+        totals: { ...ORDER.totals, refunded: eur(1_000) },
+        fulfillments: [shipment, { ...shipment, ...untracked }],
+      }),
+    );
+    for (const text of [
+      'Partly on its way',
+      'Sent on December 23, 2026',
+      'DHL &lt;Express&gt;',
+      '1 × Mug (Blue)',
+      'href="https://post.example/1Z?a=1&amp;b=2" rel="noopener noreferrer nofollow"',
+      '€10.00 of this has been refunded.',
+    ]) {
+      expect(body).toContain(text);
+    }
+    expect(body.split('Follow the parcel')).toHaveLength(2);
+    // Whatever the API says, a link never runs a script.
+    const script = { ...shipment, trackingUrl: 'javascript:alert(1)' };
+    const unsafe = await order(json({ ...ORDER, fulfillments: [script] }));
+    expect(unsafe.body).not.toContain('javascript:');
+    expect((await order(json(ORDER))).body).not.toContain('refunded');
   });
 
   it('says when there is none, and when the platform fails', async () => {

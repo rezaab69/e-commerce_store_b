@@ -54,7 +54,7 @@ describe('an order as its merchant sees it (P4.8.4)', () => {
       financialStatus: 'paid',
       totals: { total: { amount: 3_808 }, refunded: { amount: 0 } },
       transactions: [{ kind: 'sale', amount: { amount: 3_808 }, providerRef: '' }],
-      actions: ['cancel', 'archive'],
+      actions: ['cancel', 'archive', 'fulfill', 'refund'],
       version: 2,
     });
     // Each line's own tax; shipping's is the rest of the order's (TAX-003).
@@ -63,6 +63,40 @@ describe('an order as its merchant sees it (P4.8.4)', () => {
       [{ title: 'MwSt', rate: '19', amount: { amount: 171, currency: 'EUR' } }],
     ]);
     expect(body.taxes).toMatchObject([{ amount: { amount: 608 } }]);
+  });
+
+  it('matches both contracts with what was sent and given back, and keeps staff’s words', async () => {
+    const bed = orderTestbed();
+    const { id, statusToken } = await bed.place(bed.draft(), { paid: true });
+    const lineId = bed.stored[0]?.lines[0]?.id;
+    if (lineId === undefined) throw new Error('No line');
+    const tracking = { trackingCompany: 'DHL', trackingNumber: '1Z', trackingUrl: '' };
+    await bed.sending.fulfill(id, { ...tracking, lines: [{ lineId, quantity: 1 }] }, STAFF);
+    const refunded = await bed.refunds.request(
+      id,
+      {
+        lines: [{ lineId, quantity: 1, restock: true }],
+        shippingAmount: 0,
+        amount: 2_000,
+        method: 'manual',
+        reason: 'damaged',
+        note: 'Broken on arrival',
+      },
+      STAFF,
+    );
+    const shopper = await bed.orders.byToken(statusToken);
+    if (!refunded.ok || !shopper.ok) throw new Error('Not refunded');
+
+    const body = orderBody(refunded.value, new Map());
+    const page = storefrontOrderBody(shopper.value, new Map());
+
+    expect(Order.parse(body)).toEqual(body);
+    expect(StorefrontOrder.parse(page)).toEqual(page);
+    expect(page).toMatchObject({
+      totals: { refunded: { amount: 2_000 } },
+      fulfillments: [{ ...tracking, lines: [{ title: 'Lamp', quantity: 1 }] }],
+    });
+    expect(JSON.stringify(page)).not.toContain('Broken on arrival');
   });
 
   it('tells the timeline with the names of staff, and of nobody else', () => {

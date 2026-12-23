@@ -1,6 +1,6 @@
 // An order's page (UX §4 "Orders"; ORD-002, ORD-003, ORD-005, TAX-003; P4.8.5): what was sold and
 // what it came to, whose it is and where it goes, its payments and its timeline, and what staff can
-// do with it now, which the API says. Fulfilling and refunding are P4-WP9's.
+// do with it now, which the API says. What was sent and given back is in `after-sale-sections.tsx`.
 import { addressLines } from '@sb/core/addresses';
 import { countryOptions } from '@sb/i18n';
 import { Badge, Banner, Button, ConfirmDialog, PageHeader, useToast } from '@sb/ui';
@@ -15,10 +15,13 @@ import { Section } from '../catalog/section.tsx';
 import { messageKeyOf, problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
+import { Refunds, Shipments } from './after-sale-sections.tsx';
 import { CancelOrderDialog } from './cancel-order-dialog.tsx';
+import { FulfillDialog } from './fulfill-dialog.tsx';
 import { FINANCIAL_TONES, FULFILLMENT_TONES, moneyText, STATUS_TONES } from './order-text.ts';
 import { OrderTags } from './order-tags.tsx';
 import { OrderTimeline } from './order-timeline.tsx';
+import { RefundDialog } from './refund-dialog.tsx';
 import { type Ids, useOrderChanged } from './use-order-changed.ts';
 
 export function OrderPage({
@@ -36,6 +39,7 @@ export function OrderPage({
   const tOrders = useTranslations('admin.orders');
   const formatters = useStoreFormatters();
   const editable = can(store, 'orders:write');
+  const pending = order.refunds.find(({ status }) => status === 'pending');
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -51,7 +55,7 @@ export function OrderPage({
             {t('back')}
           </Link>
         }
-        actions={editable ? <OrderActions api={api} ids={ids} store={store} order={order} /> : null}
+        actions={<OrderActions api={api} ids={ids} store={store} order={order} />}
       />
       <ul aria-label={t('statuses')} className="flex flex-wrap gap-2">
         <li>
@@ -68,6 +72,9 @@ export function OrderPage({
           </Badge>
         </li>
       </ul>
+      {pending === undefined ? null : (
+        <Banner title={t('refundPending', { amount: moneyText(formatters, pending.amount) })} />
+      )}
       {order.test ? <Banner tone="warning" title={t('testTitle')} /> : null}
       {order.cancelledAt === null || order.cancelReason === null ? null : (
         <Banner
@@ -81,8 +88,16 @@ export function OrderPage({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <Items order={order} />
+          <Shipments api={api} store={store} order={order} />
           <Payment order={order} />
-          <OrderTimeline api={api} store={store} orderId={order.id} editable={editable} />
+          <Refunds order={order} />
+          <OrderTimeline
+            api={api}
+            store={store}
+            orderId={order.id}
+            version={order.version}
+            editable={editable}
+          />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <CustomerSection store={store} order={order} />
@@ -101,7 +116,17 @@ export function OrderPage({
   );
 }
 
-type PlainAction = Exclude<Order['actions'][number], 'cancel'>;
+type PlainAction = Extract<Order['actions'][number], 'archive' | 'unarchive' | 'mark_paid'>;
+
+/** The permission of each action (API design §5). */
+const NEEDS = {
+  cancel: 'orders:write',
+  archive: 'orders:write',
+  unarchive: 'orders:write',
+  mark_paid: 'orders:write',
+  fulfill: 'orders:fulfill',
+  refund: 'orders:refund',
+} as const satisfies Record<Order['actions'][number], string>;
 
 function OrderActions({
   api,
@@ -121,7 +146,9 @@ function OrderActions({
   const formatters = useStoreFormatters();
   const describeFailure = useDescribeFailure();
   const changed = useOrderChanged(api, store.id);
-  const [asking, setAsking] = useState<'cancel' | 'mark_paid' | null>(null);
+  const [asking, setAsking] = useState<
+    'cancel' | 'mark_paid' | 'fulfill' | 'refund' | 'refund_all' | null
+  >(null);
   const act = useMutation({
     mutationFn: (action: PlainAction) => {
       const request = {
@@ -151,10 +178,14 @@ function OrderActions({
       });
     },
   });
-  const can = (action: Order['actions'][number]) => order.actions.includes(action);
+  const offers = (action: Order['actions'][number]) =>
+    order.actions.includes(action) && can(store, NEEDS[action]);
+  const close = () => {
+    setAsking(null);
+  };
   return (
     <div className="flex flex-wrap gap-2">
-      {can('cancel') ? (
+      {offers('cancel') ? (
         <Button
           variant="secondary"
           disabled={act.isPending}
@@ -165,7 +196,7 @@ function OrderActions({
           {t('cancelOrder')}
         </Button>
       ) : null}
-      {(['archive', 'unarchive'] as const).filter(can).map((action) => (
+      {(['archive', 'unarchive'] as const).filter(offers).map((action) => (
         <Button
           key={action}
           variant="secondary"
@@ -177,7 +208,29 @@ function OrderActions({
           {t(action)}
         </Button>
       ))}
-      {can('mark_paid') ? (
+      {offers('refund') ? (
+        <Button
+          variant="secondary"
+          disabled={act.isPending}
+          onClick={() => {
+            setAsking('refund');
+          }}
+        >
+          {t('refund')}
+        </Button>
+      ) : null}
+      {offers('fulfill') ? (
+        <Button
+          variant={offers('mark_paid') ? 'secondary' : 'primary'}
+          disabled={act.isPending}
+          onClick={() => {
+            setAsking('fulfill');
+          }}
+        >
+          {t('fulfill')}
+        </Button>
+      ) : null}
+      {offers('mark_paid') ? (
         <Button
           disabled={act.isPending}
           onClick={() => {
@@ -189,9 +242,7 @@ function OrderActions({
       ) : null}
       <ConfirmDialog
         open={asking === 'mark_paid'}
-        onOpenChange={() => {
-          setAsking(null);
-        }}
+        onOpenChange={close}
         tone="primary"
         title={t('markPaidTitle', { name: order.name })}
         description={t('markPaidDescription', {
@@ -211,9 +262,23 @@ function OrderActions({
           ids={ids}
           store={store}
           order={order}
-          onClose={() => {
-            setAsking(null);
+          canRefund={offers('refund')}
+          onClose={(isRefundNext) => {
+            setAsking(isRefundNext ? 'refund_all' : null);
           }}
+        />
+      ) : null}
+      {asking === 'fulfill' ? (
+        <FulfillDialog api={api} ids={ids} store={store} order={order} onClose={close} />
+      ) : null}
+      {(asking === 'refund' || asking === 'refund_all') && order.actions.includes('refund') ? (
+        <RefundDialog
+          api={api}
+          ids={ids}
+          store={store}
+          order={order}
+          everything={asking === 'refund_all'}
+          onClose={close}
         />
       ) : null}
     </div>

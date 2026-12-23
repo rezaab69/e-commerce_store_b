@@ -1,6 +1,6 @@
 // Cancelling an order (ORD-003; P4.8.4): why, whether its items can be sold again, and a note for
-// the timeline. Giving the money back is a choice of its own, which comes with refunds (P4-WP9);
-// until then the dialog says that a paid order's money stays where it is.
+// the timeline. Giving the money of a paid order back is a step of its own, which follows on
+// request (P4-WP9); staff who may not refund are told that the money stays where it is.
 import { ORDER_CANCEL_REASONS, ORDER_COMMENT_MAX_LENGTH } from '@sb/contracts';
 import {
   Banner,
@@ -28,18 +28,23 @@ import { type Ids, useOrderChanged } from './use-order-changed.ts';
 
 type CancelBody = Parameters<AdminApi['cancelOrder']>[0]['body'];
 
+type CancelValues = Required<CancelBody> & { readonly refund: boolean };
+
 export function CancelOrderDialog({
   api,
   ids,
   store,
   order,
+  canRefund,
   onClose,
 }: {
   readonly api: AdminApi;
   readonly ids: Ids;
   readonly store: MeStore;
   readonly order: Order;
-  readonly onClose: () => void;
+  /** Whether the order holds money this member of staff may give back. */
+  readonly canRefund: boolean;
+  readonly onClose: (isRefundNext: boolean) => void;
 }): JSX.Element {
   const t = useTranslations('admin.orders.page');
   const tDialog = useTranslations('ui.dialog');
@@ -48,26 +53,28 @@ export function CancelOrderDialog({
   const describeError = useDescribeError('admin.orders.page.errors');
   const describeFailure = useDescribeFailure();
   const changed = useOrderChanged(api, store.id);
-  const form = useForm<CancelBody>({
-    defaultValues: { reason: 'customer', restock: true, note: '' },
+  const form = useForm<CancelValues>({
+    defaultValues: { reason: 'customer', restock: true, note: '', refund: canRefund },
   });
   const cancel = useMutation({
-    mutationFn: (body: CancelBody) =>
+    mutationFn: ({ reason, restock, note }: CancelValues) =>
       api.cancelOrder({
         params: { storeId: store.id, orderId: order.id },
-        body,
+        body: { reason, restock, note },
         idempotencyKey: ids.next(),
       }),
     meta: { failures: 'local' },
-    onSuccess: async (saved) => {
-      onClose();
+    onSuccess: async (saved, { refund }) => {
       toast({ title: t('done.cancel'), tone: 'success' });
-      await changed(saved);
+      // The refund is of the order as it is now.
+      const shown = changed(saved);
+      onClose(refund);
+      await shown;
     },
     onError: (error) => {
       const stale = problemCodeOf(error) === 'conflict';
       if (stale) {
-        onClose();
+        onClose(false);
         void queryClient.invalidateQueries({ queryKey: ['stores', store.id, 'orders', order.id] });
       }
       toast({
@@ -81,7 +88,7 @@ export function CancelOrderDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !cancel.isPending) onClose();
+        if (!open && !cancel.isPending) onClose(false);
       }}
     >
       <DialogContent closeLabel={tDialog('close')}>
@@ -89,7 +96,7 @@ export function CancelOrderDialog({
           <DialogTitle>{t('cancelTitle', { name: order.name })}</DialogTitle>
           <DialogDescription>{t('cancelDescription')}</DialogDescription>
         </DialogHeader>
-        {order.financialStatus === 'pending' || order.payment === null ? null : (
+        {canRefund || order.financialStatus === 'pending' || order.payment === null ? null : (
           <Banner tone="warning" title={t('notRefunded')} />
         )}
         <Form
@@ -116,6 +123,13 @@ export function CancelOrderDialog({
               label={t('restock')}
               description={t('restockDescription')}
             />
+            {canRefund ? (
+              <CheckboxField
+                name="refund"
+                label={t('refundNext')}
+                description={t('refundNextDescription')}
+              />
+            ) : null}
             <TextareaField
               name="note"
               label={t('cancelNote')}
@@ -126,7 +140,13 @@ export function CancelOrderDialog({
           </fieldset>
         </Form>
         <DialogFooter>
-          <Button variant="secondary" disabled={cancel.isPending} onClick={onClose}>
+          <Button
+            variant="secondary"
+            disabled={cancel.isPending}
+            onClick={() => {
+              onClose(false);
+            }}
+          >
             {t('keep')}
           </Button>
           <Button

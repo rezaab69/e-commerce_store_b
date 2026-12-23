@@ -39,8 +39,13 @@ describe('ROUTE_CONTRACTS', () => {
   });
 
   it('names the audit action of every changing Admin API route, and of no other (P1.5.1)', () => {
-    const problems = ROUTE_CONTRACTS.filter(({ surface, method, audit }) =>
-      surface === 'admin' && method !== 'GET' ? audit === undefined : audit !== undefined,
+    // A POST that changes nothing says so, and is named here.
+    const calculations = ROUTE_CONTRACTS.filter(({ changesNothing }) => changesNothing);
+    expect(calculations.map(({ operationId }) => operationId)).toEqual(['calculateOrderRefund']);
+    const problems = ROUTE_CONTRACTS.filter(({ surface, method, audit, changesNothing }) =>
+      surface === 'admin' && method !== 'GET' && changesNothing !== true
+        ? audit === undefined
+        : audit !== undefined,
     ).map(({ operationId }) => operationId);
     const actions = ROUTE_CONTRACTS.flatMap(({ audit }) => (audit === undefined ? [] : [audit]));
 

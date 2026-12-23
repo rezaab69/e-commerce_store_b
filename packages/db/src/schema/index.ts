@@ -13,6 +13,7 @@ export * from './identity/index.ts';
 export * from './infrastructure/index.ts';
 export * from './inventory/index.ts';
 export * from './media/index.ts';
+export * from './orders/after-sale.ts';
 export * from './orders/index.ts';
 export * from './payments/index.ts';
 export * from './platform/index.ts';

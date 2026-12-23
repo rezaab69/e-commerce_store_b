@@ -60,6 +60,13 @@ export interface PaymentRequest {
   readonly returnUrlOf: (sessionId: string) => string;
 }
 
+/** What became of a refund at the provider. */
+export interface RefundOutcome {
+  readonly transactionId: Uuid;
+  /** The provider's reason for refusing; `null` when the money is on its way back. */
+  readonly errorCode: string | null;
+}
+
 const NOT_FOUND = notFoundError('Payment session');
 const METHOD_NOT_FOUND = notFoundError('Payment method');
 
@@ -231,6 +238,66 @@ export class PaymentSessions {
       },
     );
     return refunded.ok ? ok(null) : refunded;
+  }
+
+  /**
+   * Has the provider give money of an order's payment back (P4.9.3). `isDue` is asked while nobody
+   * else works on the payment, and `settle` records the outcome in the unit that ends the lease, so
+   * a refund asked for twice moves money once. A refusal is an outcome; an error of this is none,
+   * and asking again with the same refund is safe.
+   */
+  async refund(
+    context: StoreContext,
+    id: Uuid,
+    refund: { readonly id: Uuid; readonly amount: Money },
+    order: {
+      readonly isDue: () => Promise<boolean>;
+      readonly settle: (outcome: RefundOutcome) => Promise<void>;
+    },
+  ): Promise<Result<null, AppError>> {
+    this.#assertNoUnit();
+    const leased = await this.#deps.units.run(context, async () => {
+      const now = this.#deps.clock.now();
+      const until = new Date(now.getTime() + LEASE_MS);
+      const session = await this.#deps.sessions().lease(id, now, until);
+      if (session === null) return err(BUSY);
+      if (await order.isDue()) return ok(session);
+      await this.#deps.sessions().release(id);
+      return ok(null);
+    });
+    if (!leased.ok) return leased;
+    const session = leased.value;
+    if (session === null) return ok(null);
+    const { providerRef, amount } = session;
+    invariant(providerRef !== null, 'A payment that is refunded was captured at its provider');
+    const answer = await this.#ask(context, session, (provider, account) =>
+      provider.refund(
+        account,
+        { ref: providerRef, amount },
+        { amount: refund.amount, idempotencyKey: refund.id },
+      ),
+    );
+    return this.#settle(context, id, async () => {
+      if (!answer.ok && answer.error.kind === 'unavailable') return err(UNAVAILABLE);
+      // Settled by somebody else, whose lease came after ours had lapsed: by the same answer.
+      if (!(await order.isDue())) return ok(null);
+      const transactionId = this.#deps.ids.next();
+      const errorCode = answer.ok ? null : answer.error.code;
+      await this.#deps.ledger().record({
+        id: transactionId,
+        kind: 'refund',
+        status: answer.ok ? 'success' : 'failure',
+        sessionId: id,
+        amount: refund.amount,
+        provider: session.provider,
+        // The provider names nothing it refused.
+        providerRef: answer.ok ? answer.value.ref : refund.id,
+        errorCode,
+        processedAt: this.#deps.clock.now(),
+      });
+      await order.settle({ transactionId, errorCode });
+      return ok(null);
+    });
   }
 
   /** The order a payment paid for, or `null`; in an open unit. */

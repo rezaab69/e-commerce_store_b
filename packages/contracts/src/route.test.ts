@@ -154,6 +154,7 @@ describe('defineRoute', () => {
       /audit action/,
     ],
     ['an audit action on a GET route', { audit: 'product.read' }, /only changing/],
+    ['a GET route that says it changes nothing', { changesNothing: true }, /only a POST/],
     [
       'an audit action that is not <resource>.<verb>',
       {

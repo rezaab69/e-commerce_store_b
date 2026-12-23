@@ -2,6 +2,7 @@
 // adapter, against its sandbox and against whatever stands in for it. What an adapter cannot do, by
 // its capabilities, must be refused rather than half done.
 import { type Money, money } from '@sb/core';
+import { subtractMoney } from '@sb/pricing';
 import { describe, expect, it } from 'vitest';
 
 import type { PaymentProvider, ProviderAccount } from '../application/provider.ts';
@@ -156,17 +157,45 @@ export function describeProviderConformance(
       const from = setup();
       const payment = await approved(from);
       await from.provider.capture(from.account, payment);
-      const refund = (amount: Money) =>
-        from.provider.refund(from.account, payment, { amount, idempotencyKey: 'refund-1' });
+      const refund = (amount: Money, key: string) =>
+        from.provider.refund(from.account, payment, { amount, idempotencyKey: key });
 
       if (from.provider.capabilities.refunds === 'full') {
-        expect(await refund(from.otherAmount)).toMatchObject({
+        expect(await refund(from.otherAmount, 'refund-0')).toMatchObject({
           ok: false,
           error: { kind: 'refused' },
         });
       }
-      expect((await refund(payment.amount)).ok).toBe(true);
-      expect((await refund(payment.amount)).ok).toBe(false);
+      const first = await refund(payment.amount, 'refund-1');
+      expect(first.ok).toBe(true);
+      // The answer to a retry whose first answer was lost: the same refund.
+      expect(await refund(payment.amount, 'refund-1')).toEqual(first);
+      // Another one is refused; a provider that knows no keys names the only one there is.
+      const second = await refund(payment.amount, 'refund-2');
+      if (second.ok) expect(from.provider.capabilities.refunds).toBe('full');
+      if (second.ok) expect(second).toEqual(first);
+    });
+
+    it('gives back parts, each once, up to what was captured', async () => {
+      const from = setup();
+      if (from.provider.capabilities.refunds === 'full') return;
+      const payment = await approved(from);
+      await from.provider.capture(from.account, payment);
+      const part = money(1, payment.amount.currency);
+      const refund = (of: Money, key: string) =>
+        from.provider.refund(from.account, payment, { amount: of, idempotencyKey: key });
+
+      const first = await refund(part, 'part-1');
+      const again = await refund(part, 'part-1');
+      expect(first.ok).toBe(true);
+      expect(again).toEqual(first);
+      expect(await refund(payment.amount, 'part-2')).toMatchObject({
+        ok: false,
+        error: { kind: 'refused' },
+      });
+      const rest = await refund(subtractMoney(payment.amount, part), 'part-3');
+      expect(rest.ok).toBe(true);
+      expect(rest).not.toEqual(first);
     });
 
     it('knows nothing of a payment that does not exist', async () => {
@@ -210,6 +239,10 @@ export function describeProviderConformance(
         await from.offline.retrieve(from.account, payment),
         await from.offline.capture(from.account, payment),
         await from.offline.cancel(from.account, payment),
+        await from.offline.refund(from.account, payment, {
+          amount: from.amount,
+          idempotencyKey: 'offline',
+        }),
       ]) {
         expect(result).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
       }

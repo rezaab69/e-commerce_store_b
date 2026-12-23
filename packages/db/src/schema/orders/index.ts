@@ -154,6 +154,8 @@ export const orderLines = tenantTable(
     properties: jsonb().notNull(),
     fulfilledQuantity: integer().notNull(),
     refundedQuantity: integer().notNull(),
+    /** Those of the refunded that had not been sent, and never will be. */
+    removedQuantity: integer().notNull().default(0),
   },
   (table) => [
     foreignKey({
@@ -174,6 +176,11 @@ export const orderLines = tenantTable(
     ),
     check('order_lines_fulfilled_quantity_check', sql`fulfilled_quantity between 0 and quantity`),
     check('order_lines_refunded_quantity_check', sql`refunded_quantity between 0 and quantity`),
+    // What was sent and what never will be are different units.
+    check(
+      'order_lines_removed_quantity_check',
+      sql`removed_quantity between 0 and refunded_quantity and fulfilled_quantity + removed_quantity <= quantity`,
+    ),
   ],
 );
 

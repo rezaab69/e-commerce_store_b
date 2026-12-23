@@ -83,6 +83,7 @@ export function FormDialog({
   error,
   formId,
   saving,
+  isReady = true,
   saveLabel,
   cancelLabel,
   onClose,
@@ -94,6 +95,8 @@ export function FormDialog({
   readonly error: string | undefined;
   readonly formId: string;
   readonly saving: boolean;
+  /** `false` while what would be saved is still being worked out. */
+  readonly isReady?: boolean;
   readonly saveLabel: string;
   readonly cancelLabel: string;
   readonly onClose: () => void;
@@ -118,7 +121,7 @@ export function FormDialog({
           <Button variant="secondary" disabled={saving} onClick={onClose}>
             {cancelLabel}
           </Button>
-          <Button type="submit" form={formId} disabled={saving}>
+          <Button type="submit" form={formId} disabled={saving || !isReady}>
             {saveLabel}
           </Button>
         </DialogFooter>

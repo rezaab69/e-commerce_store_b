@@ -50,6 +50,11 @@ export interface RouteDefinition {
    */
   readonly audit?: string;
   /**
+   * An Admin API `POST` that only calculates, such as the preview of a refund: it has a body and
+   * changes nothing, so it declares this in place of an audit action.
+   */
+  readonly changesNothing?: true;
+  /**
    * `required`: the route refuses a request without an `Idempotency-Key` (API design §6.2), as
    * payment sessions, cart completion, refunds, order actions and bulk jobs do. Every other `POST`
    * route of the Admin and Storefront APIs accepts one; see `idempotencyOf`. `never`: the answer
@@ -236,10 +241,19 @@ const AUDIT_ACTION = /^[a-z][a-z_]*\.[a-z][a-z_]*$/;
 function checkAudit(name: string, definition: RouteDefinition): void {
   const { audit } = definition;
   if (definition.surface !== 'admin') {
-    invariant(audit === undefined, `${name}: only Admin API routes declare an audit action`);
+    invariant(
+      audit === undefined && definition.changesNothing === undefined,
+      `${name}: only Admin API routes declare an audit action`,
+    );
     return;
   }
-  if (definition.method === 'GET') {
+  if (definition.changesNothing === true) {
+    invariant(
+      definition.method === 'POST',
+      `${name}: only a POST declares that it changes nothing`,
+    );
+  }
+  if (definition.method === 'GET' || definition.changesNothing === true) {
     invariant(audit === undefined, `${name}: only changing routes declare an audit action`);
     return;
   }

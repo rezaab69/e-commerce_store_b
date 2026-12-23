@@ -240,6 +240,7 @@ Untracked variants skip all of this.
 | Fulfillment | `on_hand − n`, `committed − n` | `fulfillment` |
 | Cancellation of unfulfilled items | `committed − n` | `cancel` |
 | Refund with restock of returned items | `on_hand + n` | `restock` |
+| Refund of items that were not sent | `committed − n`; without restocking also `on_hand − n` | `cancel` |
 
 Every change to `on_hand` or `committed` writes an `inventory_movements` row in the same transaction; the ledger always sums to the level (NFR-DATA-03).
 
@@ -303,24 +304,35 @@ How staff change an order (P4-WP8, the `orders` module):
 | Archive · unarchive | `open` · `archived` | `archived` · `open` | `order.updated` |
 | Mark as paid | payment `pending`, not `cancelled` | `paid`, with a `sale` of the whole total in `transactions` | `order.paid` |
 | Change tags | always, at the version read | New tags | `order.updated` |
+| Fulfill | `open`, units left to send, no refund waiting for the provider | `partially_fulfilled` or `fulfilled` (§8) | `order.fulfilled` |
+| Change the tracking | always | New tracking on what was sent | `fulfillment.updated` |
+| Refund | money received and not given back, no refund waiting for the provider | `partially_refunded` or `refunded` (§8), whatever the order's own status | `order.refunded` |
 | Add a note | always | A timeline entry; the order and its version stay | — |
 
 A refused action answers `409`. The order's row is locked first, so of two actions at once the second one sees what the first did. Lists show open orders by default. A customer's order count, total spent and last order date follow in the worker: each event counts the customer's real orders again, without cancelled and test orders, so a late or repeated event does no harm.
 
 ## 8. Fulfillment, refunds and cancellation
 
-**Fulfillment.** Staff select lines and quantities (never more than remains unfulfilled), optionally add carrier and tracking, and confirm. Stock moves from committed to gone, the fulfillment status is recalculated, and the shopper is notified. Tracking can be updated later, which notifies again.
+**Fulfillment.** Staff select lines and quantities (never more than remains unfulfilled), optionally add carrier and tracking, and confirm. Stock moves from committed to gone, the fulfillment status is recalculated, and the shopper is notified. Tracking can be updated later, which notifies again. The shopper's order page shows each shipment with its tracking.
 
 **Refund.**
 
 1. The refund screen asks the API to **calculate** a proposal: selected lines and quantities, their share of discounts and taxes, optional shipping amount, and the maximum refundable amount.
-2. On confirmation, a refund and a pending transaction are recorded and the provider is called with an idempotency key.
-3. On success the transaction is marked successful, `refunded_amount` and the financial status are updated, chosen items are restocked, and the shopper is notified.
-4. On provider failure the transaction is marked failed and nothing else changes; staff can retry.
+2. On confirmation, a `pending` refund is recorded, with a `refund.requested` event in the same transaction. The worker calls the provider with the refund's identifier as the idempotency key, in no transaction.
+3. On success the refund is `succeeded`, a successful transaction joins the ledger, `refunded_amount` and the financial status are updated, chosen items are restocked, and the shopper is notified.
+4. When the provider refuses, the refund is `failed`, a failed transaction joins the ledger, and nothing else changes; staff can try again or pay the shopper back themselves. A provider that does not answer is asked again, after 5 seconds at first and at most every 15 minutes, with the same key: the refund stays `pending`.
 
 The total refunded can never exceed the amount captured (a property-tested invariant). Orders paid by manual methods record refunds without a provider call.
 
-**Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified. Without restocking, the units leave the stock instead of becoming available. The choice to refund comes with refunds (P4-WP9).
+As built in P4-WP9 (the `orders` module, `calculateRefund` in `packages/pricing`):
+
+- **One refund at a time.** While one is `pending`, the order takes neither another refund nor a shipment (`409`, `meta.reason` `refund_pending`), and the database allows one pending refund per order. What is left to give back is therefore always known.
+- **Shares.** A line's discount, tax and total are divided over its units so that all partial refunds together come to the line exactly, whatever their order. Staff may give another amount than the one suggested, from one minor unit up to what is left.
+- **Who pays it back** is chosen: `provider`, or `manual`, which records at once what staff returned themselves. The preview says what the provider can do: `any` amount, only the `whole` payment (Zarinpal, for 30 minutes), or `none` and why.
+- **Units.** Units that were not sent are refunded first and are no longer to be sent; the others came back. Restocking returns both kinds to the available stock; without it the unsent ones leave the stock. When nothing is left to send, the fulfillment status follows.
+- **Limit.** The stock of a product that needs no shipping stays committed after the sale, because nothing sends it.
+
+**Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified. Without restocking, the units leave the stock instead of becoming available. The refund is a request of its own, after the cancellation, since it needs its own permission (`orders:refund`): the admin's dialog leads to it.
 
 ## 9. Discounts
 
@@ -382,7 +394,8 @@ The resolution is `ShippingQuotes` of the `shipping` module, behind `ShippingRat
 | Price changes while a product is in the cart | Carts recalculate from live prices until locked. The shopper sees the change before paying |
 | Product archived or deleted while in the cart | The line is flagged unavailable and must be removed |
 | Store suspended during checkout | New payment sessions are refused. Payments already in flight still complete |
-| Refund fails at the provider | Refund marked failed; order unchanged; staff may retry |
+| Refund refused by the provider | Refund marked failed; order unchanged; staff may retry |
+| Provider does not answer a refund | Refund stays pending and is asked for again with the same key |
 | Test mode | Sandbox credentials only; orders flagged as test and excluded from analytics; test and live credentials are stored separately |
 
 **Reconciliation.** A scheduled job compares the provider's recent payments with payment sessions and orders. A successful payment without an order is completed or reversed by the rules above; an order whose transaction is still pending is re-queried. Orphan and oversold counts are metrics with alerts (NFR-OBS-03).

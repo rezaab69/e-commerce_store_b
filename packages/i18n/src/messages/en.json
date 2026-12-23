@@ -134,7 +134,8 @@
       "invalidAmount": "Enter an amount, such as 19.99.",
       "invalidWeight": "Enter a weight of zero or more.",
       "invalidQuantity": "Enter a whole number of zero or more.",
-      "taken": "This is already in use. Choose another."
+      "taken": "This is already in use. Choose another.",
+      "unitsLeft": "Enter a whole number within what is left."
     },
     "unsavedChanges": {
       "title": "Leave without saving?",
@@ -1026,7 +1027,7 @@
         "changedMeanwhile": "Someone else changed this order.",
         "cancelTitle": "Cancel order {name}?",
         "cancelDescription": "A cancelled order cannot be opened again.",
-        "notRefunded": "This order was paid. Cancelling it does not give the money back: refund the customer through your payment provider.",
+        "notRefunded": "This order was paid. Cancelling it does not give the money back: ask someone who can refund orders.",
         "reason": "Reason",
         "reasons": {
           "customer": "The customer asked for it",
@@ -1043,7 +1044,14 @@
           "tags": {
             "tooBig": "Use at most 50 different tags of 40 characters."
           }
-        }
+        },
+        "fulfill": "Fulfill",
+        "refund": "Refund",
+        "refundPending": "A refund of {amount} is waiting for the payment provider.",
+        "lineOfVariant": "{title}, {variant}",
+        "unitsOf": "Up to {count}.",
+        "refundNext": "Refund the payment next",
+        "refundNextDescription": "You choose the amount in the next step."
       },
       "timeline": {
         "title": "Timeline",
@@ -1068,6 +1076,100 @@
         "errors": {
           "message": {
             "required": "Write the note first."
+          }
+        },
+        "fulfilled": "{count, plural, one {# item was sent} other {# items were sent}}",
+        "trackingChanged": "The tracking was changed",
+        "refunded": "{amount} refunded through the payment provider",
+        "refundedByHand": "{amount} paid back by staff",
+        "refundFailed": "The payment provider refused a refund of {amount}"
+      },
+      "fulfill": {
+        "title": "Fulfill order {name}",
+        "description": "What you send leaves the stock. The customer sees the shipment and its tracking on the page of their order.",
+        "items": "How many are you sending?",
+        "company": "Carrier",
+        "number": "Tracking number",
+        "url": "Tracking link",
+        "urlHelp": "Where the customer follows the parcel. It starts with https://.",
+        "submit": "Mark as sent",
+        "back": "Go back",
+        "done": "Items marked as sent",
+        "nothing": "Choose at least one item to send.",
+        "shipments": "Shipments",
+        "sentOn": "Sent on {date}",
+        "sentLine": "{quantity} × {title}",
+        "untracked": "No tracking",
+        "follow": "Follow the parcel",
+        "editTracking": "Edit tracking",
+        "trackTitle": "Edit tracking",
+        "trackDescription": "The customer sees the change on the page of their order.",
+        "save": "Save tracking",
+        "tracked": "Tracking saved",
+        "errors": {
+          "trackingUrl": {
+            "invalidUrl": "Enter a full address, such as https://carrier.example/123."
+          }
+        }
+      },
+      "refund": {
+        "title": "Refund order {name}",
+        "description": "Choose what the customer gets back.",
+        "available": "Up to {amount} can be refunded.",
+        "items": "How many items is it for?",
+        "restock": "Return the items to stock",
+        "restockHelp": "They can be sold again at once. Leave this off when they are damaged or lost.",
+        "shipping": "Shipping ({currency})",
+        "shippingHelp": "Up to {amount}.",
+        "amount": "Amount ({currency})",
+        "amountHelp": "Leave this empty to refund {suggested}, or enter another amount up to {maximum}.",
+        "calculating": "Calculating the amount",
+        "method": "How is it paid back?",
+        "methods": {
+          "provider": "Through the payment provider",
+          "manual": "I pay it back myself"
+        },
+        "wholeOnly": "The provider refunds only the whole payment at once.",
+        "byHandTitle": "Pay the customer back yourself. This only records it.",
+        "cannot": {
+          "manualPayment": "The payment was not made through a payment provider.",
+          "windowClosed": "The payment provider refunds only for a short time after the payment.",
+          "alreadyRefunded": "The payment provider refunds a payment only once."
+        },
+        "reason": "Reason",
+        "reasons": {
+          "returned": "Items were returned",
+          "damaged": "Items were damaged",
+          "outOfStock": "Items are not available",
+          "customer": "The customer asked for it",
+          "other": "Another reason"
+        },
+        "note": "Note",
+        "noteHelp": "Only your team sees it.",
+        "submit": "Refund",
+        "submitAmount": "Refund {amount}",
+        "back": "Go back",
+        "asked": "Refund sent to the payment provider",
+        "recorded": "Refund recorded",
+        "refunds": "Refunds",
+        "statuses": {
+          "pending": "Pending",
+          "succeeded": "Refunded",
+          "failed": "Failed"
+        },
+        "by": {
+          "provider": "Through the payment provider",
+          "manual": "Paid back by staff"
+        },
+        "failed": "The payment provider refused. No money moved: try again, or pay the customer back yourself.",
+        "errors": {
+          "shipping": {
+            "aboveMaximum": "This is more than is left of the shipping."
+          },
+          "amount": {
+            "belowMinimum": "Choose items or enter an amount.",
+            "aboveMaximum": "This is more than can be refunded.",
+            "wholeOnly": "The provider refunds only the whole payment. Enter the whole amount, or pay it back yourself."
           }
         }
       }
@@ -2512,7 +2614,11 @@
       "taxIncludedWithRate": "Including {title} ({rate}%)",
       "notFoundTitle": "This order cannot be found",
       "notFound": "Check that the address of this page is complete.",
-      "failedTitle": "Your order cannot be shown right now"
+      "failedTitle": "Your order cannot be shown right now",
+      "shipment": "Sent on {date}",
+      "shipmentLine": "{quantity} × {title}",
+      "track": "Follow the parcel",
+      "refundedAmount": "{amount} of this has been refunded."
     }
   },
   "ui": {

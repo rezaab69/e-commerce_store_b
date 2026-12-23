@@ -40,6 +40,7 @@ export type CartBody = z.output<typeof Cart>;
 type OfferBody = z.output<typeof ShippingOffer>;
 type MethodBody = z.output<typeof CheckoutPaymentMethod>;
 export type OrderBody = z.output<typeof StorefrontOrder>;
+type Shipment = OrderBody['fulfillments'][number];
 export type CheckoutRules = z.output<typeof StorefrontCheckoutSettings>;
 
 export interface CheckoutLook extends PageLook {
@@ -76,6 +77,7 @@ border:1px solid var(--border);border-radius:var(--radius);background:var(--bg)}
 padding-block-start:1rem;border-block-start:1px solid var(--border)}
 .totals dd{margin:0;text-align:end}
 .totals .grand{font-size:1.25rem;font-weight:700}
+.shipments{padding-inline-start:1.25rem}
 .code-form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}
 .code-form>div{flex:1 1 10rem}
 .applied{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 1rem}
@@ -661,6 +663,37 @@ function orderTotals(look: CheckoutLook, order: OrderBody): Html {
   );
 }
 
+/** What was given back, under the total it is taken from; `null` while that is nothing. */
+function refundedOf({ t, formatters }: CheckoutLook, { totals }: OrderBody): Html | null {
+  if (totals.refunded.amount === 0) return null;
+  return markup`<p class="notice">${t('storefront.order.refundedAmount', {
+    amount: formatters.money(moneyOf(totals.refunded)),
+  })}</p>`;
+}
+
+/** What was sent together, when, and where to follow it (CHK-007). */
+function shipmentOf(
+  { t, formatters }: CheckoutLook,
+  { shippedAt, trackingCompany, trackingNumber, trackingUrl, lines }: Shipment,
+): Html {
+  const carrier = [trackingCompany, trackingNumber].filter((text) => text !== '');
+  return markup`<li><p>${t('storefront.order.shipment', {
+    date: formatters.dateTime(new Date(shippedAt), 'long'),
+  })}${carrier.map((text) => markup`<br><bdi>${text}</bdi>`)}${
+    // The platform takes no other address, and the page checks again: staff wrote it.
+    /^https?:\/\//i.test(trackingUrl)
+      ? markup`<br><a href="${trackingUrl}" rel="noopener noreferrer nofollow">${t('storefront.order.track')}</a>`
+      : null
+  }</p>
+<ul>${lines.map(
+    ({ title, variantTitle, quantity }) =>
+      markup`<li>${t('storefront.order.shipmentLine', {
+        quantity: formatters.number(quantity),
+        title: variantTitle === '' ? title : `${title} (${variantTitle})`,
+      })}</li>`,
+  )}</ul></li>`;
+}
+
 /** An order for whoever has its address (CHK-007). */
 export function orderPage(look: CheckoutLook, order: OrderBody): ShopperPage {
   const { t, formatters, locale } = look;
@@ -706,7 +739,12 @@ ${
           t('storefront.order.fulfillment'),
           markup`<p>${delivery}${
             order.shipping === null ? null : markup`<br>${order.shipping.title}`
-          }</p>`,
+          }</p>${
+            order.fulfillments.length === 0
+              ? null
+              : markup`
+<ul class="shipments">${order.fulfillments.map((shipment) => shipmentOf(look, shipment))}</ul>`
+          }`,
         ),
       ]),
   fact(
@@ -731,6 +769,6 @@ ${
 </div>
 <section><h2>${t('storefront.checkout.summary')}</h2>
 ${linesOf(look, lines)}
-${orderTotals(look, order)}</section>`,
+${orderTotals(look, order)}${refundedOf(look, order)}</section>`,
   };
 }

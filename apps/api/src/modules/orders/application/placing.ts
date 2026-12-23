@@ -141,6 +141,9 @@ export class PlaceOrder {
         discount: priced.discount.amount,
         tax: priced.tax.amount,
         total: priced.total.amount,
+        fulfilled: 0,
+        refunded: 0,
+        removed: 0,
       };
     });
     const shipping =
@@ -209,6 +212,8 @@ export class PlaceOrder {
         target,
         amount: amount.amount,
       })),
+      fulfillments: [],
+      refunds: [],
     };
   }
 }

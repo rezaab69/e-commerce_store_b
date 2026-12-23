@@ -4,3 +4,4 @@ export { PlaceOrder } from './application/placing.ts';
 export type { OrderDraft, PlacedOrder } from './application/ports.ts';
 export { OrdersModule, OrdersWorkerModule } from './orders.module.ts';
 export { CustomerTotalsSubscriber } from './interface/customer-totals.subscriber.ts';
+export { MakeRefundProcessor, RefundRequestSubscriber } from './interface/refund-requests.ts';

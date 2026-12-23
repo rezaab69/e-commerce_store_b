@@ -28,3 +28,9 @@ export {
   type TaxLineBreakdown,
   type TotalsBreakdown,
 } from './totals.ts';
+export {
+  calculateRefund,
+  type RefundBreakdown,
+  type RefundError,
+  type RefundInput,
+} from './refunds.ts';

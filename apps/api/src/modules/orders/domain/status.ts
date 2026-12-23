@@ -1,5 +1,6 @@
 // The three statuses of an order and what staff may do with them (commerce flows §7, §8). Every
-// change of a status goes through `transition`: what it does not allow is refused.
+// change of a status that staff ask for goes through `transition`: what it does not allow is refused.
+// What sending and refunding make of an order is in `after-sale.ts`.
 
 type OrderStatus = 'open' | 'archived' | 'cancelled';
 

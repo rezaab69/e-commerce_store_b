@@ -1,7 +1,13 @@
 // What a customer's orders add up to (P4.8.6; CUS-001), kept from the events of orders. It counts
 // the orders again each time instead of adding to a sum, so an event that is late, repeated or out
 // of order leaves the right totals. It lives here and not with customers, which know no orders.
-import { type EventEnvelope, orderCancelled, orderPaid, orderPlaced } from '@sb/contracts';
+import {
+  type EventEnvelope,
+  orderCancelled,
+  orderPaid,
+  orderPlaced,
+  orderRefunded,
+} from '@sb/contracts';
 import { decodeTypeId, ID_PREFIXES } from '@sb/core';
 import { UnrecoverableError } from 'bullmq';
 
@@ -11,7 +17,7 @@ import type { OrderRepository } from '../application/ports.ts';
 
 export class CustomerTotalsSubscriber implements EventSubscriber {
   readonly name = 'orders.customer_totals';
-  readonly events = [orderPlaced, orderPaid, orderCancelled];
+  readonly events = [orderPlaced, orderPaid, orderCancelled, orderRefunded];
   readonly #orders: () => Pick<OrderRepository, 'find' | 'totalsOf'>;
   readonly #customers: Pick<OrderCustomers, 'recount'>;
 

@@ -2,7 +2,12 @@
 // with who did it, and the box in which staff leave notes for each other.
 import { ORDER_COMMENT_MAX_LENGTH } from '@sb/contracts';
 import { Banner, Button, Form, LoadingState, Skeleton, TextareaField, useToast } from '@sb/ui';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { type JSX, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { useFormatter, useTranslations } from 'use-intl';
@@ -11,6 +16,7 @@ import type { AdminApi, MeStore, OrderEvent } from '../api.ts';
 import { Section } from '../catalog/section.tsx';
 import { messageKeyOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
+import { moneyText } from './order-text.ts';
 
 const PAGE_SIZE = 20;
 
@@ -18,11 +24,14 @@ export function OrderTimeline({
   api,
   store,
   orderId,
+  version,
   editable,
 }: {
   readonly api: AdminApi;
   readonly store: MeStore;
   readonly orderId: string;
+  /** Of the order: a new one has something new to tell. */
+  readonly version: number;
   readonly editable: boolean;
 }): JSX.Element {
   const t = useTranslations('admin.orders.timeline');
@@ -30,7 +39,8 @@ export function OrderTimeline({
   const describe = useDescribeEvent();
   const params = { storeId: store.id, orderId };
   const events = useInfiniteQuery({
-    queryKey: ['stores', store.id, 'orders', orderId, 'events'],
+    queryKey: ['stores', store.id, 'orders', orderId, 'events', version],
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       api.listOrderEvents(
         {
@@ -100,6 +110,7 @@ function useDescribeEvent(): (event: OrderEvent) => string {
   const t = useTranslations('admin.orders.timeline');
   const tPage = useTranslations('admin.orders.page');
   const format = useFormatter();
+  const formatters = useStoreFormatters();
   return useCallback(
     ({ type, data }: OrderEvent) => {
       switch (type) {
@@ -117,6 +128,16 @@ function useDescribeEvent(): (event: OrderEvent) => string {
               ? [t('tagsRemoved', { tags: format.list(data.removed) })]
               : []),
           ].join(' ');
+        case 'fulfilled':
+          return t('fulfilled', { count: data.units ?? 0 });
+        case 'refunded':
+        case 'refund_failed': {
+          const amount = data.amount === undefined ? '' : moneyText(formatters, data.amount);
+          if (type === 'refund_failed') return t('refundFailed', { amount });
+          return t(data.refundMethod === 'manual' ? 'refundedByHand' : 'refunded', { amount });
+        }
+        case 'tracking_changed':
+          return t('trackingChanged');
         case 'placed':
         case 'paid':
         case 'archived':
@@ -125,7 +146,7 @@ function useDescribeEvent(): (event: OrderEvent) => string {
           return t(type);
       }
     },
-    [t, tPage, format],
+    [t, tPage, format, formatters],
   );
 }
 

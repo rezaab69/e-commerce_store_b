@@ -106,6 +106,11 @@ const providers = [
     useFactory: (deps: SessionDependencies) => new PaymentSessions(deps),
   },
   {
+    provide: OrderPayments,
+    inject: [PAYMENT_DEPENDENCIES],
+    useFactory: (deps: SessionDependencies) => new OrderPayments(deps),
+  },
+  {
     provide: PaymentNotifications,
     inject: [PAYMENT_DEPENDENCIES, PaymentSessions],
     useFactory: (deps: NotificationDependencies, sessions: PaymentSessions) =>
@@ -137,11 +142,6 @@ class PaymentsQueueCloser implements OnApplicationShutdown {
       provide: PaymentMethods,
       inject: [PAYMENT_DEPENDENCIES],
       useFactory: (deps: SessionDependencies) => new PaymentMethods(deps),
-    },
-    {
-      provide: OrderPayments,
-      inject: [PAYMENT_DEPENDENCIES],
-      useFactory: (deps: SessionDependencies) => new OrderPayments(deps),
     },
   ],
   exports: [OrderPayments, PaymentMethods, PaymentSessions],
@@ -180,6 +180,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     PaymentNightlyScheduleProcessor,
   ],
   exports: [
+    OrderPayments,
     PaymentSessions,
     PaymentCheckProcessor,
     PaymentNotificationProcessor,
