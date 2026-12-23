@@ -1,0 +1,90 @@
+// Tables of the notifications module (data model §7; commerce flows §13; NTF-001): the log of every
+// email a store sent, which also keeps an email from being sent twice, and what each member of staff
+// chose to be told about. The log is not partitioned: PostgreSQL would then keep the deduplication
+// key unique within a month only (data model §1.5); rows are deleted after 90 days (security §9).
+// Timestamps have no database default: the writer sets them from its injected clock.
+import { sql } from 'drizzle-orm';
+import { boolean, check, index, integer, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+
+import { tenantTable } from '../../tenant-table.ts';
+import { citext } from '../columns.ts';
+
+export const NOTIFICATION_TYPES = [
+  'order_confirmation',
+  'shipping_confirmation',
+  'shipping_update',
+  'order_cancelled',
+  'order_refunded',
+  'sign_in_code',
+  'staff_new_order',
+] as const;
+
+export const EMAIL_STATUSES = [
+  'queued',
+  'sending',
+  'sent',
+  'failed',
+  'bounced',
+  'complained',
+] as const;
+
+/** One email to one recipient. Its text is not kept: a sign-in code must not be. */
+export const emailMessages = tenantTable(
+  'email_messages',
+  {
+    type: text({ enum: NOTIFICATION_TYPES }).notNull(),
+    /** Sent by staff to themselves, to see what it looks like. */
+    isTest: boolean().notNull(),
+    toEmail: citext().notNull(),
+    /** Null until it was written, when it is sent. */
+    subject: text(),
+    status: text({ enum: EMAIL_STATUSES }).notNull(),
+    attempts: integer().notNull(),
+    /** Until when the worker that is sending it is left alone. */
+    leasedUntil: timestamp({ withTimezone: true }),
+    provider: text(),
+    /** The `Message-ID` it was sent with. */
+    providerMessageId: text(),
+    /** What the mail server said, when it was refused or came back. */
+    error: text(),
+    relatedType: text({ enum: ['order', 'sign_in_code'] }),
+    relatedId: uuid(),
+    /** The shipment or the refund of the order it is about. */
+    detailId: uuid(),
+    /** The event and the recipient: what may be sent once. */
+    dedupeKey: text().notNull(),
+    sentAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('email_messages_store_id_dedupe_key_key').on(table.storeId, table.dedupeKey),
+    index('email_messages_store_id_created_at_idx').on(table.storeId, table.createdAt, table.id),
+    check(
+      'email_messages_type_check',
+      sql`type in ('order_confirmation', 'shipping_confirmation', 'shipping_update', 'order_cancelled', 'order_refunded', 'sign_in_code', 'staff_new_order')`,
+    ),
+    check(
+      'email_messages_status_check',
+      sql`status in ('queued', 'sending', 'sent', 'failed', 'bounced', 'complained')`,
+    ),
+    check('email_messages_lease_check', sql`(status = 'sending') = (leased_until is not null)`),
+    check(
+      'email_messages_related_check',
+      sql`(related_type is null) = (related_id is null) and (detail_id is null or related_type = 'order')`,
+    ),
+  ],
+);
+
+/** What a member of staff chose; without a row the default of their role holds. */
+export const notificationPreferences = tenantTable(
+  'notification_preferences',
+  {
+    userId: uuid().notNull(),
+    newOrder: boolean().notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('notification_preferences_store_id_user_id_key').on(table.storeId, table.userId),
+  ],
+);

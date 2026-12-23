@@ -2,6 +2,7 @@ import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
+import { StoreSender } from './notification-settings.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
 import { inertTransaction } from '../../../../test/inert-transaction.ts';
 
@@ -235,6 +236,27 @@ describe('the checkout settings (CHK-011)', () => {
     await expect(useCases.updateCheckoutSettings.execute(nowhere, 1, {})).resolves.toMatchObject({
       ok: false,
       error: { code: 'not_found' },
+    });
+  });
+});
+
+describe('the settings of notifications (NTF-001)', () => {
+  it('name the sender, at the version read, and tell the contact address with it', async () => {
+    const { bed, useCases } = await world();
+
+    await expect(useCases.getNotificationSettings.execute()).resolves.toEqual({
+      senderName: '',
+      version: 1,
+    });
+    await expect(
+      useCases.updateNotificationSettings.execute(1, { senderName: 'Northwind' }),
+    ).resolves.toEqual({ kind: 'updated', settings: { senderName: 'Northwind', version: 2 } });
+    await expect(
+      useCases.updateNotificationSettings.execute(1, { senderName: 'Too late' }),
+    ).resolves.toMatchObject({ kind: 'conflict', current: { senderName: 'Northwind' } });
+    await expect(new StoreSender(bed.deps).current()).resolves.toEqual({
+      senderName: 'Northwind',
+      contactEmail: '',
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
   DISCOUNT_ROUTES,
+  NOTIFICATION_ROUTES,
   ORDER_ROUTES,
   PAYMENT_ROUTES,
   SHIPPING_ROUTES,
@@ -39,6 +40,7 @@ const ADMIN_ROUTES = [
   ...SETTINGS_ROUTES,
   ...CATALOG_ROUTES,
   ...COLLECTION_ROUTES,
+  ...NOTIFICATION_ROUTES,
   ...ORDER_ROUTES,
   ...CUSTOMER_ROUTES,
   ...DISCOUNT_ROUTES,
@@ -136,6 +138,78 @@ export function checkoutSettingsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'checkout'] as const,
     queryFn: ({ signal }) => api.getCheckoutSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function notificationSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'getNotificationSettings'>,
+  readonly ['stores', string, 'settings', 'notifications']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'notifications'] as const,
+    queryFn: ({ signal }) => api.getNotificationSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function notificationPreferencesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'getNotificationPreferences'>,
+  readonly ['stores', string, 'notifications', 'preferences']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'notifications', 'preferences'] as const,
+    queryFn: ({ signal }) => api.getNotificationPreferences({ params: { storeId } }, { signal }),
+  });
+}
+
+export function notificationTemplatesQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'listNotificationTemplates'>,
+  readonly ['stores', string, 'notifications', 'templates']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'notifications', 'templates'] as const,
+    queryFn: ({ signal }) => api.listNotificationTemplates({ params: { storeId } }, { signal }),
+  });
+}
+
+export type NotificationType = Answer<'previewNotification'>['type'];
+
+export function notificationPreviewQuery(
+  api: AdminApi,
+  storeId: string,
+  type: NotificationType,
+): AdminQuery<
+  Answer<'previewNotification'>,
+  readonly ['stores', string, 'notifications', 'preview', NotificationType]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'notifications', 'preview', type] as const,
+    queryFn: ({ signal }) => api.previewNotification({ params: { storeId, type } }, { signal }),
+  });
+}
+
+export type EmailMessage = Answer<'listEmailMessages'>['data'][number];
+
+export function emailMessagesQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listEmailMessages'>,
+): AdminQuery<
+  Answer<'listEmailMessages'>,
+  readonly ['stores', string, 'notifications', 'messages', ListQuery<'listEmailMessages'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'notifications', 'messages', query] as const,
+    queryFn: ({ signal }) => api.listEmailMessages({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
   });
 }
 

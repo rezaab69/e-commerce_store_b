@@ -69,7 +69,8 @@
       "settingsPayments": "Payments",
       "settingsShipping": "Shipping & delivery",
       "settingsTaxes": "Taxes",
-      "settingsCheckout": "Checkout"
+      "settingsCheckout": "Checkout",
+      "settingsNotifications": "Notifications"
     },
     "home": {
       "title": "Home",
@@ -348,7 +349,8 @@
         "settingsPayments": "How shoppers pay: online, on delivery or by bank transfer.",
         "settingsShipping": "Where you ship and what it costs.",
         "settingsTaxes": "Tax rates, and whether prices include tax.",
-        "settingsCheckout": "What shoppers are asked for when they place an order."
+        "settingsCheckout": "What shoppers are asked for when they place an order.",
+        "settingsNotifications": "The emails shoppers and staff get, and who they come from."
       },
       "general": {
         "title": "General",
@@ -858,6 +860,85 @@
         "orderNotesHelp": "A field for wishes about the order, such as where to leave the parcel.",
         "marketingOptInHelp": "Shoppers can tick a box to get news and offers. It is never ticked for them.",
         "termsRequiredHelp": "Shoppers must tick a box to accept your terms and conditions before they can place an order.",
+        "saved": "Settings saved",
+        "saveFailed": "The settings were not saved",
+        "conflictTitle": "The store’s settings changed while you were here",
+        "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save"
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "The emails that shoppers and staff get about orders.",
+        "loading": "Loading notifications",
+        "loadFailed": "The notifications could not be loaded",
+        "retry": "Try again",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "sender": "Sender",
+        "senderHelp": "Answers go to the store’s contact email, which you set under General.",
+        "fields": {
+          "senderName": "Sender name",
+          "newOrder": "Email me about new orders"
+        },
+        "senderNameHelp": "The name shoppers see. Leave it empty to use the store’s name.",
+        "you": "Your notifications",
+        "newOrderHelp": "Only you are affected. Everyone who can see orders chooses for themselves.",
+        "preferenceSaved": "Your choice is saved",
+        "preferenceFailed": "Your choice was not saved",
+        "emails": "Emails",
+        "emailsHelp": "Each one is sent by itself when it happens, in the shopper’s language and with your theme’s logo and color.",
+        "audiences": {
+          "shopper": "To the shopper",
+          "staff": "To staff"
+        },
+        "types": {
+          "orderConfirmation": "Order confirmation",
+          "shippingConfirmation": "Shipping confirmation",
+          "shippingUpdate": "New tracking details",
+          "orderCancelled": "Order cancelled",
+          "orderRefunded": "Order refunded",
+          "signInCode": "Sign-in code",
+          "staffNewOrder": "New order"
+        },
+        "preview": "Preview",
+        "previewOf": "Preview: {email}",
+        "sendTest": "Send test",
+        "sendTestOf": "Send test: {email}",
+        "testSent": "The test is on its way to {to}",
+        "testFailed": "The test was not sent",
+        "previewDialog": {
+          "description": "With a made-up order.",
+          "from": "From",
+          "replyTo": "Answers go to",
+          "subject": "Subject",
+          "frame": "The email",
+          "failed": "The preview could not be loaded",
+          "close": "Close"
+        },
+        "log": {
+          "title": "Sent emails",
+          "help": "The emails of the last 90 days.",
+          "empty": "No email was sent yet.",
+          "pages": "Pages of sent emails",
+          "test": "Test",
+          "columns": {
+            "email": "Email",
+            "to": "To",
+            "status": "Status",
+            "created": "Created"
+          },
+          "noSubject": "Not written yet",
+          "order": "View order",
+          "statuses": {
+            "queued": "Waiting",
+            "sending": "Being sent",
+            "sent": "Sent",
+            "failed": "Not sent",
+            "bounced": "Came back",
+            "complained": "Marked as spam"
+          }
+        },
         "saved": "Settings saved",
         "saveFailed": "The settings were not saved",
         "conflictTitle": "The store’s settings changed while you were here",
@@ -2373,6 +2454,65 @@
       "body": "Enter this code to sign in to your account at {storeName}. It works once, for 10 minutes.",
       "ignore": "If you did not ask for it, ignore this email, and give the code to no one.",
       "footer": "You receive this email because someone asked to sign in to {storeName} with this address."
+    },
+    "order": {
+      "items": "Items",
+      "quantity": "Quantity: {quantity, number}",
+      "subtotal": "Subtotal",
+      "discount": "Discount",
+      "minus": "−{amount}",
+      "shipping": "Shipping",
+      "tax": "Tax",
+      "taxIncluded": "Tax included",
+      "total": "Total",
+      "refunded": "Refunded",
+      "shippingAddress": "Shipping address",
+      "payment": "Payment: {method}",
+      "note": "Note from the customer",
+      "view": "View your order",
+      "shipment": "In this package",
+      "tracking": "Tracking",
+      "track": "Track your package",
+      "footer": "You receive this email because of your order at {storeName}."
+    },
+    "orderConfirmation": {
+      "subject": "Order {name} confirmed",
+      "title": "Thank you for your order",
+      "body": "{storeName} received your order {name}. You will get another email when it is on its way.",
+      "bodyNoShipping": "{storeName} received your order {name}."
+    },
+    "shippingConfirmation": {
+      "subject": "{complete, select, yes {Your order {name} is on its way} other {A part of your order {name} is on its way}}",
+      "title": "{complete, select, yes {Your order is on its way} other {A part of your order is on its way}}",
+      "body": "{complete, select, yes {{storeName} sent your order {name}.} other {{storeName} sent a part of your order {name}. You will get another email when the rest is on its way.}}"
+    },
+    "shippingUpdate": {
+      "subject": "New tracking details for your order {name}",
+      "title": "The tracking details changed",
+      "body": "{storeName} changed the tracking details of a package from your order {name}."
+    },
+    "orderCancelled": {
+      "subject": "Your order {name} was cancelled",
+      "title": "Your order was cancelled",
+      "body": "{reason, select, customer {As you asked, {storeName} cancelled your order {name}.} out_of_stock {{storeName} had to cancel your order {name}, because it can no longer be delivered.} unpaid {{storeName} cancelled your order {name}, because it was not paid.} other {{storeName} cancelled your order {name}.}}",
+      "refund": "You will get another email when your payment is given back."
+    },
+    "orderRefunded": {
+      "subject": "A refund for your order {name}",
+      "title": "{amount} was refunded",
+      "body": "{storeName} refunded {amount} for your order {name}.",
+      "provider": "The money goes back to where you paid from. It can take a few days to arrive."
+    },
+    "staffNewOrder": {
+      "subject": "New order {name}: {total}",
+      "title": "New order {name}",
+      "body": "{customer} placed an order at {storeName}.",
+      "unpaid": "It is not paid yet.",
+      "view": "Open the order",
+      "footer": "You receive this email because you work at {storeName}. Choose what you are told about under Settings → Notifications."
+    },
+    "test": {
+      "subject": "[Test] {subject}"
     }
   },
   "storefront": {

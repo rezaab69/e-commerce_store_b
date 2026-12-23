@@ -1,4 +1,5 @@
 // The public interface of the themes module (system architecture §6.2): the only file other
 // modules may import. Export the NestJS module and what other modules may call.
 export { type ShownTheme, ShownThemes } from './application/shown-themes.ts';
-export { ThemesModule } from './themes.module.ts';
+export { themeLook } from './application/theme-look.ts';
+export { ThemesModule, ThemesWorkerModule } from './themes.module.ts';

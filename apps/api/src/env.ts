@@ -74,6 +74,24 @@ const apiEnvSchema = z.object({
   SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
   /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
   EMAIL_FROM: z.string().min(3).max(200),
+  /**
+   * Where mail servers return email they could not deliver (the envelope's sender); the address of
+   * `EMAIL_FROM` when not set. Set it with `BOUNCE_MAILBOX_URL`, the mailbox it arrives in.
+   */
+  BOUNCE_ADDRESS: z.email().optional(),
+  /**
+   * The mailbox of returned email and spam complaints, which the worker reads every five minutes
+   * (P4.10.4): `imaps://user:password@host:993`, with `/Folder` when it is not the inbox. Without
+   * it, only what a mail server refuses at once is known.
+   */
+  BOUNCE_MAILBOX_URL: envUrl({ protocols: ['imap', 'imaps'] }).optional(),
+  /** Where shoppers reach a store, for the links in emails, with its hostname for `{domain}`. */
+  STOREFRONT_URL: z
+    .string()
+    .regex(/^https?:\/\/\{domain\}(?::\d{1,5})?$/, {
+      error: 'must be an address such as https://{domain} or http://{domain}:3000',
+    })
+    .default('https://{domain}'),
   /** S3-compatible object storage of the media originals (system architecture §12), as the processes reach it. */
   STORAGE_ENDPOINT: envUrl({ protocols: ['http', 'https'] }),
   /** Where browsers reach the storage, for pre-signed uploads; `STORAGE_ENDPOINT` when not set. */
@@ -152,6 +170,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   // Mailpit catches every email; its inbox is http://localhost:8025.
   SMTP_URL: 'smtp://127.0.0.1:1025',
   EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',
+  STOREFRONT_URL: 'http://{domain}:3000',
   // RustFS and imgproxy of `pnpm infra:up`, with the root .env.example's credentials and keys.
   STORAGE_ENDPOINT: 'http://127.0.0.1:9000',
   STORAGE_BUCKET: 'storebuilder-media',

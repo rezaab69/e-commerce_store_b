@@ -27,6 +27,7 @@ type NavigationLabel =
   | 'settingsLocations'
   | 'settingsCustomerAccounts'
   | 'settingsCheckout'
+  | 'settingsNotifications'
   | 'settingsPayments'
   | 'settingsShipping'
   | 'settingsTaxes';
@@ -49,6 +50,7 @@ type NavigationPath =
   | '/stores/$storeId/settings/locations'
   | '/stores/$storeId/settings/customer-accounts'
   | '/stores/$storeId/settings/checkout'
+  | '/stores/$storeId/settings/notifications'
   | '/stores/$storeId/settings/payments'
   | '/stores/$storeId/settings/shipping'
   | '/stores/$storeId/settings/taxes';
@@ -56,8 +58,8 @@ type NavigationPath =
 export interface NavigationEntry {
   readonly label: NavigationLabel;
   readonly to: NavigationPath;
-  /** Shown only to a role with this permission. */
-  readonly permission: Permission;
+  /** Shown only to a role with this permission, or with any of several. */
+  readonly permission: Permission | readonly Permission[];
   /** Marked as outside the plan unless the store's plan includes it. */
   readonly entitlement?: FeatureKey;
   /** Shown only while this feature flag is on in the store. */
@@ -148,6 +150,12 @@ const NAVIGATION: readonly NavigationEntry[] = [
         permission: 'settings:read',
       },
       {
+        label: 'settingsNotifications',
+        to: '/stores/$storeId/settings/notifications',
+        // Whoever sees orders chooses there what they are told about.
+        permission: ['settings:read', 'orders:read'],
+      },
+      {
         label: 'settingsPayments',
         to: '/stores/$storeId/settings/payments',
         permission: 'payments:manage',
@@ -167,7 +175,9 @@ const NAVIGATION: readonly NavigationEntry[] = [
 ];
 
 function allows(store: MeStore, entry: NavigationEntry): boolean {
-  if (!store.permissions.includes(entry.permission)) return false;
+  const { permission } = entry;
+  const permissions = typeof permission === 'string' ? [permission] : permission;
+  if (!permissions.some((each) => can(store, each))) return false;
   return entry.flag === undefined || store.flags[entry.flag] === true;
 }
 

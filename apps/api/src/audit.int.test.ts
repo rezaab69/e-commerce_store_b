@@ -472,6 +472,11 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
   updateGeneralSettings: () => changeSettings('general', { legalName: 'Audited Lamps GmbH' }),
   updateCheckoutSettings: () => changeSettings('checkout', { termsRequired: true }),
+  updateNotificationSettings: () => changeSettings('notifications', { senderName: 'The lamps' }),
+  updateNotificationPreferences: () =>
+    as(merchant.cookie)('PUT', storePath('/notifications/preferences'), { newOrder: false }),
+  sendTestNotification: () =>
+    as(merchant.cookie)('POST', storePath('/notifications/templates/order_confirmation/test')),
   updateCustomerAccountsSettings: () => changeSettings('customer-accounts', { enabled: false }),
   updateMember: async () => {
     const person = await harness.staff(merchant, 'analyst', 'promoted');

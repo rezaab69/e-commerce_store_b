@@ -6,6 +6,7 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
+import { emailedOrderPage, emailedSubjects } from '../support/mail.ts';
 import {
   type CreatedProduct,
   createProduct,
@@ -70,14 +71,18 @@ test.describe.serial('after the sale', () => {
   });
 
   /** Buys two lanterns as a guest: 800,000, a tenth of tax and 50,000 of shipping. */
-  async function buy(page: Page, method: RegExp): Promise<{ name: string; url: string }> {
+  async function buy(
+    page: Page,
+    method: RegExp,
+    email: string,
+  ): Promise<{ name: string; url: string }> {
     for (const quantity of ['1', '2']) {
       await page.goto(storeUrl(handle, `/products/${lantern.handle}`));
       await page.getByRole('button', { name: 'Add to cart' }).click();
       await expect(page.locator('.cart-line').getByRole('spinbutton')).toHaveValue(quantity, FIRST);
     }
     await page.goto(storeUrl(handle, '/checkout'));
-    await page.getByLabel('Email', { exact: true }).fill('ada@example.test', FIRST);
+    await page.getByLabel('Email', { exact: true }).fill(email, FIRST);
     await page.getByLabel('Last name').first().fill('Lovelace');
     await page.getByLabel('City').first().fill('Tehran');
     await page.getByLabel('Address', { exact: true }).first().fill('12 Valiasr Street');
@@ -102,8 +107,11 @@ test.describe.serial('after the sale', () => {
   const button = (within: Page | Locator, name: string | RegExp) =>
     within.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) });
 
-  test('J5: sends an order in two parcels, which the shopper follows', async ({ page }) => {
-    const order = await buy(page, /Cash on delivery/);
+  test('J5: sends an order in two parcels, which the shopper follows', async ({ page }, info) => {
+    const ada = `ada-${info.project.name}-${RUN}@example.test`;
+    const order = await buy(page, /Cash on delivery/, ada);
+    // The email after buying leads back to the order's page (NTF-001).
+    expect(await emailedOrderPage(ada)).toBe(order.url);
     await openOrder(page, order.name);
     await button(page, 'Fulfill').click();
     const dialog = page.getByRole('dialog', { name: `Fulfill order ${order.name}` });
@@ -168,12 +176,25 @@ test.describe.serial('after the sale', () => {
     await page.goto(order.url);
     await expect(page.getByText(/440,000.* of this has been refunded/)).toBeVisible(FIRST);
     await expectAccessible(page);
+    // One email for each thing that happened, and no more.
+    await expect
+      .poll(() => emailedSubjects(ada), FIRST)
+      .toEqual(
+        [
+          `Order ${order.name} confirmed`,
+          `A part of your order ${order.name} is on its way`,
+          `New tracking details for your order ${order.name}`,
+          `Your order ${order.name} is on its way`,
+          `A refund for your order ${order.name}`,
+        ].sort(),
+      );
   });
 
   test('J6: cancels a paid order and gives its money back through the gateway', async ({
     page,
-  }) => {
-    const order = await buy(page, /Pay online/);
+  }, info) => {
+    const grace = `grace-${info.project.name}-${RUN}@example.test`;
+    const order = await buy(page, /Pay online/, grace);
     await openOrder(page, order.name);
     await button(page, 'Cancel order').click();
     const cancel = page.getByRole('dialog', { name: `Cancel order ${order.name}?` });
@@ -203,5 +224,14 @@ test.describe.serial('after the sale', () => {
     await page.goto(order.url);
     await expect(page.getByText('This order was cancelled.')).toBeVisible(FIRST);
     await expect(page.getByText(/930,000.* of this has been refunded/)).toBeVisible();
+    await expect
+      .poll(() => emailedSubjects(grace), FIRST)
+      .toEqual(
+        [
+          `Order ${order.name} confirmed`,
+          `Your order ${order.name} was cancelled`,
+          `A refund for your order ${order.name}`,
+        ].sort(),
+      );
   });
 });

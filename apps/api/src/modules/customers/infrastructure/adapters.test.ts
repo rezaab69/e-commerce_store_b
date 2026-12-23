@@ -1,43 +1,13 @@
 import { createUuidV7Generator, manualClock } from '@sb/core';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EmailMessage } from '../../../runtime/email/email.ts';
 import { InProcessRateLimiter } from '../../../runtime/http/rate-limit.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { BucketSignInLimiter } from './bucket-sign-in-limiter.ts';
 import { QueuedSignInCodes, signInCodeEmailJob } from './customer-jobs.ts';
-import { LocalizedSignInCodeSender } from './sign-in-code-sender.ts';
 
 const clock = manualClock(new Date('2026-12-22T10:00:00.000Z'));
 const ids = createUuidV7Generator({ clock });
-
-describe('the email with a sign-in code (IDN-013)', () => {
-  it('names the store and shows the code, in the subject too', async () => {
-    const sent: EmailMessage[] = [];
-    const sender = new LocalizedSignInCodeSender({
-      send: (message) => {
-        sent.push(message);
-        return Promise.resolve();
-      },
-      close: () => undefined,
-    });
-
-    await sender.send({
-      to: 'ada@example.test',
-      code: '012345',
-      storeName: 'Lamps <& Co>',
-      locale: 'xx',
-    });
-
-    expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({
-      to: 'ada@example.test',
-      subject: '012345 is your sign-in code for Lamps <& Co>',
-    });
-    expect(sent[0]?.text).toContain('012345');
-    expect(sent[0]?.html).toContain('Lamps &lt;&amp; Co&gt;');
-  });
-});
 
 describe('the limits on signing in', () => {
   it('count each subject on its own, and say how long to wait', async () => {

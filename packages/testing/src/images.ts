@@ -10,3 +10,6 @@ export const STORAGE_IMAGE = 'rustfs/rustfs:1.0.5';
 export const IMGPROXY_IMAGE = 'darthsim/imgproxy:v4.0.24';
 
 export const SEARCH_IMAGE = 'getmeili/meilisearch:v1.56.2';
+
+/** For tests alone: nothing local reads returned email. */
+export const MAILBOX_IMAGE = 'dovecot/dovecot:2.4.2';

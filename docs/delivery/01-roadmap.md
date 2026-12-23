@@ -340,7 +340,7 @@ From [Product vision §11](../product/01-product-vision-and-scope.md#11-assumpti
 | D3 Hosting and data residency | P0-WP8 | Before the M1 gate (deferred from P0 on 2026-11-22: no dependency on a hosted provider for now) |
 | D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | With D3 for staging; final before P5-WP7 |
 | D2 Launch payment gateway | P4-WP6 | Decided 2026-12-22: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)) |
-| D8 Email provider | P4-WP10 | During P4 |
+| D8 Email provider | P4-WP10 | Decided 2026-12-23: any SMTP relay (ADR-022) |
 | D1 Launch market and languages | P6-WP9, P7-WP9; legal review | By the M1 gate |
 | D5 Pricing and plans · D6 Commercial model | P7-WP1, P7-WP2 | Start of P7 |
 

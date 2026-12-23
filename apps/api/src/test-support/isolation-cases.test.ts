@@ -55,6 +55,7 @@ const victim: StoreIdentifiers = {
   fulfillmentId: 'ful_ord_victim',
   orderToken: 'order-token',
   returnUrl: 'https://store.example/checkout/return',
+  type: 'order_confirmation',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -89,6 +90,7 @@ const attacker: StoreIdentifiers = {
   fulfillmentId: 'ful_ord_attacker',
   orderToken: 'other-order-token',
   returnUrl: 'https://other.example/checkout/return',
+  type: 'order_confirmation',
 };
 
 const getThing = defineRoute({

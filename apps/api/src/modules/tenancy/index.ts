@@ -3,6 +3,8 @@
 export { GetCheckoutSettings } from './application/checkout-settings.ts';
 export { OrderNumbers } from './infrastructure/order-numbers.ts';
 export { GetCustomerAccounts } from './application/customer-accounts.ts';
+export { StoreSender } from './application/notification-settings.ts';
+export { StoreStaff } from './application/store-staff.ts';
 export { GetTaxSettings } from './application/tax-settings.ts';
 export { ProvisioningSteps } from './application/provisioning-steps.ts';
 export { StoreDirectory } from './infrastructure/store-directory.ts';

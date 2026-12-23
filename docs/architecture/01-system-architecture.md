@@ -327,7 +327,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | Queue | Work | Notes |
 | --- | --- | --- |
 | `events` | Outbox fan-out to subscribers | Ordering preserved per aggregate (§10.1); 8 attempts, exponential backoff from 2 s |
-| `email` | Rendering and sending; a shopper's sign-in code is made here, so the queue never holds it (`email.customer_sign_in_code`) | Rate-limited per provider |
+| `email` | Rendering and sending: one job per email of the log (`email.notification`, P4-WP10); a shopper's sign-in code is made here, so the queue never holds it (`email.customer_sign_in_code`) | Rate-limited per provider |
 | `search-index` | Syncs of each store's queued changes (`search-index.sync`), reindexes of a store (`search-index.reindex_store`) and of every store (`search-index.reindex_all`, `search-index.reindex_build`), consistency checks (`search-index.check`) | One job at a time across every worker (BullMQ global concurrency 1), so that index writes never overtake each other; long work is a chain of short jobs; rebuildable from the database (§11) |
 | `storefront-cache` | Tag invalidation in the storefront's shared cache and the CDN purge of an event's store (`storefront-cache.invalidate`, P3-WP9) | Enqueued by the `storefront.invalidate_cache` subscriber after the event's unit commits; 8 attempts, exponential backoff from 250 ms, for the five seconds of NFR-PERF-10 |
 | `payments` | Asking a provider about an open payment (`payments.check`), processing a notification (`payments.process_notification`); P4-WP6. Making an order of a payment or opening its cart again (`payments.settle_checkout`), at every outcome and at the end of the payment's time; P4-WP7 | Serialized per payment by a lease on the session's row, never by a transaction held open; 6 attempts, exponential backoff from 30 s. A check comes back every minute for five minutes, then every five, until the payment ends |
@@ -340,6 +340,8 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 A job definition may carry a schedule: a cron pattern in UTC. Every worker registers the schedules of its jobs at start (`upsertJobScheduler`, keyed by the job's name), and BullMQ keeps one of each. The first scheduled jobs are:
 
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
+- `scheduled.returned_email` (every 5 minutes): reads what mail servers sent back to the bounce mailbox, when there is one (P4-WP10, ADR-022).
+- `scheduled.email_log_cleanup` (daily at 05:40 UTC): a job for each store deletes its emails of more than 90 days ago (security §9).
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 - `scheduled.media_cleanup` (daily at 04:20 UTC): pages through the stores and queues one `media.cleanup` job for each (§12).
 - `scheduled.search_consistency` (hourly at :35): pages through the stores and queues one `search-index.check` job for each (§11).
@@ -388,7 +390,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
-| `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates and the delivery log in P4-WP10 | SMTP: Mailpit locally, any relay elsewhere; one transactional provider later | Others |
+| `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates, the delivery log and the reading of returned email (P4-WP10) | SMTP: Mailpit locally, any relay elsewhere (ADR-022) | A hosted provider |
 | `SmsProvider` | `notifications` | — (P9) | Market-specific |
 | `SearchEngine` | `search` | Meilisearch | OpenSearch |
 | `ObjectStorage` | `media` | S3-compatible | Any S3-compatible service |

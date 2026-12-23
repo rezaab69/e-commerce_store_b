@@ -1,6 +1,6 @@
-// The worker side of the customers module (P4-WP3; system architecture §10.2): the email with a
-// sign-in code, and the nightly deletion of each store's ended codes and sessions, in batches, each
-// in a unit of work of its own.
+// The worker side of the customers module (P4-WP3; system architecture §10.2): the nightly
+// deletion of each store's ended codes and sessions, in batches, each in a unit of work of its own.
+// The email with a sign-in code is written by the notifications module (P4-WP10).
 import { Inject, Injectable } from '@nestjs/common';
 import type { Clock, Uuid } from '@sb/core';
 import type { z } from 'zod';
@@ -13,57 +13,11 @@ import {
   type StoreStep,
 } from '../../../runtime/queue/tenant-job.ts';
 import type { JobProcessor } from '../../../runtime/queue/worker-host.ts';
-import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { CLOCK } from '../../../runtime/tokens.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
-import type { SignInCodeSender } from '../application/ports.ts';
 import { RETENTION_BATCH, SignInUseCases } from '../application/sign-in.ts';
-import { CUSTOMERS_SCHEDULED_QUEUE, SIGN_IN_CODE_SENDER } from '../customers.tokens.ts';
-import {
-  signInCleanupJob,
-  signInCleanupScheduleJob,
-  signInCodeEmailJob,
-} from '../infrastructure/customer-jobs.ts';
-
-@Injectable()
-export class SignInCodeEmailProcessor extends SteppedTenantJobProcessor<
-  typeof signInCodeEmailJob.data
-> {
-  readonly job = signInCodeEmailJob;
-  readonly #signIn: SignInUseCases;
-  readonly #stores: Pick<StoreDirectory, 'publicStore'>;
-  readonly #sender: SignInCodeSender;
-
-  constructor(
-    @Inject(SignInUseCases) signIn: SignInUseCases,
-    @Inject(UnitOfWork) units: UnitOfWork,
-    @Inject(StoreDirectory) stores: Pick<StoreDirectory, 'publicStore'>,
-    @Inject(SIGN_IN_CODE_SENDER) sender: SignInCodeSender,
-  ) {
-    super(units);
-    this.#signIn = signIn;
-    this.#stores = stores;
-    this.#sender = sender;
-  }
-
-  protected async processSteps(
-    { codeId }: z.output<typeof signInCodeEmailJob.data>,
-    { store, inStore }: { readonly store: StoreContext; readonly inStore: StoreStep },
-  ): Promise<{ readonly outcome: 'sent' | 'skipped' }> {
-    const profile = await this.#stores.publicStore(store.storeId);
-    if (profile === null) return { outcome: 'skipped' };
-    // Verified boundary: the job's schema checked that the identifier is a UUID.
-    const issued = await inStore(() => this.#signIn.issueCode(codeId as Uuid));
-    if (issued === null) return { outcome: 'skipped' };
-    await this.#sender.send({
-      to: issued.email,
-      code: issued.code,
-      storeName: profile.name,
-      locale: issued.locale ?? profile.defaultLocale,
-    });
-    return { outcome: 'sent' };
-  }
-}
+import { CUSTOMERS_SCHEDULED_QUEUE } from '../customers.tokens.ts';
+import { signInCleanupJob, signInCleanupScheduleJob } from '../infrastructure/customer-jobs.ts';
 
 /** Batches per job: a store with more to delete finishes the next night. */
 const MAX_BATCHES = 100;

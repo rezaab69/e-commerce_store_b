@@ -47,21 +47,31 @@ class ThemeRegistrations implements OnModuleInit {
   }
 }
 
+const catalogProvider = {
+  provide: PostgresThemeCatalog,
+  inject: [DATABASE, CLOCK, LOGGER],
+  useFactory: (db: RuntimeDatabase, clock: Clock, logger: Logger) =>
+    new PostgresThemeCatalog(db, clock, {
+      onChangedVersion: (message) => {
+        logger.warn({ event: 'themes.released_version_changed' }, message);
+      },
+    }),
+};
+
+const shownThemesProvider = {
+  // The theme as shoppers see it (P3-WP3).
+  provide: ShownThemes,
+  inject: [UnitOfWork, PostgresThemeCatalog],
+  useFactory: (units: UnitOfWork, catalog: PostgresThemeCatalog) =>
+    new ShownThemes({ themes: themeRepositoryOf(units), catalog }),
+};
+
 /** The themes module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [TenancyModule, BillingModule],
   controllers: [ThemesController],
   providers: [
-    {
-      provide: PostgresThemeCatalog,
-      inject: [DATABASE, CLOCK, LOGGER],
-      useFactory: (db: RuntimeDatabase, clock: Clock, logger: Logger) =>
-        new PostgresThemeCatalog(db, clock, {
-          onChangedVersion: (message) => {
-            logger.warn({ event: 'themes.released_version_changed' }, message);
-          },
-        }),
-    },
+    catalogProvider,
     {
       provide: THEME_USE_CASES,
       inject: [CLOCK, ID_GENERATOR, UnitOfWork, PostgresThemeCatalog, EntitlementsService],
@@ -84,15 +94,16 @@ class ThemeRegistrations implements OnModuleInit {
         });
       },
     },
-    {
-      // The theme as shoppers see it (P3-WP3).
-      provide: ShownThemes,
-      inject: [UnitOfWork, PostgresThemeCatalog],
-      useFactory: (units: UnitOfWork, catalog: PostgresThemeCatalog) =>
-        new ShownThemes({ themes: themeRepositoryOf(units), catalog }),
-    },
+    shownThemesProvider,
     ThemeRegistrations,
   ],
   exports: [ShownThemes],
 })
 export class ThemesModule {}
+
+/** The themes module of the worker: emails take the look of the published theme (P4-WP10). */
+@Module({
+  providers: [catalogProvider, shownThemesProvider],
+  exports: [ShownThemes],
+})
+export class ThemesWorkerModule {}

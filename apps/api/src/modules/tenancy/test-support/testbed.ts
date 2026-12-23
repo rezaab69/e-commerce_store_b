@@ -418,6 +418,8 @@ class InMemoryStoreSettings {
   readonly off = new Set<Uuid>();
   /** The checkout settings of stores that changed them. */
   readonly checkouts = new Map<Uuid, CheckoutDocument>();
+  /** The names of senders that were set. */
+  readonly senders = new Map<Uuid, string>();
   #current: Uuid | null = null;
 
   open(storeId: Uuid, weightUnit: GeneralSettingsRecord['weightUnit'] = 'kg'): void {
@@ -469,6 +471,22 @@ class InMemoryStoreSettings {
         if (enabled) this.off.delete(storeId);
         else this.off.add(storeId);
         return Promise.resolve({ enabled, version });
+      },
+      readNotifications: () => {
+        const row = rows.get(storeId);
+        return Promise.resolve(
+          row === undefined
+            ? null
+            : { senderName: this.senders.get(storeId) ?? '', version: row.version },
+        );
+      },
+      writeNotifications: ({ senderName }, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.senders.set(storeId, senderName);
+        return Promise.resolve({ senderName, version });
       },
       readCheckout: () => {
         const row = rows.get(storeId);

@@ -454,6 +454,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     menuHandle: menuId,
     // A sitemap's kind of resource: each store's lists its own products.
     resource: 'products',
+    // A type of email: each store's look like itself.
+    type: 'order_confirmation',
     cartId: String(cart.body.id),
     lineId: String((cart.body.lines as { id: string }[])[0]?.id),
     variantId,

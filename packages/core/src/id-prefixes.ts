@@ -33,6 +33,8 @@ export const ID_PREFIXES = Object.freeze({
   fulfillment: 'ful',
   refund: 'rfnd',
   discount: 'disc',
+  /** An email in a store's log (`tenant.email_messages`). */
+  emailMessage: 'msg',
   theme: 'theme',
   themeInstance: 'thi',
   template: 'tpl',

@@ -1,0 +1,813 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the emails of a store (NTF-001) > order_cancelled reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your order was cancelled</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Your order was cancelled</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">As you asked, Lamps &lt;&amp; Co&gt; cancelled your order #1001.</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">You will get another email when your payment is given back.</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">View your order</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Items</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>Quantity: 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Subtotal</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Shipping</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€10.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>Total</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>€100.00</bdi></strong></td></tr>
+</table>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because of your order at Lamps &lt;&amp; Co&gt;.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "Your order #1001 was cancelled",
+  "subject": "Your order #1001 was cancelled",
+  "text": "As you asked, Lamps <& Co> cancelled your order #1001.
+
+You will get another email when your payment is given back.
+
+View your order: https://lamps.example.com
+
+Items
+- Example lamp: €90.00
+  Blue
+  Quantity: 2
+
+Subtotal: €90.00
+Shipping: €10.00
+Total: €100.00
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because of your order at Lamps <& Co>.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > order_cancelled reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮Your‬ ‮order‬ ‮was‬ ‮cancelled‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮Your‬ ‮order‬ ‮was‬ ‮cancelled‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮As‬ ‮you‬ ‮asked,‬ Lamps &lt;&amp; Co&gt; ‮cancelled‬ ‮your‬ ‮order‬ #1001‮.‬</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮You‬ ‮will‬ ‮get‬ ‮another‬ ‮email‬ ‮when‬ ‮your‬ ‮payment‬ ‮is‬ ‮given‬ ‮back.‬</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮View‬ ‮your‬ ‮order‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Items‬</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>‮Quantity:‬ 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Subtotal‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Shipping‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏10.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>‮Total‬</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>‏100.00 €</bdi></strong></td></tr>
+</table>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮Your‬ ‮order‬ #1001 ‮was‬ ‮cancelled‬",
+  "subject": "‮Your‬ ‮order‬ #1001 ‮was‬ ‮cancelled‬",
+  "text": "‮As‬ ‮you‬ ‮asked,‬ Lamps <& Co> ‮cancelled‬ ‮your‬ ‮order‬ #1001‮.‬
+
+‮You‬ ‮will‬ ‮get‬ ‮another‬ ‮email‬ ‮when‬ ‮your‬ ‮payment‬ ‮is‬ ‮given‬ ‮back.‬
+
+‮View‬ ‮your‬ ‮order‬: https://lamps.example.com
+
+‮Items‬
+- Example lamp: ‏90.00 €
+  Blue
+  ‮Quantity:‬ 2
+
+‮Subtotal‬: ‏90.00 €
+‮Shipping‬: ‏10.00 €
+‮Total‬: ‏100.00 €
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > order_confirmation reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thank you for your order</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Thank you for your order</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; received your order #1001. You will get another email when it is on its way.</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">View your order</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Items</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>Quantity: 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Subtotal</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Shipping</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€10.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>Total</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>€100.00</bdi></strong></td></tr>
+</table>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Shipping address</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>United Kingdom</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because of your order at Lamps &lt;&amp; Co&gt;.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "Order #1001 confirmed",
+  "subject": "Order #1001 confirmed",
+  "text": "Lamps <& Co> received your order #1001. You will get another email when it is on its way.
+
+View your order: https://lamps.example.com
+
+Items
+- Example lamp: €90.00
+  Blue
+  Quantity: 2
+
+Subtotal: €90.00
+Shipping: €10.00
+Total: €100.00
+
+Shipping address
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+United Kingdom
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because of your order at Lamps <& Co>.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > order_confirmation reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮Thank‬ ‮you‬ ‮for‬ ‮your‬ ‮order‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮Thank‬ ‮you‬ ‮for‬ ‮your‬ ‮order‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; ‮received‬ ‮your‬ ‮order‬ #1001‮.‬ ‮You‬ ‮will‬ ‮get‬ ‮another‬ ‮email‬ ‮when‬ ‮it‬ ‮is‬ ‮on‬ ‮its‬ ‮way.‬</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮View‬ ‮your‬ ‮order‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Items‬</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>‮Quantity:‬ 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Subtotal‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Shipping‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏10.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>‮Total‬</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>‏100.00 €</bdi></strong></td></tr>
+</table>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Shipping‬ ‮address‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>المملكة المتحدة</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮Order‬ #1001 ‮confirmed‬",
+  "subject": "‮Order‬ #1001 ‮confirmed‬",
+  "text": "Lamps <& Co> ‮received‬ ‮your‬ ‮order‬ #1001‮.‬ ‮You‬ ‮will‬ ‮get‬ ‮another‬ ‮email‬ ‮when‬ ‮it‬ ‮is‬ ‮on‬ ‮its‬ ‮way.‬
+
+‮View‬ ‮your‬ ‮order‬: https://lamps.example.com
+
+‮Items‬
+- Example lamp: ‏90.00 €
+  Blue
+  ‮Quantity:‬ 2
+
+‮Subtotal‬: ‏90.00 €
+‮Shipping‬: ‏10.00 €
+‮Total‬: ‏100.00 €
+
+‮Shipping‬ ‮address‬
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+المملكة المتحدة
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > order_refunded reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>€100.00 was refunded</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">€100.00 was refunded</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; refunded €100.00 for your order #1001.</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">The money goes back to where you paid from. It can take a few days to arrive.</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">View your order</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Subtotal</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Shipping</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€10.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>Total</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>€100.00</bdi></strong></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Refunded</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>−€100.00</bdi></td></tr>
+</table>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because of your order at Lamps &lt;&amp; Co&gt;.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "A refund for your order #1001",
+  "subject": "A refund for your order #1001",
+  "text": "Lamps <& Co> refunded €100.00 for your order #1001.
+
+The money goes back to where you paid from. It can take a few days to arrive.
+
+View your order: https://lamps.example.com
+
+Subtotal: €90.00
+Shipping: €10.00
+Total: €100.00
+Refunded: −€100.00
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because of your order at Lamps <& Co>.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > order_refunded reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‏100.00 € ‮was‬ ‮refunded‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‏100.00 € ‮was‬ ‮refunded‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; ‮refunded‬ ‏100.00 € ‮for‬ ‮your‬ ‮order‬ #1001‮.‬</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮The‬ ‮money‬ ‮goes‬ ‮back‬ ‮to‬ ‮where‬ ‮you‬ ‮paid‬ ‮from.‬ ‮It‬ ‮can‬ ‮take‬ ‮a‬ ‮few‬ ‮days‬ ‮to‬ ‮arrive.‬</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮View‬ ‮your‬ ‮order‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Subtotal‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Shipping‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏10.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>‮Total‬</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>‏100.00 €</bdi></strong></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Refunded‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‮−‬‏100.00 €</bdi></td></tr>
+</table>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮A‬ ‮refund‬ ‮for‬ ‮your‬ ‮order‬ #1001",
+  "subject": "‮A‬ ‮refund‬ ‮for‬ ‮your‬ ‮order‬ #1001",
+  "text": "Lamps <& Co> ‮refunded‬ ‏100.00 € ‮for‬ ‮your‬ ‮order‬ #1001‮.‬
+
+‮The‬ ‮money‬ ‮goes‬ ‮back‬ ‮to‬ ‮where‬ ‮you‬ ‮paid‬ ‮from.‬ ‮It‬ ‮can‬ ‮take‬ ‮a‬ ‮few‬ ‮days‬ ‮to‬ ‮arrive.‬
+
+‮View‬ ‮your‬ ‮order‬: https://lamps.example.com
+
+‮Subtotal‬: ‏90.00 €
+‮Shipping‬: ‏10.00 €
+‮Total‬: ‏100.00 €
+‮Refunded‬: ‮−‬‏100.00 €
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > shipping_confirmation reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your order is on its way</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Your order is on its way</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; sent your order #1001.</p>
+<p style="margin:24px 0"><a href="https://example.com/track/EX123456789" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">Track your package</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://example.com/track/EX123456789</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Tracking</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example Post</bdi><br><bdi>EX123456789</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">In this package</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example lamp · Blue · Quantity: 2</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Shipping address</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>United Kingdom</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because of your order at Lamps &lt;&amp; Co&gt;.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "Your order #1001 is on its way",
+  "subject": "Your order #1001 is on its way",
+  "text": "Lamps <& Co> sent your order #1001.
+
+Track your package: https://example.com/track/EX123456789
+
+Tracking
+Example Post
+EX123456789
+
+In this package
+Example lamp · Blue · Quantity: 2
+
+Shipping address
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+United Kingdom
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because of your order at Lamps <& Co>.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > shipping_confirmation reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮Your‬ ‮order‬ ‮is‬ ‮on‬ ‮its‬ ‮way‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮Your‬ ‮order‬ ‮is‬ ‮on‬ ‮its‬ ‮way‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; ‮sent‬ ‮your‬ ‮order‬ #1001‮.‬</p>
+<p style="margin:24px 0"><a href="https://example.com/track/EX123456789" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮Track‬ ‮your‬ ‮package‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://example.com/track/EX123456789</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Tracking‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example Post</bdi><br><bdi>EX123456789</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮In‬ ‮this‬ ‮package‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example lamp · Blue · ‮Quantity:‬ 2</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Shipping‬ ‮address‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>المملكة المتحدة</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮Your‬ ‮order‬ #1001 ‮is‬ ‮on‬ ‮its‬ ‮way‬",
+  "subject": "‮Your‬ ‮order‬ #1001 ‮is‬ ‮on‬ ‮its‬ ‮way‬",
+  "text": "Lamps <& Co> ‮sent‬ ‮your‬ ‮order‬ #1001‮.‬
+
+‮Track‬ ‮your‬ ‮package‬: https://example.com/track/EX123456789
+
+‮Tracking‬
+Example Post
+EX123456789
+
+‮In‬ ‮this‬ ‮package‬
+Example lamp · Blue · ‮Quantity:‬ 2
+
+‮Shipping‬ ‮address‬
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+المملكة المتحدة
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > shipping_update reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The tracking details changed</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">The tracking details changed</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; changed the tracking details of a package from your order #1001.</p>
+<p style="margin:24px 0"><a href="https://example.com/track/EX123456789" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">Track your package</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://example.com/track/EX123456789</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Tracking</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example Post</bdi><br><bdi>EX123456789</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">In this package</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example lamp · Blue · Quantity: 2</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Shipping address</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>United Kingdom</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because of your order at Lamps &lt;&amp; Co&gt;.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "New tracking details for your order #1001",
+  "subject": "New tracking details for your order #1001",
+  "text": "Lamps <& Co> changed the tracking details of a package from your order #1001.
+
+Track your package: https://example.com/track/EX123456789
+
+Tracking
+Example Post
+EX123456789
+
+In this package
+Example lamp · Blue · Quantity: 2
+
+Shipping address
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+United Kingdom
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because of your order at Lamps <& Co>.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > shipping_update reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮The‬ ‮tracking‬ ‮details‬ ‮changed‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮The‬ ‮tracking‬ ‮details‬ ‮changed‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Lamps &lt;&amp; Co&gt; ‮changed‬ ‮the‬ ‮tracking‬ ‮details‬ ‮of‬ ‮a‬ ‮package‬ ‮from‬ ‮your‬ ‮order‬ #1001‮.‬</p>
+<p style="margin:24px 0"><a href="https://example.com/track/EX123456789" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮Track‬ ‮your‬ ‮package‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://example.com/track/EX123456789</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Tracking‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example Post</bdi><br><bdi>EX123456789</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮In‬ ‮this‬ ‮package‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Example lamp · Blue · ‮Quantity:‬ 2</bdi></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Shipping‬ ‮address‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>المملكة المتحدة</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮New‬ ‮tracking‬ ‮details‬ ‮for‬ ‮your‬ ‮order‬ #1001",
+  "subject": "‮New‬ ‮tracking‬ ‮details‬ ‮for‬ ‮your‬ ‮order‬ #1001",
+  "text": "Lamps <& Co> ‮changed‬ ‮the‬ ‮tracking‬ ‮details‬ ‮of‬ ‮a‬ ‮package‬ ‮from‬ ‮your‬ ‮order‬ #1001‮.‬
+
+‮Track‬ ‮your‬ ‮package‬: https://example.com/track/EX123456789
+
+‮Tracking‬
+Example Post
+EX123456789
+
+‮In‬ ‮this‬ ‮package‬
+Example lamp · Blue · ‮Quantity:‬ 2
+
+‮Shipping‬ ‮address‬
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+المملكة المتحدة
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮of‬ ‮your‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > sign_in_code reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your sign-in code</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Your sign-in code</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Enter this code to sign in to your account at Lamps &lt;&amp; Co&gt;. It works once, for 10 minutes.</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">If you did not ask for it, ignore this email, and give the code to no one.</p>
+<p dir="ltr" style="margin:24px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:#1f2933">123456</p>
+
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because someone asked to sign in to Lamps &lt;&amp; Co&gt; with this address.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "Your sign-in code",
+  "subject": "123456 is your sign-in code for Lamps <& Co>",
+  "text": "Enter this code to sign in to your account at Lamps <& Co>. It works once, for 10 minutes.
+
+If you did not ask for it, ignore this email, and give the code to no one.
+
+123456
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because someone asked to sign in to Lamps <& Co> with this address.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > sign_in_code reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮Your‬ ‮sign-in‬ ‮code‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮Your‬ ‮sign-in‬ ‮code‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Enter‬ ‮this‬ ‮code‬ ‮to‬ ‮sign‬ ‮in‬ ‮to‬ ‮your‬ ‮account‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬ ‮It‬ ‮works‬ ‮once,‬ ‮for‬ ‮10‬ ‮minutes.‬</p>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮If‬ ‮you‬ ‮did‬ ‮not‬ ‮ask‬ ‮for‬ ‮it,‬ ‮ignore‬ ‮this‬ ‮email,‬ ‮and‬ ‮give‬ ‮the‬ ‮code‬ ‮to‬ ‮no‬ ‮one.‬</p>
+<p dir="ltr" style="margin:24px 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:40px;font-weight:700;letter-spacing:6px;color:#1f2933">123456</p>
+
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮someone‬ ‮asked‬ ‮to‬ ‮sign‬ ‮in‬ ‮to‬ Lamps &lt;&amp; Co&gt; ‮with‬ ‮this‬ ‮address.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮Your‬ ‮sign-in‬ ‮code‬",
+  "subject": "123456 ‮is‬ ‮your‬ ‮sign-in‬ ‮code‬ ‮for‬ Lamps <& Co>",
+  "text": "‮Enter‬ ‮this‬ ‮code‬ ‮to‬ ‮sign‬ ‮in‬ ‮to‬ ‮your‬ ‮account‬ ‮at‬ Lamps <& Co>‮.‬ ‮It‬ ‮works‬ ‮once,‬ ‮for‬ ‮10‬ ‮minutes.‬
+
+‮If‬ ‮you‬ ‮did‬ ‮not‬ ‮ask‬ ‮for‬ ‮it,‬ ‮ignore‬ ‮this‬ ‮email,‬ ‮and‬ ‮give‬ ‮the‬ ‮code‬ ‮to‬ ‮no‬ ‮one.‬
+
+123456
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮someone‬ ‮asked‬ ‮to‬ ‮sign‬ ‮in‬ ‮to‬ Lamps <& Co> ‮with‬ ‮this‬ ‮address.‬
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > staff_new_order reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>New order #1001</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">New order #1001</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Ada Lovelace placed an order at Lamps &lt;&amp; Co&gt;.</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">Open the order</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">If the button does not work, copy this address into your browser:<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Items</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>Quantity: 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Subtotal</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€90.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">Shipping</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>€10.00</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>Total</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>€100.00</bdi></strong></td></tr>
+</table>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Shipping address</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>United Kingdom</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because you work at Lamps &lt;&amp; Co&gt;. Choose what you are told about under Settings → Notifications.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "New order #1001: €100.00",
+  "subject": "New order #1001: €100.00",
+  "text": "Ada Lovelace placed an order at Lamps <& Co>.
+
+Open the order: https://lamps.example.com
+
+Items
+- Example lamp: €90.00
+  Blue
+  Quantity: 2
+
+Subtotal: €90.00
+Shipping: €10.00
+Total: €100.00
+
+Shipping address
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+United Kingdom
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because you work at Lamps <& Co>. Choose what you are told about under Settings → Notifications.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > staff_new_order reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>‮New‬ ‮order‬ #1001</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">‮New‬ ‮order‬ #1001</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Ada Lovelace ‮placed‬ ‮an‬ ‮order‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬</p>
+<p style="margin:24px 0"><a href="https://lamps.example.com" style="display:inline-block;padding:12px 20px;border-radius:6px;background:#1f4ed8;color:#ffffff;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;font-weight:600;text-decoration:none;background:#0a7d4f;color:#ffffff">‮Open‬ ‮the‬ ‮order‬</a></p><p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:20px;color:#52606d">‮If‬ ‮the‬ ‮button‬ ‮does‬ ‮not‬ ‮work,‬ ‮copy‬ ‮this‬ ‮address‬ ‮into‬ ‮your‬ ‮browser:‬<br><span style="word-break:break-all">https://lamps.example.com</span></p>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Items‬</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><bdi>Example lamp</bdi><br><span style="color:#52606d"><bdi>Blue</bdi></span><br><span style="color:#52606d"><bdi>‮Quantity:‬ 2</bdi></span></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Subtotal‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏90.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top">‮Shipping‬</td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><bdi>‏10.00 €</bdi></td></tr>
+<tr><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:start;vertical-align:top"><strong>‮Total‬</strong></td><td style="padding:8px 0;border-top:1px solid #e4e7eb;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:20px;color:#1f2933;text-align:end;vertical-align:top;white-space:nowrap"><strong><bdi>‏100.00 €</bdi></strong></td></tr>
+</table>
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Shipping‬ ‮address‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Ada Lovelace</bdi><br><bdi>12 Example Street</bdi><br><bdi>London</bdi><br><bdi>SW1A 1AA</bdi><br><bdi>المملكة المتحدة</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮you‬ ‮work‬ ‮at‬ Lamps &lt;&amp; Co&gt;‮.‬ ‮Choose‬ ‮what‬ ‮you‬ ‮are‬ ‮told‬ ‮about‬ ‮under‬ ‮Settings‬ ‮→‬ ‮Notifications.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮New‬ ‮order‬ #1001‮:‬ ‏100.00 €",
+  "subject": "‮New‬ ‮order‬ #1001‮:‬ ‏100.00 €",
+  "text": "Ada Lovelace ‮placed‬ ‮an‬ ‮order‬ ‮at‬ Lamps <& Co>‮.‬
+
+‮Open‬ ‮the‬ ‮order‬: https://lamps.example.com
+
+‮Items‬
+- Example lamp: ‏90.00 €
+  Blue
+  ‮Quantity:‬ 2
+
+‮Subtotal‬: ‏90.00 €
+‮Shipping‬: ‏10.00 €
+‮Total‬: ‏100.00 €
+
+‮Shipping‬ ‮address‬
+Ada Lovelace
+12 Example Street
+London
+SW1A 1AA
+المملكة المتحدة
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ ‮you‬ ‮work‬ ‮at‬ Lamps <& Co>‮.‬ ‮Choose‬ ‮what‬ ‮you‬ ‮are‬ ‮told‬ ‮about‬ ‮under‬ ‮Settings‬ ‮→‬ ‮Notifications.‬
+",
+}
+`;

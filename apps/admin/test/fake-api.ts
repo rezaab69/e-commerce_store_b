@@ -806,6 +806,20 @@ export const networkError = (): ApiError =>
 
 type Operations = { -readonly [K in keyof AdminApi]: ReturnType<typeof vi.fn<AdminApi[K]>> };
 
+/** The confirmation of the order, sent. */
+export const EMAIL_MESSAGE: Answer<'listEmailMessages'>['data'][number] = {
+  id: 'msg_01h455vb4pex5vsknk084sn02q',
+  type: 'order_confirmation',
+  test: false,
+  to: 'ada@example.com',
+  subject: 'Order #1001 confirmed',
+  status: 'sent',
+  error: null,
+  orderId: ORDER.id,
+  createdAt: '2026-12-22T10:00:00.000Z',
+  sentAt: '2026-12-22T10:00:01.000Z',
+};
+
 /** The default answers: a signed-in owner of one store. Override per test. */
 function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
   return {
@@ -814,6 +828,16 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getStore: () => Promise.resolve(STORE),
     getGeneralSettings: () => Promise.resolve(GENERAL),
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
+    getNotificationSettings: () => Promise.resolve({ senderName: '', version: 1 }),
+    getNotificationPreferences: () => Promise.resolve({ newOrder: true }),
+    listNotificationTemplates: () =>
+      Promise.resolve({
+        data: [
+          { type: 'order_confirmation', audience: 'shopper' },
+          { type: 'staff_new_order', audience: 'staff' },
+        ],
+      }),
+    listEmailMessages: () => Promise.resolve(page([EMAIL_MESSAGE])),
     getTaxSettings: () => Promise.resolve(TAX_SETTINGS),
     listPaymentProviders: () =>
       Promise.resolve({ data: [PAYMENT_METHODS.zarinpal, PAYMENT_METHODS.cash] }),

@@ -46,9 +46,10 @@ const logger = createLogger({
 
 const sent: EmailMessage[] = [];
 const recorder: EmailProvider = {
+  name: 'recorder',
   send: (message) => {
     sent.push(message);
-    return Promise.resolve();
+    return Promise.resolve('<recorded@example.com>');
   },
   close: () => undefined,
 };

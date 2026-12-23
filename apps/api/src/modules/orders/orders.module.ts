@@ -31,6 +31,7 @@ import { KeyedOrderTokens } from './infrastructure/order-tokens.ts';
 import { orderRepositoryOf } from './infrastructure/postgres-order-repository.ts';
 import { CustomerTotalsSubscriber } from './interface/customer-totals.subscriber.ts';
 import { OrdersController } from './interface/orders.controller.ts';
+import { OrderNotices } from './interface/order-notices.ts';
 import { MakeRefundProcessor, RefundRequestSubscriber } from './interface/refund-requests.ts';
 import { StorefrontOrdersController } from './interface/storefront-orders.controller.ts';
 
@@ -138,6 +139,13 @@ class RefundsQueueCloser implements OnApplicationShutdown {
     },
     RefundsQueueCloser,
     {
+      // What the emails about an order say (P4-WP10).
+      provide: OrderNotices,
+      inject: [API_ENV, UnitOfWork],
+      useFactory: (env: ApiEnv, units: UnitOfWork) =>
+        new OrderNotices(units, new KeyedOrderTokens(env.PREVIEW_TOKEN_KEYS)),
+    },
+    {
       provide: RefundRequestSubscriber,
       inject: [REFUNDS_QUEUE, UnitOfWork],
       useFactory: (queue: Queue, units: UnitOfWork) => new RefundRequestSubscriber(queue, units),
@@ -155,6 +163,12 @@ class RefundsQueueCloser implements OnApplicationShutdown {
         new CustomerTotalsSubscriber(orderRepositoryOf(units), customers),
     },
   ],
-  exports: [CustomerTotalsSubscriber, MakeRefundProcessor, PlaceOrder, RefundRequestSubscriber],
+  exports: [
+    CustomerTotalsSubscriber,
+    MakeRefundProcessor,
+    OrderNotices,
+    PlaceOrder,
+    RefundRequestSubscriber,
+  ],
 })
 export class OrdersWorkerModule {}

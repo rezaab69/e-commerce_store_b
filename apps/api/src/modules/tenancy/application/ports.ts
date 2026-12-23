@@ -377,6 +377,13 @@ export interface CustomerAccountsRecord {
   readonly version: number;
 }
 
+/** Settings → Notifications (NTF-001), as `store_settings` holds them. */
+export interface NotificationSettingsRecord {
+  /** Empty for the store's own name. */
+  readonly senderName: string;
+  readonly version: number;
+}
+
 /** Settings → Checkout (CHK-011), as `store_settings` holds them. */
 export interface CheckoutSettingsRecord extends CheckoutDocument {
   readonly version: number;
@@ -411,6 +418,13 @@ export interface StoreSettingsRepository {
     now: Date,
   ): Promise<CustomerAccountsRecord | null>;
   /** `null` before provisioning has written the row. */
+  readNotifications(): Promise<NotificationSettingsRecord | null>;
+  /** `null` when the row has another version than `expectedVersion`. */
+  writeNotifications(
+    settings: Omit<NotificationSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<NotificationSettingsRecord | null>;
   readCheckout(): Promise<CheckoutSettingsRecord | null>;
   /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
   writeCheckout(

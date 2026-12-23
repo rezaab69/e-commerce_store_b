@@ -78,7 +78,7 @@ ALTER TABLE tenant.product_variants
 - Every index on a tenant table starts with `store_id`. Unique constraints include it: `(store_id, handle)`, `(store_id, number)`.
 - List screens index `(store_id, <filter>, <sort> desc, id)` to support cursor pagination.
 - Under forced row-level security only **leakproof** operators become index conditions: equality and range comparisons of `uuid`, text, numbers and timestamps (`=`, `<`, `>`) do. `ILIKE`, array containment (`@>`), and functions such as `lower()` do not; PostgreSQL will not evaluate them ahead of the store policy. A filter that uses them is applied to the rows the store's `(store_id, <sort>, id)` index walks, and reads at most the store's rows. So text search and tag filters in admin lists get no GIN or trigram index: it would only ever serve as one more `store_id` index (measured in P2-WP2 on the 10,000-product store). An exact filter that belongs in an index is written with a leakproof operator on a stored, normalized column.
-- Append-only, high-volume tables are range-partitioned by month from the start: `audit_logs`, `outbox_events`, `email_messages`, `analytics_events`. Old partitions are dropped according to the retention schedule in [Security & compliance §9](07-security-and-compliance.md#9-data-retention).
+- Append-only, high-volume tables are range-partitioned by month from the start: `audit_logs`, `outbox_events`, `analytics_events`. `email_messages` is not (P4-WP10): its unique `dedupe_key` must hold for good, and a unique index of a partitioned table holds only within a month. Its old rows are deleted nightly, store by store. Old partitions are dropped according to the retention schedule in [Security & compliance §9](07-security-and-compliance.md#9-data-retention).
 - Partitions come from `platform.create_monthly_partitions(table, from, months)`, the only way `sb_system` can add them. A migration creates the first twelve months, and the worker's daily job `scheduled.partitions` keeps every range-partitioned table of `platform` and `tenant` covered for this month and the next twelve (system architecture §10.2). The function revokes every privilege of `sb_runtime` on each new partition, so the runtime role reaches rows only through the parent and its grants. A partition of a `tenant` table gets forced row-level security and the `store_isolation` policy too.
 - `orders` and `order_lines` are not partitioned in v1. The planned path, when they exceed roughly 100 million rows, is hash partitioning by `store_id`.
 
@@ -99,7 +99,7 @@ ALTER TABLE tenant.product_variants
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
 | API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
-| Payment method | `pm` | Order timeline entry | `oev` | | |
+| Payment method | `pm` | Order timeline entry | `oev` | Email of the log | `msg` |
 
 ## 3. Control plane (`platform` schema)
 
@@ -271,8 +271,9 @@ erDiagram
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
 | `audit_logs` | `actor_type`, `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id`, `occurred_at` | Store-level audit trail. Primary key `(store_id, id, occurred_at)` (§1.3). Append-only: `sb_runtime` may only insert and read. Partitioned monthly |
-| `notification_templates` | `type`, `locale`, `subject`, `body`, `is_enabled` | Only merchant overrides are stored; defaults live in code. Unique `(store_id, type, locale)` |
-| `email_messages` | `type`, `to_email`, `subject`, `status`, `provider`, `provider_message_id`, `error`, `related_type`, `related_id`, `dedupe_key`, `sent_at` | Unique `dedupe_key` prevents duplicate sends. Partitioned monthly |
+| `notification_templates` | `type`, `locale`, `subject`, `body`, `is_enabled` | P6. Only merchant overrides are stored; defaults live in code. Unique `(store_id, type, locale)` |
+| `email_messages` | `type`, `is_test`, `to_email`, `subject`, `status` (`queued`, `sending`, `sent`, `failed`, `bounced`, `complained`), `attempts`, `leased_until`, `provider`, `provider_message_id`, `error`, `related_type` (`order`, `sign_in_code`), `related_id`, `detail_id`, `dedupe_key`, `sent_at` | One row per recipient. Unique `(store_id, dedupe_key)` prevents duplicate sends. `detail_id` is the shipment or refund. The subject never holds a sign-in code. Deleted after 90 days |
+| `notification_preferences` | `user_id`, `new_order` | What a member of staff chose; without a row owners are told and others are not. Unique `(store_id, user_id)` |
 | `bulk_jobs` | `kind` (`product_import`, `product_export`, `inventory_import`, `inventory_export`), `status` (`awaiting_file`, `queued`, `running`, `succeeded`, `failed`, `cancelled`), `dry_run`, `params jsonb` (the file's name and size, an export's filters or location), `input_key`, `result_key`, `error_report_key`, `progress_current`, `progress_total`, `summary jsonb` (`created`, `updated`, `unchanged`, `failed`), `issues jsonb`, `failure_reason`, `cancel_requested_at`, `created_by`, `created_at`, `updated_at`, `started_at`, `finished_at` | Imports and exports (P2-WP7). `dry_run` only on imports; `progress_current` ≥ 0 and at most `progress_total`. `issues` keeps the rows that failed, at most 10,000, for the error report. Indexes `(store_id, created_at, id)` for the list, newest first, and `(store_id, status)` for the claims of the per-store cap. Deleted with their files 7 days after creation |
 | `analytics_events` (P6) | `session_id`, `visitor_id`, `type`, `path`, `referrer`, `utm jsonb`, `product_id`, `cart_id`, `order_id`, `device`, `country_code`, `occurred_at` | Pseudonymous. Partitioned monthly |
 | `daily_metrics` (P6) | `date`, `metric`, `dimensions jsonb`, `value` | Rollups in the store's time zone |

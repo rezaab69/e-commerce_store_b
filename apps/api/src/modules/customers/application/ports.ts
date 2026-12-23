@@ -171,17 +171,6 @@ export interface SignInCodeRequests {
   request(codeId: Uuid): Promise<void>;
 }
 
-export interface SignInCodeEmail {
-  readonly to: string;
-  readonly code: string;
-  readonly storeName: string;
-  readonly locale: string;
-}
-
-export interface SignInCodeSender {
-  send(email: SignInCodeEmail): Promise<void>;
-}
-
 export interface SignInDependencies extends CustomerDependencies {
   readonly secrets: SignInSecrets;
   readonly codeRequests: SignInCodeRequests;

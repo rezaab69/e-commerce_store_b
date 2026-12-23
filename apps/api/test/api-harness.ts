@@ -59,6 +59,8 @@ export interface Harness {
   readonly api: NestFastifyApplication;
   readonly url: string;
   readonly sent: readonly EmailMessage[];
+  /** What the mail server answers next instead of accepting an email, one each. */
+  readonly emailFailures: Error[];
   /** Calls as the admin's browser does; every response is checked against its contract. */
   call(method: string, path: string, options?: CallOptions): Promise<Reply>;
   /** Signs an existing account in, as the admin's sign-in page does. */
@@ -129,10 +131,14 @@ export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harn
     }),
   });
   const sent: EmailMessage[] = [];
+  const emailFailures: Error[] = [];
   const recorder: EmailProvider = {
+    name: 'recorder',
     send: (message) => {
+      const failure = emailFailures.shift();
+      if (failure !== undefined) return Promise.reject(failure);
       sent.push(message);
-      return Promise.resolve();
+      return Promise.resolve(`<${message.reference ?? 'recorded'}@example.com>`);
     },
     close: () => undefined,
   };
@@ -283,6 +289,7 @@ export async function startHarness({ onLog }: HarnessOptions = {}): Promise<Harn
     api,
     url,
     sent,
+    emailFailures,
     call,
     signIn,
     merchantWithStore,

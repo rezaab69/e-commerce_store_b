@@ -249,6 +249,59 @@ export const StorefrontCheckoutSettings = z
   .object(checkoutSettings)
   .meta({ id: 'StorefrontCheckoutSettings' });
 
+export const SENDER_NAME_MAX_LENGTH = 100;
+
+const senderName = z
+  .string()
+  .trim()
+  .max(SENDER_NAME_MAX_LENGTH)
+  .regex(/^[^\p{Cc}]*$/u)
+  .meta({ description: 'Who emails to shoppers come from; the store’s name when empty.' });
+
+export const NotificationSettings = z
+  .object({ senderName, version: z.int().positive() })
+  .meta({ id: 'NotificationSettings', description: 'How a store’s emails are sent (NTF-001).' });
+
+const NOTIFICATIONS_PATH = '/admin/v1/stores/{storeId}/settings/notifications';
+
+export const getNotificationSettings = defineRoute({
+  operationId: 'getNotificationSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: NOTIFICATIONS_PATH,
+  summary: 'Get the settings of notifications',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: NotificationSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateNotificationSettings = defineRoute({
+  operationId: 'updateNotificationSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: NOTIFICATIONS_PATH,
+  summary: 'Update the settings of notifications',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since. The settings groups of a store share one version.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.notifications_updated',
+  versioned: true,
+  params: storeParams,
+  body: z.object({ senderName }).partial().meta({ id: 'UpdateNotificationSettingsRequest' }),
+  responses: {
+    200: NotificationSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(NotificationSettings),
+    422: Problem,
+  },
+});
+
 const taxSettings = {
   pricesIncludeTax: z.boolean().meta({
     description:
@@ -309,6 +362,8 @@ export const SETTINGS_ROUTES = Object.freeze([
   updateCustomerAccountsSettings,
   getCheckoutSettings,
   updateCheckoutSettings,
+  getNotificationSettings,
+  updateNotificationSettings,
   getTaxSettings,
   updateTaxSettings,
 ] as const);

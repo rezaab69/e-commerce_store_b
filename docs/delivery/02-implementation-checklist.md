@@ -24,7 +24,7 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 9 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 10 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
@@ -1914,14 +1914,27 @@ Notes:
 
 ### P4-WP10 — Notifications
 
-**Covers:** NTF-001 · **Depends on:** P4-WP8 · **Needs decision:** D8 · **Spec:** [Commerce flows §13][flows]
+**Covers:** NTF-001 · **Depends on:** P4-WP8 · **Decision:** D8, any SMTP relay ([ADR-022](../adr/0022-email-over-any-smtp-relay.md)) · **Spec:** [Commerce flows §13][flows]
 
-- [ ] P4.10.1 — Notification service: event → template → render → `EmailProvider`; store branding, language and sender name
-- [ ] P4.10.2 — Templates: order confirmation, shipping confirmation and update, cancellation, refund, sign-in code, new order for staff
-- [ ] P4.10.3 — `email_messages` log; deduplication per event and recipient; retries
-- [ ] P4.10.4 — Production email adapter; bounce and complaint notifications
-- [ ] P4.10.5 — Admin: Settings → Notifications with preview and test send
-- [ ] Verify — each event sends exactly one email; rendering snapshots pass in both text directions
+- [x] P4.10.1 — Notification service: event → template → render → `EmailProvider`; store branding, language and sender name
+- [x] P4.10.2 — Templates: order confirmation, shipping confirmation and update, cancellation, refund, sign-in code, new order for staff
+- [x] P4.10.3 — `email_messages` log; deduplication per event and recipient; retries
+- [x] P4.10.4 — Production email adapter; bounce and complaint notifications
+- [x] P4.10.5 — Admin: Settings → Notifications with preview and test send
+- [x] Verify — each event sends exactly one email; rendering snapshots pass in both text directions
+
+Notes:
+
+- **Decision D8** (2026-12-23, product owner): any SMTP relay, no vendor. Refused addresses are known at once; later bounces and complaints are read from a mailbox over IMAP. New dependency: `imapflow` 2.15.1 (MIT).
+- **The log** (P4.10.3): migration `0030`. One row per recipient, unique by event and recipient, and one job per row. **Deviation:** `email_messages` is not partitioned, because its unique key would then hold only within a month; old rows are deleted nightly.
+- **Exactly once, with one exception** that SMTP leaves open: a worker that stops between the server's answer and its record sends the email again, with the same `Message-ID`.
+- **Templates** (P4.10.2) are code with ICU texts on the runtime's layout, not React Email. `notification_templates` comes with editing (P6-WP6).
+- **Staff** (part of NTF-004): each chooses whether they are told of new orders; owners are by default. More choices are P6-WP6's.
+- **Sign-in code** (left by P4-WP3): the customers module makes the code, and this module writes, sends and logs its email, without the code in the log.
+- **Order emails** now bring the address of the order's status page to the shopper (left by P4-WP7), and journeys J5 and J6 end with them (left by P4-WP9).
+- **Not covered:** a payment reversed because the stock was gone (commerce flows §4) sends no email; NTF-001 does not list one. Nothing holds back emails to an address that bounced.
+- **For a deployment:** `SMTP_URL` and `EMAIL_FROM` of a real relay; optional `BOUNCE_ADDRESS` with `BOUNCE_MAILBOX_URL`; `STOREFRONT_URL` when shops are not at `https://{domain}`.
+- **Verify**: `notifications.int.test.ts` runs every order event over HTTP, the worker, PostgreSQL and Valkey: one email per recipient, also when the events are delivered again and when the mail server was away. It reads a bounce and a complaint from a Dovecot mailbox. `rendering.test.ts` keeps a snapshot of all seven emails in each text direction. `after-sale.spec.ts` counts the shopper's emails of J5 and J6, and `notifications.spec.ts` covers the admin screen with axe, both on desktop and mobile. No email went through a real relay: SMTP was tested against Mailpit and a stand-in.
 
 ### P4-WP11 — Policies and launch readiness
 

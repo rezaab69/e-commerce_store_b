@@ -18,7 +18,6 @@ import {
   CustomersWorkerModule,
   SignInCleanupProcessor,
   SignInCleanupScheduleProcessor,
-  SignInCodeEmailProcessor,
 } from './modules/customers/index.ts';
 import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
 import {
@@ -40,6 +39,15 @@ import {
   SettleCheckoutProcessor,
 } from './modules/checkout/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
+import {
+  EmailLogCleanupProcessor,
+  EmailLogCleanupScheduleProcessor,
+  NotificationProcessor,
+  NotificationsWorkerModule,
+  OrderEmailsSubscriber,
+  ReturnedEmailProcessor,
+  SignInCodeEmailProcessor,
+} from './modules/notifications/index.ts';
 import {
   CustomerTotalsSubscriber,
   MakeRefundProcessor,
@@ -112,7 +120,7 @@ export class WorkerModule {
         BulkWorkerModule,
         // The nightly cleanup of carts (P4-WP2).
         CartWorkerModule,
-        // Sign-in codes of shoppers by email, and their nightly deletion (P4-WP3).
+        // The nightly deletion of shoppers' sign-in codes and sessions (P4-WP3).
         CustomersWorkerModule,
         // Payments whose shopper has not come back, and notifications of providers (P4-WP6).
         PaymentsWorkerModule,
@@ -120,6 +128,8 @@ export class WorkerModule {
         OrdersWorkerModule,
         // Payments that become orders, and carts whose payment is over (P4-WP7).
         CheckoutWorkerModule,
+        // The emails to shoppers and staff, and what comes back (P4-WP10).
+        NotificationsWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -133,6 +143,7 @@ export class WorkerModule {
             PaymentOutcomeSubscriber,
             CustomerTotalsSubscriber,
             RefundRequestSubscriber,
+            OrderEmailsSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -174,6 +185,10 @@ export class WorkerModule {
             CheckoutSweepProcessor,
             CheckoutSweepScheduleProcessor,
             MakeRefundProcessor,
+            NotificationProcessor,
+            ReturnedEmailProcessor,
+            EmailLogCleanupProcessor,
+            EmailLogCleanupScheduleProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

@@ -48,6 +48,7 @@
     "drizzle-orm": "catalog:",
     "fastify": "catalog:",
     "image-size": "catalog:",
+    "imapflow": "catalog:",
     "import-in-the-middle": "catalog:",
     "intl-messageformat": "catalog:",
     "ioredis": "catalog:",

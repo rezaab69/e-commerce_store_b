@@ -7,14 +7,12 @@ import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
-import type { EmailProvider } from '../../runtime/email/email.ts';
 import { InProcessRateLimiter, ValkeyRateLimiter } from '../../runtime/http/rate-limit.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import {
   API_ENV,
   CLOCK,
-  EMAIL_PROVIDER,
   ERROR_REPORTER,
   ID_GENERATOR,
   LOGGER,
@@ -24,11 +22,11 @@ import { GetCustomerAccounts, TenancyModule, TenancyWorkerModule } from '../tena
 import { CustomerUseCases } from './application/customers.ts';
 import { OrderCustomers } from './application/order-customers.ts';
 import type { CustomerDependencies, SignInCodeRequests } from './application/ports.ts';
+import { SignInCodes } from './application/sign-in-codes.ts';
 import { SignInUseCases } from './application/sign-in.ts';
 import {
   CUSTOMERS_EMAIL_QUEUE,
   CUSTOMERS_SCHEDULED_QUEUE,
-  SIGN_IN_CODE_SENDER,
   SIGN_IN_LIMITER,
 } from './customers.tokens.ts';
 import { BucketSignInLimiter } from './infrastructure/bucket-sign-in-limiter.ts';
@@ -36,12 +34,10 @@ import { QueuedSignInCodes } from './infrastructure/customer-jobs.ts';
 import { OutboxCustomerEvents } from './infrastructure/outbox-customer-events.ts';
 import { customerRepositoryOf } from './infrastructure/postgres-customer-repository.ts';
 import { signInRepositoryOf } from './infrastructure/postgres-sign-in-repository.ts';
-import { LocalizedSignInCodeSender } from './infrastructure/sign-in-code-sender.ts';
 import { KeyedSignInSecrets } from './infrastructure/sign-in-secrets.ts';
 import {
   SignInCleanupProcessor,
   SignInCleanupScheduleProcessor,
-  SignInCodeEmailProcessor,
 } from './interface/customer-jobs.processor.ts';
 import { CustomersController } from './interface/customers.controller.ts';
 import { ShopperAccountController } from './interface/shopper-account.controller.ts';
@@ -180,7 +176,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
   }
 }
 
-/** The customers module of the worker: sign-in codes by email, and the nightly deletion. */
+/** The customers module of the worker: sign-in codes to send, and the nightly deletion. */
 @Module({
   imports: [TenancyWorkerModule],
   providers: [
@@ -192,11 +188,6 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     },
     ScheduledQueueCloser,
     {
-      provide: SIGN_IN_CODE_SENDER,
-      inject: [EMAIL_PROVIDER],
-      useFactory: (email: EmailProvider) => new LocalizedSignInCodeSender(email),
-    },
-    {
       provide: SignInUseCases,
       inject: [API_ENV, CLOCK, ID_GENERATOR, UnitOfWork],
       useFactory: (env: ApiEnv, clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
@@ -205,16 +196,15 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
             Promise.reject(new InvariantError('Codes are asked for in the API, not the worker')),
         }),
     },
-    SignInCodeEmailProcessor,
+    {
+      provide: SignInCodes,
+      inject: [SignInUseCases],
+      useFactory: (signIn: SignInUseCases) => new SignInCodes(signIn),
+    },
     SignInCleanupProcessor,
     SignInCleanupScheduleProcessor,
     orderCustomersProvider,
   ],
-  exports: [
-    OrderCustomers,
-    SignInCodeEmailProcessor,
-    SignInCleanupProcessor,
-    SignInCleanupScheduleProcessor,
-  ],
+  exports: [OrderCustomers, SignInCodes, SignInCleanupProcessor, SignInCleanupScheduleProcessor],
 })
 export class CustomersWorkerModule {}
