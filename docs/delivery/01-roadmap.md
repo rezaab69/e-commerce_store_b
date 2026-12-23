@@ -65,6 +65,22 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 - [ ] Decisions D1 and D2 are confirmed (they shape P6).
 - [ ] Documentation review: specifications match what was built.
 
+**State on 2026-12-23 (P4-WP12): not passed.**
+
+| Criterion | State |
+| --- | --- |
+| Journeys J1, J2, J4 to J7 | They run in every pull request (`e2e/tests/`) |
+| Mandatory suites | They run in every pull request |
+| NFR-PERF-01, -02 | Lab budgets run in every pull request; the CDN half of NFR-PERF-02 needs a CDN |
+| NFR-PERF-09 | 1.0 s at p95 at 100 checkouts a minute on the development server, without a gateway's time ([baseline](../operations/load-baseline.md)) |
+| NFR-PERF-10 | `caching.spec.ts`; on staging not measured |
+| NFR-DATA-01 to -05, NFR-SEC-02 | Money, fault-injection, concurrency and isolation suites |
+| NFR-SEC-04 | Reviewed ([security §8](../architecture/07-security-and-compliance.md)) |
+| Staging, synthetic purchase, backups | **Open:** P0-WP8 is deferred |
+| Internal store on staging | **Open:** needs staging (P4.12.6) |
+| D1 and D2 | D2 is decided (Zarinpal). **D1 is open:** launch market and languages |
+| Documentation review | **Open:** each work package updated its specifications; the review as a whole was not done |
+
 ### M2 — Private beta: "real merchants run their business" (end of P6)
 
 - [ ] Journeys J3 and J8 pass; usability sessions meet NFR-USAB-01.

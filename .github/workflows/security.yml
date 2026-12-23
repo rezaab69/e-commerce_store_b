@@ -84,3 +84,6 @@ jobs:
           cache: true
           require-lockfile: true
       - run: pnpm security:workflows
+      # The alert rules, their tests, and a runbook behind every alert (infra/alerts).
+      - run: pnpm alerts:check
+        if: ${{ !cancelled() }}

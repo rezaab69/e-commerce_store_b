@@ -180,6 +180,7 @@ function build(initial: CartView) {
     view: initial,
     sessions: new Map<Uuid, PaymentSession>(),
     orderOfSession: new Map<Uuid, Uuid>(),
+    returned: new Set<Uuid>(),
     order: null as PlacedOrder | null,
     drafts: [] as OrderDraft[],
     offered: [CARD, CASH] as readonly OfferedMethod[],
@@ -194,6 +195,7 @@ function build(initial: CartView) {
     /** Answers of the next calls of that name, before the usual one. */
     answers: new Map<string, Result<never, AppError>[]>(),
     alerts: [] as string[],
+    measured: [] as object[],
     waits: [] as number[],
     oversold: [] as Uuid[],
     /** Runs once, while the provider is asked to create a payment. */
@@ -259,6 +261,7 @@ function build(initial: CartView) {
       returned.get('outcome') === 'gave_up',
     reverse: () => Promise.resolve(scripted('reverse') ?? ok(null)),
     orderOf: (id: Uuid) => Promise.resolve(state.orderOfSession.get(id) ?? null),
+    isReturned: (id: Uuid) => Promise.resolve(state.returned.has(id)),
     assignOrder: (id: Uuid, orderId: Uuid) => {
       state.orderOfSession.set(id, orderId);
       return Promise.resolve();
@@ -297,6 +300,19 @@ function build(initial: CartView) {
   // The fakes have what the use cases call; the classes behind the types have private parts.
   const completion = new CompleteCheckout({
     ...shared,
+    clock,
+    measures: {
+      placed: (order: object) => {
+        state.measured.push({ placed: order });
+        return Promise.resolve();
+      },
+      completed: (provider: string, ms: number) => {
+        state.measured.push({ completed: provider, ms });
+      },
+      returned: () => {
+        state.measured.push({ returned: true });
+      },
+    },
     payments,
     locks,
     stock: {

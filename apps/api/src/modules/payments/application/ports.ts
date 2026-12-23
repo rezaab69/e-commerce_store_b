@@ -6,7 +6,7 @@ import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { PaymentMethod, PaymentMode } from '../domain/method.ts';
 import type { LedgerEntry, SessionStatus } from '../domain/session.ts';
 import type { ProviderHealth } from './health.ts';
-import type { PaymentProviders, ProviderCredentials } from './provider.ts';
+import type { PaymentProviders, ProviderCredentials, ProviderOutcome } from './provider.ts';
 
 /** Credentials as they are stored. */
 export interface SealedCredentials {
@@ -68,6 +68,8 @@ export interface SessionRepository {
   /** The session, locked until the unit ends. */
   lock(id: Uuid): Promise<PaymentSession | null>;
   save(session: PaymentSession): Promise<void>;
+  /** The methods, enabled or not, that a payment was started with since `since`. */
+  methodsUsedSince(since: Date): Promise<readonly Uuid[]>;
   /** Sessions without an outcome past their end, oldest first. */
   overdue(before: Date, limit: number): Promise<readonly Uuid[]>;
 }
@@ -154,6 +156,14 @@ export interface PaymentEvents {
   record(kind: PaymentEventKind, session: PaymentSession, occurredAt: Date): Promise<void>;
 }
 
+/** What operators see of payments: numbers alone, by provider and mode (infrastructure §8). */
+export interface PaymentMeasures {
+  /** A payment came to this state; counted once the open unit has committed. */
+  moved(session: PaymentSession): Promise<void>;
+  /** A provider was asked: whether it did it, said no, or gave no answer. */
+  asked(session: Pick<PaymentSession, 'provider' | 'mode'>, outcome: ProviderOutcome): void;
+}
+
 /** The worker, told once the open unit has committed. */
 export interface PaymentWork {
   /** Asks the provider about the session after a while. */
@@ -187,6 +197,7 @@ export interface SessionDependencies {
   readonly sessions: () => SessionRepository;
   readonly ledger: () => TransactionLedger;
   readonly events: PaymentEvents;
+  readonly measures: PaymentMeasures;
   readonly work: PaymentWork;
 }
 

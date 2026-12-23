@@ -356,6 +356,85 @@ export async function openForBusiness(merchant: Merchant, storeId: string): Prom
   });
 }
 
+/** A store where shoppers check out through the Storefront API with a key, and pay on delivery. */
+export interface KeyedStore {
+  readonly key: string;
+  readonly methodId: string;
+  readonly variantId: string;
+  readonly rateCode: string;
+}
+
+/** What a German store needs for that, with one product and so many of it. */
+export async function openWithKey(
+  merchant: Merchant,
+  storeId: string,
+  onHand: number,
+): Promise<KeyedStore> {
+  const zone = await admin(merchant, storeId, 'POST', '/shipping/zones', {
+    name: 'Germany',
+    countries: [{ countryCode: 'DE' }],
+  });
+  await admin(merchant, storeId, 'POST', `/shipping/zones/${String(zone.id)}/rates`, {
+    name: 'Standard',
+    kind: 'flat',
+    price: { amount: 490 },
+  });
+  const method = await admin(merchant, storeId, 'POST', '/payments/providers', {
+    provider: 'cash_on_delivery',
+    displayName: 'Cash on delivery',
+    instructions: '',
+    enabled: true,
+  });
+  const { key } = await admin(merchant, storeId, 'POST', '/publishable-keys', { name: 'Load' });
+  const product = await createProduct(merchant, storeId, {
+    title: 'Limited lamp',
+    vendor: 'Load',
+    productType: 'Lamp',
+    tags: [],
+    price: 1_500,
+  });
+  await limitStock(merchant, storeId, product, onHand);
+  const variantId = String(Object.values(product.variants)[0]);
+  const shopper = { 'x-publishable-key': String(key) };
+  const cart = await call('POST', '/storefront/v1/carts', {
+    headers: shopper,
+    body: { lines: [{ variantId, quantity: 1 }] },
+  });
+  const path = `/storefront/v1/carts/${String(cart.body.id)}`;
+  const headers = { ...shopper, 'x-cart-token': String(cart.body.token) };
+  await call('PATCH', path, {
+    headers,
+    body: {
+      shippingAddress: {
+        address1: 'Hauptstr. 1',
+        city: 'Berlin',
+        postalCode: '10115',
+        countryCode: 'DE',
+      },
+    },
+  });
+  const rates = await call('GET', `${path}/shipping-rates`, { headers });
+  const [option] = rates.body.rates as { code: string }[];
+  if (option === undefined) throw new Error('The store ships nowhere');
+  return { key: String(key), methodId: String(method.id), variantId, rateCode: option.code };
+}
+
+/** What a store holds and has promised of a variant. */
+export async function stockOf(
+  merchant: Merchant,
+  storeId: string,
+  variantId: string,
+): Promise<{ readonly onHand: number; readonly committed: number; readonly reserved: number }> {
+  const { body } = await call('GET', `/admin/v1/stores/${storeId}/inventory/levels`, {
+    cookie: merchant.cookie,
+  });
+  const level = (
+    body.data as { variantId: string; onHand: number; committed: number; reserved: number }[]
+  ).find((entry) => entry.variantId === variantId);
+  if (level === undefined) throw new Error(`No stock of ${variantId}`);
+  return level;
+}
+
 /** A code that takes a tenth off the whole order. */
 export async function createDiscountCode(
   merchant: Merchant,

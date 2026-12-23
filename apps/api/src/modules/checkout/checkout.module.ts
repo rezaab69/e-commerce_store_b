@@ -30,6 +30,7 @@ import { Checkout } from './application/checkout.ts';
 import { CompleteCheckout } from './application/completing.ts';
 import { CHECKOUT_PAYMENTS_QUEUE, CHECKOUT_SCHEDULED_QUEUE } from './checkout.tokens.ts';
 import { QueuedCheckoutWork } from './infrastructure/checkout-jobs.ts';
+import { CheckoutMetrics } from './infrastructure/checkout-measures.ts';
 import { CheckoutController } from './interface/checkout.controller.ts';
 import {
   CheckoutSweepProcessor,
@@ -76,6 +77,7 @@ const providers = [
   {
     provide: CompleteCheckout,
     inject: [
+      CLOCK,
       ID_GENERATOR,
       UnitOfWork,
       CartLocks,
@@ -88,6 +90,7 @@ const providers = [
       ERROR_REPORTER,
     ],
     useFactory: (
+      clock: Clock,
       ids: IdGenerator,
       units: UnitOfWork,
       locks: CartLocks,
@@ -100,6 +103,8 @@ const providers = [
       errors: ErrorReporter,
     ) =>
       new CompleteCheckout({
+        clock,
+        measures: new CheckoutMetrics(units),
         ids,
         units,
         locks,
@@ -108,8 +113,8 @@ const providers = [
         discounts,
         customers,
         orders,
-        alert: (message) => {
-          logger.error({ event: 'checkout.payment_without_order' }, message);
+        alert: (message, about) => {
+          logger.error({ event: 'checkout.payment_without_order', ...about }, message);
           errors.report(new Error(message));
         },
         wait,

@@ -21,3 +21,6 @@ FROM patrickhulce/lhci-client:0.18.0@sha256:97ef89fffdf610a7ab45989f785ca30821ba
 
 # Load tests of the storefront (pnpm load:storefront, P3.10.4).
 FROM grafana/k6:1.8.3@sha256:2cd9cd09e4119340a122aaf06f30cf3009c19db23b87954909fba0d3eda58e08 AS k6
+
+# The alert rules and their tests: promtool (pnpm alerts:check, P4.12.4).
+FROM prom/prometheus:v3.9.1@sha256:1f0f50f06acaceb0f5670d2c8a658a599affe7b0d8e78b898c1035653849a702 AS prometheus

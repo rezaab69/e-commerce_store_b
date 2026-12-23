@@ -1,6 +1,8 @@
 // The public interface of the checkout module (system architecture §6.2): the only file
 // other modules may import. Export the NestJS module and what other modules may call.
 export { CheckoutModule, CheckoutWorkerModule } from './checkout.module.ts';
+/** For the payment integrity check of the system code (P4-WP12). */
+export { settleCheckoutJob } from './infrastructure/checkout-jobs.ts';
 export {
   CheckoutSweepProcessor,
   CheckoutSweepScheduleProcessor,

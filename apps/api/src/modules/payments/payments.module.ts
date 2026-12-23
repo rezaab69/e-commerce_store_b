@@ -22,6 +22,7 @@ import { PaymentMethods } from './application/methods.ts';
 import { PaymentNotifications } from './application/notifications.ts';
 import type { NotificationDependencies, SessionDependencies } from './application/ports.ts';
 import { OrderPayments } from './application/order-payments.ts';
+import { PaymentReconciliation } from './application/reconciling.ts';
 import type { PaymentProviders } from './application/provider.ts';
 import { PaymentSessions } from './application/sessions.ts';
 import {
@@ -31,6 +32,7 @@ import {
   SecretBoxVault,
 } from './infrastructure/payment-adapters.ts';
 import { QueuedPaymentWork } from './infrastructure/payment-jobs.ts';
+import { PaymentMetrics } from './infrastructure/payment-measures.ts';
 import { paymentRepositories } from './infrastructure/postgres-payment-repositories.ts';
 import { PaymentNotificationsController } from './interface/payment-notifications.controller.ts';
 import { PaymentProvidersController } from './interface/payment-providers.controller.ts';
@@ -91,6 +93,7 @@ const providers = [
       units: paymentUnits(units),
       ...paymentRepositories(units),
       events: new OutboxPaymentEvents(units),
+      measures: new PaymentMetrics(units),
       work: new QueuedPaymentWork(queue, units, (error) => {
         logger.error(
           { event: 'payments.check_not_queued', err: error },
@@ -181,6 +184,20 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
         new Queue('scheduled', producerQueueOptions(env, 'sb-worker-payments')),
     },
     ScheduledQueueCloser,
+    {
+      provide: PaymentReconciliation,
+      inject: [PAYMENT_DEPENDENCIES, PaymentSessions, LOGGER, ERROR_REPORTER],
+      useFactory: (
+        deps: SessionDependencies,
+        sessions: PaymentSessions,
+        logger: Logger,
+        errors: ErrorReporter,
+      ) =>
+        new PaymentReconciliation(deps, sessions, (message, about) => {
+          logger.error({ event: 'payments.late_payment', ...about }, message);
+          errors.report(new Error(message));
+        }),
+    },
     PaymentCheckProcessor,
     PaymentNotificationProcessor,
     PaymentNightlyProcessor,
@@ -188,6 +205,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
   ],
   exports: [
     OrderPayments,
+    PaymentReconciliation,
     PaymentSessions,
     PaymentCheckProcessor,
     PaymentNotificationProcessor,

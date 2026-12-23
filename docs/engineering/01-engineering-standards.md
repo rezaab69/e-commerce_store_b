@@ -33,6 +33,7 @@ One repository, pnpm workspaces, Turborepo.
 │  └─ base/              Reference theme
 ├─ e2e/                  Playwright journeys across apps
 ├─ infra/
+│  ├─ alerts/            Alert rules with their tests
 │  ├─ docker/            Local services
 │  └─ terraform/         Infrastructure as code
 ├─ tools/                Command-line tools and generators
@@ -65,6 +66,7 @@ Created in P0 and kept stable. All work on Windows, macOS and Linux — no shell
 | `pnpm gen:address-data` | Regenerate the address formats of `@sb/core/addresses` |
 | `pnpm openapi` · `pnpm api:diff [ref]` | Generate OpenAPI documents from contracts; compare them with those of `ref` and fail on a breaking change |
 | `pnpm events [status \| dead-letters \| retry <id> \| retry --all \| discard <id>]` | Inspect the outbox and the queues; list, retry or discard dead letters |
+| `pnpm load:storefront` · `pnpm load:checkout` · `pnpm alerts:check` | Load baselines with k6; the alert rules, their tests and runbooks with promtool |
 | `pnpm coverage:report` · `pnpm check:budgets` | Every package against its coverage floors; bundle budgets of the built front ends |
 | `pnpm security:audit` · `security:licenses` · `security:secrets` · `security:code` · `security:workflows` | The security gates of the pipeline: dependency advisories, licenses, secrets in the Git history, static analysis, workflow lint ([delivery pipeline](03-delivery-pipeline.md)) |
 

@@ -1,6 +1,7 @@
 // Zarinpal's API as its sandbox answered on 2026-12-22, for tests without the network; but
-// for -53, which only the documentation of the live service has. The sandbox itself is
-// `pnpm test:providers`.
+// for -53, which only the documentation of the live service has, and for the list of unverified
+// payments, which the sandbox answers with the same three whoever asks (seen 2026-12-23): here it is
+// the merchant's own, as documented. The sandbox itself is `pnpm test:providers`.
 import { randomInt } from 'node:crypto';
 
 import type { FetchLike } from '../infrastructure/zarinpal-provider.ts';
@@ -50,6 +51,21 @@ export class ZarinpalStub {
       });
       const data = { authority, fee: 1_000, fee_type: 'Merchant', code: 100, message: 'Success' };
       return { status: 200, body: { data, errors: [] } };
+    }
+    if (path.endsWith('/unVerified.json')) {
+      const authorities = [...this.payments]
+        .filter(([, { merchant, status }]) => merchant === body.merchant_id && status === 'PAID')
+        .map(([authority, { amount, callbackUrl }]) => ({
+          authority,
+          amount,
+          callback_url: callbackUrl,
+          referer: '',
+          date: '2026-12-22 12:00:00',
+        }));
+      return {
+        status: 200,
+        body: { data: { authorities, code: 100, message: 'Success' }, errors: [] },
+      };
     }
     const payment = this.payments.get(String(body.authority));
     if (payment === undefined) return refusal(401, -55, 'Payment not found.');

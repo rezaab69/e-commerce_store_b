@@ -33,6 +33,8 @@ const HOSTS: { readonly live: string; readonly test: string } = Object.freeze({
 const TIMEOUT_MS = 10_000;
 /** Its answers are a few hundred bytes. */
 const ANSWER_MAX_LENGTH = 65_536;
+/** The list of unverified payments has up to a hundred, each with its return address. */
+const LIST_MAX_LENGTH = 262_144;
 const DESCRIPTION_MAX_LENGTH = 500;
 
 /** `verify`: taken now, and taken before. */
@@ -51,9 +53,13 @@ const Verified = z.object({ data: z.object({ code: z.int() }) });
 const Inquired = z.object({
   data: z.object({ status: z.enum(['IN_BANK', 'PAID', 'VERIFIED', 'FAILED', 'REVERSED']) }),
 });
+/** The latest hundred. An entry of another form is no payment of ours. */
+const Unverified = z.object({
+  data: z.object({ authorities: z.array(z.looseObject({ authority: z.unknown() })) }),
+});
 const Reversed = z.object({ data: z.object({ code: z.literal(100) }) });
 
-type Endpoint = 'request' | 'verify' | 'inquiry' | 'reverse';
+type Endpoint = 'request' | 'verify' | 'inquiry' | 'reverse' | 'unVerified';
 
 const refused = (code: string) => err<ProviderFailure>({ kind: 'refused', code });
 const unavailable = (code: string) => err<ProviderFailure>({ kind: 'unavailable', code });
@@ -185,6 +191,17 @@ export class ZarinpalProvider implements PaymentProvider {
     return known.value.status === 'canceled' ? ok({ ref }) : answer;
   }
 
+  async held(account: ProviderAccount): Promise<Result<readonly string[], ProviderFailure>> {
+    const answer = await this.#call(account, 'unVerified', Unverified, {});
+    if (!answer.ok) return answer;
+    return ok(
+      answer.value.data.authorities.flatMap(({ authority }) => {
+        const parsed = Authority.safeParse(authority);
+        return parsed.success ? [parsed.data] : [];
+      }),
+    );
+  }
+
   /** After a refusal the inquiry goes on saying `IN_BANK`: only the shopper's return tells. */
   gaveUp(returned: URLSearchParams): boolean {
     return returned.get('Status') === 'NOK';
@@ -228,7 +245,8 @@ export class ZarinpalProvider implements PaymentProvider {
         return unavailable(`http_${String(response.status)}`);
       }
       const text = await response.text();
-      if (text.length > ANSWER_MAX_LENGTH) return unavailable('answer_too_large');
+      const maximum = endpoint === 'unVerified' ? LIST_MAX_LENGTH : ANSWER_MAX_LENGTH;
+      if (text.length > maximum) return unavailable('answer_too_large');
       answer = JSON.parse(text);
     } catch (error) {
       // The name only: a message could quote the request.
@@ -239,7 +257,9 @@ export class ZarinpalProvider implements PaymentProvider {
     const failure = Failure.safeParse(answer);
     if (failure.success) {
       const { code } = failure.data.errors;
-      return code === TOO_MANY_ATTEMPTS ? unavailable(String(code)) : refused(String(code));
+      return code === TOO_MANY_ATTEMPTS
+        ? err({ kind: 'unavailable', code: String(code), isThrottled: true })
+        : refused(String(code));
     }
     // An identifier it does not know the form of answers in another shape.
     return z.object({ errors: z.looseObject({}) }).safeParse(answer).success

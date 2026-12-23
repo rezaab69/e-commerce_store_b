@@ -36,10 +36,13 @@ export function describeProviderConformance(
   {
     timeout = 5_000,
     separatesMerchants = true,
+    listsHeld = true,
   }: {
     readonly timeout?: number;
     /** `false` for a sandbox that lets any account touch any payment; reported as skipped. */
     readonly separatesMerchants?: boolean;
+    /** `false` for a sandbox whose list is not of the payments made there. */
+    readonly listsHeld?: boolean;
   } = {},
 ): void {
   describe(`${name} conforms to PaymentProvider`, { timeout }, () => {
@@ -198,6 +201,31 @@ export function describeProviderConformance(
       expect(rest).not.toEqual(first);
     });
 
+    it('answers which payments it holds', async () => {
+      const from = setup();
+
+      expect((await from.provider.held(from.account)).ok).toBe(true);
+    });
+
+    it.runIf(listsHeld)('lists a payment while it is held, to its merchant alone', async () => {
+      const from = setup();
+      const unpaid = await opened(from);
+      const [held, taken, returned] = [
+        await approved(from),
+        await approved(from),
+        await approved(from),
+      ];
+      await from.provider.capture(from.account, taken);
+      await from.provider.cancel(from.account, returned);
+
+      const listed = await from.provider.held(from.account);
+      const refs = listed.ok ? listed.value : [];
+      expect(refs).toContain(held.ref);
+      for (const { ref } of [unpaid, taken, returned]) expect(refs).not.toContain(ref);
+      const others = await from.provider.held(from.stranger);
+      expect(others.ok && others.value.includes(held.ref)).toBe(false);
+    });
+
     it('knows nothing of a payment that does not exist', async () => {
       const from = setup();
 
@@ -243,6 +271,7 @@ export function describeProviderConformance(
           amount: from.amount,
           idempotencyKey: 'offline',
         }),
+        await from.offline.held(from.account),
       ]) {
         expect(result).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
       }

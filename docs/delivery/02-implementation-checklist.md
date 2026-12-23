@@ -1961,13 +1961,28 @@ Notes:
 
 **Depends on:** P4-WP1 to P4-WP11, P0-WP8 · **Spec:** [Testing §5.4, §8][test] · [Roadmap §4][roadmap]
 
-- [ ] P4.12.1 — Load tests: last-unit race, single-store flash sale, platform checkout throughput
-- [ ] P4.12.2 — Fault injection: duplicate, delayed and reordered notifications; provider timeouts; a crash at each completion step; Valkey outage
-- [ ] P4.12.3 — Reconciliation job for payments without orders and for stale pending transactions
-- [ ] P4.12.4 — Business metrics and alerts: checkout success, payment failures by provider, order-creation latency, orphan payments
-- [ ] P4.12.5 — Security review of checkout and payment paths against the threat model
+- [x] P4.12.1 — Load tests: last-unit race, single-store flash sale, platform checkout throughput
+- [x] P4.12.2 — Fault injection: duplicate, delayed and reordered notifications; provider timeouts; a crash at each completion step; Valkey outage
+- [x] P4.12.3 — Reconciliation job for payments without orders and for stale pending transactions
+- [x] P4.12.4 — Business metrics and alerts: checkout success, payment failures by provider, order-creation latency, orphan payments
+- [x] P4.12.5 — Security review of checkout and payment paths against the threat model
 - [ ] P4.12.6 — Dogfooding: an internal store on staging completes test-mode purchases; defects triaged
 - [ ] Verify — every M1 gate criterion in the roadmap is met and recorded
+
+**Notes (2026-12-23):**
+
+- **Checks**: the API's integration suite (1,536 tests) and unit tests (1,773), the database's (54 and 118), lint, types, dependency rules, unused code, `pnpm alerts:check` and `security:workflows` pass. Not run locally: the browser tests, the storefront's quality budgets and the container images, which are checks of the pull request.
+- **Verify is not met.** The state of every M1 criterion is in the [roadmap][roadmap]. P4.12.6 and the staging criteria wait for P0-WP8; D1 waits for a decision.
+- **Load** (P4.12.1): the last-unit race is an integration test and `pnpm load:checkout` runs the rest. The development server sustains 100 checkouts a minute in one store beside 120 in another, not 500: NFR-SCAL-02 is not demonstrated ([load baseline](../operations/load-baseline.md)).
+- **Faults** (P4.12.2): `payment-faults.int.test.ts` crashes completion after each of its eight steps, loses the provider's answers, repeats, delays and reorders notifications, and cuts or silences Valkey through a proxy. It found that Valkey commands had no time limit, so a silent server held requests without end; they now fail after 500 ms.
+- **Reconciliation** (P4.12.3): from the provider's list of held payments (hourly, a new method of `PaymentProvider`) and from the platform's own rows (every five minutes, all stores), with two commands of `pnpm platform payments`. Zarinpal lists at most its last 100 unverified payments. A payment marked as returned by hand could still become an order; fixed, and its cart opens again.
+- **Alerts** (P4.12.4) are Prometheus rules with tests and a runbook, checked by `pnpm alerts:check` in the pipeline. Nothing evaluates them until monitoring exists (P0-WP8).
+- **Security review** (P4.12.5): [Security §8](../architecture/07-security-and-compliance.md). Three findings fixed, two open: holding stock without paying (medium, P0-WP8) and storing unsigned notifications (low, with the first adapter that receives any).
+
+**Follow-ups:**
+
+- P0-WP8: run `pnpm load:checkout` at 500 a minute on staging-sized machines; evaluate `infra/alerts/`; a limit per shopper at the storefront.
+- The email to a shopper whose payment was given back (commerce flows §12) is not built.
 
 ---
 

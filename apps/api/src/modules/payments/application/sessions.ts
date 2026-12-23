@@ -24,18 +24,21 @@ import {
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import {
   canMove,
+  isEnded,
   isOpen,
+  isReturned,
   ledgerEntryOf,
   nextCheckAfter,
   type SessionStatus,
 } from '../domain/session.ts';
 import type { PaymentEventKind, PaymentSession, SessionDependencies } from './ports.ts';
-import type {
-  PaymentProvider,
-  ProviderAccount,
-  ProviderFailure,
-  ProviderPayment,
-  ProviderPaymentRef,
+import {
+  outcomeOf,
+  type PaymentProvider,
+  type ProviderAccount,
+  type ProviderFailure,
+  type ProviderPayment,
+  type ProviderPaymentRef,
 } from './provider.ts';
 
 /** How long a shopper has to pay. */
@@ -241,6 +244,42 @@ export class PaymentSessions {
   }
 
   /**
+   * Gives back money that reached the provider after the payment had ended here: nothing waits for
+   * it any more. The session stays as it ended; the ledger says what became of the money.
+   */
+  async returnLate(context: StoreContext, id: Uuid): Promise<Result<null, AppError>> {
+    const atProvider = { isTaken: false };
+    const returned = await this.#operate(
+      context,
+      id,
+      isEnded,
+      async (provider, account, payment) => {
+        const answer = await provider.cancel(account, payment);
+        atProvider.isTaken = answer.ok && answer.value.status === 'captured';
+        return answer;
+      },
+      {
+        settled: async (session) => {
+          if (atProvider.isTaken || session.providerRef === null) return;
+          await this.#deps.ledger().record({
+            id: this.#deps.ids.next(),
+            kind: 'void',
+            status: 'success',
+            sessionId: id,
+            amount: session.amount,
+            provider: session.provider,
+            providerRef: session.providerRef,
+            errorCode: null,
+            processedAt: this.#deps.clock.now(),
+          });
+        },
+      },
+    );
+    if (!returned.ok) return returned;
+    return atProvider.isTaken ? err(CAPTURED) : ok(null);
+  }
+
+  /**
    * Has the provider give money of an order's payment back (P4.9.3). `isDue` is asked while nobody
    * else works on the payment, and `settle` records the outcome in the unit that ends the lease, so
    * a refund asked for twice moves money once. A refusal is an outcome; an error of this is none,
@@ -303,6 +342,15 @@ export class PaymentSessions {
   /** The order a payment paid for, or `null`; in an open unit. */
   orderOf(id: Uuid): Promise<Uuid | null> {
     return this.#deps.ledger().orderOf(id);
+  }
+
+  /**
+   * Whether the money of a payment without an order went back; in an open unit, for the rest of
+   * which nobody can record that it did.
+   */
+  async isReturned(id: Uuid): Promise<boolean> {
+    await this.#deps.sessions().lock(id);
+    return isReturned(await this.#deps.ledger().ofSession(id));
   }
 
   /** The payment belongs to an order now; in the open unit that writes the order. */
@@ -474,7 +522,9 @@ export class PaymentSessions {
       invariant(sealed !== null, 'A gateway has credentials');
       const credentials = await this.#deps.vault.open(context.storeId, session.methodId, sealed);
       const answer = await call(provider, { mode: session.mode, credentials });
-      this.#deps.health.report(session, answer.ok || answer.error.kind !== 'unavailable');
+      const outcome = outcomeOf(answer);
+      this.#deps.health.report(session, outcome !== 'unavailable');
+      this.#deps.measures.asked(session, outcome);
       return answer;
     } catch (error) {
       await this.#settle(context, session.id, () => Promise.resolve());
@@ -520,6 +570,7 @@ export class PaymentSessions {
     }
     const event = EVENTS[to];
     if (event !== undefined) await this.#deps.events.record(event, session, now);
+    await this.#deps.measures.moved(session);
     return session;
   }
 

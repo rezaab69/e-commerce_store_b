@@ -5,12 +5,15 @@ import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/
 import { invariant } from '@sb/core';
 import type { Connection } from '@sb/db';
 import { createSystemDatabase, type SystemDatabase } from '@sb/db/system';
+import { Queue } from 'bullmq';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../env.ts';
+import { producerQueueOptions } from '../runtime/queue/job.ts';
 import { API_ENV, LOGGER } from '../runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './partition-maintenance.ts';
-import { SYSTEM_DATABASE } from './system.tokens.ts';
+import { PaymentIntegrityGauges, PaymentIntegrityProcessor } from './payment-integrity.ts';
+import { SYSTEM_DATABASE, SYSTEM_PAYMENTS_QUEUE } from './system.tokens.ts';
 
 const SYSTEM_CONNECTION = Symbol('SYSTEM_CONNECTION');
 
@@ -24,6 +27,19 @@ class SystemDatabaseCloser implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.#connection.close();
+  }
+}
+
+@Injectable()
+class SystemPaymentsQueueCloser implements OnApplicationShutdown {
+  readonly #queue: Queue;
+
+  constructor(@Inject(SYSTEM_PAYMENTS_QUEUE) queue: Queue) {
+    this.#queue = queue;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.#queue.close();
   }
 }
 
@@ -56,8 +72,17 @@ class SystemDatabaseCloser implements OnApplicationShutdown {
       useFactory: (connection: Connection<SystemDatabase>): SystemDatabase => connection.db,
     },
     SystemDatabaseCloser,
+    {
+      provide: SYSTEM_PAYMENTS_QUEUE,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): Queue =>
+        new Queue('payments', producerQueueOptions(env, 'sb-worker-system')),
+    },
+    SystemPaymentsQueueCloser,
     PartitionMaintenanceProcessor,
+    PaymentIntegrityProcessor,
+    PaymentIntegrityGauges,
   ],
-  exports: [PartitionMaintenanceProcessor],
+  exports: [PartitionMaintenanceProcessor, PaymentIntegrityProcessor],
 })
 export class SystemWorkerModule {}

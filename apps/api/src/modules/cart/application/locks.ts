@@ -49,7 +49,7 @@ export class CartLocks {
   /**
    * Opens a locked cart again, its payment given up, its stock and discount free. A cart that is
    * not locked, or for another payment than `paymentSessionId`, stays as it is. Refused with
-   * `cart_locked` once the shopper has paid.
+   * `cart_locked` once the shopper has paid, unless the money went back.
    */
   async release(
     context: StoreContext,
@@ -63,8 +63,14 @@ export class CartLocks {
     const sessionId = found?.snapshot?.paymentSessionId;
     if (sessionId === undefined) return ok(null);
     if (paymentSessionId !== undefined && paymentSessionId !== sessionId) return ok(null);
-    const canceled = await this.#deps.payments.cancel(context, sessionId);
-    if (canceled.ok) {
+    // Money that went back holds nothing: the session stays as it ended, and the cart opens.
+    const isReturned = await this.#deps.units.run(context, () =>
+      this.#deps.payments.isReturned(sessionId),
+    );
+    const canceled = isReturned ? null : await this.#deps.payments.cancel(context, sessionId);
+    if (canceled === null) {
+      // Nothing to give up.
+    } else if (canceled.ok) {
       const { status } = canceled.value;
       if (status === 'authorized' || status === 'captured') return err(PAID);
     } else if (canceled.error.code === 'conflict') {

@@ -35,6 +35,11 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
     expect(await settle()).toEqual(settled);
     expect(bed.state.drafts).toHaveLength(1);
     expect(bed.calls.filter((call) => call === 'capture')).toHaveLength(1);
+    // Measured once, as the one order it is (P4.12.4).
+    expect(bed.state.measured).toEqual([
+      { placed: { provider: 'fake', oversold: false, test: true } },
+      { completed: 'fake', ms: 0 },
+    ]);
   });
 
   it('sells what was paid for beyond the stock, and says so', async () => {
@@ -44,6 +49,7 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
 
     await settle();
     expect(bed.calls).toContain('place paid, 1 oversold');
+    expect(bed.state.measured[0]).toMatchObject({ placed: { oversold: true } });
     expect(bed.calls).not.toContain('capture');
   });
 
@@ -98,6 +104,20 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
     expect(await settle()).toMatchObject({ value: { kind: 'pending' } });
   });
 
+  it('makes no order of money that went back, and opens the cart again', async () => {
+    const { bed, id, settle } = await paying();
+    bed.outcome(id, 'captured');
+    bed.state.returned.add(id);
+
+    expect(await settle()).toEqual({
+      ok: true,
+      value: { kind: 'failed', reason: 'order_impossible' },
+    });
+    expect(bed.state.drafts).toHaveLength(0);
+    expect(bed.calls).not.toContain('reverse');
+    expect(bed.state.alerts).toEqual([]);
+  });
+
   it('gives the money back, and tells the operators, when no cart waits for it', async () => {
     const { bed, id, settle } = await paying();
     bed.outcome(id, 'authorized');
@@ -107,8 +127,10 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
       ok: true,
       value: { kind: 'failed', reason: 'order_impossible' },
     });
-    expect(bed.calls).toEqual(['sync', 'reverse']);
+    // And the cart, should it still be locked for this payment, opens again.
+    expect(bed.calls).toEqual(['sync', 'reverse', 'release as released']);
     expect(bed.state.alerts).toHaveLength(1);
+    expect(bed.state.measured).toEqual([{ returned: true }]);
     bed.state.answers.set('reverse', [err(AWAY)]);
     expect(await settle()).toEqual(err(AWAY));
   });

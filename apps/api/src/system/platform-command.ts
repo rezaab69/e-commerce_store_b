@@ -1,6 +1,6 @@
 // `pnpm platform`: what platform operators do from a terminal until the platform console exists
 // (PLT-001…003 in P7; security §13). Every command is audited with the operator's name.
-import { encodeTypeId } from '@sb/core';
+import { decodeTypeId, encodeTypeId, ID_PREFIXES } from '@sb/core';
 
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import type { CollectionRebuilder } from './collection-rebuild.ts';
@@ -8,7 +8,9 @@ import type { SearchReindexer } from './search-reindex.ts';
 import type { ThemeBackfill } from './theme-backfill.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
+import type { ReturnedPayments } from './returned-payments.ts';
 import type { StoreStatusChanger } from './store-status.ts';
+import type { StuckPayments } from './stuck-payments.ts';
 
 export const PLATFORM_USAGE = `Usage: pnpm platform <command>
   organizations find <text>        by TypeID, name, or a member's exact email address
@@ -24,6 +26,10 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
   themes install-default <store>   installs and publishes the default theme in a store that
                                    has no published theme
   themes install-default --all     the same in every store that has none
+  payments stuck                   payments without an order, and refunds without an answer
+  payments mark-returned <store> <payment> --reason <text>
+                                   records that the money of a payment without an order went
+                                   back to the shopper outside the platform
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
@@ -41,6 +47,9 @@ export interface PlatformCommandDependencies {
   readonly themes: Pick<ThemeBackfill, 'installDefault'>;
   /** Absent without the system data source, which alone may write platform staff. */
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
+  /** Absent without the system data source, which alone reads across stores. */
+  readonly stuck: Pick<StuckPayments, 'payments' | 'refunds'> | undefined;
+  readonly returned: Pick<ReturnedPayments, 'markReturned'>;
   /** Who runs the command, for the audit log. */
   readonly operator: string;
   readonly print: (line: string) => void;
@@ -220,6 +229,61 @@ async function themesCommand(
   return 0;
 }
 
+/** Enough for a person to work through at once. */
+const STUCK_LIMIT = 50;
+
+async function paymentsCommand(
+  [action, reference, payment, ...options]: readonly string[],
+  { directory, stuck, returned, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action === 'stuck' && reference === undefined) {
+    if (stuck === undefined) {
+      print('payments stuck needs SYSTEM_DATABASE_URL, the address of the sb_system role.');
+      return 1;
+    }
+    const payments = await stuck.payments(STUCK_LIMIT);
+    const refunds = await stuck.refunds(STUCK_LIMIT);
+    if (payments.length + refunds.length === 0) print('Nothing is stuck.');
+    for (const { storeId, sessionId, provider, mode, status, since, ...money } of payments) {
+      print(
+        `payment  ${encodeTypeId('store', storeId)}  ${encodeTypeId(ID_PREFIXES.paymentSession, sessionId)}  ${provider}, ${mode}, ${status}  ${String(money.amount)} ${money.currencyCode} (minor units)  since ${since.toISOString()}`,
+      );
+    }
+    for (const { storeId, orderId, refundId, since } of refunds) {
+      print(
+        `refund   ${encodeTypeId('store', storeId)}  ${encodeTypeId(ID_PREFIXES.order, orderId)}  ${encodeTypeId(ID_PREFIXES.refund, refundId)}  since ${since.toISOString()}`,
+      );
+    }
+    return 0;
+  }
+  if (action !== 'mark-returned' || reference === undefined || payment === undefined) {
+    return undefined;
+  }
+  const reason = reasonOf(options);
+  if (reason === undefined) {
+    print('mark-returned needs --reason <text>: it is kept in the audit log.');
+    return 2;
+  }
+  const sessionId = decodeTypeId(ID_PREFIXES.paymentSession, payment);
+  if (!sessionId.ok) {
+    print(`${payment} is not a payment (ps_…).`);
+    return 2;
+  }
+  const storeId = await directory.resolveStore(reference);
+  if (storeId === null) {
+    print(`No store is named "${reference}" (TypeID, handle or hostname).`);
+    return 1;
+  }
+  const marked = await returned.markReturned({
+    storeId,
+    sessionId: sessionId.value,
+    reason,
+    operator,
+  });
+  print(marked.ok ? `${payment} is recorded as given back.` : marked.error.message);
+  return marked.ok ? 0 : 1;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -292,6 +356,8 @@ export async function runPlatformCommand(
     code = await searchCommand(rest, deps);
   } else if (group === 'themes') {
     code = await themesCommand(rest, deps);
+  } else if (group === 'payments') {
+    code = await paymentsCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }

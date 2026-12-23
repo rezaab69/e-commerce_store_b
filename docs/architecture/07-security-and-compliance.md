@@ -172,6 +172,23 @@ Error responses carry a stable code and a request identifier — never stack tra
 - Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI: an answer has only the last four characters of the account's identifier.
 - As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when no `credentials_key_id` names it. Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
 - Test and live credentials are stored and used separately; test mode can never touch live credentials.
+- Checkout and payment paths were reviewed against §4 in P4-WP12:
+
+  | Threats | What was looked at | Result |
+  | --- | --- | --- |
+  | T1 | Payment, session, transaction and refund identifiers of another store; a payment session used with another cart | Covered: tenant transactions, and `complete` answers `404` unless the session belongs to the cart whose token was given |
+  | T8 | Prices, totals, currency, discount and shipping sent by a browser; a paid amount that differs | Covered: totals are computed on the server and frozen with the payment; `expectedTotal` can only refuse. The order is made only when the frozen total equals the payment's amount |
+  | T9, T19 | Repeated, delayed, reordered and forged notifications; a forged return from the provider | Covered: a notification and a return are only a reason to ask the provider. `payment-faults.int.test.ts` |
+  | T9 | A payment given back by hand, then settled again | **Found and fixed:** it could still become an order, and its cart stayed locked. Settling now looks at the ledger first |
+  | T12 | The return address | Covered: `http` or `https`, on the store's primary domain only |
+  | T14 | One account making a provider look away to every store | **Found and fixed:** Zarinpal's "too many attempts" (−12), which one merchant or shopper can cause, opened the circuit breaker for all stores in the process. It now counts as an answer |
+  | T14 | Valkey that accepts connections and does not answer | **Found and fixed:** requests waited without end. Commands now fail after 500 ms and the limits fall back to the process |
+  | T14 | Holding a store's stock by starting payments that are never made | **Open, medium:** a hold lasts at most 30 minutes, and starting payments counts against the limits per cart, and per store and address for headless callers. The storefront's own requests have no limit per shopper until P0-WP8, which also brings the bot challenge |
+  | T14, T19 | Notifications are stored before their signature is checked, and rejected ones kept for 90 days | **Open, low:** no adapter in production receives notifications, so every address answers `404` before anything is stored. To settle with the first adapter that does |
+  | T17 | Credentials and tokens in logs, answers and errors | Covered: tested in `payments.int.test.ts`; alerts name the store and the payment, never the shopper |
+  | T20 | Guessing carts, payments and order pages | Covered: random or keyed tokens of 256 bits, stored as hashes, compared in constant time |
+  | SAQ A | Card data on any page or in any table | Covered by design: Zarinpal's own page takes the card. The platform reads neither the card number nor its hash from the answers |
+
 - Open point for legal review in P7-WP6: the platform's own PCI obligations as a service provider to merchants.
 
 ## 9. Data retention

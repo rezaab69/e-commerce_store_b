@@ -191,6 +191,10 @@ export const transactions = tenantTable(
     ),
     index('transactions_store_id_payment_session_id_idx').on(table.storeId, table.paymentSessionId),
     index('transactions_store_id_order_id_idx').on(table.storeId, table.orderId),
+    // Few at any time: money no order has claimed, which the reconciliation looks at (P4.12.3).
+    index('transactions_store_id_processed_at_unclaimed_idx')
+      .on(table.storeId, table.processedAt)
+      .where(sql`order_id IS NULL AND status = 'success'`),
     index('transactions_store_id_parent_id_idx').on(table.storeId, table.parentId),
     check(
       'transactions_kind_check',

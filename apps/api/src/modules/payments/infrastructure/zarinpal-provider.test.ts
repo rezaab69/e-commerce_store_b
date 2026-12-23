@@ -1,6 +1,7 @@
 import { money } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
+import { outcomeOf } from '../application/provider.ts';
 import { describeProviderConformance } from '../test-support/provider-conformance.ts';
 import { ZarinpalStub } from '../test-support/zarinpal-stub.ts';
 import { ZarinpalProvider } from './zarinpal-provider.ts';
@@ -127,7 +128,6 @@ describe('Zarinpal', () => {
     ['a page instead of JSON', 200, '<html>', 'unavailable', 'SyntaxError'],
     ['an unknown form', 200, '{"data":{"status":"NEW"}}', 'unavailable', 'unexpected_answer'],
     ['too long an answer', 200, 'x'.repeat(70_000), 'unavailable', 'answer_too_large'],
-    ['too many attempts', 401, '{"errors":{"code":-12}}', 'unavailable', '-12'],
     ['an inactive terminal', 401, '{"errors":{"code":-11}}', 'refused', '-11'],
     [
       'the other form of refusal',
@@ -141,6 +141,19 @@ describe('Zarinpal', () => {
       ok: false,
       error: { kind, code },
     });
+  });
+
+  it('does not take one account’s too many attempts for its own absence', async () => {
+    const answer = await answering(401, '{"errors":{"code":-12}}').retrieve(account, {
+      ref: unknownRef,
+      amount,
+    });
+
+    expect(answer).toEqual({
+      ok: false,
+      error: { kind: 'unavailable', code: '-12', isThrottled: true },
+    });
+    expect(outcomeOf(answer)).toBe('throttled');
   });
 
   it('refuses an authority that is not one, rather than send the shopper to it', async () => {

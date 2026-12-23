@@ -13,7 +13,11 @@ const STORE: StoreContext = {
   actor: { kind: 'system', task: 'test' },
 };
 
-async function locked(answer: Result<Partial<PaymentSession>, AppError>, meanwhile?: () => void) {
+async function locked(
+  answer: Result<Partial<PaymentSession>, AppError>,
+  meanwhile?: () => void,
+  isReturned = false,
+) {
   const bed = cartTestbed();
   const created = await bed.useCases.create({
     currencyCode: 'EUR',
@@ -33,6 +37,7 @@ async function locked(answer: Result<Partial<PaymentSession>, AppError>, meanwhi
     units: { run: (_context, fn) => fn() },
     carts: () => bed.carts,
     payments: {
+      isReturned: () => Promise.resolve(isReturned),
       cancel: () => {
         meanwhile?.();
         return Promise.resolve(answer as Result<PaymentSession, AppError>);
@@ -56,6 +61,15 @@ describe('a cart being paid for (commerce flows §3, §6)', () => {
     expect(freed).toEqual(['stock expired', 'discount']);
     expect(await locks.release(STORE, cartId, { as: 'released' })).toEqual(ok(null));
     expect(freed).toHaveLength(2);
+  });
+
+  it('opens again although it was paid, once the money went back', async () => {
+    const paid = err(appError('conflict', 'Captured'));
+    const { cartId, freed, locks, status } = await locked(paid, undefined, true);
+
+    expect(await locks.release(STORE, cartId, { as: 'released' })).toEqual(ok(null));
+    expect(status()).toBe('active');
+    expect(freed).toEqual(['stock released', 'discount']);
   });
 
   it('stays closed once it is paid, while the provider is away, or while someone asks it', async () => {
