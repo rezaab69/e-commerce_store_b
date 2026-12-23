@@ -15,7 +15,7 @@ import {
   storeScopeOf,
 } from '@sb/contracts';
 import { createUuidV7Generator, encodeTypeId } from '@sb/core';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Harness, type Merchant, type Person, startHarness } from '../test/api-harness.ts';
 
@@ -37,6 +37,12 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await harness.close();
+});
+
+beforeEach(async () => {
+  // A role calls every route of the store in one session: a fast runner would spend the burst of
+  // its bucket (API design §8) and be answered 429 instead of what the matrix asks about.
+  await harness.resetRateLimits();
 });
 
 const ids = createUuidV7Generator();

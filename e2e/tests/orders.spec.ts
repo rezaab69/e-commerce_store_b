@@ -67,7 +67,11 @@ test('finds an order, works with it, takes its payment, and cancels another', as
   // Both are sold: there is nothing left to buy.
   const soldOut = page.getByRole('button', { name: 'Sold out' });
   await page.goto(storeUrl(store.handle, `/products/${lantern.handle}`));
-  await expect(soldOut).toBeVisible(FIRST);
+  // The cached page learns of it by the event of the change.
+  await expect(async () => {
+    await page.reload();
+    await expect(soldOut).toBeVisible({ timeout: 1_000 });
+  }).toPass(FIRST);
 
   const [name = '', ...value] = merchant.cookie.split('=');
   await context.addCookies([
