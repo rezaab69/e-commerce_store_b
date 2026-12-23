@@ -112,6 +112,15 @@ function fakeClient(): StorefrontClient {
     pages: {
       get: vi.fn(() => Promise.resolve({ id: 'g1', handle: 'about', title: 'About', body: html })),
     },
+    policies: {
+      get: vi.fn(() =>
+        Promise.resolve({
+          type: 'refund' as const,
+          bodyHtml: html,
+          updatedAt: '2026-12-24T10:00:00.000Z',
+        }),
+      ),
+    },
   };
 }
 

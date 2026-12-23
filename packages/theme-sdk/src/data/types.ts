@@ -22,7 +22,11 @@ export type Shown<T> =
     : T extends readonly (infer Item)[]
       ? readonly Shown<Item>[]
       : T extends object
-        ? { readonly [K in keyof T]: K extends 'descriptionHtml' ? RichTextHtml : Shown<T[K]> }
+        ? {
+            readonly [K in keyof T]: K extends 'descriptionHtml' | 'bodyHtml'
+              ? RichTextHtml
+              : Shown<T[K]>;
+          }
         : T;
 
 /** An image with its resized versions, the narrowest first, for `Image`. */
@@ -47,6 +51,9 @@ export type StorefrontMenu = Shown<z.output<typeof contracts.StorefrontMenu>>;
  * of a facet follow every filter but its own, so that a second value of it can be added.
  */
 export type StorefrontFacets = Shown<z.output<typeof contracts.StorefrontFacets>>;
+
+/** A policy of the store, named by its type: the theme's catalog has its title. */
+export type StorefrontPolicy = Shown<z.output<typeof contracts.StorefrontPolicy>>;
 
 // Pages are the SDK's own until the Storefront API has them (P5).
 

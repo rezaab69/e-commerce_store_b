@@ -2,7 +2,7 @@
 // runtime builds the client over the Storefront API (`createStorefrontClient`) and wraps it with
 // `tagStorefrontClient`, so every call records the cache tags of what it returned and a change to
 // any of them invalidates the page.
-import { type CacheTag, cacheTags } from '@sb/contracts';
+import { type CacheTag, cacheTags, type PolicyType } from '@sb/contracts';
 
 import type {
   ProductListing,
@@ -10,6 +10,7 @@ import type {
   StorefrontFacets,
   StorefrontMenu,
   StorefrontPage,
+  StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
 } from './types.ts';
@@ -93,6 +94,10 @@ export interface StorefrontClient {
   };
   readonly pages: {
     get(reference: Reference): Promise<StorefrontPage | null>;
+  };
+  readonly policies: {
+    /** `null` while the store has not written it (`currentStore().policies` lists those it has). */
+    get(type: PolicyType): Promise<StorefrontPolicy | null>;
   };
 }
 
@@ -182,5 +187,7 @@ export function tagStorefrontClient(
       get: async (reference: Reference) =>
         found(await client.pages.get(reference), reference, cacheTags.page),
     }),
+    // A policy changes rarely, and then with the store's tag, which every page carries.
+    policies: client.policies,
   });
 }

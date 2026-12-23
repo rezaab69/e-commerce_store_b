@@ -63,6 +63,7 @@ const FIXTURE_IDENTIFIERS = [
   'orderToken',
   'returnUrl',
   'type',
+  'policyType',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

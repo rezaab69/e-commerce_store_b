@@ -43,7 +43,11 @@
       "createStore": "Create store",
       "userMenu": "Account of {name}",
       "signOut": "Sign out",
-      "version": "Version {version}"
+      "version": "Version {version}",
+      "paymentMode": {
+        "test": "Test payments",
+        "live": "Live payments"
+      }
     },
     "navigation": {
       "home": "Home",
@@ -70,7 +74,8 @@
       "settingsShipping": "Shipping & delivery",
       "settingsTaxes": "Taxes",
       "settingsCheckout": "Checkout",
-      "settingsNotifications": "Notifications"
+      "settingsNotifications": "Notifications",
+      "settingsPolicies": "Policies"
     },
     "home": {
       "title": "Home",
@@ -350,7 +355,8 @@
         "settingsShipping": "Where you ship and what it costs.",
         "settingsTaxes": "Tax rates, and whether prices include tax.",
         "settingsCheckout": "What shoppers are asked for when they place an order.",
-        "settingsNotifications": "The emails shoppers and staff get, and who they come from."
+        "settingsNotifications": "The emails shoppers and staff get, and who they come from.",
+        "settingsPolicies": "Refund, privacy, terms of service and shipping."
       },
       "general": {
         "title": "General",
@@ -943,6 +949,45 @@
         "saveFailed": "The settings were not saved",
         "conflictTitle": "The store’s settings changed while you were here",
         "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save"
+      },
+      "policies": {
+        "title": "Policies",
+        "description": "Your store’s footer and checkout link to each policy you have written.",
+        "loading": "Loading policies",
+        "loadFailed": "The policies could not be loaded",
+        "retry": "Try again",
+        "types": {
+          "refund": "Refund policy",
+          "privacy": "Privacy policy",
+          "terms": "Terms of service",
+          "shipping": "Shipping policy"
+        },
+        "written": "Shown",
+        "notWritten": "Not written",
+        "changed": "Last changed {when}",
+        "back": "Policies",
+        "editorDescription": "Shoppers see your changes as soon as you save.",
+        "readOnly": "You can view this policy. Changing it needs a role with access to content.",
+        "loadingPolicy": "Loading the policy",
+        "body": "Text",
+        "templateTitle": "Start with a template",
+        "templateDescription": "It is a general example and not legal advice. Replace what stands in square brackets, and check that it fits your business and the law where you sell.",
+        "useTemplate": "Use the starter template",
+        "templateFailed": "The template could not be loaded",
+        "placeholders": "There is still text in square brackets. Replace it before shoppers read it.",
+        "viewPolicy": "View in store",
+        "newTab": "(opens in a new tab)",
+        "saved": "Policy saved",
+        "takenDown": "Policy taken down",
+        "takenDownDescription": "It has no text, so shoppers no longer see it.",
+        "saveFailed": "The policy was not saved",
+        "conflictTitle": "Someone else changed this policy",
+        "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
         "unsaved": "Unsaved changes",
         "discard": "Discard",
         "save": "Save"
@@ -2515,6 +2560,126 @@
       "subject": "[Test] {subject}"
     }
   },
+  "policies": {
+    "missing": {
+      "email": "[your email address]",
+      "address": "[your business address]"
+    },
+    "templates": {
+      "refund": {
+        "returns": {
+          "heading": "Returns",
+          "text": "You can return an item within [30] days of receiving it. It must be unused, in the condition you received it in, and in its original packaging."
+        },
+        "start": {
+          "heading": "How to start a return",
+          "text": "Write to {store} at {email} with your order number and the items you want to return. We will tell you how and where to send them. Please do not send anything back before you hear from us."
+        },
+        "damaged": {
+          "heading": "Damaged or wrong items",
+          "text": "Check your order when it arrives. If something is damaged, faulty or not what you ordered, write to us within [7] days and we will put it right at our cost."
+        },
+        "exceptions": {
+          "heading": "What cannot be returned",
+          "text": "[Name the items you do not take back, such as perishable goods, custom products and gift cards.]"
+        },
+        "refunds": {
+          "heading": "Refunds",
+          "text": "Once we have received and checked your return, we tell you whether the refund is approved. An approved refund goes back to the way you paid within [10] business days. Your bank may need some more time to show it."
+        },
+        "costs": {
+          "heading": "Return shipping",
+          "text": "[Say who pays for sending an item back, and whether the original shipping cost is refunded.]"
+        }
+      },
+      "privacy": {
+        "who": {
+          "heading": "Who we are",
+          "text": "{store} is run by {business}, {address}. This policy explains what we do with your personal information when you visit our store or buy from it."
+        },
+        "collect": {
+          "heading": "What we collect",
+          "text": "When you place an order, we ask for your name, your email address, your delivery and billing addresses and, where needed, your phone number. We keep the details of your order. Your card details go straight to the payment provider: we never see them."
+        },
+        "use": {
+          "heading": "What we use it for",
+          "text": "We use this information to accept your payment, deliver your order, answer your questions and meet our legal duties. We send you news and offers only if you agreed to them, and you can change your mind at any time."
+        },
+        "share": {
+          "heading": "Who we share it with",
+          "text": "We share what is needed with those who help us run the store: the company that hosts it, payment providers and carriers. [Name any other service you use, such as analytics or marketing tools.] We do not sell your personal information."
+        },
+        "cookies": {
+          "heading": "Cookies",
+          "text": "We use the cookies the store needs to work, such as the one that remembers your cart. [Describe any other cookies you use.]"
+        },
+        "keep": {
+          "heading": "How long we keep it",
+          "text": "We keep the information about your orders for as long as the law requires, [number] years, and then delete it or remove what identifies you."
+        },
+        "rights": {
+          "heading": "Your rights",
+          "text": "You can ask us what we hold about you, and ask us to correct or delete it. Write to {email}. [Name the authority a customer can complain to, if your law requires it.]"
+        }
+      },
+      "terms": {
+        "about": {
+          "heading": "About these terms",
+          "text": "{store} is run by {business}, {address}. By placing an order with us, you agree to these terms."
+        },
+        "orders": {
+          "heading": "Orders",
+          "text": "Your order is an offer to buy. The contract is made when we confirm the order by email. We may decline or cancel an order, for example when an item is no longer available or its price was plainly a mistake. If you have paid already, you get your money back."
+        },
+        "prices": {
+          "heading": "Prices and payment",
+          "text": "Prices are shown in the currency of the store. Taxes and shipping are shown before you place the order. You pay in one of the ways offered at checkout."
+        },
+        "delivery": {
+          "heading": "Delivery and returns",
+          "text": "Our shipping policy says where and how fast we deliver, and our refund policy how you can return an item."
+        },
+        "liability": {
+          "heading": "Our responsibility",
+          "text": "[Say what you are responsible for and where that ends. The law may set limits to what you can exclude.]"
+        },
+        "law": {
+          "heading": "Governing law",
+          "text": "These terms follow the law of [your country]. The rights that the law of your own country gives you as a consumer stay untouched."
+        },
+        "contact": {
+          "heading": "Contact",
+          "text": "Questions about these terms? Write to {email}."
+        }
+      },
+      "shipping": {
+        "where": {
+          "heading": "Where we ship",
+          "text": "{store} ships to the countries you can choose at checkout. [Name any place you do not deliver to, such as post office boxes.]"
+        },
+        "processing": {
+          "heading": "Preparing your order",
+          "text": "We hand your order to the carrier within [2] business days. We do not ship on weekends and public holidays."
+        },
+        "costs": {
+          "heading": "Shipping costs and delivery times",
+          "text": "The ways to ship your order, what each costs and how long it takes are shown at checkout, once you have entered your address."
+        },
+        "tracking": {
+          "heading": "Tracking",
+          "text": "When your order is on its way, we send you an email, with a tracking number if the carrier gives one."
+        },
+        "customs": {
+          "heading": "Customs and import taxes",
+          "text": "An order sent to another country may be subject to customs duties and taxes there. [Say who pays them.]"
+        },
+        "problems": {
+          "heading": "Late or lost parcels",
+          "text": "If your order has not arrived when it should have, write to {email} and we will look into it with the carrier."
+        }
+      }
+    }
+  },
   "storefront": {
     "storeNotFound": {
       "title": "This store does not exist",
@@ -2759,6 +2924,14 @@
       "shipmentLine": "{quantity} × {title}",
       "track": "Follow the parcel",
       "refundedAmount": "{amount} of this has been refunded."
+    },
+    "policies": {
+      "title": "Policies",
+      "newTab": "(opens in a new tab)",
+      "refund": "Refund policy",
+      "privacy": "Privacy policy",
+      "terms": "Terms of service",
+      "shipping": "Shipping policy"
     }
   },
   "ui": {

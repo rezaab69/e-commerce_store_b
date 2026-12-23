@@ -38,6 +38,7 @@ describe('visibleNavigation', () => {
           'settingsPayments',
           'settingsShipping',
           'settingsTaxes',
+          'settingsPolicies',
         ],
       },
     ]);
@@ -54,6 +55,8 @@ describe('visibleNavigation', () => {
     expect(labels(visibleNavigation(designer)).slice(1)).toEqual([
       { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
       { label: 'onlineStore', locked: false, children: ['themes'] },
+      // The policies are content, which this role writes (CNT-005).
+      { label: 'settings', locked: false, children: ['settingsPolicies'] },
     ]);
     const settingsOnly = storeOfMe({ permissions: ['store:read', 'settings:read'] });
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({

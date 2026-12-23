@@ -130,3 +130,26 @@ describe('the merchant’s payment methods', () => {
     });
   });
 });
+
+describe('whether the store takes payments, and real ones (PAY-006)', () => {
+  it('needs a method that is on and takes the currency', async () => {
+    const { methods, store } = testbed('IRR');
+    expect([await methods.hasEnabled('IRR'), await methods.mode()]).toEqual([false, null]);
+
+    await methods.create(store, { ...zarinpal, enabled: false });
+    expect([await methods.hasEnabled('IRR'), await methods.mode()]).toEqual([false, null]);
+
+    await methods.create(store, { ...zarinpal, mode: 'live' });
+    expect([await methods.hasEnabled('IRR'), await methods.mode()]).toEqual([true, 'live']);
+    expect(await methods.hasEnabled('EUR')).toBe(false);
+  });
+
+  it('is in test mode while one of its methods is', async () => {
+    const { methods, store } = testbed('IRR');
+    await methods.create(store, cash);
+    expect([await methods.hasEnabled('EUR'), await methods.mode()]).toEqual([true, 'live']);
+
+    await methods.create(store, zarinpal);
+    expect(await methods.mode()).toBe('test');
+  });
+});

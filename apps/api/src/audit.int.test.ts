@@ -357,6 +357,15 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       headers: { 'if-match': `"${String(body.version)}"` },
     });
   },
+  replacePolicy: async () => {
+    const path = storePath('/policies/refund');
+    const { body } = await as(merchant.cookie)('GET', path);
+    return harness.call('PUT', path, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { bodyHtml: '<p>Audited</p>' },
+    });
+  },
   createCustomer: () => createAuditedCustomer(),
   updateCustomer: async () => {
     const { body } = await createAuditedCustomer();

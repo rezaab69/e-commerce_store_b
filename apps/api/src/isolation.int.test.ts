@@ -437,6 +437,16 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     expect(key.status, key.text).toBe(201);
     publishableKeyId = String(key.body.id);
   }
+  // Shoppers reach a policy once it has text.
+  const policyPath = `/admin/v1/stores/${merchant.storeId}/policies/refund`;
+  const read = await call('GET', policyPath, { cookie: merchant.cookie });
+  const policy = await call('PUT', policyPath, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': etagOf(Number(read.body.version)) },
+    // Its own store's identifier, so that a leak would show.
+    body: { bodyHtml: `<p>${merchant.storeId}</p>` },
+  });
+  expect(policy.status, policy.text).toBe(200);
   const { shippingZoneId, shippingRateId } = await shippingOf(merchant);
   return {
     shippingZoneId,
@@ -452,6 +462,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     menuId,
     // By identifier: every store has a `main-menu`.
     menuHandle: menuId,
+    // Every store has the four types, its own text in each.
+    policyType: 'refund',
     // A sitemap's kind of resource: each store's lists its own products.
     resource: 'products',
     // A type of email: each store's look like itself.

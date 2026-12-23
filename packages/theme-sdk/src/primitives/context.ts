@@ -2,6 +2,7 @@
 // Sections are React Server Components, which cannot read React
 // context, so the runtime registers a function that returns the current request's context (for
 // example through React's `cache`), and the primitives call it.
+import type { PolicyType } from '@sb/contracts';
 import { type CurrencyCode, type Money, money } from '@sb/core';
 import type { Formatters, TextDirection } from '@sb/i18n';
 
@@ -37,6 +38,8 @@ export interface StoreInfo {
    * theme renders (storefront §10).
    */
   readonly customerAccounts: boolean;
+  /** The policies the store has written, at `/policies/{type}`, in the order to link to them. */
+  readonly policies: readonly PolicyType[];
 }
 
 let current: (() => RenderContext) | null = null;

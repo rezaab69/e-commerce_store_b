@@ -26,6 +26,7 @@ import {
   storeRequest,
   storeSnapshot,
 } from './request.ts';
+import { policyTypeOf } from './resources.ts';
 import { matchRoute, type RouteMatch } from './routes.ts';
 import { TemplateSections } from './sections.tsx';
 import { scriptJson, structuredData } from './structured-data.ts';
@@ -85,9 +86,13 @@ async function subjectOf(storefront: StorefrontClient, match: RouteMatch): Promi
     case 'page':
     case 'blog':
     case 'article':
-    case 'policy':
       // They answer 404 until they come (P5).
       return { kind: 'not-found' };
+    case 'policy': {
+      const type = policyTypeOf(named.handle);
+      const policy = type === null ? null : await storefront.policies.get(type);
+      return policy === null ? { kind: 'not-found' } : { kind: 'policy', policy };
+    }
   }
 }
 

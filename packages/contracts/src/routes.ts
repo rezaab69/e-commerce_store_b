@@ -7,11 +7,13 @@ import { COLLECTION_ROUTES } from './collections.ts';
 import { CUSTOMER_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
 import { DISCOUNT_ROUTES } from './discounts.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
+import { LAUNCH_ROUTES } from './launch.ts';
 import { MEDIA_ROUTES } from './media.ts';
 import { MENU_ROUTES } from './menus.ts';
 import { NOTIFICATION_ROUTES } from './notifications.ts';
 import { ORDER_ROUTES, SHOPPER_ORDER_ROUTES } from './orders.ts';
 import { PAYMENT_ROUTES } from './payments.ts';
+import { POLICY_ROUTES } from './policies.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
@@ -40,6 +42,8 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...BULK_ROUTES,
   ...THEME_ROUTES,
   ...MENU_ROUTES,
+  ...POLICY_ROUTES,
+  ...LAUNCH_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...CART_ROUTES,

@@ -15,7 +15,14 @@
     "submenu": "{title} menu"
   },
   "footer": {
-    "navigation": "Footer"
+    "navigation": "Footer",
+    "policies": "Policies"
+  },
+  "policies": {
+    "refund": "Refund policy",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "shipping": "Shipping policy"
   },
   "product": {
     "gallery": "Product images",

@@ -96,6 +96,21 @@ export class PaymentMethods {
     });
   }
 
+  /** Whether a method that is on takes `currency`, whether its provider answers now or not. */
+  async hasEnabled(currency: string): Promise<boolean> {
+    return (await this.list()).some(({ enabled, provider }) => {
+      const { currencies } = this.#rulesOf(provider);
+      return enabled && (currencies === null || currencies.includes(currency));
+    });
+  }
+
+  /** `test` while any method that is on takes no real money; `null` while none is on (PAY-006). */
+  async mode(): Promise<PaymentMode | null> {
+    const enabled = (await this.list()).filter((method) => method.enabled);
+    if (enabled.length === 0) return null;
+    return enabled.some(({ mode }) => mode === 'test') ? 'test' : 'live';
+  }
+
   async get(id: Uuid): Promise<Result<PaymentMethod, AppError>> {
     const method = await this.#deps.methods().find(id);
     return method === null ? err(NOT_FOUND) : ok(method);

@@ -135,6 +135,7 @@ async function ask(
       }),
     look: {
       storeName: 'Lamps <& Co>',
+      policies: [],
       countryCode: 'GB',
       locale: 'en',
       t: translatorFor('en'),

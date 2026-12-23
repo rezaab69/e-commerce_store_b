@@ -13,6 +13,7 @@ import {
   templateDocumentSchema,
 } from '@sb/theme-sdk/document';
 import {
+  SAMPLE,
   sampleDocument,
   sampleReferences,
   sampleRoute,
@@ -86,6 +87,7 @@ function prepare({ theme, locale }: Playground, templateKey: TemplateKey): Prepa
   const context = renderContextFor(theme, {
     storeName: STORE_NAME,
     customerAccounts: false,
+    policies: SAMPLE.policies,
     locale,
     timeZone: TIME_ZONE,
     // The sample store's prices are in dollars.

@@ -32,6 +32,7 @@ export type {
   StorefrontMenu,
   StorefrontMenuItem,
   StorefrontPage,
+  StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
   StorefrontVariant,

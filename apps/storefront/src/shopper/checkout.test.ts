@@ -172,7 +172,11 @@ const RULES: CheckoutRules = {
   termsRequired: false,
 };
 
-const look = (rules: Partial<CheckoutRules> = {}): CheckoutLook => ({
+const look = (
+  rules: Partial<CheckoutRules> = {},
+  policies: CheckoutLook['policies'] = [],
+): CheckoutLook => ({
+  policies,
   storeName: 'Mugs <& Co>',
   countryCode: 'DE',
   locale: 'en',
@@ -189,6 +193,7 @@ interface AskOptions {
   readonly form?: Readonly<Record<string, string>>;
   readonly headers?: Readonly<Record<string, string>>;
   readonly rules?: Partial<CheckoutRules>;
+  readonly policies?: CheckoutLook['policies'];
   readonly customer?: Pick<CustomerApi, 'getCustomerProfile' | 'listOwnAddresses'>;
 }
 
@@ -237,7 +242,7 @@ async function seen(response: Response) {
 async function ask(
   address: string,
   answers: readonly (Response | Error)[] = [],
-  { cookie = HELD, form, headers = {}, rules, customer }: AskOptions = {},
+  { cookie = HELD, form, headers = {}, rules, policies, customer }: AskOptions = {},
 ) {
   const { api, calls, waiting } = fakeApi(answers);
   const failures: unknown[] = [];
@@ -259,7 +264,7 @@ async function ask(
     path: url.pathname.split('/').slice(2),
     api,
     customer: customer === undefined ? null : () => customer,
-    look: look(rules),
+    look: look(rules, policies),
     origin: 'http://mugs.stores.localhost:3000',
     secure: false,
     onFailure: (error) => failures.push(error),
@@ -693,6 +698,18 @@ describe('paying (P4.7.5)', () => {
     expect(calls[2]?.body).toMatchObject({ termsAccepted: true });
   });
 
+  it('links to the terms beside their box once they are written', async () => {
+    const answers = () => [json(ready()), methods(method(CARD, 'redirect'))];
+    const link = 'href="/policies/terms"';
+    const count = async (options: AskOptions) =>
+      (await ask('/checkout', answers(), options)).body.split(link).length - 1;
+
+    expect(await count({ rules: { termsRequired: true } })).toBe(0);
+    expect(await count({ policies: ['terms'] })).toBe(1);
+    // Beside the box, and under the page with the others.
+    expect(await count({ rules: { termsRequired: true }, policies: ['terms'] })).toBe(2);
+  });
+
   it('is not possible before the steps before it, nor without the total that was shown', async () => {
     expect((await ask('/checkout/pay', [json(cartBody())], { form })).location).toBe('/checkout');
     const { total, ...without } = form;
@@ -975,5 +992,24 @@ describe('the order’s page (P4.7.6)', () => {
     expect(none.body).toContain('This order cannot be found');
     const failed = await order(new TypeError('fetch failed'));
     expect([failed.status, failed.failures.length]).toEqual([503, 1]);
+  });
+});
+
+describe('the store’s policies (CNT-005)', () => {
+  it('are linked under the checkout, beside which they open', async () => {
+    const { body } = await ask('/checkout', [json(cartBody())], {
+      policies: ['refund', 'privacy'],
+    });
+    const footer = /<footer>.*<\/footer>/su.exec(body)?.[0] ?? '';
+    expect(footer).toContain('<nav aria-label="Policies">');
+    expect([...footer.matchAll(/href="([^"]+)" target="_blank"/gu)].map(([, to]) => to)).toEqual([
+      '/policies/refund',
+      '/policies/privacy',
+    ]);
+    expect(footer).toContain('(opens in a new tab)');
+  });
+
+  it('leave no trace while there are none', async () => {
+    expect((await ask('/checkout', [json(cartBody())])).body).not.toContain('<footer>');
   });
 });

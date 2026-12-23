@@ -29,6 +29,7 @@ type NavigationLabel =
   | 'settingsCheckout'
   | 'settingsNotifications'
   | 'settingsPayments'
+  | 'settingsPolicies'
   | 'settingsShipping'
   | 'settingsTaxes';
 
@@ -52,6 +53,7 @@ type NavigationPath =
   | '/stores/$storeId/settings/checkout'
   | '/stores/$storeId/settings/notifications'
   | '/stores/$storeId/settings/payments'
+  | '/stores/$storeId/settings/policies'
   | '/stores/$storeId/settings/shipping'
   | '/stores/$storeId/settings/taxes';
 
@@ -79,8 +81,8 @@ export interface VisibleEntry {
  * UX §3 as far as it is built: Home; Orders; Products with All products, Collections, Inventory and
  * Imports & exports; Customers; Discounts; Content with Menus and the Media library; Online store
  * with Themes;
- * Settings with General, Staff & permissions, Locations, Customer accounts, Shipping & delivery and
- * Taxes.
+ * Settings with General, Staff & permissions, Locations, Customer accounts, Checkout, Notifications,
+ * Payments, Shipping & delivery, Taxes and Policies.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
@@ -169,6 +171,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         label: 'settingsTaxes',
         to: '/stores/$storeId/settings/taxes',
         permission: 'settings:read',
+      },
+      {
+        label: 'settingsPolicies',
+        to: '/stores/$storeId/settings/policies',
+        permission: 'content:read',
       },
     ],
   },

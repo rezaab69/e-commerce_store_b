@@ -396,7 +396,7 @@ The resolution is `ShippingQuotes` of the `shipping` module, behind `ShippingRat
 | Store suspended during checkout | New payment sessions are refused. Payments already in flight still complete |
 | Refund refused by the provider | Refund marked failed; order unchanged; staff may retry |
 | Provider does not answer a refund | Refund stays pending and is asked for again with the same key |
-| Test mode | Sandbox credentials only; orders flagged as test and excluded from analytics; test and live credentials are stored separately |
+| Test mode | Sandbox credentials only; orders flagged as test and excluded from analytics; test and live credentials are stored separately. The admin says on every page whether payments are in test or live mode, and marks test orders in the list and on their page (P4-WP11) |
 
 **Reconciliation.** A scheduled job compares the provider's recent payments with payment sessions and orders. A successful payment without an order is completed or reversed by the rules above; an order whose transaction is still pending is re-queried. Orphan and oversold counts are metrics with alerts (NFR-OBS-03).
 

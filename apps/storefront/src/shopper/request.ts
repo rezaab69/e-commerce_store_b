@@ -105,6 +105,7 @@ async function storePages(storeId: string) {
     locale: store.defaultLocale,
     t: translatorFor(store.defaultLocale),
     formatters: createFormatters({ locale: store.defaultLocale, timeZone: store.timezone }),
+    policies: store.policies ?? [],
     variables: cssVariables(schema, settings, script),
     fontFaces: fontFaceCss(fontsInUse(fontSettings(schema, settings), script)),
   };

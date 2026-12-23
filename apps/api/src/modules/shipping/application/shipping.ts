@@ -114,6 +114,12 @@ export class ShippingUseCases {
     return ok(rate);
   }
 
+  /** Whether the store ships to the country, or a region of it, at one active rate at least. */
+  async shipsTo(countryCode: string): Promise<boolean> {
+    const zone = await this.#deps.shipping().zoneOfCountry(countryCode);
+    return zone?.rates.some(({ isActive }) => isActive) ?? false;
+  }
+
   async deleteRate(id: Uuid): Promise<Result<null, AppError>> {
     return (await this.#deps.shipping().deleteRate(id)) ? ok(null) : err(RATE_NOT_FOUND);
   }

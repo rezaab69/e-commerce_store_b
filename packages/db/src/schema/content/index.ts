@@ -1,5 +1,5 @@
-// Tables of the content module (data model §8): navigation menus and their items (CNT-001). Pages,
-// blogs, redirects and policies join them in P4 and P5. Every reference between a store's rows is
+// Tables of the content module (data model §8): navigation menus and their items (CNT-001), and
+// the store's policies (CNT-005). Pages, blogs and redirects join them in P5. Every reference between a store's rows is
 // composite with `store_id` (data model §1.3). A link to a product, collection, page or blog names
 // it by identifier without a foreign key: those rows belong to other modules, and a dangling link
 // is left out when the menu is shown (storefront §5, rule 3). Timestamps have no database default:
@@ -95,5 +95,26 @@ export const menuItems = tenantTable(
         else link_id is not null and url is null
       end`,
     ),
+  ],
+);
+
+export const POLICY_TYPES = ['refund', 'privacy', 'terms', 'shipping'] as const;
+
+/** A policy the merchant has saved; without text, it is not shown. */
+export const policies = tenantTable(
+  'policies',
+  {
+    type: text({ enum: POLICY_TYPES }).notNull(),
+    /** Sanitized when written (security §6.1). */
+    bodyHtml: text().notNull(),
+    /** From 2: a policy nobody has saved is read as an empty one at version 1. */
+    version: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('policies_store_id_type_key').on(table.storeId, table.type),
+    check('policies_type_check', sql`type in ('refund', 'privacy', 'terms', 'shipping')`),
+    check('policies_version_check', sql`version >= 2`),
   ],
 );

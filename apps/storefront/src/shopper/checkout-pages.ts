@@ -31,6 +31,7 @@ import {
   type FormValues,
   type PageLogo,
   type PageLook,
+  policyLink,
   problemNotice,
   type ShopperPage,
   WIDE_FIELDS,
@@ -57,7 +58,7 @@ export type CheckoutStep = 'information' | 'shipping' | 'payment';
 export type AddressGroup = 'shipping' | 'billing';
 
 const STYLE = `
-header,main{max-inline-size:72rem}
+header,main,footer{max-inline-size:72rem}
 header img{display:block;max-block-size:3.5rem;inline-size:auto;max-inline-size:100%}
 .checkout{display:grid;gap:1.5rem}
 .checkout>*{min-inline-size:0}
@@ -460,7 +461,7 @@ function payLabel({ t, formatters }: CheckoutLook, cart: CartBody, state: Paymen
 }
 
 function paymentForm(look: CheckoutLook, cart: CartBody, state: PaymentState): Html {
-  const { t, rules, storeName } = look;
+  const { t, rules, storeName, policies } = look;
   const { required, methods, termsError } = state;
   if (!cart.checkoutReady) {
     return markup`<p class="error">${t('storefront.checkout.unavailable')}</p>
@@ -497,7 +498,7 @@ ${
         termsError
           ? markup`<p class="error" id="terms-error">${t('storefront.checkout.termsRequired')}</p>`
           : null
-      }`
+      }${policies.includes('terms') ? markup`<p>${policyLink(t, 'terms')}</p>` : null}`
     : null
 }
 <div class="actions"><button class="pay">${payLabel(look, cart, state)}</button></div>

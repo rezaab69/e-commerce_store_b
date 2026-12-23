@@ -162,3 +162,19 @@ describe('what a cart is offered (commerce flows §11)', () => {
     expect(shown).toEqual(expected);
   });
 });
+
+describe('whether the store ships to a country (P4.11.3)', () => {
+  it('needs a zone with it and an active rate there', async () => {
+    const bed = shippingTestbed();
+    expect(await bed.useCases.shipsTo('DE')).toBe(false);
+
+    const zone = await zoneOf(bed, 'DE');
+    expect(await bed.useCases.shipsTo('DE')).toBe(false);
+    await bed.useCases.createRate(zone.id, rate({ isActive: false }));
+    expect(await bed.useCases.shipsTo('DE')).toBe(false);
+
+    await bed.useCases.createRate(zone.id, rate({ name: 'Express' }));
+    expect(await bed.useCases.shipsTo('DE')).toBe(true);
+    expect(await bed.useCases.shipsTo('US')).toBe(false);
+  });
+});

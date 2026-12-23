@@ -24,7 +24,7 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 10 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
@@ -1940,10 +1940,22 @@ Notes:
 
 **Covers:** CNT-005 · **Depends on:** P4-WP7 · **Spec:** [Data model §8][data]
 
-- [ ] P4.11.1 — `policies` with starter templates; storefront policy pages; links in the footer and the checkout
-- [ ] P4.11.2 — Test-mode and live-mode indicators; test orders flagged
-- [ ] P4.11.3 — Launch-readiness endpoint: a payment method is enabled, shipping covers the store's country, policies are set, active products exist
-- [ ] Verify — checkout shows the policy links; readiness reflects configuration changes
+- [x] P4.11.1 — `policies` with starter templates; storefront policy pages; links in the footer and the checkout
+- [x] P4.11.2 — Test-mode and live-mode indicators; test orders flagged
+- [x] P4.11.3 — Launch-readiness endpoint: a payment method is enabled, shipping covers the store's country, policies are set, active products exist
+- [x] Verify — checkout shows the policy links; readiness reflects configuration changes
+
+Notes:
+
+- **Policies** (P4.11.1) live in the `content` module, behind `content:read` and `content:write`; migration `0031`, event `policy.updated`. No policy is created with a store: a policy appears in the footer, at `/policies/{type}`, in the sitemap and under the checkout once it has text, and disappears when it is emptied.
+- **Starter templates** are English texts of the shared catalog, filled with the business's details. Square brackets mark what is missing, and the editor warns while any are left. They are general examples, not legal advice, and no lawyer has read them.
+- **Checkout**: the links open in a new tab, so that nothing typed is lost; the terms are also linked beside their checkbox. The order and account pages have the same links.
+- **Base theme 1.10.0** shows the policies in its footer, except those its menu links to. All 44 visual baselines were recorded again, because the footer is on every page.
+- **Test and live** (P4.11.2) follow from the payment methods that are on, through `GET /payments/mode`; the admin shows the mode on every page to everyone in the store. **Deviation:** `store_settings.is_test_mode` stays unused, because each method already has its own mode (P4-WP6). Test orders were already marked in the list, on the order's page and to the shopper (P4-WP7, P4-WP8).
+- **Readiness** (P4.11.3): modules register their checks with tenancy's `LaunchChecks`. A payment method in test mode passes. "Shipping covers the store's country" also passes when a zone covers only some of its regions. The admin's setup guide and `POST /launch` are P5-WP9's.
+- **Menus** can link to a policy by its address; the link picker does not list policies.
+- **Tests**: the API's harness now drops events that an earlier test file left unpublished. The isolation suite leaves about 2,000, and a suite running straight after it waited too long for its own.
+- **Verify**: `launch-readiness.int.test.ts` changes the configuration over HTTP, one step at a time and back, and readiness follows each change. `policies.int.test.ts` takes a policy from its template to the Storefront API, keeps it out of another store, and has two people save at once. `e2e/tests/policies.spec.ts` passes on desktop and mobile with axe: two policies written from their templates appear in the footer, at their address, in the sitemap and under the checkout. The whole integration suite passes (1,513 tests). Not run locally: the storefront's quality budgets and the rest of the browser suite, beyond the checkout, SEO and theme specs, which passed; both are checks of the pull request.
 
 ### P4-WP12 — Commerce hardening and the Alpha gate
 

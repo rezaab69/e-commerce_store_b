@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { PRODUCT_STATUSES } from '../catalog.ts';
 import { COLLECTION_KINDS } from '../collections.ts';
 import { typeIdSchema } from '../ids.ts';
+import { PolicyTypeName } from '../policies.ts';
 import { STORE_STATUSES } from '../tenancy.ts';
 import { defineEvent, type EventDefinition } from './envelope.ts';
 
@@ -144,6 +145,14 @@ export const themePublished = defineEvent({
     /** The instance published before, when a draft replaced it; null when its copy was published. */
     previousThemeInstanceId: typeIdSchema('themeInstance').nullable(),
   }),
+});
+
+/** A policy was written, changed or taken down (P4-WP11); consumers read it for its text. */
+export const policyUpdated = defineEvent({
+  type: 'policy.updated',
+  version: 1,
+  aggregate: 'policy',
+  data: z.object({ policyId: typeIdSchema('policy'), policyType: PolicyTypeName }),
 });
 
 const menuData = z.object({ menuId: typeIdSchema('menu'), handle: z.string() });
@@ -323,6 +332,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   menuCreated,
   menuUpdated,
   menuDeleted,
+  policyUpdated,
   customerCreated,
   customerUpdated,
   paymentAuthorized,

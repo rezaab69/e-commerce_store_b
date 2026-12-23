@@ -1,3 +1,4 @@
+import type { RichTextHtml } from '@sb/theme-sdk';
 import { describe, expect, it } from 'vitest';
 
 import { pageMetadata, type PageSubject } from './metadata.ts';
@@ -144,6 +145,20 @@ describe('the metadata of a store’s pages (P3.8.1)', () => {
       canonical: 'https://lamps.example/collections/lighting',
     });
     expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+
+  it('describes a policy by its type and text, at its one address (CNT-005)', () => {
+    const bodyHtml = '<h2>Returns</h2><p>Within 30 days.</p>' as RichTextHtml;
+    expect(
+      metadataOf(['policies', 'refund'], {
+        kind: 'policy',
+        policy: { type: 'refund', bodyHtml, updatedAt: '2026-12-24T10:00:00.000Z' },
+      }),
+    ).toMatchObject({
+      title: { absolute: 'Refund policy – Lamp Works' },
+      description: 'Returns Within 30 days.',
+      alternates: { canonical: 'https://lamps.example/policies/refund' },
+    });
   });
 
   it('describes the list of collections', () => {

@@ -45,13 +45,16 @@ import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { GetCheckoutSettings } from './application/checkout-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
+import { LaunchChecks } from './application/launch-checks.ts';
 import { StoreSender } from './application/notification-settings.ts';
+import { StoreBusiness } from './application/settings.ts';
 import { StoreStaff } from './application/store-staff.ts';
 import { GetTaxSettings } from './application/tax-settings.ts';
 import { ProvisioningSteps } from './application/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
 import { InvitationAcceptanceController } from './interface/invitation-acceptance.controller.ts';
 import { InvitationEmailProcessor } from './interface/invitation-email.processor.ts';
+import { LaunchController } from './interface/launch.controller.ts';
 import { TenancyStoreAccess } from './interface/store-access.ts';
 import { StaffController } from './interface/staff.controller.ts';
 import { SettingsController } from './interface/settings.controller.ts';
@@ -167,6 +170,7 @@ const notificationProviders = [
   controllers: [
     TenancyController,
     SettingsController,
+    LaunchController,
     StaffController,
     InvitationAcceptanceController,
   ],
@@ -242,6 +246,13 @@ const notificationProviders = [
       useFactory: (units: UnitOfWork, clock: Clock): ProvisioningSteps =>
         new ProvisioningSteps([settingsStep(units, clock), countersStep(units)]),
     },
+    { provide: LaunchChecks, useFactory: () => new LaunchChecks() },
+    {
+      // Who the business behind the store is, in the open unit of work (P4-WP11).
+      provide: StoreBusiness,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new StoreBusiness({ settings: storeSettingsOf(units) }),
+    },
     AccountOrganizationHook,
     // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
     { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
@@ -275,7 +286,9 @@ const notificationProviders = [
   ],
   exports: [
     STORE_ACCESS,
+    LaunchChecks,
     ProvisioningSteps,
+    StoreBusiness,
     StoreDirectory,
     GetCheckoutSettings,
     GetCustomerAccounts,

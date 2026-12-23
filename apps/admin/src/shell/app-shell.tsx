@@ -30,7 +30,7 @@ import {
 import { type JSX, type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AdminApi, type Me, type MeStore, versionQuery } from '../api.ts';
+import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
 import { DevLocaleSwitch } from '../components/dev-locale-switch.tsx';
 import { visibleNavigation, type VisibleEntry } from './navigation.ts';
 
@@ -80,6 +80,7 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         )}
         <p className="hidden px-2 text-base font-semibold sm:block">{t('productName')}</p>
         <StoreSwitcher me={me} store={store} />
+        {store === null ? null : <PaymentMode api={api} storeId={store.id} />}
         <div className="ms-auto flex items-center gap-2">
           {import.meta.env.DEV ? <DevLocaleSwitch /> : null}
           <UserMenu api={api} me={me} />
@@ -99,6 +100,24 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         </main>
       </div>
     </div>
+  );
+}
+
+/**
+ * Whether the store takes real money (PAY-006): on every page, so that nobody takes a test for a
+ * sale. It says nothing while no payment method is on, or while the mode is not known.
+ */
+function PaymentMode({
+  api,
+  storeId,
+}: {
+  readonly api: AdminApi;
+  readonly storeId: string;
+}): JSX.Element | null {
+  const t = useTranslations('admin.shell.paymentMode');
+  const mode = useQuery(paymentModeQuery(api, storeId)).data?.mode ?? null;
+  return mode === null ? null : (
+    <Badge tone={mode === 'test' ? 'warning' : 'success'}>{t(mode)}</Badge>
   );
 }
 

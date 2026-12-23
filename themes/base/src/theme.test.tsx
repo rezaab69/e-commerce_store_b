@@ -192,7 +192,7 @@ describe('what the sections show', () => {
 
   it('header: links to the account only where the store offers one', async () => {
     expect(await renderSection({ type: 'header' })).not.toContain('/account');
-    configureEnglish({ store: { name: 'Lamp Works', customerAccounts: true } });
+    configureEnglish({ store: { name: 'Lamp Works', customerAccounts: true, policies: [] } });
     expect(await renderSection({ type: 'header' })).toMatch(
       /<a href="\/account"[^>]*>.*?<span class="visually-hidden">Account<\/span>/,
     );
@@ -205,6 +205,19 @@ describe('what the sections show', () => {
     expect(await renderSection({ type: 'footer' }, { withData: false })).not.toContain(
       'footer__menu',
     );
+  });
+
+  it('footer: links to the store’s policies, once each', async () => {
+    expect(await renderSection({ type: 'footer' })).not.toContain('aria-label="Policies"');
+    configureEnglish({
+      store: { name: 'Lamp Works', customerAccounts: false, policies: ['refund', 'terms'] },
+    });
+    const footer = await renderSection({ type: 'footer' });
+    expect(footer).toContain('aria-label="Policies"');
+    expect(footer).toContain('href="/policies/terms">Terms of service</a>');
+    // The sample store's menu links to this one.
+    expect(footer.match(/href="\/policies\/refund"/gu)).toHaveLength(1);
+    configureEnglish();
   });
 
   it('header: a logo without alt text is named after the store', async () => {
@@ -303,7 +316,16 @@ describe('what the sections show', () => {
     expect(await renderSection({ type: 'main-page' }, { at: sampleRoute('page') })).toContain(
       'We have made lamps',
     );
-    expect(await renderSection({ type: 'main-page' }, { at: sampleRoute('policy') })).toBe('');
+    const policy = await renderSection({ type: 'main-page' }, { at: sampleRoute('policy') });
+    expect(policy).toContain('<h1>Refund policy</h1>');
+    expect(policy).toContain('we will put it right');
+    const cookies = { type: 'policy', id: 'cookies', handle: 'cookies' } as const;
+    expect(
+      await renderSection(
+        { type: 'main-page' },
+        { at: route({ templateKey: 'policy', resource: cookies }) },
+      ),
+    ).toBe('');
     expect(await renderSection({ type: 'collection-grid' })).toContain('<h1>Collections</h1>');
   });
 
