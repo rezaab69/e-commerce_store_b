@@ -1,12 +1,14 @@
 // Orders over memory (unit tests), and a draft of one with everything in it.
 import { type ManualClock, manualClock, money, type Uuid } from '@sb/core';
-import { calculateTotals } from '@sb/pricing';
+import { calculateTotals, sumMoney } from '@sb/pricing';
 
 import type { OrderTotals } from '../../customers/index.ts';
-import type { OrderTransactionRecord } from '../../payments/index.ts';
+import type { OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
+import { FulfillOrders } from '../application/fulfilling.ts';
 import { ManageOrders } from '../application/managing.ts';
 import { PlaceOrder, type Placement } from '../application/placing.ts';
 import type {
+  ManagingDependencies,
   OrderActor,
   OrderDraft,
   OrderEventRecord,
@@ -15,6 +17,7 @@ import type {
   TimelineEntry,
   WholeOrder,
 } from '../application/ports.ts';
+import { RefundOrders } from '../application/refunding.ts';
 
 function uuid(n: number): Uuid {
   return `0193a9c4-1a2b-7c3d-8e4f-${n.toString(16).padStart(12, '0')}` as Uuid;
@@ -32,6 +35,9 @@ const ADDRESS = {
   countryCode: 'DE',
 };
 
+/** The payment of a paid order. */
+const SESSION = uuid(0xb1);
+
 /** A member of the store's staff. */
 export const STAFF: OrderActor = { type: 'user', id: uuid(0xa1) };
 
@@ -39,9 +45,16 @@ export interface OrderTestbed {
   readonly clock: ManualClock;
   readonly orders: PlaceOrder;
   readonly managed: ManageOrders;
+  readonly sending: FulfillOrders;
+  readonly refunds: RefundOrders;
   readonly repository: OrderRepository;
   /** What was freed, such as `restock` or `gone`. */
   readonly freed: string[];
+  /** Units sent, gone or back, one movement after the other. */
+  readonly moved: { variantId: Uuid; quantity: number; as: string }[];
+  readonly ledger: OrderTransactionRecord[];
+  /** What the payment's provider can give back; a test changes it. */
+  readonly provider: { -readonly [K in 'refunds' | 'reason']: PaymentStanding[K] };
   readonly stored: WholeOrder[];
   readonly timeline: (OrderEventRecord & Partial<TimelineEntry>)[];
   readonly events: string[];
@@ -58,10 +71,17 @@ export function orderTestbed(): OrderTestbed {
   const stored: WholeOrder[] = [];
   const timeline: (OrderEventRecord & Partial<TimelineEntry>)[] = [];
   const freed: string[] = [];
-  const received: OrderTransactionRecord[] = [];
+  const moved: OrderTestbed['moved'] = [];
+  const ledger: OrderTransactionRecord[] = [];
   const events: string[] = [];
   const image = uuid(0xf1);
   const totals: OrderTotals = { ordersCount: 0, totalSpentAmount: 0, lastOrderAt: null };
+  const changed = (orderId: Uuid, change: (whole: WholeOrder) => WholeOrder): Promise<void> => {
+    const index = stored.findIndex(({ order }) => order.id === orderId);
+    const whole = stored[index];
+    if (whole !== undefined) stored[index] = change(whole);
+    return Promise.resolve();
+  };
   // Filters, sorting and the customers' sums are SQL: orders.int.test.ts proves them.
   const repository: OrderRepository = {
     list: ({ limit }) =>
@@ -76,6 +96,42 @@ export function orderTestbed(): OrderTestbed {
       const index = stored.findIndex((whole) => whole.order.id === order.id);
       const whole = stored[index];
       if (whole !== undefined) stored[index] = { ...whole, order };
+      return Promise.resolve();
+    },
+    saveUnits: (lines) => {
+      for (const [index, whole] of stored.entries()) {
+        stored[index] = {
+          ...whole,
+          lines: whole.lines.map((line) => lines.find(({ id }) => id === line.id) ?? line),
+        };
+      }
+      return Promise.resolve();
+    },
+    addFulfillment: (orderId, fulfillment) =>
+      changed(orderId, (whole) => ({
+        ...whole,
+        fulfillments: [...whole.fulfillments, fulfillment],
+      })),
+    saveTracking: (fulfillment) => {
+      for (const { order } of stored) {
+        void changed(order.id, (whole) => ({
+          ...whole,
+          fulfillments: whole.fulfillments.map((each) =>
+            each.id === fulfillment.id ? fulfillment : each,
+          ),
+        }));
+      }
+      return Promise.resolve();
+    },
+    addRefund: (orderId, refund) =>
+      changed(orderId, (whole) => ({ ...whole, refunds: [...whole.refunds, refund] })),
+    settleRefund: (refund) => {
+      for (const { order } of stored) {
+        void changed(order.id, (whole) => ({
+          ...whole,
+          refunds: whole.refunds.map((each) => (each.id === refund.id ? refund : each)),
+        }));
+      }
       return Promise.resolve();
     },
     addEvent: (_orderId, entry) => {
@@ -117,32 +173,61 @@ export function orderTestbed(): OrderTestbed {
       },
     },
   };
-  const managed = new ManageOrders({
+  const provider: OrderTestbed['provider'] = { refunds: 'any', reason: null };
+  const record = (
+    transaction: Pick<OrderTransactionRecord, 'kind' | 'provider' | 'providerRef' | 'amount'>,
+    sessionId: Uuid | null = null,
+  ): Uuid => {
+    const id = uuid(next++);
+    ledger.push({
+      ...transaction,
+      id,
+      sessionId,
+      status: 'success',
+      errorCode: null,
+      processedAt: clock.now(),
+    });
+    return id;
+  };
+  const deps: ManagingDependencies = {
     ...shared,
     stock: {
       releaseOrder: (_orderId, { restock }) => {
         freed.push(restock ? 'restock' : 'gone');
         return Promise.resolve();
       },
-    },
-    payments: {
-      ofOrder: () => Promise.resolve(received),
-      received: (orderId, provider, amount) => {
-        received.push({
-          id: uuid(next++),
-          sessionId: null,
-          kind: 'sale',
-          status: 'success',
-          amount,
-          provider,
-          providerRef: orderId,
-          errorCode: null,
-          processedAt: clock.now(),
-        });
+      releaseUnits: (_orderId, units, { restock }) => {
+        moved.push(...units.map((unit) => ({ ...unit, as: restock ? 'released' : 'gone' })));
+        return Promise.resolve();
+      },
+      fulfill: (_orderId, units) => {
+        moved.push(...units.map((unit) => ({ ...unit, as: 'sent' })));
+        return Promise.resolve();
+      },
+      restock: (_orderId, units) => {
+        moved.push(...units.map((unit) => ({ ...unit, as: 'back' })));
         return Promise.resolve();
       },
     },
-  });
+    payments: {
+      ofOrder: () => Promise.resolve([...ledger]),
+      received: (orderId, method, amount) => {
+        record({ kind: 'sale', provider: method, providerRef: orderId, amount });
+        return Promise.resolve();
+      },
+      returned: (_orderId, { id, amount }) =>
+        Promise.resolve(record({ kind: 'refund', provider: 'manual', providerRef: id, amount })),
+      standing: (_orderId, currency) =>
+        Promise.resolve({
+          ...provider,
+          sessionId: SESSION,
+          captured: sumMoney(
+            currency,
+            ledger.filter(({ kind }) => kind === 'sale').map(({ amount }) => amount),
+          ),
+        }),
+    },
+  };
   const orders = new PlaceOrder({
     ...shared,
     numbers: {
@@ -174,9 +259,14 @@ export function orderTestbed(): OrderTestbed {
   return {
     clock,
     orders,
-    managed,
+    managed: new ManageOrders(deps),
+    sending: new FulfillOrders(deps),
+    refunds: new RefundOrders(deps),
     repository,
     freed,
+    moved,
+    ledger,
+    provider,
     stored,
     timeline,
     events,
@@ -224,13 +314,18 @@ export function orderTestbed(): OrderTestbed {
         ...change,
       };
     },
-    place: (draft, placement = {}) =>
-      orders.place(draft, {
+    place(draft, placement = {}) {
+      if (placement.paid === true) {
+        const sale = { kind: 'sale', provider: 'fake', providerRef: 'ref' } as const;
+        record({ ...sale, amount: draft.totals.total }, SESSION);
+      }
+      return orders.place(draft, {
         orderId: uuid(next++),
         customerId: null,
         paid: false,
         oversold: [],
         ...placement,
-      }),
+      });
+    },
   };
 }

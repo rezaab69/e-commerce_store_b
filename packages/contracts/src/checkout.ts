@@ -310,8 +310,26 @@ export const StorefrontOrder = z
       shippingTotal: Money,
       taxTotal: Money,
       total: Money,
+      refunded: Money,
       taxesIncluded: z.boolean(),
     }),
+    fulfillments: z
+      .array(
+        z.object({
+          shippedAt: Timestamp,
+          trackingCompany: z.string(),
+          trackingNumber: z.string(),
+          trackingUrl: z.string().meta({ description: 'An `http` or `https` address, or empty.' }),
+          lines: z.array(
+            z.object({
+              title: z.string(),
+              variantTitle: z.string(),
+              quantity: z.int().positive(),
+            }),
+          ),
+        }),
+      )
+      .meta({ description: 'What was sent, the oldest first (CHK-007).' }),
     shippingAddress: CheckoutAddress.nullable(),
     billingAddress: CheckoutAddress.nullable().meta({
       description: '`null` when it is the shipping address.',
@@ -332,7 +350,8 @@ export const getStorefrontOrder = defineRoute({
   method: 'GET',
   path: '/storefront/v1/orders/{orderToken}',
   summary: 'Get an order by the token of its status page',
-  description: 'As it was placed. A token of no order of this store answers 404.',
+  description:
+    'As it was placed, with what became of it. A token of no order of this store answers 404.',
   tags: ['Orders'],
   params: z.object({ orderToken: z.string().min(1).max(100) }),
   responses: { 200: StorefrontOrder, ...refusals },

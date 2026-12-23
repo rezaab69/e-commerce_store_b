@@ -164,17 +164,25 @@ export class ZarinpalProvider implements PaymentProvider {
       : known;
   }
 
-  /** All of it, within half an hour of the payment. */
+  /**
+   * All of it, within half an hour of the payment. It knows no keys, and refuses to reverse twice:
+   * after a refusal the inquiry tells whether an earlier try had succeeded.
+   */
   async refund(
     account: ProviderAccount,
-    { ref, amount }: ProviderPaymentRef,
+    payment: ProviderPaymentRef,
     refund: { readonly amount: ProviderPaymentRef['amount'] },
   ): Promise<Result<{ readonly ref: string }, ProviderFailure>> {
+    const { ref, amount } = payment;
     const whole =
       amount.currency === refund.amount.currency && amount.amount === refund.amount.amount;
     if (!whole) return refused('partial_refund');
     const answer = await this.#call(account, 'reverse', Reversed, { authority: ref });
-    return answer.ok ? ok({ ref }) : answer;
+    if (answer.ok) return ok({ ref });
+    if (answer.error.kind === 'unavailable') return answer;
+    const known = await this.retrieve(account, payment);
+    if (!known.ok) return known.error.kind === 'unavailable' ? known : answer;
+    return known.value.status === 'canceled' ? ok({ ref }) : answer;
   }
 
   /** After a refusal the inquiry goes on saying `IN_BANK`: only the shopper's return tells. */

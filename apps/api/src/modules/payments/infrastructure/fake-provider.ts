@@ -5,6 +5,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 
 import { err, type Money, moneyEquals, ok, type Result } from '@sb/core';
+import { sumMoney } from '@sb/pricing';
 import { z } from 'zod';
 
 import type {
@@ -27,7 +28,8 @@ interface BankPayment {
   readonly returnUrl: string;
   status: ProviderPayment['status'];
   errorCode: string | null;
-  refunded: boolean;
+  /** By idempotency key. */
+  readonly refunds: Map<string, { readonly ref: string; readonly amount: Money }>;
 }
 
 /** Where the money is, as a real provider would know it, and the shopper's side of its page. */
@@ -111,7 +113,7 @@ export class FakePaymentProvider implements PaymentProvider {
         returnUrl,
         status: 'requires_action',
         errorCode: null,
-        refunded: false,
+        refunds: new Map(),
       });
     }
     return Promise.resolve(this.#answer(ref));
@@ -151,14 +153,21 @@ export class FakePaymentProvider implements PaymentProvider {
   async refund(
     account: ProviderAccount,
     { ref }: ProviderPaymentRef,
+    { amount, idempotencyKey }: { readonly amount: Money; readonly idempotencyKey: string },
   ): Promise<Result<{ readonly ref: string }, ProviderFailure>> {
+    const refundRef = `${ref}_refund_${idempotencyKey}`;
     const result = await this.#act(account, ref, (payment) => {
       if (payment.status !== 'captured') return 'not_captured';
-      if (payment.refunded) return 'already_refunded';
-      Object.assign(payment, { refunded: true });
+      if (payment.refunds.has(idempotencyKey)) return null;
+      const given = sumMoney(
+        amount.currency,
+        [...payment.refunds.values(), { amount }].map((refund) => refund.amount),
+      );
+      if (given.amount > payment.amount.amount) return 'already_refunded';
+      payment.refunds.set(idempotencyKey, { ref: refundRef, amount });
       return null;
     });
-    return result.ok ? ok({ ref: `${ref}_refund` }) : result;
+    return result.ok ? ok({ ref: refundRef }) : result;
   }
 
   gaveUp(returned: URLSearchParams): boolean {

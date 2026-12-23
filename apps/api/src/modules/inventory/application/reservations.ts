@@ -178,46 +178,121 @@ export class InventoryReservations {
    * sold again, or, without `restock`, gone from the stock with the order. The ledger says how much
    * and where, so an order gives back what it took, once, whatever its variants became since.
    */
-  async releaseOrder(
+  releaseOrder(
     orderId: Uuid,
     { restock, actor }: { readonly restock: boolean; readonly actor: InventoryActor },
   ): Promise<void> {
+    return this.#uncommit(orderId, null, { kind: 'cancel', leaves: !restock, actor });
+  }
+
+  /** As `releaseOrder`, for units that are refunded before they were sent (P4-WP9). */
+  releaseUnits(
+    orderId: Uuid,
+    lines: readonly StockLine[],
+    { restock, actor }: { readonly restock: boolean; readonly actor: InventoryActor },
+  ): Promise<void> {
+    return this.#uncommit(orderId, lines, { kind: 'cancel', leaves: !restock, actor });
+  }
+
+  /**
+   * Units of the order were sent: what it has committed of them leaves the stock. Units that were
+   * not tracked when they were sold move nothing.
+   */
+  fulfill(orderId: Uuid, lines: readonly StockLine[], actor: InventoryActor): Promise<void> {
+    return this.#uncommit(orderId, lines, { kind: 'fulfillment', leaves: true, actor });
+  }
+
+  /** Units that came back can be sold again, at the store's location; tracked variants only. */
+  async restock(orderId: Uuid, lines: readonly StockLine[], actor: InventoryActor): Promise<void> {
+    const units = unitsOf(lines);
+    if (units.size === 0) return;
+    const { variants, levels } = await this.#lock([...units.keys()]);
+    const now = this.#deps.clock.now();
+    for (const [variantId, quantity] of units) {
+      const level = levels.get(variantId);
+      if (variants.get(variantId)?.tracked !== true || level === undefined) continue;
+      await this.#moveForOrder(level, orderId, {
+        kind: 'restock',
+        onHandDelta: quantity,
+        committedDelta: 0,
+        actor,
+        now,
+      });
+    }
+  }
+
+  /** Ends commitments of the order: all, or as many as there are of the units of `lines`. */
+  async #uncommit(
+    orderId: Uuid,
+    lines: readonly StockLine[] | null,
+    {
+      kind,
+      leaves,
+      actor,
+    }: {
+      readonly kind: 'cancel' | 'fulfillment';
+      /** Whether the units are gone from the stock too. */
+      readonly leaves: boolean;
+      readonly actor: InventoryActor;
+    },
+  ): Promise<void> {
     const inventory = this.#deps.inventory();
     const now = this.#deps.clock.now();
-    const byLocation = Map.groupBy(
-      await inventory.committedTo(orderId),
-      ({ locationId }) => locationId,
-    );
-    for (const [locationId, commitments] of byLocation) {
+    const left = lines === null ? null : new Map(unitsOf(lines));
+    const ending = (await inventory.committedTo(orderId)).flatMap((commitment) => {
+      const wanted = left?.get(commitment.variantId) ?? (left === null ? Infinity : 0);
+      const quantity = Math.min(commitment.quantity, wanted);
+      left?.set(commitment.variantId, wanted - quantity);
+      return quantity === 0 ? [] : [{ ...commitment, quantity }];
+    });
+    for (const [locationId, commitments] of Map.groupBy(ending, (each) => each.locationId)) {
       const variantIds = commitments.map(({ variantId }) => variantId).sort();
       // In the order every change of stock locks: the variants, then their levels.
       await this.#deps.variants.settings(variantIds, { lock: true });
       const levels = await inventory.lockLevels(locationId, variantIds);
       for (const { variantId, quantity } of commitments) {
-        const level = this.#levelOf(levels, variantId);
-        const onHandDelta = restock ? 0 : -quantity;
-        const next = {
-          ...level,
-          onHand: level.onHand + onHandDelta,
-          committed: level.committed - quantity,
-        };
-        if (!restock) await inventory.setOnHand(level.id, next.onHand, now);
-        await this.#save(next, now, actor);
-        await inventory.recordMovement({
-          id: this.#deps.ids.next(),
-          variantId,
-          locationId,
-          kind: 'cancel',
-          onHandDelta,
+        await this.#moveForOrder(this.#levelOf(levels, variantId), orderId, {
+          kind,
+          onHandDelta: leaves ? -quantity : 0,
           committedDelta: -quantity,
-          reason: null,
-          referenceType: 'order',
-          referenceId: orderId,
           actor,
-          createdAt: now,
+          now,
         });
       }
     }
+  }
+
+  async #moveForOrder(
+    level: LevelRecord,
+    orderId: Uuid,
+    move: {
+      readonly kind: 'cancel' | 'fulfillment' | 'restock';
+      readonly onHandDelta: number;
+      readonly committedDelta: number;
+      readonly actor: InventoryActor;
+      readonly now: Date;
+    },
+  ): Promise<void> {
+    const { now, ...movement } = move;
+    const next = {
+      ...level,
+      onHand: level.onHand + move.onHandDelta,
+      committed: level.committed + move.committedDelta,
+    };
+    if (move.onHandDelta !== 0) {
+      await this.#deps.inventory().setOnHand(level.id, next.onHand, now);
+    }
+    await this.#save(next, now, move.actor);
+    await this.#deps.inventory().recordMovement({
+      ...movement,
+      id: this.#deps.ids.next(),
+      variantId: level.variantId,
+      locationId: level.locationId,
+      reason: null,
+      referenceType: 'order',
+      referenceId: orderId,
+      createdAt: now,
+    });
   }
 
   /** The variants' settings, then their levels at the store's location, locked in variant order. */

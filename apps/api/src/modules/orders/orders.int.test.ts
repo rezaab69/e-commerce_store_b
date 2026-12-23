@@ -218,7 +218,7 @@ describe('an order holds what the engine computed (P4-WP8 Verify, ORD-002, TAX-0
       taxes: [{ title: 'MwSt', rate: '19', amount: { amount: 1_025 } }],
       lines: [{ quantity: 3, taxes: [{ title: 'MwSt', amount: { amount: 1_025 } }] }],
       transactions: [],
-      actions: ['cancel', 'archive', 'mark_paid'],
+      actions: ['cancel', 'archive', 'mark_paid', 'fulfill'],
       version: 1,
     });
   });
@@ -303,13 +303,13 @@ describe('a payment received outside the platform', () => {
           providerRef: '',
         },
       ],
-      actions: ['cancel', 'archive'],
+      actions: ['cancel', 'archive', 'fulfill', 'refund'],
     });
     expect((await act(order.id, 'mark-paid')).status).toBe(409);
     expect((await shop('GET', `/orders/${order.statusToken}`)).body).toMatchObject({
       financialStatus: 'paid',
     });
-    // What was paid stays paid when the order is cancelled: refunds are P4-WP9's.
+    // What was paid stays paid when the order is cancelled, until it is refunded.
     const cancelled = await act(order.id, 'cancel', {
       reason: 'customer',
       restock: true,

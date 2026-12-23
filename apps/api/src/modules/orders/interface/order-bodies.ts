@@ -1,6 +1,7 @@
-// An order as its shopper sees it (API design §10.3): what they bought and paid, as it was placed.
+// An order as its shopper sees it (API design §10.3): what they bought and paid, and what was sent.
 // And as its merchant does (§10.2), with who placed it, its payments and what can be done with it.
 import type {
+  calculateOrderRefund,
   createOrderComment,
   getOrder,
   getStorefrontOrder,
@@ -12,7 +13,8 @@ import { type CurrencyCode, encodeTypeId, ID_PREFIXES, money, type Uuid } from '
 import { sumMoney } from '@sb/pricing';
 
 import { type MediaView, storefrontImageOf } from '../../media/index.ts';
-import type { OrderView } from '../application/managing.ts';
+import type { OrderView } from '../application/changes.ts';
+import type { RefundPreview } from '../application/refunding.ts';
 import type {
   ListedOrder,
   OrderRecord,
@@ -20,12 +22,13 @@ import type {
   TimelineEntry,
   WholeOrder,
 } from '../application/ports.ts';
-import { actionsOf } from '../domain/status.ts';
+import { afterSaleActionsOf, fulfillableOf } from '../domain/after-sale.ts';
 
 type StorefrontOrderBody = RouteReplyBody<typeof getStorefrontOrder, 200>;
 export type OrderBody = RouteReplyBody<typeof getOrder, 200>;
 type OrderSummaryBody = RouteReplyBody<typeof listOrders, 200>['data'][number];
 type OwnOrderBody = RouteReplyBody<typeof listOwnOrders, 200>['data'][number];
+export type RefundPreviewBody = RouteReplyBody<typeof calculateOrderRefund, 200>;
 export type OrderEventBody = RouteReplyBody<typeof createOrderComment, 201>;
 
 /** `9` for `0.090000`: a fraction as people write a percentage. */
@@ -100,8 +103,21 @@ export function storefrontOrderBody(
       shippingTotal: inMoney(order.amounts.shippingTotal),
       taxTotal: inMoney(order.amounts.taxTotal),
       total: inMoney(order.amounts.total),
+      refunded: inMoney(order.refunded),
       taxesIncluded: order.taxesIncluded,
     },
+    fulfillments: whole.fulfillments.map((fulfillment) => ({
+      shippedAt: fulfillment.shippedAt.toISOString(),
+      trackingCompany: fulfillment.trackingCompany,
+      trackingNumber: fulfillment.trackingNumber,
+      trackingUrl: fulfillment.trackingUrl,
+      lines: fulfillment.lines.flatMap(({ lineId, quantity }) => {
+        const line = lines.find(({ id }) => id === lineId);
+        return line === undefined
+          ? []
+          : [{ title: line.title, variantTitle: line.variantTitle, quantity }];
+      }),
+    })),
     shippingAddress: order.shippingAddress === null ? null : { ...order.shippingAddress },
     billingAddress: order.billingAddress === null ? null : { ...order.billingAddress },
     payment:
@@ -137,6 +153,29 @@ export function orderSummaryBody(order: ListedOrder): OrderSummaryBody {
   };
 }
 
+/** What was received, by the ledger. */
+function capturedOf({ order, transactions }: OrderView): number {
+  const received = transactions.filter(
+    ({ kind, status }) => status === 'success' && (kind === 'sale' || kind === 'capture'),
+  );
+  return sumMoney(
+    currencyOf(order),
+    received.map(({ amount }) => amount),
+  ).amount;
+}
+
+export function refundPreviewBody({ breakdown, provider }: RefundPreview): RefundPreviewBody {
+  return {
+    ...breakdown,
+    lines: breakdown.lines.map(({ id, ...line }) => ({
+      ...line,
+      // Verified boundary: the lines of the calculation carry the order's own identifiers.
+      lineId: encodeTypeId(ID_PREFIXES.orderLine, id as Uuid),
+    })),
+    provider: { ...provider },
+  };
+}
+
 export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>): OrderBody {
   const { order, lines, shipping, discounts, taxes, transactions } = view;
   const currency = currencyOf(order);
@@ -157,6 +196,9 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
       sku: line.sku,
       image: storefrontImageOf(line.imageId === null ? null : (images.get(line.imageId) ?? null)),
       quantity: line.quantity,
+      fulfilledQuantity: line.fulfilled,
+      refundedQuantity: line.refunded,
+      fulfillableQuantity: order.status === 'open' ? fulfillableOf(line) : 0,
       properties: line.properties.map(({ name, value }) => ({ name, value })),
       requiresShipping: line.requiresShipping,
       unitPrice: inMoney(line.unitPrice),
@@ -205,13 +247,50 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
       status: transaction.status,
       amount: { amount: transaction.amount.amount, currency: transaction.amount.currency },
       provider: transaction.provider,
-      // What staff recorded has the order's own identifier there.
-      providerRef: transaction.sessionId === null ? '' : transaction.providerRef,
+      // What staff recorded and what a provider refused have an identifier of ours there.
+      providerRef:
+        transaction.sessionId === null ||
+        (transaction.kind === 'refund' && transaction.status === 'failure')
+          ? ''
+          : transaction.providerRef,
       processedAt: transaction.processedAt.toISOString(),
+    })),
+    fulfillments: view.fulfillments.map((fulfillment) => ({
+      id: encodeTypeId(ID_PREFIXES.fulfillment, fulfillment.id),
+      status: fulfillment.status,
+      trackingCompany: fulfillment.trackingCompany,
+      trackingNumber: fulfillment.trackingNumber,
+      trackingUrl: fulfillment.trackingUrl,
+      lines: fulfillment.lines.map(({ lineId, quantity }) => ({
+        lineId: encodeTypeId(ID_PREFIXES.orderLine, lineId),
+        quantity,
+      })),
+      shippedAt: fulfillment.shippedAt.toISOString(),
+      updatedAt: fulfillment.updatedAt.toISOString(),
+    })),
+    refunds: view.refunds.map((refund) => ({
+      id: encodeTypeId(ID_PREFIXES.refund, refund.id),
+      status: refund.status,
+      method: refund.method,
+      amount: inMoney(refund.amount),
+      shippingAmount: inMoney(refund.shippingAmount),
+      reason: refund.reason,
+      note: refund.note,
+      errorCode: refund.errorCode,
+      lines: refund.lines.map((line) => ({
+        lineId: encodeTypeId(ID_PREFIXES.orderLine, line.lineId),
+        quantity: line.quantity,
+        amount: inMoney(line.amount),
+        restock: line.restock,
+      })),
+      createdAt: refund.createdAt.toISOString(),
+      settledAt: refund.settledAt?.toISOString() ?? null,
     })),
     cancelledAt: order.cancelledAt?.toISOString() ?? null,
     cancelReason: order.cancelReason,
-    actions: [...actionsOf(order)],
+    actions: [
+      ...afterSaleActionsOf(view, { captured: capturedOf(view), refunded: order.refunded }),
+    ],
     updatedAt: order.updatedAt.toISOString(),
   };
 }
@@ -220,7 +299,7 @@ export function orderEventBody(
   { id, type, message, data, actor, createdAt }: TimelineEntry,
   names: ReadonlyMap<Uuid, { readonly name: string }>,
 ): OrderEventBody {
-  const { reason, restocked, variantIds, added, removed } = data;
+  const { reason, restocked, variantIds, added, removed, units, amount, refundMethod } = data;
   return {
     id: encodeTypeId(ID_PREFIXES.orderEvent, id),
     type,
@@ -231,6 +310,9 @@ export function orderEventBody(
       ...(variantIds === undefined ? {} : { variantIds: [...variantIds] }),
       ...(added === undefined ? {} : { added: [...added] }),
       ...(removed === undefined ? {} : { removed: [...removed] }),
+      ...(units === undefined ? {} : { units }),
+      ...(amount === undefined ? {} : { amount: { ...amount } }),
+      ...(refundMethod === undefined ? {} : { refundMethod }),
     },
     actor: {
       type: actor.type,

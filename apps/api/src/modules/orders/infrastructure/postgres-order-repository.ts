@@ -1,14 +1,18 @@
 // `tenant.orders` and its lines (data model §6), in the open unit of work of a store. An order is
-// written once, whole; its lines, taxes and discounts never change afterwards, and its timeline only
-// grows.
+// written once, whole; of its lines, taxes and discounts only the units sent and refunded change
+// afterwards, and its timeline, fulfillments and refunds only grow.
 import type { Uuid } from '@sb/core';
 import {
+  fulfillmentLines,
+  fulfillments,
   orderDiscountLines,
   orderEvents,
   orderLines,
   orders,
   orderShippingLines,
   orderTaxLines,
+  refundLines,
+  refunds,
 } from '@sb/db';
 import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, type SQL, sql } from 'drizzle-orm';
 
@@ -17,15 +21,18 @@ import { TenantRepository } from '../../../runtime/database/tenant-repository.ts
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { OrderTotals } from '../../customers/index.ts';
 import type {
+  FulfillmentRecord,
   ListedOrder,
   OrderActor,
   OrderAddress,
   OrderEventData,
   OrderEventRecord,
+  OrderLineRecord,
   OrderListQuery,
   OrderRecord,
   OrderRepository,
   OrderSummary,
+  RefundRecord,
   TimelineEntry,
   TimePosition,
   WholeOrder,
@@ -44,6 +51,8 @@ function containing(text: string): string {
 const nameOn = (address: typeof orders.shippingAddress | typeof orders.billingAddress): SQL =>
   sql`${address}->>'firstName' || ' ' || (${address}->>'lastName')`;
 
+const READS_MAX = 5;
+
 class PostgresOrderRepository extends TenantRepository implements OrderRepository {
   async findByCart(cartId: Uuid): Promise<OrderSummary | null> {
     const [row] = await this.tx
@@ -54,18 +63,32 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
     return row === undefined ? null : { ...row, id: row.id as Uuid };
   }
 
-  async findByToken(statusTokenHash: string): Promise<WholeOrder | null> {
-    const [row] = await this.tx
-      .select()
-      .from(orders)
-      .where(and(this.ofStore(orders.storeId), eq(orders.statusTokenHash, statusTokenHash)));
-    return row === undefined ? null : this.#whole(row);
+  findByToken(statusTokenHash: string): Promise<WholeOrder | null> {
+    return this.#consistent(
+      and(this.ofStore(orders.storeId), eq(orders.statusTokenHash, statusTokenHash)),
+    );
   }
 
   async find(id: Uuid, { lock }: { readonly lock: boolean }): Promise<WholeOrder | null> {
-    const query = this.tx.select().from(orders).where(this.#is(id));
-    const [row] = lock ? await query.for('update') : await query;
+    if (!lock) return this.#consistent(this.#is(id));
+    const [row] = await this.tx.select().from(orders).where(this.#is(id)).for('update');
     return row === undefined ? null : this.#whole(row);
+  }
+
+  /**
+   * An order as it was at one moment, without locking it. Its parts are read one after the other,
+   * and a change may commit in between; every change makes a new version, so the order is read
+   * again until its version is the same after as before.
+   */
+  async #consistent(which: SQL | undefined): Promise<WholeOrder | null> {
+    for (let reads = 1; ; reads += 1) {
+      const [row] = await this.tx.select().from(orders).where(which);
+      if (row === undefined) return null;
+      const whole = await this.#whole(row);
+      const [now] = await this.tx.select({ version: orders.version }).from(orders).where(which);
+      // Nobody changes an order this often: the bound only keeps a defect from reading for ever.
+      if (now?.version === row.version || reads === READS_MAX) return whole;
+    }
   }
 
   async list(query: OrderListQuery): Promise<readonly ListedOrder[]> {
@@ -123,11 +146,78 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         fulfillmentStatus: order.fulfillmentStatus,
         cancelledAt: order.cancelledAt,
         cancelReason: order.cancelReason,
+        refundedAmount: order.refunded,
         tags: [...order.tags],
         version: order.version,
         updatedAt: order.updatedAt,
       })
       .where(this.#is(order.id));
+  }
+
+  async saveUnits(lines: readonly OrderLineRecord[]): Promise<void> {
+    for (const line of lines) {
+      await this.tx
+        .update(orderLines)
+        .set({
+          fulfilledQuantity: line.fulfilled,
+          refundedQuantity: line.refunded,
+          removedQuantity: line.removed,
+        })
+        .where(and(this.ofStore(orderLines.storeId), eq(orderLines.id, line.id)));
+    }
+  }
+
+  async addFulfillment(orderId: Uuid, { lines, ...fulfillment }: FulfillmentRecord): Promise<void> {
+    const { storeId } = this;
+    await this.tx.insert(fulfillments).values({ ...fulfillment, storeId, orderId });
+    await this.tx.insert(fulfillmentLines).values(
+      lines.map(({ lineId, quantity }) => ({
+        storeId,
+        fulfillmentId: fulfillment.id,
+        orderLineId: lineId,
+        quantity,
+      })),
+    );
+  }
+
+  async saveTracking({
+    id,
+    trackingCompany,
+    trackingNumber,
+    trackingUrl,
+    updatedAt,
+  }: FulfillmentRecord): Promise<void> {
+    await this.tx
+      .update(fulfillments)
+      .set({ trackingCompany, trackingNumber, trackingUrl, updatedAt })
+      .where(and(this.ofStore(fulfillments.storeId), eq(fulfillments.id, id)));
+  }
+
+  async addRefund(orderId: Uuid, { lines, ...refund }: RefundRecord): Promise<void> {
+    const { storeId } = this;
+    await this.tx.insert(refunds).values({ ...refund, storeId, orderId });
+    if (lines.length === 0) return;
+    await this.tx.insert(refundLines).values(
+      lines.map(({ lineId, ...line }) => ({
+        ...line,
+        storeId,
+        refundId: refund.id,
+        orderLineId: lineId,
+      })),
+    );
+  }
+
+  async settleRefund({
+    id,
+    status,
+    errorCode,
+    transactionId,
+    settledAt,
+  }: RefundRecord): Promise<void> {
+    await this.tx
+      .update(refunds)
+      .set({ status, errorCode, transactionId, settledAt })
+      .where(and(this.ofStore(refunds.storeId), eq(refunds.id, id), eq(refunds.status, 'pending')));
   }
 
   async addEvent(orderId: Uuid, entry: TimelineEntry): Promise<void> {
@@ -239,6 +329,8 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
     // Verified boundary: identifiers are UUIDs, and only this module writes the documents.
     return {
       order: orderOf(row),
+      fulfillments: await this.#fulfillmentsOf(row.id),
+      refunds: await this.#refundsOf(row.id),
       lines: lines.map((line) => ({
         id: line.id as Uuid,
         variantId: line.variantId as Uuid,
@@ -258,6 +350,9 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         discount: line.discountAmount,
         tax: line.taxAmount,
         total: line.totalAmount,
+        fulfilled: line.fulfilledQuantity,
+        refunded: line.refundedQuantity,
+        removed: line.removedQuantity,
       })),
       shipping:
         shipping === undefined
@@ -290,6 +385,74 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         amount: discount.amount,
       })),
     };
+  }
+
+  async #fulfillmentsOf(orderId: string): Promise<readonly FulfillmentRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(fulfillments)
+      .where(and(this.ofStore(fulfillments.storeId), eq(fulfillments.orderId, orderId)))
+      .orderBy(asc(fulfillments.shippedAt), asc(fulfillments.id));
+    if (rows.length === 0) return [];
+    const ids = rows.map(({ id }) => id);
+    const lines = await this.tx
+      .select()
+      .from(fulfillmentLines)
+      .where(
+        and(this.ofStore(fulfillmentLines.storeId), inArray(fulfillmentLines.fulfillmentId, ids)),
+      )
+      .orderBy(asc(fulfillmentLines.id));
+    const byFulfillment = Map.groupBy(lines, ({ fulfillmentId }) => fulfillmentId);
+    return rows.map((row) => ({
+      id: row.id as Uuid,
+      status: row.status,
+      trackingCompany: row.trackingCompany,
+      trackingNumber: row.trackingNumber,
+      trackingUrl: row.trackingUrl,
+      shippedAt: row.shippedAt,
+      updatedAt: row.updatedAt,
+      lines: (byFulfillment.get(row.id) ?? []).map(({ orderLineId, quantity }) => ({
+        lineId: orderLineId as Uuid,
+        quantity,
+      })),
+    }));
+  }
+
+  async #refundsOf(orderId: string): Promise<readonly RefundRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(refunds)
+      .where(and(this.ofStore(refunds.storeId), eq(refunds.orderId, orderId)))
+      .orderBy(asc(refunds.createdAt), asc(refunds.id));
+    if (rows.length === 0) return [];
+    const ids = rows.map(({ id }) => id);
+    const lines = await this.tx
+      .select()
+      .from(refundLines)
+      .where(and(this.ofStore(refundLines.storeId), inArray(refundLines.refundId, ids)))
+      .orderBy(asc(refundLines.id));
+    const byRefund = Map.groupBy(lines, ({ refundId }) => refundId);
+    // Verified boundary: only this module writes refunds, with the reasons it knows.
+    return rows.map((row) => ({
+      id: row.id as Uuid,
+      status: row.status,
+      method: row.method,
+      amount: row.amount,
+      shippingAmount: row.shippingAmount,
+      reason: row.reason as RefundRecord['reason'],
+      note: row.note,
+      errorCode: row.errorCode,
+      transactionId: row.transactionId as Uuid | null,
+      createdBy: row.createdBy as Uuid | null,
+      createdAt: row.createdAt,
+      settledAt: row.settledAt,
+      lines: (byRefund.get(row.id) ?? []).map((line) => ({
+        lineId: line.orderLineId as Uuid,
+        quantity: line.quantity,
+        amount: line.amount,
+        restock: line.restock,
+      })),
+    }));
   }
 
   async insert(whole: WholeOrder, events: readonly OrderEventRecord[]): Promise<void> {

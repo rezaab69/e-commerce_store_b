@@ -17,7 +17,7 @@ import {
   type RouteContract,
   storeScopeOf,
 } from '@sb/contracts';
-import { createUuidV7Generator, decodeTypeId, type Uuid } from '@sb/core';
+import { createUuidV7Generator, decodeTypeId, encodeTypeId, type Uuid } from '@sb/core';
 import { storeCounters } from '@sb/db';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -263,10 +263,27 @@ async function paymentMethodOf(merchant: Merchant): Promise<string> {
 interface OwnOrder {
   readonly orderId: string;
   readonly orderToken: string;
+  readonly fulfillmentId: string;
   readonly returnUrl: string;
 }
 
 const ownOrders = new Map<string, OwnOrder>();
+
+/** A shipment of the order, written directly: what the order is of needs no shipping. */
+async function fulfillmentOf(orderId: string): Promise<string> {
+  const order = decodeTypeId('ord', orderId);
+  if (!order.ok) throw new Error(orderId);
+  const { rows } = await system.query<{ id: Uuid }>(
+    `insert into tenant.fulfillments (store_id, order_id, status, tracking_company,
+       tracking_number, tracking_url, shipped_at, updated_at)
+     select store_id, id, 'shipped', '', '', '', now(), now() from tenant.orders where id = $1
+     returning id`,
+    [order.value],
+  );
+  const [row] = rows;
+  if (row === undefined) throw new Error(orderId);
+  return encodeTypeId('ful', row.id);
+}
 
 /** An order of the store, of something free that does not ship, and where its payments return to. */
 async function orderOf(merchant: Merchant) {
@@ -296,8 +313,10 @@ async function orderOf(merchant: Merchant) {
   const listed = await call('GET', `/admin/v1/stores/${merchant.storeId}/orders`, {
     cookie: merchant.cookie,
   });
+  const orderId = String((listed.body.data as { id: string }[])[0]?.id);
   const own = {
-    orderId: String((listed.body.data as { id: string }[])[0]?.id),
+    orderId,
+    fulfillmentId: await fulfillmentOf(orderId),
     orderToken: (completed.body.order as { statusToken: string }).statusToken,
     returnUrl: `https://${String(store.body.primaryDomain)}/checkout/return`,
   };

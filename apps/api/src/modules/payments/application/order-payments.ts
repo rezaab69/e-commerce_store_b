@@ -1,13 +1,31 @@
 // The payments of an order, for the orders module, in its open unit of work: what the ledger holds,
-// and the money staff received outside the platform (commerce flows §4.2).
-import type { Money, Uuid } from '@sb/core';
+// what can be given back, and the money staff received or gave back outside the platform (commerce
+// flows §4.2, §8). What a provider gives back goes through `PaymentSessions.refund`.
+import type { CurrencyCode, Money, Uuid } from '@sb/core';
+import { sumMoney } from '@sb/pricing';
 
-import type { OrderTransactionRecord, SessionDependencies } from './ports.ts';
+import type { OrderTransactionRecord, SessionDependencies, TransactionRecord } from './ports.ts';
+
+type Dependencies = Pick<SessionDependencies, 'clock' | 'ids' | 'ledger' | 'providers'>;
+
+/** What an order received, and what its provider can give back of it now. */
+export interface PaymentStanding {
+  readonly captured: Money;
+  /** `whole`: only all of it at once. */
+  readonly refunds: 'any' | 'whole' | 'none';
+  /** Why the provider gives nothing back. */
+  readonly reason: 'manual_payment' | 'window_closed' | 'already_refunded' | null;
+  /** The payment to give back from; `null` for one staff recorded. */
+  readonly sessionId: Uuid | null;
+}
+
+const isReceived = ({ kind, status }: OrderTransactionRecord): boolean =>
+  status === 'success' && (kind === 'sale' || kind === 'capture');
 
 export class OrderPayments {
-  readonly #deps: Pick<SessionDependencies, 'clock' | 'ids' | 'ledger'>;
+  readonly #deps: Dependencies;
 
-  constructor(deps: Pick<SessionDependencies, 'clock' | 'ids' | 'ledger'>) {
+  constructor(deps: Dependencies) {
     this.#deps = deps;
   }
 
@@ -18,12 +36,67 @@ export class OrderPayments {
 
   /** The whole of a manual method's payment: the ledger takes it once for an order. */
   async received(orderId: Uuid, provider: string, amount: Money): Promise<void> {
-    await this.#deps.ledger().recordReceived({
-      id: this.#deps.ids.next(),
+    await this.#byHand({
       orderId,
+      kind: 'sale',
       provider,
       amount,
-      processedAt: this.#deps.clock.now(),
+      // No provider names it: the order does, which can have one of these.
+      providerRef: orderId,
+      parentId: null,
     });
+  }
+
+  /** Money staff gave back themselves, however it had come; its transaction. */
+  async returned(orderId: Uuid, refund: { id: Uuid; amount: Money }): Promise<Uuid> {
+    const payment = (await this.ofOrder(orderId)).find(isReceived);
+    return this.#byHand({
+      orderId,
+      kind: 'refund',
+      provider: payment?.provider ?? 'manual',
+      amount: refund.amount,
+      providerRef: refund.id,
+      parentId: payment?.id ?? null,
+    });
+  }
+
+  async standing(orderId: Uuid, currency: CurrencyCode): Promise<PaymentStanding> {
+    const transactions = await this.ofOrder(orderId);
+    const received = transactions.filter(isReceived);
+    const payment = received.find(({ sessionId }) => sessionId !== null);
+    const provider = payment && this.#deps.providers.get(payment.provider);
+    const standing = {
+      captured: sumMoney(
+        currency,
+        received.map(({ amount }) => amount),
+      ),
+      sessionId: payment?.sessionId ?? null,
+    };
+    if (payment === undefined || provider === undefined) {
+      return { ...standing, refunds: 'none', reason: 'manual_payment' };
+    }
+    const { refunds, refundWindowMinutes: minutes } = provider.capabilities;
+    const age = this.#deps.clock.now().getTime() - payment.processedAt.getTime();
+    if (minutes !== null && age >= minutes * 60_000) {
+      return { ...standing, refunds: 'none', reason: 'window_closed' };
+    }
+    if (refunds === 'partial') return { ...standing, refunds: 'any', reason: null };
+    return transactions.some(({ kind, status }) => kind === 'refund' && status === 'success')
+      ? { ...standing, refunds: 'none', reason: 'already_refunded' }
+      : { ...standing, refunds: 'whole', reason: null };
+  }
+
+  async #byHand(
+    transaction: Pick<TransactionRecord, 'provider' | 'providerRef' | 'amount'> & {
+      readonly orderId: Uuid;
+      readonly kind: 'sale' | 'refund';
+      readonly parentId: Uuid | null;
+    },
+  ): Promise<Uuid> {
+    const id = this.#deps.ids.next();
+    await this.#deps
+      .ledger()
+      .recordByHand({ ...transaction, id, processedAt: this.#deps.clock.now() });
+    return id;
   }
 }

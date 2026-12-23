@@ -1,12 +1,14 @@
 // Orders for their merchant (P4-WP8; API design §10.2; commerce flows §7; ORD-001 to ORD-005,
 // TAX-003): the list, one order with everything in it, its timeline, and what staff do with it. An
-// order says what was sold: its lines and amounts never change here. Its shopper's side is
+// order says what was sold: its lines and amounts never change here. What is sent and given back
+// afterwards (P4-WP9; commerce flows §8) is beside them. Its shopper's side is
 // `checkout.ts` (the status page) and `listOwnOrders` below (the account, SFR-009).
 import { z } from 'zod';
 
+import { CART_LINES_MAX, CartProperty } from './carts.ts';
+import { Price } from './catalog.ts';
 import { CheckoutAddress } from './checkout-address.ts';
 import { OrderId, ORDER_TOKEN_PATTERN } from './checkout.ts';
-import { CartProperty } from './carts.ts';
 import { CustomerId } from './customers.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery, rangeFilter, searchParam, sortParam } from './list.ts';
@@ -20,6 +22,8 @@ const Timestamp = z.iso.datetime({ offset: false, precision: 3 });
 export const ORDER_TAGS_MAX = 50;
 export const ORDER_TAG_MAX_LENGTH = 40;
 export const ORDER_COMMENT_MAX_LENGTH = 5_000;
+export const TRACKING_TEXT_MAX_LENGTH = 100;
+export const TRACKING_URL_MAX_LENGTH = 2_000;
 
 export const ORDER_STATUS_VALUES = ['open', 'archived', 'cancelled'] as const;
 export const ORDER_FINANCIAL_STATUS_VALUES = [
@@ -43,7 +47,18 @@ export const ORDER_CANCEL_REASONS = [
   'unpaid',
   'other',
 ] as const;
-export const ORDER_ACTIONS = ['cancel', 'archive', 'unarchive', 'mark_paid'] as const;
+export const ORDER_ACTIONS = [
+  'cancel',
+  'archive',
+  'unarchive',
+  'mark_paid',
+  'fulfill',
+  'refund',
+] as const;
+const FULFILLMENT_STATUS_VALUES = ['pending', 'shipped', 'delivered', 'cancelled'] as const;
+const REFUND_STATUS_VALUES = ['pending', 'succeeded', 'failed'] as const;
+const REFUND_METHOD_VALUES = ['provider', 'manual'] as const;
+export const REFUND_REASONS = ['returned', 'damaged', 'out_of_stock', 'customer', 'other'] as const;
 export const ORDER_EVENT_TYPES = [
   'placed',
   'paid',
@@ -53,6 +68,10 @@ export const ORDER_EVENT_TYPES = [
   'unarchived',
   'tags_changed',
   'comment',
+  'fulfilled',
+  'tracking_changed',
+  'refunded',
+  'refund_failed',
 ] as const;
 
 const tag = z.string().trim().min(1).max(ORDER_TAG_MAX_LENGTH);
@@ -88,6 +107,11 @@ export const OrderLine = z
     sku: z.string().nullable(),
     image: StorefrontImage.nullable(),
     quantity: z.int().positive(),
+    fulfilledQuantity: z.int().nonnegative(),
+    refundedQuantity: z.int().nonnegative(),
+    fulfillableQuantity: z.int().nonnegative().meta({
+      description: 'Units still to be sent: neither sent nor refunded before that.',
+    }),
     properties: z.array(CartProperty),
     requiresShipping: z.boolean(),
     unitPrice: Money,
@@ -112,6 +136,61 @@ export const OrderTransaction = z
     processedAt: Timestamp,
   })
   .meta({ id: 'OrderTransaction' });
+
+const trackingText = z.string().trim().max(TRACKING_TEXT_MAX_LENGTH);
+
+/** Empty while nobody gave them. */
+const trackingFields = {
+  trackingCompany: trackingText,
+  trackingNumber: trackingText,
+  trackingUrl: z
+    .union([
+      z.literal(''),
+      z.url({ protocol: /^https?$/, hostname: z.regexes.domain }).max(TRACKING_URL_MAX_LENGTH),
+    ])
+    .meta({ description: 'An `http` or `https` address where the shopper follows the parcel.' }),
+};
+
+export const OrderFulfillment = z
+  .object({
+    id: typeIdSchema('fulfillment'),
+    status: z.enum(FULFILLMENT_STATUS_VALUES),
+    trackingCompany: z.string(),
+    trackingNumber: z.string(),
+    trackingUrl: z.string(),
+    lines: z.array(z.object({ lineId: typeIdSchema('orderLine'), quantity: z.int().positive() })),
+    shippedAt: Timestamp,
+    updatedAt: Timestamp,
+  })
+  .meta({ id: 'OrderFulfillment', description: 'What was sent together (FUL-002).' });
+
+export const OrderRefund = z
+  .object({
+    id: typeIdSchema('refund'),
+    status: z.enum(REFUND_STATUS_VALUES).meta({
+      description:
+        '`pending` until the provider has answered; `failed`: it refused, and no money moved.',
+    }),
+    method: z.enum(REFUND_METHOD_VALUES).meta({
+      description: '`manual`: staff give the money back themselves, outside the platform.',
+    }),
+    amount: Money,
+    shippingAmount: Money.meta({ description: 'What of the amount is for the shipping.' }),
+    reason: z.enum(REFUND_REASONS),
+    note: z.string(),
+    errorCode: z.string().nullable().meta({ description: 'The provider’s, of a refusal.' }),
+    lines: z.array(
+      z.object({
+        lineId: typeIdSchema('orderLine'),
+        quantity: z.int().positive(),
+        amount: Money,
+        restock: z.boolean(),
+      }),
+    ),
+    createdAt: Timestamp,
+    settledAt: Timestamp.nullable(),
+  })
+  .meta({ id: 'OrderRefund', description: 'Money given back, or to be (PAY-004).' });
 
 export const Order = z
   .object({
@@ -147,6 +226,8 @@ export const Order = z
       .nullable()
       .meta({ description: '`null` when there was nothing to pay.' }),
     transactions: z.array(OrderTransaction).meta({ description: 'The oldest first.' }),
+    fulfillments: z.array(OrderFulfillment).meta({ description: 'The oldest first.' }),
+    refunds: z.array(OrderRefund).meta({ description: 'The oldest first.' }),
     cancelledAt: Timestamp.nullable(),
     cancelReason: z.enum(ORDER_CANCEL_REASONS).nullable(),
     actions: z.array(z.enum(ORDER_ACTIONS)).meta({
@@ -167,6 +248,9 @@ export const OrderEvent = z
       variantIds: z.array(typeIdSchema('variant')).optional(),
       added: z.array(z.string()).optional(),
       removed: z.array(z.string()).optional(),
+      units: z.int().positive().optional().meta({ description: 'How many were sent.' }),
+      amount: Money.optional().meta({ description: 'Of the refund.' }),
+      refundMethod: z.enum(REFUND_METHOD_VALUES).optional(),
     }),
     actor: z.object({
       type: z.enum(['user', 'staff', 'app', 'shopper', 'system']),
@@ -253,7 +337,7 @@ export const cancelOrder = defineRoute({
   description:
     'While it is open and not wholly fulfilled. What was not fulfilled is no longer committed: ' +
     'with `restock` it can be sold again, without it the units leave the stock. An order that ' +
-    'was never paid is voided; what was paid stays paid until it is refunded.',
+    'was never paid is voided; what was paid stays paid until it is refunded (`refundOrder`).',
   tags: adminTags,
   permission: 'orders:write',
   audit: 'order.cancelled',
@@ -348,6 +432,146 @@ export const createOrderComment = defineRoute({
   responses: { 201: OrderEvent, ...refusals, 422: Problem },
 });
 
+const fulfillmentParams = z.object({
+  storeId: StoreId,
+  orderId: OrderId,
+  fulfillmentId: typeIdSchema('fulfillment'),
+});
+
+const lineUnits = z.object({ lineId: typeIdSchema('orderLine'), quantity: z.int().positive() });
+
+/** Each line once. */
+const linesOf = <T extends z.ZodType<{ readonly lineId: string }>>(line: T) =>
+  z
+    .array(line)
+    .max(CART_LINES_MAX)
+    .refine((lines) => new Set(lines.map(({ lineId }) => lineId)).size === lines.length, {
+      error: 'Each line may appear once.',
+    });
+
+export const fulfillOrder = defineRoute({
+  operationId: 'fulfillOrder',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/fulfillments`,
+  summary: 'Record what was sent of an order',
+  description:
+    'Some or all of the units still to be sent; they leave the stock. While the order is open, ' +
+    'whether paid or not. A line that needs no shipping cannot be sent. While a refund is ' +
+    'pending, 409: it decides what is left to send.',
+  tags: adminTags,
+  permission: 'orders:fulfill',
+  audit: 'order.fulfilled',
+  idempotency: 'required',
+  params: orderParams,
+  body: z
+    .object({
+      lines: linesOf(lineUnits).min(1),
+      trackingCompany: trackingFields.trackingCompany.default(''),
+      trackingNumber: trackingFields.trackingNumber.default(''),
+      trackingUrl: trackingFields.trackingUrl.default(''),
+    })
+    .meta({ id: 'FulfillOrderBody' }),
+  responses: { 201: Order, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const updateFulfillment = defineRoute({
+  operationId: 'updateFulfillment',
+  surface: 'admin',
+  method: 'PATCH',
+  path: `${ORDER_PATH}/fulfillments/{fulfillmentId}`,
+  summary: 'Change the tracking of what was sent',
+  description: 'What is absent stays as it is.',
+  tags: adminTags,
+  permission: 'orders:fulfill',
+  audit: 'order.fulfillment_updated',
+  params: fulfillmentParams,
+  body: z.object(trackingFields).partial().meta({ id: 'UpdateFulfillmentBody' }),
+  responses: { 200: Order, ...refusals, 422: Problem },
+});
+
+export const RefundPreview = z
+  .object({
+    lines: z.array(
+      z.object({
+        lineId: typeIdSchema('orderLine'),
+        quantity: z.int().positive(),
+        subtotal: Money,
+        discount: Money,
+        tax: Money,
+        total: Money.meta({ description: 'What the shopper paid for these units.' }),
+      }),
+    ),
+    shipping: Money,
+    maximumShipping: Money.meta({ description: 'What was paid for shipping and not given back.' }),
+    suggested: Money.meta({ description: 'The lines and the shipping, within the maximum.' }),
+    maximum: Money.meta({ description: 'What was received and not given back.' }),
+    provider: z
+      .object({
+        refunds: z.enum(['any', 'whole', 'none']).meta({
+          description: '`whole`: only the whole payment at once.',
+        }),
+        reason: z.enum(['manual_payment', 'window_closed', 'already_refunded']).nullable().meta({
+          description: 'Why the provider gives nothing back, for `none`.',
+        }),
+      })
+      .meta({ description: 'What the payment’s provider can give back by itself.' }),
+  })
+  .meta({ id: 'RefundPreview' });
+
+export const calculateOrderRefund = defineRoute({
+  operationId: 'calculateOrderRefund',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/refunds/calculate`,
+  summary: 'Preview a refund',
+  description: 'What the units and the shipping come to. Changes nothing.',
+  tags: adminTags,
+  permission: 'orders:refund',
+  changesNothing: true,
+  params: orderParams,
+  body: z
+    .object({ lines: linesOf(lineUnits).default([]), shippingAmount: Price.default({ amount: 0 }) })
+    .meta({ id: 'CalculateOrderRefundBody' }),
+  responses: { 200: RefundPreview, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const refundOrder = defineRoute({
+  operationId: 'refundOrder',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/refunds`,
+  summary: 'Refund an order in full or in part',
+  description:
+    'With `provider`, the payment’s provider gives the money back to where it came from; the ' +
+    'refund answers `pending`, and the order follows once the provider has answered. With ' +
+    '`manual`, staff do it themselves and this records it at once. One refund at a time.',
+  tags: adminTags,
+  permission: 'orders:refund',
+  audit: 'order.refund_requested',
+  idempotency: 'required',
+  params: orderParams,
+  body: z
+    .object({
+      lines: linesOf(
+        lineUnits.extend({
+          restock: z.boolean().meta({ description: 'Whether the units can be sold again.' }),
+        }),
+      ).default([]),
+      shippingAmount: Price.default({ amount: 0 }),
+      amount: Price.meta({
+        description: 'What is given back in all: `suggested`, or another up to `maximum`.',
+      }),
+      method: z.enum(REFUND_METHOD_VALUES),
+      reason: z.enum(REFUND_REASONS),
+      note: z.string().trim().max(ORDER_COMMENT_MAX_LENGTH).default('').meta({
+        description: 'For staff; the shopper does not see it.',
+      }),
+    })
+    .meta({ id: 'RefundOrderBody' }),
+  responses: { 201: Order, ...refusals, 409: Problem, 422: Problem },
+});
+
 export const ORDER_ROUTES = Object.freeze([
   listOrders,
   getOrder,
@@ -358,6 +582,10 @@ export const ORDER_ROUTES = Object.freeze([
   markOrderPaid,
   listOrderEvents,
   createOrderComment,
+  fulfillOrder,
+  updateFulfillment,
+  calculateOrderRefund,
+  refundOrder,
 ] as const);
 
 /** One of a shopper's orders, in their account. */

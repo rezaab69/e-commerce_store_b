@@ -75,7 +75,7 @@ export interface SessionRepository {
 export interface TransactionRecord {
   readonly id: Uuid;
   readonly kind: LedgerEntry['kind'];
-  /** `pending`: a refund the provider has not decided yet (P4-WP9). */
+  /** A refund the provider has not decided yet is in its order, not here (P4-WP9). */
   readonly status: LedgerEntry['status'] | 'pending';
   readonly sessionId: Uuid;
   readonly amount: Money;
@@ -92,15 +92,24 @@ export interface OrderTransactionRecord extends Omit<TransactionRecord, 'session
 }
 
 export interface TransactionLedger {
-  /** Records it once per payment and kind; a capture or void names its authorization. */
+  /**
+   * Records it once per reference and kind. A capture or void names its authorization, and a refund
+   * the payment it gives back, whose order it belongs to.
+   */
   record(transaction: TransactionRecord): Promise<void>;
   ofSession(sessionId: Uuid): Promise<readonly TransactionRecord[]>;
   /** The oldest first. */
   ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]>;
-  /** Records a manual payment of an order, once. */
-  recordReceived(
-    payment: Pick<TransactionRecord, 'id' | 'provider' | 'amount' | 'processedAt'> & {
+  /** Records money staff received or gave back themselves, once per reference and kind. */
+  recordByHand(
+    payment: Pick<
+      TransactionRecord,
+      'id' | 'provider' | 'providerRef' | 'amount' | 'processedAt'
+    > & {
       readonly orderId: Uuid;
+      readonly kind: 'sale' | 'refund';
+      /** The payment a refund gives back. */
+      readonly parentId: Uuid | null;
     },
   ): Promise<void>;
   /** The order a session paid for; `null` while there is none. */

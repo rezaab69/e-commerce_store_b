@@ -5,7 +5,7 @@ import { decodeTypeId, money, type Uuid } from '@sb/core';
 import { normalizeAddress } from '@sb/core/addresses';
 import { calculateTotals } from '@sb/pricing';
 import { etagOf, PUBLISHABLE_KEY_HEADER } from '@sb/contracts';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
 import { StorefrontCatalog } from './modules/catalog/index.ts';
@@ -94,6 +94,9 @@ beforeAll(async () => {
   ];
   for (const rate of taxes) await created('/taxes/rates', rate);
 });
+
+// A fast machine sends the whole file's requests within one window of the limits.
+beforeEach(() => harness.resetRateLimits());
 
 afterAll(() => harness.close());
 

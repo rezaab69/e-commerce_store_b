@@ -1,9 +1,9 @@
 // What the orders use cases need, and the shapes of an order (data model §6; commerce flows §4.1).
-import type { Clock, IdGenerator, Money, Uuid } from '@sb/core';
+import type { Clock, CurrencyCode, IdGenerator, Money, Uuid } from '@sb/core';
 import type { PostalAddress } from '@sb/core/addresses';
 import type { TotalsBreakdown } from '@sb/pricing';
 
-import type { OrderTransactionRecord } from '../../payments/index.ts';
+import type { OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
 import type { OrderTotals } from '../../customers/index.ts';
 import type { OrderState } from '../domain/status.ts';
 
@@ -110,7 +110,7 @@ export interface OrderRecord extends OrderSummary, OrderState {
 
 export type CancelReason = 'customer' | 'out_of_stock' | 'fraud' | 'unpaid' | 'other';
 
-interface OrderLineRecord extends Omit<DraftLine, 'taxable'> {
+export interface OrderLineRecord extends Omit<DraftLine, 'taxable'> {
   readonly position: number;
   readonly taxable: boolean;
   readonly unitPrice: number;
@@ -118,6 +118,52 @@ interface OrderLineRecord extends Omit<DraftLine, 'taxable'> {
   readonly discount: number;
   readonly tax: number;
   readonly total: number;
+  /** Units, by what became of them (domain/after-sale.ts). */
+  readonly fulfilled: number;
+  readonly refunded: number;
+  readonly removed: number;
+}
+
+export interface Tracking {
+  /** Empty while nobody gave them. */
+  readonly trackingCompany: string;
+  readonly trackingNumber: string;
+  readonly trackingUrl: string;
+}
+
+/** What was sent together. */
+export interface FulfillmentRecord extends Tracking {
+  readonly id: Uuid;
+  readonly status: 'pending' | 'shipped' | 'delivered' | 'cancelled';
+  readonly shippedAt: Date;
+  readonly updatedAt: Date;
+  readonly lines: readonly { readonly lineId: Uuid; readonly quantity: number }[];
+}
+
+export type RefundReason = 'returned' | 'damaged' | 'out_of_stock' | 'customer' | 'other';
+
+interface RefundLineRecord {
+  readonly lineId: Uuid;
+  readonly quantity: number;
+  /** The units' share of the line. */
+  readonly amount: number;
+  readonly restock: boolean;
+}
+
+export interface RefundRecord {
+  readonly id: Uuid;
+  readonly status: 'pending' | 'succeeded' | 'failed';
+  readonly method: 'provider' | 'manual';
+  readonly amount: number;
+  readonly shippingAmount: number;
+  readonly reason: RefundReason;
+  readonly note: string;
+  readonly errorCode: string | null;
+  readonly transactionId: Uuid | null;
+  readonly createdBy: Uuid | null;
+  readonly createdAt: Date;
+  readonly settledAt: Date | null;
+  readonly lines: readonly RefundLineRecord[];
 }
 
 interface OrderShippingRecord {
@@ -160,7 +206,11 @@ export type OrderEventType =
   | 'archived'
   | 'unarchived'
   | 'tags_changed'
-  | 'comment';
+  | 'comment'
+  | 'fulfilled'
+  | 'tracking_changed'
+  | 'refunded'
+  | 'refund_failed';
 
 export interface OrderEventData {
   readonly reason?: CancelReason;
@@ -169,6 +219,11 @@ export interface OrderEventData {
   readonly variantIds?: readonly string[];
   readonly added?: readonly string[];
   readonly removed?: readonly string[];
+  /** Units sent. */
+  readonly units?: number;
+  /** Of a refund. */
+  readonly amount?: { readonly amount: number; readonly currency: string };
+  readonly refundMethod?: RefundRecord['method'];
 }
 
 export interface OrderEventRecord {
@@ -196,6 +251,9 @@ export interface WholeOrder {
   readonly shipping: OrderShippingRecord | null;
   readonly taxes: readonly OrderTaxRecord[];
   readonly discounts: readonly OrderDiscountRecord[];
+  /** The oldest first, both. */
+  readonly fulfillments: readonly FulfillmentRecord[];
+  readonly refunds: readonly RefundRecord[];
 }
 
 /** An order as a list shows it. */
@@ -229,8 +287,19 @@ export interface OrderRepository {
   list(query: OrderListQuery): Promise<readonly ListedOrder[]>;
   /** With `lock`, the order stays locked until the unit ends. */
   find(id: Uuid, options: { readonly lock: boolean }): Promise<WholeOrder | null>;
-  /** What may change of a placed order: its statuses, its cancellation, its tags, its version. */
+  /**
+   * What may change of a placed order: its statuses, its cancellation, its tags, what was given
+   * back, its version.
+   */
   update(order: OrderRecord): Promise<void>;
+  /** What became of the lines' units. */
+  saveUnits(lines: readonly OrderLineRecord[]): Promise<void>;
+  addFulfillment(orderId: Uuid, fulfillment: FulfillmentRecord): Promise<void>;
+  saveTracking(fulfillment: FulfillmentRecord): Promise<void>;
+  /** Refused by the database while another refund of the order is pending. */
+  addRefund(orderId: Uuid, refund: RefundRecord): Promise<void>;
+  /** The outcome of a pending refund. */
+  settleRefund(refund: RefundRecord): Promise<void>;
   addEvent(orderId: Uuid, entry: TimelineEntry): Promise<void>;
   /** The newest first. */
   timeline(
@@ -259,12 +328,24 @@ export interface OrderTokens {
 
 export interface OrderEvents {
   record(
-    kind: 'placed' | 'paid' | 'cancelled' | 'updated',
+    kind: OrderEventKind,
     order: { readonly id: Uuid; readonly test: boolean },
     actor: OrderActor,
     occurredAt: Date,
+    /** The fulfillment or refund it is about, where it is about one. */
+    about?: Uuid,
   ): Promise<void>;
 }
+
+export type OrderEventKind =
+  | 'placed'
+  | 'paid'
+  | 'cancelled'
+  | 'updated'
+  | 'fulfilled'
+  | 'tracking_updated'
+  | 'refund_requested'
+  | 'refunded';
 
 export interface OrderDependencies {
   readonly clock: Clock;
@@ -275,16 +356,33 @@ export interface OrderDependencies {
   readonly events: OrderEvents;
 }
 
+interface StockUnits {
+  readonly variantId: Uuid;
+  readonly quantity: number;
+}
+
 interface OrderStock {
   releaseOrder(
     orderId: Uuid,
     options: { readonly restock: boolean; readonly actor: OrderActor },
   ): Promise<void>;
+  /** As `releaseOrder`, for some units. */
+  releaseUnits(
+    orderId: Uuid,
+    units: readonly StockUnits[],
+    options: { readonly restock: boolean; readonly actor: OrderActor },
+  ): Promise<void>;
+  fulfill(orderId: Uuid, units: readonly StockUnits[], actor: OrderActor): Promise<void>;
+  /** Units that were sent came back. */
+  restock(orderId: Uuid, units: readonly StockUnits[], actor: OrderActor): Promise<void>;
 }
 
 interface OrderLedger {
   ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]>;
   received(orderId: Uuid, provider: string, amount: Money): Promise<void>;
+  /** Staff gave money back themselves; its transaction. */
+  returned(orderId: Uuid, refund: { readonly id: Uuid; readonly amount: Money }): Promise<Uuid>;
+  standing(orderId: Uuid, currency: CurrencyCode): Promise<PaymentStanding>;
 }
 
 export interface ManagingDependencies extends Pick<

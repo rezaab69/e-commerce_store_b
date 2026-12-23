@@ -102,7 +102,10 @@ export interface PaymentProvider {
     account: ProviderAccount,
     payment: ProviderPaymentRef,
   ): Promise<Result<ProviderPayment, ProviderFailure>>;
-  /** Gives captured money back, all of it or, where the provider can, a part. */
+  /**
+   * Gives captured money back, all of it or, where the provider can, a part. The same key gives the
+   * same answer and moves no more money.
+   */
   refund(
     account: ProviderAccount,
     payment: ProviderPaymentRef,

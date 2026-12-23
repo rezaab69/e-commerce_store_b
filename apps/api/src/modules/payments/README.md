@@ -20,6 +20,7 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | States                      | `domain/session.ts`               | Only forwards. What a browser or a notification says is a reason to ask the provider, never an answer                                                                                             |
 | Providers that send nothing | `interface/payment.processors.ts` | `payments.check` asks until the payment ends; a nightly round asks about what is overdue                                                                                                          |
 | Notifications               | `application/notifications.ts`    | Stored as sent, verified, deduplicated by event, then processed by a job                                                                                                                          |
+| Refunds | `application/sessions.ts`, `application/order-payments.ts` | `OrderPayments.standing` says what was received and what the provider can give back. A refund repeated with its key moves money once, also after an answer that was lost |
 
 ## Adding a provider
 

@@ -40,7 +40,12 @@ import {
   SettleCheckoutProcessor,
 } from './modules/checkout/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
-import { CustomerTotalsSubscriber, OrdersWorkerModule } from './modules/orders/index.ts';
+import {
+  CustomerTotalsSubscriber,
+  MakeRefundProcessor,
+  OrdersWorkerModule,
+  RefundRequestSubscriber,
+} from './modules/orders/index.ts';
 import {
   PaymentCheckProcessor,
   PaymentNightlyProcessor,
@@ -111,7 +116,7 @@ export class WorkerModule {
         CustomersWorkerModule,
         // Payments whose shopper has not come back, and notifications of providers (P4-WP6).
         PaymentsWorkerModule,
-        // What customers' orders add up to (P4-WP8).
+        // Refunds on their way (P4-WP9), and what customers' orders add up to (P4-WP8).
         OrdersWorkerModule,
         // Payments that become orders, and carts whose payment is over (P4-WP7).
         CheckoutWorkerModule,
@@ -127,6 +132,7 @@ export class WorkerModule {
             CacheInvalidationSubscriber,
             PaymentOutcomeSubscriber,
             CustomerTotalsSubscriber,
+            RefundRequestSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -167,6 +173,7 @@ export class WorkerModule {
             SettleCheckoutProcessor,
             CheckoutSweepProcessor,
             CheckoutSweepScheduleProcessor,
+            MakeRefundProcessor,
             EventDeliveryProcessor,
             PartitionMaintenanceProcessor,
           ],

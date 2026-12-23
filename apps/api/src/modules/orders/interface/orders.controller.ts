@@ -1,26 +1,31 @@
 // Orders in the Admin API (P4.8.4; API design §10.2; ORD-001 to ORD-005). The tenant interceptor
-// admits the caller to the store, checks `orders:read` or `orders:write` and opens the store's unit
+// admits the caller to the store, checks the route's `orders:*` permission and opens the store's unit
 // of work, in which an action and its stock, payment, timeline and event are one change. The audit
 // log names the order and what was done, never the words of a note.
 import { Controller, Inject } from '@nestjs/common';
 import {
   archiveOrder,
+  calculateOrderRefund,
   cancelOrder,
   createOrderComment,
+  fulfillOrder,
   getOrder,
   listOrderEvents,
   listOrders,
   markOrderPaid,
   rangeOf,
+  refundOrder,
   type RouteInput,
   type RouteReplyBody,
   unarchiveOrder,
+  updateFulfillment,
   updateOrder,
 } from '@sb/contracts';
 import {
   type AppError,
   decodeTypeId,
   ID_PREFIXES,
+  type IdPrefix,
   notFoundError,
   type Result,
   type Uuid,
@@ -35,8 +40,11 @@ import { AppErrorException, orProblem } from '../../../runtime/http/problem-filt
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { IdentityAccounts } from '../../identity/index.ts';
 import { MediaAccess } from '../../media/index.ts';
-import { ManageOrders, type OrderView } from '../application/managing.ts';
+import type { OrderView } from '../application/changes.ts';
+import { FulfillOrders } from '../application/fulfilling.ts';
+import { ManageOrders } from '../application/managing.ts';
 import type { OrderActor, TimelineEntry } from '../application/ports.ts';
+import { RefundOrders } from '../application/refunding.ts';
 import {
   type OrderBody,
   orderBody,
@@ -44,16 +52,24 @@ import {
   orderEventBody,
   orderImageIds,
   orderSummaryBody,
+  type RefundPreviewBody,
+  refundPreviewBody,
 } from './order-bodies.ts';
 import { ORDER_POSITION, positionOf } from './order-cursor.ts';
 
 const TIMELINE_SORT = 'createdAt:desc';
 
-function orderUuid(id: string): Uuid {
-  const decoded = decodeTypeId(ID_PREFIXES.order, id);
-  if (!decoded.ok) throw new AppErrorException(notFoundError('Order'));
+function uuidOf(prefix: IdPrefix, id: string, entity: string): Uuid {
+  const decoded = decodeTypeId(prefix, id);
+  if (!decoded.ok) throw new AppErrorException(notFoundError(entity));
   return decoded.value;
 }
+
+const orderUuid = (id: string): Uuid => uuidOf(ID_PREFIXES.order, id, 'Order');
+
+/** Lines by their UUIDs. Verified boundary: the contract checked the form of each identifier. */
+const linesOf = <T extends { readonly lineId: string }>(lines: readonly T[]) =>
+  lines.map((line) => ({ ...line, lineId: uuidOf(ID_PREFIXES.orderLine, line.lineId, 'Line') }));
 
 function customerUuid(id: string): Uuid {
   const decoded = decodeTypeId(ID_PREFIXES.customer, id);
@@ -71,15 +87,21 @@ const dates = (range: ReturnType<typeof rangeOf<'placedAt', string>>) =>
 @Controller()
 export class OrdersController {
   readonly #orders: ManageOrders;
+  readonly #sending: FulfillOrders;
+  readonly #refunds: RefundOrders;
   readonly #media: MediaAccess;
   readonly #accounts: IdentityAccounts;
 
   constructor(
     @Inject(ManageOrders) orders: ManageOrders,
+    @Inject(FulfillOrders) sending: FulfillOrders,
+    @Inject(RefundOrders) refunds: RefundOrders,
     @Inject(MediaAccess) media: MediaAccess,
     @Inject(IdentityAccounts) accounts: IdentityAccounts,
   ) {
     this.#orders = orders;
+    this.#sending = sending;
+    this.#refunds = refunds;
     this.#media = media;
     this.#accounts = accounts;
   }
@@ -174,6 +196,70 @@ export class OrdersController {
     @ContractInput() { params }: RouteInput<typeof markOrderPaid>,
   ): Promise<OrderBody> {
     return this.#acted(await this.#orders.markPaid(orderUuid(params.orderId), actorOf(store)));
+  }
+
+  @Endpoint(fulfillOrder)
+  async fulfill(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof fulfillOrder>,
+  ): Promise<OrderBody> {
+    noteAudit({ units: body.lines.reduce((count, { quantity }) => count + quantity, 0) });
+    return this.#acted(
+      await this.#sending.fulfill(
+        orderUuid(params.orderId),
+        { ...body, lines: linesOf(body.lines) },
+        actorOf(store),
+      ),
+    );
+  }
+
+  @Endpoint(updateFulfillment)
+  async track(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof updateFulfillment>,
+  ): Promise<OrderBody> {
+    return this.#acted(
+      await this.#sending.track(
+        orderUuid(params.orderId),
+        uuidOf(ID_PREFIXES.fulfillment, params.fulfillmentId, 'Fulfillment'),
+        body,
+        actorOf(store),
+      ),
+    );
+  }
+
+  @Endpoint(calculateOrderRefund)
+  async calculateRefund(
+    @ContractInput() { params, body }: RouteInput<typeof calculateOrderRefund>,
+  ): Promise<RefundPreviewBody> {
+    return refundPreviewBody(
+      orProblem(
+        await this.#refunds.preview(orderUuid(params.orderId), {
+          lines: linesOf(body.lines),
+          shippingAmount: body.shippingAmount.amount,
+        }),
+      ),
+    );
+  }
+
+  @Endpoint(refundOrder)
+  async refund(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof refundOrder>,
+  ): Promise<OrderBody> {
+    noteAudit({ amount: body.amount.amount, method: body.method, reason: body.reason });
+    return this.#acted(
+      await this.#refunds.request(
+        orderUuid(params.orderId),
+        {
+          ...body,
+          lines: linesOf(body.lines),
+          amount: body.amount.amount,
+          shippingAmount: body.shippingAmount.amount,
+        },
+        actorOf(store),
+      ),
+    );
   }
 
   @Endpoint(listOrderEvents)

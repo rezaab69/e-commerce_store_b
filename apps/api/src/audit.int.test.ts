@@ -280,6 +280,20 @@ async function auditedOrder({ paid }: { readonly paid: boolean }): Promise<strin
   return encodeTypeId('ord', order.id);
 }
 
+/** A fresh order whose line waits to be sent. */
+async function shippableOrder(): Promise<{ readonly order: string; readonly lineId: string }> {
+  const order = await auditedOrder({ paid: true });
+  const id = decodeTypeId('ord', order);
+  if (!id.ok) throw new Error(order);
+  const { rows } = await system.query<{ id: Uuid }>(
+    `UPDATE tenant.order_lines SET requires_shipping = true WHERE order_id = $1 RETURNING id`,
+    [id.value],
+  );
+  const [line] = rows;
+  if (line === undefined) throw new Error(order);
+  return { order, lineId: encodeTypeId('ol', line.id) };
+}
+
 async function actOnOrder(
   action: string,
   body?: object,
@@ -413,6 +427,26 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   },
   markOrderPaid: () => actOnOrder('mark-paid', undefined, auditedOrder({ paid: false })),
   createOrderComment: () => actOnOrder('events', { message: 'Audited' }),
+  fulfillOrder: async () => {
+    const { order, lineId } = await shippableOrder();
+    return actOnOrder('fulfillments', { lines: [{ lineId, quantity: 1 }] }, order);
+  },
+  updateFulfillment: async () => {
+    const { order, lineId } = await shippableOrder();
+    const sent = await actOnOrder('fulfillments', { lines: [{ lineId, quantity: 1 }] }, order);
+    const [fulfillment] = sent.body.fulfillments as { id: string }[];
+    return as(merchant.cookie)(
+      'PATCH',
+      storePath(`/orders/${order}/fulfillments/${String(fulfillment?.id)}`),
+      { trackingNumber: '1Z' },
+    );
+  },
+  refundOrder: async () => {
+    const order = await auditedOrder({ paid: false });
+    await actOnOrder('mark-paid', undefined, order);
+    const refund = { amount: { amount: 100 }, method: 'manual', reason: 'other', note: 'Private' };
+    return actOnOrder('refunds', refund, order);
+  },
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {
     const { body } = await createKey();

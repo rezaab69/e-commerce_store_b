@@ -10,6 +10,7 @@ import { LocalKeyManagement, SecretBox } from '../../../runtime/security/key-man
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { ProviderHealth } from '../application/health.ts';
 import { type NewMethod, PaymentMethods, type PaymentStore } from '../application/methods.ts';
+import { OrderPayments } from '../application/order-payments.ts';
 import { PaymentNotifications } from '../application/notifications.ts';
 import type {
   MethodRepository,
@@ -49,6 +50,7 @@ export interface Testbed {
   readonly zarinpal: ZarinpalStub;
   readonly methods: PaymentMethods;
   readonly sessions: PaymentSessions;
+  readonly orderPayments: OrderPayments;
   readonly notifications: PaymentNotifications;
   readonly stored: {
     readonly methods: Map<Uuid, PaymentMethod>;
@@ -239,7 +241,7 @@ export function testbed(currency = 'EUR'): Testbed {
         Promise.resolve(
           stored.ledger.filter(({ sessionId }) => stored.orders.get(sessionId) === orderId),
         ),
-      recordReceived: () => Promise.reject(new Error('Tested by payments.int.test.ts')),
+      recordByHand: () => Promise.reject(new Error('Tested by payments.int.test.ts')),
       orderOf: (sessionId) => Promise.resolve(stored.orders.get(sessionId) ?? null),
       assignOrder: (sessionId, orderId) => {
         stored.orders.set(sessionId, orderId);
@@ -273,6 +275,7 @@ export function testbed(currency = 'EUR'): Testbed {
     zarinpal,
     methods,
     sessions,
+    orderPayments: new OrderPayments(deps),
     notifications: new PaymentNotifications(deps, sessions),
     stored,
     events,

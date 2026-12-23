@@ -273,6 +273,41 @@ export const orderUpdated = defineEvent({
   data: orderData,
 });
 
+const fulfillmentData = orderData.extend({ fulfillmentId: typeIdSchema('fulfillment') });
+const refundData = orderData.extend({ refundId: typeIdSchema('refund') });
+
+/** Units of an order were sent, all that were left or some of them (P4-WP9). */
+export const orderFulfilled = defineEvent({
+  type: 'order.fulfilled',
+  version: 1,
+  aggregate: 'order',
+  data: fulfillmentData,
+});
+
+/** The tracking of what was sent changed (P4-WP9). */
+export const fulfillmentUpdated = defineEvent({
+  type: 'fulfillment.updated',
+  version: 1,
+  aggregate: 'order',
+  data: fulfillmentData,
+});
+
+/** Staff asked for a refund the payment's provider has to make (P4-WP9): the worker asks it. */
+export const refundRequested = defineEvent({
+  type: 'refund.requested',
+  version: 1,
+  aggregate: 'order',
+  data: refundData,
+});
+
+/** Money of an order was given back (P4-WP9). */
+export const orderRefunded = defineEvent({
+  type: 'order.refunded',
+  version: 1,
+  aggregate: 'order',
+  data: refundData,
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -298,6 +333,10 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   orderPaid,
   orderCancelled,
   orderUpdated,
+  orderFulfilled,
+  fulfillmentUpdated,
+  refundRequested,
+  orderRefunded,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

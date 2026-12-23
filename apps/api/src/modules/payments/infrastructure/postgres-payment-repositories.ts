@@ -313,20 +313,33 @@ function transactionOf(
   };
 }
 
+/** What a transaction follows from, by its kind. */
+const PARENTS: Readonly<
+  Partial<Record<TransactionRecord['kind'], readonly TransactionRecord['kind'][]>>
+> = {
+  capture: ['authorization'],
+  void: ['authorization'],
+  refund: ['sale', 'capture'],
+};
+
 class PostgresTransactionLedger extends TenantRepository implements TransactionLedger {
   async record(transaction: TransactionRecord): Promise<void> {
     const { sessionId, amount, ...row } = transaction;
-    const authorization =
-      row.kind === 'capture' || row.kind === 'void'
-        ? (await this.ofSession(sessionId)).find(({ kind }) => kind === 'authorization')
-        : undefined;
+    const parents = PARENTS[row.kind] ?? [];
+    const parent =
+      parents.length === 0
+        ? undefined
+        : (await this.ofSession(sessionId)).find(
+            ({ kind, status }) => status === 'success' && parents.includes(kind),
+          );
     await this.tx
       .insert(transactions)
       .values({
         ...row,
         storeId: this.storeId,
         paymentSessionId: sessionId,
-        parentId: authorization?.id ?? null,
+        parentId: parent?.id ?? null,
+        orderId: row.kind === 'refund' ? await this.orderOf(sessionId) : null,
         amount: amount.amount,
         currencyCode: amount.currency,
       })
@@ -361,19 +374,16 @@ class PostgresTransactionLedger extends TenantRepository implements TransactionL
     }));
   }
 
-  async recordReceived({
+  async recordByHand({
     amount,
     ...payment
-  }: Parameters<TransactionLedger['recordReceived']>[0]): Promise<void> {
+  }: Parameters<TransactionLedger['recordByHand']>[0]): Promise<void> {
     await this.tx.insert(transactions).values({
       ...payment,
       storeId: this.storeId,
-      kind: 'sale',
       status: 'success',
       amount: amount.amount,
       currencyCode: amount.currency,
-      // No provider names it: the order does, which can have one of these.
-      providerRef: payment.orderId,
     });
   }
 

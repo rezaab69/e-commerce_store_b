@@ -136,7 +136,7 @@ Journey numbers refer to [UX §7](../product/04-ux-and-information-architecture.
 | — | Product price change in admin is visible on the storefront within the propagation target | P3 |
 | J4 | Guest purchase by card on a mobile viewport → confirmation page → confirmation email | P4 |
 | J4 | Purchase requiring authentication; declined card; cash on delivery; discount code; last unit | P4 |
-| J5, J6 | Fulfill with tracking → shopper email; partial refund with restock | P4 |
+| J5, J6 | Fulfill with tracking → the shopper's order page (their email with P4-WP10); partial refund with restock; refund through the gateway | P4 |
 | — | Shopper signs in with an email code → sees order history | P4 |
 | J3 | Editor: add, edit and reorder sections → preview on mobile → publish → storefront updated | P5 |
 | — | Editor by keyboard only | P5 |

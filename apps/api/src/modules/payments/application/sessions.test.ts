@@ -1,9 +1,9 @@
-import { money } from '@sb/core';
+import { money, type Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { testbed, type Testbed } from '../test-support/testbed.ts';
 import type { PaymentSession } from './ports.ts';
-import { SESSION_LIFETIME_MS } from './sessions.ts';
+import { type RefundOutcome, SESSION_LIFETIME_MS } from './sessions.ts';
 
 async function started(bed: Testbed): Promise<PaymentSession & { providerRef: string }> {
   const session = await bed.sessions.start(bed.context, bed.request(await bed.gateway()));
@@ -402,7 +402,7 @@ describe('what the checkout asks of payments (P4-WP7)', () => {
     for (let time = 0; time < 2; time += 1) {
       expect(await bed.sessions.reverse(bed.context, taken.id)).toEqual({ ok: true, value: null });
     }
-    expect(bed.bank.payments.get(taken.providerRef)?.refunded).toBe(true);
+    expect(bed.bank.payments.get(taken.providerRef)?.refunds.size).toBe(1);
     expect(
       bed.stored.ledger.filter(({ sessionId }) => sessionId === taken.id).map(({ kind }) => kind),
     ).toEqual(['authorization', 'capture', 'refund']);
@@ -445,5 +445,137 @@ describe('what the checkout asks of payments (P4-WP7)', () => {
     );
     await bed.sessions.assignOrder(sessionId, method.id);
     expect(await bed.sessions.orderOf(sessionId)).toBe(method.id);
+  });
+});
+
+describe('giving back the money of an order (P4.9.3; PAY-004)', () => {
+  const REFUND = '0193a9c4-1a2b-7c3d-8e4f-0000000000aa' as Uuid;
+  const ORDER = '0193a9c4-1a2b-7c3d-8e4f-0000000000bb' as Uuid;
+
+  async function paid() {
+    const bed = testbed();
+    const { id, providerRef } = await started(bed);
+    bed.bank.pay(providerRef);
+    await bed.sessions.sync(bed.context, id);
+    await bed.sessions.capture(bed.context, id);
+    bed.stored.orders.set(id, ORDER);
+    const outcomes: RefundOutcome[] = [];
+    const refund = (amount: number, refundId = REFUND) =>
+      bed.sessions.refund(
+        bed.context,
+        id,
+        { id: refundId, amount: money(amount, 'EUR') },
+        {
+          isDue: () => Promise.resolve(outcomes.length === 0),
+          settle: (outcome) => {
+            outcomes.push(outcome);
+            return Promise.resolve();
+          },
+        },
+      );
+    const recorded = () => bed.stored.ledger.filter(({ kind }) => kind === 'refund');
+    return { bed, id, providerRef, outcomes, refund, recorded };
+  }
+
+  it('moves the money once, however often it is asked, and records what moved', async () => {
+    const { bed, id, providerRef, outcomes, refund, recorded } = await paid();
+
+    expect(await refund(1_000)).toEqual({ ok: true, value: null });
+    expect(await refund(1_000)).toEqual({ ok: true, value: null });
+
+    expect([...(bed.bank.payments.get(providerRef)?.refunds.values() ?? [])]).toMatchObject([
+      { amount: { amount: 1_000 } },
+    ]);
+    expect(recorded()).toMatchObject([
+      { sessionId: id, status: 'success', amount: { amount: 1_000 }, errorCode: null },
+    ]);
+    expect(outcomes).toEqual([{ transactionId: recorded()[0]?.id, errorCode: null }]);
+    expect(bed.stored.leases.size).toBe(0);
+  });
+
+  it('asks again with the same key after an answer that never came', async () => {
+    const { bed, outcomes, refund, recorded } = await paid();
+    bed.bank.online = false;
+
+    expect(await refund(1_000)).toMatchObject({ error: { code: 'provider_unavailable' } });
+    expect([outcomes, recorded(), bed.stored.leases.size]).toEqual([[], [], 0]);
+
+    bed.bank.online = true;
+    expect((await refund(1_000)).ok).toBe(true);
+    expect(outcomes).toHaveLength(1);
+  });
+
+  it('records a refusal as one, with the provider’s reason', async () => {
+    const { outcomes, refund, recorded } = await paid();
+
+    expect(await refund(2_501)).toEqual({ ok: true, value: null });
+
+    expect(recorded()).toMatchObject([
+      { status: 'failure', providerRef: REFUND, errorCode: 'already_refunded' },
+    ]);
+    expect(outcomes).toEqual([{ transactionId: recorded()[0]?.id, errorCode: 'already_refunded' }]);
+  });
+
+  it('waits its turn while somebody else works on the payment', async () => {
+    const { bed, id, outcomes, refund } = await paid();
+    bed.stored.leases.set(id, new Date(bed.clock.now().getTime() + 1_000));
+
+    expect(await refund(1_000)).toMatchObject({
+      error: { code: 'conflict', meta: { reason: 'payment_busy' } },
+    });
+    expect(outcomes).toEqual([]);
+  });
+});
+
+describe('what an order’s provider can give back (P4.9.3)', () => {
+  const ORDER = '0193a9c4-1a2b-7c3d-8e4f-0000000000bb' as Uuid;
+  const bedWith = (provider: string, kinds: readonly ('sale' | 'capture' | 'refund')[]) => {
+    const bed = testbed();
+    const sessionId = '0193a9c4-1a2b-7c3d-8e4f-0000000000cc' as Uuid;
+    bed.stored.orders.set(sessionId, ORDER);
+    for (const kind of kinds) {
+      bed.stored.ledger.push({
+        id: sessionId,
+        kind,
+        status: 'success',
+        sessionId,
+        amount: money(kind === 'refund' ? 400 : 1_000, 'EUR'),
+        provider,
+        providerRef: 'ref',
+        errorCode: null,
+        processedAt: bed.clock.now(),
+      });
+    }
+    return bed;
+  };
+
+  it('is any amount, or the whole within the time it allows, or nothing', async () => {
+    const card = bedWith('fake', ['capture', 'refund']);
+    expect(await card.orderPayments.standing(ORDER, 'EUR')).toMatchObject({
+      captured: { amount: 1_000 },
+      refunds: 'any',
+      reason: null,
+    });
+
+    const bank = bedWith('zarinpal', ['capture']);
+    bank.clock.advance(29 * 60_000);
+    expect(await bank.orderPayments.standing(ORDER, 'EUR')).toMatchObject({ refunds: 'whole' });
+    bank.clock.advance(60_000);
+    expect(await bank.orderPayments.standing(ORDER, 'EUR')).toMatchObject({
+      refunds: 'none',
+      reason: 'window_closed',
+    });
+    const parted = bedWith('zarinpal', ['capture', 'refund']);
+    expect(await parted.orderPayments.standing(ORDER, 'EUR')).toMatchObject({
+      refunds: 'none',
+      reason: 'already_refunded',
+    });
+
+    expect(await testbed().orderPayments.standing(ORDER, 'EUR')).toEqual({
+      captured: money(0, 'EUR'),
+      refunds: 'none',
+      reason: 'manual_payment',
+      sessionId: null,
+    });
   });
 });

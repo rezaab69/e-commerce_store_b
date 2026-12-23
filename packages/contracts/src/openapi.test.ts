@@ -259,7 +259,8 @@ describe('buildOpenApiDocument', () => {
   });
 });
 
-describe('buildOpenApiDocuments', () => {
+// They describe every route there is, which takes seconds on a busy machine.
+describe('buildOpenApiDocuments', { timeout: 30_000 }, () => {
   it('builds one document per surface that has routes', () => {
     const documents = buildOpenApiDocuments([...ROUTE_CONTRACTS, updateSettings], options);
 
