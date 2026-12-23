@@ -34,6 +34,7 @@ import type {
   TenancyRepositories,
   TenancyStore,
 } from '../application/ports.ts';
+import { type CheckoutDocument, DEFAULT_CHECKOUT } from '../domain/checkout-settings.ts';
 import { EMPTY_ADDRESS, unitSystemOf } from '../domain/general-settings.ts';
 import { entersStore, OWNER } from '../domain/staff.ts';
 
@@ -415,6 +416,8 @@ class InMemoryStoreSettings {
   readonly rows = new Map<Uuid, GeneralSettingsRecord>();
   /** The stores whose customer accounts are off. */
   readonly off = new Set<Uuid>();
+  /** The checkout settings of stores that changed them. */
+  readonly checkouts = new Map<Uuid, CheckoutDocument>();
   #current: Uuid | null = null;
 
   open(storeId: Uuid, weightUnit: GeneralSettingsRecord['weightUnit'] = 'kg'): void {
@@ -466,6 +469,20 @@ class InMemoryStoreSettings {
         if (enabled) this.off.delete(storeId);
         else this.off.add(storeId);
         return Promise.resolve({ enabled, version });
+      },
+      readCheckout: () => {
+        const row = rows.get(storeId);
+        if (row === undefined) return Promise.resolve(null);
+        const document = this.checkouts.get(storeId) ?? DEFAULT_CHECKOUT;
+        return Promise.resolve({ ...document, version: row.version });
+      },
+      writeCheckout: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.checkouts.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
       },
       readTaxes: () => {
         const row = rows.get(storeId);

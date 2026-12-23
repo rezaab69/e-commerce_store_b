@@ -95,6 +95,14 @@ class MemoryDiscounts implements DiscountRepository {
     }
     return Promise.resolve();
   };
+  assignOrder = (cartId: Uuid, orderId: Uuid, customerId: Uuid | null) => {
+    for (const [id, use] of this.redemptions) {
+      if (use.cartId !== cartId || use.orderId !== null) continue;
+      this.redemptions.set(id, { ...use, orderId, customerId });
+    }
+    return Promise.resolve();
+  };
+
   release = (cartId: Uuid) => {
     for (const [id, use] of this.redemptions) {
       if (use.cartId !== cartId || use.orderId !== null) continue;

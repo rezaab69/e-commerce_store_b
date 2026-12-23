@@ -6,6 +6,8 @@ export const ADMIN_URL = E2E_ENV.adminUrl ?? 'http://localhost:5173';
 /** The storefront's port, on every store's host. */
 export const STORES_PORT = E2E_ENV.storesPort ?? '3000';
 export const STOREFRONT_URL = `http://127.0.0.1:${STORES_PORT}`;
+/** The stand-in for Zarinpal's sandbox: `pnpm --filter @sb/api test-bank`. */
+export const TEST_BANK_URL = 'http://127.0.0.1:4010';
 /** Mailpit, which catches every email the worker sends locally. */
 export const MAIL_URL = 'http://localhost:8025';
 

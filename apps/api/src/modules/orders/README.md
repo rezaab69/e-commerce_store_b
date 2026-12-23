@@ -1,0 +1,22 @@
+# The orders module
+
+What this module owns is its row in the [module map of system architecture §6.1](../../../../../docs/architecture/01-system-architecture.md#61-module-map): placed orders, as they were sold ([data model §6](../../../../../docs/architecture/03-data-model.md)). It serves `/storefront/v1/orders/{orderToken}` and owns `tenant.orders`, its lines and `tenant.order_events`. What merchants do with orders comes with P4-WP8.
+
+| Folder | Holds | Must not |
+| --- | --- | --- |
+| `domain/` | Entities, value objects, domain services, events, invariants | Import frameworks, the ORM, or anything doing I/O |
+| `application/` | One use case per command or query; the ports the module needs | Know about HTTP or SQL |
+| `infrastructure/` | Repositories and provider adapters | Contain business rules |
+| `interface/` | Controllers bound to contracts, job processors, event subscribers | Contain business rules |
+
+Other modules import only `index.ts`. These rules are engineering standards §4, and `pnpm lint` checks them.
+
+## How it works
+
+| Concern | Where | Rule |
+| --- | --- | --- |
+| Placing | `application/placing.ts` | In the caller's unit of work, which holds the cart's row. The amounts are those of the totals engine, copied; the number comes from the store's counter, so it has no gaps and no repeats |
+| One order per cart | `orders_store_id_cart_id_key` | The database's own guarantee behind the checkout's |
+| The status page's token | `infrastructure/order-tokens.ts` | Made from the order's identifier under a key of `PREVIEW_TOKEN_KEYS`; the order keeps its hash |
+
+Tests: `application/` and `interface/` on the adapters of `test-support/testbed.ts`; `src/checkout.int.test.ts` places orders against PostgreSQL.

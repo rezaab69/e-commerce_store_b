@@ -5,6 +5,7 @@ import type { Clock, IdGenerator, Money, Uuid } from '@sb/core';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { PaymentMethod, PaymentMode } from '../domain/method.ts';
 import type { LedgerEntry, SessionStatus } from '../domain/session.ts';
+import type { ProviderHealth } from './health.ts';
 import type { PaymentProviders, ProviderCredentials } from './provider.ts';
 
 /** Credentials as they are stored. */
@@ -88,6 +89,10 @@ export interface TransactionLedger {
   /** Records it once per payment and kind; a capture or void names its authorization. */
   record(transaction: TransactionRecord): Promise<void>;
   ofSession(sessionId: Uuid): Promise<readonly TransactionRecord[]>;
+  /** The order a session paid for; `null` while there is none. */
+  orderOf(sessionId: Uuid): Promise<Uuid | null>;
+  /** Names the order a session's transactions belong to, those to come excepted. */
+  assignOrder(sessionId: Uuid, orderId: Uuid): Promise<void>;
 }
 
 export type NotificationStatus =
@@ -141,6 +146,7 @@ export interface PaymentUnits {
 
 export interface MethodDependencies {
   readonly clock: Clock;
+  readonly health: ProviderHealth;
   readonly ids: IdGenerator;
   readonly providers: PaymentProviders;
   readonly vault: CredentialVault;
@@ -149,6 +155,7 @@ export interface MethodDependencies {
 
 export interface SessionDependencies {
   readonly clock: Clock;
+  readonly health: ProviderHealth;
   readonly ids: IdGenerator;
   readonly providers: PaymentProviders;
   readonly vault: CredentialVault;

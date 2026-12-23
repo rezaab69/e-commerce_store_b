@@ -122,8 +122,20 @@ const apiEnvSchema = z.object({
    * credentials: every key stays in the ring while something is sealed with it.
    */
   CREDENTIAL_KEYS: envKeyRing(),
+  /**
+   * Another address for Zarinpal's sandbox: the stand-in of `pnpm test-bank`, for end-to-end tests
+   * without the internet. In development and test alone.
+   */
+  ZARINPAL_SANDBOX_URL: envUrl({ protocols: ['http'] }).optional(),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
+});
+
+/** What only a developer's machine may set: a payment is never settled by a stand-in elsewhere. */
+const deployedEnvSchema = apiEnvSchema.extend({
+  ZARINPAL_SANDBOX_URL: z
+    .undefined({ error: 'may be set in development and test only' })
+    .optional(),
 });
 
 export type ApiEnv = Readonly<z.output<typeof apiEnvSchema>>;
@@ -182,7 +194,10 @@ export function loadApiEnv(options: LoadApiEnvOptions = {}): ApiEnv {
     ...withoutEmpty(options.overrides ?? {}),
   };
   const local = LOCAL_ENVIRONMENTS.has(given.APP_ENV ?? 'development');
-  return validateEnv(apiEnvSchema, local ? { ...LOCAL_DEFAULTS, ...given } : given);
+  return validateEnv(
+    local ? apiEnvSchema : deployedEnvSchema,
+    local ? { ...LOCAL_DEFAULTS, ...given } : given,
+  );
 }
 
 function readEnvFile(path: string): EnvSource {

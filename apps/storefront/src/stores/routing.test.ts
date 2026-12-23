@@ -73,10 +73,23 @@ describe('decideRoute', () => {
     }
   });
 
+  it('sends the checkout and an order to the shopper’s own routes', () => {
+    const route = (path: string) => decideRoute(STORE.primaryDomain, STORE, address(path));
+    for (const path of ['/checkout', '/checkout/return?payment=pays_1', '/orders/abc']) {
+      expect(route(path)).toEqual({
+        kind: 'shopper-page',
+        rewrite: `/shopper/${STORE.id}${path}`,
+      });
+    }
+    for (const path of ['/checkouts', '/orders', '/orders/abc/def']) {
+      expect(route(path).kind, path).toBe('live');
+    }
+  });
+
   it('sends the account to the shopper’s own routes, where the store offers one', () => {
     for (const path of ['/account', '/account/addresses/new', '/account/profile?done=saved']) {
       expect(decideRoute(STORE.primaryDomain, STORE, address(path))).toEqual({
-        kind: 'account',
+        kind: 'shopper-page',
         rewrite: `/shopper/${STORE.id}${path}`,
       });
     }

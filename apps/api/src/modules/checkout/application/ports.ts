@@ -1,0 +1,113 @@
+// What the checkout needs: the modules below it, each through its public interface, and a few ports
+// of its own.
+import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
+
+import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { CartLocks, CartUseCases, CheckoutSnapshot } from '../../cart/index.ts';
+import type { OrderCustomers } from '../../customers/index.ts';
+import type { DiscountRedemptions } from '../../discounts/index.ts';
+import type { InventoryReservations } from '../../inventory/index.ts';
+import type { OrderDraft, PlaceOrder } from '../../orders/index.ts';
+import type { PaymentMethods, PaymentSessions } from '../../payments/index.ts';
+import type { GetCheckoutSettings } from '../../tenancy/index.ts';
+
+/** What a cart keeps while it is being paid for. */
+export interface FrozenCheckout extends CheckoutSnapshot {
+  readonly methodId: Uuid;
+  readonly order: OrderDraft;
+  readonly buyer: Buyer;
+}
+
+/** Who buys, for the store's customers. */
+export interface Buyer {
+  /** The account the cart is saved in. */
+  readonly customerId: Uuid | null;
+  readonly acceptsMarketing: boolean;
+}
+
+export interface CheckoutUnits {
+  run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T>;
+}
+
+/** In either process: what turns a paid cart into an order. */
+export interface CompletionDependencies {
+  readonly ids: IdGenerator;
+  readonly units: CheckoutUnits;
+  readonly locks: CartLocks;
+  readonly payments: PaymentSessions;
+  readonly stock: Pick<InventoryReservations, 'commit'>;
+  readonly discounts: Pick<DiscountRedemptions, 'assignOrder'>;
+  readonly customers: OrderCustomers;
+  readonly orders: PlaceOrder;
+  /** Tells the people who run the platform; never anything about the shopper. */
+  readonly alert: (message: string) => void;
+  readonly wait: (ms: number) => Promise<void>;
+}
+
+/** In the API: what the shopper does until then. */
+export interface CheckoutDependencies {
+  readonly clock: Clock;
+  readonly ids: IdGenerator;
+  readonly units: CheckoutUnits;
+  readonly carts: Pick<CartUseCases, 'review'>;
+  readonly locks: CartLocks;
+  readonly payments: PaymentSessions;
+  readonly methods: Pick<PaymentMethods, 'offered'>;
+  readonly stock: Pick<InventoryReservations, 'hold'>;
+  readonly discounts: Pick<DiscountRedemptions, 'claim'>;
+  readonly settings: Pick<GetCheckoutSettings, 'execute'>;
+  readonly work: {
+    /** Settles the payment then, whatever became of it: once the open unit has committed. */
+    settleAfter(paymentSessionId: Uuid, delayMs: number): Promise<void>;
+  };
+  readonly wait: (ms: number) => Promise<void>;
+}
+
+/** Carries a refusal out of a unit of work, which rolls back what it wrote. */
+class Refused extends Error {
+  readonly reason: AppError;
+
+  constructor(reason: AppError) {
+    super(reason.code);
+    this.name = 'Refused';
+    this.reason = reason;
+  }
+}
+
+/** A unit of work that writes all of it or, when `fn` answers an error, nothing. */
+export async function atomically<T>(
+  units: CheckoutUnits,
+  context: StoreContext,
+  fn: () => Promise<Result<T, AppError>>,
+): Promise<Result<T, AppError>> {
+  try {
+    return await units.run(context, async () => {
+      const result = await fn();
+      if (!result.ok) throw new Refused(result.error);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof Refused) return { ok: false, error: error.reason };
+    throw error;
+  }
+}
+
+export function isBusy(error: AppError): boolean {
+  return error.code === 'conflict' && error.meta.reason === 'payment_busy';
+}
+
+const BUSY_WAITS_MS = [150, 300, 600, 1_000, 1_500];
+
+/** Tries again for a few seconds while another call works on the same payment. */
+export async function patiently<T>(
+  wait: (ms: number) => Promise<void>,
+  call: () => Promise<Result<T, AppError>>,
+): Promise<Result<T, AppError>> {
+  let result = await call();
+  for (const ms of BUSY_WAITS_MS) {
+    if (result.ok || !isBusy(result.error)) return result;
+    await wait(ms);
+    result = await call();
+  }
+  return result;
+}

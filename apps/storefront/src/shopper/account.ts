@@ -11,37 +11,35 @@ import {
   verifyCustomerCode,
 } from '@sb/contracts';
 import type { Clock } from '@sb/core';
-import {
-  addressFormat,
-  addressIssues,
-  isAddressCountry,
-  normalizeAddress,
-} from '@sb/core/addresses';
+import { addressIssues, isAddressCountry, normalizeAddress } from '@sb/core/addresses';
 
 import type { CustomerApi } from '../data/customer-api.ts';
 import { bodyOf } from '../render/request-body.ts';
 import {
   ACCOUNT,
-  type AccountLook,
-  type AccountPage,
-  ADDRESS_FIELD_NAMES,
   ADDRESSES,
   type AddressBody,
   addressesPage,
   addressPage,
   addressValues,
   codePage,
-  type FieldErrors,
-  type FormValues,
   messagePage,
   ordersPage,
-  pageResponse,
   PROFILE,
   profilePage,
   SIGN_IN,
   signInPage,
 } from './account-pages.ts';
 import { cartCookie, cartOfCookies, clearedCartCookie } from './cart-cookie.ts';
+import {
+  ADDRESS_FIELD_NAMES,
+  type FieldErrors,
+  fieldProblem,
+  type FormValues,
+  type PageLook,
+  pageResponse,
+  type ShopperPage,
+} from './page-parts.ts';
 import { isSameOrigin } from './same-origin.ts';
 import { clearedSessionCookie, sessionCookie, sessionOfCookies } from './session-cookie.ts';
 
@@ -54,7 +52,7 @@ export interface AccountRequestScope {
   readonly path: readonly string[];
   /** The API as the holder of a session's token, or as a shopper who is not signed in. */
   readonly api: (customerToken: string | null) => CustomerApi;
-  readonly look: AccountLook;
+  readonly look: PageLook;
   readonly clock: Clock;
   /** Whether shoppers reach stores over HTTPS. */
   readonly secure: boolean;
@@ -80,7 +78,7 @@ function redirect(location: string, cookies: readonly string[] = []): Response {
 const plain = (status: number): Response =>
   new Response(null, { status, headers: { 'cache-control': 'private, no-store' } });
 
-function page(scope: AccountRequestScope, content: AccountPage, status = 200): Response {
+function page(scope: AccountRequestScope, content: ShopperPage, status = 200): Response {
   return pageResponse(scope.look, content, status);
 }
 
@@ -98,23 +96,12 @@ function fieldErrors(
   issues: readonly { readonly path: string }[],
   values: FormValues,
 ): FieldErrors {
+  const { countryCode = '' } = values;
   return Object.fromEntries(
-    issues.map(({ path }) => {
-      if ((values[path] ?? '').trim() === '') return [path, t('storefront.account.required')];
-      if (path === 'regionCode') return [path, t('address.unknownRegion')];
-      if (path === 'postalCode') {
-        const example = addressFormat(values.countryCode ?? '').postalExample;
-        const message =
-          example === null
-            ? t('address.invalidPostalCode')
-            : t('address.invalidPostalCodeLike', { example });
-        return [path, message];
-      }
-      return [
-        path,
-        t(path === 'phone' ? 'storefront.account.invalidPhone' : 'storefront.account.invalidField'),
-      ];
-    }),
+    issues.map(({ path }) => [
+      path,
+      fieldProblem(t, path, { value: values[path] ?? '', countryCode }),
+    ]),
   );
 }
 

@@ -174,6 +174,17 @@ describe('loadApiEnv', () => {
     expect(env.STORAGE_FORCE_PATH_STYLE).toBe(false);
   });
 
+  it('takes a stand-in for the payment sandbox on a developer’s machine alone', () => {
+    const stand = { ZARINPAL_SANDBOX_URL: 'http://127.0.0.1:4010' };
+    expect(loadApiEnv({ envFile: missingFile, source: stand })).toMatchObject(stand);
+    for (const APP_ENV of ['staging', 'production']) {
+      const source = { ...production, ...stand, APP_ENV };
+      expect(issuesOf(() => loadApiEnv({ envFile: missingFile, source }))).toEqual([
+        { variable: 'ZARINPAL_SANDBOX_URL', message: 'may be set in development and test only' },
+      ]);
+    }
+  });
+
   it('lists every invalid value at once, naming variables but never values', () => {
     const issues = issuesOf(() =>
       loadApiEnv({

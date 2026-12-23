@@ -213,6 +213,13 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
       timezone: 'Europe/Berlin',
       primaryDomain: `${merchant.handle}.${harness.env.STORES_DOMAIN}`,
       customerAccounts: true,
+      checkout: {
+        phone: 'optional',
+        company: 'hidden',
+        orderNotes: false,
+        marketingOptIn: true,
+        termsRequired: false,
+      },
       theme: expect.objectContaining({ slug: 'base' }) as unknown,
     });
     expect(byId.body).toEqual(byHost.body);

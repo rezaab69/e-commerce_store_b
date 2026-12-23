@@ -57,7 +57,7 @@ describe('the event catalog (API design §11.2)', () => {
     expect(new Set(keys).size).toBe(keys.length);
     expect(eventDefinition('store.status_changed', 1)).toBe(storeStatusChanged);
     expect(eventDefinition('store.status_changed', 9)).toBeUndefined();
-    expect(eventDefinition('order.placed', 1)).toBeUndefined();
+    expect(eventDefinition('order.unheard_of', 1)).toBeUndefined();
   });
 
   it('describes a lifecycle transition by its two statuses', () => {

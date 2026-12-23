@@ -148,6 +148,13 @@ One use case, called by both the client return and the provider notification. St
 
 The unique constraint on `(store_id, cart_id)` in `orders` is the database-level backstop: even two simultaneous executions cannot create two orders.
 
+As built in P4-WP7 (the `checkout` and `orders` modules):
+
+- Starting a payment writes the **whole order it would become** into the locked cart (`checkout_snapshot`): what the shopper agreed to is what is recorded, whatever changes in the catalog meanwhile. The cart is locked, its stock held and its discount claimed in one transaction, before the provider is asked. `expectedTotal`, the total the shopper saw, refuses the payment when it is no longer the total.
+- `CompleteCheckout.settle` is the one way a payment becomes an order. The shopper's return, the event of a payment's outcome (from a notification or a check), a job 90 seconds after the end of the payment's time, and the hourly sweep all call it. It looks for the cart, then takes the money, then writes the order: an approved payment that nothing waits for is given back without having been taken where that is possible.
+- **What the return address says is a hint.** Where it says that the shopper did not pay, a payment without an outcome is given up at the provider at once, which asks the provider again on the way; a payment that was made still becomes an order. Zarinpal needs this: after a refusal its inquiry goes on answering that the payment is at the bank.
+- A cart with nothing to pay becomes an order without a payment method.
+
 ### 4.2 Manual payment methods
 
 Cash on delivery and bank transfer have no provider payment. `complete` creates the order directly with financial status `pending`, and commits stock in the same transaction. If a "stop selling" variant has insufficient stock at that moment the request fails with `insufficient_stock` — no money has moved, so refusing is safe. Staff later record payment with "mark as paid".
@@ -200,7 +207,7 @@ A session moves by asking the provider, never by believing what a browser or a n
 3. It is queued and processed asynchronously, serialized per payment.
 4. Processing updates the session state and triggers `CompleteCheckout`, refund reconciliation, or nothing.
 
-As built in P4-WP6: a notification with a wrong signature is kept as `rejected` and answered 401; a repeated one is kept as `duplicate` and answered as the first was. A provider that sends none, such as Zarinpal, is asked instead: when the shopper returns, and by the `payments.check` job until the payment ends. The nightly round asks about every payment that is past its time. `CompleteCheckout` comes with P4-WP7.
+As built in P4-WP6: a notification with a wrong signature is kept as `rejected` and answered 401; a repeated one is kept as `duplicate` and answered as the first was. A provider that sends none, such as Zarinpal, is asked instead: when the shopper returns, and by the `payments.check` job until the payment ends. The nightly round asks about every payment that is past its time. Every outcome leads to `CompleteCheckout` (§4.1).
 
 ### 5.4 Capture modes
 
@@ -248,6 +255,8 @@ UPDATE tenant.inventory_levels
  WHERE store_id = $store AND variant_id = $variant AND location_id = $location
    AND ($policy = 'continue' OR on_hand - committed - reserved >= $qty);
 ```
+
+As built in P4-WP7, the levels of all the order's variants are locked in variant order, every one is decided, and only then are they written: with several lines, all are held or none, and two carts cannot deadlock.
 
 A reaper job releases reservations whose payment session expired. If a reservation has expired by the time a successful payment is completed, the stock is re-acquired; if that is impossible for a "stop selling" variant, the order is still created (principle 5), marked **oversold** on its timeline, and the merchant is alerted. This can only happen when a payment succeeds after its session's time limit.
 
@@ -348,14 +357,14 @@ The resolution is `ShippingQuotes` of the `shipping` module, behind `ShippingRat
 
 | Situation | Behavior |
 | --- | --- |
-| Shopper edits the cart in another tab during payment | The edit cancels the open payment session, releases stock and discount usage, and unlocks the cart. The payment page detects this and restarts from the new totals |
+| Shopper edits the cart in another tab during payment | The edit cancels the open payment session, releases stock and discount usage, and unlocks the cart. The payment page detects this and restarts from the new totals. A cart that has been paid for refuses the edit (`cart_locked`), and so does one whose provider cannot be reached to give the payment up (`provider_unavailable`) |
 | Payment succeeds but the shopper never returns | The provider notification completes the order. The confirmation email links to the order status page |
 | The shopper returns before the notification arrives | `complete` verifies with the provider and creates the order. The later notification is a no-op |
 | Duplicate or out-of-order notifications | Deduplicated by event identifier; state transitions are monotonic; `CompleteCheckout` is idempotent |
 | Payment succeeds for a session that was cancelled or expired | If the cart is unchanged since the session was created, complete normally. Otherwise reverse the payment automatically (void or refund), alert, and email the shopper |
 | Amount or currency mismatch at completion | No order. Payment reversed automatically. High-severity alert — this indicates a defect or tampering |
 | Reservation expired before a late successful payment | Re-acquire stock; if impossible, create the order flagged oversold and alert the merchant |
-| Provider unavailable when creating a session | `provider_unavailable`. A circuit breaker hides that method temporarily; other methods remain |
+| Provider unavailable when creating a session | `provider_unavailable`. The cart opens again at once. A circuit breaker hides that method for 30 seconds after three calls in a row without an answer, in each process on its own; other methods remain |
 | Process crash during completion | The transaction rolls back. The retry (client or queue) repeats it safely |
 | Double click on "Pay" | One idempotency key per payment attempt; the second request returns the first result |
 | Price changes while a product is in the cart | Carts recalculate from live prices until locked. The shopper sees the change before paying |

@@ -51,6 +51,8 @@ const victim: StoreIdentifiers = {
   discountId: 'disc_victim',
   paymentProviderId: 'pm_victim',
   code: 'TEN',
+  orderToken: 'order-token',
+  returnUrl: 'https://store.example/checkout/return',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -81,6 +83,8 @@ const attacker: StoreIdentifiers = {
   discountId: 'disc_attacker',
   paymentProviderId: 'pm_attacker',
   code: 'TEN',
+  orderToken: 'other-order-token',
+  returnUrl: 'https://other.example/checkout/return',
 };
 
 const getThing = defineRoute({

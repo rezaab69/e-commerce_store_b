@@ -2,6 +2,7 @@ import { css, defineSection, Link, s } from '@sb/theme-sdk';
 
 import { CartContents } from '../client/cart.tsx';
 import { cartLabels } from '../components/cart-labels.ts';
+import { CheckoutLink } from '../components/checkout-link.tsx';
 import { t } from '../text.ts';
 
 /**
@@ -32,6 +33,7 @@ export const mainCart = defineSection({
           labels={cartLabels()}
           showNote={settings.showNote}
           showDiscountCode={settings.showDiscountCode}
+          checkout={<CheckoutLink />}
           emptyAction={
             <p>
               <Link to="/collections" className="button button--secondary">

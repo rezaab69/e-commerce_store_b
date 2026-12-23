@@ -150,7 +150,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         },
       });
     }
-    case 'account':
+    case 'shopper-page':
       // Its own route sends the strict policy of its pages: one here would be a second.
       return NextResponse.rewrite(new URL(decision.rewrite, request.nextUrl));
     case 'draft':

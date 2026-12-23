@@ -19,6 +19,7 @@ import {
 
 import { citext } from '../columns.ts';
 import { tenantTable } from '../../tenant-table.ts';
+import { orders } from '../orders/index.ts';
 
 /** `buy_x_get_y` joins with DSC-004 (P6). */
 export const DISCOUNT_KINDS = ['percentage', 'fixed_amount', 'free_shipping'] as const;
@@ -104,7 +105,7 @@ export const discountRedemptions = tenantTable(
     discountId: uuid().notNull(),
     /** The cart that uses it. Without a foreign key: the redemption outlives an old cart. */
     cartId: uuid().notNull(),
-    /** The order the cart became; null while it is being paid for (P4-WP8 sets it). */
+    /** The order the cart became; null while it is being paid for. */
     orderId: uuid(),
     customerId: uuid(),
     email: citext(),
@@ -119,12 +120,18 @@ export const discountRedemptions = tenantTable(
       columns: [table.storeId, table.discountId],
       foreignColumns: [discounts.storeId, discounts.id],
     }),
+    foreignKey({
+      name: 'discount_redemptions_order_fk',
+      columns: [table.storeId, table.orderId],
+      foreignColumns: [orders.storeId, orders.id],
+    }),
     // A cart uses a discount once, however often it is claimed.
     unique('discount_redemptions_store_id_discount_id_cart_id_key').on(
       table.storeId,
       table.discountId,
       table.cartId,
     ),
+    index('discount_redemptions_store_id_order_id_idx').on(table.storeId, table.orderId),
     // What a cart holds, to release it.
     index('discount_redemptions_store_id_cart_id_idx').on(table.storeId, table.cartId),
     // How often one customer used one discount, by account and by email.

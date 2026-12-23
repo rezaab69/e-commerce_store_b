@@ -24,12 +24,12 @@ This is the working document of the project: every work package of phases P0–P
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
-| P4 | Cart, checkout, payments and orders | 12 | 6 | In progress |
+| P4 | Cart, checkout, payments and orders | 12 | 7 | In progress |
 | P5 | Visual builder, content and domains | 9 | 0 | Not started |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **35** | |
+| | **Total** | **82** | **36** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -1840,21 +1840,32 @@ Notes:
 
 **Covers:** CHK-001, CHK-002, CHK-003, CHK-006, CHK-007, CHK-008, CHK-011, INV-004 · **Depends on:** P4-WP3, P4-WP4, P4-WP5, P4-WP6 · **Spec:** [Commerce flows §4, §6, §12][flows] · [UX §6.3][ux]
 
-- [ ] P4.7.1 — Checkout API: contact and addresses, shipping rates, rate selection, payment methods, payment session (locks the cart, reserves stock, claims the discount), completion
-- [ ] P4.7.2 — `CompleteCheckout`: provider verification, idempotency by cart, order creation, conversion of reservations, outbox events
-- [ ] P4.7.3 — Both triggers — client return and provider notification — call the same use case
-- [ ] P4.7.4 — Reservation reaper; editing the cart cancels an open payment session
-- [ ] P4.7.5 — Checkout pages: contact, localized address form, shipping method, payment, summary, discount code; inline validation; mobile first; theme branding; strict content-security policy
-- [ ] P4.7.6 — Order status page reachable by an unguessable token
-- [ ] P4.7.7 — Settings → Checkout: field requirements, order notes, marketing opt-in, terms acknowledgement
-- [ ] P4.7.8 — Failure paths: decline, abandoned authentication, expiry, lost stock, provider outage
-- [ ] Verify — journey J4 passes end to end in all its variants; a simultaneous client return and notification create exactly one order
+- [x] P4.7.1 — Checkout API: contact and addresses, shipping rates, rate selection, payment methods, payment session (locks the cart, reserves stock, claims the discount), completion
+- [x] P4.7.2 — `CompleteCheckout`: provider verification, idempotency by cart, order creation, conversion of reservations, outbox events
+- [x] P4.7.3 — Both triggers — client return and provider notification — call the same use case
+- [x] P4.7.4 — Reservation reaper; editing the cart cancels an open payment session
+- [x] P4.7.5 — Checkout pages: contact, localized address form, shipping method, payment, summary, discount code; inline validation; mobile first; theme branding; strict content-security policy
+- [x] P4.7.6 — Order status page reachable by an unguessable token
+- [x] P4.7.7 — Settings → Checkout: field requirements, order notes, marketing opt-in, terms acknowledgement
+- [x] P4.7.8 — Failure paths: decline, abandoned authentication, expiry, lost stock, provider outage
+- [x] Verify — journey J4 passes end to end in all its variants; a simultaneous client return and notification create exactly one order
+
+Notes:
+
+- **Brought forward from P4-WP8**: the order tables (P4.8.1) and, of P4.8.2, the snapshot from the totals breakdown and the numbering per store, because completing a checkout writes them. All that merchants do with orders, the screens, and the customers' order aggregates stay there.
+- **Checkout API** (P4.7.1): the `checkout` module; the cart's contact, addresses and rate are the `cart` module's. Starting a payment stores the order it would become in the locked cart (migrations `0026`, `0027`; commerce flows §4.1).
+- **Completion** (P4.7.2, P4.7.3): Zarinpal sends no notifications, so its second trigger is the check of P4-WP6. What the return address says is a hint only: it lets a refused payment be given up at once, since Zarinpal's inquiry does not tell a refusal.
+- **Reaper** (P4.7.4): a job at the end of each payment, and an hourly sweep behind it.
+- **Pages** (P4.7.5, P4.7.6): plain HTML from the storefront, which work without JavaScript. Base theme 1.9.0 links to them; "Buy it now" still shows the cart. The order page shows fulfillment and tracking once there are any (P4-WP9), and its address reaches the shopper by email with P4-WP10.
+- **Circuit breaker** (P4.7.8): kept by each process on its own.
+- **Tests**: `pnpm --filter @sb/api test-bank` stands in for Zarinpal's sandbox in the end-to-end tests, through `ZARINPAL_SANDBOX_URL`, which staging and production refuse.
+- **Verify**: `e2e/tests/checkout.spec.ts` passes on desktop and mobile in all variants of J4, against the stand-in for the gateway: the sandbox itself was not paid at from the checkout. Three returns at once make one order there; `checkout.int.test.ts` sends three returns, two notifications and a settlement at the same moment and finds one order, and races shoppers for the last unit, on PostgreSQL. The provider in these tests that sends notifications is the fake one. The pages were also looked at right to left, on a phone.
 
 ### P4-WP8 — Orders
 
 **Covers:** ORD-001, ORD-002, ORD-003, ORD-004, ORD-005, TAX-003 · **Depends on:** P4-WP7 · **Spec:** [Commerce flows §7][flows] · [Data model §6][data]
 
-- [ ] P4.8.1 — Schema: `orders`, `order_lines`, `order_tax_lines`, `order_discount_lines`, `order_shipping_lines`, `order_events`
+- [x] P4.8.1 — Schema: `orders`, `order_lines`, `order_tax_lines`, `order_discount_lines`, `order_shipping_lines`, `order_events` (built with P4-WP7)
 - [ ] P4.8.2 — Order snapshot from the totals breakdown; numbering per store with prefix and suffix
 - [ ] P4.8.3 — Status model with guarded transitions; a timeline event for every change
 - [ ] P4.8.4 — Admin API: list with filters and search, detail, cancel, archive, notes, tags, mark as paid

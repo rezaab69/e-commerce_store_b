@@ -260,6 +260,41 @@ async function paymentMethodOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+const ownOrders = new Map<string, { readonly orderToken: string; readonly returnUrl: string }>();
+
+/** An order of the store, of something free that does not ship, and where its payments return to. */
+async function orderOf(merchant: Merchant) {
+  const known = ownOrders.get(merchant.storeId);
+  if (known !== undefined) return known;
+  const headers = { [PUBLISHABLE_KEY_HEADER]: merchant.publishableKey };
+  const product = await call('POST', `/admin/v1/stores/${merchant.storeId}/products`, {
+    cookie: merchant.cookie,
+    body: {
+      title: 'Leaflet',
+      status: 'active',
+      variants: [{ price: { amount: 0 }, inventoryTracked: false, requiresShipping: false }],
+    },
+  });
+  expect(product.status, product.text).toBe(201);
+  const [variant] = product.body.variants as { id: string }[];
+  const cart = await call('POST', '/storefront/v1/carts', {
+    headers,
+    body: { lines: [{ variantId: variant?.id, quantity: 1 }] },
+  });
+  const proved = { ...headers, [CART_TOKEN_HEADER]: String(cart.body.token) };
+  const path = `/storefront/v1/carts/${String(cart.body.id)}`;
+  await call('PATCH', path, { headers: proved, body: { email: 'reader@example.com' } });
+  const completed = await call('POST', `${path}/complete`, { headers: proved, body: {} });
+  expect(completed.status, completed.text).toBe(200);
+  const store = await call('GET', '/storefront/v1/store', { headers });
+  const own = {
+    orderToken: (completed.body.order as { statusToken: string }).statusToken,
+    returnUrl: `https://${String(store.body.primaryDomain)}/checkout/return`,
+  };
+  ownOrders.set(merchant.storeId, own);
+  return own;
+}
+
 /** The store's discount, made again once a route has deleted it. */
 async function discountOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/discounts`;
@@ -381,6 +416,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     discountId: await discountOf(merchant),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',
+    ...(await orderOf(merchant)),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,

@@ -83,6 +83,7 @@ describe('how a sale is taxed (commerce flows §10)', () => {
       pricesIncludeTax: true,
       taxShipping: false,
       rates: [],
+      place: null,
     });
   });
 });

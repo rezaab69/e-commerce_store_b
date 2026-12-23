@@ -161,6 +161,10 @@ export class FakePaymentProvider implements PaymentProvider {
     return result.ok ? ok({ ref: `${ref}_refund` }) : result;
   }
 
+  gaveUp(returned: URLSearchParams): boolean {
+    return returned.get('outcome') === 'gave_up';
+  }
+
   parseNotification(
     { credentials }: ProviderAccount,
     {

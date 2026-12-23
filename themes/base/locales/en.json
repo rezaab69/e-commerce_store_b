@@ -40,6 +40,7 @@
     "title": "Your cart",
     "close": "Close the cart",
     "view": "View cart",
+    "checkout": "Check out",
     "loading": "Loading your cart…",
     "empty": "Your cart is empty.",
     "unavailable": "Your cart is unavailable for a moment.",

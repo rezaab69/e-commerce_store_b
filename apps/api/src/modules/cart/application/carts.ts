@@ -16,9 +16,11 @@ import {
   ok,
   type Result,
   type Uuid,
+  validationError,
 } from '@sb/core';
 
 import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
+import type { ShippingQuote } from '../../shipping/index.ts';
 import {
   availabilityOf,
   type CartLineRecord,
@@ -32,8 +34,9 @@ import {
   mergeLines,
   noticesOf,
 } from '../domain/cart.ts';
-import { type LineAmounts, priceCart, type PricedCart } from './pricing.ts';
-import type { CartDependencies, CartRecord, CartVariant } from './ports.ts';
+import { type CheckoutAddress, checkedAddress } from '../domain/checkout.ts';
+import { type LineAmounts, merchandiseOf, priceCart, type PricedCart } from './pricing.ts';
+import type { CartChange, CartDependencies, CartRecord, CartTaxes, CartVariant } from './ports.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -70,6 +73,27 @@ export interface CartView {
   /** The cart's codes, those that do not apply included. */
   readonly discounts: readonly CartDiscountView[];
   readonly notices: readonly CartNotice[];
+  readonly requiresShipping: boolean;
+  /** What it can be shipped with; `address_needed` until the destination is known. */
+  readonly shipping: ShippingQuote | { readonly kind: 'address_needed' };
+  /** The rate chosen, while it is offered. */
+  readonly shippingRate: OfferedRate | null;
+  readonly taxes: CartTaxes;
+  /** What discounts are claimed for. */
+  readonly basket: Basket;
+}
+
+type OfferedRate = Extract<ShippingQuote, { kind: 'rates' }>['rates'][number];
+
+/** What the checkout asks of the shopper; what is left out stays as it is. */
+export interface CartDetails {
+  readonly note?: string | null;
+  readonly attributes?: readonly CartProperty[];
+  readonly email?: string;
+  readonly phone?: string;
+  readonly shippingAddress?: CheckoutAddress | null;
+  readonly billingAddress?: CheckoutAddress | null;
+  readonly marketingOptIn?: boolean;
 }
 
 /** Who asks for a cart: its identifier and the token that proves it. */
@@ -103,7 +127,10 @@ export class CartUseCases {
     return ok(cart);
   }
 
-  /** The cart, locked, if it may change: a completed cart may not, nor yet a locked one. */
+  /**
+   * The cart, locked, if it may change: a completed cart may not. One being paid for has to be
+   * released first (`CartLocks`), which asks the payment provider, so not in this unit.
+   */
   async #findForChange(key: CartKey): Promise<Result<CartRecord, AppError>> {
     const found = await this.#find(key, true);
     if (!found.ok) return found;
@@ -111,19 +138,23 @@ export class CartUseCases {
       return err(appError('conflict', 'This cart has been checked out and can no longer change.'));
     }
     if (found.value.status === 'locked') {
-      // Until payment sessions exist (P4-WP6), nothing locks a cart; P4-WP7 replaces this refusal
-      // with the cancellation of the open session (commerce flows §3).
       return err(appError('cart_locked', 'This cart is being paid for and cannot change.'));
     }
     return found;
   }
 
-  async #live(lines: readonly CartLineRecord[]): Promise<readonly LiveLine[]> {
+  async #live(
+    cart: Pick<CartRecord, 'id' | 'status'>,
+    lines: readonly CartLineRecord[],
+  ): Promise<readonly LiveLine[]> {
     const ids = [...new Set(lines.map(({ variantId }) => variantId))];
     const [variants, stock] = await Promise.all([
       this.#deps.catalog.cartVariants(ids),
       this.#deps.stock.stockOf(ids),
     ]);
+    // What a cart being paid for holds is its own.
+    const held =
+      cart.status === 'locked' ? await this.#deps.holds.heldBy(cart.id) : new Map<Uuid, number>();
     // The units of a variant across its lines count together against its stock.
     const units = new Map<Uuid, number>();
     for (const { variantId, quantity } of lines) {
@@ -139,7 +170,9 @@ export class CartUseCases {
               ...level,
               available: Math.max(
                 0,
-                level.available - ((units.get(line.variantId) ?? 0) - line.quantity),
+                level.available +
+                  (held.get(line.variantId) ?? 0) -
+                  ((units.get(line.variantId) ?? 0) - line.quantity),
               ),
             };
       return { line, variant, availability: availabilityOf(line.quantity, variant, shared) };
@@ -172,7 +205,7 @@ export class CartUseCases {
   async #view(cart: CartRecord, write: boolean): Promise<CartView & { readonly unseen: boolean }> {
     const repository = this.#deps.carts();
     const lines = await repository.lines(cart.id);
-    const live = await this.#live(lines);
+    const live = await this.#live(cart, lines);
     const { notices, seen } = noticesOf(live);
     if (seen.length > 0 && write) await repository.saveSeen(seen, this.#deps.clock.now());
     const basket = this.#basket(cart, live);
@@ -180,14 +213,32 @@ export class CartUseCases {
       cart.discountCodes.length === 0
         ? []
         : await this.#deps.discounts.evaluate(cart.discountCodes, basket);
-    const priced = priceCart(
-      basket.currency,
-      live,
-      await this.#deps.taxes.beforeDestination(),
-      codes.flatMap(({ pricing }) => pricing ?? []),
+    const discounts = codes.flatMap(({ pricing }) => pricing ?? []);
+    const requiresShipping = live.some(
+      ({ variant }) => (variant as CartVariant | undefined)?.requiresShipping === true,
     );
+    const taxes = await this.#taxesOf(cart, requiresShipping);
+    const goods = priceCart(basket.currency, live, taxes, discounts);
+    const shipping = await this.#shippingOf(cart, live, merchandiseOf(goods).amount);
+    const shippingRate =
+      shipping.kind === 'rates'
+        ? (shipping.rates.find(({ code }) => code === cart.shippingRateCode) ?? null)
+        : null;
+    const priced =
+      shippingRate === null
+        ? goods
+        : priceCart(basket.currency, live, taxes, discounts, {
+            title: shippingRate.name,
+            code: shippingRate.code,
+            amount: money(shippingRate.amount, basket.currency),
+          });
     return {
       unseen: !write && seen.length > 0,
+      basket,
+      requiresShipping,
+      shipping,
+      shippingRate,
+      taxes,
       cart,
       lines: live.map(({ line, variant, availability }) => {
         const amounts = priced.lines.get(line.id);
@@ -209,25 +260,48 @@ export class CartUseCases {
     };
   }
 
+  /** Where the shopper is, once the checkout knows it; what does not ship is taxed by billing. */
+  #taxesOf(cart: CartRecord, requiresShipping: boolean): Promise<CartTaxes> {
+    const known = requiresShipping
+      ? cart.shippingAddress !== null
+      : cart.email !== null || cart.billingAddress !== null;
+    if (!known) return this.#deps.taxes.beforeDestination();
+    return this.#deps.taxes.forSale({
+      shipping: requiresShipping ? cart.shippingAddress : null,
+      billing: cart.billingAddress,
+    });
+  }
+
+  async #shippingOf(
+    cart: CartRecord,
+    live: readonly LiveLine[],
+    merchandiseAmount: number,
+  ): Promise<CartView['shipping']> {
+    const lines = live.flatMap(({ line, variant }) => {
+      if (variant === undefined) return [];
+      const { requiresShipping, weightGrams } = variant as CartVariant;
+      return [{ quantity: line.quantity, requiresShipping, weightGrams }];
+    });
+    if (!lines.some(({ requiresShipping }) => requiresShipping)) return { kind: 'not_required' };
+    if (cart.shippingAddress === null) return { kind: 'address_needed' };
+    return this.#deps.shipping.quote(lines, merchandiseAmount, cart.shippingAddress);
+  }
+
   /** The cart after a change: its version and expiry moved on, then seen as it is now. */
   async #changed(
     cart: CartRecord,
-    change: Partial<
-      Pick<CartRecord, 'note' | 'attributes' | 'tokenHash' | 'discountCodes'> & {
-        readonly customerId: Uuid;
-      }
-    > | null = null,
+    change: Omit<CartChange, 'version' | 'expiresAt' | 'updatedAt'> = {},
   ): Promise<CartView> {
     const now = this.#deps.clock.now();
     const next: CartRecord = {
       ...cart,
-      ...(change ?? {}),
+      ...change,
       version: cart.version + 1,
       expiresAt: this.#expiry(now),
       updatedAt: now,
     };
     await this.#deps.carts().updateCart(cart.id, {
-      ...(change ?? {}),
+      ...change,
       version: next.version,
       expiresAt: next.expiresAt,
       updatedAt: now,
@@ -293,6 +367,13 @@ export class CartUseCases {
       tokenHash: this.#deps.tokens.hash(token),
       customerId: null,
       email: null,
+      phone: '',
+      shippingAddress: null,
+      billingAddress: null,
+      shippingRateCode: null,
+      marketingOptIn: false,
+      checkoutStartedAt: null,
+      snapshot: null,
       status: 'active',
       currencyCode: input.currencyCode,
       discountCodes: [],
@@ -400,18 +481,60 @@ export class CartUseCases {
     return ok(await this.#view(locked.value, true));
   }
 
-  async update(
-    key: CartKey,
-    change: { readonly note?: string | null; readonly attributes?: readonly CartProperty[] },
-  ): Promise<Result<CartView, AppError>> {
+  /** Whether the cart the key proves is being paid for. */
+  async isLocked(key: CartKey): Promise<boolean> {
+    const found = await this.#find(key, false);
+    return found.ok && found.value.status === 'locked';
+  }
+
+  /**
+   * The cart as the checkout takes it (P4-WP7), whatever its status; its row stays locked until
+   * the open unit ends. In a unit of its own it only reads.
+   */
+  async review(key: CartKey): Promise<Result<CartView, AppError>> {
+    const found = await this.#find(key, true);
+    return found.ok ? ok(await this.#view(found.value, false)) : found;
+  }
+
+  /** Changes the note, the attributes, and the checkout's contact and addresses. */
+  async update(key: CartKey, details: CartDetails): Promise<Result<CartView, AppError>> {
     const found = await this.#findForChange(key);
     if (!found.ok) return found;
+    const cart = found.value;
+    const shipping = details.shippingAddress
+      ? checkedAddress(details.shippingAddress, 'shippingAddress')
+      : null;
+    const billing = details.billingAddress
+      ? checkedAddress(details.billingAddress, 'billingAddress')
+      : null;
+    const issues = [...(shipping?.issues ?? []), ...(billing?.issues ?? [])];
+    if (issues.length > 0) return err(validationError(issues));
+    const now = this.#deps.clock.now();
+    const starts = details.email !== undefined && cart.checkoutStartedAt === null;
+    if (starts) await this.#deps.events.checkoutStarted(cart.id, now);
     return ok(
-      await this.#changed(found.value, {
-        note: change.note === undefined ? found.value.note : change.note,
-        attributes: change.attributes ?? found.value.attributes,
+      await this.#changed(cart, {
+        ...details,
+        ...(shipping === null ? {} : { shippingAddress: shipping.address }),
+        ...(billing === null ? {} : { billingAddress: billing.address }),
+        ...(starts ? { checkoutStartedAt: now } : {}),
       }),
     );
+  }
+
+  /** Chooses one of the rates the cart is offered now. */
+  async selectShippingRate(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
+    const found = await this.#findForChange(key);
+    if (!found.ok) return found;
+    const { shipping } = await this.#view(found.value, false);
+    if (shipping.kind !== 'rates' || !shipping.rates.some((rate) => rate.code === code)) {
+      return err(
+        validationError([
+          { path: 'code', code: 'not_offered', message: 'This shipping rate is not offered.' },
+        ]),
+      );
+    }
+    return ok(await this.#changed(found.value, { shippingRateCode: code }));
   }
 
   /** Adds a line, or the quantity to the line of the same variant and properties. */
@@ -510,7 +633,7 @@ export class CartUseCases {
   async applyDiscountCode(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
     const found = await this.#findForChange(key);
     if (!found.ok) return found;
-    const live = await this.#live(await this.#deps.carts().lines(found.value.id));
+    const live = await this.#live(found.value, await this.#deps.carts().lines(found.value.id));
     const checked = await this.#deps.discounts.check(code, this.#basket(found.value, live));
     if (!checked.ok) return checked;
     return ok(await this.#changed(found.value, { discountCodes: [checked.value] }));

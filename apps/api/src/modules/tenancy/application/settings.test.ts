@@ -217,6 +217,28 @@ describe('customer accounts (IDN-013)', () => {
   });
 });
 
+describe('the checkout settings (CHK-011)', () => {
+  it('start with defaults; a change keeps the rest and reaches the storefront', async () => {
+    const { bed, useCases, storeId } = await world();
+    const initial = await useCases.getCheckoutSettings.execute();
+
+    await expect(
+      useCases.updateCheckoutSettings.execute(storeId, 1, { phone: 'required' }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { kind: 'updated', settings: { ...initial, phone: 'required', version: 2 } },
+    });
+    expect(bed.store.events.map(({ type }) => type)).toContain('store.updated');
+    await expect(
+      useCases.updateCheckoutSettings.execute(storeId, 1, { termsRequired: true }),
+    ).resolves.toMatchObject({ ok: true, value: { kind: 'conflict', current: { version: 2 } } });
+    await expect(useCases.updateCheckoutSettings.execute(nowhere, 1, {})).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+  });
+});
+
 describe('the tax settings (TAX-001, TAX-002)', () => {
   it('start with taxes on top of prices and none on shipping; a change keeps the rest', async () => {
     const { useCases } = await world();

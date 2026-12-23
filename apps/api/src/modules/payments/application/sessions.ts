@@ -48,6 +48,8 @@ const LEASE_MS = 60_000;
 const BUSY_RETRY_MS = 5_000;
 
 export interface PaymentRequest {
+  /** The identifier of the new session, for a caller that has to know it first. */
+  readonly sessionId?: Uuid;
   readonly cartId: Uuid;
   readonly methodId: Uuid;
   readonly amount: Money;
@@ -64,6 +66,8 @@ const METHOD_NOT_FOUND = notFoundError('Payment method');
 const BUSY = appError('conflict', 'This payment is being processed. Try again in a moment.', {
   meta: { reason: 'payment_busy' },
 });
+
+const CAPTURED = appError('conflict', 'The payment is captured: refund it instead.');
 
 const KEY_REUSED = appError(
   'idempotency_conflict',
@@ -91,6 +95,7 @@ type Call = (
   provider: PaymentProvider,
   account: ProviderAccount,
   payment: ProviderPaymentRef,
+  session: PaymentSession,
 ) => Promise<Result<ProviderPayment, ProviderFailure>>;
 
 export class PaymentSessions {
@@ -102,6 +107,11 @@ export class PaymentSessions {
 
   get(context: StoreContext, id: Uuid): Promise<PaymentSession | null> {
     return this.#deps.units.run(context, () => this.#deps.sessions().find(id));
+  }
+
+  /** Whether the shopper's return says that they did not pay (`PaymentProvider.gaveUp`). */
+  gaveUp(session: PaymentSession, returned: URLSearchParams): boolean {
+    return this.#deps.providers.get(session.provider)?.gaveUp(returned) ?? false;
   }
 
   /**
@@ -145,15 +155,15 @@ export class PaymentSessions {
   }
 
   /**
-   * Asks the provider and records its answer; a payment past its time that nobody paid expires.
-   * Neither the shopper's word nor a notification's is enough (commerce flows §4.1).
+   * Asks the provider and records its answer; a payment past its time that nobody paid expires, and
+   * is given up at the provider first, so that it cannot be paid later. Neither the shopper's word nor a notification's is enough (commerce flows §4.1).
    */
   async sync(context: StoreContext, id: Uuid): Promise<Result<PaymentSession, AppError>> {
     return this.#operate(
       context,
       id,
       (status) => isOpen(status) || status === 'authorized',
-      (provider, account, payment) => provider.retrieve(account, payment),
+      (provider, account, payment, session) => this.#outcomeOf(provider, account, payment, session),
     );
   }
 
@@ -179,11 +189,58 @@ export class PaymentSessions {
       id,
       (status) => isOpen(status) || status === 'authorized',
       (provider, account, payment) => provider.cancel(account, payment),
-      'canceled',
+      { unheard: 'canceled' },
     );
-    return result.ok && result.value.status === 'captured'
-      ? err(appError('conflict', 'The payment is captured: refund it instead.'))
-      : result;
+    return result.ok && result.value.status === 'captured' ? err(CAPTURED) : result;
+  }
+
+  /** Gives the money of a payment back that no order can be made of, whether taken or only held. */
+  async reverse(context: StoreContext, id: Uuid): Promise<Result<null, AppError>> {
+    const canceled = await this.cancel(context, id);
+    if (canceled.ok) return ok(null);
+    if (canceled.error !== CAPTURED) return canceled;
+    const isRefunded = await this.#deps.units.run(context, async () =>
+      (await this.#deps.ledger().ofSession(id)).some(({ kind }) => kind === 'refund'),
+    );
+    if (isRefunded) return ok(null);
+    let refundRef = '';
+    const refunded = await this.#operate(
+      context,
+      id,
+      (status) => status === 'captured',
+      async (provider, account, payment) => {
+        const refund = { amount: payment.amount, idempotencyKey: `reverse-${id}` };
+        const answer = await provider.refund(account, payment, refund);
+        if (!answer.ok) return answer;
+        refundRef = answer.value.ref;
+        return ok({ ref: payment.ref, status: 'captured', redirectUrl: null, errorCode: null });
+      },
+      {
+        settled: (session) =>
+          this.#deps.ledger().record({
+            id: this.#deps.ids.next(),
+            kind: 'refund',
+            status: 'success',
+            sessionId: id,
+            amount: session.amount,
+            provider: session.provider,
+            providerRef: refundRef,
+            errorCode: null,
+            processedAt: this.#deps.clock.now(),
+          }),
+      },
+    );
+    return refunded.ok ? ok(null) : refunded;
+  }
+
+  /** The order a payment paid for, or `null`; in an open unit. */
+  orderOf(id: Uuid): Promise<Uuid | null> {
+    return this.#deps.ledger().orderOf(id);
+  }
+
+  /** The payment belongs to an order now; in the open unit that writes the order. */
+  assignOrder(id: Uuid, orderId: Uuid): Promise<void> {
+    return this.#deps.ledger().assignOrder(id, orderId);
   }
 
   /**
@@ -228,7 +285,7 @@ export class PaymentSessions {
           return err(METHOD_NOT_FOUND);
         }
         const session: PaymentSession = {
-          id: this.#deps.ids.next(),
+          id: request.sessionId ?? this.#deps.ids.next(),
           cartId,
           methodId,
           provider: provider.name,
@@ -274,7 +331,14 @@ export class PaymentSessions {
     id: Uuid,
     acts: (status: SessionStatus) => boolean,
     call: Call,
-    unheard?: SessionStatus,
+    {
+      unheard,
+      settled,
+    }: {
+      readonly unheard?: SessionStatus;
+      /** Records more of a success, in the unit that records the answer. */
+      readonly settled?: (session: PaymentSession) => Promise<void>;
+    } = {},
   ): Promise<Result<PaymentSession, AppError>> {
     this.#assertNoUnit();
     const leased = await this.#deps.units.run(context, async () => {
@@ -289,9 +353,9 @@ export class PaymentSessions {
         return ok({ session: taken, held: true });
       }
       const to = unheard ?? (this.#isOver(taken) ? 'expired' : taken.status);
-      const settled = acts(taken.status) ? await this.#move(id, to) : taken;
+      const moved = acts(taken.status) ? await this.#move(id, to) : taken;
       await sessions.release(id);
-      return ok({ session: settled, held: false });
+      return ok({ session: moved, held: false });
     });
     if (!leased.ok) return leased;
     const { session, held: isHeld } = leased.value;
@@ -299,7 +363,7 @@ export class PaymentSessions {
     invariant(session.providerRef !== null, 'A held session has its provider reference');
     const payment = { ref: session.providerRef, amount: session.amount };
     const answer = await this.#ask(context, session, (provider, account) =>
-      call(provider, account, payment),
+      call(provider, account, payment, session),
     );
     return this.#settle(context, id, async () => {
       if (!answer.ok && answer.error.kind === 'unavailable') return err(UNAVAILABLE);
@@ -308,12 +372,28 @@ export class PaymentSessions {
       const reported = answer.ok ? answer.value.status : session.status;
       const to = isOpen(reported) && this.#isOver(session) ? 'expired' : reported;
       const moved = await this.#move(id, to, { errorCode: code });
-      return answer.ok ? ok(moved) : err(failedError(answer.error.code));
+      if (!answer.ok) return err(failedError(answer.error.code));
+      await settled?.(moved);
+      return ok(moved);
     });
   }
 
+  async #outcomeOf(
+    provider: PaymentProvider,
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+    session: PaymentSession,
+  ): ReturnType<Call> {
+    const known = await provider.retrieve(account, payment);
+    if (!known.ok || !isOpen(known.value.status) || !this.#isOver(session)) return known;
+    const given = await provider.cancel(account, payment);
+    if (!given.ok) return given.error.kind === 'unavailable' ? given : known;
+    // Paid in the last moment: that is the outcome. Given up: it expires, as what it was.
+    return given.value.status === 'canceled' ? known : given;
+  }
+
   /** Opens the credentials and calls the provider, with no transaction open. */
-  async #ask<T>(
+  async #ask<T extends Result<unknown, ProviderFailure>>(
     context: StoreContext,
     session: PaymentSession,
     call: (provider: PaymentProvider, account: ProviderAccount) => Promise<T>,
@@ -326,7 +406,9 @@ export class PaymentSessions {
       );
       invariant(sealed !== null, 'A gateway has credentials');
       const credentials = await this.#deps.vault.open(context.storeId, session.methodId, sealed);
-      return await call(provider, { mode: session.mode, credentials });
+      const answer = await call(provider, { mode: session.mode, credentials });
+      this.#deps.health.report(session, answer.ok || answer.error.kind !== 'unavailable');
+      return answer;
     } catch (error) {
       await this.#settle(context, session.id, () => Promise.resolve());
       throw error;

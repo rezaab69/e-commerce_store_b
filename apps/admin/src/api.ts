@@ -127,6 +127,16 @@ export function customerAccountsQuery(
   });
 }
 
+export function checkoutSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getCheckoutSettings'>, readonly ['stores', string, 'settings', 'checkout']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'checkout'] as const,
+    queryFn: ({ signal }) => api.getCheckoutSettings({ params: { storeId } }, { signal }),
+  });
+}
+
 export function paymentMethodsQuery(
   api: AdminApi,
   storeId: string,

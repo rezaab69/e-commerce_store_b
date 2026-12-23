@@ -1,6 +1,6 @@
 // The cart's bodies (API design §10.3): money in the cart's currency, identifiers as TypeIDs, a
 // line's image from the media library.
-import type { getCart, RouteReplyBody } from '@sb/contracts';
+import type { getCart, listCartShippingRates, RouteReplyBody } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Money, type Uuid } from '@sb/core';
 
 import { type MediaView, storefrontImageOf } from '../../media/index.ts';
@@ -63,6 +63,26 @@ export function imageIdsOf(view: CartView): readonly Uuid[] {
   ];
 }
 
+export function shippingOfferBody({
+  cart,
+  shipping,
+}: CartView): RouteReplyBody<typeof listCartShippingRates, 200> {
+  if (shipping.kind === 'rates') {
+    const { currencyCode: currency, shippingRateCode } = cart;
+    return {
+      status: 'available',
+      rates: shipping.rates.map(({ code, name, amount, deliveryEstimate }) => ({
+        code,
+        name,
+        amount: { amount, currency },
+        deliveryEstimate,
+        selected: code === shippingRateCode,
+      })),
+    };
+  }
+  return { status: shipping.kind === 'unavailable' ? shipping.reason : shipping.kind, rates: [] };
+}
+
 export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): CartBody {
   const { cart, totals } = view;
   const currency = cart.currencyCode;
@@ -97,12 +117,27 @@ export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): 
     attributes: cart.attributes.map(({ name, value }) => ({ name, value })),
     lines,
     itemCount: view.lines.reduce((sum, { line }) => sum + line.quantity, 0),
+    email: cart.email,
+    phone: cart.phone,
+    shippingAddress: cart.shippingAddress === null ? null : { ...cart.shippingAddress },
+    billingAddress: cart.billingAddress === null ? null : { ...cart.billingAddress },
+    marketingOptIn: cart.marketingOptIn,
+    requiresShipping: view.requiresShipping,
+    shippingRate:
+      view.shippingRate === null
+        ? null
+        : {
+            code: view.shippingRate.code,
+            name: view.shippingRate.name,
+            amount: { amount: view.shippingRate.amount, currency },
+            deliveryEstimate: view.shippingRate.deliveryEstimate,
+          },
     discounts: view.discounts.map(discountBody),
     totals: {
       subtotal: moneyBody(totals.subtotal),
       discountTotal: moneyBody(totals.discountTotal),
-      // No rate is chosen before checkout (P4-WP7).
-      shippingTotal: null,
+      // `null` until a rate is chosen.
+      shippingTotal: totals.shipping === null ? null : moneyBody(totals.shippingTotal),
       taxTotal: moneyBody(totals.taxTotal),
       total: moneyBody(totals.total),
       taxesIncluded: totals.taxesIncluded,

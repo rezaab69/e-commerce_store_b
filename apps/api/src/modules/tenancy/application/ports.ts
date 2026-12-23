@@ -4,6 +4,7 @@ import type { Entitlements } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { CheckoutDocument } from '../domain/checkout-settings.ts';
 import type { GeneralDocument, WeightUnit } from '../domain/general-settings.ts';
 import type { StoreLifecycleChange, StoreStatus } from '../domain/lifecycle.ts';
 
@@ -376,6 +377,11 @@ export interface CustomerAccountsRecord {
   readonly version: number;
 }
 
+/** Settings → Checkout (CHK-011), as `store_settings` holds them. */
+export interface CheckoutSettingsRecord extends CheckoutDocument {
+  readonly version: number;
+}
+
 /** Settings → Taxes (TAX-001, TAX-002), as `store_settings` holds them. */
 export interface TaxSettingsRecord {
   readonly pricesIncludeTax: boolean;
@@ -404,6 +410,14 @@ export interface StoreSettingsRepository {
     expectedVersion: number,
     now: Date,
   ): Promise<CustomerAccountsRecord | null>;
+  /** `null` before provisioning has written the row. */
+  readCheckout(): Promise<CheckoutSettingsRecord | null>;
+  /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
+  writeCheckout(
+    settings: CheckoutDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<CheckoutSettingsRecord | null>;
   /** `null` before provisioning has written the row. */
   readTaxes(): Promise<TaxSettingsRecord | null>;
   /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */

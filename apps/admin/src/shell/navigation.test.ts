@@ -32,6 +32,7 @@ describe('visibleNavigation', () => {
           'settingsStaff',
           'settingsLocations',
           'settingsCustomerAccounts',
+          'settingsCheckout',
           'settingsPayments',
           'settingsShipping',
           'settingsTaxes',
@@ -59,6 +60,7 @@ describe('visibleNavigation', () => {
       children: [
         'settingsGeneral',
         'settingsCustomerAccounts',
+        'settingsCheckout',
         'settingsShipping',
         'settingsTaxes',
       ],

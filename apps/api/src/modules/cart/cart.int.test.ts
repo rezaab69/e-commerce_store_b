@@ -309,7 +309,11 @@ describe('the cart (P4-WP2)', () => {
     await age(carts.expired, 1);
     await age(carts.abandoned, 1, ", email = 'ada@example.com'");
     await age(carts.longAbandoned, 61, ", email = 'ada@example.com'");
-    await age(carts.locked, 100, ", status = 'locked'");
+    await age(
+      carts.locked,
+      100,
+      ", status = 'locked', locked_until = now(), checkout_snapshot = '{}'",
+    );
     await age(carts.completed, 100, ", status = 'completed'");
     expect((await shop('GET', `/${carts.expired.id}`, { cart: carts.expired })).status).toBe(404);
 

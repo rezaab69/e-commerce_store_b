@@ -62,7 +62,8 @@ function shownLine(line: LineBody, text: CartText): ShownCartLine {
     unitPrice: amount(line.unitPrice),
     compareAtPrice:
       former !== null && former.amount > line.unitPrice.amount ? amount(former) : null,
-    total: amount(line.total),
+    // Before discounts and tax, which have rows of their own: the lines add up to the subtotal.
+    total: amount(line.subtotal),
     problem: problemOf(line, t),
   };
 }

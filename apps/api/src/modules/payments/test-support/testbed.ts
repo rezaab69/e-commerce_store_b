@@ -8,6 +8,7 @@ import { createUuidV7Generator, manualClock, money, type Uuid } from '@sb/core';
 
 import { LocalKeyManagement, SecretBox } from '../../../runtime/security/key-management.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { ProviderHealth } from '../application/health.ts';
 import { type NewMethod, PaymentMethods, type PaymentStore } from '../application/methods.ts';
 import { PaymentNotifications } from '../application/notifications.ts';
 import type {
@@ -56,6 +57,8 @@ export interface Testbed {
     readonly leases: Map<Uuid, Date>;
     readonly notifications: Map<Uuid, NotificationRow>;
     readonly ledger: TransactionRecord[];
+    /** The order each session's transactions belong to. */
+    readonly orders: Map<Uuid, Uuid>;
   };
   readonly events: { readonly kind: PaymentEventKind; readonly sessionId: Uuid }[];
   readonly queued: { readonly kind: 'check' | 'notification'; readonly id: Uuid }[];
@@ -76,6 +79,7 @@ export function testbed(currency = 'EUR'): Testbed {
     leases: new Map(),
     notifications: new Map(),
     ledger: [],
+    orders: new Map(),
   };
   const events: { kind: PaymentEventKind; sessionId: Uuid }[] = [];
   const queued: { kind: 'check' | 'notification'; id: Uuid }[] = [];
@@ -205,6 +209,7 @@ export function testbed(currency = 'EUR'): Testbed {
   const unit = new AsyncLocalStorage<boolean>();
   const deps: SessionDependencies & NotificationDependencies = {
     clock,
+    health: new ProviderHealth(clock),
     ids,
     providers: new Map(
       [new FakePaymentProvider(bank), new ZarinpalProvider(zarinpal.fetch)].map((provider) => [
@@ -230,6 +235,11 @@ export function testbed(currency = 'EUR'): Testbed {
       },
       ofSession: (sessionId) =>
         Promise.resolve(stored.ledger.filter((entry) => entry.sessionId === sessionId)),
+      orderOf: (sessionId) => Promise.resolve(stored.orders.get(sessionId) ?? null),
+      assignOrder: (sessionId, orderId) => {
+        stored.orders.set(sessionId, orderId);
+        return Promise.resolve();
+      },
     }),
     events: {
       record: (kind, session) => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CartView } from '../application/carts.ts';
 import { cartTestbed } from '../test-support/testbed.ts';
-import { cartBody, imageIdsOf } from './cart-bodies.ts';
+import { cartBody, imageIdsOf, shippingOfferBody } from './cart-bodies.ts';
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: unknown }): T {
   if (!result.ok) throw new Error(`Expected success, got ${JSON.stringify(result.error)}`);
@@ -125,5 +125,51 @@ describe('a cart’s body', () => {
     } as CartView;
     expect(imageIdsOf(pictured)).toEqual([imageId]);
     expect(imageIdsOf(view)).toEqual([]);
+  });
+});
+
+describe('what a cart ships with', () => {
+  it('lists the rates with the chosen one, or why there is none', async () => {
+    const { bed, key } = await cartWithTwoLines();
+    expect(shippingOfferBody(value(await bed.useCases.get(key)))).toEqual({
+      status: 'address_needed',
+      rates: [],
+    });
+    const address = {
+      firstName: 'Ada',
+      lastName: 'Lovelace',
+      company: '',
+      address1: 'Hauptstraße 1',
+      address2: '',
+      city: 'Berlin',
+      regionCode: '',
+      postalCode: '10115',
+      countryCode: 'DE',
+    };
+    const without = value(await bed.useCases.update(key, { shippingAddress: address }));
+    expect(shippingOfferBody(without).status).toBe('no_rate');
+    bed.rates.push({ code: 'std', amount: 490, minimum: 0 });
+
+    const chosen = value(await bed.useCases.selectShippingRate(key, 'std'));
+
+    expect(shippingOfferBody(chosen)).toEqual({
+      status: 'available',
+      rates: [
+        {
+          code: 'std',
+          name: 'std',
+          amount: { amount: 490, currency: 'EUR' },
+          deliveryEstimate: '',
+          selected: true,
+        },
+      ],
+    });
+    const body = cartBody(chosen, new Map());
+    expect(Cart.parse(body)).toEqual(body);
+    expect(body).toMatchObject({
+      shippingAddress: address,
+      shippingRate: { code: 'std' },
+      totals: { shippingTotal: { amount: 490 } },
+    });
   });
 });

@@ -365,6 +365,7 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateStore: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
   updateGeneralSettings: () => changeSettings('general', { legalName: 'Audited Lamps GmbH' }),
+  updateCheckoutSettings: () => changeSettings('checkout', { termsRequired: true }),
   updateCustomerAccountsSettings: () => changeSettings('customer-accounts', { enabled: false }),
   updateMember: async () => {
     const person = await harness.staff(merchant, 'analyst', 'promoted');

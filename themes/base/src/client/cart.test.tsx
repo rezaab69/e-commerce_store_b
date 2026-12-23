@@ -106,11 +106,23 @@ const contents = (showNote = false, showDiscountCode = false) => (
     showNote={showNote}
     showDiscountCode={showDiscountCode}
     emptyAction={<a href="/collections">Continue shopping</a>}
+    checkout={<a href="/checkout">Check out</a>}
     footer={<a href="/cart">View cart</a>}
   />
 );
 
 describe('the cart’s contents', () => {
+  it('lead to the checkout while everything in the cart can be bought', async () => {
+    for (const checkoutReady of [true, false]) {
+      resetPageCart();
+      answers(cartOf([line('a')], { checkoutReady }));
+      const { unmount } = render(contents());
+      await answered();
+      expect(screen.queryByRole('link', { name: 'Check out' }) !== null).toBe(checkoutReady);
+      unmount();
+    }
+  });
+
   it('load, then show each line, its price and the totals', async () => {
     answers(
       cartOf(
@@ -337,6 +349,7 @@ describe('the cart in the header', () => {
       closeLabel="Close the cart"
       labels={LABELS}
       emptyAction={null}
+      checkout={<a href="/checkout">Check out</a>}
       footer={null}
     />
   );

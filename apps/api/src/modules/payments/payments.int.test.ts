@@ -345,7 +345,7 @@ describe('payments in PostgreSQL', () => {
         /permission denied/,
       );
       await expect(run('DELETE FROM tenant.transactions')).rejects.toThrow(/permission denied/);
-      const claimed = await run('UPDATE tenant.transactions SET order_id = uuidv7()');
+      const claimed = await run('UPDATE tenant.transactions SET order_id = NULL');
       expect(claimed.rowCount).toBeGreaterThan(0);
     } finally {
       await runtime.end();

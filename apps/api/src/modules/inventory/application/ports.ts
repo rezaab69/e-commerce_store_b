@@ -43,6 +43,18 @@ export interface MovementRecord {
   readonly createdAt: Date;
 }
 
+/** Stock held for a cart while it is being paid for. */
+export interface ReservationRecord {
+  readonly id: Uuid;
+  readonly variantId: Uuid;
+  readonly locationId: Uuid;
+  readonly cartId: Uuid;
+  readonly paymentSessionId: Uuid;
+  readonly quantity: number;
+  readonly status: 'active' | 'committed' | 'released' | 'expired';
+  readonly expiresAt: Date;
+}
+
 /** A position in a list ordered by creation, newest or oldest first. */
 export interface CreatedPosition {
   readonly createdAt: Date;
@@ -71,6 +83,22 @@ export interface InventoryRepository {
     variantIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, LevelRecord>>;
   setOnHand(levelId: Uuid, onHand: number, now: Date): Promise<void>;
+  setHeld(
+    levelId: Uuid,
+    held: Pick<StockLevel, 'committed' | 'reserved'>,
+    now: Date,
+  ): Promise<void>;
+  /** What the cart holds, locked when it is about to change. */
+  activeReservations(
+    cartId: Uuid,
+    options: { readonly lock: boolean },
+  ): Promise<readonly ReservationRecord[]>;
+  insertReservation(reservation: ReservationRecord, now: Date): Promise<void>;
+  settleReservations(
+    ids: readonly Uuid[],
+    status: ReservationRecord['status'],
+    now: Date,
+  ): Promise<void>;
   /** What each variant has available, summed over its locations; variants without levels absent. */
   availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>>;
   recordMovement(movement: MovementRecord): Promise<void>;

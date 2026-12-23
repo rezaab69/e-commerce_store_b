@@ -144,6 +144,20 @@ describe('claiming a use (P4.5.3)', () => {
     await expect(bed.redemptions.claim('ten', second, OFF)).resolves.toMatchObject({ ok: true });
   });
 
+  it('is kept for good once an order has it', async () => {
+    const bed = discountTestbed();
+    const { id } = await addDiscount(bed, { usageLimit: 1 });
+    const { cartId } = basketOf(bed);
+    const orderId = bed.ids.next();
+    await bed.redemptions.claim('TEN', { ...basketOf(bed), cartId }, OFF);
+
+    await bed.redemptions.assignOrder(cartId, orderId, null);
+    await bed.redemptions.release(cartId);
+
+    expect(bed.repository.stored.get(id)?.usedCount).toBe(1);
+    expect([...bed.repository.redemptions.values()]).toMatchObject([{ orderId }]);
+  });
+
   it('is one use however often a cart claims it, and never stands in its own way', async () => {
     const bed = discountTestbed();
     const { id } = await addDiscount(bed, { usageLimit: 1, usageLimitPerCustomer: 1 });

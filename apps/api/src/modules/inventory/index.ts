@@ -3,3 +3,4 @@
 export { InventoryModule, InventoryWorkerModule } from './inventory.module.ts';
 export { InventoryAvailability } from './application/availability.ts';
 export { InventoryTransfer } from './application/inventory-transfer.ts';
+export { InventoryReservations } from './application/reservations.ts';

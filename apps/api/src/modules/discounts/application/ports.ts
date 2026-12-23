@@ -55,6 +55,8 @@ export interface DiscountRepository {
   updateRedemption(redemption: Omit<Redemption, 'id'>): Promise<void>;
   /** Deletes the cart's redemptions that no order has, and counts each as a use less. */
   release(cartId: Uuid): Promise<void>;
+  /** The cart's redemptions belong to an order now, and to its customer. */
+  assignOrder(cartId: Uuid, orderId: Uuid, customerId: Uuid | null): Promise<void>;
 }
 
 interface DiscountCatalog {

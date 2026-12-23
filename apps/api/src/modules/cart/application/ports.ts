@@ -4,6 +4,10 @@
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
+import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { PaymentSessions } from '../../payments/index.ts';
+import type { ShippingQuote } from '../../shipping/index.ts';
+import type { CheckoutAddress, CheckoutSnapshot } from '../domain/checkout.ts';
 import type { CartLineRecord, CartProperty, LiveStock, LiveVariant } from '../domain/cart.ts';
 
 type CartStatus = 'active' | 'locked' | 'completed' | 'expired';
@@ -13,8 +17,19 @@ export interface CartRecord {
   readonly tokenHash: string;
   /** Whose it is once a signed-in customer claimed it (CRT-004). */
   readonly customerId: Uuid | null;
-  /** Once the checkout captured it (P4-WP7). */
+  /** Once the checkout captured it. */
   readonly email: string | null;
+  readonly phone: string;
+  readonly shippingAddress: CheckoutAddress | null;
+  /** `null`: the shipping address. */
+  readonly billingAddress: CheckoutAddress | null;
+  /** The rate the shopper chose, by its code; what it costs is asked each time. */
+  readonly shippingRateCode: string | null;
+  readonly marketingOptIn: boolean;
+  /** When the checkout first captured an email. */
+  readonly checkoutStartedAt: Date | null;
+  /** While it is being paid for: what the checkout froze. */
+  readonly snapshot: CheckoutSnapshot | null;
   readonly status: CartStatus;
   readonly currencyCode: string;
   /** As the merchant writes them; at most one (commerce flows §9). */
@@ -34,6 +49,13 @@ export interface CartChange {
   readonly discountCodes?: readonly string[];
   readonly note?: string | null;
   readonly attributes?: readonly CartProperty[];
+  readonly email?: string;
+  readonly phone?: string;
+  readonly shippingAddress?: CheckoutAddress | null;
+  readonly billingAddress?: CheckoutAddress | null;
+  readonly shippingRateCode?: string | null;
+  readonly marketingOptIn?: boolean;
+  readonly checkoutStartedAt?: Date;
   readonly version: number;
   readonly expiresAt: Date;
   readonly updatedAt: Date;
@@ -62,6 +84,14 @@ export interface CartRepository {
   lines(cartId: Uuid): Promise<readonly CartLineRecord[]>;
   insertCart(record: CartRecord): Promise<void>;
   updateCart(id: Uuid, change: CartChange): Promise<void>;
+  /** Locks an active cart for the payment of `snapshot`; its version stays. */
+  lock(id: Uuid, snapshot: CheckoutSnapshot, until: Date): Promise<void>;
+  unlock(id: Uuid): Promise<void>;
+  complete(id: Uuid, now: Date): Promise<void>;
+  overdue(
+    before: Date,
+    limit: number,
+  ): Promise<readonly { readonly cartId: Uuid; readonly paymentSessionId: Uuid }[]>;
   /** Moves the cart's expiry on without a change of version. */
   touch(id: Uuid, expiresAt: Date): Promise<void>;
   insertLine(cartId: Uuid, line: CartLineRecord, now: Date): Promise<void>;
@@ -89,6 +119,8 @@ export interface CartVariant extends LiveVariant {
   readonly optionValues: readonly string[];
   readonly compareAtAmount: number | null;
   readonly imageId: Uuid | null;
+  readonly requiresShipping: boolean;
+  readonly weightGrams: number | null;
 }
 
 interface CartCatalog {
@@ -113,6 +145,31 @@ export interface CartTaxes {
   readonly pricesIncludeTax: boolean;
   readonly taxShipping: boolean;
   readonly rates: readonly { readonly name: string; readonly rate: string }[];
+  /** Where the sale is taxed; `null` before the destination is known. */
+  readonly place: TaxedPlace | null;
+}
+
+interface TaxedPlace {
+  readonly countryCode: string;
+  readonly regionCode: string;
+}
+
+interface CartShipping {
+  /** What shipping the lines costs, for goods worth `merchandiseAmount` after discounts. */
+  quote(
+    lines: readonly {
+      readonly quantity: number;
+      readonly requiresShipping: boolean;
+      readonly weightGrams: number | null;
+    }[],
+    merchandiseAmount: number,
+    destination: TaxedPlace,
+  ): Promise<ShippingQuote>;
+}
+
+export interface CartEvents {
+  /** The cart's checkout captured an email for the first time. */
+  checkoutStarted(cartId: Uuid, occurredAt: Date): Promise<void>;
 }
 
 export interface CartTokens {
@@ -131,8 +188,27 @@ export interface CartDependencies {
   readonly catalog: CartCatalog;
   readonly stock: CartStock;
   readonly discounts: CartDiscountCodes;
-  readonly taxes: { beforeDestination(): Promise<CartTaxes> };
+  /** What carts hold while they are being paid for. */
+  readonly holds: { heldBy(cartId: Uuid): Promise<ReadonlyMap<Uuid, number>> };
+  readonly shipping: CartShipping;
+  readonly events: CartEvents;
+  readonly taxes: {
+    beforeDestination(): Promise<CartTaxes>;
+    forSale(addresses: {
+      readonly shipping: TaxedPlace | null;
+      readonly billing: TaxedPlace | null;
+    }): Promise<CartTaxes>;
+  };
   readonly tokens: CartTokens;
   /** How long a cart lives after its last visit (CRT-001: 30 days unless configured). */
   readonly lifetimeDays: number;
+}
+
+export interface CartLockDependencies {
+  readonly clock: Clock;
+  readonly units: { run<T>(context: StoreContext, fn: () => Promise<T>): Promise<T> };
+  readonly carts: () => CartRepository;
+  readonly payments: Pick<PaymentSessions, 'cancel'>;
+  readonly stock: { release(cartId: Uuid, as: 'released' | 'expired'): Promise<void> };
+  readonly discounts: { release(cartId: Uuid): Promise<void> };
 }

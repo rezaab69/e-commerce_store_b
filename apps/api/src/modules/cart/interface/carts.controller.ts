@@ -13,10 +13,12 @@ import {
   createCart,
   CUSTOMER_TOKEN_HEADER,
   getCart,
+  listCartShippingRates,
   removeCartDiscountCode,
   removeCartLine,
   type RouteInput,
   type RouteReplyBody,
+  selectCartShippingRate,
   updateCart,
   updateCartLine,
 } from '@sb/contracts';
@@ -36,7 +38,8 @@ import type { StorefrontCaller } from '../../../runtime/tenant/storefront-contex
 import { ShopperSessions } from '../../customers/index.ts';
 import { MediaAccess } from '../../media/index.ts';
 import { type CartKey, CartUseCases, type CartView, type LineInput } from '../application/carts.ts';
-import { cartBody, imageIdsOf } from './cart-bodies.ts';
+import { CartLocks } from '../application/locks.ts';
+import { cartBody, imageIdsOf, shippingOfferBody } from './cart-bodies.ts';
 
 type CartBody = RouteReplyBody<typeof getCart, 200>;
 
@@ -63,18 +66,21 @@ function lineInputOf(input: {
 @Controller()
 export class CartsController {
   readonly #carts: CartUseCases;
+  readonly #locks: CartLocks;
   readonly #units: UnitOfWork;
   readonly #media: MediaAccess;
   readonly #sessions: ShopperSessions;
 
   constructor(
     @Inject(CartUseCases) carts: CartUseCases,
+    @Inject(CartLocks) locks: CartLocks,
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(MediaAccess) media: MediaAccess,
     @Inject(ShopperSessions) sessions: ShopperSessions,
   ) {
     this.#sessions = sessions;
     this.#carts = carts;
+    this.#locks = locks;
     this.#units = units;
     this.#media = media;
   }
@@ -97,6 +103,22 @@ export class CartsController {
       const images = await this.#media.views(imageIdsOf(view));
       return cartBody(view, images);
     });
+  }
+
+  /**
+   * As `#answer`, for a change. A cart being paid for gives its payment up first, which asks the
+   * provider, so between two units; the change then applies to the open cart.
+   */
+  async #change(
+    caller: StorefrontCaller,
+    key: CartKey,
+    use: () => Promise<Result<CartView, AppError>>,
+  ): Promise<CartBody> {
+    const { context } = caller;
+    if (await this.#units.run(context, () => this.#carts.isLocked(key))) {
+      orProblem(await this.#locks.release(context, key.cartId, { as: 'released' }));
+    }
+    return this.#answer(caller, use);
   }
 
   @Endpoint(createCart)
@@ -125,6 +147,13 @@ export class CartsController {
     @Headers(CUSTOMER_TOKEN_HEADER) token: string | undefined,
   ): Promise<RouteReplyBody<typeof claimCart, 200>> {
     const device = body.cart === null ? null : this.#key(body.cart.id, body.cart.token);
+    // A cart left at the payment comes along, open again.
+    if (
+      device !== null &&
+      (await this.#units.run(caller.context, () => this.#carts.isLocked(device)))
+    ) {
+      orProblem(await this.#locks.release(caller.context, device.cartId, { as: 'released' }));
+    }
     return this.#units.run(caller.context, async () => {
       const customer = orProblem(await this.#sessions.customerOf(token));
       const claimed = orProblem(await this.#carts.claim(customer.id, device));
@@ -150,12 +179,39 @@ export class CartsController {
     @Headers(CART_TOKEN_HEADER) token: string | undefined,
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
-    return this.#answer(caller, () =>
+    return this.#change(caller, key, () =>
       this.#carts.update(key, {
         ...(body.note === undefined ? {} : { note: body.note }),
         ...(body.attributes === undefined ? {} : { attributes: body.attributes }),
+        ...(body.email === undefined ? {} : { email: body.email }),
+        ...(body.phone === undefined ? {} : { phone: body.phone }),
+        ...(body.shippingAddress === undefined ? {} : { shippingAddress: body.shippingAddress }),
+        ...(body.billingAddress === undefined ? {} : { billingAddress: body.billingAddress }),
+        ...(body.marketingOptIn === undefined ? {} : { marketingOptIn: body.marketingOptIn }),
       }),
     );
+  }
+
+  @Endpoint(listCartShippingRates)
+  shippingRates(
+    @CurrentStorefront() { context }: StorefrontCaller,
+    @ContractInput() { params }: RouteInput<typeof listCartShippingRates>,
+    @Headers(CART_TOKEN_HEADER) token: string | undefined,
+  ): Promise<RouteReplyBody<typeof listCartShippingRates, 200>> {
+    const key = this.#key(params.cartId, token);
+    return this.#units.run(context, async () =>
+      shippingOfferBody(orProblem(await this.#carts.get(key))),
+    );
+  }
+
+  @Endpoint(selectCartShippingRate)
+  selectShippingRate(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, body }: RouteInput<typeof selectCartShippingRate>,
+    @Headers(CART_TOKEN_HEADER) token: string | undefined,
+  ): Promise<CartBody> {
+    const key = this.#key(params.cartId, token);
+    return this.#change(caller, key, () => this.#carts.selectShippingRate(key, body.code));
   }
 
   @Endpoint(addCartLine)
@@ -165,7 +221,7 @@ export class CartsController {
     @Headers(CART_TOKEN_HEADER) token: string | undefined,
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
-    return this.#answer(caller, () => this.#carts.addLine(key, lineInputOf(body)));
+    return this.#change(caller, key, () => this.#carts.addLine(key, lineInputOf(body)));
   }
 
   @Endpoint(updateCartLine)
@@ -176,7 +232,7 @@ export class CartsController {
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
     const lineId = uuidOf(ID_PREFIXES.cartLine, params.lineId);
-    return this.#answer(caller, () =>
+    return this.#change(caller, key, () =>
       this.#carts.updateLine(key, lineId, {
         ...(body.quantity === undefined ? {} : { quantity: body.quantity }),
         ...(body.properties === undefined ? {} : { properties: body.properties }),
@@ -192,7 +248,7 @@ export class CartsController {
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
     const lineId = uuidOf(ID_PREFIXES.cartLine, params.lineId);
-    return this.#answer(caller, () => this.#carts.removeLine(key, lineId));
+    return this.#change(caller, key, () => this.#carts.removeLine(key, lineId));
   }
 
   @Endpoint(applyCartDiscountCode)
@@ -202,7 +258,7 @@ export class CartsController {
     @Headers(CART_TOKEN_HEADER) token: string | undefined,
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
-    return this.#answer(caller, () => this.#carts.applyDiscountCode(key, body.code));
+    return this.#change(caller, key, () => this.#carts.applyDiscountCode(key, body.code));
   }
 
   @Endpoint(removeCartDiscountCode)
@@ -212,6 +268,6 @@ export class CartsController {
     @Headers(CART_TOKEN_HEADER) token: string | undefined,
   ): Promise<CartBody> {
     const key = this.#key(params.cartId, token);
-    return this.#answer(caller, () => this.#carts.removeDiscountCode(key, params.code));
+    return this.#change(caller, key, () => this.#carts.removeDiscountCode(key, params.code));
   }
 }

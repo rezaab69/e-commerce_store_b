@@ -91,6 +91,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 
 - **Storefront → API:** signed service token (HMAC-SHA256), five-minute lifetime, audience-bound. The keys are a ring, `STOREFRONT_SERVICE_KEYS`: the first signs, every one verifies, so a key is rotated by putting the new one first and removing the old one once its tokens have expired.
 - **Theme previews:** a preview token opens one draft theme of one store for an hour. Its ring, `PREVIEW_TOKEN_KEYS`, is the API's alone: the storefront passes the token on and cannot make one.
+- **Order status pages** (P4-WP7): the token in the address is an HMAC of the order's identifier under a key derived from `PREVIEW_TOKEN_KEYS`; the database holds its SHA-256 alone. The link can be made again for a later email as long as the key stays in the ring; pages opened with a token already sent out go on working without it.
 - **Platform staff:** separate origin and session realm; single sign-on; MFA mandatory (NFR-SEC-05); short sessions.
 
 ## 6. Application security controls
@@ -166,6 +167,7 @@ Error responses carry a stable code and a request identifier — never stack tra
 
 - Card details are entered only on pages of the payment provider or the bank, or into fields the provider hosts. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
 - Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change.
+- As built in P4-WP7, the store's checkout, order and account pages run no script but one of the platform's own, allowed by its hash (`default-src 'none'`, no other origin but that of the pictures shown), and the shopper pays on the provider's page.
 - Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI: an answer has only the last four characters of the account's identifier.
 - As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when no `credentials_key_id` names it. Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
 - Test and live credentials are stored and used separately; test mode can never touch live credentials.

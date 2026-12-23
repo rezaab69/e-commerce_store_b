@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { ADMIN_URL, API_URL, STOREFRONT_URL } from './support/urls.ts';
+import { ADMIN_URL, API_URL, STOREFRONT_URL, TEST_BANK_URL } from './support/urls.ts';
 
 const CI = process.env.CI !== undefined && process.env.CI !== '';
 
@@ -29,7 +29,15 @@ export default defineConfig({
   ],
   webServer: [
     {
+      // Where the shoppers of the checkout's tests pay (P4-WP7).
+      command: 'pnpm --filter @sb/api test-bank',
+      url: `${TEST_BANK_URL}/healthz`,
+      reuseExistingServer: !CI,
+      timeout: 30_000,
+    },
+    {
       command: 'pnpm --filter @sb/api dev',
+      env: { ZARINPAL_SANDBOX_URL: TEST_BANK_URL },
       url: `${API_URL}/healthz`,
       reuseExistingServer: !CI,
       timeout: 120_000,

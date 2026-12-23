@@ -33,12 +33,14 @@ export const CUSTOMER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 export const CUSTOMER_LISTED_STATES = ['guest', 'registered', 'disabled'] as const;
 
 const name = z.string().trim().max(CUSTOMER_NAME_MAX_LENGTH);
-const phone = z
+export const CustomerPhone = z
   .string()
   .trim()
   .max(CUSTOMER_PHONE_MAX_LENGTH)
   .regex(/^(?:\+?[0-9 ().-]*[0-9])?$/, { error: 'Use digits, spaces and + ( ) . - only.' })
   .meta({ description: 'As the customer writes it; empty when not given.' });
+
+const phone = CustomerPhone;
 
 const addressFields = {
   firstName: name,

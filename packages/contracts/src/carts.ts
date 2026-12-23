@@ -6,7 +6,10 @@
 // engine (`@sb/pricing`), with what changed since the shopper last saw it. Nothing is cacheable.
 import { z } from 'zod';
 
+import { EmailAddress } from './auth.ts';
 import { VariantId } from './catalog.ts';
+import { CheckoutAddress } from './checkout-address.ts';
+import { CUSTOMER_PHONE_MAX_LENGTH, CustomerPhone } from './customers.ts';
 import { DISCOUNT_CODE_MAX_LENGTH, DISCOUNT_REFUSALS } from './discounts.ts';
 import { typeIdSchema } from './ids.ts';
 import { Problem } from './problem.ts';
@@ -154,6 +157,21 @@ export const CartDiscount = z
   })
   .meta({ id: 'CartDiscount' });
 
+const phone = CustomerPhone.meta({
+  description: `At most ${String(CUSTOMER_PHONE_MAX_LENGTH)} characters; empty when not given.`,
+});
+const shippingAddress = CheckoutAddress.nullable();
+const billingAddress = CheckoutAddress.nullable().meta({
+  description: '`null`: the shipping address.',
+});
+const marketingOptIn = z.boolean().meta({
+  description: 'Whether the shopper asked for marketing email. Kept when the order is placed.',
+});
+
+export const CartShippingRate = z
+  .object({ code: z.string(), name: z.string(), amount: Money, deliveryEstimate: z.string() })
+  .meta({ id: 'CartShippingRate', description: 'The rate chosen, at its price now.' });
+
 export const CartTotals = z
   .object({
     subtotal: Money,
@@ -175,6 +193,13 @@ export const Cart = z
     attributes: z.array(CartProperty),
     lines: z.array(CartLine).meta({ description: 'In the order they were added.' }),
     itemCount: z.int().nonnegative().meta({ description: 'The units of every line.' }),
+    email: z.string().nullable().meta({ description: 'Once the checkout asked for it.' }),
+    phone,
+    shippingAddress,
+    billingAddress,
+    marketingOptIn,
+    requiresShipping: z.boolean().meta({ description: 'Whether anything in it ships.' }),
+    shippingRate: CartShippingRate.nullable(),
     discounts: z.array(CartDiscount).meta({ description: 'The code applied; at most one.' }),
     totals: CartTotals,
     notices: z.array(CartNotice),
@@ -241,13 +266,24 @@ export const updateCart = defineRoute({
   surface: 'storefront',
   method: 'PATCH',
   path: CART_PATH,
-  summary: 'Change a cart’s note or attributes',
-  description: 'Attributes are replaced as a whole. A completed cart answers 409.',
+  summary: 'Change a cart’s contact, addresses, note or attributes',
+  description:
+    'What is left out stays as it is; an address and the attributes are replaced as a whole. A ' +
+    'cart being paid for gives its payment up first, as with every change. A completed cart ' +
+    'answers 409.',
   tags,
   cartToken: true,
   params: cartParams,
   body: z
-    .object({ note: note.optional(), attributes: properties.optional() })
+    .object({
+      note: note.optional(),
+      attributes: properties.optional(),
+      email: EmailAddress.optional(),
+      phone: phone.optional(),
+      shippingAddress: shippingAddress.optional(),
+      billingAddress: billingAddress.optional(),
+      marketingOptIn: marketingOptIn.optional(),
+    })
     .meta({ id: 'UpdateCartBody' }),
   responses: { 200: Cart, ...refusals, 409: Problem, 422: Problem },
 });

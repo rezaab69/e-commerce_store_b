@@ -16,6 +16,7 @@ import { InventoryAvailability } from './application/availability.ts';
 import { InventoryTransfer } from './application/inventory-transfer.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
 import type { InventoryDependencies } from './application/ports.ts';
+import { InventoryReservations } from './application/reservations.ts';
 import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
 import {
   inventoryRepositoryOf,
@@ -49,6 +50,13 @@ const availabilityProvider = {
   inject: [CatalogVariants, UnitOfWork],
   useFactory: (variants: CatalogVariants, units: UnitOfWork) =>
     new InventoryAvailability(variants, inventoryRepositoryOf(units)),
+};
+
+/** Stock held by payments and taken by orders, for the checkout (P4-WP7). */
+const reservationsProvider = {
+  provide: InventoryReservations,
+  inject: [INVENTORY_DEPENDENCIES],
+  useFactory: (deps: InventoryDependencies) => new InventoryReservations(deps),
 };
 
 const useCasesProvider = {
@@ -126,10 +134,11 @@ class CollectionStockProvision implements OnModuleInit {
     dependenciesProvider,
     useCasesProvider,
     availabilityProvider,
+    reservationsProvider,
     InventoryRegistrations,
     CollectionStockProvision,
   ],
-  exports: [InventoryAvailability],
+  exports: [InventoryAvailability, InventoryReservations],
 })
 export class InventoryModule {}
 
@@ -177,7 +186,8 @@ class WorkerVariantRegistrations implements OnModuleInit {
         new InventoryTransfer(deps, useCases),
     },
     availabilityProvider,
+    reservationsProvider,
   ],
-  exports: [InventoryAvailability, InventoryTransfer],
+  exports: [InventoryAvailability, InventoryReservations, InventoryTransfer],
 })
 export class InventoryWorkerModule {}

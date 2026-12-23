@@ -30,7 +30,7 @@ export interface CartPropertyRow {
   readonly value: string;
 }
 
-/** A cart: its lines, and from P4-WP7 the checkout's contact, addresses and choices. */
+/** A cart: its lines, and the checkout's contact, addresses and choices. */
 export const carts = tenantTable(
   'carts',
   {
@@ -53,6 +53,13 @@ export const carts = tenantTable(
     attributes: jsonb().$type<readonly CartPropertyRow[]>().notNull(),
     marketingOptIn: boolean().notNull().default(false),
     attribution: jsonb(),
+    /**
+     * While it is being paid for: the order it becomes, with the amounts the shopper agreed to
+     * (commerce flows §3). Written with the lock and removed with it.
+     */
+    checkoutSnapshot: jsonb(),
+    /** When the payment it is locked for ends; whatever still holds it later is released. */
+    lockedUntil: timestamp({ withTimezone: true }),
     checkoutStartedAt: timestamp({ withTimezone: true }),
     completedAt: timestamp({ withTimezone: true }),
     abandonedNotifiedAt: timestamp({ withTimezone: true }),
@@ -65,6 +72,10 @@ export const carts = tenantTable(
     check('carts_status_check', sql`status in ('active', 'locked', 'completed', 'expired')`),
     check('carts_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),
     check('carts_version_check', sql`version >= 1`),
+    check(
+      'carts_locked_check',
+      sql`(status = 'locked') = (locked_until is not null) and (locked_until is null) = (checkout_snapshot is null)`,
+    ),
     foreignKey({
       name: 'carts_customer_fk',
       columns: [table.storeId, table.customerId],
@@ -72,6 +83,10 @@ export const carts = tenantTable(
     }),
     // A customer's saved carts, for the merge on sign-in.
     index('carts_store_id_customer_id_idx').on(table.storeId, table.customerId),
+    // The reaper: carts whose payment is over (P4-WP7).
+    index('carts_store_id_locked_until_idx')
+      .on(table.storeId, table.lockedUntil)
+      .where(sql`status = 'locked'`),
     // The nightly cleanup: carts past their time, by store.
     index('carts_store_id_expires_at_idx').on(table.storeId, table.expiresAt),
   ],

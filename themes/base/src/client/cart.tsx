@@ -376,6 +376,7 @@ export function CartContents({
   showNote,
   showDiscountCode,
   emptyAction,
+  checkout,
   footer,
 }: {
   readonly labels: CartLabels;
@@ -384,7 +385,9 @@ export function CartContents({
   readonly showDiscountCode: boolean;
   /** A way on from an empty cart, rendered by the server. */
   readonly emptyAction: ReactNode;
-  /** Under the totals, rendered by the server; the drawer links to the cart's page. */
+  /** The link to the checkout, rendered by the server; shown while everything can be bought. */
+  readonly checkout: ReactNode;
+  /** Under it, rendered by the server; the drawer links to the cart's page. */
   readonly footer?: ReactNode;
 }): JSX.Element {
   const state = useCart();
@@ -480,6 +483,7 @@ export function CartContents({
             onRemoved={() => rootRef.current?.focus()}
           />
           <Totals cart={cart} labels={labels} />
+          {cart.checkoutReady ? checkout : null}
           {footer}
         </>
       )}
@@ -503,6 +507,7 @@ export function CartDrawer({
   closeLabel,
   labels,
   emptyAction,
+  checkout,
   footer,
 }: {
   readonly link: ReactNode;
@@ -510,6 +515,7 @@ export function CartDrawer({
   readonly closeLabel: string;
   readonly labels: CartLabels;
   readonly emptyAction: ReactNode;
+  readonly checkout: ReactNode;
   readonly footer: ReactNode;
 }): JSX.Element {
   const { open, onOpen } = useCart();
@@ -573,6 +579,7 @@ export function CartDrawer({
               showNote={false}
               showDiscountCode={false}
               emptyAction={emptyAction}
+              checkout={checkout}
               footer={footer}
             />
           ) : null}
