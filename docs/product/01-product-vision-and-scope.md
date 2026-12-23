@@ -154,7 +154,7 @@ The baseline makes each decision below with a default so work is never blocked. 
 | D5 | **Pricing and plans** | Four placeholder tiers; entitlement keys as in §9 | Plan catalog data and marketing site | P7 start |
 | D6 | **Commercial model** | Merchants are merchant of record for sales; platform is merchant of record for subscriptions only; no transaction fee | Legal terms; whether platform payments (P9) moves earlier | P7 start |
 | D7 | **Source control and CI** | GitHub with GitHub Actions | CI configuration only | P0-WP6 |
-| D8 | **Email (and later SMS) provider** | Provider-agnostic port; chosen when production email is first needed | One adapter | P4-WP10 |
+| D8 | **Email (and later SMS) provider** | Provider-agnostic port; chosen when production email is first needed | **Decided 2026-12-23: any SMTP relay, no vendor ([ADR-022](../adr/0022-email-over-any-smtp-relay.md))** | P4-WP10 |
 | D9 | **Team and cadence** | Reference team of 4–5 engineers for estimates; work executed one work package at a time | Calendar estimates only | Informational |
 
 ## 12. Reference products

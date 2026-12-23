@@ -27,7 +27,7 @@ import { z } from 'zod';
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
  * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
  * discount with its code, which both stores write alike; a payment method; and an order
- * with the token of its page and a shipment.
+ * with the token of its page and a shipment; and a type of email, the same in every store.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -62,6 +62,7 @@ const FIXTURE_IDENTIFIERS = [
   'fulfillmentId',
   'orderToken',
   'returnUrl',
+  'type',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

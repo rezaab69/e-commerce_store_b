@@ -45,6 +45,8 @@ import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { GetCheckoutSettings } from './application/checkout-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
+import { StoreSender } from './application/notification-settings.ts';
+import { StoreStaff } from './application/store-staff.ts';
 import { GetTaxSettings } from './application/tax-settings.ts';
 import { ProvisioningSteps } from './application/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
@@ -135,6 +137,29 @@ const orderNumbersProvider = {
   inject: [UnitOfWork],
   useFactory: (units: UnitOfWork) => new OrderNumbers(units),
 };
+
+/** Whom and in whose name the notifications module writes, in the open unit of work (P4-WP10). */
+const notificationProviders = [
+  {
+    provide: StoreSender,
+    inject: [UnitOfWork],
+    useFactory: (units: UnitOfWork) => new StoreSender({ settings: storeSettingsOf(units) }),
+  },
+  {
+    provide: StoreStaff,
+    inject: [DATABASE, PlatformDomains, UnitOfWork, IdentityAccounts],
+    useFactory: (
+      db: RuntimeDatabase,
+      domains: PlatformDomains,
+      units: UnitOfWork,
+      accounts: IdentityAccounts,
+    ) =>
+      new StoreStaff({
+        store: new PostgresTenancyStore(db, domains, WORKER_PLANS.subscriptions, units),
+        accounts,
+      }),
+  },
+];
 
 /** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
 @Module({
@@ -240,6 +265,7 @@ const orderNumbersProvider = {
         new GetCheckoutSettings({ settings: storeSettingsOf(units) }),
     },
     orderNumbersProvider,
+    ...notificationProviders,
     {
       // How a store charges tax, in the open unit of work (P4-WP4).
       provide: GetTaxSettings,
@@ -255,6 +281,8 @@ const orderNumbersProvider = {
     GetCustomerAccounts,
     OrderNumbers,
     GetTaxSettings,
+    StoreSender,
+    StoreStaff,
   ],
 })
 export class TenancyModule {}
@@ -306,12 +334,13 @@ export class TenancyModule {}
     },
     InvitationEmailProcessor,
     orderNumbersProvider,
+    ...notificationProviders,
     {
       provide: StoreDirectory,
       inject: [DATABASE],
       useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
     },
   ],
-  exports: [OrderNumbers, InvitationEmailProcessor, StoreDirectory],
+  exports: [OrderNumbers, InvitationEmailProcessor, StoreDirectory, StoreSender, StoreStaff],
 })
 export class TenancyWorkerModule {}

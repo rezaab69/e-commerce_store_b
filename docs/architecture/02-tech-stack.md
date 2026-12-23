@@ -35,7 +35,8 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Logging | pino | 10.x | Structured JSON with redaction |
 | Password hashing | `@node-rs/argon2` | 2.x | Argon2id |
 | MFA and passkeys | `otplib` (P7), `@simplewebauthn/server` (P8) | 13.x / 14.x | Small audited primitives, not an auth framework ([ADR-007](../adr/0001-foundational-decisions.md)) |
-| Email templates | React Email | 6.x | Rendered in the worker |
+| Email templates | The runtime's own layout (`runtime/email/layout.ts`) with ICU texts | — | React Email is looked at again when merchants edit templates (P6-WP6) |
+| Returned email | imapflow | 2.x | Reads the bounce mailbox over IMAP (ADR-022) |
 | Feature flags | OpenFeature server SDK | 1.x | Database-backed provider first |
 | Object storage client | AWS SDK v3 S3 client and pre-signer | 3.x | Works with any S3-compatible store |
 | Search client | meilisearch-js | 0.63.x | Behind the `SearchEngine` port (from P2-WP5) |

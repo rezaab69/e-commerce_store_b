@@ -101,6 +101,7 @@ catalog:
   eslint: 10.16.0
   fast-check: 4.11.0
   fastify: 5.12.8
+  imapflow: 2.15.1
   import-in-the-middle: 3.7.1
   image-size: 2.3.0
   intl-messageformat: 12.2.1

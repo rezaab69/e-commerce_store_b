@@ -40,7 +40,7 @@ export interface SignedIn {
   readonly customer: CustomerRecord;
 }
 
-interface IssuedCode {
+export interface IssuedCode {
   readonly email: string;
   readonly code: string;
   /** The customer's language, if known. */

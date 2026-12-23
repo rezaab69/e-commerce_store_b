@@ -53,3 +53,16 @@ export function emailedLink(to: string, path: string): Promise<string> {
 export function emailedCode(to: string): Promise<string> {
   return emailed(to, /\b[0-9]{6}\b/, 'a sign-in code');
 }
+
+/** The address of the order's page in a store's email to `to`. */
+export function emailedOrderPage(to: string): Promise<string> {
+  return emailed(to, /https?:\/\/[^\s"<>]+\/orders\/[^\s"<>]+/, 'the page of an order');
+}
+
+/** The subjects of the emails to `to`, the oldest first. */
+export async function emailedSubjects(to: string): Promise<string[]> {
+  const { messages } = await getJson<{ messages: readonly MessageSummary[] }>(
+    `/api/v1/search?query=${encodeURIComponent(`to:"${to}"`)}`,
+  );
+  return messages.map(({ Subject }) => Subject).reverse();
+}

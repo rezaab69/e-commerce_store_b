@@ -44,6 +44,7 @@ import { Route as AppStoresStoreIdSettingsCheckoutRouteImport } from './routes/_
 import { Route as AppStoresStoreIdSettingsCustomerAccountsRouteImport } from './routes/_app/stores/$storeId/settings/customer-accounts';
 import { Route as AppStoresStoreIdSettingsGeneralRouteImport } from './routes/_app/stores/$storeId/settings/general';
 import { Route as AppStoresStoreIdSettingsLocationsRouteImport } from './routes/_app/stores/$storeId/settings/locations';
+import { Route as AppStoresStoreIdSettingsNotificationsRouteImport } from './routes/_app/stores/$storeId/settings/notifications';
 import { Route as AppStoresStoreIdSettingsPaymentsRouteImport } from './routes/_app/stores/$storeId/settings/payments';
 import { Route as AppStoresStoreIdSettingsShippingRouteImport } from './routes/_app/stores/$storeId/settings/shipping';
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
@@ -248,6 +249,12 @@ const AppStoresStoreIdSettingsLocationsRoute =
     path: '/settings/locations',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsNotificationsRoute =
+  AppStoresStoreIdSettingsNotificationsRouteImport.update({
+    id: '/settings/notifications',
+    path: '/settings/notifications',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsPaymentsRoute =
   AppStoresStoreIdSettingsPaymentsRouteImport.update({
     id: '/settings/payments',
@@ -318,6 +325,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/stores/$storeId/settings/notifications': typeof AppStoresStoreIdSettingsNotificationsRoute;
   '/stores/$storeId/settings/payments': typeof AppStoresStoreIdSettingsPaymentsRoute;
   '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
@@ -359,6 +367,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/stores/$storeId/settings/notifications': typeof AppStoresStoreIdSettingsNotificationsRoute;
   '/stores/$storeId/settings/payments': typeof AppStoresStoreIdSettingsPaymentsRoute;
   '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
@@ -404,6 +413,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   '/_app/stores/$storeId/settings/general': typeof AppStoresStoreIdSettingsGeneralRoute;
   '/_app/stores/$storeId/settings/locations': typeof AppStoresStoreIdSettingsLocationsRoute;
+  '/_app/stores/$storeId/settings/notifications': typeof AppStoresStoreIdSettingsNotificationsRoute;
   '/_app/stores/$storeId/settings/payments': typeof AppStoresStoreIdSettingsPaymentsRoute;
   '/_app/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
@@ -448,6 +458,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
+    | '/stores/$storeId/settings/notifications'
     | '/stores/$storeId/settings/payments'
     | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
@@ -489,6 +500,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/customer-accounts'
     | '/stores/$storeId/settings/general'
     | '/stores/$storeId/settings/locations'
+    | '/stores/$storeId/settings/notifications'
     | '/stores/$storeId/settings/payments'
     | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
@@ -533,6 +545,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/customer-accounts'
     | '/_app/stores/$storeId/settings/general'
     | '/_app/stores/$storeId/settings/locations'
+    | '/_app/stores/$storeId/settings/notifications'
     | '/_app/stores/$storeId/settings/payments'
     | '/_app/stores/$storeId/settings/shipping'
     | '/_app/stores/$storeId/settings/staff'
@@ -801,6 +814,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsLocationsRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/notifications': {
+      id: '/_app/stores/$storeId/settings/notifications';
+      path: '/settings/notifications';
+      fullPath: '/stores/$storeId/settings/notifications';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsNotificationsRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/payments': {
       id: '/_app/stores/$storeId/settings/payments';
       path: '/settings/payments';
@@ -871,6 +891,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdSettingsCustomerAccountsRoute: typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
   AppStoresStoreIdSettingsGeneralRoute: typeof AppStoresStoreIdSettingsGeneralRoute;
   AppStoresStoreIdSettingsLocationsRoute: typeof AppStoresStoreIdSettingsLocationsRoute;
+  AppStoresStoreIdSettingsNotificationsRoute: typeof AppStoresStoreIdSettingsNotificationsRoute;
   AppStoresStoreIdSettingsPaymentsRoute: typeof AppStoresStoreIdSettingsPaymentsRoute;
   AppStoresStoreIdSettingsShippingRoute: typeof AppStoresStoreIdSettingsShippingRoute;
   AppStoresStoreIdSettingsStaffRoute: typeof AppStoresStoreIdSettingsStaffRoute;
@@ -912,6 +933,8 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdSettingsGeneralRoute: AppStoresStoreIdSettingsGeneralRoute,
   AppStoresStoreIdSettingsLocationsRoute:
     AppStoresStoreIdSettingsLocationsRoute,
+  AppStoresStoreIdSettingsNotificationsRoute:
+    AppStoresStoreIdSettingsNotificationsRoute,
   AppStoresStoreIdSettingsPaymentsRoute: AppStoresStoreIdSettingsPaymentsRoute,
   AppStoresStoreIdSettingsShippingRoute: AppStoresStoreIdSettingsShippingRoute,
   AppStoresStoreIdSettingsStaffRoute: AppStoresStoreIdSettingsStaffRoute,

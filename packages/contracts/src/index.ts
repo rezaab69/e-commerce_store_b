@@ -332,6 +332,21 @@ export {
   type RoutePermission,
 } from './permissions.ts';
 export {
+  EMAIL_STATUSES,
+  EmailMessage,
+  getNotificationPreferences,
+  listEmailMessages,
+  listNotificationTemplates,
+  NOTIFICATION_ROUTES,
+  NOTIFICATION_TYPES,
+  NotificationPreferences,
+  NotificationPreview,
+  NotificationType,
+  previewNotification,
+  sendTestNotification,
+  updateNotificationPreferences,
+} from './notifications.ts';
+export {
   BusinessAddress,
   GeneralSettings,
   getGeneralSettings,
@@ -348,6 +363,10 @@ export {
   StorefrontCheckoutSettings,
   updateCheckoutSettings,
   updateCustomerAccountsSettings,
+  getNotificationSettings,
+  NotificationSettings,
+  SENDER_NAME_MAX_LENGTH,
+  updateNotificationSettings,
   getTaxSettings,
   TaxSettings,
   updateTaxSettings,

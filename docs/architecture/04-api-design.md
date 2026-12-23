@@ -12,7 +12,7 @@ The APIs are the product's primary interface: the admin and the storefront are o
 | **Admin API** | `/admin/v1` | Admin app; third-party apps and tokens (P8) | Session cookie; API token or OAuth (P8) | P1 |
 | **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
 | **Platform API** | `/platform/v1` | Platform console | Staff session with mandatory MFA | P7 |
-| **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing, email and domain providers | Provider signature | P4 |
+| **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing and domain providers | Provider signature | P4 |
 | **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 |
 
 All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browsers on store domains never call it directly: the storefront server acts as their backend-for-frontend, so shopper cookies stay first-party on the store's own domain.
@@ -263,7 +263,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET, POST /taxes/rates` · `PATCH, DELETE /taxes/rates/{id}` | Tax rates (`settings:read`, `settings:write`; TAX-002, P4-WP4): `countryCode`, `regionCode` (empty: the whole country), `name` and `rate`, a decimal fraction as a string (`"0.19"`). A name taken in the same place answers `409` with the issue `taken` at `name`. At most 500 per store. Whether prices include tax is `settings/taxes` | P4 |
 | `GET, POST /payments/providers` · `GET, PATCH, DELETE /payments/providers/{id}` | Payment methods (`payments:manage`; PAY-001, PAY-003, PAY-006, PAY-007; P4-WP6). `provider` is `zarinpal` (with `mode`, `test` or `live`, and `credentials.merchantId`), `cash_on_delivery` or `bank_transfer` (with `instructions`). Credentials are write-only: an answer has `credentialsHint`, the last four characters. One per provider and mode (`409` beyond). Turning on one account of a gateway turns off its other; a gateway that does not take the store's currency answers `422` `unsupported_currency` at `enabled`. One that shoppers have paid with cannot be deleted (`409`) | P4 |
 | `GET, PUT /policies/{type}` | Policies | P4 |
-| `GET /notifications/templates` · `GET /notifications/messages` · `POST /notifications/templates/{type}/test` | Notifications | P4 |
+| `GET /notifications/templates` · `GET /notifications/templates/{type}/preview` · `POST /notifications/templates/{type}/test` | The store's emails (P4-WP10): which there are, each with a made-up order, and one sent to the caller's own address, 20 per store and hour (`settings:read`, `settings:write`) | P4 |
+| `GET /notifications/messages` · `GET, PUT /notifications/preferences` | The email log, newest first, by `status` and `type`; what the caller is told about (`orders:read`). The sender's name is `GET, PATCH /settings/notifications` | P4 |
 | `GET /launch-readiness` · `POST /launch` | Readiness checks and launch | P4–P5 |
 | `GET, POST /pages` · `GET, PATCH, DELETE /pages/{id}` · the same for `/blogs` and `/blogs/{id}/articles` · `GET, POST, DELETE /redirects` | Content | P5 |
 | `GET, POST /domains` · `GET, DELETE /domains/{id}` · `POST /domains/{id}/verify` · `POST /domains/{id}/primary` | Domains | P5 |
@@ -309,7 +310,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 | --- | --- | --- |
 | `/platform/v1/organizations` · `/stores` · `/users` · `/stores/{id}/actions/*` · `/plans` · `/flags` · `/themes` · `/impersonations` · `/abuse-reports` · `/metrics` | Platform console back end | P7 |
 | `POST /webhooks/payments/{provider}/{storeId}/{paymentProviderId}` | Payment provider notifications (P4-WP6). The store is in the address because row-level security needs it before anything can be read; the payment method must be that store's and that provider's (`404` otherwise). The raw body is kept and its signature checked (`401`); a repeated event answers `202` like the first | P4 |
-| `POST /webhooks/billing/{provider}` · `/webhooks/email/{provider}` · `/webhooks/domains/{provider}` | Subscription, email-delivery and domain notifications | P4–P7 |
+| `POST /webhooks/billing/{provider}` · `/webhooks/domains/{provider}` | Subscription and domain notifications. Email has no webhook: returned email is read from a mailbox (ADR-022) | P7 |
 | `GET /healthz` · `GET /readyz` · `GET /version` | Liveness; readiness (`503` when the database is down or the process is draining; Valkey down only degrades it, because the API keeps serving without it, system architecture §15); version and Git commit | P0 |
 
 ## 11. Events and outbound webhooks

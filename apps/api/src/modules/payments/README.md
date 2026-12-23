@@ -13,14 +13,14 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 
 ## How it works
 
-| Concern                     | Where                             | Rule                                                                                                                                                                                              |
-| --------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A store's methods           | `application/methods.ts`          | One per provider and mode, one enabled per provider. Credentials are sealed before they are stored and opened only for a provider call                                                            |
-| An attempt to pay           | `application/sessions.ts`         | One idempotency key makes one session. Every call to a provider runs between two units of work, under a lease on the session's row; the answer, the ledger row and the event are written together |
-| States                      | `domain/session.ts`               | Only forwards. What a browser or a notification says is a reason to ask the provider, never an answer                                                                                             |
-| Providers that send nothing | `interface/payment.processors.ts` | `payments.check` asks until the payment ends; a nightly round asks about what is overdue                                                                                                          |
-| Notifications               | `application/notifications.ts`    | Stored as sent, verified, deduplicated by event, then processed by a job                                                                                                                          |
-| Refunds | `application/sessions.ts`, `application/order-payments.ts` | `OrderPayments.standing` says what was received and what the provider can give back. A refund repeated with its key moves money once, also after an answer that was lost |
+| Concern                     | Where                                                      | Rule                                                                                                                                                                                              |
+| --------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A store's methods           | `application/methods.ts`                                   | One per provider and mode, one enabled per provider. Credentials are sealed before they are stored and opened only for a provider call                                                            |
+| An attempt to pay           | `application/sessions.ts`                                  | One idempotency key makes one session. Every call to a provider runs between two units of work, under a lease on the session's row; the answer, the ledger row and the event are written together |
+| States                      | `domain/session.ts`                                        | Only forwards. What a browser or a notification says is a reason to ask the provider, never an answer                                                                                             |
+| Providers that send nothing | `interface/payment.processors.ts`                          | `payments.check` asks until the payment ends; a nightly round asks about what is overdue                                                                                                          |
+| Notifications               | `application/notifications.ts`                             | Stored as sent, verified, deduplicated by event, then processed by a job                                                                                                                          |
+| Refunds                     | `application/sessions.ts`, `application/order-payments.ts` | `OrderPayments.standing` says what was received and what the provider can give back. A refund repeated with its key moves money once, also after an answer that was lost                          |
 
 ## Adding a provider
 

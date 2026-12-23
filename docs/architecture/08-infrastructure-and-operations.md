@@ -84,7 +84,7 @@ flowchart TB
 | Object storage | Amazon S3 | Any S3-compatible service |
 | Edge | Cloudflare: DNS, CDN, WAF, custom hostnames with automatic TLS, bot challenge | Another CDN plus self-hosted on-demand TLS |
 | Secrets and keys | AWS Secrets Manager and KMS | A self-hosted secret manager |
-| Email | A transactional email provider behind `EmailProvider` | Any provider with an API or SMTP |
+| Email | Any SMTP relay behind `EmailProvider`, and an IMAP mailbox for returned email (D8, ADR-022): `SMTP_URL`, `EMAIL_FROM`, `BOUNCE_ADDRESS`, `BOUNCE_MAILBOX_URL`. The sending domain needs SPF, DKIM and DMARC records | Any provider with an API or SMTP |
 | Telemetry | An OTLP-compatible backend for traces, metrics and logs; Sentry-compatible error tracking | Any OTLP backend |
 | Pipelines and registry | GitHub Actions and a container registry | Any CI and registry |
 | Infrastructure as code | OpenTofu or Terraform | — |

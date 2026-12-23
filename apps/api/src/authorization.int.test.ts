@@ -74,6 +74,7 @@ function requestFor(route: RouteContract): { url: string; body: unknown } {
     if (name === 'discountId') return encodeTypeId('disc', ids.next());
     if (name === 'paymentProviderId') return encodeTypeId('pm', ids.next());
     if (name === 'key') return 'index';
+    if (name === 'type') return 'order_confirmation';
     throw new Error(`${route.operationId}: the matrix has no identifier for {${name}}`);
   });
   return { url, body: route.body === undefined ? undefined : {} };

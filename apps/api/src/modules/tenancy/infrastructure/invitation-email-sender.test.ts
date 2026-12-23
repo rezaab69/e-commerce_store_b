@@ -7,9 +7,10 @@ function recordingProvider(): EmailProvider & { readonly sent: EmailMessage[] } 
   const sent: EmailMessage[] = [];
   return {
     sent,
+    name: 'recorder',
     send: (message) => {
       sent.push(message);
-      return Promise.resolve();
+      return Promise.resolve('<recorded@example.com>');
     },
     close: () => undefined,
   };

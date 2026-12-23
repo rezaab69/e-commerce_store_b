@@ -52,7 +52,7 @@ The baseline is OWASP ASVS Level 2 (NFR-SEC-01). This document names the control
 | T12 | **Injection** | Parameterized queries only; validated, allow-listed sort and filter fields; no dynamic SQL from input |
 | T13 | **Domain takeover** — claiming someone else's domain, or dangling DNS after removal | Ownership proof by TXT record; one store per hostname; release on removal; periodic re-verification |
 | T14 | **Resource exhaustion** by one tenant or an attacker | Edge WAF and rate limits; per-store API limits and job concurrency caps; query timeouts; bounded lists; CDN caching |
-| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch; abuse signals and takedown workflow; per-store outbound email limits; spam protection on forms |
+| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch; abuse signals and takedown workflow; per-store outbound email limits (since P4-WP10 a test email goes only to whoever asks for it, 20 per store and hour); spam protection on forms |
 | T16 | **Insider misuse** | Least-privilege staff roles; single sign-on with MFA; impersonation with reason, time limit and audit; alerts on unusual access |
 | T17 | **Secret leakage** in code, logs or responses | Secret manager; envelope encryption; log redaction with tests; secret scanning; write-only credential fields |
 | T18 | **Supply-chain compromise** | Lockfile and pinned versions; dependency scanning; restricted install scripts; software bill of materials; minimal, non-root container images |
@@ -103,6 +103,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 - Output is escaped by the framework by default. Raw HTML rendering exists in exactly one place.
 - The admin, a high-privilege surface, never renders merchant-authored HTML unsanitized.
 - Redirect targets are validated against an allow-list to prevent open redirects.
+- **Emails of a store** (P4-WP10): every value is escaped by the layout, and a tracking address becomes a link only when it is `http(s)`. The admin shows a preview in a frame with an empty `sandbox`: no scripts, no origin. Reports in the bounce mailbox come from anyone, so they are only looked up by the `Message-ID` they quote and change nothing but the status of that email.
 - Merchant-editable email templates use logic-less templating: variables only, no code execution; header values are validated.
 
 ### 6.2 Browser protections
@@ -189,7 +190,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Idempotency keys | 24 hours | Deleted |
 | Store audit log | 24 months (minimum 12) | Partition dropped |
 | Outbox events | 30 days after publication | Partition dropped |
-| Provider notification payloads · email log · form submissions | 90 days | Deleted |
+| Provider notification payloads · email log · form submissions | 90 days | Deleted; the email log nightly (`scheduled.email_log_cleanup`) |
 | Analytics events (raw) | 14 months; aggregates are kept | Partition dropped |
 | Import and export files | 7 days | Deleted |
 | Application logs · traces | 30 days · 14 days | Expired |

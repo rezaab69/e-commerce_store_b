@@ -10,6 +10,7 @@ import type {
   CheckoutSettingsRecord,
   CustomerAccountsRecord,
   GeneralSettingsRecord,
+  NotificationSettingsRecord,
   StoreSettingsRepository,
   TaxSettingsRecord,
 } from '../application/ports.ts';
@@ -47,6 +48,11 @@ const customerAccountsColumns = {
   version: storeSettings.version,
 };
 
+const notificationColumns = {
+  document: storeSettings.notifications,
+  version: storeSettings.version,
+};
+
 const checkoutColumns = {
   document: storeSettings.checkout,
   version: storeSettings.version,
@@ -70,6 +76,18 @@ function customerAccountsOf(row: {
     'enabled' in document &&
     document.enabled === false;
   return { enabled: !off, version: row.version };
+}
+
+function notificationsOf(row: {
+  readonly document: unknown;
+  readonly version: number;
+}): NotificationSettingsRecord {
+  const { document } = row;
+  const senderName =
+    typeof document === 'object' && document !== null && 'senderName' in document
+      ? document.senderName
+      : '';
+  return { senderName: typeof senderName === 'string' ? senderName : '', version: row.version };
 }
 
 class PostgresStoreSettingsRepository extends TenantRepository implements StoreSettingsRepository {
@@ -132,6 +150,32 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
       .returning(customerAccountsColumns);
     return row === undefined ? null : customerAccountsOf(row);
+  }
+
+  async readNotifications(): Promise<NotificationSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(notificationColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined ? null : notificationsOf(row);
+  }
+
+  async writeNotifications(
+    { senderName }: Omit<NotificationSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<NotificationSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        notifications: sql`${storeSettings.notifications} || ${JSON.stringify({ senderName })}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(notificationColumns);
+    return row === undefined ? null : notificationsOf(row);
   }
 
   async readCheckout(): Promise<CheckoutSettingsRecord | null> {

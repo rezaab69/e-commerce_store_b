@@ -1,16 +1,18 @@
 // Store settings in the Admin API (API design §10.2): the general group (TEN-005), customer
-// accounts (IDN-013), the checkout (CHK-011) and taxes (TAX-001). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
+// accounts (IDN-013), the checkout (CHK-011), notifications (NTF-001) and taxes (TAX-001). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
 // unit of work (P1.3.1, P1.4.2); `If-Match` arrives as `expectedVersion` (API design §6.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
   getCheckoutSettings,
   getCustomerAccountsSettings,
   getGeneralSettings,
+  getNotificationSettings,
   type RouteInput,
   type RouteReplyBody,
   getTaxSettings,
   updateCheckoutSettings,
   updateCustomerAccountsSettings,
+  updateNotificationSettings,
   updateTaxSettings,
   updateGeneralSettings,
 } from '@sb/contracts';
@@ -99,6 +101,22 @@ export class SettingsController {
     const outcome = orProblem(
       await this.#useCases.updateCheckoutSettings.execute(store.storeId, expectedVersion, body),
     );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    const { version, ...settings } = outcome.settings;
+    noteAudit(settings);
+    return { ...settings, version };
+  }
+
+  @Endpoint(getNotificationSettings)
+  async getNotifications(): Promise<RouteReplyBody<typeof getNotificationSettings, 200>> {
+    return { ...(await this.#useCases.getNotificationSettings.execute()) };
+  }
+
+  @Endpoint(updateNotificationSettings)
+  async updateNotifications(
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateNotificationSettings>,
+  ): Promise<RouteReplyBody<typeof updateNotificationSettings, 200>> {
+    const outcome = await this.#useCases.updateNotificationSettings.execute(expectedVersion, body);
     if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
     const { version, ...settings } = outcome.settings;
     noteAudit(settings);

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { TEST_ENTITLEMENTS, tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
 import type { StaffActor } from './staff.ts';
+import { StoreStaff } from './store-staff.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
 import { inertTransaction } from '../../../../test/inert-transaction.ts';
 
@@ -566,5 +567,25 @@ describe('my account (P1.4.5)', () => {
       [TEST_ENTITLEMENTS, { new_checkout: true }],
     ]);
     expect(me.flags).toEqual({ new_checkout: false });
+  });
+});
+
+describe('the people who hold a permission (NTF-001)', () => {
+  it('are the owners and members whose role has it, as long as their account is on', async () => {
+    const fixture = await world();
+    const { bed, storeId, ada } = fixture;
+    const fulfiller = staff(fixture, 'sam@example.com', 'order_fulfiller');
+    staff(fixture, 'dana@example.com', 'designer');
+    const gone = staff(fixture, 'gone@example.com', 'order_fulfiller');
+    const account = bed.accounts.accounts.get(gone);
+    if (account === undefined) throw new Error('no account');
+    bed.accounts.accounts.set(gone, { ...account, active: false });
+    const people = new StoreStaff(bed.deps);
+
+    await expect(people.withPermission(storeId, 'orders:read')).resolves.toEqual([
+      { userId: ada, email: 'ada@example.com', locale: 'en', owner: true },
+      { userId: fulfiller, email: 'sam@example.com', locale: 'en', owner: false },
+    ]);
+    await expect(people.withPermission(ada, 'orders:read')).resolves.toEqual([]);
   });
 });

@@ -209,6 +209,10 @@ export const storeSettings = tenantTable(
     general: jsonb().notNull(),
     checkout: jsonb().notNull(),
     customerAccounts: jsonb().notNull(),
+    /** Settings → Notifications (NTF-001). */
+    notifications: jsonb()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     seo: jsonb().notNull(),
     tracking: jsonb().notNull(),
     version: integer().notNull().default(1),

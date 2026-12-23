@@ -8,14 +8,15 @@ export default defineConfig({
       provider: 'v8',
       include: ['src'],
       // Containers and connections are exercised by the integration tests; the media and search
-      // services by the API's (apps/api/src/modules/media/media.int.test.ts,
-      // apps/api/src/modules/search/search.int.test.ts).
+      // services and the mailbox by the API's (apps/api/src/modules/media/media.int.test.ts,
+      // apps/api/src/modules/search/search.int.test.ts, and notifications.int.test.ts).
       exclude: [
         'src/**/*.test.ts',
         'src/services.ts',
         'src/rollback.ts',
         'src/media.ts',
         'src/search.ts',
+        'src/mailbox.ts',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],
