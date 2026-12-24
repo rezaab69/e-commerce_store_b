@@ -7,6 +7,7 @@ import { createElement, type JSX, type ReactNode } from 'react';
 import type { BlockAttributes } from '../definitions.ts';
 
 export const EDITOR_ATTRIBUTES = Object.freeze({
+  template: 'data-sb-template',
   sectionId: 'data-sb-section-id',
   sectionType: 'data-sb-section-type',
   blockId: 'data-sb-block-id',
@@ -24,13 +25,15 @@ export function blockAttributes(block: {
 export interface SectionFrameProps {
   readonly id: string;
   readonly type: string;
+  /** The template or section group it is in; given in draft mode only, for the editor. */
+  readonly template?: string | undefined;
   readonly children: ReactNode;
 }
 
 /** The element around a rendered section. */
-export function SectionFrame({ id, type, children }: SectionFrameProps): JSX.Element {
+export function SectionFrame({ id, type, template, children }: SectionFrameProps): JSX.Element {
   return (
-    <div data-sb-section-id={id} data-sb-section-type={type}>
+    <div data-sb-section-id={id} data-sb-section-type={type} data-sb-template={template}>
       {children}
     </div>
   );

@@ -7,6 +7,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./editor-bridge": "./src/editor-bridge.ts",
     "./signed-token": "./src/signed-token.ts",
     "./shared-cache": "./src/shared-cache.ts"
   },

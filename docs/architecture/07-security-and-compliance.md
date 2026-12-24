@@ -90,7 +90,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 ### 5.3 Services and platform staff
 
 - **Storefront → API:** signed service token (HMAC-SHA256), five-minute lifetime, audience-bound. The keys are a ring, `STOREFRONT_SERVICE_KEYS`: the first signs, every one verifies, so a key is rotated by putting the new one first and removing the old one once its tokens have expired.
-- **Theme previews:** a preview token opens one draft theme of one store for an hour. Its ring, `PREVIEW_TOKEN_KEYS`, is the API's alone: the storefront passes the token on and cannot make one.
+- **Theme previews:** a preview token opens one draft theme of one store for an hour. Its ring, `PREVIEW_TOKEN_KEYS`, is the API's alone: the storefront passes the token on and cannot make one. The editor's frame is sandboxed, so a page in it cannot take the admin's window elsewhere, and both sides of the bridge check the origin, the window and the shape of every message (P5-WP1).
 - **Order status pages** (P4-WP7): the token in the address is an HMAC of the order's identifier under a key derived from `PREVIEW_TOKEN_KEYS`; the database holds its SHA-256 alone. The link can be made again for a later email as long as the key stays in the ring; pages opened with a token already sent out go on working without it.
 - **Platform staff:** separate origin and session realm; single sign-on; MFA mandatory (NFR-SEC-05); short sessions.
 

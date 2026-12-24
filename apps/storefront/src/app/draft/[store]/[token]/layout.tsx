@@ -4,6 +4,8 @@
 import type { Metadata } from 'next';
 import type { JSX } from 'react';
 
+import { PreviewBridge } from '../../../../editor/preview-bridge.tsx';
+import { env } from '../../../../env.ts';
 import {
   type RouteLayoutProps,
   StoreDocument,
@@ -30,5 +32,10 @@ export default async function DraftLayout({
   children,
 }: RouteLayoutProps<DraftParams>): Promise<JSX.Element> {
   const { store, token } = await params;
-  return <StoreDocument {...storeParams(store, token)}>{children}</StoreDocument>;
+  return (
+    <StoreDocument {...storeParams(store, token)}>
+      {children}
+      <PreviewBridge adminOrigin={new URL(env.ADMIN_URL).origin} />
+    </StoreDocument>
+  );
 }

@@ -21,6 +21,7 @@ import {
   useToast,
 } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { ExternalLinkIcon } from 'lucide-react';
 import { type JSX, useId, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
@@ -156,6 +157,14 @@ function CurrentTheme({
           ) : (
             <Badge tone="success">{t('upToDate')}</Badge>
           )}
+          <Button variant="secondary" asChild>
+            <Link
+              to="/stores/$storeId/editor/$themeId"
+              params={{ storeId: store.id, themeId: instance.id }}
+            >
+              {t('customize')}
+            </Link>
+          </Button>
           {can(store, 'themes:publish') ? (
             <Button
               disabled={!instance.hasUnpublishedChanges || publish.isPending}

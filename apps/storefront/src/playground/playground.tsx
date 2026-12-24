@@ -135,7 +135,7 @@ function Packaged({
   const document = packaged(playground, templateKey, empty);
   if (document === null) return null;
   const template = resolveTemplate(document, playground.theme.manifest, sampleReferences());
-  return <TemplateSections template={template} options={options} />;
+  return <TemplateSections template={template} templateKey="index" options={options} />;
 }
 
 /** Whether a section may be added to a template rather than only to a section group. */
@@ -180,6 +180,7 @@ export function PlaygroundSections({
                   {`${text(section.name)} · ${text(preset.name)}`}
                 </p>
                 <TemplateSections
+                  templateKey="index"
                   template={template}
                   options={{ ...options, route: sampleRoute(templateKey) }}
                 />

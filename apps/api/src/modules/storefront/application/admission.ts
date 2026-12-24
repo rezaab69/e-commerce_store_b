@@ -24,7 +24,7 @@ import type {
 } from '../../../runtime/tenant/storefront-context.ts';
 import { hostnameOf } from '../domain/hostname.ts';
 import type { KeyLookup, Outcome, StoreLookup } from './ports.ts';
-import { PREVIEW_TOKEN } from './preview-token.ts';
+import { PREVIEW_TOKEN } from '../../themes/index.ts';
 
 /** What a request presents; `undefined` for what it does not send. */
 export interface Credentials {

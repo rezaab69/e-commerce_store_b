@@ -49,6 +49,7 @@ import { Route as AppStoresStoreIdSettingsPaymentsRouteImport } from './routes/_
 import { Route as AppStoresStoreIdSettingsShippingRouteImport } from './routes/_app/stores/$storeId/settings/shipping';
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
 import { Route as AppStoresStoreIdSettingsTaxesRouteImport } from './routes/_app/stores/$storeId/settings/taxes';
+import { Route as AppStoresStoreIdEditorThemeIdRouteImport } from './routes/_app/stores/$storeId_/editor/$themeId';
 import { Route as AppStoresStoreIdContentMenusIndexRouteImport } from './routes/_app/stores/$storeId/content/menus/index';
 import { Route as AppStoresStoreIdContentMenusMenuIdRouteImport } from './routes/_app/stores/$storeId/content/menus/$menuId';
 import { Route as AppStoresStoreIdContentMenusNewRouteImport } from './routes/_app/stores/$storeId/content/menus/new';
@@ -281,6 +282,12 @@ const AppStoresStoreIdSettingsTaxesRoute =
     path: '/settings/taxes',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdEditorThemeIdRoute =
+  AppStoresStoreIdEditorThemeIdRouteImport.update({
+    id: '/stores/$storeId_/editor/$themeId',
+    path: '/stores/$storeId/editor/$themeId',
+    getParentRoute: () => AppRoute,
+  } as any);
 const AppStoresStoreIdContentMenusIndexRoute =
   AppStoresStoreIdContentMenusIndexRouteImport.update({
     id: '/content/menus/',
@@ -344,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
+  '/stores/$storeId/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/discounts/': typeof AppStoresStoreIdDiscountsIndexRoute;
@@ -388,6 +396,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
+  '/stores/$storeId/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/stores/$storeId/collections': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/stores/$storeId/customers': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/discounts': typeof AppStoresStoreIdDiscountsIndexRoute;
@@ -436,6 +445,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/shipping': typeof AppStoresStoreIdSettingsShippingRoute;
   '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/_app/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
+  '/_app/stores/$storeId_/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/_app/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
   '/_app/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/_app/stores/$storeId/discounts/': typeof AppStoresStoreIdDiscountsIndexRoute;
@@ -483,6 +493,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
     | '/stores/$storeId/settings/taxes'
+    | '/stores/$storeId/editor/$themeId'
     | '/stores/$storeId/collections/'
     | '/stores/$storeId/customers/'
     | '/stores/$storeId/discounts/'
@@ -527,6 +538,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/shipping'
     | '/stores/$storeId/settings/staff'
     | '/stores/$storeId/settings/taxes'
+    | '/stores/$storeId/editor/$themeId'
     | '/stores/$storeId/collections'
     | '/stores/$storeId/customers'
     | '/stores/$storeId/discounts'
@@ -574,6 +586,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/shipping'
     | '/_app/stores/$storeId/settings/staff'
     | '/_app/stores/$storeId/settings/taxes'
+    | '/_app/stores/$storeId_/editor/$themeId'
     | '/_app/stores/$storeId/collections/'
     | '/_app/stores/$storeId/customers/'
     | '/_app/stores/$storeId/discounts/'
@@ -875,6 +888,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsTaxesRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId_/editor/$themeId': {
+      id: '/_app/stores/$storeId_/editor/$themeId';
+      path: '/stores/$storeId/editor/$themeId';
+      fullPath: '/stores/$storeId/editor/$themeId';
+      preLoaderRoute: typeof AppStoresStoreIdEditorThemeIdRouteImport;
+      parentRoute: typeof AppRoute;
+    };
     '/_app/stores/$storeId/content/menus/': {
       id: '/_app/stores/$storeId/content/menus/';
       path: '/content/menus';
@@ -1008,12 +1028,14 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute;
   AppStoresStoreIdRouteRoute: typeof AppStoresStoreIdRouteRouteWithChildren;
   AppStoresNewRoute: typeof AppStoresNewRoute;
+  AppStoresStoreIdEditorThemeIdRoute: typeof AppStoresStoreIdEditorThemeIdRoute;
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppStoresStoreIdRouteRoute: AppStoresStoreIdRouteRouteWithChildren,
   AppStoresNewRoute: AppStoresNewRoute,
+  AppStoresStoreIdEditorThemeIdRoute: AppStoresStoreIdEditorThemeIdRoute,
 };
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren);

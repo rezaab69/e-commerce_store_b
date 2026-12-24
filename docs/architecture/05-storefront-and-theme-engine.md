@@ -317,7 +317,7 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 
 ## 11. Draft mode and preview
 
-- The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user. The Storefront API reads it from `X-Preview-Token` since P3-WP3; the editor gets one with P5.1.3.
+- The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user. The Storefront API reads it from `X-Preview-Token` since P3-WP3; the editor gets one from `POST /themes/{id}/preview-session` since P5-WP1. It lasts an hour, and the editor replaces it after 50 minutes, which loads the preview again on the same page.
 - The storefront accepts the token as a URL parameter. In draft mode it renders that instance instead of the published one, bypasses all caches, sends `noindex`, and allows framing only by the admin origin. Since P3-WP4 the parameter is `preview`. Draft pages are answered with these headers:
   - `Cache-Control: private, no-store`;
   - `X-Robots-Tag: noindex, nofollow`;
@@ -343,7 +343,7 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 
 ### 12.2 Bridge protocol
 
-Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin on both sides.
+Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin and window on both sides. Version 1 (P5-WP1, `@sb/contracts/editor-bridge`) has `ready`, `selected`, `navigated`, `select`, `navigate` and `refresh`; `patch`, `set-theme-vars` and `section-error` come with P5-WP3.
 
 | Direction | Message | Purpose |
 | --- | --- | --- |
@@ -357,11 +357,21 @@ Messages are exchanged with `postMessage`, carry a protocol version, and are acc
 | Preview → editor | `navigated` | The preview moved to another page; the editor switches template context |
 | Preview → editor | `section-error` | A section failed to render in draft mode |
 
+How version 1 behaves:
+
+- **What an element is.** A section or block is named by its template or section group, its section and its block, since identifiers repeat between templates. In draft mode every section, and `<main>`, carries `data-sb-template`; live pages do not.
+- **`ready` and `navigated`.** Every load sends `ready`. `navigated` is for a page that changed its address without loading. The path never carries the preview token.
+- **Clicks.** The first click on an element selects it and does nothing else. On what is selected already, a click does what it does in the store, so links can be followed. Key presses always do.
+- **Outlines** are drawn over the page, not on its elements, so no theme can hide or move them.
+- **`refresh`** renders the page again in place (`router.refresh()`), which keeps scroll position and selection.
+- **No greeting.** A page that loads without a `ready` is not one of the preview: another site, the checkout and account pages, which refuse every frame, or an expired preview. The editor says so and offers the home page.
+- **Not in a frame** the bridge does nothing. Live pages do not load it.
+
 ### 12.3 How a change becomes visible
 
 1. The merchant changes a setting. The document store applies it as a patch and records the inverse patch for undo.
 2. If the setting supports instant preview, the editor sends `patch` (or `set-theme-vars`) at once — the preview updates within the NFR-PERF-08 budget of 150 ms.
-3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version.
+3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version (`PATCH …/settings` and `PATCH …/templates/{key}` since P5-WP1; debouncing comes with P5-WP3). `copy` is not supported: a short patch of copies could grow a document without limit.
 4. If the change needs server rendering, the editor sends `refresh` after the save succeeds; the preview re-renders the affected content with the new draft and keeps scroll position and selection.
 5. Structural changes (add, remove, reorder) always follow the save-then-refresh path.
 
@@ -372,7 +382,7 @@ Messages are exchanged with `postMessage`, carry a protocol version, and are acc
 - **Publish** copies the working copy over the published instance in one database transaction, records a revision, emits `theme.published`, and removes the working copy. Publishing a different theme from the library swaps the `published` role in one transaction.
 - Since P3-WP2 the Admin API does this: a working copy starts with its instance's settings, templates and their versions, so a client's `ETag` stays valid across its creation, and the instance's settings and templates are read and written through it from then on. Every publish takes a per-store advisory lock first, so publishes of a store happen one after another, then locks the published row and the instance it publishes; an edit locks what it writes for share, so a publish waits for the edits in flight, and an edit that finds its working copy published meanwhile answers `409`. Publishing a draft that has a working copy (a theme that was published and edited, then replaced) publishes the working copy's state.
 - **Revisions** are snapshots taken at each publish (and on demand). Restoring a revision loads it into the working copy for review; it goes live only when published.
-- **Undo and redo** operate on the session's patch history (bounded) and flow through the same save and preview path.
+- **Undo and redo** operate on the session's patch history (bounded to 100 changes) and flow through the same save and preview path.
 
 ### 12.5 Concurrency and permissions
 

@@ -2457,7 +2457,64 @@
         "systemSans": "The device’s sans-serif",
         "systemSerif": "The device’s serif",
         "videoPlaceholder": "https://www.youtube.com/watch?v=…"
-      }
+      },
+      "customize": "Customize"
+    },
+    "editor": {
+      "exit": "Exit",
+      "exitLabel": "Exit the editor",
+      "loading": "Loading the editor…",
+      "roles": {
+        "published": "Live theme",
+        "draft": "Draft theme"
+      },
+      "page": "Page: {template}",
+      "templates": {
+        "index": "Home page",
+        "product": "Product",
+        "listCollections": "Collection list",
+        "collection": "Collection",
+        "search": "Search",
+        "page": "Page",
+        "blog": "Blog",
+        "article": "Article",
+        "policy": "Policy",
+        "cart": "Cart",
+        "password": "Password page",
+        "notFound": "Page not found"
+      },
+      "alternate": "{type}: {name}",
+      "structure": "Structure",
+      "headerGroup": "Header",
+      "template": "Template",
+      "footerGroup": "Footer",
+      "empty": "No sections",
+      "hidden": "Hidden",
+      "themeSettings": "Theme settings",
+      "inspector": "Inspector",
+      "sectionIn": "Section",
+      "blockIn": "Block in {section}",
+      "notEditable": "The settings of this element cannot be changed here yet.",
+      "themeSettingsHint": "Colors, fonts and layout for the whole store.",
+      "openThemeSettings": "Open theme settings",
+      "elementGone": "This element is no longer part of the page.",
+      "preview": "Preview",
+      "previewTitle": "Preview of the store",
+      "previewLoading": "Loading the preview…",
+      "refresh": "Refresh the preview",
+      "unreachable": "The preview cannot show this page",
+      "unreachableDescription": "It may lead out of the store or to the checkout, or the preview may have expired.",
+      "backToHome": "Back to the home page",
+      "device": "Screen size",
+      "devices": {
+        "desktop": "Desktop",
+        "tablet": "Tablet",
+        "mobile": "Mobile"
+      },
+      "zoom": "Zoom",
+      "zoomFit": "Fit",
+      "unreadable": "This theme cannot be edited here",
+      "unreadableDescription": "Its sections are in a form this version of the admin does not know."
     }
   },
   "email": {

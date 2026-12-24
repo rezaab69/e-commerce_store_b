@@ -295,6 +295,8 @@ Added to the API: `meilisearch` (meilisearch-js) 0.63.0 (MIT, no dependencies), 
 
 Added to `@sb/ui`: `@tanstack/react-table` 9.3.1 and `@tiptap/core`, `@tiptap/pm`, `@tiptap/react` and `@tiptap/starter-kit` 3.35.2, all MIT, the libraries §3 names for admin tables and rich text. The rich-text editor is exported on its own path (`@sb/ui/rich-text`), so only the screens that edit rich text load Tiptap.
 
+Added to `apps/admin` with the visual editor (P5-WP1): `zustand` 5.1.0 (MIT), the editor state library §3 names, as a vanilla store per open editor (`src/editor/document-store.ts`) read with `useStore`. JSON Patch and its inverses are our own, in `@sb/core`.
+
 | Finding | Consequence |
 | --- | --- |
 | TanStack Table 9 declares its features: `useTable({ features: tableFeatures({ rowSelectionFeature }), … })`, and column helpers take the features as a type parameter | `DataTable` declares row selection only; its rows are typed `TData extends RowData` |

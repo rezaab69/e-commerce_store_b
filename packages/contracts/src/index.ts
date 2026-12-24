@@ -224,6 +224,7 @@ export {
 } from './launch.ts';
 export {
   CatalogTheme,
+  createThemePreviewSession,
   deleteTheme,
   getTheme,
   getThemeCatalog,
@@ -234,6 +235,10 @@ export {
   installTheme,
   listThemes,
   listThemeTemplates,
+  PatchThemeSettingsRequest,
+  PatchThemeTemplateRequest,
+  patchThemeSettings,
+  patchThemeTemplate,
   publishTheme,
   TemplateKey,
   THEME_INSTANCE_NAME_MAX,
@@ -245,6 +250,7 @@ export {
   ThemeInstanceId,
   ThemeInstanceList,
   ThemeManifestAnswer,
+  ThemePreviewSession,
   ThemeSettings,
   ThemeTemplate,
   ThemeTemplateList,
@@ -258,6 +264,8 @@ export {
 } from './themes.ts';
 export {
   ManifestSettings,
+  ManifestStructure,
+  TemplateStructure,
   SETTING_ALIGNMENTS,
   SETTING_KINDS,
   SETTING_SPACINGS,
@@ -813,3 +821,4 @@ export {
   updatePaymentProvider,
   ZarinpalCredentials,
 } from './payments.ts';
+export { JSON_PATCH_MAX, JsonPatchBody } from './json-patch.ts';

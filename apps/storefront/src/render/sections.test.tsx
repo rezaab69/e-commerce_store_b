@@ -123,7 +123,7 @@ async function render(document: TemplateDocument, draft = false) {
   const template = resolveTemplate(document, theme.manifest);
   const stream = await renderToReadableStream(
     <main>
-      <TemplateSections template={template} options={optionsFor(draft)} />
+      <TemplateSections template={template} templateKey="index" options={optionsFor(draft)} />
     </main>,
     { onError: (error) => void errors.push(error) },
   );
@@ -203,6 +203,7 @@ describe('TemplateSections', () => {
     const stream = await renderToReadableStream(
       <main>
         <TemplateSections
+          templateKey="index"
           template={template}
           options={{ ...optionsFor(false), firstFlushWaitMs: 100 }}
         />
@@ -227,7 +228,7 @@ describe('TemplateSections', () => {
       skipped: [],
     };
     const stream = await renderToReadableStream(
-      <TemplateSections template={template} options={optionsFor(false)} />,
+      <TemplateSections template={template} templateKey="index" options={optionsFor(false)} />,
     );
     await stream.allReady;
     expect(await new Response(stream).text()).toBe('');

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 
 import { typeIdSchema } from './ids.ts';
+import { JsonPatchBody } from './json-patch.ts';
 import { listOf, pageQuery } from './list.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -150,6 +151,27 @@ export const ThemeManifestAnswer = z
 export const UpdateThemeTemplateRequest = z
   .strictObject({ document: TemplateDocument })
   .meta({ id: 'UpdateThemeTemplateRequest' });
+
+export const PatchThemeSettingsRequest = z
+  .strictObject({ patch: JsonPatchBody })
+  .meta({ id: 'PatchThemeSettingsRequest' });
+
+export const PatchThemeTemplateRequest = z
+  .strictObject({ patch: JsonPatchBody })
+  .meta({ id: 'PatchThemeTemplateRequest' });
+
+export const ThemePreviewSession = z
+  .object({
+    token: z.string().meta({
+      description:
+        'Goes in the `preview` parameter of the store’s addresses, or in `X-Preview-Token`.',
+    }),
+    expiresAt: Timestamp,
+  })
+  .meta({
+    id: 'ThemePreviewSession',
+    description: 'Shows one theme with its unpublished changes.',
+  });
 
 const storeParams = z.object({ storeId: StoreId });
 const instanceParams = storeParams.extend({ themeId: ThemeInstanceId });
@@ -305,6 +327,34 @@ export const updateThemeSettings = defineRoute({
   },
 });
 
+const A_PATCH =
+  'Needs `If-Match`: the version the patch was made for. The outcome is checked as a whole and ' +
+  'problems are named by their path in it; an operation that cannot be applied is 422 at ' +
+  '`patch[n]`, with the code `cannot_apply` or `test_failed`.';
+
+export const patchThemeSettings = defineRoute({
+  operationId: 'patchThemeSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: `${ONE_THEME_PATH}/settings`,
+  summary: 'Change a theme’s settings',
+  description: `Applies a JSON Patch to \`settings\`. ${A_PATCH} ${EDITS_GO_TO_THE_WORKING_COPY}`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.settings_changed',
+  versioned: true,
+  params: instanceParams,
+  body: PatchThemeSettingsRequest,
+  responses: {
+    200: ThemeSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(ThemeSettings),
+    422: Problem,
+  },
+});
+
 export const getThemeManifest = defineRoute({
   operationId: 'getThemeManifest',
   surface: 'admin',
@@ -379,6 +429,46 @@ export const updateThemeTemplate = defineRoute({
   },
 });
 
+export const patchThemeTemplate = defineRoute({
+  operationId: 'patchThemeTemplate',
+  surface: 'admin',
+  method: 'PATCH',
+  path: `${ONE_THEME_PATH}/templates/{key}`,
+  summary: 'Change a template',
+  description: `Applies a JSON Patch to \`document\`. ${A_PATCH} ${EDITS_GO_TO_THE_WORKING_COPY}`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.template_changed',
+  versioned: true,
+  params: templateParams,
+  body: PatchThemeTemplateRequest,
+  responses: {
+    200: ThemeTemplate,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(ThemeTemplate),
+    422: Problem,
+  },
+});
+
+export const createThemePreviewSession = defineRoute({
+  operationId: 'createThemePreviewSession',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/preview-session`,
+  summary: 'Start a preview session',
+  description:
+    'A token with which the store’s own addresses show this theme, its unpublished changes ' +
+    'included, for an hour. It is made for the caller and stored nowhere.',
+  tags,
+  permission: 'themes:read',
+  changesNothing: true,
+  idempotency: 'never',
+  params: instanceParams,
+  responses: { 200: ThemePreviewSession, 401: Problem, 403: Problem, 404: Problem },
+});
+
 export const publishTheme = defineRoute({
   operationId: 'publishTheme',
   surface: 'admin',
@@ -413,9 +503,12 @@ export const THEME_ROUTES = Object.freeze([
   deleteTheme,
   getThemeSettings,
   updateThemeSettings,
+  patchThemeSettings,
   getThemeManifest,
   listThemeTemplates,
   getThemeTemplate,
   updateThemeTemplate,
+  patchThemeTemplate,
+  createThemePreviewSession,
   publishTheme,
 ] as const);

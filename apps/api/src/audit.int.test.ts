@@ -337,6 +337,24 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       body: { document: current.body.document },
     });
   },
+  patchThemeSettings: async () => {
+    const { id } = await publishedTheme();
+    const current = await as(merchant.cookie)('GET', themesPath(`/${id}/settings`));
+    return harness.call('PATCH', themesPath(`/${id}/settings`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(current.body.version)}"` },
+      body: { patch: [{ op: 'add', path: '/colorAccent', value: '#0f0f0f' }] },
+    });
+  },
+  patchThemeTemplate: async () => {
+    const { id } = await publishedTheme();
+    const current = await as(merchant.cookie)('GET', themesPath(`/${id}/templates/index`));
+    return harness.call('PATCH', themesPath(`/${id}/templates/index`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(current.body.version)}"` },
+      body: { patch: [{ op: 'test', path: '/schemaVersion', value: 1 }] },
+    });
+  },
   publishTheme: async () => {
     const { id } = await changeThemeSettings();
     return as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
