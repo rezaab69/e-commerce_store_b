@@ -3,7 +3,7 @@
 // order's page.
 import { createHash } from 'node:crypto';
 
-import { CART_TOKEN_HEADER } from '@sb/contracts';
+import { CART_TOKEN_HEADER, SHOPPER_IP_HEADER } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { createFormatters } from '@sb/i18n';
 import { describe, expect, it } from 'vitest';
@@ -207,11 +207,13 @@ function fakeApi(answers: readonly (Response | Error)[]) {
       keys: parseKeyRing(`test:${'ab'.repeat(32)}`),
       storeId: 'store_01jxq6fd1ve7t9w5a8m2b3c4d5',
       cartToken,
+      shopperIp: '203.0.113.7',
       clock: { now: () => NOW },
       fetch: (input, init) => {
         const sent = new Headers(init?.headers);
         expect(sent.get('authorization')).toMatch(/^Bearer /);
         expect(sent.get(CART_TOKEN_HEADER)).toBe(cartToken);
+        expect(sent.get(SHOPPER_IP_HEADER)).toBe('203.0.113.7');
         expect(init?.cache).toBe('no-store');
         const { pathname } = new URL(input instanceof Request ? input.url : input);
         calls.push({
@@ -724,6 +726,7 @@ describe('paying (P4.7.5)', () => {
     [409, 'conflict', { meta: { reason: 'total_changed' } }, 'The total has changed.'],
     [503, 'provider_unavailable', {}, 'does not answer at the moment'],
     [402, 'payment_failed', {}, 'The payment did not go through'],
+    [429, 'rate_limited', {}, 'That was too quick'],
     [422, 'discount_not_applicable', { meta: { reason: 'usage_limit_reached' } }, 'used up'],
     [422, 'validation_error', { errors: [] }, 'Check the fields'],
     [

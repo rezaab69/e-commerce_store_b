@@ -50,6 +50,7 @@ The decisions made at the inception of the project are recorded together in [000
 | [ADR-020](0020-storefront-api-module.md) | The Storefront API is a module of its own, above the modules it reads | Accepted |
 | [ADR-021](0021-zarinpal-reference-gateway.md) | Zarinpal, a redirect gateway, is the reference payment provider | Accepted |
 | [ADR-022](0022-email-over-any-smtp-relay.md) | Email goes out over any SMTP relay, and bounces come back by email | Accepted |
+| [ADR-023](0023-staging-on-one-linux-server.md) | Staging runs on one Linux server, deployed by the pipeline with Docker Compose | Accepted |
 
 Decisions already scheduled for the future:
 

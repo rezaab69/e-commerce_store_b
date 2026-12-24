@@ -35,3 +35,7 @@
 /pnpm-workspace.yaml @rezaab69
 /apps/api/Dockerfile @rezaab69
 /apps/storefront/Dockerfile @rezaab69
+/apps/admin/Dockerfile @rezaab69
+/apps/admin/Caddyfile @rezaab69
+/infra/staging/ @rezaab69
+/tools/infra/src/deployed/ @rezaab69

@@ -74,7 +74,9 @@ export class StorefrontAdmission {
   /** Whose request it is, as far as this process knows without asking the database. */
   identify({ serviceToken, publishableKey }: Credentials): StorefrontClient | null {
     if (serviceToken !== undefined) {
-      return this.#claims(serviceToken) === null ? null : { kind: 'first_party' };
+      const claims = this.#claims(serviceToken);
+      if (claims === null) return null;
+      return { kind: 'first_party', store: 'host' in claims ? claims.host : claims.storeId };
     }
     const key = publishableKey === undefined ? undefined : this.#deps.keys.known(publishableKey);
     return key === undefined ? null : { kind: 'headless', storeId: key.storeId };

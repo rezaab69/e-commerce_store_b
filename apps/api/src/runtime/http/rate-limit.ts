@@ -4,7 +4,17 @@
 // instead of failing open or refusing every request.
 import { createHash } from 'node:crypto';
 
-import { type ApiSurface, isRateLimited, type RouteContract, storeScopeOf } from '@sb/contracts';
+import { isIP } from 'node:net';
+
+import {
+  type ApiSurface,
+  completeCheckout,
+  createPaymentSession,
+  isRateLimited,
+  type RouteContract,
+  SHOPPER_IP_HEADER,
+  storeScopeOf,
+} from '@sb/contracts';
 import type { Clock } from '@sb/core';
 
 import type { StorefrontClient } from '../tenant/storefront-context.ts';
@@ -35,6 +45,23 @@ export const RATE_LIMIT_RULES: Readonly<Partial<Record<ApiSurface, TokenBucketRu
 /** Changes of one cart, whichever client makes them (API design §8; P4-WP2). */
 export const CART_CHANGE_RULE: TokenBucketRule = Object.freeze({ ratePerSecond: 10, burst: 20 });
 
+/**
+ * What the storefront server sends for one shopper, whose address it names: as generous as a
+ * headless client's, since one address can be that of many shoppers behind a carrier's network.
+ */
+export const SHOPPER_RULE: TokenBucketRule = Object.freeze({ ratePerSecond: 50, burst: 100 });
+
+/**
+ * Attempts to pay or to order from one address in one store: each may hold stock, so a script must
+ * not hold all of it. Loose enough for the many shoppers behind one mobile network's address.
+ */
+export const CHECKOUT_RULE: TokenBucketRule = Object.freeze({ ratePerSecond: 1, burst: 60 });
+
+const CHECKOUT_ATTEMPTS: ReadonlySet<string> = new Set([
+  createPaymentSession.operationId,
+  completeCheckout.operationId,
+]);
+
 export interface RateLimiter {
   /** Takes a token from the bucket of `key`. */
   take(key: string, rule: TokenBucketRule): Promise<RateLimitVerdict>;
@@ -44,7 +71,10 @@ export interface RateLimiter {
 export interface LimitedRequest {
   /** The client's address, as `TRUST_PROXY_HOPS` resolves it. */
   readonly ip: string;
-  readonly headers: { readonly cookie?: string | undefined };
+  readonly headers: {
+    readonly cookie?: string | undefined;
+    readonly [SHOPPER_IP_HEADER]?: string | string[] | undefined;
+  };
   readonly params: unknown;
 }
 
@@ -55,8 +85,8 @@ export interface LimitedRequest {
  * hashed: Valkey holds no address, token or store identifier.
  *
  * In the Storefront API a headless client draws from a bucket of its store and address. The
- * storefront server is not limited: every shopper's request comes through its few addresses, and
- * it limits shoppers itself. A request whose credential this process does not know (`storefront`
+ * storefront server's few addresses are those of every shopper: what it sends for a shopper it
+ * names draws from that shopper's bucket, and the rest, such as pages it renders, is not limited. A request whose credential this process does not know (`storefront`
  * is `null`) draws from its address's bucket, so that made-up keys find no fresh one.
  */
 export function bucketOf(
@@ -67,7 +97,10 @@ export function bucketOf(
   const rule = RATE_LIMIT_RULES[route.surface];
   if (rule === undefined || !isRateLimited(route)) return null;
   if (storeScopeOf(route) === 'storefront') {
-    if (storefront?.kind === 'first_party') return null;
+    if (storefront?.kind === 'first_party') {
+      const shopper = shopperOf(request, storefront);
+      return shopper === null ? null : { key: bucketKey(route, shopper), rule: SHOPPER_RULE };
+    }
     const subject = storefront === null ? '' : `store:${storefront.storeId}|`;
     return { key: bucketKey(route, `${subject}ip:${request.ip}`), rule };
   }
@@ -94,6 +127,31 @@ export function cartBucketOf(
   return typeof cartId === 'string'
     ? { key: bucketKey(route, `cart:${cartId}`), rule: CART_CHANGE_RULE }
     : null;
+}
+
+/**
+ * The bucket an attempt to pay or to order draws from besides, for a shopper the storefront server
+ * names. A headless client may itself be a server of many shoppers, so only its own limit holds.
+ */
+export function checkoutBucketOf(
+  route: RouteContract,
+  request: LimitedRequest,
+  storefront: StorefrontClient | null,
+): { readonly key: string; readonly rule: TokenBucketRule } | null {
+  if (!CHECKOUT_ATTEMPTS.has(route.operationId)) return null;
+  const shopper = storefront?.kind === 'first_party' ? shopperOf(request, storefront) : null;
+  return shopper === null
+    ? null
+    : { key: bucketKey(route, `checkout:${shopper}`), rule: CHECKOUT_RULE };
+}
+
+/** The shopper of a store whose address the storefront server names, if it names one. */
+function shopperOf(
+  { headers }: LimitedRequest,
+  { store }: Extract<StorefrontClient, { kind: 'first_party' }>,
+): string | null {
+  const named = headers[SHOPPER_IP_HEADER];
+  return typeof named === 'string' && isIP(named) !== 0 ? `store:${store}|shopper:${named}` : null;
 }
 
 function bucketKey(route: RouteContract, subject: string): string {

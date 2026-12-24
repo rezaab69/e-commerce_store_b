@@ -142,7 +142,10 @@ describe('a service token', () => {
       previewToken: undefined,
       origin: undefined,
     });
-    expect(admission.identify(credentials(valid))).toEqual({ kind: 'first_party' });
+    expect(admission.identify(credentials(valid))).toEqual({
+      kind: 'first_party',
+      store: 'lamps.stores.localhost',
+    });
 
     for (const token of ['', 'nonsense', `${valid}x`, preview(storeA)]) {
       expect(await admit({ serviceToken: token }), token).toMatchObject({

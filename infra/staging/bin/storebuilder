@@ -1,0 +1,658 @@
+#!/usr/bin/env bash
+# Runs StoreBuilder on one server (P0-WP8, ADR-023; runbook: docs/operations/staging.md). Every
+# release brings its own copy of this file, so a release is always started, checked and stopped by
+# the scripts it was tested with; /usr/local/sbin/storebuilder finds the right copy.
+#
+#   storebuilder deploy <commit>     start a release beside the live one, check it, switch to it
+#   storebuilder rollback [commit]   the same with a release that is still on the server
+#   storebuilder restart             the live release again, with settings changed in site.env
+#   storebuilder status              what runs, since when, and the last backup
+#   storebuilder check               ask the live release as a shopper and a browser do
+#   storebuilder platform <…>        the platform's command line (also: events, flags)
+#   storebuilder backup              a full copy of the database, the uploads and the settings
+#   storebuilder restore <…>         see restore --help
+#   storebuilder logs <service>      follow api, worker, storefront, admin, postgres, edge, …
+set -euo pipefail
+
+ROOT=${SB_ROOT:-/opt/storebuilder}
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+CONFIG=$ROOT/config
+STATE=$ROOT/state
+SECRETS=$CONFIG/secrets.env
+export SB_RUN=$ROOT/run
+export SB_BACKUPS=$ROOT/backups
+export SB_PREFIX=${SB_PREFIX:-sb}
+# How many releases stay on the server to go back to, the live one included.
+KEEP_RELEASES=3
+# A release must become healthy within this time, and stay so for the next.
+HEALTH_TIMEOUT=${SB_HEALTH_TIMEOUT:-180}
+HEALTH_STABLE=${SB_HEALTH_STABLE:-15}
+umask 077
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+fail() {
+  printf 'FAILED: %s\n' "$*" >&2
+  exit 1
+}
+is_commit() { [[ $1 =~ ^[0-9a-f]{40}$ ]]; }
+
+# ---- Settings ---------------------------------------------------------------------------------
+
+# value <file> <name> [default]: a NAME=value line, read and never run. Quotes around it are dropped.
+value() {
+  local line=''
+  if [ -f "$1" ]; then line=$(sed -n "s/^$2=//p" "$1" | tail -n 1); fi
+  line=${line%$'\r'}
+  if [[ $line =~ ^\"(.*)\"$ || $line =~ ^\'(.*)\'$ ]]; then line=${BASH_REMATCH[1]}; fi
+  printf '%s' "${line:-${3:-}}"
+}
+site() { value "$CONFIG/site.env" "$@"; }
+secret() { value "$SECRETS" "$1"; }
+
+load_site() {
+  [ -f "$CONFIG/site.env" ] || fail "$CONFIG/site.env is missing; see infra/staging/site.env.example"
+  local name domain='^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$'
+  SB_PLATFORM_DOMAIN=$(site PLATFORM_DOMAIN)
+  SB_STORES_DOMAIN=$(site STORES_DOMAIN)
+  SB_IMAGE=$(site IMAGE)
+  for name in SB_PLATFORM_DOMAIN SB_STORES_DOMAIN; do
+    [[ ${!name} =~ $domain ]] || fail "$CONFIG/site.env: ${name#SB_} must be a lowercase domain name"
+  done
+  [[ $SB_IMAGE =~ ^[a-z0-9./:_-]+$ ]] || fail "$CONFIG/site.env: IMAGE must name the images, such as ghcr.io/<owner>/storebuilder"
+  # No store may share a site with the admin (ADR-013).
+  case ".$SB_STORES_DOMAIN" in *".$SB_PLATFORM_DOMAIN") fail "STORES_DOMAIN must not be under PLATFORM_DOMAIN" ;; esac
+  case ".$SB_PLATFORM_DOMAIN" in *".$SB_STORES_DOMAIN") fail "PLATFORM_DOMAIN must not be under STORES_DOMAIN" ;; esac
+  TLS=$(site TLS public)
+  SB_HTTP_PORT=$(site HTTP_PORT 80)
+  SB_HTTPS_PORT=$(site HTTPS_PORT 443)
+  SB_POSTGRES_VOLUME=$(cat "$STATE/postgres-volume" 2>/dev/null || printf '%s-postgres' "$SB_PREFIX")
+  export SB_PLATFORM_DOMAIN SB_STORES_DOMAIN SB_IMAGE SB_HTTP_PORT SB_HTTPS_PORT SB_POSTGRES_VOLUME
+}
+
+# The secrets are made here, once, and never leave the server (P0.8.4). One that exists is kept.
+make_secrets() {
+  touch "$SECRETS"
+  local name made
+  need() {
+    name=$1
+    if [ -z "$(secret "$name")" ]; then
+      made=$("${@:2}")
+      printf '%s=%s\n' "$name" "$made" >>"$SECRETS"
+      say "Made $name"
+    fi
+  }
+  # shellcheck disable=SC2329 # both are called by name, through need
+  hex() { openssl rand -hex "$1"; }
+  # shellcheck disable=SC2329
+  ring() { printf 'k1:%s' "$(openssl rand -hex 32)"; }
+  for name in POSTGRES_PASSWORD MIGRATOR_PASSWORD RUNTIME_PASSWORD SYSTEM_PASSWORD VALKEY_PASSWORD \
+    MEILISEARCH_MASTER_KEY STORAGE_SECRET_KEY GRAFANA_PASSWORD CHECK_PASSWORD; do
+    need "$name" hex 24
+  done
+  need STORAGE_ACCESS_KEY hex 10
+  need IMGPROXY_KEY hex 32
+  need IMGPROXY_SALT hex 32
+  for name in STOREFRONT_SERVICE_KEYS PREVIEW_TOKEN_KEYS CREDENTIAL_KEYS; do need "$name" ring; done
+}
+
+# put <file> [mode owner]: writes standard input, replacing the file at once.
+put() {
+  mkdir -p "$(dirname "$1")"
+  cat >"$1.new"
+  chmod "${2:-600}" "$1.new"
+  if [ -n "${3:-}" ]; then chown "$3" "$1.new"; fi
+  mv "$1.new" "$1"
+}
+# A folder that a container's own user reads. Its files say themselves who reads them.
+open_folder() { mkdir -p "$1" && chmod 755 "$1"; }
+
+platform_settings() {
+  local run=$SB_RUN
+  mkdir -p "$run/env" "$STATE"
+  chmod 711 "$ROOT" "$run"
+  open_folder "$run/edge"
+  open_folder "$run/postgres"
+  open_folder "$run/valkey"
+  open_folder "$run/monitoring"
+  open_folder "$run/alertmanager"
+  open_folder "$run/metrics"
+  open_folder "$run/authority"
+  mkdir -p "$SB_BACKUPS/postgres/wal" "$SB_BACKUPS/postgres/base" "$SB_BACKUPS/files"
+  chmod 711 "$SB_BACKUPS"
+  chown -R 999:999 "$SB_BACKUPS/postgres"
+
+  put "$run/env/edge.env" <<EOF
+PLATFORM_DOMAIN=$SB_PLATFORM_DOMAIN
+STORES_DOMAIN=$SB_STORES_DOMAIN
+EOF
+  put "$run/env/postgres.env" <<EOF
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=$(secret POSTGRES_PASSWORD)
+EOF
+  put "$run/env/meilisearch.env" <<EOF
+MEILI_ENV=production
+MEILI_MASTER_KEY=$(secret MEILISEARCH_MASTER_KEY)
+MEILI_NO_ANALYTICS=true
+EOF
+  put "$run/env/storage.env" <<EOF
+RUSTFS_ACCESS_KEY=$(secret STORAGE_ACCESS_KEY)
+RUSTFS_SECRET_KEY=$(secret STORAGE_SECRET_KEY)
+RUSTFS_VOLUMES=/data
+RUSTFS_ADDRESS=:9000
+RUSTFS_CONSOLE_ENABLE=false
+EOF
+  put "$run/env/imgproxy.env" <<EOF
+IMGPROXY_KEY=$(secret IMGPROXY_KEY)
+IMGPROXY_SALT=$(secret IMGPROXY_SALT)
+IMGPROXY_USE_S3=true
+IMGPROXY_S3_ENDPOINT=http://storage:9000
+IMGPROXY_S3_ENDPOINT_USE_PATH_STYLE=true
+IMGPROXY_S3_ALLOWED_BUCKETS=storebuilder-media
+IMGPROXY_ALLOWED_SOURCES=s3://storebuilder-media/
+AWS_ACCESS_KEY_ID=$(secret STORAGE_ACCESS_KEY)
+AWS_SECRET_ACCESS_KEY=$(secret STORAGE_SECRET_KEY)
+AWS_REGION=us-east-1
+EOF
+  put "$run/env/grafana.env" <<EOF
+GF_SECURITY_ADMIN_PASSWORD=$(secret GRAFANA_PASSWORD)
+GF_ANALYTICS_REPORTING_ENABLED=false
+GF_ANALYTICS_CHECK_FOR_UPDATES=false
+GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
+GF_PLUGINS_PREINSTALL_DISABLED=true
+GF_USERS_ALLOW_SIGN_UP=false
+EOF
+  # Queues live here: nothing is evicted, and every write reaches the disk within a second.
+  put "$run/valkey/valkey.conf" 400 999:999 <<EOF
+requirepass $(secret VALKEY_PASSWORD)
+appendonly yes
+maxmemory 512mb
+maxmemory-policy noeviction
+EOF
+  put "$run/postgres/archive-wal.sh" 444 <"$HERE/postgres/archive-wal.sh"
+
+  put "$run/edge/Caddyfile" 444 <"$HERE/caddy/Caddyfile"
+  if [ "$TLS" = internal ]; then
+    # Its own authority, for a rehearsal without public names: no browser trusts it.
+    printf 'local_certs\nskip_install_trust\n'
+  else
+    printf 'email %s\n' "$(site ACME_EMAIL "admin@$SB_PLATFORM_DOMAIN")"
+  fi | put "$run/edge/options" 444
+  if [ ! -f "$run/edge/live" ]; then live_routes a | put "$run/edge/live" 444; fi
+
+  put "$run/monitoring/prometheus.yaml" 444 <"$HERE/monitoring/prometheus.yaml"
+  put "$run/monitoring/telemetry.yaml" 444 <"$HERE/monitoring/telemetry.yaml"
+  local folder
+  for folder in alerts grafana/datasources grafana/dashboards; do
+    mkdir -p "$run/monitoring/$folder"
+    find "$run/monitoring/$folder" -type f -delete
+    cp "$HERE/monitoring/$folder"/* "$run/monitoring/$folder/"
+  done
+  chmod -R a+rX,u+w "$run/monitoring"
+  alert_routes | put "$run/alertmanager/alertmanager.yaml" 400 65534:65534
+}
+
+# Who hears of an alert: a mailbox through a relay, or, until one is set, the server's own inbox.
+alert_routes() {
+  local user password
+  user=$(site ALERT_SMTP_USER)
+  password=$(site ALERT_SMTP_PASSWORD)
+  cat <<EOF
+global:
+  smtp_smarthost: '$(site ALERT_SMTP_HOST mailpit:1025)'
+  smtp_from: '$(site ALERT_FROM "alerts@$SB_PLATFORM_DOMAIN")'
+  smtp_require_tls: $(if [ -n "$(site ALERT_SMTP_HOST)" ]; then echo true; else echo false; fi)
+EOF
+  if [ -n "$user" ]; then
+    printf "  smtp_auth_username: '%s'\n  smtp_auth_password: '%s'\n" "${user//\'/\'\'}" "${password//\'/\'\'}"
+  fi
+  cat <<EOF
+route:
+  receiver: operator
+  group_by: [alertname]
+  repeat_interval: 12h
+receivers:
+  - name: operator
+    email_configs:
+      - to: '$(site ALERT_EMAIL "operator@$SB_PLATFORM_DOMAIN")'
+        send_resolved: true
+EOF
+}
+
+live_routes() { # <slot>
+  cat <<EOF
+(live_api) {
+	reverse_proxy api-$1:4000
+}
+(live_storefront) {
+	reverse_proxy storefront-$1:3000
+}
+(live_admin) {
+	reverse_proxy admin-$1:8080
+}
+EOF
+}
+
+# The settings of the release's processes: each gets only what it needs (security §8).
+app_settings() { # <folder>
+  local env=$1 valkey smtp name optional
+  valkey=redis://:$(secret VALKEY_PASSWORD)@valkey:6379
+  smtp=$(site SMTP_URL smtp://mailpit:1025)
+  {
+    cat <<EOF
+APP_ENV=staging
+HOST=0.0.0.0
+PLATFORM_DOMAIN=$SB_PLATFORM_DOMAIN
+STORES_DOMAIN=$SB_STORES_DOMAIN
+ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+DATABASE_URL=postgres://sb_runtime:$(secret RUNTIME_PASSWORD)@postgres:5432/storebuilder
+VALKEY_URL=$valkey
+TRUST_PROXY_HOPS=1
+SMTP_URL=$smtp
+EMAIL_FROM=$(site EMAIL_FROM "StoreBuilder staging <no-reply@$SB_PLATFORM_DOMAIN>")
+STORAGE_ENDPOINT=http://storage:9000
+STORAGE_PUBLIC_ENDPOINT=https://media.$SB_STORES_DOMAIN
+STORAGE_BUCKET=storebuilder-media
+STORAGE_ACCESS_KEY_ID=$(secret STORAGE_ACCESS_KEY)
+STORAGE_SECRET_ACCESS_KEY=$(secret STORAGE_SECRET_KEY)
+STORAGE_FORCE_PATH_STYLE=true
+IMGPROXY_URL=https://cdn.$SB_STORES_DOMAIN
+IMGPROXY_KEY=$(secret IMGPROXY_KEY)
+IMGPROXY_SALT=$(secret IMGPROXY_SALT)
+MEILISEARCH_URL=http://meilisearch:7700
+MEILISEARCH_API_KEY=$(secret MEILISEARCH_API_KEY)
+STOREFRONT_SERVICE_KEYS=$(secret STOREFRONT_SERVICE_KEYS)
+PREVIEW_TOKEN_KEYS=$(secret PREVIEW_TOKEN_KEYS)
+CREDENTIAL_KEYS=$(secret CREDENTIAL_KEYS)
+OTEL_EXPORTER_OTLP_ENDPOINT=http://telemetry:4318
+EOF
+    for name in BOUNCE_ADDRESS BOUNCE_MAILBOX_URL ERROR_TRACKING_DSN; do
+      optional=$(site "$name")
+      if [ -n "$optional" ]; then printf '%s=%s\n' "$name" "$optional"; fi
+    done
+    trust_authority
+  } | put "$env/api.env"
+  # Only the worker may cross stores (data model §1.1).
+  put "$env/worker.env" <<EOF
+SYSTEM_DATABASE_URL=postgres://sb_system:$(secret SYSTEM_PASSWORD)@postgres:5432/storebuilder
+EOF
+  {
+    cat <<EOF
+APP_ENV=staging
+STORES_DOMAIN=$SB_STORES_DOMAIN
+ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+STORES_SCHEME=https
+VALKEY_URL=$valkey
+STOREFRONT_SERVICE_KEYS=$(secret STOREFRONT_SERVICE_KEYS)
+TRUST_PROXY_HOPS=1
+OTEL_EXPORTER_OTLP_ENDPOINT=http://telemetry:4318
+EOF
+    optional=$(site ERROR_TRACKING_DSN)
+    if [ -n "$optional" ]; then printf 'ERROR_TRACKING_DSN=%s\n' "$optional"; fi
+  } | put "$env/storefront.env"
+  put "$env/admin.env" <<EOF
+VITE_API_BASE_URL=/api
+VITE_STORES_DOMAIN=$SB_STORES_DOMAIN
+VITE_STOREFRONT_URL=https://{domain}
+EOF
+  put "$env/migrate.env" <<EOF
+MIGRATOR_DATABASE_URL=postgres://sb_migrator:$(secret MIGRATOR_PASSWORD)@postgres:5432/storebuilder
+SYSTEM_DATABASE_URL=postgres://sb_system:$(secret SYSTEM_PASSWORD)@postgres:5432/storebuilder
+EOF
+  {
+    cat <<EOF
+PLATFORM_DOMAIN=$SB_PLATFORM_DOMAIN
+STORES_DOMAIN=$SB_STORES_DOMAIN
+MEILISEARCH_URL=http://meilisearch:7700
+MEILISEARCH_MASTER_KEY=$(secret MEILISEARCH_MASTER_KEY)
+STORAGE_ENDPOINT=http://storage:9000
+STORAGE_BUCKET=storebuilder-media
+STORAGE_ACCESS_KEY_ID=$(secret STORAGE_ACCESS_KEY)
+STORAGE_SECRET_ACCESS_KEY=$(secret STORAGE_SECRET_KEY)
+MAIL_URL=http://mailpit:8025
+CHECK_PASSWORD=$(secret CHECK_PASSWORD)
+EOF
+    trust_authority
+  } | put "$env/tasks.env"
+}
+trust_authority() {
+  if [ "$TLS" = internal ]; then printf 'NODE_EXTRA_CA_CERTS=/etc/storebuilder/authority/root.crt\n'; fi
+}
+
+# ---- Containers -------------------------------------------------------------------------------
+
+# Every command that starts services needs it, or Compose would take the service for a changed one.
+valkey_settings() {
+  SB_VALKEY_SETTINGS=$(sha256sum "$SB_RUN/valkey/valkey.conf" | cut -c1-16)
+  export SB_VALKEY_SETTINGS
+}
+
+platform() { docker compose --project-name "$SB_PREFIX-platform" --file "$HERE/compose.platform.yaml" "$@"; }
+
+# app <slot> <commit> <compose arguments>: a release, by the files it brought.
+app() {
+  local slot=$1 release=$2
+  shift 2
+  SB_SLOT=$slot SB_RELEASE=$release SB_APP_ENV=$ROOT/releases/$release/env \
+    docker compose --project-name "$SB_PREFIX-app-$slot" --file "$ROOT/releases/$release/compose.app.yaml" "$@"
+}
+
+# task <commit> <env file> <command>: a command that ends, in the API's image of a release.
+task() {
+  local release=$1 env=$2
+  shift 2
+  docker run --rm --pull never --network "$SB_PREFIX-data" --network "$SB_PREFIX-edge" \
+    --cap-drop ALL --security-opt no-new-privileges --memory 768m \
+    --env-file "$ROOT/releases/$release/env/$env" \
+    --volume "$ROOT/releases/$release/tasks:/app/apps/api/tasks:ro" \
+    --volume "$SB_RUN/authority:/etc/storebuilder/authority:ro" \
+    "$SB_IMAGE-api:$release" "$@"
+}
+
+live() { cat "$STATE/live" 2>/dev/null || true; }           # "<slot> <commit>", or nothing
+previous() { cat "$STATE/previous" 2>/dev/null || true; }
+record() { printf '%s %s %s\n' "$(date -u +%FT%TZ)" "$1" "$2" >>"$STATE/history"; }
+
+# ---- Deployment -------------------------------------------------------------------------------
+
+start_platform() {
+  valkey_settings
+  if ! docker volume inspect "$SB_POSTGRES_VOLUME" >/dev/null 2>&1; then
+    # A database that was there and is gone is not a reason to begin with an empty one.
+    [ ! -f "$STATE/live" ] || fail "the database's volume $SB_POSTGRES_VOLUME is missing; see the runbook, Restore"
+    docker volume create "$SB_POSTGRES_VOLUME" >/dev/null
+  fi
+  # A service whose definition did not change keeps running.
+  platform up --detach --wait --wait-timeout 300 --quiet-pull --remove-orphans
+  platform kill --signal HUP prometheus alertmanager
+  if [ "$TLS" = internal ]; then
+    platform exec -T edge cat /data/caddy/pki/authorities/local/root.crt | put "$SB_RUN/authority/root.crt" 444
+  fi
+}
+
+# Roles, database and extensions: the same script as in development, and as harmless to repeat.
+prepare_database() {
+  {
+    printf "\\\\set db_name 'storebuilder'\n"
+    printf "\\\\set migrator_password '%s'\n" "$(secret MIGRATOR_PASSWORD)"
+    printf "\\\\set runtime_password '%s'\n" "$(secret RUNTIME_PASSWORD)"
+    printf "\\\\set system_password '%s'\n" "$(secret SYSTEM_PASSWORD)"
+    cat "$HERE/postgres/bootstrap.sql"
+  } | platform exec -T postgres psql --no-psqlrc --quiet --tuples-only --no-align \
+    --set=ON_ERROR_STOP=1 --username=postgres --dbname=postgres --file=-
+}
+
+reload_edge() { platform exec -T edge caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | grep -v '"level":"info"' || true; }
+
+switch_to() { # <slot>
+  live_routes "$1" | put "$SB_RUN/edge/live" 444
+  reload_edge
+}
+
+# Every container of a slot runs, was never restarted, and is healthy where it can say so.
+PROBLEM=
+slot_is_well() { # <slot> <commit>
+  local ids id name state restarts health
+  ids=$(app "$1" "$2" ps --all --quiet)
+  [ "$(wc -w <<<"$ids")" = 4 ] || { PROBLEM="not every service has a container"; return 1; }
+  for id in $ids; do
+    read -r name state restarts health < <(docker inspect --format \
+      '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}healthy{{end}}' "$id")
+    if [ "$restarts" != 0 ]; then PROBLEM="the $name crashed and was restarted"; return 2; fi
+    if [ "$state" = exited ]; then PROBLEM="the $name stopped"; return 2; fi
+    if [ "$state" != running ] || [ "$health" != healthy ]; then PROBLEM="the $name is $state, $health"; return 1; fi
+  done
+}
+wait_well() { # <slot> <commit>
+  local deadline=$((SECONDS + HEALTH_TIMEOUT)) since='' code
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    code=0
+    slot_is_well "$1" "$2" || code=$?
+    if [ "$code" = 2 ]; then return 1; fi
+    if [ "$code" != 0 ]; then
+      since=''
+    elif [ -z "$since" ]; then
+      since=$SECONDS
+    elif [ $((SECONDS - since)) -ge "$HEALTH_STABLE" ]; then
+      return 0
+    fi
+    sleep 1
+  done
+  PROBLEM="${PROBLEM:-not stable} after $HEALTH_TIMEOUT seconds"
+  return 1
+}
+
+# The live release, asked from outside its own network: TLS, routes, the version, a purchase.
+check_live() { # <commit>
+  local authority=() host=admin.$SB_PLATFORM_DOMAIN
+  if [ "$TLS" = internal ]; then authority=(--cacert "$SB_RUN/authority/root.crt"); fi
+  # The published port. The first certificate takes a moment.
+  curl --silent --show-error --fail --output /dev/null --max-time 10 --retry 12 --retry-delay 5 --retry-all-errors \
+    "${authority[@]}" --resolve "$host:$SB_HTTPS_PORT:127.0.0.1" "https://$host:$SB_HTTPS_PORT/api/readyz" || return 1
+  task "$1" tasks.env node tasks/deployed/cli.ts check "$1"
+}
+
+# Not local: the trap below reads them after the function is gone.
+activate() { # <commit> <deploy|rollback>
+  commit=$1 kind=$2 slot=a before=$(live)
+  read -r was_slot was <<<"$before" || true
+  if [ "${was_slot:-}" = a ]; then slot=b; fi
+
+  # Until the check has passed, whatever ends this leaves the live release where it was.
+  SWITCHED=
+  # shellcheck disable=SC2329 # called by the trap below
+  back_out() {
+    local code=$?
+    trap - EXIT
+    trap '' INT TERM HUP PIPE
+    set +e
+    printf '\nThe last lines of %s:\n' "$commit" >&2
+    app "$slot" "$commit" logs --no-color --tail 15 2>&1 | cut -c1-400 >&2
+    printf '\nThe %s of %s FAILED: %s\n' "$kind" "$commit" "${PROBLEM:-a step above failed}" >&2
+    if [ -n "$was" ] && [ -n "$SWITCHED" ]; then
+      printf 'Switching back to %s\n' "$was" >&2
+      switch_to "$was_slot"
+      # It never stopped: it only has to be asked.
+      if check_live "$was" >&2; then
+        printf 'Rolled back: %s is live again.\n' "$was" >&2
+      else
+        printf 'THE ROLLBACK FAILED TOO. STAGING MAY BE DOWN.\n' >&2
+      fi
+    elif [ -n "$was" ]; then
+      printf 'The live release, %s, was not touched.\n' "$was" >&2
+    fi
+    app "$slot" "$commit" down --timeout 20 >/dev/null 2>&1
+    record "$kind-failed" "$commit"
+    [ "$code" != 0 ] || code=1
+    exit "$code"
+  }
+  trap back_out EXIT
+  trap 'PROBLEM=interrupted; exit 1' INT TERM HUP
+
+  step "Start $commit beside ${was:-nothing} (slot $slot)"
+  app "$slot" "$commit" up --detach --force-recreate --remove-orphans --quiet-pull
+  wait_well "$slot" "$commit" || exit 1
+  say "Healthy for $HEALTH_STABLE seconds"
+
+  step "Switch to $commit"
+  SWITCHED=1
+  switch_to "$slot"
+  PROBLEM='the check of the live release'
+  # Its last line, repeated at the end, says what failed.
+  local said
+  said=$(mktemp)
+  if ! check_live "$commit" 2>"$said"; then
+    cat "$said" >&2
+    PROBLEM="the check of the live release: $(tail -n 1 "$said")"
+    rm -f "$said"
+    exit 1
+  fi
+  rm -f "$said"
+  PROBLEM=
+
+  printf '%s %s\n' "$slot" "$commit" | put "$STATE/live"
+  if [ -n "$was" ] && [ "$was" != "$commit" ]; then printf '%s\n' "$before" | put "$STATE/previous"; fi
+  ln -sfn "$ROOT/releases/$commit" "$ROOT/current"
+  record "$kind" "$commit"
+  trap - EXIT INT TERM HUP
+  # What the old release still answers, it finishes.
+  if [ -n "$was" ]; then app "$was_slot" "$was" down --timeout 40; fi
+  printf '\nDeployed: %s is live.\n' "$commit"
+}
+
+one_at_a_time() {
+  mkdir -p "$STATE"
+  exec 9>"$STATE/lock"
+  flock --nonblock 9 || fail "another deployment, backup or restore is running"
+}
+
+has_images() {
+  local kind
+  for kind in api worker storefront admin; do
+    docker image inspect "$SB_IMAGE-$kind:$1" >/dev/null 2>&1 || return 1
+  done
+}
+
+deploy() {
+  commit=${1:-}
+  is_commit "$commit" || fail "usage: storebuilder deploy <commit, 40 characters>"
+  one_at_a_time
+  load_site
+  step "Images of $commit"
+  if ! has_images "$commit"; then
+    for kind in api worker storefront admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
+  fi
+
+  step "Settings"
+  make_secrets
+  if [ -z "$(secret MEILISEARCH_API_KEY)" ]; then
+    # Meilisearch derives it from the master key and the identifier the key is made with.
+    printf 'MEILISEARCH_API_KEY=%s\n' "$(secret MEILISEARCH_MASTER_KEY |
+      docker run --rm --interactive --pull never --network none --volume "$HERE/tasks:/app/apps/api/tasks:ro" \
+        "$SB_IMAGE-api:$commit" node tasks/deployed/cli.ts search-key)" >>"$SECRETS"
+  fi
+  platform_settings
+  app_settings "$HERE/env"
+  # The release's own validators must accept them, before anything is started or migrated.
+  local files=(--env-file "$HERE/env/api.env")
+  for kind in api worker; do
+    if [ "$kind" = worker ]; then files+=(--env-file "$HERE/env/worker.env"); fi
+    docker run --rm --pull never --network none "${files[@]}" "$SB_IMAGE-$kind:$commit" \
+      node --input-type=module -e 'const { loadApiEnv } = await import("/app/apps/api/dist/env.js");
+        try { loadApiEnv({ envFile: "/dev/null" }); } catch (error) { console.error(error.message); process.exit(1); }' ||
+      fail "the $kind does not accept its settings; nothing was changed"
+  done
+  say "Accepted"
+
+  step "Services"
+  start_platform
+  reload_edge
+  prepare_database
+  task "$commit" tasks.env node tasks/deployed/cli.ts prepare
+
+  step "Migrations"
+  task "$commit" migrate.env node /app/packages/db/src/cli.ts migrate
+
+  activate "$commit" deploy
+  forget_old_releases
+}
+
+rollback() {
+  local now
+  commit=${1:-}
+  one_at_a_time
+  load_site
+  if [ -z "$commit" ]; then read -r _ commit <<<"$(previous)" || true; fi
+  [ -n "$commit" ] || fail "no release was live before this one"
+  is_commit "$commit" || fail "usage: storebuilder rollback [commit, 40 characters]"
+  read -r _ now <<<"$(live)" || true
+  [ "$commit" != "$now" ] || fail "$commit is live already"
+  if [ ! -d "$ROOT/releases/$commit" ] || ! has_images "$commit"; then
+    fail "$commit is no longer on this server; deploy it instead"
+  fi
+  # Migrations are never undone: the release before works with what the next one added (§6.3).
+  activate "$commit" rollback
+}
+
+restart() {
+  local now
+  read -r _ now <<<"$(live)" || true
+  [ -n "$now" ] || fail "nothing is live"
+  deploy "$now"
+}
+
+forget_old_releases() {
+  local now before release kind kept=0
+  read -r _ now <<<"$(live)" || true
+  read -r _ before <<<"$(previous)" || true
+  while read -r release; do
+    is_commit "$release" || continue
+    if [ "$release" = "$now" ] || [ "$release" = "$before" ]; then continue; fi
+    kept=$((kept + 1))
+    if [ "$kept" -le $((KEEP_RELEASES - 2)) ]; then continue; fi
+    rm -rf "${ROOT:?}/releases/$release"
+    for kind in api worker storefront admin release; do
+      docker image rm "$SB_IMAGE-$kind:$release" >/dev/null 2>&1 || true
+    done
+    say "Removed $release"
+  done < <(ls -1t "$ROOT/releases")
+}
+
+status() {
+  load_site
+  local slot commit
+  read -r slot commit <<<"$(live)" || true
+  say "Live:      ${commit:-nothing} ${slot:+(slot $slot)}"
+  say "Before it: $(previous | cut -d' ' -f2)"
+  say "Database:  volume $SB_POSTGRES_VOLUME"
+  say "Backup:    $(tail -n 1 "$STATE/backups" 2>/dev/null || echo none yet)"
+  say "Disk:      $(df -h --output=avail,pcent "$ROOT" | tail -n 1 | xargs) used"
+  step Services
+  platform ps --all --format 'table {{.Service}}\t{{.Status}}'
+  if [ -n "$commit" ]; then app "$slot" "$commit" ps --all --format 'table {{.Service}}\t{{.Status}}'; fi
+  step "Last deployments"
+  tail -n 5 "$STATE/history" 2>/dev/null || say none
+}
+
+check() {
+  load_site
+  local commit
+  read -r _ commit <<<"$(live)" || true
+  [ -n "$commit" ] || fail "nothing is live"
+  check_live "$commit"
+}
+
+in_worker() { # the operators' commands of the live release
+  load_site
+  local slot commit script=$1
+  shift
+  read -r slot commit <<<"$(live)" || true
+  [ -n "$commit" ] || fail "nothing is live"
+  app "$slot" "$commit" exec -T worker node "scripts/$script.ts" "$@"
+}
+
+logs() {
+  load_site
+  local slot commit service=${1:-}
+  read -r slot commit <<<"$(live)" || true
+  case $service in
+    api | worker | storefront | admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
+    '') fail "usage: storebuilder logs <service>" ;;
+    *) platform logs --follow --tail 100 "$service" ;;
+  esac
+}
+
+# shellcheck source=backups.sh
+. "$HERE/bin/backups.sh"
+
+command=${1:-}
+if [ $# -gt 0 ]; then shift; fi
+case $command in
+  deploy | rollback | restart | status | check | logs | backup | restore | watch) "$command" "$@" ;;
+  platform) in_worker platform "$@" ;;
+  events | flags) in_worker "$command" "$@" ;;
+  *)
+    sed -n '2,/^set -euo/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}"
+    [ -z "$command" ] || exit 2
+    ;;
+esac

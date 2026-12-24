@@ -321,7 +321,7 @@ function refusalOf(error: ApiError, { scope, cart }: Visit): string {
 }
 
 const isRefusal = (error: unknown): error is ApiError =>
-  hasStatus(error, 402, 409, 422, 503) && error.problem !== null;
+  hasStatus(error, 402, 409, 422, 429, 503) && error.problem !== null;
 
 /** Whether the cart is an order by now: its page answers. */
 const isCompleted = (error: ApiError) => reasonOf(error) === 'completed';

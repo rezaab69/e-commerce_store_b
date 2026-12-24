@@ -1,7 +1,7 @@
 // Settings of the admin app, and the only module here that reads them (engineering standards
-// §4.2). Vite builds VITE_ variables into the bundle, so they are public and fixed per build;
-// runtime configuration for deployed builds arrives with P0.8.3.
-import { validateEnv } from '@sb/config/env';
+// §4.2). All of them are public. One build serves every environment (P0.8.3): what `/config.js`
+// says at run time, which the admin's image answers, wins over the VITE_ variables Vite built in.
+import { type EnvSource, validateEnv } from '@sb/config/env';
 import { z } from 'zod';
 
 declare global {
@@ -10,6 +10,8 @@ declare global {
     readonly VITE_STORES_DOMAIN?: string;
     readonly VITE_STOREFRONT_URL?: string;
   }
+  /** Set by `/config.js`, which index.html loads before the app. */
+  var SB_ADMIN_CONFIG: Readonly<Record<string, string | undefined>> | undefined;
 }
 
 const adminEnvSchema = z.object({
@@ -38,13 +40,29 @@ const adminEnvSchema = z.object({
 export type AdminEnv = Readonly<z.output<typeof adminEnvSchema>>;
 
 /**
- * @throws {EnvValidationError} at start-up when a setting is invalid; the app does not render.
+ * The settings of the environment over those of the build, by name. An empty one is not set.
+ *
+ * @throws {EnvValidationError} when a setting is invalid.
  */
-export const env: AdminEnv = validateEnv(adminEnvSchema, {
-  VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
-  VITE_STORES_DOMAIN: import.meta.env.VITE_STORES_DOMAIN,
-  VITE_STOREFRONT_URL: import.meta.env.VITE_STOREFRONT_URL,
-});
+export function readAdminEnv(build: EnvSource, runtime: EnvSource = {}): AdminEnv {
+  const source: Record<string, string | undefined> = {};
+  for (const name of Object.keys(adminEnvSchema.shape)) {
+    source[name] = [runtime[name], build[name]].find(
+      (value) => value !== undefined && value !== '',
+    );
+  }
+  return validateEnv(adminEnvSchema, source);
+}
+
+/** Read at start-up: with an invalid setting the app does not render. */
+export const env: AdminEnv = readAdminEnv(
+  {
+    VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
+    VITE_STORES_DOMAIN: import.meta.env.VITE_STORES_DOMAIN,
+    VITE_STOREFRONT_URL: import.meta.env.VITE_STOREFRONT_URL,
+  },
+  globalThis.SB_ADMIN_CONFIG,
+);
 
 /** Where shoppers see the store whose primary domain is `domain`. */
 export function storefrontUrl(domain: string): string {

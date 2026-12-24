@@ -1,0 +1,105 @@
+# The edge of a server (infrastructure §4, §5): TLS and the routes to the release that is live.
+# bin/storebuilder writes two files beside this one: `options` says how certificates are made, and
+# `live` says which slot is live, and is replaced, with a reload, when a release takes over.
+#
+# Caddy sets X-Forwarded-For to the address it was called from, whatever the client sent: it is the
+# one proxy the API and the storefront trust (TRUST_PROXY_HOPS=1).
+{
+	import options
+	# A certificate for a store's address is made on its first visit, for stores that exist.
+	on_demand_tls {
+		ask http://127.0.0.1:5591/check
+	}
+	metrics
+}
+
+import live
+
+(common) {
+	encode zstd gzip
+	header ?Strict-Transport-Security "max-age=63072000"
+	header -Server
+}
+
+{$PLATFORM_DOMAIN} {
+	import common
+	redir https://admin.{$PLATFORM_DOMAIN}{uri}
+}
+
+admin.{$PLATFORM_DOMAIN} {
+	import common
+	# The admin reaches the API on its own origin.
+	handle_path /api/* {
+		import live_api
+	}
+	handle {
+		import live_admin
+	}
+}
+
+api.{$PLATFORM_DOMAIN} {
+	import common
+	import live_api
+}
+
+# Pre-signed uploads from the admin and downloads of exports, straight from the storage. What
+# merchants upload is never on the admin's site.
+media.{$STORES_DOMAIN} {
+	header ?Strict-Transport-Security "max-age=63072000"
+	header X-Content-Type-Options nosniff
+	header Content-Security-Policy "default-src 'none'; sandbox"
+	request_body {
+		max_size 100MB
+	}
+	reverse_proxy storage:9000
+}
+
+cdn.{$STORES_DOMAIN} {
+	import common
+	reverse_proxy imgproxy:8080
+}
+
+{$STORES_DOMAIN}, *.{$STORES_DOMAIN} {
+	tls {
+		on_demand
+	}
+	import common
+	import live_storefront
+}
+
+# Whether a certificate may be made: only the storefront knows which stores there are.
+http://127.0.0.1:5591 {
+	bind 127.0.0.1
+	# Names of the platform under the stores' domain, which are no stores.
+	@platform {
+		path /check
+		query domain={$STORES_DOMAIN} domain=cdn.{$STORES_DOMAIN} domain=media.{$STORES_DOMAIN}
+	}
+	handle @platform {
+		respond 200
+	}
+	@store {
+		path /check
+		expression {query.domain}.endsWith('.{$STORES_DOMAIN}')
+	}
+	handle @store {
+		rewrite * /
+		reverse_proxy 127.0.0.1:5592 {
+			header_up Host {query.domain}
+		}
+	}
+	handle {
+		respond 403
+	}
+}
+
+# Any host: with an address here, Caddy would answer other names itself, with an empty 200.
+http://:5592 {
+	bind 127.0.0.1
+	import live_storefront
+}
+
+# For Prometheus, on the private network only: this port is not published.
+:9180 {
+	metrics
+}

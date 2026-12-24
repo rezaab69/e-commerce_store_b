@@ -1,0 +1,90 @@
+# One release of the application (P0.8.2, ADR-023). It runs twice while a release replaces another:
+# bin/storebuilder starts the new one beside the old as the project `sb-app-a` or `sb-app-b`, and
+# the edge moves to it once it proves healthy. The services of a slot are named by the slot, so
+# the storefront of a release only ever talks to the API of the same release.
+
+x-service: &service
+  restart: unless-stopped
+  # Pulled before anything starts, while the registry's login is at hand.
+  pull_policy: never
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  stop_grace_period: 40s
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: '5' }
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 90s
+  start_interval: 1s
+
+services:
+  api:
+    <<: *service
+    image: ${SB_IMAGE:?}-api:${SB_RELEASE:?}
+    env_file: [{ path: '${SB_APP_ENV:?}/api.env', format: raw }]
+    environment: &release
+      RELEASE_COMMIT: ${SB_RELEASE:?}
+    mem_limit: 768m
+    networks: &networks
+      data:
+      edge: { aliases: ['api-${SB_SLOT:?}'] }
+    volumes: &authority
+      - ${SB_RUN:?}/authority:/etc/storebuilder/authority:ro
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:4000/readyz').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+
+  worker:
+    <<: *service
+    image: ${SB_IMAGE:?}-worker:${SB_RELEASE:?}
+    env_file:
+      - { path: '${SB_APP_ENV:?}/api.env', format: raw }
+      - { path: '${SB_APP_ENV:?}/worker.env', format: raw }
+    environment: *release
+    mem_limit: 768m
+    networks: [data, edge]
+    volumes: *authority
+
+  storefront:
+    <<: *service
+    image: ${SB_IMAGE:?}-storefront:${SB_RELEASE:?}
+    env_file: [{ path: '${SB_APP_ENV:?}/storefront.env', format: raw }]
+    environment:
+      RELEASE_COMMIT: ${SB_RELEASE:?}
+      API_URL: http://api-${SB_SLOT:?}:4000
+    mem_limit: 1g
+    networks:
+      data:
+      edge: { aliases: ['storefront-${SB_SLOT:?}'] }
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/healthz/api').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+
+  admin:
+    <<: *service
+    image: ${SB_IMAGE:?}-admin:${SB_RELEASE:?}
+    env_file: [{ path: '${SB_APP_ENV:?}/admin.env', format: raw }]
+    mem_limit: 128m
+    networks:
+      edge: { aliases: ['admin-${SB_SLOT:?}'] }
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8080/healthz']
+
+networks:
+  edge: { name: '${SB_PREFIX:-sb}-edge', external: true }
+  data: { name: '${SB_PREFIX:-sb}-data', external: true }

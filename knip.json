@@ -32,6 +32,9 @@
       "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]
     },
     "packages/*": {},
+    "tools/infra": {
+      "entry": ["src/deployed/cli.ts"]
+    },
     "tools/*": {}
   }
 }

@@ -1,6 +1,6 @@
 # Infrastructure & Operations
 
-> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Tech stack](02-tech-stack.md) · [Security & compliance](07-security-and-compliance.md) · [ADR-013, ADR-015](../adr/0001-foundational-decisions.md)
+> **Status:** Baseline v1.0 · **Date:** 2026-11-15 · **Related:** [System architecture](01-system-architecture.md) · [Tech stack](02-tech-stack.md) · [Security & compliance](07-security-and-compliance.md) · [ADR-013, ADR-015](../adr/0001-foundational-decisions.md) · [ADR-023](../adr/0023-staging-on-one-linux-server.md)
 
 ## 1. Principles
 
@@ -22,6 +22,18 @@
 | **Production** | Real merchants | Real; live providers | Promotion from staging |
 
 Staging uses its own `PLATFORM_DOMAIN` and `STORES_DOMAIN`, so cookies, TLS and custom-hostname flows are exercised exactly as in production.
+
+**Staging is one Linux server** ([ADR-023](../adr/0023-staging-on-one-linux-server.md)), described in `infra/staging/` and operated by its [runbook](../operations/staging.md). It runs the images of §6.2 with the services of the table in §4, in their self-managed form:
+
+| Capability | On the staging server |
+| --- | --- |
+| Edge | Caddy: certificates by itself, stores' on their first visit and only for stores that exist; HSTS, compression, routes. No CDN |
+| Application | Two slots of `api`, `worker`, `storefront` and `admin`; the edge points at one |
+| Data stores | PostgreSQL, Valkey, Meilisearch and RustFS on a network without a way out; no port published |
+| Images, email | imgproxy; Mailpit, which catches every email |
+| Secrets | Made on the server by the first deployment, in files only root reads; each process gets its own |
+| Monitoring | Prometheus with the rules of `infra/alerts/`, Alertmanager, Grafana with one overview, Jaeger; all reached through an SSH tunnel |
+| Backups | A full copy each night and every change within five minutes, for a restore to any moment of seven days; a copy elsewhere is optional |
 
 ## 3. Local development
 
@@ -124,8 +136,8 @@ The steps run as parallel jobs of GitHub Actions, each a required check of `main
 ### 6.2 On merge to `main`
 
 1. Build container images, tagged with the commit, with a software bill of materials.
-2. Deploy to staging: run migrations as a pre-deploy job, then a rolling update.
-3. Run smoke tests and a synthetic purchase in a staging store.
+2. Deploy to staging: check the settings, run the migrations, start the release beside the live one, and switch the edge to it once it stays healthy.
+3. Run smoke tests and a synthetic purchase in a staging store; switch back by itself when any of it fails.
 4. Promote to production — a manual approval until the pipeline has earned trust, automatic afterwards.
 5. Production rollout as a canary: a small share of traffic for ten minutes, with automatic rollback if error rate or latency regress, then full rollout.
 
@@ -190,7 +202,7 @@ How the signals are produced (P0-WP7; package `@sb/telemetry`):
 
 **Alerting policy:** page on fast error-budget burn (the budget for the month would be gone within about two days) and on any order-integrity violation; open a ticket on slow burn; never page on a cause when a symptom alert already covers it. Every page links to a runbook.
 
-Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fires on and what it leaves alone. `pnpm alerts:check` runs both with promtool, and refuses an alert whose runbook section does not exist; the pipeline runs it with the workflow checks. The first file, `commerce.yaml` (P4-WP12), covers order integrity, payment providers, checkout success and the time to an order. Nothing evaluates the rules yet: that needs the monitoring of P0-WP8.
+Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fires on and what it leaves alone. `pnpm alerts:check` runs both with promtool, and refuses an alert whose runbook section does not exist; the pipeline runs it with the workflow checks. The first file, `commerce.yaml` (P4-WP12), covers order integrity, payment providers, checkout success and the time to an order. The second, `platform.yaml` (P0-WP8), covers the server, its services, the queues, the search index and the backups. Prometheus evaluates both on staging.
 
 ## 10. Backups and disaster recovery
 
@@ -226,7 +238,7 @@ Each runbook states symptoms, checks, actions and escalation. Required before GA
 
 Deploy and rollback · failed migration · database failover and point-in-time restore · Valkey loss and outbox re-publication · search rebuild · queue backlog · payment provider outage · email provider outage · custom-domain and certificate problems · traffic spike or denial of service · leaked credential · suspected cross-tenant exposure · store suspension and reinstatement.
 
-Runbooks live in `docs/operations/`. Written so far: [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
+Runbooks live in `docs/operations/`. Written so far: [staging server](../operations/staging.md) — set-up, deploy, rollback, failed migration, restore, search rebuild, queues, leaked secrets; [payment anomalies](../operations/payment-anomalies.md); [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
 
 ## 13. Cost management
 

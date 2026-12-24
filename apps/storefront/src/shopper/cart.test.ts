@@ -170,7 +170,7 @@ async function ask(
         ? {}
         : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     }),
-    api: (cartToken) => createCartApi({ ...api, cartToken }),
+    api: (cartToken) => createCartApi({ ...api, cartToken, shopperIp: null }),
     product: (id) => {
       if (product instanceof Error) return Promise.reject(product);
       return Promise.resolve(id === PRODUCT ? product : null);

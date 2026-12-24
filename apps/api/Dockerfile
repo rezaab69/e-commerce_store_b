@@ -59,6 +59,10 @@ USER node
 
 # ---- Worker: background jobs ----------------------------------------------------------------
 FROM runtime AS worker
+# The operators' commands, `pnpm platform`, `events` and `flags`, for a server without the
+# repository (P0-WP8): they need the system database, which the worker alone has.
+COPY --from=build /repo/apps/api/src ./src
+COPY --from=build /repo/apps/api/scripts ./scripts
 # The telemetry preload runs first; stack traces are mapped to the TypeScript sources.
 CMD ["node", "--enable-source-maps", "--import", "./dist/telemetry.js", "dist/worker.js"]
 

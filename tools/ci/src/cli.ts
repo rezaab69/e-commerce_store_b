@@ -46,6 +46,7 @@ import {
   scannerImage,
   secretScanArgs,
   workflowAuditArgs,
+  shellLintArgs,
   workflowLintArgs,
 } from './scanners.ts';
 
@@ -182,10 +183,19 @@ function code(): number {
   return docker(codeScanArgs(image('semgrep'), ROOT));
 }
 
+const SERVER_SCRIPTS = [
+  'infra/staging/bin/storebuilder',
+  'infra/staging/bin/storebuilder-shim',
+  'infra/staging/provision.sh',
+  'infra/staging/rehearse.sh',
+  'infra/staging/postgres/archive-wal.sh',
+];
+
 function workflows(): number {
   const lint = docker(workflowLintArgs(image('actionlint'), ROOT));
+  const scripts = docker(shellLintArgs(image('actionlint'), ROOT, SERVER_SCRIPTS));
   const audit = docker(workflowAuditArgs(image('zizmor'), ROOT));
-  return lint === 0 && audit === 0 ? 0 : 1;
+  return lint === 0 && scripts === 0 && audit === 0 ? 0 : 1;
 }
 
 /** Every rule file with its tests, and a runbook that exists behind every alert. */
