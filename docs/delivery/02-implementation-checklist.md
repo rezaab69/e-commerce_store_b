@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 9 | 3 | In progress |
+| P5 | Visual builder, content and domains | 9 | 4 | In progress |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **38** | |
+| | **Total** | **82** | **39** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2076,13 +2076,25 @@ Notes: Completed on 2026-12-24. **Verify:** `e2e/quality/editor.quality.ts` agai
 
 **Covers:** THM-007, THM-008, THM-009, THM-011 · **Depends on:** P5-WP3 · **Spec:** [Storefront §12.4–12.6][theme]
 
-- [ ] P5.4.1 — Undo and redo; autosave; unsaved indicator; discard
-- [ ] P5.4.2 — Publish in one transaction with a change summary; blocked while any template is invalid
-- [ ] P5.4.3 — Revisions: snapshot on publish, history, restore into the working copy
-- [ ] P5.4.4 — Theme library: add from the catalog, duplicate, rename, delete, publish another instance
-- [ ] P5.4.5 — Shareable preview links: create, expire, revoke
-- [ ] P5.4.6 — Presence indicator and version-conflict handling
-- [ ] Verify — journey J3 passes end to end; restoring a revision and publishing updates the storefront within five seconds
+- [x] P5.4.1 — Undo and redo; autosave; unsaved indicator; discard
+- [x] P5.4.2 — Publish in one transaction with a change summary; blocked while any template is invalid
+- [x] P5.4.3 — Revisions: snapshot on publish, history, restore into the working copy
+- [x] P5.4.4 — Theme library: add from the catalog, duplicate, rename, delete, publish another instance
+- [x] P5.4.5 — Shareable preview links: create, expire, revoke
+- [x] P5.4.6 — Presence indicator and version-conflict handling
+- [x] Verify — journey J3 passes end to end; restoring a revision and publishing updates the storefront within five seconds
+
+Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor-lifecycle.spec.ts`, desktop and mobile, does journey J3: a section added from the catalog, its text and image edited, moved, looked at on a phone's width and published; then the first version restored and published. Against the built admin and storefront shoppers saw each publish after 0.5 to 2.1 seconds, over ten runs. The pipeline runs that journey on development servers, so the five seconds are checked by `e2e/quality/publish.quality.ts` on the built ones. NFR-PERF-08 still holds with the new top bar: 66 to 68 ms and 492 to 637 ms at the 95th percentile, over two runs.
+
+- **Discard is for the published theme.** Its unpublished changes are a working copy, which discarding deletes. A draft has no other state to go back to but its history, so the action is off there.
+- **The first publish keeps two revisions**: what was published, and the state the store began with, which nobody had published. Without it the first restore would have nothing to go back to.
+- **Restoring does not ask.** What it replaces is kept as an `autosave` revision. Revisions on demand (`manual`) are not offered; THM-008 asks for those of a publish.
+- **Merging after a conflict** happens by itself where the changes do not meet, and the editor says so. A list counts as one place, so two people who both reorder a page get the conflict, not a guess.
+- **Undo by key** does not work while focus is inside the preview, whose keys the admin does not see, nor in a text field, which undoes its own typing. The buttons work always.
+- **Removing a section still asks first** (the follow-up of P5-WP2): undo is there now, but only until the editor is closed.
+- **Preview links** show the theme as it is when they are opened, and last at most 30 days. The page for a refused token now speaks of links that ended, not of an hour.
+- **Presence** is asked for every 20 seconds and kept in Valkey only. Its route runs outside a unit of work, so that no transaction waits for Valkey.
+- **`themes.int.test.ts`** starts each test with a fresh rate limit. On `main` it had failed once after P5-WP3, when a fast runner spent the burst of its one session.
 
 ### P5-WP5 — Global styles, presets and custom code
 

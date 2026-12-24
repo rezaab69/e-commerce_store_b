@@ -10,6 +10,7 @@ import {
   appError,
   applyPatch,
   err,
+  type FieldIssue,
   invariant,
   type JsonPatch,
   notFoundError,
@@ -25,6 +26,7 @@ import {
   validateThemeSettings,
 } from '@sb/theme-sdk/document';
 
+import { changesBetween, sameContent, type StateChanges, type ThemeContent } from './changes.ts';
 import { fieldIssuesOf, sanitizeSettings, sanitizeTemplate } from './documents.ts';
 import type {
   CatalogEntry,
@@ -33,9 +35,11 @@ import type {
   InstanceRecord,
   JsonObject,
   LibraryInstance,
+  RevisionRecord,
   TemplateRecord,
   ThemeActor,
   ThemesDependencies,
+  ThemeSnapshot,
 } from './ports.ts';
 
 /** The theme every new store starts with (P3.2.3). */
@@ -80,6 +84,13 @@ export interface SettingsView {
   readonly version: number;
 }
 
+/** What publishing an instance would change, and what keeps it from being published (P5.4.2). */
+export interface ChangesView extends StateChanges {
+  /** For a draft: the published instance whose place it would take. */
+  readonly replaces: { readonly id: Uuid; readonly name: string } | null;
+  readonly problems: readonly FieldIssue[];
+}
+
 /** The outcome of a change at an expected version: done, or the resource as it is now. */
 export type Versioned<T, C = T> =
   { readonly kind: 'done'; readonly value: T } | { readonly kind: 'conflict'; readonly current: C };
@@ -105,15 +116,22 @@ function patched(document: unknown, patch: JsonPatch): Result<unknown, AppError>
 
 const THEME = 'Theme';
 const TEMPLATE = 'Template';
+const REVISION = 'Revision';
 
 const PUBLISHED_MEANWHILE = appError(
   'conflict',
-  'The theme was published while you were editing it. Reload it and make your change again.',
+  'The theme was published, or its changes discarded, while you were editing it. Reload it and ' +
+    'make your change again.',
 );
+
+const NOTHING_TO_DISCARD = appError('conflict', 'This theme has no unpublished changes.', {
+  meta: { reason: 'nothing_to_discard' },
+});
 
 const NOTHING_TO_PUBLISH = appError(
   'conflict',
   'This theme is published and has no unpublished changes.',
+  { meta: { reason: 'nothing_to_publish' } },
 );
 
 const PUBLISHED_CANNOT_BE_DELETED = appError(
@@ -121,11 +139,30 @@ const PUBLISHED_CANNOT_BE_DELETED = appError(
   'The published theme cannot be deleted. Publish another theme first.',
 );
 
-function snapshotOf(settings: JsonObject, templates: readonly TemplateRecord[]): JsonObject {
+function snapshotOf({ settings, templates }: ThemeContent): ThemeSnapshot {
   return {
     settings,
     templates: Object.fromEntries(templates.map(({ key, document }) => [key, document])),
   };
+}
+
+function contentOf({ settings, templates }: ThemeSnapshot): ThemeContent {
+  return {
+    settings,
+    templates: Object.entries(templates).map(([key, document]) => ({ key, document })),
+  };
+}
+
+/** What keeps `content` from being published: its problems against the theme's manifest. */
+function problemsOf({ settings, templates }: ThemeContent, manifest: ThemeManifest): FieldIssue[] {
+  const checked = validateThemeSettings(settings, manifest);
+  return [
+    ...(checked.ok ? [] : fieldIssuesOf('settings', checked.error)),
+    ...templates.flatMap(({ key, document }) => {
+      const result = validateTemplate(document, manifest, { key });
+      return result.ok ? [] : fieldIssuesOf(`templates.${key}`, result.error);
+    }),
+  ];
 }
 
 type InsertDependencies = Pick<ThemesDependencies, 'clock' | 'themes'>;
@@ -404,22 +441,9 @@ export class ThemeUseCases {
     if (workingCopy !== null) await repository.lock(workingCopy.id);
     if (instance.role === 'published' && workingCopy === null) return err(NOTHING_TO_PUBLISH);
 
-    const source = workingCopy ?? instance;
-    const state = {
-      settings: source.settings,
-      templates: await repository.templates(source.id),
-    };
+    const state = await this.#stateOf(workingCopy ?? instance);
     const { manifest } = await this.#major(instance);
-    const issues = fieldIssuesOf(
-      'settings',
-      ((result) => (result.ok ? [] : result.error))(
-        validateThemeSettings(state.settings, manifest),
-      ),
-    );
-    for (const template of state.templates) {
-      const result = validateTemplate(template.document, manifest, { key: template.key });
-      if (!result.ok) issues.push(...fieldIssuesOf(`templates.${template.key}`, result.error));
-    }
+    const issues = problemsOf(state, manifest);
     if (issues.length > 0) {
       return err(
         validationError(issues, 'Some settings or templates are invalid; fix them first.'),
@@ -427,6 +451,10 @@ export class ThemeUseCases {
     }
 
     const now = this.#deps.clock.now();
+    if (instance.role === 'published' && (await repository.snapshot(id)) === null) {
+      // The state it was installed with, which nobody published: so that it can be restored too.
+      await this.#keep(id, 'publish', await this.#stateOf(instance), null, instance.createdAt);
+    }
     let published = instance;
     if (workingCopy !== null) {
       published = await repository.overwrite(id, state, now);
@@ -434,16 +462,188 @@ export class ThemeUseCases {
     }
     const replaced = instance.role === 'draft' ? (previous?.id ?? null) : null;
     if (instance.role === 'draft') published = await repository.swapPublished(id, replaced, now);
-    await repository.addRevision({
-      id: this.#deps.ids.next(),
-      instanceId: id,
-      kind: 'publish',
-      snapshot: snapshotOf(state.settings, state.templates),
-      createdBy: actor.type === 'user' ? actor.id : null,
-      now,
-    });
+    await this.#keep(id, 'publish', state, actor, now);
     await this.#deps.events.published({ instance: published, previous: replaced, occurredAt: now });
     return this.get(id);
+  }
+
+  /** What `publish` would change now, and what would make it refuse. */
+  async changes(id: Uuid): Promise<Result<ChangesView, AppError>> {
+    const found = await this.#editable(id);
+    if (found === null) return err(notFoundError(THEME));
+    const { instance, target } = found;
+    const state = await this.#stateOf(target);
+    const problems = problemsOf(state, (await this.#major(instance)).manifest);
+    if (instance.role === 'draft') {
+      const published = await this.#deps.themes().published();
+      return ok({
+        replaces: published === null ? null : { id: published.id, name: published.name },
+        settings: [],
+        templates: [],
+        problems,
+      });
+    }
+    const shown = target.id === instance.id ? state : await this.#stateOf(instance);
+    return ok({ replaces: null, ...changesBetween(shown, state), problems });
+  }
+
+  /** Deletes the working copy, so that the instance is as it was last published (P5.4.1). */
+  async discard(id: Uuid): Promise<Result<InstanceView, AppError>> {
+    const locked = await this.#lockWithCopy(id);
+    if (locked === null) return err(notFoundError(THEME));
+    if (locked.workingCopy === null) return err(NOTHING_TO_DISCARD);
+    await this.#dropCopy(locked.instance, locked.workingCopy);
+    return this.get(id);
+  }
+
+  /** Adds a draft with what the instance holds, its unpublished changes included (THM-009). */
+  async duplicate(storeId: Uuid, id: Uuid, name: string): Promise<Result<InstanceView, AppError>> {
+    const found = await this.#editable(id);
+    if (found === null) return err(notFoundError(THEME));
+    const repository = this.#deps.themes();
+    const allowed = await this.#deps.limits.allowsMore(storeId, await repository.count(), 1);
+    if (!allowed.ok) return allowed;
+    const { settings, templates } = await this.#stateOf(found.target);
+    const copy = this.#deps.ids.next();
+    await repository.insert({
+      id: copy,
+      themeId: found.instance.themeId,
+      major: found.instance.major,
+      name,
+      role: 'draft',
+      settings,
+      templates,
+      now: this.#deps.clock.now(),
+    });
+    return this.get(copy);
+  }
+
+  /** The instance's history, newest first (THM-008). */
+  async revisions(
+    id: Uuid,
+    after: CreatedPosition | null,
+    limit: number,
+  ): Promise<Result<RevisionRecord[], AppError>> {
+    if ((await this.#find(id)) === null) return err(notFoundError(THEME));
+    return ok(await this.#deps.themes().revisions(id, after, limit));
+  }
+
+  /**
+   * Makes a revision the unpublished state of the instance (P5.4.3): of its working copy, made when
+   * there is none, or of the draft itself. A template that the revision does not know stays. The
+   * unpublished state it replaces is kept as an `autosave` revision, unless the newest one holds it.
+   * It may be a state that is no longer valid; publishing it is refused then.
+   */
+  async restore(
+    id: Uuid,
+    revisionId: Uuid,
+    actor: ThemeActor,
+  ): Promise<Result<InstanceView, AppError>> {
+    const repository = this.#deps.themes();
+    const locked = await this.#lockWithCopy(id);
+    if (locked === null) return err(notFoundError(THEME));
+    const { instance, workingCopy } = locked;
+    const snapshot = await repository.snapshot(id, revisionId);
+    if (snapshot === null) return err(notFoundError(REVISION));
+
+    const now = this.#deps.clock.now();
+    const current = await this.#stateOf(workingCopy ?? instance);
+    const restored = {
+      settings: snapshot.settings,
+      templates: [
+        ...contentOf(snapshot).templates,
+        ...current.templates.filter(({ key }) => snapshot.templates[key] === undefined),
+      ].map(({ key, document }) => ({ key, document, version: 1 })),
+    };
+    if (sameContent(current, restored)) return this.get(id);
+    if (workingCopy !== null || instance.role === 'draft') {
+      const newest = await repository.snapshot(id);
+      if (newest === null || !sameContent(current, contentOf(newest))) {
+        await this.#keep(id, 'autosave', current, actor, now);
+      }
+    }
+    if (workingCopy !== null && sameContent(await this.#stateOf(instance), restored)) {
+      // What is published already: nothing is left to publish.
+      await this.#dropCopy(instance, workingCopy);
+      return this.get(id);
+    }
+    const target =
+      workingCopy ??
+      (instance.role === 'draft'
+        ? instance
+        : await repository.createWorkingCopy(instance, this.#deps.ids.next(), now));
+    await repository.overwrite(target.id, { ...restored, version: 1 }, now);
+    return this.get(id);
+  }
+
+  /** The settings and templates of an instance's own row, or a working copy's. */
+  async #stateOf(instance: InstanceRecord): Promise<{
+    readonly settings: JsonObject;
+    readonly version: number;
+    readonly templates: readonly TemplateRecord[];
+  }> {
+    return {
+      settings: instance.settings,
+      version: instance.version,
+      templates: await this.#deps.themes().templates(instance.id),
+    };
+  }
+
+  /** An instance of the library and its working copy, locked in the order a publish locks them. */
+  async #lockWithCopy(id: Uuid): Promise<{
+    readonly instance: InstanceRecord;
+    readonly workingCopy: InstanceRecord | null;
+  } | null> {
+    const repository = this.#deps.themes();
+    const instance = await repository.lock(id);
+    if (instance?.workingCopyOf !== null) return null;
+    const workingCopy = await repository.workingCopyOf(id);
+    return {
+      instance,
+      workingCopy: workingCopy === null ? null : await repository.lock(workingCopy.id),
+    };
+  }
+
+  /**
+   * Deletes the working copy. The versions of the instance go on from the copy's, so that an `ETag`
+   * a client has of the copy never names another document.
+   */
+  async #dropCopy(instance: InstanceRecord, workingCopy: InstanceRecord): Promise<void> {
+    const repository = this.#deps.themes();
+    const own = await this.#stateOf(instance);
+    const dropped = await this.#stateOf(workingCopy);
+    const templates = own.templates.map((template) => {
+      const other = dropped.templates.find(({ key }) => key === template.key);
+      if (other === undefined) return template;
+      const same = sameContent(
+        { settings: {}, templates: [template] },
+        { settings: {}, templates: [other] },
+      );
+      return { ...template, version: same ? other.version : other.version + 1 };
+    });
+    await repository.overwrite(
+      instance.id,
+      { settings: own.settings, version: dropped.version + 1, templates },
+      this.#deps.clock.now(),
+    );
+    await repository.deleteInstance(workingCopy.id);
+  }
+
+  async #keep(
+    instanceId: Uuid,
+    kind: 'publish' | 'autosave',
+    content: ThemeContent,
+    actor: ThemeActor | null,
+    now: Date,
+  ): Promise<void> {
+    await this.#deps.themes().addRevision({
+      id: this.#deps.ids.next(),
+      instanceId,
+      kind,
+      snapshot: snapshotOf(content),
+      createdBy: actor?.type === 'user' ? actor.id : null,
+      now,
+    });
   }
 
   /** An instance of the library; working copies are reached only through their instance. */
@@ -486,7 +686,10 @@ export class ThemeUseCases {
         this.#deps.clock.now(),
       );
     }
-    const locked = await repository.lockForEdit(writable.id);
+    const locked = await repository.lockForEdit(
+      writable.id,
+      template === undefined ? 'settings' : 'template',
+    );
     // A published instance is written only through its working copy: a draft that a publish made
     // the published one while this edit waited for its lock is not written.
     if (locked === null || (locked.workingCopyOf === null && locked.role === 'published')) {

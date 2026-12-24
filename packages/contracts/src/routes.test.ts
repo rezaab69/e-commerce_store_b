@@ -43,6 +43,7 @@ describe('ROUTE_CONTRACTS', () => {
     const calculations = ROUTE_CONTRACTS.filter(({ changesNothing }) => changesNothing);
     expect(calculations.map(({ operationId }) => operationId)).toEqual([
       'createThemePreviewSession',
+      'announceThemePresence',
       'calculateOrderRefund',
     ]);
     const problems = ROUTE_CONTRACTS.filter(({ surface, method, audit, changesNothing }) =>

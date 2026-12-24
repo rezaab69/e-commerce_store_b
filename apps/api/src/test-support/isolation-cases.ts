@@ -21,7 +21,8 @@ import { z } from 'zod';
 /**
  * The identifiers the two-store fixture provides for each store, by parameter name: the store, a
  * member of it (its owner), an open invitation to it, a media file of its library, a product, a
- * collection, a bulk job, its published theme and a template of it, and a publishable key; the
+ * collection, a bulk job, its published theme with a template, a revision and
+ * a preview link of it, and a publishable key; the
  * product and the collection as the Storefront API addresses them, by identifiers that no other
  * store has; the kind of resource a sitemap lists (`products`), the same in every store; and a
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
@@ -38,6 +39,8 @@ const FIXTURE_IDENTIFIERS = [
   'collectionId',
   'jobId',
   'themeId',
+  'revisionId',
+  'linkId',
   'key',
   'publishableKeyId',
   'productHandle',

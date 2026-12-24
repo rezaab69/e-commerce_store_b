@@ -20,6 +20,7 @@ import {
 } from 'react';
 import { useTranslations } from 'use-intl';
 
+import { previewAddress } from '../themes/preview-address.ts';
 import { type Device, frameLayout, type Size, type Zoom } from './frame-layout.ts';
 
 export interface PreviewHandle {
@@ -30,13 +31,6 @@ export interface PreviewHandle {
 const GREETING_MS = 8_000;
 /** How long the first page may take to load at all. */
 const FIRST_LOAD_MS = 30_000;
-
-/** The page at `path` of the store in draft mode; the token is the storefront's `preview`. */
-function previewAddress(storeUrl: string, path: string, token: string): string {
-  const url = new URL(path, storeUrl);
-  url.searchParams.set('preview', token);
-  return url.href;
-}
 
 function useSize(): [Ref<HTMLDivElement>, Size] {
   const paneRef = useRef<HTMLDivElement>(null);

@@ -37,6 +37,10 @@ export const ID_PREFIXES = Object.freeze({
   emailMessage: 'msg',
   theme: 'theme',
   themeInstance: 'thi',
+  /** A state of a theme kept in its history (`tenant.theme_revisions`). */
+  themeRevision: 'trev',
+  /** A link that shows an unpublished theme (`tenant.preview_links`). */
+  previewLink: 'pvl',
   template: 'tpl',
   page: 'page',
   blog: 'blog',

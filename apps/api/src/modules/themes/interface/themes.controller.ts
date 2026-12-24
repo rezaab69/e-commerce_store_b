@@ -4,19 +4,28 @@
 // all (P1.3.1, P1.4.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
+  announceThemePresence,
+  createPreviewLink,
   createThemePreviewSession,
   deleteTheme,
+  discardThemeChanges,
+  duplicateTheme,
   getTheme,
   getThemeCatalog,
+  getThemeChanges,
   getThemeManifest,
   getThemeSettings,
   getThemeTemplate,
   installTheme,
+  listPreviewLinks,
+  listThemeRevisions,
   listThemes,
   listThemeTemplates,
   patchThemeSettings,
   patchThemeTemplate,
   publishTheme,
+  restoreThemeRevision,
+  revokePreviewLink,
   type RouteInput,
   type RouteReplyBody,
   updateTheme,
@@ -36,26 +45,43 @@ import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
+import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
-import type { CatalogEntry, TemplateRecord, ThemeActor } from '../application/ports.ts';
+import { IdentityAccounts } from '../../identity/index.ts';
+import { PreviewLinks } from '../application/preview-links.ts';
+import type {
+  CatalogEntry,
+  PreviewLinkRecord,
+  TemplateRecord,
+  ThemeActor,
+  ThemePresence,
+} from '../application/ports.ts';
 import type { InstanceView, SettingsView, ThemeUseCases } from '../application/themes.ts';
 import type { PreviewSessions } from '../application/preview-sessions.ts';
-import { PREVIEW_SESSIONS, THEME_USE_CASES } from '../themes.tokens.ts';
+import { PREVIEW_SESSIONS, THEME_PRESENCE_STORE, THEME_USE_CASES } from '../themes.tokens.ts';
 
 type InstanceBody = RouteReplyBody<typeof getTheme, 200>;
 type CatalogThemeBody = RouteReplyBody<typeof getThemeCatalog, 200>['data'][number];
 type TemplateBody = RouteReplyBody<typeof getThemeTemplate, 200>;
 
 const LIBRARY_SORT = 'createdAt:asc';
+const HISTORY_SORT = 'createdAt:desc';
 const CREATED_POSITION = z.tuple([z.iso.datetime(), z.uuid()]);
 
+const NAMES = Object.freeze({
+  theme: 'Theme',
+  themeInstance: 'Theme',
+  themeRevision: 'Revision',
+  previewLink: 'Preview link',
+});
+
 /** The UUID of a TypeID the contract has checked; one of another kind is not found. */
-function uuidOf(entity: 'theme' | 'themeInstance', id: string): Uuid {
+function uuidOf(entity: keyof typeof NAMES, id: string): Uuid {
   const decoded = decodeTypeId(ID_PREFIXES[entity], id);
-  if (!decoded.ok) throw new AppErrorException(notFoundError('Theme'));
+  if (!decoded.ok) throw new AppErrorException(notFoundError(NAMES[entity]));
   return decoded.value;
 }
 
@@ -103,6 +129,16 @@ function templateBody(template: TemplateRecord): TemplateBody {
   };
 }
 
+function linkBody(
+  link: PreviewLinkRecord,
+): RouteReplyBody<typeof listPreviewLinks, 200>['data'][0] {
+  return {
+    id: encodeTypeId(ID_PREFIXES.previewLink, link.id),
+    createdAt: link.createdAt.toISOString(),
+    expiresAt: link.expiresAt.toISOString(),
+  };
+}
+
 /** The members of the patched object that a patch names, for the audit log. */
 function touched(patch: JsonPatch): string {
   const names = patch.flatMap(({ path }) => path.split('/').slice(1, 2));
@@ -113,13 +149,25 @@ function touched(patch: JsonPatch): string {
 export class ThemesController {
   readonly #useCases: ThemeUseCases;
   readonly #previews: PreviewSessions;
+  readonly #links: PreviewLinks;
+  readonly #presence: ThemePresence;
+  readonly #accounts: IdentityAccounts;
+  readonly #units: UnitOfWork;
 
   constructor(
     @Inject(THEME_USE_CASES) useCases: ThemeUseCases,
     @Inject(PREVIEW_SESSIONS) previews: PreviewSessions,
+    @Inject(PreviewLinks) links: PreviewLinks,
+    @Inject(THEME_PRESENCE_STORE) presence: ThemePresence,
+    @Inject(IdentityAccounts) accounts: IdentityAccounts,
+    @Inject(UnitOfWork) units: UnitOfWork,
   ) {
     this.#useCases = useCases;
     this.#previews = previews;
+    this.#links = links;
+    this.#presence = presence;
+    this.#accounts = accounts;
+    this.#units = units;
   }
 
   @Endpoint(getThemeCatalog)
@@ -333,5 +381,158 @@ export class ThemesController {
     );
     noteAudit({ name: view.instance.name, theme: view.theme.slug });
     return instanceBody(view);
+  }
+
+  @Endpoint(getThemeChanges)
+  async getThemeChanges(
+    @ContractInput() { params }: RouteInput<typeof getThemeChanges>,
+  ): Promise<RouteReplyBody<typeof getThemeChanges, 200>> {
+    const { replaces, settings, templates, problems } = orProblem(
+      await this.#useCases.changes(uuidOf('themeInstance', params.themeId)),
+    );
+    return {
+      replaces:
+        replaces === null
+          ? null
+          : { id: encodeTypeId(ID_PREFIXES.themeInstance, replaces.id), name: replaces.name },
+      settings: [...settings],
+      templates: templates.map(({ key, added, removed, changed, reordered }) => ({
+        key,
+        added: [...added],
+        removed: [...removed],
+        changed: [...changed],
+        reordered,
+      })),
+      problems: problems.map(({ path, code, message }) => ({ path, code, message })),
+    };
+  }
+
+  @Endpoint(discardThemeChanges)
+  async discardThemeChanges(
+    @ContractInput() { params }: RouteInput<typeof discardThemeChanges>,
+  ): Promise<InstanceBody> {
+    const view = orProblem(await this.#useCases.discard(uuidOf('themeInstance', params.themeId)));
+    noteAudit({ name: view.instance.name });
+    return instanceBody(view);
+  }
+
+  @Endpoint(duplicateTheme)
+  async duplicateTheme(
+    @ContractInput() { params, body }: RouteInput<typeof duplicateTheme>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<InstanceBody> {
+    const view = orProblem(
+      await this.#useCases.duplicate(
+        store.storeId,
+        uuidOf('themeInstance', params.themeId),
+        body.name,
+      ),
+    );
+    const copy = instanceBody(view);
+    noteAudit({ name: view.instance.name, copy: copy.id });
+    return copy;
+  }
+
+  @Endpoint(listThemeRevisions)
+  async listThemeRevisions(
+    @ContractInput() { params, query }: RouteInput<typeof listThemeRevisions>,
+  ): Promise<RouteReplyBody<typeof listThemeRevisions, 200>> {
+    const after = orProblem(decodeCursor(query.cursor, HISTORY_SORT, CREATED_POSITION));
+    const revisions = orProblem(
+      await this.#useCases.revisions(
+        uuidOf('themeInstance', params.themeId),
+        // Verified boundary: the cursor's schema checked that the identifier is a UUID.
+        after === null ? null : { createdAt: new Date(after[0]), id: after[1] as Uuid },
+        query.limit + 1,
+      ),
+    );
+    const listed = pageOf(revisions, query.limit, HISTORY_SORT, ({ createdAt, id }) => [
+      createdAt.toISOString(),
+      id,
+    ]);
+    const staff = listed.data.flatMap(({ createdBy }) => (createdBy === null ? [] : [createdBy]));
+    const names = await this.#accounts.byIds([...new Set(staff)]);
+    return {
+      data: listed.data.map(({ id, kind, label, createdBy, createdAt }) => ({
+        id: encodeTypeId(ID_PREFIXES.themeRevision, id),
+        kind,
+        label,
+        createdBy: createdBy === null ? null : { name: names.get(createdBy)?.name ?? null },
+        createdAt: createdAt.toISOString(),
+      })),
+      page: listed.page,
+    };
+  }
+
+  @Endpoint(restoreThemeRevision)
+  async restoreThemeRevision(
+    @ContractInput() { params }: RouteInput<typeof restoreThemeRevision>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<InstanceBody> {
+    const view = orProblem(
+      await this.#useCases.restore(
+        uuidOf('themeInstance', params.themeId),
+        uuidOf('themeRevision', params.revisionId),
+        actorOf(store),
+      ),
+    );
+    noteAudit({ name: view.instance.name, revision: params.revisionId });
+    return instanceBody(view);
+  }
+
+  @Endpoint(listPreviewLinks)
+  async listPreviewLinks(
+    @ContractInput() { params }: RouteInput<typeof listPreviewLinks>,
+  ): Promise<RouteReplyBody<typeof listPreviewLinks, 200>> {
+    const links = orProblem(await this.#links.list(uuidOf('themeInstance', params.themeId)));
+    return { data: links.map(linkBody) };
+  }
+
+  @Endpoint(createPreviewLink)
+  async createPreviewLink(
+    @ContractInput() { params, body }: RouteInput<typeof createPreviewLink>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<RouteReplyBody<typeof createPreviewLink, 201>> {
+    const { link, token } = orProblem(
+      await this.#links.create(uuidOf('themeInstance', params.themeId), {
+        days: body.expiresInDays,
+        userId: store.actor.kind === 'user' ? store.actor.userId : null,
+      }),
+    );
+    const made = linkBody(link);
+    noteAudit({ link: made.id, expiresAt: made.expiresAt });
+    return { link: made, token };
+  }
+
+  @Endpoint(revokePreviewLink)
+  async revokePreviewLink(
+    @ContractInput() { params }: RouteInput<typeof revokePreviewLink>,
+  ): Promise<void> {
+    orProblem(
+      await this.#links.revoke(
+        uuidOf('themeInstance', params.themeId),
+        uuidOf('previewLink', params.linkId),
+      ),
+    );
+    noteAudit({ link: params.linkId });
+  }
+
+  @Endpoint(announceThemePresence, { opensUnits: true })
+  async announceThemePresence(
+    @ContractInput() { params }: RouteInput<typeof announceThemePresence>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<RouteReplyBody<typeof announceThemePresence, 200>> {
+    invariant(store.actor.kind === 'user', 'Staff members call the Admin API');
+    const themeId = uuidOf('themeInstance', params.themeId);
+    // The unit is over before Valkey is asked.
+    orProblem(await this.#units.run(store, () => this.#useCases.get(themeId)));
+    const others = await this.#presence.announce(store.storeId, themeId, store.actor.userId);
+    const accounts = await this.#accounts.byIds(others);
+    return {
+      others: others.flatMap((id) => {
+        const account = accounts.get(id);
+        return account === undefined ? [] : [{ name: account.name }];
+      }),
+    };
   }
 }

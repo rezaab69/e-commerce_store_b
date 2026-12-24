@@ -8,7 +8,6 @@ import {
   Badge,
   Banner,
   Button,
-  ConfirmDialog,
   LoadingState,
   PageHeader,
   SaveBar,
@@ -35,7 +34,6 @@ import {
   themeQuery,
   themeSettingsQuery,
   themesQuery,
-  type ThemeInstance,
 } from '../api.ts';
 import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { storefrontUrl } from '../env.ts';
@@ -43,8 +41,10 @@ import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
 import { can } from '../shell/navigation.ts';
 import { useDescribeProblem } from './describe-problem.ts';
+import { PublishDialog } from './publish-dialog.tsx';
 import { SettingsForm } from './settings-form.tsx';
 import { effectiveValues, labelOf, settingProblem, storedValues } from './settings-values.ts';
+import { ThemeLibrary } from './theme-library.tsx';
 
 type Settings = Answer<'getThemeSettings'>;
 
@@ -92,7 +92,7 @@ export function ThemesPage({
         <>
           <CurrentTheme api={api} store={store} themeId={published.id} />
           <ThemeSettingsSection key={published.id} api={api} store={store} themeId={published.id} />
-          <ThemeLibrary themes={themes.data.data} />
+          <ThemeLibrary api={api} store={store} themes={themes.data.data} />
         </>
       )}
     </div>
@@ -110,25 +110,8 @@ function CurrentTheme({
   readonly themeId: string;
 }): JSX.Element | null {
   const t = useTranslations('admin.themes');
-  const toast = useToast();
-  const queryClient = useQueryClient();
-  const describeFailure = useDescribeFailure();
   const theme = useQuery(themeQuery(api, store.id, themeId));
-  const [confirming, setConfirming] = useState(false);
-  const publish = useMutation({
-    mutationFn: () => api.publishTheme({ params: { storeId: store.id, themeId } }),
-    meta: { failures: 'local' },
-    onSuccess: async (instance) => {
-      setConfirming(false);
-      queryClient.setQueryData(themeQuery(api, store.id, themeId).queryKey, instance);
-      toast({ title: t('published'), description: t('publishedDescription'), tone: 'success' });
-      await queryClient.invalidateQueries({ queryKey: ['stores', store.id, 'themes'] });
-    },
-    onError: (error) => {
-      setConfirming(false);
-      toast({ title: t('publishFailed'), description: describeFailure(error), tone: 'danger' });
-    },
-  });
+  const [publishing, setPublishing] = useState(false);
   if (theme.data === undefined) return <Skeleton className="h-24 w-full max-w-3xl" />;
   const instance = theme.data;
   return (
@@ -162,9 +145,9 @@ function CurrentTheme({
           </Button>
           {can(store, 'themes:publish') ? (
             <Button
-              disabled={!instance.hasUnpublishedChanges || publish.isPending}
+              disabled={!instance.hasUnpublishedChanges}
               onClick={() => {
-                setConfirming(true);
+                setPublishing(true);
               }}
             >
               {t('publish')}
@@ -172,45 +155,16 @@ function CurrentTheme({
           ) : null}
         </div>
       </div>
-      <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t('publishTitle')}
-        description={t('publishDescription')}
-        confirmLabel={t('publish')}
-        cancelLabel={t('cancel')}
-        closeLabel={t('cancel')}
-        pending={publish.isPending}
-        onConfirm={() => {
-          publish.mutate();
-        }}
-      />
-    </section>
-  );
-}
-
-function ThemeLibrary({ themes }: { readonly themes: readonly ThemeInstance[] }): JSX.Element {
-  const t = useTranslations('admin.themes');
-  return (
-    <section aria-labelledby="theme-library" className="flex max-w-3xl flex-col gap-3">
-      <h2 id="theme-library" className="text-base font-semibold">
-        {t('library')}
-      </h2>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-        {themes.map((theme) => (
-          <li key={theme.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-            <div>
-              <p className="font-medium">{theme.name}</p>
-              <p className="text-sm text-fg-muted">
-                {t('version', { theme: theme.theme.name, version: theme.themeVersion })}
-              </p>
-            </div>
-            <Badge tone={theme.role === 'published' ? 'success' : 'neutral'}>
-              {t(`roles.${theme.role}`)}
-            </Badge>
-          </li>
-        ))}
-      </ul>
+      {publishing ? (
+        <PublishDialog
+          api={api}
+          store={store}
+          theme={instance}
+          onClose={() => {
+            setPublishing(false);
+          }}
+        />
+      ) : null}
     </section>
   );
 }

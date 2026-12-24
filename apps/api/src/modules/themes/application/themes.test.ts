@@ -352,9 +352,12 @@ describe('publishing', () => {
     });
     // A template that did not change keeps its version.
     expect(value(await bed.useCases.template(id, 'product')).version).toBe(1);
-    expect(bed.themes.revisions).toMatchObject([
+    expect(bed.themes.kept).toMatchObject([
+      // The state the store was provisioned with, which this publish replaces.
+      { instanceId: id, kind: 'publish', createdBy: null, snapshot: { settings: {} } },
       {
         instanceId: id,
+        kind: 'publish',
         createdBy: bed.storeId,
         snapshot: { settings: { colorAccent: '#00ff00' } },
       },
@@ -382,7 +385,7 @@ describe('publishing', () => {
     });
     expect(bed.themes.instances.get(old)?.role).toBe('draft');
     expect(bed.events).toMatchObject([{ instance: { id: draft.instance.id }, previous: old }]);
-    expect(bed.themes.revisions[0]?.createdBy).toBeNull();
+    expect(bed.themes.kept[0]?.createdBy).toBeNull();
   });
 
   it('publishes a draft’s working copy with it', async () => {

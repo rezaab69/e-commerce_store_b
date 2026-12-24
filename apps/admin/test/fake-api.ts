@@ -211,11 +211,49 @@ export const THEME_INSTANCE: Answer<'getTheme'> = {
   updatedAt: '2026-12-01T09:00:00.000Z',
 };
 
-const DRAFT_THEME_INSTANCE: Answer<'getTheme'> = {
+export const DRAFT_THEME_INSTANCE: Answer<'getTheme'> = {
   ...THEME_INSTANCE,
   id: IDS.draftThemeInstance,
   name: 'Base (winter)',
   role: 'draft',
+};
+
+/** Newest first: a restore's autosave, what shoppers see, and the state before it. */
+export const THEME_REVISIONS: Answer<'listThemeRevisions'>['data'] = [
+  {
+    id: 'trev_01h455vb4pex5vsknk084sn01c',
+    kind: 'autosave',
+    label: null,
+    createdBy: { name: 'Sam Reed' },
+    createdAt: '2026-12-03T09:00:00.000Z',
+  },
+  {
+    id: 'trev_01h455vb4pex5vsknk084sn01b',
+    kind: 'publish',
+    label: null,
+    createdBy: { name: 'Ada Lovelace' },
+    createdAt: '2026-12-02T09:00:00.000Z',
+  },
+  {
+    id: 'trev_01h455vb4pex5vsknk084sn01a',
+    kind: 'publish',
+    label: null,
+    createdBy: null,
+    createdAt: '2026-12-01T09:00:00.000Z',
+  },
+];
+
+const PREVIEW_LINK: Answer<'listPreviewLinks'>['data'][number] = {
+  id: 'pvl_01h455vb4pex5vsknk084sn01a',
+  createdAt: '2026-12-03T09:00:00.000Z',
+  expiresAt: '2026-12-10T09:00:00.000Z',
+};
+
+export const NO_CHANGES: Answer<'getThemeChanges'> = {
+  replaces: null,
+  settings: [],
+  templates: [],
+  problems: [],
 };
 
 export const THEME_SETTINGS: Answer<'getThemeSettings'> = {
@@ -1005,6 +1043,22 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getTheme: () => Promise.resolve(THEME_INSTANCE),
     getThemeSettings: () => Promise.resolve(themeSettings),
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
+    getThemeChanges: () => Promise.resolve(NO_CHANGES),
+    getThemeCatalog: () =>
+      Promise.resolve({
+        data: [
+          {
+            id: IDS.theme,
+            slug: 'base',
+            name: 'Base',
+            author: 'StoreBuilder',
+            versions: [{ major: 1, version: '1.2.0' }],
+          },
+        ],
+      }),
+    listThemeRevisions: () => Promise.resolve(page([...THEME_REVISIONS])),
+    listPreviewLinks: () => Promise.resolve({ data: [PREVIEW_LINK] }),
+    announceThemePresence: () => Promise.resolve({ others: [] }),
     listThemeTemplates: () =>
       Promise.resolve({
         data: [...templates.values()].map(({ key, version, updatedAt }) => ({
@@ -1024,7 +1078,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       const template = templates.get(key);
       if (template === undefined) return Promise.reject(problem(404, { code: 'not_found' }));
       if (template.version !== expectedVersion) {
-        return Promise.reject(problem(412, { code: 'version_conflict' }));
+        return Promise.reject(problem(412, { code: 'version_conflict', current: template }));
       }
       const applied = applyPatch(template.document, body.patch);
       if (!applied.ok) return Promise.reject(problem(422, { code: 'validation_error' }));
@@ -1035,7 +1089,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     },
     patchThemeSettings: ({ expectedVersion, body }) => {
       if (themeSettings.version !== expectedVersion) {
-        return Promise.reject(problem(412, { code: 'version_conflict' }));
+        return Promise.reject(problem(412, { code: 'version_conflict', current: themeSettings }));
       }
       const applied = applyPatch(themeSettings.settings, body.patch);
       if (!applied.ok) return Promise.reject(problem(422, { code: 'validation_error' }));

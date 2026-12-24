@@ -1,11 +1,11 @@
 // Who may read which store through the Storefront API (API design §4; security §5.3). The
 // storefront server sends a service token, which names the host a shopper came to or the store;
 // a headless storefront sends its publishable key, from an origin the key allows. A draft needs a
-// preview token on top, for the same store. Stores out of service answer `GET /store` only.
+// preview token on top, for the same store: the signed one of an editor's session, or the one of a
+// shared link, which the themes module looks up. Stores out of service answer `GET /store` only.
 import { PUBLISHABLE_KEY_PATTERN } from '@sb/contracts';
 import { type KeyRing, SERVICE_TOKEN, verifyToken } from '@sb/contracts/signed-token';
 import {
-  type AppError,
   appError,
   type Clock,
   decodeTypeId,
@@ -13,7 +13,6 @@ import {
   ID_PREFIXES,
   notFoundError,
   ok,
-  type Result,
   type Uuid,
 } from '@sb/core';
 
@@ -40,6 +39,8 @@ export interface AdmissionDependencies {
   readonly keys: KeyLookup;
   readonly serviceKeys: KeyRing;
   readonly previewKeys: KeyRing;
+  /** The theme that the token of a shared preview link opens in the store; `null` for no link. */
+  readonly sharedPreview: (storeId: Uuid, token: string) => Promise<Uuid | null>;
 }
 
 const NO_CREDENTIAL = appError(
@@ -97,7 +98,7 @@ export class StorefrontAdmission {
         }),
       );
     }
-    const preview = this.#preview(credentials.previewToken, profile.id);
+    const preview = await this.#preview(credentials.previewToken, profile.id);
     if (!preview.ok) return preview;
     return ok({
       context: { storeId: profile.id, actor: { kind: 'storefront', client } },
@@ -146,7 +147,7 @@ export class StorefrontAdmission {
     return hostname === null ? null : this.#deps.stores.storeAt(hostname);
   }
 
-  #preview(token: string | undefined, storeId: Uuid): Result<Uuid | null, AppError> {
+  async #preview(token: string | undefined, storeId: Uuid): Outcome<Uuid | null> {
     // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether the header was sent, not a comparison of secrets: verifyToken compares in constant time
     if (token === undefined) return ok(null);
     const claims = verifyToken(
@@ -155,7 +156,11 @@ export class StorefrontAdmission {
       token,
       this.#deps.clock.now(),
     );
-    if (claims === null || storeIdOf(claims.storeId) !== storeId) return err(INVALID_PREVIEW);
+    if (claims === null) {
+      const shared = await this.#deps.sharedPreview(storeId, token);
+      return shared === null ? err(INVALID_PREVIEW) : ok(shared);
+    }
+    if (storeIdOf(claims.storeId) !== storeId) return err(INVALID_PREVIEW);
     const theme = decodeTypeId(ID_PREFIXES.themeInstance, claims.themeId);
     return theme.ok ? ok(theme.value) : err(INVALID_PREVIEW);
   }

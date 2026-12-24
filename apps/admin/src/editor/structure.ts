@@ -1,16 +1,10 @@
 // What the structure pane shows of a template (UX §6.2): its sections in order, each with its
 // blocks, named by the merchant or else by the theme.
-import { type ManifestSettings, type ManifestStructure, TemplateStructure } from '@sb/contracts';
+import { TemplateStructure } from '@sb/contracts';
 import type { PreviewTarget } from '@sb/contracts/editor-bridge';
 
 import { labelOf } from '../themes/settings-values.ts';
-
-export interface ThemeText {
-  readonly manifest: ManifestStructure;
-  /** The theme's own settings and color schemes. */
-  readonly theme: ManifestSettings;
-  readonly messages: Readonly<Record<string, unknown>>;
-}
+import type { ThemeText } from '../themes/theme-text.ts';
 
 export interface StructureItem {
   readonly target: PreviewTarget;

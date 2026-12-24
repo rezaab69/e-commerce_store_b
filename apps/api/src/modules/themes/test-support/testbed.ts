@@ -5,6 +5,7 @@ import { createUuidV7Generator, err, type ManualClock, manualClock, ok, type Uui
 import { BASE_THEME } from '@sb/theme-base/package';
 import type { ThemePackage } from '@sb/theme-sdk/document';
 
+import { RandomSecretTokens } from '../../../runtime/security/secret-tokens.ts';
 import { planLimitExceeded } from '../../billing/index.ts';
 import type {
   CatalogEntry,
@@ -13,19 +14,23 @@ import type {
   JsonObject,
   LibraryInstance,
   NewInstance,
+  PreviewLinkRecord,
+  PreviewLinkRepository,
   PublishedEvent,
-  PublishedState,
+  RevisionRecord,
   TemplateRecord,
   ThemeCatalog,
   ThemeRepository,
+  ThemeSnapshot,
+  ThemeState,
 } from '../application/ports.ts';
+import { PreviewLinks } from '../application/preview-links.ts';
 import { ShownThemes } from '../application/shown-themes.ts';
 import { ThemeUseCases } from '../application/themes.ts';
 
-interface StoredRevision {
+interface StoredRevision extends RevisionRecord {
   readonly instanceId: Uuid;
-  readonly snapshot: JsonObject;
-  readonly createdBy: Uuid | null;
+  readonly snapshot: ThemeSnapshot;
 }
 
 function byCreation(a: CreatedPosition, b: CreatedPosition): number {
@@ -36,7 +41,8 @@ class InMemoryThemes implements ThemeRepository {
   readonly instances = new Map<Uuid, InstanceRecord>();
   /** By instance, then key. */
   readonly documents = new Map<Uuid, Map<string, TemplateRecord>>();
-  readonly revisions: StoredRevision[] = [];
+  /** In the order they were kept. */
+  readonly kept: StoredRevision[] = [];
   /** Instances a concurrent publish deleted before an edit locked them. */
   readonly vanishOnLock = new Set<Uuid>();
   /** Drafts a concurrent publish made the published instance before an edit locked them. */
@@ -210,24 +216,26 @@ class InMemoryThemes implements ThemeRepository {
     return this.lock(id);
   }
 
-  overwrite(target: Uuid, state: PublishedState, now: Date): Promise<InstanceRecord> {
+  overwrite(target: Uuid, state: ThemeState, now: Date): Promise<InstanceRecord> {
     const instance = this.instances.get(target);
     if (instance === undefined) throw new Error(`No instance ${target}`);
     const before = this.documents.get(target) ?? new Map<string, TemplateRecord>();
     const after = new Map<string, TemplateRecord>();
-    for (const { key, document } of state.templates) {
+    for (const { key, document, version } of state.templates) {
       const old = before.get(key);
       const same = old !== undefined && JSON.stringify(old.document) === JSON.stringify(document);
-      after.set(
+      after.set(key, {
         key,
-        same ? old : { key, document, version: (old?.version ?? 0) + 1, updatedAt: now },
-      );
+        document,
+        version: Math.max(version, (old?.version ?? 0) + (same ? 0 : 1)),
+        updatedAt: same ? old.updatedAt : now,
+      });
     }
     this.documents.set(target, after);
     const changed = {
       ...instance,
       settings: state.settings,
-      version: instance.version + 1,
+      version: Math.max(state.version, instance.version + 1),
       updatedAt: now,
     };
     this.instances.set(target, changed);
@@ -251,17 +259,35 @@ class InMemoryThemes implements ThemeRepository {
     return Promise.resolve();
   }
 
-  addRevision(revision: {
-    readonly instanceId: Uuid;
-    readonly snapshot: JsonObject;
-    readonly createdBy: Uuid | null;
-  }): Promise<void> {
-    this.revisions.push({
-      instanceId: revision.instanceId,
-      snapshot: revision.snapshot,
-      createdBy: revision.createdBy,
-    });
+  addRevision({
+    now,
+    ...revision
+  }: Omit<StoredRevision, 'label' | 'createdAt'> & { readonly now: Date }): Promise<void> {
+    this.kept.push({ ...revision, label: null, createdAt: now });
     return Promise.resolve();
+  }
+
+  #history(instanceId: Uuid): StoredRevision[] {
+    return this.kept
+      .filter((revision) => revision.instanceId === instanceId)
+      .sort((a, b) => byCreation(b, a));
+  }
+
+  revisions(
+    instanceId: Uuid,
+    after: CreatedPosition | null,
+    limit: number,
+  ): Promise<RevisionRecord[]> {
+    return Promise.resolve(
+      this.#history(instanceId)
+        .filter((row) => after === null || byCreation(row, after) < 0)
+        .slice(0, limit),
+    );
+  }
+
+  snapshot(instanceId: Uuid, id?: Uuid): Promise<ThemeSnapshot | null> {
+    const found = this.#history(instanceId).find((row) => id === undefined || row.id === id);
+    return Promise.resolve(found?.snapshot ?? null);
   }
 
   #delete(id: Uuid): void {
@@ -270,6 +296,52 @@ class InMemoryThemes implements ThemeRepository {
     }
     this.instances.delete(id);
     this.documents.delete(id);
+  }
+}
+
+interface StoredLink extends PreviewLinkRecord {
+  readonly themeId: Uuid;
+  readonly tokenHash: string;
+  readonly createdBy: Uuid | null;
+  readonly revokedAt?: Date;
+}
+
+class InMemoryLinks implements PreviewLinkRepository {
+  stored: StoredLink[] = [];
+
+  #opens = (now: Date) => (link: StoredLink) =>
+    link.revokedAt === undefined && link.expiresAt > now;
+
+  valid(themeId: Uuid, now: Date): Promise<PreviewLinkRecord[]> {
+    return Promise.resolve(
+      this.stored
+        .filter((link) => link.themeId === themeId)
+        .filter(this.#opens(now))
+        .sort((a, b) => byCreation(b, a)),
+    );
+  }
+
+  insert(link: StoredLink): Promise<void> {
+    this.stored.push(link);
+    return Promise.resolve();
+  }
+
+  revoke(themeId: Uuid, id: Uuid, now: Date): Promise<boolean> {
+    const link = this.stored.filter(this.#opens(now)).find((it) => it.id === id);
+    if (link?.themeId !== themeId) return Promise.resolve(false);
+    this.stored = this.stored.map((it) => (it === link ? { ...it, revokedAt: now } : it));
+    return Promise.resolve(true);
+  }
+
+  deleteEnded(themeId: Uuid, now: Date): Promise<void> {
+    const opens = this.#opens(now);
+    this.stored = this.stored.filter((link) => link.themeId !== themeId || opens(link));
+    return Promise.resolve();
+  }
+
+  themeOf(tokenHash: string, now: Date): Promise<Uuid | null> {
+    const link = this.stored.filter(this.#opens(now)).find((it) => it.tokenHash === tokenHash);
+    return Promise.resolve(link?.themeId ?? null);
   }
 }
 
@@ -311,6 +383,8 @@ export interface ThemesTestbed {
   /** What the Storefront API reads of the same themes. */
   readonly shown: ShownThemes;
   readonly themes: InMemoryThemes;
+  readonly links: PreviewLinks;
+  readonly storedLinks: InMemoryLinks;
   readonly clock: ManualClock;
   readonly events: PublishedEvent[];
   readonly baseThemeId: Uuid;
@@ -326,9 +400,18 @@ export function createThemesTestbed(): ThemesTestbed {
   const storeId = ids.next();
   const themes = new InMemoryThemes();
   const events: PublishedEvent[] = [];
+  const storedLinks = new InMemoryLinks();
   const catalog = catalogOf([BASE_THEME], [baseThemeId]);
   const testbed: { -readonly [K in keyof ThemesTestbed]: ThemesTestbed[K] } = {
     themes,
+    storedLinks,
+    links: new PreviewLinks({
+      clock,
+      ids,
+      tokens: new RandomSecretTokens(),
+      themes: () => themes,
+      links: () => storedLinks,
+    }),
     shown: new ShownThemes({ themes: () => themes, catalog }),
     clock,
     events,

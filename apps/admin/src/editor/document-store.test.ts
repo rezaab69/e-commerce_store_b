@@ -31,10 +31,10 @@ describe('the document store (P5.1.5)', () => {
     state().undo();
     expect(index()?.document).toEqual(DOCUMENT);
     expect(index()?.unsaved).toEqual([hide, [{ op: 'remove', path: '/sections/hero/disabled' }]]);
-    state().undo();
-    state().redo();
+    expect(state().undo()).toBeNull();
+    expect(state().redo()).toBe('index');
     expect(index()?.document).toMatchObject({ sections: { hero: { disabled: true } } });
-    state().redo();
+    expect(state().redo()).toBeNull();
     expect(state().done).toHaveLength(1);
   });
 
@@ -48,7 +48,13 @@ describe('the document store (P5.1.5)', () => {
   it('refuses a change that does not fit, whole', () => {
     expect(state().change('index', [...hide, { op: 'remove', path: '/nothing' }])).toBe(false);
     expect(state().change('product', hide)).toBe(false);
-    expect(index()).toEqual({ document: DOCUMENT, version: 3, unsaved: [], running: false });
+    expect(index()).toEqual({
+      document: DOCUMENT,
+      base: DOCUMENT,
+      version: 3,
+      unsaved: [],
+      running: false,
+    });
   });
 
   it('keeps the changes made while others were being saved', () => {
@@ -56,7 +62,7 @@ describe('the document store (P5.1.5)', () => {
     const sending = index()?.unsaved.length ?? 0;
     const show = [{ op: 'replace', path: '/sections/hero/disabled', value: false }] as const;
     state().change('index', show);
-    state().saved('index', sending, 4);
+    state().saved('index', sending, 4, DOCUMENT);
     expect(index()).toMatchObject({ version: 4, unsaved: [show] });
   });
 
@@ -65,7 +71,7 @@ describe('the document store (P5.1.5)', () => {
     state().load('index', { sections: {}, order: [] }, 5);
     expect(index()?.version).toBe(3);
 
-    state().saved('index', 1, 4);
+    state().saved('index', 1, 4, index()?.document);
     state().load('index', DOCUMENT, 4);
     expect(state().done).toHaveLength(1);
     state().load('index', { sections: {}, order: [] }, 5);
@@ -77,7 +83,13 @@ describe('the document store (P5.1.5)', () => {
   it('takes the API’s state in place of its own changes when told to', () => {
     state().change('index', hide);
     state().reset('index', DOCUMENT, 7);
-    expect(index()).toEqual({ document: DOCUMENT, version: 7, unsaved: [], running: false });
+    expect(index()).toEqual({
+      document: DOCUMENT,
+      base: DOCUMENT,
+      version: 7,
+      unsaved: [],
+      running: false,
+    });
     expect(state().done).toEqual([]);
   });
 
@@ -113,6 +125,74 @@ describe('the document store (P5.1.5)', () => {
     state().change('index', hide);
     type('c');
     expect(state().done).toHaveLength(5);
+  });
+
+  describe('with changes that someone else saved first (P5.4.6)', () => {
+    const rename = [{ op: 'add', path: '/sections/hero/name', value: 'Ours' }] as const;
+    const swap = [{ op: 'add', path: '/order/-', value: 'ours' }] as const;
+
+    it('puts its own on top where they do not meet', () => {
+      state().change('index', hide);
+      state().change('index', rename);
+      const theirs = {
+        sections: { hero: { type: 'hero' }, new: { type: 'text' } },
+        order: ['new'],
+      };
+      expect(state().rebase('index', theirs, 9)).toBe(true);
+      expect(index()).toMatchObject({
+        document: {
+          sections: { hero: { disabled: true, name: 'Ours' }, new: { type: 'text' } },
+          order: ['new'],
+        },
+        base: theirs,
+        version: 9,
+        unsaved: [hide, rename],
+      });
+      // Its own changes can still be undone, and theirs stay.
+      state().undo();
+      state().undo();
+      expect(index()?.document).toEqual(theirs);
+    });
+
+    it('does nothing where both changed the same place', () => {
+      state().change('index', rename);
+      const before = index();
+      for (const theirs of [
+        { ...DOCUMENT, sections: { hero: { type: 'hero', name: 'Theirs' } } },
+        { ...DOCUMENT, sections: {} },
+      ]) {
+        expect(state().rebase('index', theirs, 4)).toBe(false);
+      }
+      expect(index()).toBe(before);
+      state().change('index', swap);
+      expect(state().rebase('index', { ...DOCUMENT, order: [] }, 4)).toBe(false);
+      expect(state().rebase('product', DOCUMENT, 4)).toBe(false);
+    });
+
+    it('keeps of the history what does not undo theirs', () => {
+      state().change('index', hide);
+      state().change('index', swap);
+      state().change('index', rename);
+      state().saved('index', 3, 4, index()?.document);
+      const theirs = {
+        sections: { hero: { type: 'hero', disabled: true, name: 'Ours' } },
+        order: ['ours', 'hero'],
+      };
+      state().load('index', theirs, 5);
+      expect(index()).toMatchObject({ document: theirs, version: 5, unsaved: [] });
+      expect(state().done.map(({ patch }) => patch)).toEqual([rename]);
+      state().undo();
+      state().load('index', theirs, 5);
+      expect(state().undone).toHaveLength(1);
+    });
+
+    it('keeps the whole history when only the version is another, as after a publish', () => {
+      state().change('index', hide);
+      state().saved('index', 1, 4, index()?.document);
+      state().load('index', index()?.document, 6);
+      expect(index()?.version).toBe(6);
+      expect(state().done).toHaveLength(1);
+    });
   });
 
   it('bounds the history', () => {

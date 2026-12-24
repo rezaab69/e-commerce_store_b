@@ -871,6 +871,31 @@ describe('the theme (P3.3.3)', () => {
     expect((await shop('/theme')).body.images).toEqual([]);
   });
 
+  it('shows a theme to who has a preview link of it, until it is revoked (P5.4.5)', async () => {
+    const id = await publishedTheme();
+    const links = `/themes/${id}/preview-links`;
+    const made = await admin(merchant, 'POST', links, { body: { expiresInDays: 1 } });
+    expect(made.status, made.text).toBe(201);
+    const { link, token } = made.body as { link: { id: string }; token: string };
+    const preview = { [PREVIEW_TOKEN_HEADER]: token };
+
+    expect((await shop('/theme', preview)).body).toMatchObject({ id, draft: true });
+    expect((await shop('/theme', preview, otherKey)).status).toBe(401);
+    // The token is answered once; the store keeps its hash.
+    expect((await admin(merchant, 'GET', links)).text).not.toContain(token);
+    const stored = await system.query(
+      `select row_to_json(l)::text as row from tenant.preview_links l where store_id = $1`,
+      [merchant.storeUuid],
+    );
+    expect(JSON.stringify(stored.rows)).not.toContain(token);
+
+    const revoked = await admin(merchant, 'DELETE', `${links}/${link.id}`);
+    expect(revoked.status, revoked.text).toBe(204);
+    expect((await shop('/theme', preview)).status).toBe(401);
+    expect((await admin(merchant, 'GET', links)).body.data).toEqual([]);
+    expect((await admin(merchant, 'DELETE', `${links}/${link.id}`)).status).toBe(404);
+  });
+
   it('refuses a preview token of another store, and finds no theme that is not the store’s', async () => {
     const id = await publishedTheme();
     const foreign = await shop('/theme', previewOf(id, other.storeId));

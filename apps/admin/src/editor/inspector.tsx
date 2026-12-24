@@ -22,7 +22,8 @@ import {
   refusedSettings,
   toStore,
 } from './setting-changes.ts';
-import { readTemplate, sameTarget, structureOf, type ThemeText } from './structure.ts';
+import type { ThemeText } from '../themes/theme-text.ts';
+import { readTemplate, sameTarget, structureOf } from './structure.ts';
 
 export interface InspectorProps {
   readonly api: AdminApi;

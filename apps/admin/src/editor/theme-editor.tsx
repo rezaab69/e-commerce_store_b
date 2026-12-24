@@ -2,14 +2,23 @@
 // store itself in the middle and the inspector at the inline end. On narrow screens the two side
 // panes open over the preview. The structure (P5-WP2) and the settings (P5-WP3) can be changed: each
 // change is saved to the working copy, and the preview is then rendered again.
-import { type JsonPatchBody, ManifestSettings, ManifestStructure } from '@sb/contracts';
+import {
+  type JsonPatchBody,
+  ThemeSettings as ThemeSettingsAnswer,
+  ThemeTemplate as ThemeTemplateAnswer,
+} from '@sb/contracts';
+import { ApiError } from '@sb/api-client';
 import type { EditorMessage, PreviewMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
 import type { IdGenerator, JsonPatch } from '@sb/core';
-import type { Messages } from '@sb/i18n';
 import {
   Badge,
   Banner,
   Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   LoadingState,
   Select,
   SelectContent,
@@ -19,10 +28,18 @@ import {
   Skeleton,
   useToast,
 } from '@sb/ui';
-import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
+  EllipsisIcon,
+  ExternalLinkIcon,
   ListTreeIcon,
   MonitorIcon,
   PanelRightIcon,
@@ -30,15 +47,15 @@ import {
   SmartphoneIcon,
   TabletIcon,
 } from 'lucide-react';
-import { type JSX, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'use-intl';
+import { type JSX, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import {
   type AdminApi,
   type MeStore,
   storeQuery,
-  themeManifestQuery,
+  type ThemeInstance,
   themePreviewQuery,
   themeQuery,
   themeSettingsQuery,
@@ -47,9 +64,15 @@ import {
 } from '../api.ts';
 import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { storefrontUrl } from '../env.ts';
-import { problemCodeOf, useDescribeFailure } from '../errors.ts';
+import { problemCodeOf, problemMeta, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
 import { can } from '../shell/navigation.ts';
+import { HistoryDialog } from '../themes/history-dialog.tsx';
+import { previewAddress } from '../themes/preview-address.ts';
+import { PublishDialog, usePlaceNames } from '../themes/publish-dialog.tsx';
+import { ShareDialog } from '../themes/share-dialog.tsx';
+import { useTemplateNames } from '../themes/template-names.ts';
+import { type ThemeText, useThemeText } from '../themes/theme-text.ts';
 import {
   createEditorStore,
   type EditorStore,
@@ -59,10 +82,11 @@ import {
   THEME_SETTINGS,
 } from './document-store.ts';
 import { type Device, DEVICES, type Zoom, ZOOMS } from './frame-layout.ts';
+import { HistoryControls, SaveStatus } from './history-controls.tsx';
 import { Inspector } from './inspector.tsx';
 import { PreviewFrame, type PreviewHandle } from './preview-frame.tsx';
+import { PresenceNotice } from './presence.tsx';
 import { createSaver } from './saver.ts';
-import type { ThemeText } from './structure.ts';
 import { StructureTree } from './structure-tree.tsx';
 import { TemplateSwitcher } from './template-switcher.tsx';
 
@@ -78,20 +102,13 @@ interface EditorProps {
 
 export function ThemeEditor({ api, store, themeId, ids }: EditorProps): JSX.Element {
   const t = useTranslations('admin.editor');
-  const locale = useLocale();
   const theme = useQuery(themeQuery(api, store.id, themeId));
-  const answer = useQuery(themeManifestQuery(api, store.id, themeId, locale));
+  const { query: answer, text } = useThemeText(api, store.id, themeId);
   const details = useQuery(storeQuery(api, store.id));
   const session = useQuery(themePreviewQuery(api, store.id, themeId));
-  const text = useMemo((): ThemeText | null | undefined => {
-    if (answer.data === undefined) return undefined;
-    const { manifest: raw, messages } = answer.data;
-    const manifest = ManifestStructure.safeParse(raw);
-    const theme = ManifestSettings.safeParse(raw);
-    return manifest.success && theme.success
-      ? { manifest: manifest.data, theme: theme.data, messages }
-      : null;
-  }, [answer.data]);
+  const queryClient = useQueryClient();
+  // Counts how often the whole theme was replaced by another state of it: the editor starts anew.
+  const [state, setState] = useState(0);
 
   const queries = [theme, answer, details, session];
   const failed = queries.find((query) => query.data === undefined && query.isError);
@@ -131,16 +148,24 @@ export function ThemeEditor({ api, store, themeId, ids }: EditorProps): JSX.Elem
   }
   return (
     <Editor
+      key={state}
       api={api}
       store={store}
       themeId={themeId}
       ids={ids}
-      name={theme.data.name}
-      role={theme.data.role}
+      theme={theme.data}
       text={text}
       storeUrl={storefrontUrl(details.data.primaryDomain)}
       token={session.data.token}
       renewSession={() => void session.refetch()}
+      onReplaced={(instance) => {
+        const key = ['stores', store.id, 'themes', themeId] as const;
+        queryClient.setQueryData(themeQuery(api, store.id, themeId).queryKey, instance);
+        queryClient.removeQueries({ queryKey: [...key, 'templates'] });
+        queryClient.removeQueries({ queryKey: [...key, 'settings'] });
+        void queryClient.invalidateQueries({ queryKey: themesQuery(api, store.id).queryKey });
+        setState((count) => count + 1);
+      }}
     />
   );
 }
@@ -184,53 +209,25 @@ function useThemeSettings(
   return { error: data === undefined ? error : null, refetch: () => void refetch() };
 }
 
-/** The message that names each template type. */
-const TEMPLATE_NAMES: Readonly<
-  Record<string, keyof Messages['admin']['editor']['templates'] | undefined>
-> = {
-  index: 'index',
-  product: 'product',
-  'list-collections': 'listCollections',
-  collection: 'collection',
-  search: 'search',
-  page: 'page',
-  blog: 'blog',
-  article: 'article',
-  policy: 'policy',
-  cart: 'cart',
-  password: 'password',
-  '404': 'notFound',
-};
-
-function useTemplateNames(): (template: string) => string {
-  const t = useTranslations('admin.editor');
-  return (template) => {
-    const [type = '', alternate] = template.split('.');
-    const key = TEMPLATE_NAMES[type];
-    // A type this version of the admin does not know keeps its own name.
-    const name = key === undefined ? type : t(`templates.${key}`);
-    return alternate === undefined ? name : t('alternate', { type: name, name: alternate });
-  };
-}
-
 function Editor({
   api,
   store,
   themeId,
   ids,
-  name,
-  role,
+  theme,
   text,
   storeUrl,
   token,
   renewSession,
+  onReplaced,
 }: EditorProps & {
-  readonly name: string;
-  readonly role: 'published' | 'draft';
+  readonly theme: ThemeInstance;
   readonly text: ThemeText;
   readonly storeUrl: string;
   readonly token: string;
   readonly renewSession: () => void;
+  /** The theme now holds another state than the one that is open. */
+  readonly onReplaced: (theme: ThemeInstance) => void;
 }): JSX.Element {
   const t = useTranslations('admin.editor');
   const [editor] = useState(createEditorStore);
@@ -240,6 +237,8 @@ function Editor({
   const settings = useThemeSettings({ api, store, themeId }, editor);
   const pages = useStore(editor, (state) => state.pages);
   const nameOf = useTemplateNames();
+  const { name, role } = theme;
+  const editable = can(store, 'themes:write');
   const previewRef = useRef<PreviewHandle>(null);
   const [start, setStart] = useState({ attempt: 0, path: '/' });
   const saving = useSaving({ api, store, themeId }, editor, {
@@ -295,6 +294,14 @@ function Editor({
   };
 
   const selectedPart = selection?.template ?? THEME_SETTINGS;
+  const failed = Object.keys(saving.failures).length > 0;
+
+  /** Shows the page that a part of the theme is on, unless it is on every page or this one. */
+  const showPageOf = (part: string) => {
+    if ([THEME_SETTINGS, HEADER_GROUP, FOOTER_GROUP, page.template].includes(part)) return;
+    const path = pages[part];
+    if (path !== undefined) send({ type: 'navigate', path });
+  };
 
   return (
     <div className="flex h-dvh flex-col">
@@ -322,7 +329,9 @@ function Editor({
             previewRef.current?.send({ type: 'navigate', path });
           }}
         />
+        {editable ? <SaveStatus editor={editor} failed={failed} /> : null}
         <div className="ms-auto flex flex-wrap items-center gap-2">
+          {editable ? <HistoryControls editor={editor} onStep={showPageOf} /> : null}
           <PaneToggle pane="structure" open={pane} onChange={setPane} label={t('structure')} />
           <PaneToggle pane="inspector" open={pane} onChange={setPane} label={t('inspector')} />
           <div role="group" aria-label={t('device')} className="flex gap-1">
@@ -376,8 +385,38 @@ function Editor({
           >
             <RefreshCwIcon aria-hidden />
           </Button>
+          <Button variant="ghost" size="icon" asChild>
+            <a
+              href={previewAddress(storeUrl, page.path, token)}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={t('openPreview')}
+              title={t('openPreview')}
+            >
+              <ExternalLinkIcon aria-hidden />
+            </a>
+          </Button>
+          <ThemeActions
+            api={api}
+            store={store}
+            theme={theme}
+            editor={editor}
+            storeUrl={storeUrl}
+            settle={saving.settle}
+            onReplaced={onReplaced}
+            onPublished={() => {
+              templates.refetch();
+              settings.refetch();
+            }}
+            onShow={(target) => {
+              if (target !== null) showPageOf(target.template);
+              select(target);
+              setPane('inspector');
+            }}
+          />
         </div>
       </header>
+      <PresenceNotice api={api} storeId={store.id} themeId={themeId} />
       <UnsavedGuard editor={editor} />
       <div className="relative flex min-h-0 flex-1">
         <nav
@@ -386,7 +425,7 @@ function Editor({
           data-open={pane === 'structure'}
           className="hidden w-64 shrink-0 overflow-y-auto border-e border-border bg-surface p-2 data-[open=true]:absolute data-[open=true]:inset-y-0 data-[open=true]:start-0 data-[open=true]:z-10 data-[open=true]:block data-[open=true]:shadow-lg lg:static! lg:block lg:shadow-none!"
         >
-          <SavingFailures nameOf={nameOf} {...saving} />
+          <SavingFailures {...saving} />
           {templates.error === null ? (
             <StructureTree
               editor={editor}
@@ -396,7 +435,7 @@ function Editor({
               selection={selection}
               failing={failing}
               onSelect={select}
-              editable={can(store, 'themes:write')}
+              editable={editable}
               nextId={nextId}
             />
           ) : (
@@ -436,7 +475,7 @@ function Editor({
               selection={selection}
               failure={saving.failures[selectedPart]}
               failing={failing}
-              editable={can(store, 'themes:write')}
+              editable={editable}
               canUpload={can(store, 'media:write')}
               send={send}
             />
@@ -458,19 +497,37 @@ interface Saving {
   readonly retry: (part: string) => void;
   /** Gives up the changes to a part, and takes it as the API has it. */
   readonly reload: (part: string) => Promise<void>;
+  /** Resolves once nothing waits to be saved, or cannot be. */
+  readonly settle: () => Promise<void>;
+}
+
+/** The part as the API has it, which a version conflict answers; `null` when it is unreadable. */
+function currentOf(
+  part: string,
+  error: ApiError,
+): { readonly document: unknown; readonly version: number } | null {
+  if (part === THEME_SETTINGS) {
+    const { data } = ThemeSettingsAnswer.safeParse(error.current);
+    return data === undefined ? null : { document: data.settings, version: data.version };
+  }
+  return ThemeTemplateAnswer.safeParse(error.current).data ?? null;
 }
 
 /** The API's calls for the parts of the working copy: the theme's settings, or a template. */
 function partsOf({ api, store, themeId }: Omit<EditorProps, 'ids'>, queryClient: QueryClient) {
   const params = { storeId: store.id, themeId };
   return {
-    save: async (part: string, expectedVersion: number, patch: JsonPatch): Promise<number> => {
+    save: async (
+      part: string,
+      expectedVersion: number,
+      patch: JsonPatch,
+    ): Promise<{ document: unknown; version: number }> => {
       const body = { patch: patch as JsonPatchBody };
       if (part === THEME_SETTINGS) {
         const answer = await api.patchThemeSettings({ params, expectedVersion, body });
         const { queryKey } = themeSettingsQuery(api, store.id, themeId);
         queryClient.setQueryData(queryKey, answer);
-        return answer.version;
+        return { document: answer.settings, version: answer.version };
       }
       const answer = await api.patchThemeTemplate({
         params: { ...params, key: part },
@@ -479,7 +536,7 @@ function partsOf({ api, store, themeId }: Omit<EditorProps, 'ids'>, queryClient:
       });
       const { queryKey } = themeTemplateQuery(api, store.id, themeId, part);
       queryClient.setQueryData(queryKey, answer);
-      return answer.version;
+      return answer;
     },
     load: async (part: string): Promise<{ document: unknown; version: number }> => {
       if (part === THEME_SETTINGS) {
@@ -504,26 +561,48 @@ function useSaving(
   editor: EditorStore,
   { onSaved, onReloaded }: { readonly onSaved: () => void; readonly onReloaded: () => void },
 ): Saving {
+  const t = useTranslations('admin.editor');
+  const toast = useToast();
+  const placeOf = usePlaceNames();
   const queryClient = useQueryClient();
   const saved = useEffectEvent(onSaved);
+  const rebasedRef = useRef<(part: string, error: unknown) => boolean>(() => false);
+  useEffect(() => {
+    // Someone else saved it first: our changes go on top of theirs where they do not meet.
+    rebasedRef.current = (part, error) => {
+      if (problemCodeOf(error) !== 'version_conflict' || !(error instanceof ApiError)) return false;
+      const current = currentOf(part, error);
+      if (current === null) return false;
+      if (!editor.getState().rebase(part, current.document, current.version)) return false;
+      toast({
+        title: t('merged', { part: placeOf(part === THEME_SETTINGS ? null : part) }),
+        description: t('mergedDescription'),
+      });
+      return true;
+    };
+  });
   const parts = partsOf({ api, store, themeId }, queryClient);
   const [saver] = useState(() =>
     createSaver({
       editor,
       save: parts.save,
       refused: (error) => problemCodeOf(error) === 'validation_error',
+      rebased: (part, error) => rebasedRef.current(part, error),
     }),
   );
   useEffect(
     () =>
       saver.start(() => {
         saved();
-        // The themes screen says whether there is something to publish.
-        for (const { queryKey } of [
-          themeQuery(api, store.id, themeId),
-          themesQuery(api, store.id),
-        ]) {
-          void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' });
+        // The published theme now has something to publish, here and on the themes screen.
+        const { queryKey } = themeQuery(api, store.id, themeId);
+        queryClient.setQueryData(queryKey, (theme) =>
+          theme?.role === 'published' && !theme.hasUnpublishedChanges
+            ? { ...theme, hasUnpublishedChanges: true }
+            : theme,
+        );
+        for (const key of [queryKey, themesQuery(api, store.id).queryKey]) {
+          void queryClient.invalidateQueries({ queryKey: key, exact: true, refetchType: 'none' });
         }
       }),
     [saver, api, store.id, themeId, queryClient],
@@ -539,29 +618,175 @@ function useSaving(
       saver.retry(part);
       onReloaded();
     },
+    settle: () => saver.settle(),
   };
+}
+
+/** Publishing, and the menu with the theme's history, its preview links and discarding (P5-WP4). */
+function ThemeActions({
+  api,
+  store,
+  theme,
+  editor,
+  storeUrl,
+  settle,
+  onReplaced,
+  onPublished,
+  onShow,
+}: {
+  readonly api: AdminApi;
+  readonly store: MeStore;
+  readonly theme: ThemeInstance;
+  readonly editor: EditorStore;
+  readonly storeUrl: string;
+  readonly settle: () => Promise<void>;
+  readonly onReplaced: (theme: ThemeInstance) => void;
+  readonly onPublished: () => void;
+  readonly onShow: (target: PreviewTarget | null) => void;
+}): JSX.Element {
+  const t = useTranslations('admin.editor');
+  const tDialog = useTranslations('ui.dialog');
+  const toast = useToast();
+  const describeFailure = useDescribeFailure();
+  const dirty = useStore(editor, isDirty);
+  const [dialog, setDialog] = useState<'publish' | 'history' | 'share' | 'discard' | null>(null);
+  const close = () => {
+    setDialog(null);
+  };
+  const editable = can(store, 'themes:write');
+  const changed = theme.hasUnpublishedChanges || dirty;
+  const discard = useMutation({
+    mutationFn: async () => {
+      // What is on its way arrives first, so that it does not come after.
+      await settle();
+      const params = { storeId: store.id, themeId: theme.id };
+      try {
+        return await api.discardThemeChanges({ params });
+      } catch (error) {
+        // None of the changes here ever got there: giving them up is all there is to do.
+        if (problemMeta(error, 'reason') === 'nothing_to_discard') return api.getTheme({ params });
+        throw error;
+      }
+    },
+    meta: { failures: 'local' },
+    onSuccess: (instance) => {
+      close();
+      toast({ title: t('discarded'), tone: 'success' });
+      onReplaced(instance);
+    },
+    onError: (error) => {
+      close();
+      toast({ title: t('discardFailed'), description: describeFailure(error), tone: 'danger' });
+    },
+  });
+  /** Opens a dialog that is about what the API has, once it has everything. */
+  const openSaved = async (kind: 'publish' | 'history') => {
+    await settle();
+    if (isDirty(editor.getState())) {
+      toast({
+        title: t('publishUnsaved'),
+        description: t('publishUnsavedDescription'),
+        tone: 'danger',
+      });
+      return;
+    }
+    setDialog(kind);
+  };
+  return (
+    <>
+      {can(store, 'themes:publish') ? (
+        <Button
+          disabled={theme.role === 'published' && !changed}
+          onClick={() => void openSaved('publish')}
+        >
+          {t('publish')}
+        </Button>
+      ) : null}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon" aria-label={t('more')} title={t('more')}>
+            <EllipsisIcon aria-hidden />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => void openSaved('history')}>
+            {t('history')}
+          </DropdownMenuItem>
+          {editable ? (
+            <>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setDialog('share');
+                }}
+              >
+                {t('share')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                // A draft is edited itself: it has no other state to go back to but its history.
+                disabled={!theme.hasUnpublishedChanges && !(dirty && theme.role === 'published')}
+                onSelect={() => {
+                  setDialog('discard');
+                }}
+              >
+                {t('discard')}
+              </DropdownMenuItem>
+            </>
+          ) : null}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {dialog === 'publish' ? (
+        <PublishDialog
+          api={api}
+          store={store}
+          theme={theme}
+          onClose={close}
+          onPublished={onPublished}
+          onShow={onShow}
+        />
+      ) : null}
+      {dialog === 'history' ? (
+        <HistoryDialog
+          api={api}
+          store={store}
+          theme={theme}
+          editable={editable}
+          onRestored={onReplaced}
+          onClose={close}
+        />
+      ) : null}
+      {dialog === 'share' ? (
+        <ShareDialog api={api} store={store} theme={theme} storeUrl={storeUrl} onClose={close} />
+      ) : null}
+      <ConfirmDialog
+        open={dialog === 'discard'}
+        onOpenChange={(open) => {
+          if (!open) close();
+        }}
+        title={t('discardTitle')}
+        description={t('discardDescription', { name: theme.name })}
+        confirmLabel={t('discardConfirm')}
+        cancelLabel={t('cancel')}
+        closeLabel={tDialog('close')}
+        pending={discard.isPending}
+        onConfirm={() => {
+          discard.mutate();
+        }}
+      />
+    </>
+  );
 }
 
 /** Changes that could not be saved: try again, or give them up when that cannot help. */
 function SavingFailures({
   failures,
-  nameOf,
   retry,
   reload,
-}: Saving & {
-  readonly nameOf: (template: string) => string;
-}): JSX.Element {
+}: Pick<Saving, 'failures' | 'retry' | 'reload'>): JSX.Element {
   const t = useTranslations('admin.editor');
   const describeFailure = useDescribeFailure();
   const toast = useToast();
-  const partName = (part: string) =>
-    part === HEADER_GROUP
-      ? t('headerGroup')
-      : part === FOOTER_GROUP
-        ? t('footerGroup')
-        : part === THEME_SETTINGS
-          ? t('themeSettings')
-          : nameOf(part);
+  const placeOf = usePlaceNames();
+  const partName = (part: string) => placeOf(part === THEME_SETTINGS ? null : part);
   return (
     <div className="flex flex-col gap-2 not-empty:mb-4">
       {Object.entries(failures).map(([part, error]) => {

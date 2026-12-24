@@ -415,10 +415,9 @@ describe('editing the structure (P5-WP2)', () => {
     expect(patches(api)).toHaveLength(2);
   });
 
-  it('loads the saved version when someone else changed the page', async () => {
+  it('saves its changes on top of someone else’s that they do not meet (P5.4.6)', async () => {
     const api = fakeApi();
     const opened = await openEditor(api);
-    const { user, home } = opened;
     // Another window hides the hero.
     await api.patchThemeTemplate({
       params: { storeId: IDS.store, themeId: IDS.themeInstance, key: 'index' },
@@ -426,13 +425,40 @@ describe('editing the structure (P5-WP2)', () => {
       body: { patch: [{ op: 'add', path: '/sections/main/disabled', value: true }] },
     });
     await choose(opened, 'Actions for Rich text', 'Show');
+    expect(await screen.findByText('Home page was also changed by someone else')).toBeTruthy();
+    expect(rowsOf(opened.home)).toEqual(['HeroHidden', 'Slide', 'SlideHidden', 'Rich text']);
+    await waitFor(() => {
+      expect(patches(api).at(-1)).toMatchObject({ expectedVersion: 2 });
+    });
+    expect(screen.queryByText('Home page was changed elsewhere')).toBeNull();
+  });
+
+  it('loads the saved version when someone else changed the same thing', async () => {
+    const api = fakeApi();
+    const opened = await openEditor(api);
+    const { user, home } = opened;
+    // Another window hides the hero, and names the text.
+    await api.patchThemeTemplate({
+      params: { storeId: IDS.store, themeId: IDS.themeInstance, key: 'index' },
+      expectedVersion: 1,
+      body: {
+        patch: [
+          { op: 'add', path: '/sections/main/disabled', value: true },
+          { op: 'add', path: '/sections/intro/name', value: 'Theirs' },
+        ],
+      },
+    });
+    await choose(opened, 'Actions for Rich text', 'Rename');
+    const rename = await screen.findByRole('dialog', { name: 'Rename Rich text' });
+    await user.type(within(rename).getByLabelText('Name'), 'Ours');
+    await user.click(within(rename).getByRole('button', { name: 'Rename' }));
     expect(await screen.findByText('Home page was changed elsewhere')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Load the saved version' }));
     await waitFor(() => {
-      expect(rowsOf(home)).toEqual(['HeroHidden', 'Slide', 'SlideHidden', 'Rich textHidden']);
+      expect(rowsOf(home)).toEqual(['HeroHidden', 'Slide', 'SlideHidden', 'TheirsHidden']);
     });
     expect(screen.queryByText('Home page was changed elsewhere')).toBeNull();
-    await choose(opened, 'Actions for Rich text', 'Show');
+    await choose(opened, 'Actions for Theirs', 'Show');
     await waitFor(() => {
       expect(patches(api).at(-1)).toMatchObject({ expectedVersion: 2 });
     });

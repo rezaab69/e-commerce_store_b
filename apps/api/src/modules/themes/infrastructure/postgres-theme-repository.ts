@@ -15,9 +15,11 @@ import type {
   JsonObject,
   LibraryInstance,
   NewInstance,
-  PublishedState,
+  RevisionRecord,
   TemplateRecord,
   ThemeRepository,
+  ThemeSnapshot,
+  ThemeState,
 } from '../application/ports.ts';
 
 type InstanceRow = typeof themeInstances.$inferSelect;
@@ -51,6 +53,7 @@ function templateOf(row: TemplateRow): TemplateRecord {
 }
 
 const LIBRARY_ORDER = [themeInstances.createdAt, themeInstances.id];
+const HISTORY_ORDER = [themeRevisions.createdAt, themeRevisions.id];
 
 /**
  * Whether the instance of the row has a working copy. The outer row's columns are qualified by
@@ -147,6 +150,14 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
   }
 
   async createWorkingCopy(of: InstanceRecord, id: Uuid, now: Date): Promise<InstanceRecord> {
+    // The instance first, as a publish, a discard and a restore take it: a first change that waited
+    // for the instance only once its copy was inserted could wait for one that waits for the copy.
+    const [current] = await this.tx
+      .select()
+      .from(themeInstances)
+      .where(this.#own(of.id))
+      .for('key share');
+    if (current === undefined) throw new Error(`Theme instance ${of.id} vanished`);
     // The partial unique index allows one working copy per instance: a concurrent first change
     // inserts nothing here and uses the copy the other one made.
     const [created] = await this.tx
@@ -159,8 +170,8 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
         name: of.name,
         role: 'draft',
         workingCopyOf: of.id,
-        settings: of.settings,
-        version: of.version,
+        settings: current.settings,
+        version: current.version,
         createdAt: now,
         updatedAt: now,
       })
@@ -294,12 +305,17 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
     return row === undefined ? null : instanceOf(row);
   }
 
-  async lockForEdit(id: Uuid): Promise<InstanceRecord | null> {
-    const [row] = await this.tx.select().from(themeInstances).where(this.#own(id)).for('share');
+  async lockForEdit(id: Uuid, edited: 'settings' | 'template'): Promise<InstanceRecord | null> {
+    // Two edits that held the row for share would wait for each other to change it.
+    const [row] = await this.tx
+      .select()
+      .from(themeInstances)
+      .where(this.#own(id))
+      .for(edited === 'settings' ? 'no key update' : 'share');
     return row === undefined ? null : instanceOf(row);
   }
 
-  async overwrite(target: Uuid, state: PublishedState, now: Date): Promise<InstanceRecord> {
+  async overwrite(target: Uuid, state: ThemeState, now: Date): Promise<InstanceRecord> {
     const keys = state.templates.map(({ key }) => key);
     await this.tx
       .delete(themeTemplates)
@@ -314,12 +330,12 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
       await this.tx
         .insert(themeTemplates)
         .values(
-          state.templates.map(({ key, document }) => ({
+          state.templates.map(({ key, document, version }) => ({
             storeId: this.storeId,
             themeInstanceId: target,
             key,
             document,
-            version: 1,
+            version,
             createdAt: now,
             updatedAt: now,
           })),
@@ -328,18 +344,21 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
           target: [themeTemplates.storeId, themeTemplates.themeInstanceId, themeTemplates.key],
           set: {
             document: sql`excluded.document`,
-            version: sql`${themeTemplates.version} + 1`,
-            updatedAt: now,
+            // A template that did not change keeps its version, so its `ETag` stays valid.
+            version: sql`greatest(excluded.version, ${themeTemplates.version}
+              + (${themeTemplates.document} is distinct from excluded.document)::int)`,
+            updatedAt: sql`case when ${themeTemplates.document} is distinct from excluded.document
+              then excluded.updated_at else ${themeTemplates.updatedAt} end`,
           },
-          // A template that did not change keeps its version, so its `ETag` stays valid.
-          setWhere: sql`${themeTemplates.document} is distinct from excluded.document`,
+          setWhere: sql`${themeTemplates.document} is distinct from excluded.document
+            or excluded.version > ${themeTemplates.version}`,
         });
     }
     const [row] = await this.tx
       .update(themeInstances)
       .set({
         settings: state.settings,
-        version: sql`${themeInstances.version} + 1`,
+        version: sql`greatest(${themeInstances.version} + 1, ${state.version}::int)`,
         updatedAt: now,
       })
       .where(this.#own(target))
@@ -372,8 +391,8 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
   async addRevision(revision: {
     readonly id: Uuid;
     readonly instanceId: Uuid;
-    readonly kind: 'publish';
-    readonly snapshot: JsonObject;
+    readonly kind: RevisionRecord['kind'];
+    readonly snapshot: ThemeSnapshot;
     readonly createdBy: Uuid | null;
     readonly now: Date;
   }): Promise<void> {
@@ -386,6 +405,50 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
       createdBy: revision.createdBy,
       createdAt: revision.now,
     });
+  }
+
+  async revisions(
+    instanceId: Uuid,
+    after: CreatedPosition | null,
+    limit: number,
+  ): Promise<RevisionRecord[]> {
+    const rows = await this.tx
+      .select({
+        id: themeRevisions.id,
+        kind: themeRevisions.kind,
+        label: themeRevisions.label,
+        createdBy: themeRevisions.createdBy,
+        createdAt: themeRevisions.createdAt,
+      })
+      .from(themeRevisions)
+      .where(
+        and(
+          this.ofStore(themeRevisions.storeId),
+          eq(themeRevisions.themeInstanceId, instanceId),
+          keysetAfter(HISTORY_ORDER, 'desc', after === null ? null : [after.createdAt, after.id]),
+        ),
+      )
+      .orderBy(...keysetOrder(HISTORY_ORDER, 'desc'))
+      .limit(limit);
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    return rows as RevisionRecord[];
+  }
+
+  async snapshot(instanceId: Uuid, id?: Uuid): Promise<ThemeSnapshot | null> {
+    const [row] = await this.tx
+      .select({ snapshot: themeRevisions.snapshot })
+      .from(themeRevisions)
+      .where(
+        and(
+          this.ofStore(themeRevisions.storeId),
+          eq(themeRevisions.themeInstanceId, instanceId),
+          ...(id === undefined ? [] : [eq(themeRevisions.id, id)]),
+        ),
+      )
+      .orderBy(...keysetOrder(HISTORY_ORDER, 'desc'))
+      .limit(1);
+    // Verified boundary: snapshots are the objects this module wrote.
+    return row === undefined ? null : (row.snapshot as ThemeSnapshot);
   }
 }
 

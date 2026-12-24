@@ -7,6 +7,7 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
 import {
+  previewLinks,
   THEME_INSTANCE_ROLES,
   THEME_REVISION_KINDS,
   themeInstances,
@@ -16,7 +17,12 @@ import {
   themeVersions,
 } from './index.ts';
 
-const TENANT_TABLES: readonly PgTable[] = [themeInstances, themeTemplates, themeRevisions];
+const TENANT_TABLES: readonly PgTable[] = [
+  themeInstances,
+  themeTemplates,
+  themeRevisions,
+  previewLinks,
+];
 
 describe('the theme tables', () => {
   it('keep the catalog in the platform schema, one theme per slug and one row per version', () => {

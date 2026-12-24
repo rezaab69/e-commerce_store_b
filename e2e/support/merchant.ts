@@ -100,6 +100,24 @@ export async function createStore(
   return { id: String(created.body.id), handle: store.handle };
 }
 
+/** The address of the store's published theme in the Admin API. */
+async function publishedTheme(merchant: Merchant, storeId: string): Promise<string> {
+  const base = `/admin/v1/stores/${storeId}/themes`;
+  const themes = await call('GET', base, { cookie: merchant.cookie });
+  const published = (themes.body.data as { id: string; role: string }[]).find(
+    ({ role }) => role === 'published',
+  );
+  if (published === undefined) throw new Error(`Store ${storeId} has no published theme`);
+  return `${base}/${published.id}`;
+}
+
+async function publish(merchant: Merchant, theme: string): Promise<void> {
+  await call('POST', `${theme}/publish`, {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+  });
+}
+
 /** Replaces a template of the store's published theme and publishes it. */
 export async function publishTemplate(
   merchant: Merchant,
@@ -107,23 +125,28 @@ export async function publishTemplate(
   key: string,
   document: unknown,
 ): Promise<void> {
-  const base = `/admin/v1/stores/${storeId}/themes`;
-  const themes = await call('GET', base, { cookie: merchant.cookie });
-  const published = (themes.body.data as { id: string; role: string }[]).find(
-    ({ role }) => role === 'published',
-  );
-  if (published === undefined) throw new Error(`Store ${storeId} has no published theme`);
-  const path = `${base}/${published.id}/templates/${key}`;
+  const theme = await publishedTheme(merchant, storeId);
+  const path = `${theme}/templates/${key}`;
   const current = await call('GET', path, { cookie: merchant.cookie });
   await call('PUT', path, {
     cookie: merchant.cookie,
     headers: { 'if-match': current.headers.get('etag') ?? '' },
     body: { document },
   });
-  await call('POST', `${base}/${published.id}/publish`, {
+  await publish(merchant, theme);
+}
+
+/** Restores the oldest revision of the store's published theme and publishes it. */
+export async function publishFirstRevision(merchant: Merchant, storeId: string): Promise<void> {
+  const theme = await publishedTheme(merchant, storeId);
+  const revisions = await call('GET', `${theme}/revisions`, { cookie: merchant.cookie });
+  const first = (revisions.body.data as { id: string }[]).at(-1);
+  if (first === undefined) throw new Error(`Store ${storeId} has published nothing`);
+  await call('POST', `${theme}/revisions/${first.id}/restore`, {
     cookie: merchant.cookie,
     headers: { 'idempotency-key': randomUUID() },
   });
+  await publish(merchant, theme);
 }
 
 export interface CreatedProduct {
