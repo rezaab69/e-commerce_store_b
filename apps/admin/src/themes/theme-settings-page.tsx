@@ -42,14 +42,9 @@ import { storefrontUrl } from '../env.ts';
 import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
 import { can } from '../shell/navigation.ts';
+import { useDescribeProblem } from './describe-problem.ts';
 import { SettingsForm } from './settings-form.tsx';
-import {
-  effectiveValues,
-  labelOf,
-  type SettingProblem,
-  settingProblem,
-  storedValues,
-} from './settings-values.ts';
+import { effectiveValues, labelOf, settingProblem, storedValues } from './settings-values.ts';
 
 type Settings = Answer<'getThemeSettings'>;
 
@@ -289,7 +284,7 @@ function ThemeSettingsForm({
   readonly messages: Readonly<Record<string, unknown>>;
 }): JSX.Element {
   const t = useTranslations('admin.themes');
-  const tProblems = useTranslations('admin.themes.settingsForm.problems');
+  const describe = useDescribeProblem();
   const toast = useToast();
   const queryClient = useQueryClient();
   const describeFailure = useDescribeFailure();
@@ -306,24 +301,6 @@ function ThemeSettingsForm({
     JSON.stringify(request) !==
     JSON.stringify(storedValues(schema, effectiveValues(schema, base.settings)));
 
-  const describe = (problem: SettingProblem): string => {
-    switch (problem.code) {
-      case 'invalid_format':
-        return tProblems('invalidFormat');
-      case 'video_host':
-        return tProblems('videoHost');
-      case 'too_long':
-        return tProblems('tooLong', { maximum: problem.maximum });
-      case 'too_big':
-        return tProblems('tooBig', { maximum: problem.maximum });
-      case 'too_many':
-        return tProblems('tooMany', { maximum: problem.maximum });
-      case 'too_small':
-        return tProblems('tooSmall', { minimum: problem.minimum });
-      case 'not_on_step':
-        return tProblems('notOnStep', { step: problem.step });
-    }
-  };
   const problems: Record<string, string> = {};
   for (const [key, descriptor] of Object.entries(schema)) {
     const problem = settingProblem(descriptor, values[key]);

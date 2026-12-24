@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./editor-bridge": "./src/editor-bridge.ts",
+    "./rich-text": "./src/rich-text.ts",
     "./signed-token": "./src/signed-token.ts",
     "./shared-cache": "./src/shared-cache.ts"
   },

@@ -1,4 +1,4 @@
-import { defineSection, s } from '@sb/theme-sdk';
+import { defineSection, editable, s } from '@sb/theme-sdk';
 
 import { CollectionGrid } from '../components/collection-card.tsx';
 import { columns } from '../settings.ts';
@@ -22,7 +22,7 @@ export const collectionGrid = defineSection({
     <section className="section">
       <div className="page-width">
         <div className="section__header">
-          <h1>{settings.heading ?? t('collection.listTitle')}</h1>
+          <h1 {...editable('heading')}>{settings.heading ?? t('collection.listTitle')}</h1>
         </div>
         {data === null || data.length === 0 ? (
           <p>{t('collection.noCollections')}</p>

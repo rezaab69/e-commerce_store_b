@@ -1,4 +1,13 @@
-import { css, defineSection, Image, Link, RichText, s } from '@sb/theme-sdk';
+import {
+  css,
+  defineSection,
+  editable,
+  editableAttributes,
+  Image,
+  Link,
+  RichText,
+  s,
+} from '@sb/theme-sdk';
 
 import { colorScheme } from '../settings.ts';
 
@@ -25,16 +34,22 @@ export const imageWithText = defineSection({
   presets: [{ name: 'sections.imageWithText.name' }],
   Component: ({ settings }) =>
     settings.image === null && settings.heading === null && settings.text === null ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
         <div className="page-width image-with-text" data-image-position={settings.imagePosition}>
           <div className="media image-with-text__media">
             <Image image={settings.image} sizes="(min-width: 48em) 50vw, 100vw" />
           </div>
           <div className="image-with-text__content">
-            {settings.heading === null ? null : <h2>{settings.heading}</h2>}
-            <RichText html={settings.text} className="rte" />
+            {settings.heading === null ? null : (
+              <h2 {...editable('heading')}>{settings.heading}</h2>
+            )}
+            <RichText html={settings.text} className="rte" setting="text" />
             {settings.buttonLabel === null || settings.buttonLink === null ? null : (
-              <Link to={settings.buttonLink} className="button">
+              <Link to={settings.buttonLink} className="button" setting="buttonLabel">
                 {settings.buttonLabel}
               </Link>
             )}

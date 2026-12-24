@@ -13,7 +13,7 @@ import {
   type RenderContext,
   renderContext,
 } from './context.ts';
-import { Block, blockAttributes, SectionFrame } from './editor.tsx';
+import { Block, blockAttributes, editable, editableAttributes, SectionFrame } from './editor.tsx';
 import { Form } from './form.tsx';
 import { Image } from './image.tsx';
 import { Link, linkHref } from './link.tsx';
@@ -305,6 +305,39 @@ describe('editor attributes', () => {
       '<div data-sb-section-id="s1" data-sb-section-type="hero">' +
         '<li data-sb-block-id="b1" data-sb-block-type="heading" class="item">x</li>' +
         '<div data-sb-block-id="b1" data-sb-block-type="heading">y</div></div>',
+    );
+  });
+
+  const marked = () =>
+    renderToStaticMarkup(
+      <section
+        {...editableAttributes({ 'data-scheme': 'colorScheme', 'data-alignment': 'alignment' })}
+      >
+        <h2 {...editable('heading')}>Hi</h2>
+        <RichText html={'<p>x</p>' as RichTextHtml} setting="body" />
+        <Link to="/a" setting="label">
+          More
+        </Link>
+        <Link to={null} setting="label">
+          More
+        </Link>
+      </section>,
+    );
+
+  it('marks where settings show, for the editor’s preview (P5.3.3)', () => {
+    current = context({ mode: 'draft' });
+    expect(marked()).toBe(
+      '<section data-sb-setting-attributes="data-scheme=colorScheme data-alignment=alignment">' +
+        '<h2 data-sb-setting="heading">Hi</h2>' +
+        '<div data-sb-setting="body"><p>x</p></div>' +
+        '<a href="/a" data-sb-setting="label">More</a>' +
+        '<span data-sb-setting="label">More</span></section>',
+    );
+  });
+
+  it('leaves live pages without the marks', () => {
+    expect(marked()).toBe(
+      '<section><h2>Hi</h2><div><p>x</p></div><a href="/a">More</a><span>More</span></section>',
     );
   });
 });

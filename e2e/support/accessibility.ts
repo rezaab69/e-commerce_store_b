@@ -6,14 +6,15 @@ const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /**
  * The automated accessibility check every screen gets (engineering standards §7.3): no axe
- * violation of WCAG 2.2 AA on the page as it is now.
+ * violation of WCAG 2.2 AA on the page as it is now, but for what `except` selects.
  */
-export async function expectAccessible(page: Page): Promise<void> {
-  const { violations } = await new AxeBuilder({ page })
+export async function expectAccessible(page: Page, except?: string): Promise<void> {
+  const axe = new AxeBuilder({ page })
     .withTags(WCAG_AA)
     // The development servers' own overlays are not part of the product.
-    .exclude('nextjs-portal')
-    .analyze();
+    .exclude('nextjs-portal');
+  if (except !== undefined) axe.exclude(except);
+  const { violations } = await axe.analyze();
   expect(
     violations.map(({ id, help, nodes }) => ({
       id,

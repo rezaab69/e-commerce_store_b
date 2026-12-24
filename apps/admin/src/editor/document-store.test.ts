@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { createEditorStore, type EditorStore, HISTORY_MAX, isDirty } from './document-store.ts';
+import {
+  createEditorStore,
+  type EditorStore,
+  HISTORY_MAX,
+  isDirty,
+  RUN_PAUSE_MS,
+} from './document-store.ts';
 
 const DOCUMENT = { sections: { hero: { type: 'hero' } }, order: ['hero'] };
 const hide = [{ op: 'add', path: '/sections/hero/disabled', value: true }] as const;
@@ -42,7 +48,7 @@ describe('the document store (P5.1.5)', () => {
   it('refuses a change that does not fit, whole', () => {
     expect(state().change('index', [...hide, { op: 'remove', path: '/nothing' }])).toBe(false);
     expect(state().change('product', hide)).toBe(false);
-    expect(index()).toEqual({ document: DOCUMENT, version: 3, unsaved: [] });
+    expect(index()).toEqual({ document: DOCUMENT, version: 3, unsaved: [], running: false });
   });
 
   it('keeps the changes made while others were being saved', () => {
@@ -63,15 +69,50 @@ describe('the document store (P5.1.5)', () => {
     state().load('index', DOCUMENT, 4);
     expect(state().done).toHaveLength(1);
     state().load('index', { sections: {}, order: [] }, 5);
-    expect(index()).toEqual({ document: { sections: {}, order: [] }, version: 5, unsaved: [] });
+    expect(index()).toMatchObject({ document: { sections: {}, order: [] }, version: 5 });
+    expect(index()?.unsaved).toEqual([]);
     expect(state().done).toEqual([]);
   });
 
   it('takes the API’s state in place of its own changes when told to', () => {
     state().change('index', hide);
     state().reset('index', DOCUMENT, 7);
-    expect(index()).toEqual({ document: DOCUMENT, version: 7, unsaved: [] });
+    expect(index()).toEqual({ document: DOCUMENT, version: 7, unsaved: [], running: false });
     expect(state().done).toEqual([]);
+  });
+
+  it('makes one change of a run, such as typing in a field, until it pauses', () => {
+    let time = 0;
+    store = createEditorStore(() => time);
+    state().load('index', DOCUMENT, 3);
+    const type = (name: string, run = 'name') =>
+      state().change('index', [{ op: 'add', path: '/sections/hero/name', value: name }], run);
+    for (const name of ['H', 'He', 'Hey']) {
+      time += RUN_PAUSE_MS;
+      type(name);
+    }
+    expect(state().done).toHaveLength(1);
+    expect(index()?.running).toBe(true);
+    // Each is still a change to save.
+    expect(index()?.unsaved).toHaveLength(3);
+
+    time += RUN_PAUSE_MS + 1;
+    type('Hey you');
+    expect(state().done).toHaveLength(2);
+    state().undo();
+    expect(index()?.document).toMatchObject({ sections: { hero: { name: 'Hey' } } });
+    expect(index()?.running).toBe(false);
+    state().undo();
+    expect(index()?.document).toEqual(DOCUMENT);
+    state().redo();
+    expect(index()?.document).toMatchObject({ sections: { hero: { name: 'Hey' } } });
+
+    // Another field, and the same one after something else was changed.
+    type('a', 'other');
+    type('b');
+    state().change('index', hide);
+    type('c');
+    expect(state().done).toHaveLength(5);
   });
 
   it('bounds the history', () => {

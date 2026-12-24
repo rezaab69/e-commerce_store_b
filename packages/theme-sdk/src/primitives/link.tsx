@@ -6,6 +6,7 @@ import type { JSX, ReactNode } from 'react';
 import { PREVIEW_PARAMETER } from '../preview.ts';
 import type { ResolvedLink } from '../settings.ts';
 import { renderContext } from './context.ts';
+import { editable } from './editor.tsx';
 
 const BASE = 'https://store.invalid';
 
@@ -35,9 +36,17 @@ export interface LinkProps {
   readonly className?: string;
   /** For links whose text alone does not say where they go. */
   readonly 'aria-label'?: string;
+  /** The key of the setting that is all it holds, for the editor's preview (`editable`). */
+  readonly setting?: string;
 }
 
-export function Link({ to, children, className, 'aria-label': label }: LinkProps): JSX.Element {
+export function Link({
+  to,
+  children,
+  className,
+  'aria-label': label,
+  setting,
+}: LinkProps): JSX.Element {
   const { mode, previewToken } = renderContext();
   const href =
     to === null
@@ -46,6 +55,7 @@ export function Link({ to, children, className, 'aria-label': label }: LinkProps
   const shared = {
     ...(className === undefined ? {} : { className }),
     ...(label === undefined ? {} : { 'aria-label': label }),
+    ...(setting === undefined ? {} : editable(setting)),
   };
   if (href === null) return <span {...shared}>{children}</span>;
   return (

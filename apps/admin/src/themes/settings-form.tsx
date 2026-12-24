@@ -1,7 +1,8 @@
 // A form for any settings schema of a theme's manifest (P3.6.3): one field for every kind of
 // setting, grouped as the theme groups them, labelled in the theme's text, and shown while their
-// `visibleIf` holds. Controlled: it shows `values` and reports each change, so that the theme
-// settings page (P3.6.4) and the theme editor's sections and blocks (P5) share it.
+// `visibleIf` holds. A setting that differs from its default can be reset to it, and a color warns
+// when text would be hard to read (P5.3.1, P5.3.2). Controlled: it shows `values` and reports each
+// change, so that the theme settings page (P3.6.4) and the theme editor's inspector share it.
 import {
   FONT_CATALOG,
   type MenuLink,
@@ -25,8 +26,8 @@ import {
 } from '@sb/ui';
 import { RichTextEditor } from '@sb/ui/rich-text';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownIcon, ArrowUpIcon, XIcon } from 'lucide-react';
-import { type JSX, type ReactNode, useId, useState } from 'react';
+import { ArrowDownIcon, ArrowUpIcon, RotateCcwIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import { type JSX, type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { type AdminApi, type Media, menusQuery } from '../api.ts';
@@ -35,7 +36,14 @@ import { ProductPicker } from '../catalog/product-picker.tsx';
 import { useRichTextLabels } from '../catalog/rich-text-labels.ts';
 import { LinkDialog, linkKey, useDescribeLink, useLinkTitles } from '../content/links.tsx';
 import { MediaPicker } from '../media/media-picker.tsx';
-import { labelOf, type SettingValues, visibleSettings } from './settings-values.ts';
+import {
+  baselineOf,
+  contrastProblems,
+  isChanged,
+  labelOf,
+  type SettingValues,
+  visibleSettings,
+} from './settings-values.ts';
 
 const NONE = '__none__';
 
@@ -57,6 +65,8 @@ export interface SettingsFormProps {
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled: boolean;
   readonly context: SettingsFormContext;
+  /** The level of the groups' headings: 2 unless the form is under one of that level. */
+  readonly headingLevel?: 2 | 3;
 }
 
 export function SettingsForm({
@@ -66,7 +76,9 @@ export function SettingsForm({
   errors,
   disabled,
   context,
+  headingLevel = 2,
 }: SettingsFormProps): JSX.Element {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const t = useTranslations('admin.themes.settingsForm');
   const links = Object.entries(schema).flatMap(([key, descriptor]) =>
     descriptor.kind === 'link' && isLink(values[key]) ? [values[key]] : [],
@@ -130,6 +142,13 @@ export function SettingsForm({
               disabled={disabled}
               context={context}
               titles={titles}
+              warnings={contrastProblems(schema, values, key).map(({ partner, ratio }) =>
+                t('lowContrast', {
+                  other: labelOf(context.messages, schema[partner]?.label ?? partner),
+                  // Rounded down: 4.49 is not 4.5.
+                  ratio: Math.floor(ratio * 10) / 10,
+                }),
+              )}
             />
           );
         });
@@ -143,11 +162,11 @@ export function SettingsForm({
             aria-label={labelOf(context.messages, `groups.${group}`)}
             className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4"
           >
-            <h2 className="text-base font-semibold">
+            <Heading className="text-base font-semibold">
               {labelOf(context.messages, `groups.${group}`) === `groups.${group}`
                 ? group
                 : labelOf(context.messages, `groups.${group}`)}
-            </h2>
+            </Heading>
             {fields}
           </section>
         );
@@ -187,21 +206,54 @@ interface FieldProps {
   readonly disabled: boolean;
   readonly context: SettingsFormContext;
   readonly titles: ReadonlyMap<string, string>;
+  /** What to know about the value, which may be kept all the same. */
+  readonly warnings: readonly string[];
 }
 
-/** A label, the control, the theme's help text and the problem, wired for assistive technology. */
+/** What is under a control: the theme's help text, warnings and the problem. */
+interface NotesProps {
+  readonly id: string;
+  readonly info: string | null;
+  readonly warnings: readonly string[];
+  readonly error: string | undefined;
+}
+
+function Notes({ id, info, warnings, error }: NotesProps): JSX.Element {
+  return (
+    <>
+      {info === null ? null : (
+        <p id={`${id}-info`} className="text-sm text-fg-muted">
+          {info}
+        </p>
+      )}
+      {warnings.length === 0 ? null : (
+        <ul id={`${id}-warnings`} className="flex flex-col gap-1 text-sm">
+          {warnings.map((warning) => (
+            <li key={warning} className="flex gap-1.5">
+              <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+              {warning}
+            </li>
+          ))}
+        </ul>
+      )}
+      {error === undefined ? null : (
+        <p id={`${id}-error`} className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A label, the control and the notes on it, wired for assistive technology. */
 function Field({
   id,
   label,
-  info,
-  error,
   children,
   as = 'label',
-}: {
-  readonly id: string;
+  ...notes
+}: NotesProps & {
   readonly label: string;
-  readonly info: string | null;
-  readonly error: string | undefined;
   readonly children: ReactNode;
   /** `legend` for a group of controls, which a fieldset names. */
   readonly as?: 'label' | 'legend';
@@ -209,16 +261,7 @@ function Field({
   const body = (
     <>
       {children}
-      {info === null ? null : (
-        <p id={`${id}-info`} className="text-sm text-fg-muted">
-          {info}
-        </p>
-      )}
-      {error === undefined ? null : (
-        <p id={`${id}-error`} className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      <Notes id={id} {...notes} />
     </>
   );
   return as === 'legend' ? (
@@ -234,32 +277,65 @@ function Field({
   );
 }
 
-function describedBy(
-  id: string,
-  info: string | null,
-  error: string | undefined,
-): string | undefined {
-  const ids = [info === null ? null : `${id}-info`, error === undefined ? null : `${id}-error`];
+function describedBy({ id, info, warnings, error }: NotesProps): string | undefined {
+  const ids = [
+    info === null ? null : `${id}-info`,
+    warnings.length === 0 ? null : `${id}-warnings`,
+    error === undefined ? null : `${id}-error`,
+  ];
   const joined = ids.filter((part) => part !== null).join(' ');
   return joined === '' ? undefined : joined;
 }
 
+/** A setting's control, and the way back to its default once it differs from it. */
 function SettingField(props: FieldProps): JSX.Element {
-  const { descriptor, value, onChange, error, disabled, context } = props;
+  const { descriptor, value, onChange, disabled, context } = props;
+  const t = useTranslations('admin.themes.settingsForm');
+  const fieldRef = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={fieldRef} className="flex flex-col gap-1">
+      <SettingControl {...props} />
+      {!disabled && isChanged(descriptor, value) ? (
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={t('resetOf', { label: labelOf(context.messages, descriptor.label) })}
+          className="h-7 w-fit gap-1.5 px-1.5 text-xs font-normal text-fg-muted pointer-coarse:h-11"
+          onClick={() => {
+            onChange(baselineOf(descriptor));
+            // The button goes: focus stays with its setting.
+            fieldRef.current
+              ?.querySelector<HTMLElement>(
+                '[contenteditable="true"], input:checked, input:not([type="radio"]), textarea, button',
+              )
+              ?.focus();
+          }}
+        >
+          <RotateCcwIcon aria-hidden className="size-3.5" />
+          {t('reset')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingControl(props: FieldProps): JSX.Element {
+  const { descriptor, value, onChange, error, disabled, context, warnings } = props;
   const t = useTranslations('admin.themes.settingsForm');
   const richTextLabels = useRichTextLabels();
   const id = `setting-${props.name}-${useId()}`;
   const label = labelOf(context.messages, descriptor.label);
   const info = descriptor.info === undefined ? null : labelOf(context.messages, descriptor.info);
+  const notes = { id, info, warnings, error };
   const aria: Aria = {
     id,
-    'aria-describedby': describedBy(id, info, error),
+    'aria-describedby': describedBy(notes),
     'aria-invalid': error === undefined ? undefined : true,
     disabled,
   };
   const text = typeof value === 'string' ? value : '';
   const field = (children: ReactNode, as?: 'legend') => (
-    <Field id={id} label={label} info={info} error={error} {...(as ? { as } : {})}>
+    <Field {...notes} label={label} {...(as ? { as } : {})}>
       {children}
     </Field>
   );
@@ -305,16 +381,7 @@ function SettingField(props: FieldProps): JSX.Element {
               ? {}
               : { describedBy: aria['aria-describedby'] })}
           />
-          {info === null ? null : (
-            <p id={`${id}-info`} className="text-sm text-fg-muted">
-              {info}
-            </p>
-          )}
-          {error === undefined ? null : (
-            <p id={`${id}-error`} className="text-sm text-danger">
-              {error}
-            </p>
-          )}
+          <Notes {...notes} />
         </div>
       );
     case 'number':
@@ -369,11 +436,7 @@ function SettingField(props: FieldProps): JSX.Element {
             />
             {label}
           </label>
-          {info === null ? null : (
-            <p id={`${id}-info`} className="text-sm text-fg-muted">
-              {info}
-            </p>
-          )}
+          <Notes {...notes} />
         </div>
       );
     case 'select':
@@ -413,7 +476,7 @@ function SettingField(props: FieldProps): JSX.Element {
           value={text}
           options={options}
           disabled={disabled}
-          describedBy={describedBy(id, info, error)}
+          describedBy={describedBy(notes)}
           onChange={onChange}
         />,
         'legend',

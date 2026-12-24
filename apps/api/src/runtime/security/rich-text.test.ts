@@ -1,7 +1,8 @@
+import { RICH_TEXT_ATTRIBUTES, RICH_TEXT_TAGS } from '@sb/contracts/rich-text';
 import { JSDOM } from 'jsdom';
 import { describe, expect, it } from 'vitest';
 
-import { DomPurifyRichTextSanitizer, RICH_TEXT_ATTRIBUTES, RICH_TEXT_TAGS } from './rich-text.ts';
+import { DomPurifyRichTextSanitizer } from './rich-text.ts';
 import { XSS_MARKERS, XSS_PAYLOADS } from './xss-corpus.ts';
 
 const sanitizer = new DomPurifyRichTextSanitizer();

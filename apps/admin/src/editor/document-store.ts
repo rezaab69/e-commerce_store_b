@@ -4,27 +4,36 @@
 // (`settings`), and every template and section group, by its key. A change is a JSON Patch; its inverse is what undo
 // applies, so undoing is a change like any other and is saved like one.
 import type { PreviewTarget } from '@sb/contracts/editor-bridge';
-import { applyPatch, type JsonPatch } from '@sb/core';
+import { applyPatch, compressPatch, type JsonPatch } from '@sb/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 export const HEADER_GROUP = 'group.header';
 export const FOOTER_GROUP = 'group.footer';
+/** The part that holds the theme's own settings. */
+export const THEME_SETTINGS = 'settings';
 
 /** The most changes that can be undone. */
 export const HISTORY_MAX = 100;
 
-export interface EditorPart {
+/** How long a run of changes, such as typing in a field, may pause and stay one in the history. */
+export const RUN_PAUSE_MS = 1_000;
+
+interface EditorPart {
   readonly document: unknown;
   /** Of the document the API has, on which `unsaved` builds. */
   readonly version: number;
   /** The changes the API does not have yet, in order; each is valid only whole. */
   readonly unsaved: readonly JsonPatch[];
+  /** Whether the last change is part of a run, which is saved once it pauses. */
+  readonly running: boolean;
 }
 
 interface Change {
   readonly part: string;
   readonly patch: JsonPatch;
   readonly inverse: JsonPatch;
+  /** The run it is, and when that was last added to. */
+  readonly run: { readonly key: string; readonly at: number } | null;
 }
 
 /** The page the preview shows. */
@@ -47,8 +56,11 @@ export interface EditorState {
   load(part: string, document: unknown, version: number): void;
   /** Takes a part as the API has it, and drops the changes made to it here. */
   reset(part: string, document: unknown, version: number): void;
-  /** Makes a change; `false`, and nothing done, when it does not fit the part. */
-  change(part: string, patch: JsonPatch): boolean;
+  /**
+   * Makes a change; `false`, and nothing done, when it does not fit the part. Changes one after
+   * another with the same `run`, as typing in a field makes them, are one in the history.
+   */
+  change(part: string, patch: JsonPatch, run?: string): boolean;
   undo(): void;
   redo(): void;
   /** The API has the first `changes` of a part's unsaved ones, and gave it `version`. */
@@ -70,19 +82,29 @@ function patchedParts(
   { parts }: Documents,
   part: string,
   patch: JsonPatch,
+  running = false,
 ): (Documents & { readonly inverse: JsonPatch }) | null {
   const current = parts[part];
   if (current === undefined) return null;
   const result = applyPatch(current.document, patch);
   if (!result.ok) return null;
   const { document, inverse } = result.value;
-  const changed = { ...current, document, unsaved: [...current.unsaved, patch] };
+  const changed = { ...current, document, unsaved: [...current.unsaved, patch], running };
   return { parts: { ...parts, [part]: changed }, inverse };
 }
 
 export type EditorStore = StoreApi<EditorState>;
 
-export function createEditorStore(): EditorStore {
+/** Adds `change` to the run it continues. */
+function continued(earlier: Change, change: Change): Change {
+  return {
+    ...change,
+    patch: compressPatch([...earlier.patch, ...change.patch]),
+    inverse: compressPatch([...change.inverse, ...earlier.inverse]),
+  };
+}
+
+export function createEditorStore(now: () => number = () => performance.now()): EditorStore {
   return createStore<EditorState>()((set, get) => ({
     parts: {},
     page: { path: '/', template: 'index' },
@@ -104,17 +126,29 @@ export function createEditorStore(): EditorStore {
       // Changed elsewhere: the history of this part no longer leads anywhere.
       const others = ({ part: changed }: Change) => changed !== part;
       set({
-        parts: { ...parts, [part]: { document, version, unsaved: [] } },
+        parts: { ...parts, [part]: { document, version, unsaved: [], running: false } },
         done: done.filter(others),
         undone: undone.filter(others),
       });
     },
 
-    change(part, patch) {
-      const result = patchedParts(get(), part, patch);
+    change(part, patch, key) {
+      const result = patchedParts(get(), part, patch, key !== undefined);
       if (result === null) return false;
       const { parts, inverse } = result;
-      const done = [...get().done, { part, patch, inverse }].slice(-HISTORY_MAX);
+      const run = key === undefined ? null : { key, at: now() };
+      const change = { part, patch, inverse, run };
+      const before = get().done;
+      const last = before.at(-1);
+      const continues =
+        run !== null &&
+        get().undone.length === 0 &&
+        last?.part === part &&
+        last.run?.key === run.key &&
+        run.at - last.run.at <= RUN_PAUSE_MS;
+      const done = continues
+        ? [...before.slice(0, -1), continued(last, change)]
+        : [...before, change].slice(-HISTORY_MAX);
       set({ parts, done, undone: [] });
       return true;
     },

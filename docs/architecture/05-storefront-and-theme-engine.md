@@ -111,7 +111,7 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | Client (`@sb/theme-sdk/client`) | What a theme's client components import: `usePredictiveSearch`, which asks the store's `/search/suggest` once typing pauses, keeps its answers for the page's life and never shows an answer to words left behind (P3-WP7). The theme import rule allows it beside the main entry |
 | Commerce hooks: `useCart` (P4-WP2, in `@sb/theme-sdk/client`), `useCustomer` (P4-WP3) | The only way themes touch dynamic shopper state. `useCart` shares one cart between a page's components: `add`, `setQuantity`, `remove`, `setNote`, `applyDiscountCode`, `removeDiscountCode`, and `open`, which shows the theme's drawer or else goes to `/cart`. Changes show at once and are sent one at a time; amounts are always the store's, never computed in the browser |
 | `storefront` data client | Typed, cached, tagged access to the Storefront API for loaders. `collections.listing` and `search.products` (P3-WP7) take a listing: a refused cursor asks again from the first page, a collection's filters that cannot be applied ask again without them (`filtersUnavailable`), and search says `unavailable` |
-| Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them |
+| Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them. `editable(setting)`, `editableAttributes({ 'data-…': setting })` and the `setting` of `RichText` and `Link` mark, in draft mode only, where a setting shows, so that the preview shows its new value at once (§12.3, P5-WP3) |
 | Runtime (`@sb/theme-sdk/runtime`) | For the storefront only: the render context the primitives read, running loaders within their budget, the tagging data client, marking sanitized HTML, and the sample store the playground and themes' tests render. Themes may not import it |
 
 ## 4. Setting types
@@ -120,13 +120,13 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | --- | --- | --- | --- |
 | `text`, `textarea` | String | Text field | Yes |
 | `richtext` | Sanitized HTML from a restricted tag set | Inline rich-text editor | Yes |
-| `number`, `range` | Number within bounds | Field, slider | Depends on use |
-| `checkbox` | Boolean | Switch | No |
-| `select`, `segmented` | One of the declared options | Dropdown, segmented control | No |
-| `color` | Hex color (`#rrggbb` or `#rrggbbaa`); references to a scheme color come with the base theme's color schemes | Picker with contrast warning | Yes |
+| `number`, `range` | Number within bounds | Field, slider | As a global setting |
+| `checkbox` | Boolean | Switch | As a global setting |
+| `select`, `segmented` | One of the declared options | Dropdown, segmented control | As a global setting |
+| `color` | Hex color (`#rrggbb` or `#rrggbbaa`); references to a scheme color come with the base theme's color schemes | Picker with contrast warning | As a global setting |
 | `color_scheme` | Scheme identifier | Scheme picker | Yes |
-| `font` | Identifier from the curated font catalog (`FONT_CATALOG` in `@sb/contracts`, P3.8.5) | Font picker | Yes |
-| `alignment`, `spacing` | Token from a scale | Segmented control, slider | Yes |
+| `font` | Identifier from the curated font catalog (`FONT_CATALOG` in `@sb/contracts`, P3.8.5) | Font picker | No: its files come with the server's rendering |
+| `alignment`, `spacing` | Token from a scale | Segmented control | Yes |
 | `image` | Media reference with alt text and focal point | Media picker | No |
 | `video_url` | URL from allow-listed hosts | URL field | No |
 | `link` | Typed link: resource reference or URL | Link picker | No |
@@ -134,9 +134,11 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | `product_list`, `collection_list` | Ordered identifiers | Multi-select picker | No |
 | `html` | Markup rendered in a sandbox (§15) | Code field | No |
 
-"Instant preview" settings are applied in the browser immediately (text nodes and CSS variables); all others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
+"Instant preview" settings are applied in the browser immediately: text, rich text and tokens of a section or block where the theme marked them, and global settings as CSS variables. All others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
 
-**Labels and the admin's form (P3-WP6).** A setting's `label` and `info`, and an option's label, are keys of the theme's editor catalog (a dotted path such as `settings.colorAccent`), or text. A setting's `group` is named by `groups.<group>` in the same catalog, and a color scheme by `colorSchemes.<scheme>`; without one, the editor shows the key. The Admin API's `GET /themes/{id}/manifest` answers the manifest with the catalog in the merchant's language, and the admin builds one form for every type above from it (`apps/admin/src/themes/settings-form.tsx`), which the visual editor reuses for sections and blocks in P5. `@sb/contracts` describes the setting types (`SettingDescriptor`), and a test of the SDK keeps every builder readable by it. Until P5 the form lets no `page` or `blog` be chosen. A `font` is chosen from the curated catalog by the family's name (P3.8.5).
+**Labels and the admin's form (P3-WP6).** A setting's `label` and `info`, and an option's label, are keys of the theme's editor catalog (a dotted path such as `settings.colorAccent`), or text. A setting's `group` is named by `groups.<group>` in the same catalog, and a color scheme by `colorSchemes.<scheme>`; without one, the editor shows the key. The Admin API's `GET /themes/{id}/manifest` answers the manifest with the catalog in the merchant's language, and the admin builds one form for every type above from it (`apps/admin/src/themes/settings-form.tsx`), which the visual editor's inspector uses too (P5-WP3). A setting with a default that holds something else can be reset to it. `@sb/contracts` describes the setting types (`SettingDescriptor`), and a test of the SDK keeps every builder readable by it. Until P5-WP6 the form lets no `page` or `blog` be chosen. A `font` is chosen from the curated catalog by the family's name (P3.8.5).
+
+**Contrast (P5-WP3).** A `color` names the colors beside it that it is read on in `contrastWith`. The form warns on both colors of a pair below 4.5 to 1 (WCAG AA), and `defineTheme` refuses a name that is no other color of the schema. A translucent color is not judged: what is behind it is not known. A warning never keeps a value from being saved.
 
 Limits on values: `text`, `textarea`, `richtext` and `html` hold at most 500, 5,000, 20,000 and 50,000 characters unless the setting declares a lower maximum; lists hold at most 50 identifiers; link addresses are store paths or `http`, `https`, `mailto` and `tel` addresses of at most 2,048 characters; videos come from YouTube or Vimeo over HTTPS.
 
@@ -344,7 +346,7 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 
 ### 12.2 Bridge protocol
 
-Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin and window on both sides. Version 1 (P5-WP1, `@sb/contracts/editor-bridge`) has `ready`, `selected`, `navigated`, `select`, `navigate` and `refresh`; `patch`, `set-theme-vars` and `section-error` come with P5-WP3.
+Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin and window on both sides. Version 1 is in `@sb/contracts/editor-bridge` (P5-WP1; `patch`, `set-theme-vars` and `section-error` since P5-WP3).
 
 | Direction | Message | Purpose |
 | --- | --- | --- |
@@ -356,7 +358,7 @@ Messages are exchanged with `postMessage`, carry a protocol version, and are acc
 | Editor → preview | `refresh` | Re-render from the server after the draft was saved |
 | Editor → preview | `navigate` | Show another page |
 | Preview → editor | `navigated` | The preview moved to another page; the editor switches template context |
-| Preview → editor | `section-error` | A section failed to render in draft mode |
+| Preview → editor | `section-error` | The sections of the page that failed to render, sent when they change |
 
 How version 1 behaves:
 
@@ -365,6 +367,8 @@ How version 1 behaves:
 - **Clicks.** The first click on an element selects it and does nothing else. On what is selected already, a click does what it does in the store, so links can be followed. Key presses always do.
 - **Outlines** are drawn over the page, not on its elements, so no theme can hide or move them.
 - **`refresh`** renders the page again in place (`router.refresh()`), which keeps scroll position and selection. What is selected before it is on the page, as a section just added is, scrolls into view once it appears.
+- **`patch`** names a section or block, a setting, its new value (the default when nothing is stored) and whether it is text or formatted text. The preview writes it into the elements of that section or block marked with the setting, never as raw HTML: formatted text is built anew from the elements, attributes and links that stored rich text may hold (`@sb/contracts/rich-text`, which the API sanitizes with too). Of attributes, only marked `data-*` ones are written.
+- **`set-theme-vars`** carries settings by key. The preview turns them into variables by its own theme's schema, with the checks that the server's rendering applies, in a stylesheet above the page's own.
 - **No greeting.** A page that loads without a `ready` is not one of the preview: another site, the checkout and account pages, which refuse every frame, or an expired preview. The editor says so and offers the home page.
 - **Not in a frame** the bridge does nothing. Live pages do not load it.
 
@@ -372,9 +376,17 @@ How version 1 behaves:
 
 1. The merchant changes a setting. The document store applies it as a patch and records the inverse patch for undo.
 2. If the setting supports instant preview, the editor sends `patch` (or `set-theme-vars`) at once — the preview updates within the NFR-PERF-08 budget of 150 ms.
-3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version (`PATCH …/settings` and `PATCH …/templates/{key}` since P5-WP1; debouncing comes with P5-WP3). `copy` is not supported: a short patch of copies could grow a document without limit.
+3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version (`PATCH …/settings` and `PATCH …/templates/{key}`). `copy` is not supported: a short patch of copies could grow a document without limit.
 4. If the change needs server rendering, the editor sends `refresh` after the save succeeds; the preview re-renders the affected content with the new draft and keeps scroll position and selection.
 5. Structural changes (add, remove, reorder) always follow the save-then-refresh path.
+
+How settings behave since P5-WP3:
+
+- **Saving.** Typing and dragging are saved once they pause for 250 ms, a choice at once. Only the last value of a run is sent, and a run is one change in the history until it pauses for a second. A preview follows every save with a `refresh`, also for what it has shown already, so that it always ends as the server renders it.
+- **No flicker.** The preview holds each value it was sent until a rendering that began after it is on the page. An older rendering that arrives meanwhile is corrected before the browser paints (`apps/storefront/src/editor/live-values.ts`).
+- **Invalid values** stay in their field with the reason; they are neither saved nor shown in the preview. What only the API refuses is shown on the field it names, and the next change is saved with it.
+- **Defaults.** Only what differs from the default is stored (§5), so setting the default again removes the override.
+- **Measured** by `e2e/quality/editor.quality.ts` in CI, against the built admin and storefront, from the input event to the painted frame (NFR-PERF-08); the pause before saving counts.
 
 Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/src/editor/saver.ts`): one request at a time for each template, each at the version the last answer gave, and changes made meanwhile go together in the next. A change is never split between requests, since only whole ones leave a valid document. What could not be saved stays in the editor with "Try again"; after a version conflict, or a refusal, the editor offers to load the saved version instead. Leaving with unsaved changes asks first.
 
@@ -397,7 +409,8 @@ Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/
 
 - The "add section" catalog only offers what the schema allows at that position; limits are enforced in the UI and on the server. The operations are in `@sb/theme-sdk/document` beside the validator (`structure.ts`, P5-WP2), and a test applies random series of them to show that the validator accepts what they make and rejects what they refuse. Each preset of a section is one choice of the catalog; a section without presets is one choice, with its defaults. A choice at its limit stays in the menu with the reason.
 - Sections stay in their template or group, and blocks in their section.
-- Color pairs below WCAG AA contrast show a warning in the picker.
+- Color pairs below WCAG AA contrast show a warning in the picker (§4).
+- A section that the preview cannot show is marked in the structure and in the inspector (P5-WP3).
 - Publishing is blocked while any template is invalid; the editor lists the problems and links to them.
 - Every editor operation has a keyboard path, moves focus to what it changed, and is announced (NFR-A11Y-02).
 - Choosing a template opens a page that uses it: the page seen last, else the first visible product or collection, a written policy, or one the merchant picks (P5-WP2). Pages, blogs and articles wait for P5-WP6, which gives them something to show.

@@ -33,7 +33,16 @@ const PreviewMessage = z.discriminatedUnion('type', [
   z.strictObject({ ...envelope, type: z.literal('selected'), target: PreviewTarget }),
   /** The preview shows another page without having loaded anew. */
   z.strictObject({ ...envelope, type: z.literal('navigated'), path: StorePath, template: Key }),
+  /** The sections of the page that could not be shown; sent when they change, empty once none. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal('section-error'),
+    targets: z.array(PreviewTarget).max(100),
+  }),
 ]);
+
+/** The longest text an instant change carries: a rich text of the longest a theme may allow. */
+const VALUE_MAX = 60_000;
 
 const EditorMessage = z.discriminatedUnion('type', [
   /** Outline an element and scroll it into view; `null` outlines nothing. */
@@ -41,6 +50,23 @@ const EditorMessage = z.discriminatedUnion('type', [
   z.strictObject({ ...envelope, type: z.literal('navigate'), path: StorePath }),
   /** Render the page again from the server, keeping scroll position and selection. */
   z.strictObject({ ...envelope, type: z.literal('refresh') }),
+  /** Show a setting's new value where the theme marked it, ahead of the server (storefront §12.3). */
+  z.strictObject({
+    ...envelope,
+    type: z.literal('patch'),
+    target: PreviewTarget,
+    setting: Key,
+    /** `html` for rich text, which the preview reduces to formatting before it shows it. */
+    format: z.enum(['text', 'html']),
+    /** Empty for a setting that was cleared. */
+    value: z.string().max(VALUE_MAX),
+  }),
+  /** Show new values of the theme's settings that its styles read. */
+  z.strictObject({
+    ...envelope,
+    type: z.literal('set-theme-vars'),
+    settings: z.record(Key, z.union([z.string().max(200), z.number(), z.boolean(), z.null()])),
+  }),
 ]);
 
 type Without<T> = T extends unknown ? Omit<T, keyof typeof envelope> : never;

@@ -34,6 +34,7 @@ export { ID_PREFIXES, type IdEntity, type IdPrefix } from './id-prefixes.ts';
 export {
   type AppliedPatch,
   applyPatch,
+  compressPatch,
   type JsonPatch,
   type JsonPatchOperation,
   type JsonPatchProblem,

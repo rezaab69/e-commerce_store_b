@@ -1,4 +1,4 @@
-import { css, defineSection, Image, RichText, s } from '@sb/theme-sdk';
+import { css, defineSection, editableAttributes, Image, RichText, s } from '@sb/theme-sdk';
 
 import { colorScheme } from '../settings.ts';
 
@@ -25,7 +25,11 @@ export const collectionBanner = defineSection({
     if (collection === null) return null;
     const image = settings.showImage ? collection.image : null;
     return (
-      <section className="section" data-scheme={settings.colorScheme}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
         <div className="page-width collection-banner" data-image={image === null ? undefined : ''}>
           <div className="collection-banner__text">
             <h1>{collection.title}</h1>

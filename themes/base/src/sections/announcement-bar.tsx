@@ -1,4 +1,4 @@
-import { css, defineSection, Link, s } from '@sb/theme-sdk';
+import { css, defineSection, editable, editableAttributes, Link, s } from '@sb/theme-sdk';
 
 import { colorScheme } from '../settings.ts';
 
@@ -16,9 +16,22 @@ export const announcementBar = defineSection({
   presets: [{ name: 'sections.announcementBar.name' }],
   Component: ({ settings }) =>
     settings.text === null ? null : (
-      <div className="announcement" data-scheme={settings.colorScheme}>
-        <p className="page-width announcement__text">
-          {settings.link === null ? settings.text : <Link to={settings.link}>{settings.text}</Link>}
+      <div
+        className="announcement"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
+        <p
+          className="page-width announcement__text"
+          {...(settings.link === null ? editable('text') : {})}
+        >
+          {settings.link === null ? (
+            settings.text
+          ) : (
+            <Link to={settings.link} setting="text">
+              {settings.text}
+            </Link>
+          )}
         </p>
       </div>
     ),

@@ -1,4 +1,15 @@
-import { Block, css, defineBlock, defineSection, Image, Link, RichText, s } from '@sb/theme-sdk';
+import {
+  Block,
+  css,
+  defineBlock,
+  defineSection,
+  editable,
+  editableAttributes,
+  Image,
+  Link,
+  RichText,
+  s,
+} from '@sb/theme-sdk';
 
 import { colorScheme, columns } from '../settings.ts';
 
@@ -34,11 +45,19 @@ export const multiColumn = defineSection({
   ],
   Component: ({ settings, blocks }) =>
     blocks.length === 0 ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
-        <div className="page-width" data-alignment={settings.alignment}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
+        <div
+          className="page-width"
+          data-alignment={settings.alignment}
+          {...editableAttributes({ 'data-alignment': 'alignment' })}
+        >
           {settings.heading === null ? null : (
             <div className="section__header">
-              <h2>{settings.heading}</h2>
+              <h2 {...editable('heading')}>{settings.heading}</h2>
             </div>
           )}
           <ul className="grid multi-column" data-columns={settings.columns}>
@@ -53,11 +72,15 @@ export const multiColumn = defineSection({
                   </div>
                 )}
                 {block.settings.heading === null ? null : (
-                  <h3 className="h4">{block.settings.heading}</h3>
+                  <h3 className="h4" {...editable('heading')}>
+                    {block.settings.heading}
+                  </h3>
                 )}
-                <RichText html={block.settings.text} className="rte" />
+                <RichText html={block.settings.text} className="rte" setting="text" />
                 {block.settings.linkLabel === null || block.settings.link === null ? null : (
-                  <Link to={block.settings.link}>{block.settings.linkLabel}</Link>
+                  <Link to={block.settings.link} setting="linkLabel">
+                    {block.settings.linkLabel}
+                  </Link>
                 )}
               </Block>
             ))}

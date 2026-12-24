@@ -1,4 +1,4 @@
-import { defineSection, s } from '@sb/theme-sdk';
+import { defineSection, editable, editableAttributes, s } from '@sb/theme-sdk';
 
 import { ProductGrid } from '../components/product-card.tsx';
 import { colorScheme, columns } from '../settings.ts';
@@ -23,10 +23,14 @@ export const productRecommendations = defineSection({
   },
   Component: ({ settings, data }) =>
     data === null || data.length === 0 ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
         <div className="page-width">
           <div className="section__header">
-            <h2>{settings.heading ?? t('product.recommendations')}</h2>
+            <h2 {...editable('heading')}>{settings.heading ?? t('product.recommendations')}</h2>
           </div>
           <ProductGrid products={data} columns={settings.columns} />
         </div>

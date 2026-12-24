@@ -53,13 +53,15 @@ The Visual regression workflow (`.github/workflows/visual.yml`) compares them on
 
 ```bash
 pnpm --filter @sb/storefront build && pnpm --filter @sb/storefront start   # a production build; with the API running
+pnpm --filter @sb/admin build && pnpm --filter @sb/admin preview --port 5173   # the same for the admin
 pnpm test:quality
 ```
 
 `playwright.quality.config.ts` creates one store with a catalog (`quality/store.setup.ts`), then checks, on a phone-sized browser against the production build:
 
 - `quality/budgets.quality.ts`: every template's first-load JavaScript, gzip-compressed, within 170 KB (NFR-PERF-06), written to `.quality/budgets.json`;
-- `quality/vitals.quality.ts`: a page view beacons its Core Web Vitals to the store's `/web-vitals`, which accepts them, and refuses what is not a measurement. It needs the storefront started with `WEB_VITALS_SAMPLE_RATE=1`.
+- `quality/vitals.quality.ts`: a page view beacons its Core Web Vitals to the store's `/web-vitals`, which accepts them, and refuses what is not a measurement. It needs the storefront started with `WEB_VITALS_SAMPLE_RATE=1`;
+- `quality/editor.quality.ts`: how soon the visual editor's preview shows a change (NFR-PERF-08), on a desktop screen: 40 letters typed, at most 150 ms each at the 95th percentile, and 40 changes the server renders, at most 800 ms, from the input to the painted frame. The timings are in `.quality/editor-timings.json`.
 
 Then `quality/lighthouse.ts` runs Lighthouse CI (`quality/lighthouserc.json`) on the store's home, product and collection pages in the image of the `lighthouse` stage of `tools/ci/scanners.Dockerfile`, with the reports in `.quality/lighthouse/`. CI's Storefront quality budgets job runs all of it and keeps `.quality/` as an artifact.
 

@@ -1,4 +1,4 @@
-import { defineSection, s } from '@sb/theme-sdk';
+import { defineSection, editable, editableAttributes, s } from '@sb/theme-sdk';
 
 import { CollectionGrid } from '../components/collection-card.tsx';
 import { colorScheme, columns } from '../settings.ts';
@@ -22,10 +22,14 @@ export const collectionList = defineSection({
   },
   Component: ({ settings, data }) =>
     data === null || data.length === 0 ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
         <div className="page-width">
           <div className="section__header">
-            <h2>{settings.heading ?? t('collection.listTitle')}</h2>
+            <h2 {...editable('heading')}>{settings.heading ?? t('collection.listTitle')}</h2>
           </div>
           <CollectionGrid collections={data} columns={settings.columns} />
         </div>

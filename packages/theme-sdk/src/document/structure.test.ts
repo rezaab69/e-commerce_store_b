@@ -7,6 +7,7 @@ import {
   addBlock,
   addSection,
   blockChoices,
+  changeSetting,
   duplicateElement,
   duplicateRefusal,
   type ElementRef,
@@ -15,6 +16,7 @@ import {
   renameElement,
   sectionChoices,
   setElementHidden,
+  settingPatch,
   type StructureChange,
 } from './structure.ts';
 import { emptyTemplate, type TemplateDocument } from './template.ts';
@@ -206,6 +208,33 @@ describe('changes to the structure (P5.2.3)', () => {
   });
 });
 
+describe('changes to settings (P5.3.1)', () => {
+  it('stores a value, and nothing once it is the default again', () => {
+    const text = after(HOME, changeSetting(HOME, block('hero', 'title'), 'text', 'Hello'));
+    expect(text.sections.hero?.blocks?.title?.settings).toEqual({ text: 'Hello' });
+
+    const taller = after(text, changeSetting(text, section('hero'), 'height', 90));
+    expect(taller.sections.hero?.settings).toEqual({ height: 90 });
+    const usual = after(taller, changeSetting(taller, section('hero'), 'height', undefined));
+    expect(usual.sections.hero?.settings).toEqual({});
+  });
+
+  it('changes nothing that is so already, nor an element that is gone', () => {
+    expect(changeSetting(HOME, section('hero'), 'height', 85)).toBeNull();
+    expect(changeSetting(HOME, section('text'), 'heading', undefined)).toBeNull();
+    expect(changeSetting(HOME, section('gone'), 'heading', 'x')).toBeNull();
+    // An inherited member is no stored setting.
+    expect(settingPatch({}, '', 'constructor', undefined)).toBeNull();
+  });
+
+  it('names a setting of the theme itself by its key', () => {
+    expect(settingPatch({}, '', 'colorAccent', '#ff0000')).toEqual([
+      { op: 'add', path: '/colorAccent', value: '#ff0000' },
+    ]);
+    expect(settingPatch({ logo: { mediaId: 'a' } }, '', 'logo', { mediaId: 'a' })).toBeNull();
+  });
+});
+
 describe('the editor and the server agree', () => {
   it('reads what this SDK writes as the contracts describe it', () => {
     expect(ManifestStructure.parse(JSON.parse(JSON.stringify(manifest)))).toEqual(manifest);
@@ -272,5 +301,6 @@ describe('the editor and the server agree', () => {
       }
       expect(Object.keys(document.sections).length).toBeGreaterThan(0);
     }
-  });
+    // 1,200 steps, each validated: beside other packages' tests, a CI machine takes over 5 seconds.
+  }, 30_000);
 });

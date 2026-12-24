@@ -7,7 +7,7 @@ import {
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, IDS, me, problem, storeOfMe } from '../test/fake-api.ts';
+import { type FakeApi, fakeApi, IDS, me, problem, storeOfMe } from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 
 const EDITOR = `/stores/${IDS.store}/editor/${IDS.themeInstance}`;
@@ -441,7 +441,8 @@ describe('editing the structure (P5-WP2)', () => {
   it('shows the structure without a way to change it to someone who may only read', async () => {
     const reader = me({ stores: [storeOfMe({ permissions: ['store:read', 'themes:read'] })] });
     await openEditor(fakeApi({ getMe: () => Promise.resolve(reader) }));
-    expect(screen.queryByRole('button', { name: /^(Actions for|Add )/ })).toBeNull();
+    const structure = within(screen.getByRole('navigation', { name: 'Structure' }));
+    expect(structure.queryByRole('button', { name: /^(Actions for|Add )/ })).toBeNull();
   });
 
   it('switches templates by opening a page of theirs, and lets one choose which', async () => {
@@ -475,5 +476,205 @@ describe('editing the structure (P5-WP2)', () => {
     fromPreview(OPENED);
     await switchTo('Product');
     expect(lastSent()).toMatchObject({ type: 'navigate', path: other.path });
+  });
+});
+
+describe('the inspector (P5-WP3)', () => {
+  async function inspect(name?: string, api = fakeApi()) {
+    const rendered = renderAdmin(EDITOR, api);
+    await frame();
+    fromPreview({ type: 'ready', path: '/', template: 'index' });
+    const home = await screen.findByRole('region', { name: 'Home page' });
+    const row = await within(home).findByRole('button', { name: 'Hero' });
+    if (name !== undefined) {
+      await rendered.user.click(
+        name === 'Hero' ? row : within(home).getAllByRole('button', { name })[0]!,
+      );
+    }
+    const pane = within(screen.getByRole('complementary', { name: 'Inspector' }));
+    return { ...rendered, pane };
+  }
+
+  /** What the editor sent into the frame, of one kind, without the envelope. */
+  const sentOf = (type: string) =>
+    sent
+      .map(({ message }) => message as Record<string, unknown>)
+      .filter((message) => message.type === type);
+  const settingsPatches = (api: FakeApi) =>
+    vi.mocked(api.patchThemeSettings).mock.calls.map(([{ body }]) => body.patch);
+  const templatePatches = (api: FakeApi) =>
+    vi.mocked(api.patchThemeTemplate).mock.calls.map(([{ body }]) => body.patch);
+
+  it('shows text in the preview at once, saves it once it pauses, then renders again', async () => {
+    const { user, pane, api } = await inspect('Hero');
+    await user.type(pane.getByRole('textbox', { name: 'Heading' }), 'Hey');
+
+    expect(sentOf('patch')).toMatchObject(
+      ['H', 'He', 'Hey'].map((value) => ({
+        target: target('index', 'main'),
+        setting: 'heading',
+        format: 'text',
+        value,
+      })),
+    );
+    await waitFor(() => {
+      expect(sentOf('refresh')).toHaveLength(1);
+    });
+    expect(templatePatches(api)).toEqual([
+      [
+        { op: 'add', path: '/sections/main/settings', value: { heading: 'H' } },
+        { op: 'add', path: '/sections/main/settings/heading', value: 'Hey' },
+      ],
+    ]);
+  });
+
+  it('edits a block, and saves a choice without waiting', async () => {
+    const { user, pane, api } = await inspect('Slide');
+    await user.type(pane.getByRole('textbox', { name: 'Slide title' }), 'A');
+    expect(sentOf('patch').at(-1)).toMatchObject({ target: target('index', 'main', 'one') });
+
+    await user.click(screen.getAllByRole('button', { name: 'Hero' })[0]!);
+    await user.click(pane.getByRole('combobox', { name: 'Color scheme' }));
+    await user.click(await screen.findByRole('option', { name: 'inverse' }));
+    expect(sentOf('patch').at(-1)).toMatchObject({ setting: 'colorScheme', value: 'inverse' });
+    await waitFor(() => {
+      expect(templatePatches(api).flat()).toContainEqual({
+        op: 'add',
+        path: '/sections/main/settings',
+        value: { colorScheme: 'inverse' },
+      });
+    });
+  });
+
+  it('resets a setting to its default, which is then stored no more', async () => {
+    const { user, pane, api } = await inspect('Hero');
+    const reset = () => pane.queryByRole('button', { name: 'Reset to default: Color scheme' });
+    expect(reset()).toBeNull();
+    const scheme = pane.getByRole('combobox', { name: 'Color scheme' });
+    await user.click(scheme);
+    await user.click(await screen.findByRole('option', { name: 'inverse' }));
+    await user.click(reset() ?? scheme);
+    expect(reset()).toBeNull();
+    expect(document.activeElement).toBe(scheme);
+    await waitFor(() => {
+      expect(templatePatches(api).flat().at(-1)).toEqual({
+        op: 'remove',
+        path: '/sections/main/settings/colorScheme',
+      });
+    });
+    expect(sentOf('patch').at(-1)).toMatchObject({ value: 'default' });
+  });
+
+  it('keeps an invalid value in its field with the reason, and never saves it', async () => {
+    const { user, pane, api } = await inspect('Hero');
+    const columns = pane.getByRole<HTMLInputElement>('spinbutton', { name: 'Columns' });
+    // Emptied to type another: the default stands meanwhile, and is not written over the field.
+    await user.clear(columns);
+    expect(columns.value).toBe('');
+    await user.type(columns, '9');
+    expect(pane.getByText('At most 4.')).toBeTruthy();
+    expect(columns.getAttribute('aria-invalid')).toBe('true');
+    await new Promise((resolve) => {
+      setTimeout(resolve, 300);
+    });
+    expect(templatePatches(api)).toEqual([]);
+
+    await user.clear(columns);
+    await user.type(columns, '3');
+    expect(pane.queryByText('At most 4.')).toBeNull();
+    await waitFor(() => {
+      expect(templatePatches(api)).toEqual([
+        [{ op: 'add', path: '/sections/main/settings', value: { columns: 3 } }],
+      ]);
+    });
+    await user.clear(columns);
+    await user.tab();
+    expect(columns.value).toBe('2');
+  });
+
+  it('shows on its field what the API refused, and saves once it is put right', async () => {
+    const api = fakeApi();
+    vi.mocked(api.patchThemeTemplate).mockRejectedValueOnce(
+      problem(422, {
+        code: 'validation_error',
+        errors: [
+          {
+            path: 'document.sections.main.settings.heading',
+            code: 'too_long',
+            message: 'Is too long.',
+          },
+        ],
+      }),
+    );
+    const { user, pane } = await inspect('Hero', api);
+    const heading = pane.getByRole('textbox', { name: 'Heading' });
+    await user.type(heading, 'Hey');
+    expect(await pane.findByText('Is too long.')).toBeTruthy();
+    expect(screen.getByText('Your changes to Home page are not saved')).toBeTruthy();
+    await user.type(heading, '{Backspace}');
+    await waitFor(() => {
+      expect(sentOf('refresh')).toHaveLength(1);
+    });
+    expect(pane.queryByText('Is too long.')).toBeNull();
+    expect(screen.queryByText('Your changes to Home page are not saved')).toBeNull();
+  });
+
+  it('edits the theme’s own settings, with a warning for text that is hard to read', async () => {
+    const { user, pane, api } = await inspect();
+    expect(pane.getByRole('heading', { level: 2, name: 'Theme settings' })).toBeTruthy();
+    const colors = await pane.findByRole('region', { name: 'Colors' });
+    expect(within(colors).getByRole('heading', { level: 3 })).toBeTruthy();
+    const accent = within(colors).getByRole('textbox', { name: 'Accent' });
+    fireEvent.change(accent, { target: { value: '#ffff00' } });
+    expect(sentOf('set-theme-vars')).toMatchObject([{ settings: { colorAccent: '#ffff00' } }]);
+    const warnings = within(colors).getAllByText(/^Text may be hard to read/);
+    expect(warnings.map(({ textContent }) => textContent)).toEqual([
+      'Text may be hard to read: the contrast with Text on accent is 1 to 1, and should be at least 4.5 to 1.',
+      'Text may be hard to read: the contrast with Accent is 1 to 1, and should be at least 4.5 to 1.',
+    ]);
+    expect(accent.getAttribute('aria-describedby')).toMatch(/-warnings$/);
+    await waitFor(() => {
+      expect(settingsPatches(api)).toEqual([
+        [{ op: 'add', path: '/colorAccent', value: '#ffff00' }],
+      ]);
+      expect(sentOf('refresh')).toHaveLength(1);
+    });
+    await user.click(pane.getByRole('button', { name: 'Reset to default: Accent' }));
+    expect(within(colors).queryByText(/^Text may be hard to read/)).toBeNull();
+  });
+
+  it('starts the preview anew when changes are given up', async () => {
+    const api = fakeApi();
+    vi.mocked(api.patchThemeSettings).mockRejectedValueOnce(
+      problem(412, { code: 'version_conflict' }),
+    );
+    const { user, pane } = await inspect(undefined, api);
+    const before = await frame();
+    fireEvent.change(await pane.findByRole('textbox', { name: 'Accent' }), {
+      target: { value: '#000000' },
+    });
+    expect(await screen.findByText('Theme settings was changed elsewhere')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Load the saved version' }));
+    await waitFor(async () => {
+      expect(await frame()).not.toBe(before);
+    });
+    expect(pane.getByRole<HTMLInputElement>('textbox', { name: 'Accent' }).value).toBe('#1d4ed8');
+  });
+
+  it('says which section the preview cannot show', async () => {
+    const { pane } = await inspect('Hero');
+    fromPreview({ type: 'section-error', targets: [target('index', 'main')] });
+    const row = screen.getByRole('button', { name: /^Hero.*cannot show this section/ });
+    expect(row).toBeTruthy();
+    expect(pane.getByText('The preview cannot show this section')).toBeTruthy();
+    fromPreview({ type: 'section-error', targets: [] });
+    expect(pane.queryByText('The preview cannot show this section')).toBeNull();
+  });
+
+  it('shows settings without a way to change them to someone who may only read', async () => {
+    const reader = me({ stores: [storeOfMe({ permissions: ['store:read', 'themes:read'] })] });
+    const { pane } = await inspect('Hero', fakeApi({ getMe: () => Promise.resolve(reader) }));
+    expect(pane.getByRole('textbox', { name: 'Heading' })).toHaveProperty('disabled', true);
+    expect(pane.queryByRole('button', { name: /^Reset/ })).toBeNull();
   });
 });

@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 /**
  * The storefront's quality gates (testing strategy §5.7; P3-WP10), against a production build:
  * Next.js's development server sends other JavaScript and never caches. The API, its worker and
- * `next start` must already run, the storefront with `WEB_VITALS_SAMPLE_RATE=1`; the setup
+ * `next start` must already run, the storefront with `WEB_VITALS_SAMPLE_RATE=1`, and the built
+ * admin (`vite preview`) for the editor's timings (NFR-PERF-08, P5-WP3); the setup
  * creates a store to measure and writes where it is to `.quality/store.json`, which Lighthouse
  * (`quality/lighthouse.ts`) reads next. `pnpm --filter @sb/e2e test:quality` runs both.
  */

@@ -1,10 +1,10 @@
 // The visual editor (UX §6.2; storefront §12; P5-WP1): the structure at the inline start, the
 // store itself in the middle and the inspector at the inline end. On narrow screens the two side
-// panes open over the preview. The structure can be changed (P5-WP2): each change is saved to the
-// working copy at once, and the preview is then rendered again. Settings come with P5-WP3.
-import { type JsonPatchBody, ManifestStructure } from '@sb/contracts';
-import type { PreviewMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
-import type { IdGenerator } from '@sb/core';
+// panes open over the preview. The structure (P5-WP2) and the settings (P5-WP3) can be changed: each
+// change is saved to the working copy, and the preview is then rendered again.
+import { type JsonPatchBody, ManifestSettings, ManifestStructure } from '@sb/contracts';
+import type { EditorMessage, PreviewMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
+import type { IdGenerator, JsonPatch } from '@sb/core';
 import type { Messages } from '@sb/i18n';
 import {
   Badge,
@@ -19,7 +19,7 @@ import {
   Skeleton,
   useToast,
 } from '@sb/ui';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
@@ -30,7 +30,7 @@ import {
   SmartphoneIcon,
   TabletIcon,
 } from 'lucide-react';
-import { type JSX, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { type JSX, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
@@ -41,6 +41,7 @@ import {
   themeManifestQuery,
   themePreviewQuery,
   themeQuery,
+  themeSettingsQuery,
   themesQuery,
   themeTemplateQuery,
 } from '../api.ts';
@@ -48,18 +49,20 @@ import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { storefrontUrl } from '../env.ts';
 import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
+import { can } from '../shell/navigation.ts';
 import {
   createEditorStore,
   type EditorStore,
   FOOTER_GROUP,
   HEADER_GROUP,
   isDirty,
+  THEME_SETTINGS,
 } from './document-store.ts';
 import { type Device, DEVICES, type Zoom, ZOOMS } from './frame-layout.ts';
+import { Inspector } from './inspector.tsx';
 import { PreviewFrame, type PreviewHandle } from './preview-frame.tsx';
-import { can } from '../shell/navigation.ts';
 import { createSaver } from './saver.ts';
-import { sameTarget, structureOf, type ThemeText } from './structure.ts';
+import type { ThemeText } from './structure.ts';
 import { StructureTree } from './structure-tree.tsx';
 import { TemplateSwitcher } from './template-switcher.tsx';
 
@@ -82,8 +85,12 @@ export function ThemeEditor({ api, store, themeId, ids }: EditorProps): JSX.Elem
   const session = useQuery(themePreviewQuery(api, store.id, themeId));
   const text = useMemo((): ThemeText | null | undefined => {
     if (answer.data === undefined) return undefined;
-    const manifest = ManifestStructure.safeParse(answer.data.manifest);
-    return manifest.success ? { manifest: manifest.data, messages: answer.data.messages } : null;
+    const { manifest: raw, messages } = answer.data;
+    const manifest = ManifestStructure.safeParse(raw);
+    const theme = ManifestSettings.safeParse(raw);
+    return manifest.success && theme.success
+      ? { manifest: manifest.data, theme: theme.data, messages }
+      : null;
   }, [answer.data]);
 
   const queries = [theme, answer, details, session];
@@ -165,6 +172,18 @@ function useTemplates(
   };
 }
 
+/** Keeps the theme's own settings as the API has them. */
+function useThemeSettings(
+  { api, store, themeId }: Omit<EditorProps, 'ids'>,
+  editor: EditorStore,
+): { readonly error: Error | null; readonly refetch: () => void } {
+  const { data, error, refetch } = useQuery(themeSettingsQuery(api, store.id, themeId));
+  useEffect(() => {
+    if (data !== undefined) editor.getState().load(THEME_SETTINGS, data.settings, data.version);
+  }, [editor, data]);
+  return { error: data === undefined ? error : null, refetch: () => void refetch() };
+}
+
 /** The message that names each template type. */
 const TEMPLATE_NAMES: Readonly<
   Record<string, keyof Messages['admin']['editor']['templates'] | undefined>
@@ -215,17 +234,25 @@ function Editor({
 }): JSX.Element {
   const t = useTranslations('admin.editor');
   const [editor] = useState(createEditorStore);
-  const parts = useStore(editor, (state) => state.parts);
   const page = useStore(editor, (state) => state.page);
   const selection = useStore(editor, (state) => state.selection);
   const templates = useTemplates({ api, store, themeId }, editor, page.template);
+  const settings = useThemeSettings({ api, store, themeId }, editor);
   const pages = useStore(editor, (state) => state.pages);
   const nameOf = useTemplateNames();
   const previewRef = useRef<PreviewHandle>(null);
-  const saving = useSaving({ api, store, themeId }, editor, () => {
-    previewRef.current?.send({ type: 'refresh' });
-  });
   const [start, setStart] = useState({ attempt: 0, path: '/' });
+  const saving = useSaving({ api, store, themeId }, editor, {
+    onSaved: () => {
+      previewRef.current?.send({ type: 'refresh' });
+    },
+    // What the preview showed ahead of the server is given up too: it starts anew.
+    onReloaded: () => {
+      setStart(({ attempt }) => ({ attempt: attempt + 1, path: editor.getState().page.path }));
+    },
+  });
+  // The sections of the page that the preview cannot show.
+  const [failing, setFailing] = useState<readonly PreviewTarget[]>([]);
   const [opened, setOpened] = useState(token);
   const [device, setDevice] = useState<Device>('desktop');
   const [zoom, setZoom] = useState<Zoom>('fit');
@@ -239,22 +266,35 @@ function Editor({
     setStart(({ attempt }) => ({ attempt: attempt + 1, path: page.path }));
   }
 
-  const outline = (target: PreviewTarget | null) => {
-    previewRef.current?.send({ type: 'select', target });
-  };
-  const select = (target: PreviewTarget | null) => {
-    editor.getState().select(target);
-    outline(target);
-  };
+  // The structure and the inspector are rendered again only for what they show, so that the preview
+  // is not kept waiting while someone types (NFR-PERF-08): what they are given keeps its identity.
+  const send = useCallback((message: EditorMessage) => {
+    previewRef.current?.send(message);
+  }, []);
+  const select = useCallback(
+    (target: PreviewTarget | null) => {
+      editor.getState().select(target);
+      send({ type: 'select', target });
+    },
+    [editor, send],
+  );
+  const nextId = useCallback(() => ids.next(), [ids]);
   const onMessage = (message: PreviewMessage) => {
     const state = editor.getState();
     if (message.type === 'selected') {
       state.select(message.target);
       return;
     }
+    if (message.type === 'section-error') {
+      setFailing(message.targets);
+      return;
+    }
+    if (message.type === 'ready') setFailing([]);
     state.show({ path: message.path, template: message.template });
-    outline(editor.getState().selection);
+    send({ type: 'select', target: editor.getState().selection });
   };
+
+  const selectedPart = selection?.template ?? THEME_SETTINGS;
 
   return (
     <div className="flex h-dvh flex-col">
@@ -330,6 +370,7 @@ function Editor({
             title={t('refresh')}
             onClick={() => {
               templates.refetch();
+              settings.refetch();
               previewRef.current?.send({ type: 'refresh' });
             }}
           >
@@ -337,7 +378,7 @@ function Editor({
           </Button>
         </div>
       </header>
-      <UnsavedChanges when={saving.unsaved} />
+      <UnsavedGuard editor={editor} />
       <div className="relative flex min-h-0 flex-1">
         <nav
           id="editor-structure"
@@ -349,14 +390,14 @@ function Editor({
           {templates.error === null ? (
             <StructureTree
               editor={editor}
-              parts={parts}
               template={page.template}
               templateName={nameOf(page.template)}
               text={text}
               selection={selection}
+              failing={failing}
               onSelect={select}
               editable={can(store, 'themes:write')}
-              nextId={() => ids.next()}
+              nextId={nextId}
             />
           ) : (
             <ListFailed error={templates.error} retry={templates.refetch} />
@@ -382,15 +423,22 @@ function Editor({
           id="editor-inspector"
           aria-label={t('inspector')}
           data-open={pane === 'inspector'}
-          className="hidden w-72 shrink-0 overflow-y-auto border-s border-border bg-surface p-4 data-[open=true]:absolute data-[open=true]:inset-y-0 data-[open=true]:end-0 data-[open=true]:z-10 data-[open=true]:block data-[open=true]:shadow-lg lg:static! lg:block lg:shadow-none!"
+          className="hidden w-80 max-w-full shrink-0 overflow-y-auto border-s border-border bg-surface p-4 data-[open=true]:absolute data-[open=true]:inset-y-0 data-[open=true]:end-0 data-[open=true]:z-10 data-[open=true]:block data-[open=true]:shadow-lg lg:static! lg:block lg:shadow-none!"
         >
-          {selection === null ? (
-            <ThemeInspector storeId={store.id} />
+          {selection === null && settings.error !== null ? (
+            <ListFailed error={settings.error} retry={settings.refetch} />
           ) : (
-            <ElementInspector
-              document={parts[selection.template]?.document}
-              selection={selection}
+            <Inspector
+              api={api}
+              storeId={store.id}
+              editor={editor}
               text={text}
+              selection={selection}
+              failure={saving.failures[selectedPart]}
+              failing={failing}
+              editable={can(store, 'themes:write')}
+              canUpload={can(store, 'media:write')}
+              send={send}
             />
           )}
         </aside>
@@ -399,36 +447,71 @@ function Editor({
   );
 }
 
+/** Asks before leaving while the API lacks any change. */
+function UnsavedGuard({ editor }: { readonly editor: EditorStore }): JSX.Element {
+  return <UnsavedChanges when={useStore(editor, isDirty)} />;
+}
+
 interface Saving {
   /** What could not be saved, by part. */
   readonly failures: Readonly<Record<string, unknown>>;
-  /** Whether the API lacks any change. */
-  readonly unsaved: boolean;
   readonly retry: (part: string) => void;
   /** Gives up the changes to a part, and takes it as the API has it. */
   readonly reload: (part: string) => Promise<void>;
 }
 
-/** Saves every change to the working copy as it is made; `onSaved` once a part is saved. */
+/** The API's calls for the parts of the working copy: the theme's settings, or a template. */
+function partsOf({ api, store, themeId }: Omit<EditorProps, 'ids'>, queryClient: QueryClient) {
+  const params = { storeId: store.id, themeId };
+  return {
+    save: async (part: string, expectedVersion: number, patch: JsonPatch): Promise<number> => {
+      const body = { patch: patch as JsonPatchBody };
+      if (part === THEME_SETTINGS) {
+        const answer = await api.patchThemeSettings({ params, expectedVersion, body });
+        const { queryKey } = themeSettingsQuery(api, store.id, themeId);
+        queryClient.setQueryData(queryKey, answer);
+        return answer.version;
+      }
+      const answer = await api.patchThemeTemplate({
+        params: { ...params, key: part },
+        expectedVersion,
+        body,
+      });
+      const { queryKey } = themeTemplateQuery(api, store.id, themeId, part);
+      queryClient.setQueryData(queryKey, answer);
+      return answer.version;
+    },
+    load: async (part: string): Promise<{ document: unknown; version: number }> => {
+      if (part === THEME_SETTINGS) {
+        const query = { ...themeSettingsQuery(api, store.id, themeId), staleTime: 0 };
+        const { settings, version } = await queryClient.query(query);
+        return { document: settings, version };
+      }
+      return queryClient.query({
+        ...themeTemplateQuery(api, store.id, themeId, part),
+        staleTime: 0,
+      });
+    },
+  };
+}
+
+/**
+ * Saves every change to the working copy as it is made: `onSaved` once the API has every change of
+ * a part, `onReloaded` once those of a part were given up.
+ */
 function useSaving(
   { api, store, themeId }: Omit<EditorProps, 'ids'>,
   editor: EditorStore,
-  onSaved: () => void,
+  { onSaved, onReloaded }: { readonly onSaved: () => void; readonly onReloaded: () => void },
 ): Saving {
   const queryClient = useQueryClient();
   const saved = useEffectEvent(onSaved);
+  const parts = partsOf({ api, store, themeId }, queryClient);
   const [saver] = useState(() =>
     createSaver({
       editor,
-      save: async (key, version, patch) => {
-        const answer = await api.patchThemeTemplate({
-          params: { storeId: store.id, themeId, key },
-          expectedVersion: version,
-          body: { patch: patch as JsonPatchBody },
-        });
-        queryClient.setQueryData(themeTemplateQuery(api, store.id, themeId, key).queryKey, answer);
-        return answer.version;
-      },
+      save: parts.save,
+      refused: (error) => problemCodeOf(error) === 'validation_error',
     }),
   );
   useEffect(
@@ -447,17 +530,14 @@ function useSaving(
   );
   return {
     failures: useStore(saver.state, (state) => state.failures),
-    unsaved: useStore(editor, isDirty),
     retry: (part) => {
       saver.retry(part);
     },
     reload: async (part) => {
-      const answer = await queryClient.query({
-        ...themeTemplateQuery(api, store.id, themeId, part),
-        staleTime: 0,
-      });
-      editor.getState().reset(part, answer.document, answer.version);
+      const { document, version } = await parts.load(part);
+      editor.getState().reset(part, document, version);
       saver.retry(part);
+      onReloaded();
     },
   };
 }
@@ -468,7 +548,7 @@ function SavingFailures({
   nameOf,
   retry,
   reload,
-}: Omit<Saving, 'unsaved'> & {
+}: Saving & {
   readonly nameOf: (template: string) => string;
 }): JSX.Element {
   const t = useTranslations('admin.editor');
@@ -479,7 +559,9 @@ function SavingFailures({
       ? t('headerGroup')
       : part === FOOTER_GROUP
         ? t('footerGroup')
-        : nameOf(part);
+        : part === THEME_SETTINGS
+          ? t('themeSettings')
+          : nameOf(part);
   return (
     <div className="flex flex-col gap-2 not-empty:mb-4">
       {Object.entries(failures).map(([part, error]) => {
@@ -546,56 +628,5 @@ function PaneToggle({
     >
       <Icon aria-hidden className={pane === 'inspector' ? 'rtl:-scale-x-100' : undefined} />
     </Button>
-  );
-}
-
-/** The global settings, which have a screen of their own until the inspector does (P5-WP3). */
-function ThemeInspector({ storeId }: { readonly storeId: string }): JSX.Element {
-  const t = useTranslations('admin.editor');
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <h2 className="text-base font-semibold">{t('themeSettings')}</h2>
-      <p className="text-sm text-fg-muted">{t('themeSettingsHint')}</p>
-      <Button variant="secondary" asChild>
-        <Link to="/stores/$storeId/online-store/themes" params={{ storeId }}>
-          {t('openThemeSettings')}
-        </Link>
-      </Button>
-    </div>
-  );
-}
-
-function ElementInspector({
-  document,
-  selection,
-  text,
-}: {
-  readonly document: unknown;
-  readonly selection: PreviewTarget;
-  readonly text: ThemeText;
-}): JSX.Element {
-  const t = useTranslations('admin.editor');
-  const section = structureOf(selection.template, document, text)?.find(
-    ({ target }) => target.sectionId === selection.sectionId,
-  );
-  const block = section?.blocks.find(({ target }) => sameTarget(target, selection));
-  const element = selection.blockId === null ? section : block;
-  if (section === undefined || element === undefined) {
-    return <p className="text-sm text-fg-muted">{t('elementGone')}</p>;
-  }
-  return (
-    <div className="flex flex-col items-start gap-3">
-      <div>
-        <h2 className="text-base font-semibold">{element.name}</h2>
-        <p className="text-sm text-fg-muted">
-          {block === undefined ? t('sectionIn') : t('blockIn', { section: section.name })}
-        </p>
-        {element.typeName === null ? null : (
-          <p className="text-sm text-fg-muted">{t('typeIs', { type: element.typeName })}</p>
-        )}
-      </div>
-      {element.hidden ? <Badge>{t('hidden')}</Badge> : null}
-      <p className="text-sm text-fg-muted">{t('notEditable')}</p>
-    </div>
   );
 }

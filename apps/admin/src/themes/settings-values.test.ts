@@ -2,7 +2,9 @@ import type { SettingsSchemaOf } from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
+  contrastProblems,
   effectiveValues,
+  isChanged,
   labelOf,
   settingProblem,
   storedValues,
@@ -120,5 +122,30 @@ describe('theme settings values (P3.6.3)', () => {
     expect(labelOf(messages, 'settings.colorAccent')).toBe('Accent color');
     expect(labelOf(messages, 'Outline')).toBe('Outline');
     expect(labelOf(messages, 'settings')).toBe('settings');
+  });
+});
+
+describe('colors that text is read on (P5.3.2)', () => {
+  const color = { kind: 'color', label: 'C' } as const;
+  const schema = { text: { ...color, contrastWith: ['page', 'card'] }, page: color, card: color };
+
+  it('are compared from both sides of a pair', () => {
+    const values = { text: '#777777', page: '#ffffff', card: '#000000' };
+    expect(contrastProblems(schema, values, 'text')).toEqual([
+      { partner: 'page', ratio: expect.closeTo(4.48, 2) as number },
+    ]);
+    expect(contrastProblems(schema, values, 'page')).toMatchObject([{ partner: 'text' }]);
+    expect(contrastProblems(schema, values, 'card')).toEqual([]);
+    expect(contrastProblems(schema, { ...values, page: '' }, 'text')).toEqual([]);
+    expect(contrastProblems(schema, {}, 'text')).toEqual([]);
+  });
+});
+
+describe('resetting a setting (P5.3.1)', () => {
+  it('is for one that has a default and holds something else', () => {
+    const range = { kind: 'range', label: 'R', min: 0, max: 9, step: 1, default: 6 } as const;
+    expect(isChanged(range, 6)).toBe(false);
+    expect(isChanged(range, 4)).toBe(true);
+    expect(isChanged({ kind: 'text', label: 'T', maxLength: 9 }, 'x')).toBe(false);
   });
 });

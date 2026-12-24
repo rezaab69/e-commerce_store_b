@@ -7,7 +7,8 @@
 // The header links to the shopper's account where the store offers one (1.6.0). The cart says when
 // the prices include tax (1.7.0). A product form sent before the page's script runs names
 // what was picked (1.7.1). The cart takes a discount code (1.8.0)
-// and leads to the checkout (1.9.0).
+// and leads to the checkout (1.9.0). Sections mark where their settings show for the editor, and
+// colors name those they are read on (1.11.0).
 import { defineTheme, s } from '@sb/theme-sdk';
 
 import { announcementBar } from './sections/announcement-bar.tsx';
@@ -34,7 +35,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.10.0',
+  version: '1.11.0',
   settings: {
     colorBackground: s.color({
       label: 'settings.colorBackground',
@@ -42,12 +43,18 @@ export const theme = defineTheme({
       default: '#ffffff',
     }),
     colorSurface: s.color({ label: 'settings.colorSurface', group: 'colors', default: '#f3f4f6' }),
-    colorText: s.color({ label: 'settings.colorText', group: 'colors', default: '#111827' }),
+    colorText: s.color({
+      label: 'settings.colorText',
+      group: 'colors',
+      default: '#111827',
+      contrastWith: ['colorBackground', 'colorSurface'],
+    }),
     colorAccent: s.color({ label: 'settings.colorAccent', group: 'colors', default: '#1d4ed8' }),
     colorAccentText: s.color({
       label: 'settings.colorAccentText',
       group: 'colors',
       default: '#ffffff',
+      contrastWith: ['colorAccent'],
     }),
     // From the curated catalog (1.4.0); the system's own fonts download nothing.
     fontBody: s.font({ label: 'settings.fontBody', group: 'typography', default: 'system-sans' }),

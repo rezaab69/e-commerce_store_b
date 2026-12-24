@@ -1,7 +1,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { applyPatch, type JsonPatchOperation, jsonPointer } from './json-patch.ts';
+import { applyPatch, compressPatch, type JsonPatchOperation, jsonPointer } from './json-patch.ts';
 
 const DOCUMENT = {
   order: ['a', 'b'],
@@ -126,6 +126,65 @@ describe('the inverse of a patch', () => {
         expect(all.value.document).toEqual(current);
         const back = applyPatch(all.value.document, all.value.inverse);
         expect(back.ok && back.value.document).toEqual(document);
+      }),
+      { numRuns: 2_000 },
+    );
+  });
+});
+
+describe('compressing a patch', () => {
+  it('keeps the last of the values written to one member', () => {
+    const typed = ['H', 'He', 'Hey'].map(
+      (value) => ({ op: 'add', path: '/title', value }) as const,
+    );
+    expect(compressPatch(typed)).toEqual([{ op: 'add', path: '/title', value: 'Hey' }]);
+    expect(
+      compressPatch([
+        { op: 'remove', path: '/title' },
+        { op: 'replace', path: '/title', value: 'Hey' },
+        { op: 'remove', path: '/title' },
+      ]),
+    ).toEqual([
+      { op: 'add', path: '/title', value: 'Hey' },
+      { op: 'remove', path: '/title' },
+    ]);
+  });
+
+  it('keeps what is inserted in an array, and what is between', () => {
+    const patch: JsonPatchOperation[] = [
+      { op: 'add', path: '/order/0', value: 'a' },
+      { op: 'add', path: '/order/0', value: 'b' },
+      { op: 'add', path: '/order/-', value: 'c' },
+      { op: 'add', path: '/order/-', value: 'd' },
+      { op: 'add', path: '/title', value: 'x' },
+      { op: 'test', path: '/title', value: 'x' },
+      { op: 'add', path: '/title', value: 'y' },
+      { op: 'add', path: '', value: {} },
+      { op: 'add', path: '', value: [] },
+    ];
+    expect(compressPatch(patch)).toEqual(patch);
+  });
+
+  it('comes to the same document, in no more operations', () => {
+    const path = fc.constantFrom('/a', '/b', '/b/a', '/c/0', '/c/-');
+    const value = fc.oneof(fc.integer({ min: 0, max: 3 }), fc.constant({ a: 1 }));
+    const operation: fc.Arbitrary<JsonPatchOperation> = fc.oneof(
+      fc.record({ op: fc.constantFrom('add' as const, 'replace' as const), path, value }),
+      fc.record({ op: fc.constant('remove' as const), path }),
+      fc.record({ op: fc.constant('move' as const), from: path, path }),
+    );
+    fc.assert(
+      fc.property(fc.array(operation, { maxLength: 12 }), (candidates) => {
+        let current: unknown = { b: {}, c: [1] };
+        const applied = candidates.filter((candidate) => {
+          const step = applyPatch(current, [candidate]);
+          if (step.ok) current = step.value.document;
+          return step.ok;
+        });
+        const compressed = compressPatch(applied);
+        const result = applyPatch({ b: {}, c: [1] }, compressed);
+        expect(result.ok && result.value.document).toEqual(current);
+        expect(compressed.length).toBeLessThanOrEqual(applied.length);
       }),
       { numRuns: 2_000 },
     );

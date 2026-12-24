@@ -121,6 +121,13 @@ function checkDescriptor(
   if (condition !== undefined && (condition.setting === key || !(condition.setting in siblings))) {
     problems.add(at, `visibleIf names no other setting of the schema (${condition.setting})`);
   }
+  if ('contrastWith' in descriptor) {
+    for (const other of descriptor.contrastWith ?? []) {
+      if (other === key || siblings[other]?.kind !== 'color') {
+        problems.add(at, `contrastWith names no other color of the schema (${other})`);
+      }
+    }
+  }
 }
 
 function settingsManifest(

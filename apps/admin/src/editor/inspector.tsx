@@ -1,0 +1,237 @@
+// The inspector (UX §6.2; storefront §12.3; P5-WP3): the settings of what is selected, a section, a
+// block or the theme itself, in the form built from its schema. A valid value goes into the
+// document store, from which it is saved, and into the preview at once where the theme allows; an
+// invalid one stays in its field with the reason, and is never saved.
+import type { SettingsSchemaOf } from '@sb/contracts';
+import type { EditorMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
+import { changeSetting, settingPatch } from '@sb/theme-sdk/document';
+import { Badge, Banner, Skeleton } from '@sb/ui';
+import { type JSX, memo, useState } from 'react';
+import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
+
+import type { AdminApi } from '../api.ts';
+import { useDescribeProblem } from '../themes/describe-problem.ts';
+import { SettingsForm } from '../themes/settings-form.tsx';
+import { effectiveValues, settingProblem, type SettingValues } from '../themes/settings-values.ts';
+import { type EditorStore, THEME_SETTINGS } from './document-store.ts';
+import {
+  effectiveOf,
+  isContinuous,
+  previewMessage,
+  refusedSettings,
+  toStore,
+} from './setting-changes.ts';
+import { readTemplate, sameTarget, structureOf, type ThemeText } from './structure.ts';
+
+export interface InspectorProps {
+  readonly api: AdminApi;
+  readonly storeId: string;
+  readonly editor: EditorStore;
+  readonly text: ThemeText;
+  /** `null` for the theme itself. */
+  readonly selection: PreviewTarget | null;
+  /** Why the part could not be saved, if it could not. */
+  readonly failure: unknown;
+  /** The sections the preview cannot show. */
+  readonly failing: readonly PreviewTarget[];
+  readonly editable: boolean;
+  readonly canUpload: boolean;
+  readonly send: (message: EditorMessage) => void;
+}
+
+/** With the document of the part that is selected; `undefined` until the API has answered. */
+type LoadedProps = InspectorProps & { readonly document: unknown };
+
+function isValues(value: unknown): value is SettingValues {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** It alone follows the document as its settings change, not the editor around it. */
+export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Element {
+  const { editor, selection, text } = props;
+  const t = useTranslations('admin.editor');
+  const part = selection?.template ?? THEME_SETTINGS;
+  const document = useStore(editor, ({ parts }) => parts[part]?.document);
+  if (document === undefined) {
+    return (
+      <div className="flex flex-col gap-3">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
+  if (selection === null) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div>
+          <h2 className="text-base font-semibold">{t('themeSettings')}</h2>
+          <p className="text-sm text-fg-muted">{t('themeSettingsHint')}</p>
+        </div>
+        <ReadOnly {...props} />
+        <Settings
+          {...props}
+          schema={text.theme.settings}
+          stored={isValues(document) ? document : {}}
+          path={['settings']}
+        />
+      </div>
+    );
+  }
+  return <ElementInspector {...props} document={document} selection={selection} />;
+});
+
+function ReadOnly({ editable }: Pick<InspectorProps, 'editable'>): JSX.Element | null {
+  const t = useTranslations('admin.themes');
+  return editable ? null : <Banner title={t('readOnly')} />;
+}
+
+function ElementInspector(props: LoadedProps & { readonly selection: PreviewTarget }): JSX.Element {
+  const { document, selection, text, failing } = props;
+  const t = useTranslations('admin.editor');
+  const section = structureOf(selection.template, document, text)?.find(
+    ({ target }) => target.sectionId === selection.sectionId,
+  );
+  const block = section?.blocks.find(({ target }) => sameTarget(target, selection));
+  const element = selection.blockId === null ? section : block;
+  const stored = readTemplate(document)?.sections[selection.sectionId];
+  if (section === undefined || element === undefined || stored === undefined) {
+    return <p className="text-sm text-fg-muted">{t('elementGone')}</p>;
+  }
+  const { sectionId, blockId } = selection;
+  const settings = blockId === null ? stored.settings : stored.blocks?.[blockId]?.settings;
+  const schema = text.manifest[blockId === null ? 'sections' : 'blocks'][element.type]?.settings;
+  const place = ['document', 'sections', sectionId];
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col items-start gap-1">
+        <h2 className="text-base font-semibold">{element.name}</h2>
+        <p className="text-sm text-fg-muted">
+          {block === undefined ? t('sectionIn') : t('blockIn', { section: section.name })}
+        </p>
+        {element.typeName === null ? null : (
+          <p className="text-sm text-fg-muted">{t('typeIs', { type: element.typeName })}</p>
+        )}
+        {element.hidden ? <Badge>{t('hidden')}</Badge> : null}
+      </div>
+      {failing.some((target) => sameTarget(target, section.target)) ? (
+        <Banner tone="danger" title={t('notShown')} description={t('notShownDescription')} />
+      ) : null}
+      <ReadOnly {...props} />
+      {schema === undefined ? (
+        <p className="text-sm text-fg-muted">{t('unknownType')}</p>
+      ) : (
+        <Settings
+          key={JSON.stringify(selection)}
+          {...props}
+          schema={schema}
+          stored={settings ?? {}}
+          path={
+            blockId === null ? [...place, 'settings'] : [...place, 'blocks', blockId, 'settings']
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+function Settings({
+  api,
+  storeId,
+  editor,
+  text,
+  selection,
+  failure,
+  editable,
+  canUpload,
+  send,
+  schema,
+  stored,
+  path,
+}: InspectorProps & {
+  readonly schema: SettingsSchemaOf;
+  readonly stored: SettingValues;
+  /** Where the settings are in a request, as the API names it in a refusal. */
+  readonly path: readonly string[];
+}): JSX.Element {
+  const describe = useDescribeProblem();
+  // What a field shows instead of what is stored: a value that is not valid, or none yet where an
+  // empty one stands for the default.
+  const [drafts, setDrafts] = useState<SettingValues>({});
+  const values = { ...effectiveValues(schema, stored), ...drafts };
+  const errors = refusedSettings(failure, path);
+  for (const [key, value] of Object.entries(drafts)) {
+    const problem = schema[key] === undefined ? null : settingProblem(schema[key], value);
+    if (problem !== null) errors[key] = describe(problem);
+  }
+
+  const keepDraft = (key: string, draft: { readonly value: unknown } | null) => {
+    setDrafts((current) => {
+      const others = Object.fromEntries(Object.entries(current).filter(([it]) => it !== key));
+      return draft === null ? others : { ...others, [key]: draft.value };
+    });
+  };
+
+  const change = (key: string, value: unknown) => {
+    const descriptor = schema[key];
+    if (descriptor === undefined) return;
+    if (settingProblem(descriptor, value) !== null) {
+      keepDraft(key, { value });
+      return;
+    }
+    const kept = toStore(descriptor, value);
+    const effective = effectiveOf(descriptor, kept);
+    keepDraft(key, JSON.stringify(effective) === JSON.stringify(value) ? null : { value });
+
+    // As the store has it now: several changes may come before this is rendered again.
+    const part = selection?.template ?? THEME_SETTINGS;
+    const document = editor.getState().parts[part]?.document;
+    let patch = null;
+    if (selection === null) {
+      patch = settingPatch(isValues(document) ? document : {}, '', key, kept);
+    } else {
+      const template = readTemplate(document);
+      if (template !== null) {
+        patch = changeSetting(template, selection, key, kept)?.patch ?? null;
+      }
+    }
+    if (patch === null) return;
+    const run = isContinuous(descriptor) ? JSON.stringify([...path, key]) : undefined;
+    if (!editor.getState().change(part, patch, run)) return;
+    const message = previewMessage(selection, key, descriptor, effective);
+    if (message !== null) send(message);
+  };
+
+  return (
+    <div
+      onBlur={() => {
+        // A field left empty shows the default it stands for.
+        setDrafts((current) => {
+          const invalid = Object.entries(current).filter(
+            ([key, value]) =>
+              schema[key] !== undefined && settingProblem(schema[key], value) !== null,
+          );
+          return invalid.length === Object.keys(current).length
+            ? current
+            : Object.fromEntries(invalid);
+        });
+      }}
+    >
+      <SettingsForm
+        schema={schema}
+        values={values}
+        onChange={change}
+        errors={errors}
+        disabled={!editable}
+        context={{
+          api,
+          storeId,
+          messages: text.messages,
+          colorSchemes: text.theme.colorSchemes,
+          canUpload,
+        }}
+        headingLevel={3}
+      />
+    </div>
+  );
+}

@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "base",
-  "version": "1.10.0",
+  "version": "1.11.0",
   "major": 1,
   "settings": {
     "colorBackground": {
@@ -20,7 +20,11 @@
       "kind": "color",
       "label": "settings.colorText",
       "group": "colors",
-      "default": "#111827"
+      "default": "#111827",
+      "contrastWith": [
+        "colorBackground",
+        "colorSurface"
+      ]
     },
     "colorAccent": {
       "kind": "color",
@@ -32,7 +36,10 @@
       "kind": "color",
       "label": "settings.colorAccentText",
       "group": "colors",
-      "default": "#ffffff"
+      "default": "#ffffff",
+      "contrastWith": [
+        "colorAccent"
+      ]
     },
     "fontBody": {
       "kind": "font",

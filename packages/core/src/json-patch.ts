@@ -230,3 +230,36 @@ export function applyPatch(
   }
   return ok({ document: current, inverse: undo.toReversed().flat() });
 }
+
+/** A place in an array, where `add` inserts instead of replacing. */
+const ARRAY_PLACE = /\/(?:-|0|[1-9]\d*)$/;
+
+function written({ op, path }: JsonPatchOperation): string | null {
+  if (op === 'test' || op === 'move' || path === '' || ARRAY_PLACE.test(path)) return null;
+  return path;
+}
+
+/**
+ * A shorter patch to the same end, for one that applies: of the values written to one member one
+ * after another, as typing in a field does, only the last counts.
+ */
+export function compressPatch(patch: JsonPatch): JsonPatch {
+  const compressed: JsonPatchOperation[] = [];
+  for (const operation of patch) {
+    const path = written(operation);
+    const last = compressed.at(-1);
+    if (
+      path === null ||
+      last === undefined ||
+      written(last) !== path ||
+      operation.op === 'remove'
+    ) {
+      compressed.push(operation);
+      continue;
+    }
+    if (operation.op !== 'add' && operation.op !== 'replace') continue;
+    // `add` replaces a member that is there; the one before it no longer says whether it is.
+    compressed[compressed.length - 1] = { op: 'add', path, value: operation.value };
+  }
+  return compressed;
+}
