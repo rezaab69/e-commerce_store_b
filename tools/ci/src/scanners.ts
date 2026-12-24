@@ -131,6 +131,28 @@ export function workflowLintArgs(image: string, repository: string): string[] {
   ];
 }
 
+/** shellcheck, which actionlint's image carries, on the scripts a server runs (P0-WP8). */
+export function shellLintArgs(
+  image: string,
+  repository: string,
+  scripts: readonly string[],
+): string[] {
+  return [
+    'run',
+    '--rm',
+    '--volume',
+    `${repository}:/repo:ro`,
+    '--workdir',
+    '/repo',
+    '--entrypoint',
+    'shellcheck',
+    image,
+    '--external-sources',
+    '--source-path=SCRIPTDIR',
+    ...scripts,
+  ];
+}
+
 /**
  * zizmor: security problems of the workflows, such as template injection, unpinned actions,
  * credentials left in the checkout and excessive permissions. Offline: it needs no GitHub token.

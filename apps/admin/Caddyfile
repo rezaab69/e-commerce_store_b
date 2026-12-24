@@ -1,0 +1,47 @@
+# The admin's static files, as its image serves them (P0.8.3): any CDN or proxy can stand in front.
+# `{$NAME}` is read from the container's environment when Caddy starts.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		# Everything of the admin's own comes from its origin. Pictures come from the image domain,
+		# uploads go to the storage by pre-signed address, and previews are frames of stores.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src 'self' https:; frame-src https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		Referrer-Policy strict-origin-when-cross-origin
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok"
+	}
+
+	# The settings of this environment, public ones only (src/env.ts).
+	handle /config.js {
+		header Content-Type "text/javascript; charset=utf-8"
+		header Cache-Control no-store
+		respond `globalThis.SB_ADMIN_CONFIG = {"VITE_API_BASE_URL":"{$VITE_API_BASE_URL}","VITE_STORES_DOMAIN":"{$VITE_STORES_DOMAIN}","VITE_STOREFRONT_URL":"{$VITE_STOREFRONT_URL}"};`
+	}
+
+	# Named by their content: a file never changes, and one that is gone is not the app's page.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other address is a page of the app.
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

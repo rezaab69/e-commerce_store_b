@@ -1,11 +1,15 @@
 import {
   addCartLine,
+  completeCheckout,
   createCart,
+  createPaymentSession,
   createStore,
   getCart,
   getHealth,
   getStore,
   getStorefrontStore,
+  type RouteContract,
+  SHOPPER_IP_HEADER,
   signIn,
 } from '@sb/contracts';
 import { manualClock, type Uuid } from '@sb/core';
@@ -15,18 +19,26 @@ import {
   bucketOf,
   CART_CHANGE_RULE,
   cartBucketOf,
+  CHECKOUT_RULE,
+  checkoutBucketOf,
   InProcessRateLimiter,
   RATE_LIMIT_RULES,
+  SHOPPER_RULE,
   type ValkeyEval,
   ValkeyRateLimiter,
 } from './rate-limit.ts';
 
 const RULE = { ratePerSecond: 1, burst: 2 };
 
-function request(changes: { ip?: string; cookie?: string; params?: unknown } = {}) {
+const HEADLESS_STORE = '0193c0a0-0000-7000-8000-00000000000c' as Uuid;
+const firstParty = { kind: 'first_party', store: 'store_a' } as const;
+
+function request(
+  changes: { ip?: string; cookie?: string; params?: unknown; shopper?: string } = {},
+) {
   return {
     ip: changes.ip ?? '203.0.113.7',
-    headers: { cookie: changes.cookie },
+    headers: { cookie: changes.cookie, [SHOPPER_IP_HEADER]: changes.shopper },
     params: changes.params ?? {},
   };
 }
@@ -96,7 +108,47 @@ describe('bucketOf (API design §8)', () => {
     expect(new Set([key(storeA), key(storeB), key(storeA, '198.51.100.1'), key(null)]).size).toBe(
       4,
     );
-    expect(bucketOf(getStorefrontStore, request(), { kind: 'first_party' })).toBeNull();
+    expect(bucketOf(getStorefrontStore, request(), firstParty)).toBeNull();
+  });
+
+  it('gives each shopper the storefront server names a bucket per store', () => {
+    const key = (shopper: string, store = 'store_a') =>
+      bucketOf(createCart, request({ shopper }), { kind: 'first_party', store })?.key;
+
+    expect(bucketOf(createCart, request({ shopper: '198.51.100.9' }), firstParty)?.rule).toBe(
+      SHOPPER_RULE,
+    );
+    expect(key('198.51.100.9')).toBe(key('198.51.100.9'));
+    expect(
+      new Set([key('198.51.100.9'), key('2001:db8::1'), key('198.51.100.9', 'store_b')]).size,
+    ).toBe(3);
+    expect(key('not an address')).toBeUndefined();
+  });
+
+  it('ignores the address a headless client claims for its shopper', () => {
+    const client = { kind: 'headless', storeId: HEADLESS_STORE } as const;
+    const key = (shopper?: string) =>
+      bucketOf(createCart, request(shopper === undefined ? {} : { shopper }), client)?.key;
+
+    expect(key('198.51.100.9')).toBe(key());
+  });
+
+  it('counts the attempts to pay or to order of a shopper together, apart from the rest', () => {
+    const of = (route: RouteContract, shopper = '198.51.100.9') =>
+      checkoutBucketOf(route, request({ shopper }), firstParty);
+
+    expect(of(createPaymentSession)?.rule).toBe(CHECKOUT_RULE);
+    expect(of(createPaymentSession)?.key).toBe(of(completeCheckout)?.key);
+    expect(of(completeCheckout)?.key).not.toBe(of(completeCheckout, '198.51.100.10')?.key);
+    expect(of(createCart)).toBeNull();
+    // Without a proxy to believe, the storefront names no address.
+    expect(checkoutBucketOf(completeCheckout, request(), firstParty)).toBeNull();
+    expect(
+      checkoutBucketOf(completeCheckout, request({ shopper: '198.51.100.9' }), {
+        kind: 'headless',
+        storeId: HEADLESS_STORE,
+      }),
+    ).toBeNull();
   });
 
   it('gives the changes of each cart a bucket of their own, and its reads none', () => {

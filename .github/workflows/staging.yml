@@ -1,0 +1,100 @@
+# Every merge to main reaches staging (P0-WP8, ADR-023; infrastructure §6.2): the images go to the
+# registry with their bill of materials, then the server starts the release beside the live one,
+# checks it, buys something, and switches back by itself when any of it fails.
+#
+# The code has passed its checks in the pull request. Nothing here runs until the repository has
+# the variable STAGING_HOST; the runbook, docs/operations/staging.md, says how to set it up.
+name: Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One deployment at a time. A merge that arrives meanwhile waits, and only the newest one waiting
+# is deployed.
+concurrency:
+  group: staging
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Publish (${{ matrix.image }})
+    if: vars.STAGING_HOST != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - image: api
+            dockerfile: apps/api/Dockerfile
+          - image: worker
+            dockerfile: apps/api/Dockerfile
+          - image: storefront
+            dockerfile: apps/storefront/Dockerfile
+          - image: admin
+            dockerfile: apps/admin/Dockerfile
+          - image: release
+            dockerfile: infra/staging/Dockerfile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Sign in to the registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: printf '%s' "$TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      # Names in the registry are lowercase.
+      - name: Name the image
+        id: name
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/storebuilder-${IMAGE}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+      # No cache here: what is published is built from the commit alone, and a pull request cannot
+      # leave anything in it.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          target: ${{ matrix.image }}
+          tags: ${{ steps.name.outputs.image }}
+          push: true
+          no-cache: true
+          sbom: true
+          provenance: mode=max
+
+  deploy:
+    name: Deploy to staging
+    needs: images
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Its secret is given to no other job, and only to main.
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_URL }}
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Deploy, check and switch
+        env:
+          HOST: ${{ vars.STAGING_HOST }}
+          HOST_KEY: ${{ vars.STAGING_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.STAGING_DEPLOY_KEY }}
+          # Lets the server read this release's images while this job runs, and expires with it.
+          TOKEN: ${{ github.token }}
+        run: |
+          install -m 700 -d ~/.ssh
+          install -m 600 /dev/null ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy
+          printf '%s %s\n' "$HOST" "$HOST_KEY" > ~/.ssh/known_hosts
+          printf '%s' "$TOKEN" | ssh -T -i ~/.ssh/deploy \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=15 \
+            "deploy@${HOST}" "deploy ${GITHUB_SHA}"

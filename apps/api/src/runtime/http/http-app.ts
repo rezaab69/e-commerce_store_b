@@ -40,7 +40,7 @@ import {
 } from './browser-policy.ts';
 import { toRouterPath } from './endpoint.ts';
 import { AppErrorException } from './problem-filter.ts';
-import { bucketOf, cartBucketOf, type RateLimiter } from './rate-limit.ts';
+import { bucketOf, cartBucketOf, checkoutBucketOf, type RateLimiter } from './rate-limit.ts';
 import { installJsonParser } from './raw-body.ts';
 import { REFERENCE_PREFIX, registerReferenceUi } from './reference-ui.ts';
 import {
@@ -207,12 +207,14 @@ function installRequestPolicies(
     const route = routeOf(request);
     void reply.headers(corsHeaders(policy, request.headers.origin, route));
     if (route === undefined) return;
+    const client = storefront?.identify(request) ?? null;
     const buckets =
       limiter === undefined
         ? []
         : [
-            bucketOf(route, request, storefront?.identify(request) ?? null),
+            bucketOf(route, request, client),
             cartBucketOf(route, request),
+            checkoutBucketOf(route, request, client),
           ];
     for (const bucket of buckets) {
       if (limiter === undefined || bucket === null) continue;

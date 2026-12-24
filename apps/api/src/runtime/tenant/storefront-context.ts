@@ -36,7 +36,8 @@ export interface StorefrontRequest {
 
 /** Whose requests a rate limit counts together. */
 export type StorefrontClient =
-  | { readonly kind: 'first_party' }
+  /** The storefront server, for the store its token names by identifier or host. */
+  | { readonly kind: 'first_party'; readonly store: string }
   /** Of a publishable key this process knows. */
   | { readonly kind: 'headless'; readonly storeId: Uuid };
 

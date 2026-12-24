@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# /usr/local/sbin/storebuilder: finds the release whose own scripts do the work (P0.8.2). It stays
+# on the server from one release to the next; provision.sh installs it.
+#
+#   storebuilder deploy <commit>     fetches the release from the registry first
+#   storebuilder <anything else>     by the scripts of the live release
+#   storebuilder ssh                 for the deploy key alone: only `deploy <commit>` is accepted
+#
+# The registry's token comes on standard input when it is not a terminal, lives in memory while
+# this runs, and is never written to the server's disk.
+set -euo pipefail
+umask 077
+
+ROOT=${SB_ROOT:-/opt/storebuilder}
+
+# By its other name, the one thing the user `deploy` may do as root: whatever follows is a commit.
+if [ "$(basename "$0")" = storebuilder-deploy ]; then set -- deploy "${1:-}"; fi
+
+if [ "${1:-}" = ssh ]; then
+  # The key is held by the pipeline: nothing it sends is run, only compared.
+  if [[ ${SSH_ORIGINAL_COMMAND:-} =~ ^deploy\ ([0-9a-f]{40})$ ]]; then
+    exec sudo --non-interactive /usr/local/sbin/storebuilder-deploy "${BASH_REMATCH[1]}"
+  fi
+  echo "This key may only run: deploy <commit>" >&2
+  exit 2
+fi
+
+if [ "$(id -u)" != 0 ]; then
+  echo "Run this as root: sudo storebuilder ${1:-}" >&2
+  exit 1
+fi
+
+if [ "${1:-}" != deploy ]; then
+  if [ ! -x "$ROOT/current/bin/storebuilder" ]; then
+    echo "No release is live yet: storebuilder deploy <commit>" >&2
+    exit 1
+  fi
+  exec "$ROOT/current/bin/storebuilder" "$@"
+fi
+
+commit=${2:-}
+if ! [[ $commit =~ ^[0-9a-f]{40}$ ]]; then
+  echo "Usage: storebuilder deploy <commit, 40 characters>" >&2
+  exit 2
+fi
+image=$(sed -n 's/^IMAGE=//p' "$ROOT/config/site.env" | tail -n 1)
+: "${image:?$ROOT/config/site.env does not name the images (IMAGE)}"
+
+if [ ! -t 0 ]; then
+  token=$(head -c 4096)
+  if [ -n "$token" ]; then
+    DOCKER_CONFIG=$(mktemp -d /dev/shm/storebuilder.XXXXXX)
+    export DOCKER_CONFIG
+    trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+    # Compose is found through this folder too, where it is installed for one user.
+    printf '%s' "$token" | docker login "${image%%/*}" --username storebuilder --password-stdin >/dev/null 2>&1 ||
+      { echo "The registry refused the token" >&2; exit 1; }
+    unset token
+  fi
+fi
+
+if ! docker image inspect "$image-release:$commit" >/dev/null 2>&1; then
+  docker pull --quiet "$image-release:$commit"
+fi
+release=$ROOT/releases/$commit
+if [ ! -d "$release" ]; then
+  mkdir -p "$ROOT/releases"
+  rm -rf "$release.partial"
+  mkdir "$release.partial"
+  container=$(docker create "$image-release:$commit" none)
+  docker cp --quiet "$container:/release/." "$release.partial/"
+  docker rm "$container" >/dev/null
+  chown -R root:root "$release.partial"
+  mv "$release.partial" "$release"
+fi
+"$release/bin/storebuilder" deploy "$commit" </dev/null

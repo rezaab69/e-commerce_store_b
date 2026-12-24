@@ -7,6 +7,7 @@ import {
   CART_SHIPPING_ROUTES,
   CART_TOKEN_HEADER,
   CHECKOUT_ROUTES,
+  SHOPPER_IP_HEADER,
   STOREFRONT_ORDER_ROUTES,
 } from '@sb/contracts';
 import { SERVICE_TOKEN, signToken } from '@sb/contracts/signed-token';
@@ -30,6 +31,7 @@ export function createCheckoutApi({
   keys,
   storeId,
   cartToken,
+  shopperIp,
   clock,
   fetch: fetchImpl = globalThis.fetch,
 }: CartApiOptions): CheckoutApi {
@@ -40,6 +42,7 @@ export function createCheckoutApi({
       `Bearer ${signToken(SERVICE_TOKEN, keys, { storeId }, clock.now())}`,
     );
     if (cartToken !== null) headers.set(CART_TOKEN_HEADER, cartToken);
+    if (shopperIp !== null) headers.set(SHOPPER_IP_HEADER, shopperIp);
     return fetchImpl(input, {
       ...init,
       headers,

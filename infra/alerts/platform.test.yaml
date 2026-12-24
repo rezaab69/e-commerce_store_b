@@ -1,0 +1,133 @@
+# What each alert of platform.yaml fires on, and what it leaves alone (`pnpm alerts:check`).
+rule_files:
+  - platform.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: a service that is gone pages, one that restarts does not
+    interval: 1m
+    input_series:
+      - { series: 'up{job="edge", instance="edge:9180"}', values: '1x5 0x20' }
+      - { series: 'up{job="server", instance="node-exporter:9100"}', values: '1x5 0x2 1x18' }
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: { severity: page, job: edge, instance: 'edge:9180' }
+            exp_annotations:
+              summary: Nothing was heard of edge for five minutes.
+              runbook: docs/operations/staging.md#something-does-not-answer
+
+  - name: many failing requests page
+    interval: 1m
+    input_series:
+      - { series: 'caddy_http_request_duration_seconds_count{code="200"}', values: '0+90x30' }
+      - { series: 'caddy_http_request_duration_seconds_count{code="503"}', values: '0+10x30' }
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: RequestsFail
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 10% of all requests fail.
+              runbook: docs/operations/staging.md#something-does-not-answer
+
+  - name: a few failing requests of a quiet server do not
+    interval: 1m
+    input_series:
+      - { series: 'caddy_http_request_duration_seconds_count{code="200"}', values: '0+1x30' }
+      - { series: 'caddy_http_request_duration_seconds_count{code="502"}', values: '0x10 3x20' }
+    alert_rule_test:
+      - { eval_time: 15m, alertname: RequestsFail, exp_alerts: [] }
+
+  - name: old jobs and a drifting index open a ticket
+    interval: 1m
+    input_series:
+      - {
+          series: 'sb_queue_oldest_waiting_job_age_seconds{bullmq_queue_name="email"}',
+          values: '400x30',
+        }
+      - {
+          series: 'sb_queue_oldest_waiting_job_age_seconds{bullmq_queue_name="media"}',
+          values: '20x30',
+        }
+      - {
+          series: 'sb_search_consistency_checks_total{outcome="drift"}',
+          values: '0x5 1x5 2x5 3x20',
+        }
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: JobsWait
+        exp_alerts:
+          - exp_labels: { severity: ticket, bullmq_queue_name: email }
+            exp_annotations:
+              summary: Jobs of email have waited for more than five minutes.
+              runbook: docs/operations/staging.md#jobs-wait
+      - eval_time: 25m
+        alertname: SearchIndexDrift
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: The search index keeps falling behind the catalog.
+              runbook: docs/operations/staging.md#the-search-index-falls-behind
+
+  - name: an old backup and changes that pile up page
+    interval: 5m
+    input_series:
+      - { series: 'sb_backup_last_success_timestamp_seconds', values: '0x340' }
+      - { series: 'sb_backup_wal_pending_segments', values: '3x340' }
+      - { series: 'sb_backup_wal_oldest_pending_seconds', values: '900x340' }
+    alert_rule_test:
+      - { eval_time: 24h, alertname: BackupMissing, exp_alerts: [] }
+      - eval_time: 27h
+        alertname: BackupMissing
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The database has no full copy of the last 26 hours.
+              runbook: docs/operations/staging.md#a-backup-is-missing
+      - eval_time: 27h
+        alertname: ChangesNotArchived
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The database's changes have not been archived for more than ten minutes.
+              runbook: docs/operations/staging.md#a-backup-is-missing
+      # No copy elsewhere is set up.
+      - { eval_time: 27h, alertname: CopyElsewhereMissing, exp_alerts: [] }
+
+  - name: a copy elsewhere that stopped pages
+    interval: 1m
+    input_series:
+      - { series: 'sb_backup_copy_last_success_timestamp_seconds', values: '0x100' }
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: CopyElsewhereMissing
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The backups have not been copied off the server for an hour.
+              runbook: docs/operations/staging.md#a-backup-is-missing
+
+  - name: a full disk pages and full memory opens a ticket
+    interval: 1m
+    input_series:
+      - { series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '10x40' }
+      - { series: 'node_filesystem_size_bytes{mountpoint="/"}', values: '100x40' }
+      - { series: 'node_memory_MemAvailable_bytes', values: '5x40' }
+      - { series: 'node_memory_MemTotal_bytes', values: '100x40' }
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: DiskAlmostFull
+        exp_alerts:
+          - exp_labels: { severity: page, mountpoint: / }
+            exp_annotations:
+              summary: Only 10% of the disk is free.
+              runbook: docs/operations/staging.md#the-disk-fills-up
+      - eval_time: 30m
+        alertname: MemoryAlmostFull
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: Only 5% of the memory is free.
+              runbook: docs/operations/staging.md#something-does-not-answer

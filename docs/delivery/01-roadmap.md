@@ -65,7 +65,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 - [ ] Decisions D1 and D2 are confirmed (they shape P6).
 - [ ] Documentation review: specifications match what was built.
 
-**State on 2026-12-23 (P4-WP12): not passed.**
+**State on 2026-12-24 (P0-WP8): not passed.**
 
 | Criterion | State |
 | --- | --- |
@@ -76,7 +76,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 | NFR-PERF-10 | `caching.spec.ts`; on staging not measured |
 | NFR-DATA-01 to -05, NFR-SEC-02 | Money, fault-injection, concurrency and isolation suites |
 | NFR-SEC-04 | Reviewed ([security §8](../architecture/07-security-and-compliance.md)) |
-| Staging, synthetic purchase, backups | **Open:** P0-WP8 is deferred |
+| Staging, synthetic purchase, backups | **Open:** built and rehearsed (P0-WP8, 2026-12-24); needs the server and the domains |
 | Internal store on staging | **Open:** needs staging (P4.12.6) |
 | D1 and D2 | D2 is decided (Zarinpal). **D1 is open:** launch market and languages |
 | Documentation review | **Open:** each work package updated its specifications; the review as a whole was not done |
@@ -353,8 +353,8 @@ From [Product vision §11](../product/01-product-vision-and-scope.md#11-assumpti
 | Decision | Blocks | Latest responsible moment |
 | --- | --- | --- |
 | D7 Source control and CI | P0-WP6 | Start of P0 |
-| D3 Hosting and data residency | P0-WP8 | Before the M1 gate (deferred from P0 on 2026-11-22: no dependency on a hosted provider for now) |
-| D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | With D3 for staging; final before P5-WP7 |
+| D3 Hosting and data residency | P0-WP8 | Decided for staging 2026-12-24: one Linux server ([ADR-023](../adr/0023-staging-on-one-linux-server.md)). For production: before M2 |
+| D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | Decided for staging 2026-12-24: two registered domains, names open. Final before P5-WP7 |
 | D2 Launch payment gateway | P4-WP6 | Decided 2026-12-22: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)) |
 | D8 Email provider | P4-WP10 | Decided 2026-12-23: any SMTP relay (ADR-022) |
 | D1 Launch market and languages | P6-WP9, P7-WP9; legal review | By the M1 gate |

@@ -1,0 +1,8 @@
+# The release image takes its files from folders the application's images leave out.
+*
+!infra/staging
+!infra/docker/postgres/bootstrap.sql
+!infra/docker/telemetry/config.yaml
+!infra/alerts/*.yaml
+!tools/infra/src
+**/*.test.ts

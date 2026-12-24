@@ -62,7 +62,14 @@ export function cartRoute(action: CartAction): ShopperRoute {
       {
         request,
         api: (cartToken) =>
-          createCartApi({ baseUrl: env.API_URL, keys, storeId, cartToken, clock: systemClock }),
+          createCartApi({
+            baseUrl: env.API_URL,
+            keys,
+            storeId,
+            cartToken,
+            shopperIp: shopperIp(request.headers, env.TRUST_PROXY_HOPS),
+            clock: systemClock,
+          }),
         product: (id) => storeRequest(storeId, null).storefront.products.get({ id }),
         customer: customerApiFor(request, storeId),
         currency: store.currencyCode,
@@ -175,8 +182,15 @@ function checkoutLook(pages: StorePages): CheckoutLook {
   };
 }
 
-const checkoutApiFor = (storeId: string) => (cartToken: string | null) =>
-  createCheckoutApi({ baseUrl: env.API_URL, keys, storeId, cartToken, clock: systemClock });
+const checkoutApiFor = (request: Request, storeId: string) => (cartToken: string | null) =>
+  createCheckoutApi({
+    baseUrl: env.API_URL,
+    keys,
+    storeId,
+    cartToken,
+    shopperIp: shopperIp(request.headers, env.TRUST_PROXY_HOPS),
+    clock: systemClock,
+  });
 
 /** Every address under `/checkout` on a store's host (P4.7.5). */
 export async function checkoutRoute(
@@ -190,7 +204,7 @@ export async function checkoutRoute(
   return checkoutResponse({
     request,
     path,
-    api: checkoutApiFor(storeId),
+    api: checkoutApiFor(request, storeId),
     customer: store.customerAccounts ? customerApiFor(request, storeId) : null,
     look: checkoutLook(pages),
     origin: storeOrigin(store.primaryDomain),
@@ -207,7 +221,7 @@ interface OrderRouteContext {
 
 /** The page of an order, by its token (P4.7.6). */
 export async function orderRoute(
-  _request: Request,
+  request: Request,
   { params }: OrderRouteContext,
 ): Promise<Response> {
   const { store: storeId, token } = await params;
@@ -215,7 +229,7 @@ export async function orderRoute(
   if (pages === null) return new Response(null, { status: 404 });
   return orderResponse(
     {
-      api: checkoutApiFor(storeId),
+      api: checkoutApiFor(request, storeId),
       look: checkoutLook(pages),
       onFailure: (error) => {
         // Without the token, which opens the order.

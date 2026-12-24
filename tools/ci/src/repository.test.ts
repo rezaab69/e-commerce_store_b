@@ -55,6 +55,60 @@ function checkNames(workflow: string): string[] {
   return names;
 }
 
+// Its files are served by Caddy: only the build stage is a Node.js image.
+describe('apps/admin/Dockerfile', () => {
+  const dockerfile = read('apps/admin/Dockerfile');
+
+  it('builds with the pnpm and Node.js versions of the repository', () => {
+    const version = /^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
+    expect(`pnpm@${version ?? 'missing'}`).toBe(packageManager);
+    expect(dockerfile).toMatch(
+      new RegExp(
+        `^FROM node:${nodeMajor}\\.\\d+\\.\\d+-[a-z]+-slim@sha256:[0-9a-f]{64} AS build$`,
+        'm',
+      ),
+    );
+  });
+
+  it('serves them from an image pinned by digest, as an unprivileged user', () => {
+    expect(dockerfile).toMatch(/^FROM caddy:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64} AS admin$/m);
+    expect(dockerfile).toMatch(/^USER 1000:1000$/m);
+  });
+});
+
+describe('the server of staging', () => {
+  /** The images of a compose file that are not the platform's own. */
+  const images = (path: string) =>
+    new Map(
+      [...read(path).matchAll(/^ {4}image: ([^\s:$]+):(\S+)$/gm)].map(
+        ([, name = '', version = '']) => [name, version] as const,
+      ),
+    );
+
+  it('runs the versions of the services that development runs', () => {
+    const local = images('infra/docker/compose.yaml');
+    const server = images('infra/staging/compose.platform.yaml');
+    expect(local.size).toBeGreaterThan(5);
+    for (const [name, version] of local) expect([name, server.get(name)]).toEqual([name, version]);
+  });
+
+  it('publishes nothing but the edge to the outside', () => {
+    const ports = [
+      ...read('infra/staging/compose.platform.yaml').matchAll(/'([^'\s]*:\d+(?:\/udp)?)'/g),
+    ]
+      .map(([, port = '']) => port)
+      .filter((port) => port.includes('${SB_') && port.includes('PORT'));
+    const open = ports.filter((port) => !port.startsWith('127.0.0.1:'));
+    expect(ports.length).toBeGreaterThan(open.length);
+    expect(open).toEqual([
+      '${SB_HTTP_PORT:-80}:80',
+      '${SB_HTTPS_PORT:-443}:443',
+      '${SB_HTTPS_PORT:-443}:443/udp',
+    ]);
+    expect(read('infra/staging/compose.app.yaml')).not.toMatch(/^ +ports:/m);
+  });
+});
+
 describe('required status checks', () => {
   const ruleset = JSON.parse(read('.github/rulesets/main-checks.json')) as {
     rules: { type: string; parameters?: { required_status_checks?: { context: string }[] } }[];

@@ -221,7 +221,7 @@ const KNOWN_KEY = 'pk_known';
 /** Knows one publishable key, and one service token. */
 class FakeStorefrontAccess implements StorefrontAccess {
   identify({ headers }: StorefrontRequest): StorefrontClient | null {
-    if (headers.authorization === 'Bearer valid') return { kind: 'first_party' };
+    if (headers.authorization === 'Bearer valid') return { kind: 'first_party', store: 'store_a' };
     return headers['x-publishable-key'] === KNOWN_KEY ? { kind: 'headless', storeId: STORE } : null;
   }
 

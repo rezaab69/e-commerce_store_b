@@ -3,7 +3,7 @@
 # runs as an unprivileged user, starts with nothing but its documented settings, and answers.
 # Placeholder addresses point at closed ports: readiness would fail, liveness must not.
 #
-# Usage: smoke-test-image.sh <api|worker|storefront> <image>
+# Usage: smoke-test-image.sh <api|worker|storefront|admin> <image>
 set -euo pipefail
 
 kind="$1"
@@ -106,6 +106,24 @@ case "$kind" in
       exit 1
     fi
     echo "a store host without the API answered 503"
+    ;;
+  admin)
+    if docker run --rm "$image" 2>/dev/null; then
+      echo "the admin started without VITE_STORES_DOMAIN" >&2
+      exit 1
+    fi
+    # As a deployment runs it: without any capability.
+    docker run --detach --name "$name" --publish 127.0.0.1:8080:8080 --cap-drop ALL \
+      --env VITE_STORES_DOMAIN=stores.example "$image"
+    wait_for http://127.0.0.1:8080/healthz
+    curl --silent --fail http://127.0.0.1:8080/config.js | grep -F '"VITE_STORES_DOMAIN":"stores.example"'
+    # An address of the app is its page; a file that is gone is not.
+    curl --silent --fail http://127.0.0.1:8080/stores/any | grep -F '<div id="root">'
+    status="$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/assets/gone.js)"
+    if [ "$status" != "404" ]; then
+      echo "a missing file answered ${status}, expected 404" >&2
+      exit 1
+    fi
     ;;
   *)
     echo "unknown image kind: ${kind}" >&2

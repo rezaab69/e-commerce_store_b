@@ -1,3 +1,5 @@
+import { createHmac } from 'node:crypto';
+
 import { z } from 'zod';
 
 /**
@@ -20,6 +22,11 @@ export const SEARCH_KEY = Object.freeze({
   indexes: Object.freeze(['*']),
   expiresAt: null,
 });
+
+/** The application key's value, as Meilisearch derives it: the settings need it before it exists. */
+export function searchKeyValue(masterKey: string): string {
+  return createHmac('sha256', masterKey).update(SEARCH_KEY.uid).digest('hex');
+}
 
 const storedKeySchema = z.object({
   key: z.string(),

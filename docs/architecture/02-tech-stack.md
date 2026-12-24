@@ -52,7 +52,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Search | Meilisearch | 1.5x | Typo tolerance, facets, simple operations |
 | Object storage | S3-compatible | — | Managed in production; RustFS 1.x locally — see §3.7 |
 | Image transforms | imgproxy | 4.x | Signed URLs; WebP output (the open-source build cannot write AVIF, §3.14) |
-| Local email capture | Mailpit | 1.x | Development only |
+| Email capture | Mailpit | 1.x | Development and staging |
 
 ### Front ends
 
@@ -148,7 +148,7 @@ P0-WP1 installs the tooling at the exact versions in the catalog of `pnpm-worksp
 
 ### 3.7 Findings when the local services were pinned (P0-WP2, 2026-11-16)
 
-The container images are pinned to exact versions in `infra/docker/compose.yaml`: PostgreSQL 18.7, Valkey 9.1.3, Meilisearch 1.56.2, RustFS 1.0.5, imgproxy 4.0.24 and Mailpit 1.33.1.
+The container images are pinned to exact versions in `infra/docker/compose.yaml`: PostgreSQL 18.7, Valkey 9.1.3, Meilisearch 1.56.2, RustFS 1.0.5, imgproxy 4.0.24 and Mailpit 1.33.1. The staging server runs the same versions (`infra/staging/compose.platform.yaml`; a test in `tools/ci` compares them), and besides Caddy 2.11.9, Prometheus 3.9.1, Alertmanager 0.35.1, node exporter 1.13.1 and Grafana 13.4.1 (AGPL, run unchanged as a tool of the operators).
 
 | Finding | Consequence |
 | --- | --- |

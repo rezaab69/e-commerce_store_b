@@ -201,7 +201,8 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 | Auth API | 20 requests/s per client, burst 40, for every request; besides, 5 attempts per minute per IP and per account on sign-up, sign-in and password resets, with progressive delay (identity module) |
 | Admin API | 20 requests/s per store per client, burst 40 |
 | Storefront API — headless | 50 requests/s per store per IP, burst 100; requests without a known credential count per IP alone, so made-up keys share one bucket |
-| Storefront API — first-party server | Protected at the edge per IP; service calls are not limited by the API |
+| Storefront API — first-party server | What the storefront sends for one shopper, whose address it names (`X-Shopper-Ip`): 50 requests/s per store per address, burst 100. Pages it renders are not limited. Needs `TRUST_PROXY_HOPS` on the storefront; without it no address is named (P0-WP8) |
+| Attempts to pay or to order through the storefront | 1 a second per store per shopper's address, burst 60, on top of the others: loose enough for many shoppers behind one mobile network's address |
 | Inbound webhooks | 50 requests/s per client, burst 200 (P4-WP6) |
 | Cart mutations | 10 requests/s per cart, burst 20, whoever sends them; counted by the cart's token (P4-WP2) |
 | Bulk jobs | 2 concurrent per store |

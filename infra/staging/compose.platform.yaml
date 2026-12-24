@@ -1,0 +1,233 @@
+# The services of a server that keep running from one release to the next (P0.8.1, ADR-023): the
+# edge, the data stores and the monitoring. bin/storebuilder runs this file as the project
+# `sb-platform` and supplies every ${SB_*} variable; the settings and passwords come from the env
+# files it writes to /opt/storebuilder/run, which only root can read.
+#
+# Only the edge is reachable from outside. What an operator looks at listens on 127.0.0.1, for an
+# SSH tunnel (docs/operations/staging.md). Images are pinned to exact versions: upgrade them one at
+# a time, together with infra/docker/compose.yaml, and record it in the tech stack document.
+
+name: sb-platform
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 90s
+  start_interval: 1s
+
+x-service: &service
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: '5' }
+
+services:
+  edge:
+    <<: *service
+    image: caddy:2.11.9-alpine
+    env_file: [{ path: '${SB_RUN:?}/env/edge.env', format: raw }]
+    ports:
+      - '${SB_HTTP_PORT:-80}:80'
+      - '${SB_HTTPS_PORT:-443}:443'
+      - '${SB_HTTPS_PORT:-443}:443/udp'
+    networks:
+      edge:
+        # The platform's own names, inside too: the worker reads images and the checks after a
+        # deployment ask as a browser does, without leaving the server.
+        aliases:
+          - admin.${SB_PLATFORM_DOMAIN:?}
+          - api.${SB_PLATFORM_DOMAIN:?}
+          - cdn.${SB_STORES_DOMAIN:?}
+          - media.${SB_STORES_DOMAIN:?}
+          - staging-check.${SB_STORES_DOMAIN:?}
+    volumes:
+      # A directory, not a file: a file replaced on the host would stay the old one inside.
+      - ${SB_RUN:?}/edge:/etc/caddy:ro
+      - edge-data:/data
+      - edge-config:/config
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:2019/config/']
+
+  postgres:
+    <<: *service
+    image: postgres:18.7-trixie
+    env_file: [{ path: '${SB_RUN:?}/env/postgres.env', format: raw }]
+    # Every change is archived within five minutes (RPO, NFR-AVAIL-02), sooner under load.
+    command:
+      - postgres
+      - --shared_buffers=512MB
+      - --archive_mode=on
+      - --archive_timeout=240
+      - --archive_command=sh /etc/storebuilder/archive-wal.sh %p %f
+    shm_size: 256m
+    networks: [data]
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ${SB_RUN:?}/postgres:/etc/storebuilder:ro
+      - ${SB_BACKUPS:?}/postgres:/backups
+    stop_grace_period: 60s
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, pg_isready, --host=127.0.0.1, --username=postgres, --dbname=postgres]
+
+  valkey:
+    <<: *service
+    image: valkey/valkey:9.1.3-trixie
+    command: [valkey-server, /etc/valkey/valkey.conf]
+    # Compose does not see that a mounted file changed; this makes it start with the new one.
+    labels: { storebuilder.settings: '${SB_VALKEY_SETTINGS:-}' }
+    networks: [data]
+    volumes:
+      - valkey-data:/data
+      - ${SB_RUN:?}/valkey:/etc/valkey:ro
+    healthcheck:
+      <<: *healthcheck
+      # Refused without the password, which is an answer.
+      test: [CMD-SHELL, 'valkey-cli ping | grep -Eq "PONG|NOAUTH"']
+
+  meilisearch:
+    <<: *service
+    image: getmeili/meilisearch:v1.56.2
+    env_file: [{ path: '${SB_RUN:?}/env/meilisearch.env', format: raw }]
+    mem_limit: 1g
+    networks: [data]
+    volumes:
+      - meilisearch-data:/meili_data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, --fail, --silent, 'http://localhost:7700/health']
+
+  storage:
+    <<: *service
+    image: rustfs/rustfs:1.0.5
+    env_file: [{ path: '${SB_RUN:?}/env/storage.env', format: raw }]
+    # The edge sends browsers' pre-signed uploads here.
+    networks: [data, edge]
+    volumes:
+      - storage-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, curl, --fail, --silent, 'http://localhost:9000/health/ready']
+
+  imgproxy:
+    <<: *service
+    image: darthsim/imgproxy:v4.0.24
+    env_file: [{ path: '${SB_RUN:?}/env/imgproxy.env', format: raw }]
+    mem_limit: 768m
+    networks: [data, edge]
+    depends_on:
+      storage: { condition: service_healthy }
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, imgproxy, health]
+
+  mailpit:
+    # Staging sends no email to people: every message is caught here (infrastructure §2).
+    <<: *service
+    image: axllent/mailpit:v1.33.1
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: '5000'
+      MP_SMTP_AUTH_ACCEPT_ANY: 'true'
+      MP_SMTP_AUTH_ALLOW_INSECURE: 'true'
+    networks: [data, ops]
+    ports: ['127.0.0.1:${SB_MAIL_PORT:-8025}:8025']
+    volumes:
+      - mailpit-data:/data
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, /mailpit, readyz]
+
+  telemetry:
+    # The collector and the viewer of traces, as in development (infra/docker/telemetry).
+    <<: *service
+    image: jaegertracing/jaeger:2.23.0
+    command: [--config, /etc/storebuilder/telemetry.yaml]
+    mem_limit: 512m
+    networks: [data, ops]
+    ports: ['127.0.0.1:${SB_TRACES_PORT:-16686}:16686']
+    volumes:
+      - ${SB_RUN:?}/monitoring:/etc/storebuilder:ro
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://localhost:13133/status']
+
+  prometheus:
+    <<: *service
+    image: prom/prometheus:v3.9.1
+    command:
+      - --config.file=/etc/storebuilder/prometheus.yaml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --storage.tsdb.retention.size=5GB
+    mem_limit: 512m
+    networks: [data, edge, ops]
+    ports: ['127.0.0.1:${SB_PROMETHEUS_PORT:-9090}:9090']
+    volumes:
+      - ${SB_RUN:?}/monitoring:/etc/storebuilder:ro
+      - prometheus-data:/prometheus
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://localhost:9090/-/ready']
+
+  alertmanager:
+    <<: *service
+    image: prom/alertmanager:v0.35.1
+    command: [--config.file=/etc/alertmanager/alertmanager.yaml, --storage.path=/alertmanager]
+    mem_limit: 128m
+    networks: [data, ops]
+    ports: ['127.0.0.1:${SB_ALERTS_PORT:-9093}:9093']
+    volumes:
+      - ${SB_RUN:?}/alertmanager:/etc/alertmanager:ro
+      - alertmanager-data:/alertmanager
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://localhost:9093/-/ready']
+
+  node-exporter:
+    # The server itself: a full disk or memory stops everything on it.
+    <<: *service
+    image: prom/node-exporter:v1.13.1
+    command: [--path.rootfs=/host, --collector.textfile.directory=/textfile]
+    mem_limit: 64m
+    networks: [data]
+    volumes:
+      - /:/host:ro,rslave
+      - ${SB_RUN:?}/metrics:/textfile:ro
+
+  grafana:
+    <<: *service
+    image: grafana/grafana:13.4.1
+    env_file: [{ path: '${SB_RUN:?}/env/grafana.env', format: raw }]
+    mem_limit: 384m
+    networks: [data, ops]
+    ports: ['127.0.0.1:${SB_DASHBOARDS_PORT:-3300}:3000']
+    volumes:
+      - ${SB_RUN:?}/monitoring/grafana:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://localhost:3000/api/health']
+
+networks:
+  edge: { name: '${SB_PREFIX:-sb}-edge' }
+  # No way out: the data stores never open a connection to the internet.
+  data: { name: '${SB_PREFIX:-sb}-data', internal: true }
+  # A port can be published to 127.0.0.1 only from a network that is not internal.
+  ops: { name: '${SB_PREFIX:-sb}-ops' }
+
+volumes:
+  # The database's volume has a name of its own: a restore makes another and switches to it.
+  postgres-data: { name: '${SB_POSTGRES_VOLUME:?}', external: true }
+  valkey-data:
+  meilisearch-data:
+  storage-data:
+  edge-data:
+  edge-config:
+  mailpit-data:
+  prometheus-data:
+  alertmanager-data:
+  grafana-data:

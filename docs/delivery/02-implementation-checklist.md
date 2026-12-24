@@ -20,7 +20,7 @@ This is the working document of the project: every work package of phases P0–P
 
 | Phase | Name | Work packages | Done | Status |
 | --- | --- | --- | --- | --- |
-| P0 | Foundations | 8 | 7 | In progress |
+| P0 | Foundations | 8 | 7 | In progress: P0-WP8 is built, its Verify waits for the server |
 | P1 | Identity, tenancy and admin shell | 9 | 9 | Complete |
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
@@ -252,14 +252,32 @@ Follow-ups:
 **Depends on:** P0-WP6 · **Needs decision:** D3, D4 · **Spec:** [Infrastructure §2, §4–7][infra]
 *May be scheduled later, but must be complete before the M1 gate.*
 
-- [ ] P0.8.1 — Infrastructure as code for staging: network, PostgreSQL, Valkey, object storage, search, container services, secrets, DNS for the staging platform and stores domains
-- [ ] P0.8.2 — Deployment workflow: build and push images, pre-deploy migrations, rolling update, smoke tests, automatic rollback on failure
-- [ ] P0.8.3 — Admin deployed as static files behind the CDN, with runtime configuration
-- [ ] P0.8.4 — Secrets from the secret manager; none in the repository or in pipeline logs
-- [ ] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
+- [x] P0.8.1 — Infrastructure as code for staging: network, PostgreSQL, Valkey, object storage, search, container services, secrets, DNS for the staging platform and stores domains
+- [x] P0.8.2 — Deployment workflow: build and push images, pre-deploy migrations, rolling update, smoke tests, automatic rollback on failure
+- [x] P0.8.3 — Admin deployed as static files behind the CDN, with runtime configuration
+- [x] P0.8.4 — Secrets from the secret manager; none in the repository or in pipeline logs
+- [x] P0.8.5 — First runbooks: deploy, roll back, migrate, restore
 - [ ] Verify — a merge to `main` reaches staging without manual steps; `/readyz` is green; one rollback has been rehearsed
 
-Notes: Deferred on 2026-11-22 by the product owner. For now the platform is not to depend on AWS, Cloudflare or a similar hosted service, so D3 (hosting) and D4 (domains) stay open, and Phase 1 starts without a staging environment. The M0 gate does not require staging; the M1 gate does ([roadmap §4][roadmap]), so this work package, or an open change to that gate, is due before the end of P4. Nothing was built for this work package: a plan based on the reference deployment (OpenTofu, ECS on Fargate, RDS, ElastiCache, Secrets Manager, Cloudflare DNS) was dropped before any file was written. Application code keeps reaching every external capability through a port ([ADR-015](../adr/0001-foundational-decisions.md)), so the hosting choice stays open. Carried in from P3-WP9: the storefront's limit per shopper, which needs the client's address as the load balancer or CDN reports it (P3-WP4's notes).
+Notes: Deferred on 2026-11-22 by the product owner (no dependency on AWS, Cloudflare or a similar hosted service), taken up and built on 2026-12-24.
+
+- **Decisions of 2026-12-24** ([ADR-023](../adr/0023-staging-on-one-linux-server.md)). D3 for staging: one Linux server from any provider, run with Docker Compose and Caddy. D4 for staging: two registered domains, names still open. Deployment by GitHub Actions and GitHub's container registry.
+- **Built** (`infra/staging/`, [runbook](../operations/staging.md)): `provision.sh` prepares an empty server; `storebuilder` deploys, rolls back, backs up, restores and reports; `staging.yml` publishes five images with their bill of materials and deploys them; `tools/infra/src/deployed` prepares the storage and the search key, checks the live release and buys something in it.
+- **Verify is open: there is no server yet.** What it needs from the product owner: a server, two domains with DNS records, and the deploy key and variables on GitHub (runbook, Set up a server). `staging.yml` does nothing until `STAGING_HOST` is set.
+- **Rehearsed instead** on 2026-12-24 on the development server with `infra/staging/rehearse.sh`: two deployments, the second with 156 visits during it and none failed; a release whose worker stops (the live one was not touched); a release whose storefront fails every page (switched back by itself); a rollback by hand; a backup; a restore drill; the restored database, with the orders made after the backup, taking over; a purchase in every check. An upload through the admin in a browser passed too. Not covered: `provision.sh`, public certificates, the registry and the workflow, which need the server; the images were put together from local builds, and Grafana was left out, for lack of disk space. `rehearsal.yml` builds the real images and includes Grafana.
+- **Deviation: a slot instead of a rolling update.** The release starts beside the live one and the edge moves to it, so no storefront talks to an API of another release and a failed release is never seen unless it fails the check after the switch.
+- **Deviation: no CDN and no secret manager.** Neither may be a hosted service. The admin's image serves its static files with the headers a CDN needs, and `/config.js` carries the settings of the environment; secrets are made on the server and stay in files only root reads.
+- **Certificates of stores** are made on their first visit, for stores that exist only. A rehearsal found that any name got one, which would have let a stranger use up the authority's weekly limit; fixed, and part of the rehearsal now.
+- **The storefront's limit per shopper**, carried in from P3-WP9 and P4-WP12: the storefront names the shopper's address with every cart, checkout and order request; the API counts them per store and address, and attempts to pay or to order in a stricter bucket besides ([API design §8](../architecture/04-api-design.md#8-rate-limiting)). A shopper over the limit reads so at the checkout. For the live site it needs `TRUST_PROXY_HOPS=1` on the storefront.
+- **Monitoring** evaluates `infra/alerts/`, with new rules for the server, the queues, the search index and the backups.
+
+**Follow-ups:**
+
+- After the first deployment: `pnpm load:checkout` at 500 a minute and the storefront's load baseline against staging; the first restore drill there; then Verify and the M1 gate.
+- Error tracking (M1, infrastructure §14) needs a Sentry-compatible tracker: `ERROR_TRACKING_DSN` in `site.env`.
+- A bot challenge, the hosted breached-password check and a CDN wait for a hosted service to be allowed.
+- The ruleset on GitHub must be imported again: the required checks now include `Container image (admin)`.
+- Old images stay in the registry until somebody deletes them.
 
 ---
 
@@ -1981,7 +1999,7 @@ Notes:
 
 **Follow-ups:**
 
-- P0-WP8: run `pnpm load:checkout` at 500 a minute on staging-sized machines; evaluate `infra/alerts/`; a limit per shopper at the storefront.
+- P0-WP8: run `pnpm load:checkout` at 500 a minute on staging-sized machines. ~~Evaluate `infra/alerts/`; a limit per shopper at the storefront~~ Done in P0-WP8.
 - The email to a shopper whose payment was given back (commerce flows §12) is not built.
 
 ---

@@ -1,0 +1,96 @@
+# Alerts on the server and its services (P0-WP8; infrastructure §9), as Prometheus rules. The
+# `sb_backup_*` numbers are written by `storebuilder backup` and `storebuilder watch`; those of the
+# server come from the node exporter. Checked and tested by `pnpm alerts:check`.
+groups:
+  - name: service
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Nothing was heard of {{ $labels.job }} for five minutes.'
+          runbook: docs/operations/staging.md#something-does-not-answer
+
+      - alert: RequestsFail
+        # Of what the edge answers: the symptom, whichever part is at fault.
+        expr: |
+          sum(rate(caddy_http_request_duration_seconds_count{code=~"5.."}[10m]))
+            / sum(rate(caddy_http_request_duration_seconds_count[10m])) > 0.05
+          and sum(increase(caddy_http_request_duration_seconds_count{code=~"5.."}[10m])) > 10
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of all requests fail.'
+          runbook: docs/operations/staging.md#something-does-not-answer
+
+      - alert: JobsWait
+        expr: max by (bullmq_queue_name) (sb_queue_oldest_waiting_job_age_seconds) > 300
+        for: 10m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Jobs of {{ $labels.bullmq_queue_name }} have waited for more than five minutes.'
+          runbook: docs/operations/staging.md#jobs-wait
+
+      - alert: SearchIndexDrift
+        # The hourly check found and repaired documents that no event had updated.
+        expr: sum(increase(sb_search_consistency_checks_total{outcome="drift"}[3h])) > 1
+        labels:
+          severity: ticket
+        annotations:
+          summary: The search index keeps falling behind the catalog.
+          runbook: docs/operations/staging.md#the-search-index-falls-behind
+
+  - name: backups
+    rules:
+      - alert: BackupMissing
+        expr: time() - max(sb_backup_last_success_timestamp_seconds) > 26 * 3600 or absent(sb_backup_last_success_timestamp_seconds)
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: The database has no full copy of the last 26 hours.
+          runbook: docs/operations/staging.md#a-backup-is-missing
+
+      - alert: ChangesNotArchived
+        # Beyond this, losing the database loses more than the five minutes of NFR-AVAIL-02.
+        expr: max(sb_backup_wal_oldest_pending_seconds) > 600 or max(sb_backup_wal_pending_segments) < 0
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: The database's changes have not been archived for more than ten minutes.
+          runbook: docs/operations/staging.md#a-backup-is-missing
+
+      - alert: CopyElsewhereMissing
+        # Only where a copy is set up.
+        expr: time() - max(sb_backup_copy_last_success_timestamp_seconds) > 3600
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: The backups have not been copied off the server for an hour.
+          runbook: docs/operations/staging.md#a-backup-is-missing
+
+  - name: server
+    rules:
+      - alert: DiskAlmostFull
+        expr: node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: 'Only {{ $value | humanizePercentage }} of the disk is free.'
+          runbook: docs/operations/staging.md#the-disk-fills-up
+
+      - alert: MemoryAlmostFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.08
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Only {{ $value | humanizePercentage }} of the memory is free.'
+          runbook: docs/operations/staging.md#something-does-not-answer

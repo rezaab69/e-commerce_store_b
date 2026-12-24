@@ -12,6 +12,7 @@ import {
   secretScanArgs,
   alertRuleArgs,
   workflowAuditArgs,
+  shellLintArgs,
   workflowLintArgs,
 } from './scanners.ts';
 
@@ -134,6 +135,21 @@ describe('workflowLintArgs', () => {
       'actionlint-image',
       '-no-color',
       '-oneline',
+    ]);
+  });
+});
+
+describe('shellLintArgs', () => {
+  it('checks the scripts of a read-only copy, with the files they read in', () => {
+    const args = shellLintArgs('actionlint-image', '/work/repo', ['infra/a.sh']);
+    expect(args).toContain('/work/repo:/repo:ro');
+    expect(args.slice(args.indexOf('--entrypoint'))).toEqual([
+      '--entrypoint',
+      'shellcheck',
+      'actionlint-image',
+      '--external-sources',
+      '--source-path=SCRIPTDIR',
+      'infra/a.sh',
     ]);
   });
 });

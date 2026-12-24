@@ -24,7 +24,10 @@ export function createStorageClient(config: InfraEnv): S3Client {
  * upload originals straight from the browser with pre-signed URLs (system architecture §12).
  * The bucket stays private: originals are read only through signed requests and imgproxy.
  */
-export async function bootstrapStorage(client: StorageClient, config: InfraEnv): Promise<string> {
+export async function bootstrapStorage(
+  client: StorageClient,
+  config: Pick<InfraEnv, 'SB_STORAGE_BUCKET' | 'SB_STORAGE_CORS_ORIGINS'>,
+): Promise<string> {
   const bucket = config.SB_STORAGE_BUCKET;
   try {
     await client.send(new CreateBucketCommand({ Bucket: bucket }));

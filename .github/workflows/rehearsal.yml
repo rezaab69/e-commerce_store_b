@@ -1,0 +1,41 @@
+# Rehearses a deployment, two failures, a rollback, a backup and a restore with the images of the
+# change, on the runner itself (P0-WP8; infra/staging/rehearse.sh). It runs for changes of what a
+# server runs, and by hand; it is no required check, since most changes do not start it.
+name: Staging rehearsal
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/rehearsal.yml
+      - apps/*/Dockerfile
+      - apps/admin/Caddyfile
+      - infra/**
+      - tools/infra/**
+  workflow_dispatch:
+
+concurrency:
+  group: rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  rehearsal:
+    name: Rehearse a server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the images
+        run: |
+          build() { docker build --quiet --file "$2" --target "$1" --tag "storebuilder-$1:rehearsal" .; }
+          build api apps/api/Dockerfile
+          build worker apps/api/Dockerfile
+          build storefront apps/storefront/Dockerfile
+          build admin apps/admin/Dockerfile
+          build release infra/staging/Dockerfile
+      - name: Rehearse
+        run: sudo infra/staging/rehearse.sh storebuilder

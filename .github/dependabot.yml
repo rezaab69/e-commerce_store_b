@@ -51,6 +51,7 @@ updates:
     directories:
       - /apps/api
       - /apps/storefront
+      - /apps/admin
       - /tools/ci
     schedule:
       interval: weekly
