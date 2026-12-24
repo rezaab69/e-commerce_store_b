@@ -36,6 +36,7 @@ interface StructureInstance {
   readonly type: string;
   readonly name?: string | undefined;
   readonly disabled?: boolean | undefined;
+  readonly settings?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** A template document, as far as structure goes. */
@@ -380,4 +381,36 @@ export function renameElement(
 ): StructureChange | null {
   const trimmed = name.trim();
   return setMember(document, element, 'name', trimmed === '' ? undefined : trimmed);
+}
+
+/**
+ * The change that stores `value` as the setting `key` of the stored settings at `path`, or stores
+ * nothing for it with `undefined`, which gives it the theme's default; `null` when it is so already.
+ */
+export function settingPatch(
+  settings: Readonly<Record<string, unknown>> | undefined,
+  path: string,
+  key: string,
+  value: unknown,
+): JsonPatch | null {
+  const at = `${path}${pointer(key)}`;
+  const stored = settings !== undefined && Object.hasOwn(settings, key) ? settings[key] : undefined;
+  if (JSON.stringify(stored) === JSON.stringify(value)) return null;
+  if (value === undefined) return [{ op: 'remove', path: at }];
+  return settings === undefined
+    ? [{ op: 'add', path, value: { [key]: value } }]
+    : [{ op: 'add', path: at, value }];
+}
+
+/** Stores a setting of an element (`settingPatch`); `null` when nothing changes. */
+export function changeSetting(
+  document: StructureDocument,
+  element: ElementRef,
+  key: string,
+  value: unknown,
+): StructureChange | null {
+  const instance = instanceOf(document, element);
+  if (instance === undefined) return null;
+  const patch = settingPatch(instance.settings, pathTo(element, 'settings'), key, value);
+  return patch === null ? null : { element, patch };
 }

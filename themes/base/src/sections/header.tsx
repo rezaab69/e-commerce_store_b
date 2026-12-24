@@ -2,6 +2,7 @@ import {
   css,
   currentStore,
   defineSection,
+  editableAttributes,
   Image,
   Link,
   s,
@@ -160,6 +161,7 @@ export const header = defineSection({
         <header
           className="header"
           data-scheme={settings.colorScheme}
+          {...editableAttributes({ 'data-scheme': 'colorScheme' })}
           data-sticky={settings.sticky ? '' : undefined}
         >
           <div className="page-width header__inner">

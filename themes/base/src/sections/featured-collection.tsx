@@ -1,4 +1,4 @@
-import { css, defineSection, Link, s } from '@sb/theme-sdk';
+import { css, defineSection, editable, editableAttributes, Link, s } from '@sb/theme-sdk';
 
 import { ArrowIcon } from '../components/icons.tsx';
 import { ProductGrid } from '../components/product-card.tsx';
@@ -33,10 +33,14 @@ export const featuredCollection = defineSection({
   },
   Component: ({ settings, data }) =>
     data === null || data.products.length === 0 ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
         <div className="page-width">
           <div className="section__header">
-            <h2>{settings.heading ?? data.collection.title}</h2>
+            <h2 {...editable('heading')}>{settings.heading ?? data.collection.title}</h2>
             {settings.showViewAll ? (
               <Link
                 to={`/collections/${encodeURIComponent(data.collection.handle)}`}

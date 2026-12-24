@@ -20,6 +20,7 @@ const RUN = Date.now().toString(36);
 
 export interface Editor {
   readonly structure: Locator;
+  readonly inspector: Locator;
   /** The storefront itself, in a frame of another origin. */
   readonly preview: FrameLocator;
   /** A new store's sections in the preview, by template and type. */
@@ -47,15 +48,22 @@ export async function openEditor(page: Page, info: TestInfo, prefix: string): Pr
   await expect(page.getByText('Loading the preview…')).toBeHidden({ timeout: 30_000 });
   return {
     structure: page.getByRole('navigation', { name: 'Structure' }),
+    inspector: page.getByRole('complementary', { name: 'Inspector' }),
     preview,
     sectionOf: (template, type) =>
       preview.locator(`[data-sb-template="${template}"][data-sb-section-type="${type}"]`),
   };
 }
 
-/** Opens the structure where the screen is too narrow to show it beside the preview. */
-export async function showStructure(page: Page, shown: boolean): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Structure', exact: true });
+/** Opens or closes a side pane where the screen is too narrow to show it beside the preview. */
+async function showPane(page: Page, name: 'Structure' | 'Inspector', shown: boolean) {
+  const toggle = page.getByRole('button', { name, exact: true });
   if (!(await toggle.isVisible())) return;
   if ((await toggle.getAttribute('aria-expanded')) !== String(shown)) await toggle.click();
 }
+
+export const showStructure = (page: Page, shown: boolean): Promise<void> =>
+  showPane(page, 'Structure', shown);
+
+export const showInspector = (page: Page, shown: boolean): Promise<void> =>
+  showPane(page, 'Inspector', shown);

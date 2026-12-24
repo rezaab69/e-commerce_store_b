@@ -1,4 +1,4 @@
-import { defineSection, RichText, s } from '@sb/theme-sdk';
+import { defineSection, editable, editableAttributes, RichText, s } from '@sb/theme-sdk';
 
 import { colorScheme } from '../settings.ts';
 
@@ -15,10 +15,18 @@ export const richText = defineSection({
   presets: [{ name: 'sections.richText.name' }],
   Component: ({ settings }) =>
     settings.heading === null && settings.body === null ? null : (
-      <section className="section" data-scheme={settings.colorScheme}>
-        <div className="page-width rich-text" data-alignment={settings.alignment}>
-          {settings.heading === null ? null : <h2>{settings.heading}</h2>}
-          <RichText html={settings.body} className="rte" />
+      <section
+        className="section"
+        data-scheme={settings.colorScheme}
+        {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+      >
+        <div
+          className="page-width rich-text"
+          data-alignment={settings.alignment}
+          {...editableAttributes({ 'data-alignment': 'alignment' })}
+        >
+          {settings.heading === null ? null : <h2 {...editable('heading')}>{settings.heading}</h2>}
+          <RichText html={settings.body} className="rte" setting="body" />
         </div>
       </section>
     ),

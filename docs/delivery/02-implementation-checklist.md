@@ -25,7 +25,7 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 9 | 2 | In progress |
+| P5 | Visual builder, content and domains | 9 | 3 | In progress |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
@@ -2055,11 +2055,22 @@ Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor-structure.spec.ts`
 
 **Covers:** THM-006 · **Depends on:** P5-WP2 · **Spec:** [Storefront §4, §12.3][theme]
 
-- [ ] P5.3.1 — Inspector on the shared form generator: groups, help text, conditional visibility, reset to default
-- [ ] P5.3.2 — Inputs for every setting type, including rich text, color with contrast warning, font, media, link and resource pickers
-- [ ] P5.3.3 — Instant preview through `patch` and `set-theme-vars`; debounced save followed by `refresh` for everything else
-- [ ] P5.3.4 — Validation with inline errors
-- [ ] Verify — measured timings meet NFR-PERF-08
+- [x] P5.3.1 — Inspector on the shared form generator: groups, help text, conditional visibility, reset to default
+- [x] P5.3.2 — Inputs for every setting type, including rich text, color with contrast warning, font, media, link and resource pickers
+- [x] P5.3.3 — Instant preview through `patch` and `set-theme-vars`; debounced save followed by `refresh` for everything else
+- [x] P5.3.4 — Validation with inline errors
+- [x] Verify — measured timings meet NFR-PERF-08
+
+Notes: Completed on 2026-12-24. **Verify:** `e2e/quality/editor.quality.ts` against the built admin and storefront, on a machine with two processors, from the input event to the painted frame, 40 samples of each kind. Over four runs, at the 95th percentile, 50 to 68 ms for what the browser shows itself (budget 150 ms) and 498 to 568 ms for what the server renders (budget 800 ms). The pipeline measures it in the Storefront quality budgets job. `e2e/tests/editor-inspector.spec.ts`, desktop and mobile, changes settings of a section and of the theme and finds them again after a reload.
+
+- **The first measurement failed** its 150 ms. The editor rendered its whole structure again for every letter; the structure and the inspector are now rendered only for what they show. The test records no trace, which takes a snapshot of both pages at every step and was measured with them.
+- **Instant preview follows the theme's marks** (`editable`, storefront §12.3), so a section's `checkbox`, `select` and `range` wait for the server, as do fonts, whose files come with its rendering. As global settings, all that become CSS variables show at once, but for fonts. Storefront §4 says so now.
+- **A refresh follows every save**, also of what was shown already, so that the preview always ends as the server renders it.
+- **Contrast** is declared by the theme (`contrastWith`), as only it knows which colors are read on which. Base theme 1.11.0 declares its pairs. The warning is on Online store → Themes too, which has the same form.
+- **`page` and `blog`** cannot be chosen before P5-WP6. The theme's settings are in the inspector already, since they are the same form; their panel, presets and custom code stay in P5-WP5.
+- **Audit entries are not grouped** (the follow-up of P5-WP1). A run of typing is saved once it pauses, one entry each, and IDN-007 wants every change recorded; the audit log's screen (IDN-008, P7) can group them for reading.
+- **Undo** has no button before P5-WP4; the history already takes a run of typing as one change.
+- **Not run locally:** Lighthouse, which the pipeline runs, and the visual baselines, which it compares after the merge. No difference is expected: the marks are on draft pages only.
 
 ### P5-WP4 — Editing lifecycle
 

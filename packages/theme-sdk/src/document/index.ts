@@ -1,6 +1,7 @@
 // `@sb/theme-sdk/document`: the template document model without React — its schema, manifests,
 // validation, default resolution and migrations — for the API (P3-WP2), the editor and the
 // storefront runtime.
+export { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from './contrast.ts';
 export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
 export { checkThemePackage, type ThemePackage, type ThemePackageIssue } from './package.ts';
 export {
@@ -33,6 +34,7 @@ export {
   addSection,
   type AddableSection,
   blockChoices,
+  changeSetting,
   duplicateElement,
   duplicateRefusal,
   type ElementRef,
@@ -42,6 +44,7 @@ export {
   renameElement,
   sectionChoices,
   setElementHidden,
+  settingPatch,
   type StructureChange,
   type StructureDocument,
   type StructureManifest,

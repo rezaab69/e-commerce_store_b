@@ -253,6 +253,13 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
         group: 'colors',
         default: '#1d4ed8',
       },
+      colorAccentText: {
+        kind: 'color',
+        label: 'settings.colorAccentText',
+        group: 'colors',
+        default: '#ffffff',
+        contrastWith: ['colorAccent'],
+      },
       radius: {
         kind: 'range',
         label: 'settings.radius',
@@ -296,6 +303,28 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
       }),
       footer: sectionType('Footer', { templates: ['group.footer'], maxPerTemplate: 1 }),
       hero: sectionType('sections.hero.name', {
+        settings: {
+          heading: { kind: 'text', label: 'Heading', maxLength: 120 },
+          body: { kind: 'richtext', label: 'Body text', maxLength: 500 },
+          height: {
+            kind: 'range',
+            label: 'Height',
+            group: 'layout',
+            min: 50,
+            max: 100,
+            step: 5,
+            default: 60,
+          },
+          columns: {
+            kind: 'number',
+            label: 'Columns',
+            group: 'layout',
+            min: 1,
+            max: 4,
+            default: 2,
+          },
+          colorScheme: { kind: 'color_scheme', label: 'Color scheme', default: 'default' },
+        },
         blocks: ['slide'],
         maxBlocks: 3,
         presets: [
@@ -309,12 +338,19 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
       }),
       'rich-text': sectionType('Rich text'),
     },
-    blocks: { slide: { name: 'Slide', settings: {}, limit: null } },
+    blocks: {
+      slide: {
+        name: 'Slide',
+        settings: { title: { kind: 'text', label: 'Slide title', maxLength: 40 } },
+        limit: null,
+      },
+    },
     migrations: [],
   },
   messages: {
     settings: {
       colorAccent: 'Accent',
+      colorAccentText: 'Text on accent',
       radius: 'Corner radius',
       headingWeight: 'Heading weight',
       headingWeights: { regular: 'Regular', bold: 'Bold' },
@@ -885,6 +921,7 @@ export const EMAIL_MESSAGE: Answer<'listEmailMessages'>['data'][number] = {
 
 /** The default answers: a signed-in owner of one store. Override per test. */
 function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
+  let themeSettings = THEME_SETTINGS;
   const templates = new Map(
     Object.entries(THEME_TEMPLATES).map(([key, document]): [string, Answer<'getThemeTemplate'>] => [
       key,
@@ -966,7 +1003,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getMenu: () => Promise.resolve(MENU),
     listThemes: () => Promise.resolve(page([THEME_INSTANCE, DRAFT_THEME_INSTANCE])),
     getTheme: () => Promise.resolve(THEME_INSTANCE),
-    getThemeSettings: () => Promise.resolve(THEME_SETTINGS),
+    getThemeSettings: () => Promise.resolve(themeSettings),
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
     listThemeTemplates: () =>
       Promise.resolve({
@@ -995,6 +1032,16 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       const changed = { ...template, document, version: template.version + 1 };
       templates.set(key, changed);
       return Promise.resolve(changed);
+    },
+    patchThemeSettings: ({ expectedVersion, body }) => {
+      if (themeSettings.version !== expectedVersion) {
+        return Promise.reject(problem(412, { code: 'version_conflict' }));
+      }
+      const applied = applyPatch(themeSettings.settings, body.patch);
+      if (!applied.ok) return Promise.reject(problem(422, { code: 'validation_error' }));
+      const settings = applied.value.document as Record<string, unknown>;
+      themeSettings = { settings, version: themeSettings.version + 1 };
+      return Promise.resolve(themeSettings);
     },
     createThemePreviewSession: () =>
       Promise.resolve({ token: 'v1.test.token.mac', expiresAt: '2026-12-01T10:00:00.000Z' }),

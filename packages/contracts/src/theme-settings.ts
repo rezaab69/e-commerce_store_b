@@ -85,7 +85,14 @@ export const SettingDescriptor = z.discriminatedUnion('kind', [
   }),
   z.object({
     ...base,
-    kind: z.enum(['color', 'color_scheme', 'font']),
+    kind: z.literal('color'),
+    /** The color settings beside it that it is read on: an editor warns of too little contrast. */
+    contrastWith: z.array(z.string()).min(1).optional(),
+    default: z.string().optional(),
+  }),
+  z.object({
+    ...base,
+    kind: z.enum(['color_scheme', 'font']),
     default: z.string().optional(),
   }),
   z.object({ ...base, kind: z.literal('alignment'), default: z.enum(SETTING_ALIGNMENTS) }),
@@ -119,7 +126,7 @@ export const ManifestSettings = z.looseObject({
 
 export type ManifestSettings = z.output<typeof ManifestSettings>;
 
-/** The parts of a theme's manifest that the visual editor's structure tree needs (P5.1.1). */
+/** The parts of a theme's manifest that the visual editor needs (P5.1.1, P5.3.1). */
 const PresetSettings = z.record(z.string(), z.unknown());
 
 export const ManifestStructure = z.looseObject({
@@ -127,6 +134,7 @@ export const ManifestStructure = z.looseObject({
     z.string(),
     z.looseObject({
       name: z.string(),
+      settings: SettingsSchemaOf,
       /** The block types it accepts. */
       blocks: z.array(z.string()),
       maxBlocks: z.int().positive().nullable(),
@@ -144,7 +152,11 @@ export const ManifestStructure = z.looseObject({
   ),
   blocks: z.record(
     z.string(),
-    z.looseObject({ name: z.string(), limit: z.int().positive().nullable() }),
+    z.looseObject({
+      name: z.string(),
+      settings: SettingsSchemaOf,
+      limit: z.int().positive().nullable(),
+    }),
   ),
 });
 
@@ -155,9 +167,11 @@ const instance = {
   /** What the merchant calls it, instead of the theme's name for its type. */
   name: z.string().optional(),
   disabled: z.boolean().optional(),
+  /** What differs from the theme's defaults. */
+  settings: z.record(z.string(), z.unknown()).optional(),
 };
 
-/** A template document (storefront §5), as far as its structure goes. */
+/** A template document (storefront §5), as the visual editor reads it. */
 export const TemplateStructure = z.looseObject({
   sections: z.record(
     z.string(),

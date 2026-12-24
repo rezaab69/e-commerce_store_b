@@ -149,6 +149,8 @@ describe('checking theme definitions', () => {
       shown: s.text({ label: 'V', visibleIf: { setting: 'missing', equals: true } }),
       self: s.checkbox({ label: 'X', visibleIf: { setting: 'self', equals: true } }),
       scheme: s.colorScheme({ label: 'C', default: 'night' }),
+      ink: s.color({ label: 'I', contrastWith: ['ink', 'paper', 'shown', 'missing'] }),
+      paper: s.color({ label: 'P', default: '#ffffff', contrastWith: ['ink'] }),
     };
     expect(problemsOf({ settings, colorSchemes: ['day'] })).toEqual([
       'settings.Heading: a setting key is a camelCase word',
@@ -164,6 +166,9 @@ describe('checking theme definitions', () => {
       'settings.shown: visibleIf names no other setting of the schema (missing)',
       'settings.self: visibleIf names no other setting of the schema (self)',
       'settings.scheme: the default is invalid (not_an_option)',
+      'settings.ink: contrastWith names no other color of the schema (ink)',
+      'settings.ink: contrastWith names no other color of the schema (shown)',
+      'settings.ink: contrastWith names no other color of the schema (missing)',
     ]);
     const noOptions = { ...s.select({ label: 'S', options: ['a'] }), options: [] };
     expect(problemsOf({ settings: { choice: noOptions } })).toEqual([

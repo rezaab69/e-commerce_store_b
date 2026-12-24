@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { bridgeMessage, type EditorMessage } from '@sb/contracts/editor-bridge';
+import { s } from '@sb/theme-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Bridge, startBridge } from './bridge.ts';
 
 const ADMIN = 'https://admin.example.com';
+const SCHEMA = { colorAccent: s.color({ label: 'Accent', default: '#0000ff' }) };
 
 let scrolled = vi.fn();
 const parent = { postMessage: vi.fn() };
@@ -27,7 +29,7 @@ function framed(href = 'https://shop.example.net/products/desk?preview=tok&size=
 }
 
 function start(href?: string): void {
-  bridge = startBridge({ view: framed(href), adminOrigin: ADMIN, refresh });
+  bridge = startBridge({ view: framed(href), adminOrigin: ADMIN, schema: SCHEMA, refresh });
 }
 
 function tell(message: EditorMessage, from: { origin?: string; source?: unknown } = {}): void {
@@ -104,7 +106,7 @@ afterEach(() => {
 
 describe('the bridge in the preview (P5.1.4)', () => {
   it('does nothing in a page that is in no frame', () => {
-    expect(startBridge({ view: window, adminOrigin: ADMIN, refresh })).toBeNull();
+    expect(startBridge({ view: window, adminOrigin: ADMIN, schema: SCHEMA, refresh })).toBeNull();
     expect(click('more').defaultPrevented).toBe(false);
   });
 
@@ -231,6 +233,45 @@ describe('the bridge in the preview (P5.1.4)', () => {
     tell({ type: 'navigate', path: '/' });
     expect(refresh).toHaveBeenCalledTimes(2);
     expect(assign).toHaveBeenCalledOnce();
+  });
+
+  it('shows changes ahead of the server, until the page is rendered with them', () => {
+    element('more').dataset.sbSetting = 'label';
+    start();
+    const label = { target: target('product', 'main'), setting: 'label', format: 'text' } as const;
+    tell({ type: 'patch', ...label, value: 'New' });
+    tell({ type: 'set-theme-vars', settings: { colorAccent: '#ff0000' } });
+    expect(element('more').textContent).toBe('New');
+    expect(document.head.innerHTML).toContain('--sb-color-accent:#ff0000');
+    tell({ type: 'refresh' });
+    bridge?.refreshed();
+    // The rendering the test does not do had nothing new.
+    expect(element('more').textContent).toBe('y');
+    expect(document.head.innerHTML).not.toContain('--sb-color-accent');
+  });
+
+  it('tells the editor which sections cannot be shown, when that changes', async () => {
+    start();
+    bridge?.announce();
+    const errors = () =>
+      parent.postMessage.mock.calls
+        .map(([message]) => message as { type: string; targets?: unknown })
+        .filter(({ type }) => type === 'section-error')
+        .map(({ targets }) => targets);
+    await nextFrame();
+    expect(errors()).toEqual([]);
+    const placeholder = document.createElement('div');
+    placeholder.dataset.sbSectionError = '';
+    element('hero').append(placeholder);
+    await vi.waitFor(() => {
+      expect(errors()).toEqual([[target('product', 'main')]]);
+    });
+    element('slide').remove();
+    await nextFrame();
+    placeholder.remove();
+    await vi.waitFor(() => {
+      expect(errors()).toEqual([[target('product', 'main')], []]);
+    });
   });
 
   it('hears only its parent, at the admin’s origin', async () => {

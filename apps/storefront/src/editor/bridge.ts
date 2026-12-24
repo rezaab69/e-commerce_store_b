@@ -1,7 +1,8 @@
 // The bridge runtime (storefront §12.1, §12.2; P5.1.4): in a preview framed by the admin's editor,
 // outlines what is hovered and selected, tells the editor what was clicked and which page is
 // shown, and does what the editor asks. It listens only to its parent window, at the admin's
-// origin, and speaks only to that origin.
+// origin, and speaks only to that origin. What the editor changes shows at once where it can
+// (`live-values.ts`), and the server's rendering follows.
 import {
   bridgeMessage,
   type EditorMessage,
@@ -9,21 +10,29 @@ import {
   type PreviewTarget,
   readEditorMessage,
 } from '@sb/contracts/editor-bridge';
+import type { SettingsManifest } from '@sb/theme-sdk/document';
+
+import { createLiveValues } from './live-values.ts';
 
 // The SDK's `PREVIEW_PARAMETER`, whose entry point for the server would load with it here.
 const PREVIEW_PARAMETER = 'preview';
 const SECTION = '[data-sb-section-id][data-sb-template]';
 const BLOCK = '[data-sb-block-id]';
+const FAILED = '[data-sb-section-error]';
 
 export interface Bridge {
   /** Tells the editor which page is shown: the handshake first, later that it is another. */
   announce(): void;
+  /** The page has been rendered again, as `refresh` asked. */
+  refreshed(): void;
   stop(): void;
 }
 
 export interface BridgeOptions {
   readonly view: Window & typeof globalThis;
   readonly adminOrigin: string;
+  /** The theme's global settings, for the style variables they are. */
+  readonly schema: SettingsManifest;
   /** Renders the page again from the server, in place. */
   readonly refresh: () => void;
 }
@@ -87,7 +96,7 @@ function place(box: HTMLElement, element: Element | null): void {
 }
 
 /** Starts the bridge; `null` when the page is in no frame, as from a shared preview link. */
-export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Bridge | null {
+export function startBridge({ view, adminOrigin, schema, refresh }: BridgeOptions): Bridge | null {
   if (view.parent === view) return null;
   const { document } = view;
   const hoverBox = outline(document, 'hover');
@@ -99,6 +108,8 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
   // Selected before it is on the page, as what was just added is: shown once it is there.
   let toReveal = false;
   let frame: number | null = null;
+  let failed: readonly PreviewTarget[] = [];
+  const live = createLiveValues({ view, schema, targetOf });
 
   const send = (message: PreviewMessage) => {
     view.parent.postMessage(bridgeMessage(message), adminOrigin);
@@ -121,9 +132,23 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
     greeted = true;
   };
 
+  /** Tells the editor which sections cannot be shown, when that changes. */
+  const reportFailures = () => {
+    const now = [...document.querySelectorAll(FAILED)].flatMap((element) => {
+      const target = targetOf(element);
+      return target === null ? [] : [target];
+    });
+    if (now.length === failed.length && now.every((it, i) => sameTarget(it, failed[i] ?? null))) {
+      return;
+    }
+    failed = now;
+    send({ type: 'section-error', targets: now });
+  };
+
   const draw = () => {
     frame = null;
     if (toAnnounce) announceNow();
+    if (greeted) reportFailures();
     const element = elementOf(document, selected);
     if (toReveal && element !== null) {
       toReveal = false;
@@ -136,13 +161,18 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
     frame ??= view.requestAnimationFrame(draw);
   };
 
+  const renderAgain = () => {
+    live.refreshing();
+    refresh();
+  };
+
   const navigate = (path: string) => {
     const here = new URL(view.location.href);
     const url = new URL(path, here.origin);
     if (url.origin !== here.origin) return;
     const preview = here.searchParams.get(PREVIEW_PARAMETER);
     if (preview !== null) url.searchParams.set(PREVIEW_PARAMETER, preview);
-    if (url.href === here.href) refresh();
+    if (url.href === here.href) renderAgain();
     else view.location.assign(url.href);
   };
 
@@ -157,7 +187,13 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
         navigate(message.path);
         break;
       case 'refresh':
-        refresh();
+        renderAgain();
+        break;
+      case 'patch':
+        live.patch(message);
+        break;
+      case 'set-theme-vars':
+        live.setThemeVars(message.settings);
         break;
     }
   };
@@ -211,9 +247,14 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
     announce() {
       toAnnounce = true;
       announceNow();
+      redraw();
+    },
+    refreshed() {
+      live.refreshed();
     },
     stop() {
       stopping.abort();
+      live.stop();
       resized.disconnect();
       changed.disconnect();
       if (frame !== null) view.cancelAnimationFrame(frame);

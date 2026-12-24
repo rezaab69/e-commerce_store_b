@@ -112,6 +112,11 @@ export interface TokenDescriptor extends BaseDescriptor {
   /** A color (`#rrggbb` or `#rrggbbaa`), a color scheme of the theme, or a curated font. */
   readonly kind: 'color' | 'color_scheme' | 'font';
   readonly default?: string;
+  /**
+   * For a color: the color settings beside it that it is read on. The editor warns when a pair is
+   * below WCAG AA (4.5 to 1).
+   */
+  readonly contrastWith?: readonly string[];
 }
 
 export interface AlignmentDescriptor extends BaseDescriptor {
@@ -253,7 +258,15 @@ function richtext(options: TextOptions & { readonly default?: string }): Setting
   return richtextOf(options);
 }
 
-function tokenBuilder(kind: TokenDescriptor['kind']) {
+type ColorOptions = Base & Pick<TokenDescriptor, 'contrastWith'>;
+
+function color(options: ColorOptions & WithDefault<string>): Setting<TokenDescriptor, string>;
+function color(options: ColorOptions): Setting<TokenDescriptor, string | null>;
+function color(options: ColorOptions & { readonly default?: string }): Setting<TokenDescriptor> {
+  return Object.freeze({ kind: 'color' as const, ...options });
+}
+
+function tokenBuilder(kind: Exclude<TokenDescriptor['kind'], 'color'>) {
   function build(options: Base & WithDefault<string>): Setting<TokenDescriptor, string>;
   function build(options: Base): Setting<TokenDescriptor, string | null>;
   function build(options: Base & { readonly default?: string }): Setting<TokenDescriptor> {
@@ -342,7 +355,7 @@ export const s = Object.freeze({
     Object.freeze({ kind: 'checkbox' as const, ...options, default: options.default ?? false }),
   select: choiceBuilder('select'),
   segmented: choiceBuilder('segmented'),
-  color: tokenBuilder('color'),
+  color,
   colorScheme: tokenBuilder('color_scheme'),
   font: tokenBuilder('font'),
   alignment: (

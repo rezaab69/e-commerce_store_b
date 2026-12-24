@@ -1,4 +1,4 @@
-import { checkThemePackage } from '@sb/theme-sdk/document';
+import { checkThemePackage, contrastRatio } from '@sb/theme-sdk/document';
 import {
   catalogKeys,
   configureRenderContext,
@@ -101,18 +101,11 @@ function mix(a: Rgb, b: Rgb, share: number): Rgb {
   return [0, 1, 2].map((i) => Math.round((a[i] ?? 0) * share + (b[i] ?? 0) * (1 - share))) as never;
 }
 
-function luminance(color: Rgb): number {
-  const [r, g, b] = color.map((channel) => {
-    const c = channel / 255;
-    return c <= 0.040_45 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  }) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+function hex(color: Rgb): string {
+  return `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
 }
 
-function contrast(a: Rgb, b: Rgb): number {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
-  return (light + 0.05) / (dark + 0.05);
-}
+const contrast = (a: Rgb, b: Rgb): number => contrastRatio(hex(a), hex(b)) ?? 0;
 
 describe('style presets meet AA contrast in every color scheme (storefront §14)', () => {
   const defaults = Object.fromEntries(
@@ -165,6 +158,53 @@ describe('every section and preset (storefront §14 Resilience)', () => {
           renderSection(empty.sections[type] as never, { at: route(), withData: false }),
         ).resolves.toBeTypeOf('string');
       });
+    });
+  }
+});
+
+describe('what the editor changes at once (storefront §12.3)', () => {
+  const INSTANT = new Set(['text', 'textarea', 'richtext']);
+  /** Each mark in the markup of a section, with the block it is in. */
+  const marksOf = (markup: string) => {
+    const page = new DOMParser().parseFromString(markup, 'text/html');
+    const blockOf = (element: Element) =>
+      element.closest('[data-sb-block-type]')?.getAttribute('data-sb-block-type') ?? null;
+    return {
+      contents: [...page.querySelectorAll('[data-sb-setting]')].map((element) => ({
+        block: blockOf(element),
+        setting: element.getAttribute('data-sb-setting') ?? '',
+      })),
+      attributes: [...page.querySelectorAll('[data-sb-setting-attributes]')].flatMap((element) =>
+        (element.getAttribute('data-sb-setting-attributes') ?? '').split(' ').map((pair) => {
+          const [attribute = '', setting = ''] = pair.split('=');
+          return { attribute, setting, shown: element.getAttribute(attribute) };
+        }),
+      ),
+    };
+  };
+
+  for (const [type, section] of Object.entries(manifest.sections)) {
+    it(`${type}: marks settings it has, and none on a live page`, async () => {
+      const at = sampleRoute((section.templates?.[0] ?? 'index') as never);
+      const sample = sampleDocument(manifest, type, 0, { fill: true }).sections[type] as never;
+      const render = () => renderSection(sample, { at, images: references.images });
+      expect(await render()).not.toMatch(/data-sb-setting/);
+      configureEnglish({ mode: 'draft' });
+      const { contents, attributes } = marksOf(await render());
+      configureEnglish();
+
+      for (const { block, setting } of contents) {
+        const schema = block === null ? section.settings : manifest.blocks[block]?.settings;
+        expect(INSTANT, `${String(block)}.${setting}`).toContain(schema?.[setting]?.kind);
+      }
+      for (const { attribute, setting, shown } of attributes) {
+        const descriptor = section.settings[setting];
+        expect(['color_scheme', 'alignment', 'spacing']).toContain(descriptor?.kind);
+        expect(shown, attribute).toBeTruthy();
+      }
+      // Every section with a color scheme changes it at once.
+      const marked = attributes.map(({ setting }) => setting);
+      expect(marked.includes('colorScheme')).toBe('colorScheme' in section.settings);
     });
   }
 });

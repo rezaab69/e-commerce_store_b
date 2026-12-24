@@ -1,4 +1,14 @@
-import { css, currentStore, defineSection, Image, Link, RichText, s } from '@sb/theme-sdk';
+import {
+  css,
+  currentStore,
+  defineSection,
+  editable,
+  editableAttributes,
+  Image,
+  Link,
+  RichText,
+  s,
+} from '@sb/theme-sdk';
 
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
@@ -41,6 +51,7 @@ export const hero = defineSection({
     <section
       className="hero"
       data-scheme={settings.colorScheme}
+      {...editableAttributes({ 'data-scheme': 'colorScheme', 'data-alignment': 'alignment' })}
       data-height={settings.height}
       data-alignment={settings.alignment}
       data-image={settings.image === null ? undefined : ''}
@@ -50,12 +61,12 @@ export const hero = defineSection({
         <div className="hero__overlay" style={{ opacity: settings.overlay / 100 }} />
       </div>
       <div className="page-width hero__content">
-        <h2 className="h1">
+        <h2 className="h1" {...editable('heading')}>
           {settings.heading ?? t('hero.welcome', { store: currentStore().name })}
         </h2>
-        <RichText html={settings.text} className="rte hero__text" />
+        <RichText html={settings.text} className="rte hero__text" setting="text" />
         {settings.buttonLabel === null || settings.buttonLink === null ? null : (
-          <Link to={settings.buttonLink} className="button">
+          <Link to={settings.buttonLink} className="button" setting="buttonLabel">
             {settings.buttonLabel}
           </Link>
         )}

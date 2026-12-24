@@ -6,12 +6,14 @@ import type { JSX } from 'react';
 
 import { PreviewBridge } from '../../../../editor/preview-bridge.tsx';
 import { env } from '../../../../env.ts';
+import { storeSnapshot } from '../../../../render/request.ts';
 import {
   type RouteLayoutProps,
   StoreDocument,
   storeMetadata,
   storeParams,
 } from '../../../../render/store-page.tsx';
+import { styleSettings } from '../../../../render/style-variables.ts';
 
 interface DraftParams {
   readonly store: string;
@@ -32,10 +34,16 @@ export default async function DraftLayout({
   children,
 }: RouteLayoutProps<DraftParams>): Promise<JSX.Element> {
   const { store, token } = await params;
+  const load = await storeSnapshot(store, token);
   return (
     <StoreDocument {...storeParams(store, token)}>
       {children}
-      <PreviewBridge adminOrigin={new URL(env.ADMIN_URL).origin} />
+      <PreviewBridge
+        adminOrigin={new URL(env.ADMIN_URL).origin}
+        schema={
+          load.kind === 'ready' ? styleSettings(load.snapshot.definition.manifest.settings) : {}
+        }
+      />
     </StoreDocument>
   );
 }

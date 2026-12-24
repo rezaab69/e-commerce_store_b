@@ -3,6 +3,7 @@
 // defaults (THM-004). The checks catch in the form what the API would refuse; the API checks
 // again, with the theme's own rules.
 import { SETTING_VIDEO_HOSTS, type SettingDescriptor, type SettingsSchemaOf } from '@sb/contracts';
+import { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from '@sb/theme-sdk/document';
 
 export type SettingValues = Readonly<Record<string, unknown>>;
 
@@ -44,7 +45,8 @@ function emptyOf(descriptor: SettingDescriptor): unknown {
   }
 }
 
-function baselineOf(descriptor: SettingDescriptor): unknown {
+/** What a setting is while nothing is stored for it. */
+export function baselineOf(descriptor: SettingDescriptor): unknown {
   return 'default' in descriptor && descriptor.default !== undefined
     ? descriptor.default
     : emptyOf(descriptor);
@@ -83,6 +85,35 @@ export function storedValues(
     stored[key] = value;
   }
   return stored;
+}
+
+/** Whether a setting with a default holds something else, which it can be reset from. */
+export function isChanged(descriptor: SettingDescriptor, value: unknown): boolean {
+  return (
+    'default' in descriptor &&
+    descriptor.default !== undefined &&
+    JSON.stringify(value) !== JSON.stringify(descriptor.default)
+  );
+}
+
+interface ContrastProblem {
+  readonly partner: string;
+  readonly ratio: number;
+}
+
+/** The colors that the color `key` is too close to for text to be read (WCAG AA). */
+export function contrastProblems(
+  schema: SettingsSchemaOf,
+  values: SettingValues,
+  key: string,
+): ContrastProblem[] {
+  const color = values[key];
+  if (typeof color !== 'string') return [];
+  return contrastPartners(schema, key).flatMap((partner) => {
+    const other = values[partner];
+    const ratio = typeof other === 'string' ? contrastRatio(color, other) : null;
+    return ratio === null || ratio >= MIN_TEXT_CONTRAST ? [] : [{ partner, ratio }];
+  });
 }
 
 /** The keys to show: those without `visibleIf`, or whose sibling has the value it names. */

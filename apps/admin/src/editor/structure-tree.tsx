@@ -40,16 +40,29 @@ import {
   PencilIcon,
   PlusIcon,
   Trash2Icon,
+  TriangleAlertIcon,
 } from 'lucide-react';
-import { type JSX, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
+import {
+  type JSX,
+  memo,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useTranslations } from 'use-intl';
+import { useStore } from 'zustand';
 
 import { labelOf } from '../themes/settings-values.ts';
-import { type EditorPart, type EditorStore, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
+import { type EditorStore, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
 import {
   readTemplate,
   sameTarget,
   type StructureItem,
+  structureKey,
   structureOf,
   type StructureSection,
   type ThemeText,
@@ -75,6 +88,8 @@ interface Asking {
 interface TreeContext {
   readonly text: ThemeText;
   readonly selection: PreviewTarget | null;
+  /** The sections the preview cannot show. */
+  readonly failing: readonly PreviewTarget[];
   readonly onSelect: (target: PreviewTarget | null) => void;
   /** `null` for someone who may only look. */
   readonly actions: StructureActions | null;
@@ -422,6 +437,12 @@ function StructureRow({
           className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-start text-sm pointer-coarse:min-h-11"
         >
           <span className="truncate">{item.name}</span>
+          {context.failing.some((target) => sameTarget(target, item.target)) ? (
+            <>
+              <TriangleAlertIcon aria-hidden className="ms-auto size-4 shrink-0" />
+              <span className="sr-only">{t('notShown')}</span>
+            </>
+          ) : null}
           {item.hidden ? (
             <Badge className="border-current text-inherit">{t('hidden')}</Badge>
           ) : null}
@@ -450,7 +471,7 @@ function StructureGroup({
 }: {
   readonly title: string;
   readonly template: string;
-  readonly part: EditorPart | undefined;
+  readonly part: TreePart | undefined;
   readonly context: TreeContext;
 }): JSX.Element {
   const t = useTranslations('admin.editor');
@@ -587,25 +608,47 @@ function RenameDialog({
 
 export interface StructureTreeProps {
   readonly editor: EditorStore;
-  readonly parts: Readonly<Record<string, EditorPart>>;
   /** The template of the page in the preview, and what it is called. */
   readonly template: string;
   readonly templateName: string;
   readonly text: ThemeText;
   readonly selection: PreviewTarget | null;
+  /** The sections the preview cannot show. */
+  readonly failing: readonly PreviewTarget[];
   readonly onSelect: (target: PreviewTarget | null) => void;
   readonly editable: boolean;
   /** A new identifier for a section or block. */
   readonly nextId: () => string;
 }
 
-export function StructureTree({
+/** A part's structure, without its settings. */
+interface TreePart {
+  readonly document: unknown;
+}
+
+/** The structure of a part, the same until it changes: settings alone do not change it. */
+function useTreePart(editor: EditorStore, key: string): TreePart | undefined {
+  const structure = useStore(editor, ({ parts }) => {
+    const part = parts[key];
+    return part === undefined ? undefined : structureKey(part.document);
+  });
+  return useMemo(
+    () =>
+      structure === undefined
+        ? undefined
+        : { document: structure === null ? null : (JSON.parse(structure) as unknown) },
+    [structure],
+  );
+}
+
+/** Rendered again only for what it shows: its props keep their identity while others change. */
+export const StructureTree = memo(function StructureTree({
   editor,
-  parts,
   template,
   templateName,
   text,
   selection,
+  failing,
   onSelect,
   editable,
   nextId,
@@ -613,6 +656,9 @@ export function StructureTree({
   const t = useTranslations('admin.editor');
   const tDialog = useTranslations('ui.dialog');
   const treeRef = useRef<HTMLDivElement>(null);
+  const header = useTreePart(editor, HEADER_GROUP);
+  const page = useTreePart(editor, template);
+  const footer = useTreePart(editor, FOOTER_GROUP);
   const [asking, setAsking] = useState<Asking | null>(null);
   // Where focus goes once a change is on the screen. A menu gives focus back as it closes, so what
   // was chosen in one waits for that.
@@ -651,6 +697,7 @@ export function StructureTree({
   const context: TreeContext = {
     text,
     selection,
+    failing,
     onSelect,
     actions: editable ? actions : null,
     ask: setAsking,
@@ -664,19 +711,14 @@ export function StructureTree({
       <StructureGroup
         title={t('headerGroup')}
         template={HEADER_GROUP}
-        part={parts[HEADER_GROUP]}
+        part={header}
         context={context}
       />
-      <StructureGroup
-        title={templateName}
-        template={template}
-        part={parts[template]}
-        context={context}
-      />
+      <StructureGroup title={templateName} template={template} part={page} context={context} />
       <StructureGroup
         title={t('footerGroup')}
         template={FOOTER_GROUP}
-        part={parts[FOOTER_GROUP]}
+        part={footer}
         context={context}
       />
       <div className="border-t border-border pt-2">
@@ -724,4 +766,4 @@ export function StructureTree({
       ) : null}
     </div>
   );
-}
+});

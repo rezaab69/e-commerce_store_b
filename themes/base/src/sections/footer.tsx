@@ -1,6 +1,16 @@
 import type { JSX } from 'react';
 
-import { Block, css, currentStore, defineSection, Link, RichText, s } from '@sb/theme-sdk';
+import {
+  Block,
+  css,
+  currentStore,
+  defineSection,
+  editable,
+  editableAttributes,
+  Link,
+  RichText,
+  s,
+} from '@sb/theme-sdk';
 
 import { textBlock } from '../blocks/text.ts';
 import { POLICY_TITLES } from '../policies.ts';
@@ -43,7 +53,11 @@ export const footer = defineSection({
     );
   },
   Component: ({ settings, blocks, data }) => (
-    <footer className="footer section" data-scheme={settings.colorScheme}>
+    <footer
+      className="footer section"
+      data-scheme={settings.colorScheme}
+      {...editableAttributes({ 'data-scheme': 'colorScheme' })}
+    >
       <div className="page-width footer__inner">
         {data === null || data.items.length === 0 ? null : (
           <nav aria-label={t('footer.navigation')}>
@@ -59,16 +73,18 @@ export const footer = defineSection({
         {blocks.map((block) => (
           <Block key={block.id} block={block} className="footer__block">
             {block.settings.heading === null ? null : (
-              <h2 className="h4">{block.settings.heading}</h2>
+              <h2 className="h4" {...editable('heading')}>
+                {block.settings.heading}
+              </h2>
             )}
-            <RichText html={block.settings.body} className="rte" />
+            <RichText html={block.settings.body} className="rte" setting="body" />
           </Block>
         ))}
       </div>
       <div className="page-width footer__bottom">
         <Policies linked={data?.items.map(({ href }) => href) ?? []} />
         <p>{t('general.copyright', { store: currentStore().name })}</p>
-        {settings.text === null ? null : <p>{settings.text}</p>}
+        {settings.text === null ? null : <p {...editable('text')}>{settings.text}</p>}
       </div>
     </footer>
   ),

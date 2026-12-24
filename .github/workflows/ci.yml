@@ -167,14 +167,16 @@ jobs:
       - name: Install Chromium
         run: pnpm --filter @sb/e2e exec playwright install --with-deps chromium
       # The budgets are measured on the built storefront, as shoppers receive it (P3-WP10).
-      - run: pnpm exec turbo run build --filter=@sb/storefront
-      - name: Start the API and the storefront
+      # The editor's timings need the built admin too (P5-WP3).
+      - run: pnpm exec turbo run build --filter=@sb/storefront --filter=@sb/admin
+      - name: Start the API, the storefront and the admin
         env:
           # Every page view reports its Core Web Vitals, so that the test sees the beacons.
           WEB_VITALS_SAMPLE_RATE: '1'
         run: bash .github/scripts/start-servers.sh production
-      # The JavaScript budget of every template and the real-user beacons (Playwright), then
-      # Lighthouse's budgets on the home, product and collection pages (e2e/quality/).
+      # The JavaScript budget of every template, the real-user beacons and the editor's timings
+      # (Playwright), then Lighthouse's budgets on the home, product and collection pages
+      # (e2e/quality/).
       - run: pnpm test:quality
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}

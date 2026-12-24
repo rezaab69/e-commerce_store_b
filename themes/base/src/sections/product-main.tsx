@@ -3,6 +3,7 @@ import {
   css,
   defineBlock,
   defineSection,
+  editable,
   Form,
   Image,
   Price,
@@ -280,9 +281,11 @@ export const productMain = defineSection({
                     return (
                       <Block key={block.id} block={block}>
                         {block.settings.heading === null ? null : (
-                          <h2 className="h4">{block.settings.heading}</h2>
+                          <h2 className="h4" {...editable('heading')}>
+                            {block.settings.heading}
+                          </h2>
                         )}
-                        <RichText html={block.settings.body} className="rte" />
+                        <RichText html={block.settings.body} className="rte" setting="body" />
                       </Block>
                     );
                 }

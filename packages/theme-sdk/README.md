@@ -100,6 +100,7 @@ They read the request's render context (locale, formatters, preview mode), which
 | `Link` | Store paths and safe addresses only (an unsafe one renders as text); carries the preview token through the store in draft mode |
 | `RichText` | Sanitized HTML, never a raw string |
 | `Form` | Forms whose action is a store path; in draft mode a GET form carries the preview token in a hidden field and a POST form in its address |
+| `editable`, `editableAttributes`, and `setting` on `RichText` and `Link` | Marks an element whose whole content is one `text`, `textarea` or `richtext` setting, or whose `data-*` attributes hold a `color_scheme`, `alignment` or `spacing` one, so that the editor's preview shows a change at once. Nothing on live pages; a setting that is not marked waits for the server |
 | `Block`, `blockAttributes` | The editor's data attributes on a block's element; the runtime wraps each section in `SectionFrame` |
 
 ## Styles and text

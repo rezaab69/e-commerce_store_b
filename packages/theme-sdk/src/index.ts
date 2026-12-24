@@ -67,6 +67,9 @@ export {
   type BlockElement,
   blockAttributes,
   type BlockProps,
+  editable,
+  type EditableAttributes,
+  editableAttributes,
 } from './primitives/editor.tsx';
 export { currentStore, type StoreInfo, storeMoney } from './primitives/context.ts';
 export { Form, type FormProps } from './primitives/form.tsx';

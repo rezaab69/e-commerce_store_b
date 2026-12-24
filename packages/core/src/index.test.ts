@@ -14,6 +14,7 @@ describe('the public interface of @sb/core', () => {
       'appError',
       'applyPatch',
       'assertNever',
+      'compressPatch',
       'createSeededRandom',
       'createUuidV7Generator',
       'currencyExponent',

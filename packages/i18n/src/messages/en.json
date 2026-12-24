@@ -2402,6 +2402,9 @@
       "conflictOverwrite": "Overwrite",
       "settingsForm": {
         "noSettings": "This theme has no settings.",
+        "reset": "Reset to default",
+        "resetOf": "Reset to default: {label}",
+        "lowContrast": "Text may be hard to read: the contrast with {other} is {ratio, number} to 1, and should be at least 4.5 to 1.",
         "rangeValue": "{value}{unit}",
         "colorPicker": "Pick {label}",
         "alignment": {
@@ -2544,9 +2547,10 @@
       "sectionIn": "Section",
       "blockIn": "Block in {section}",
       "typeIs": "Kind: {type}",
-      "notEditable": "The settings of this element cannot be changed here yet.",
+      "notShown": "The preview cannot show this section",
+      "notShownDescription": "Something in it fails. Shoppers would not see it: change its settings, or hide it.",
+      "unknownType": "This theme no longer has this kind of element, so it has no settings here.",
       "themeSettingsHint": "Colors, fonts and layout for the whole store.",
-      "openThemeSettings": "Open theme settings",
       "elementGone": "This element is no longer part of the page.",
       "preview": "Preview",
       "previewTitle": "Preview of the store",
