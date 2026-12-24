@@ -129,7 +129,8 @@ function settingsIssues(
   });
 }
 
-function placeAllows(templates: readonly string[] | null, place: string): boolean {
+/** Whether a section with these `templates` may go in a template type or section group. */
+export function placeAllows(templates: readonly string[] | null, place: string): boolean {
   if (templates === null) return !place.startsWith('group.');
   return templates.includes(place);
 }

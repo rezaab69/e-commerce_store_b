@@ -29,9 +29,28 @@ export {
   type SkippedInstance,
 } from './resolve.ts';
 export {
+  addBlock,
+  addSection,
+  type AddableSection,
+  blockChoices,
+  duplicateElement,
+  duplicateRefusal,
+  type ElementRef,
+  moveElement,
+  type Refusal,
+  removeElement,
+  renameElement,
+  sectionChoices,
+  setElementHidden,
+  type StructureChange,
+  type StructureDocument,
+  type StructureManifest,
+} from './structure.ts';
+export {
   type BlockInstanceDocument,
   emptyTemplate,
   INSTANCE_KEY,
+  INSTANCE_NAME_MAX,
   isTemplateKey,
   SECTION_GROUPS,
   type SectionGroup,

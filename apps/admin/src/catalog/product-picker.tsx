@@ -19,6 +19,8 @@ export interface ProductPickerProps {
   readonly onConfirm: (products: readonly ProductSummary[]) => void;
   /** One product, as a link or a setting chooses it; several by default. */
   readonly multiple?: boolean;
+  /** Only the products shoppers can see. */
+  readonly visibleOnly?: boolean;
   /** The confirm button's text in place of "Add products". */
   readonly confirmLabel?: string;
 }
@@ -33,6 +35,7 @@ export function ProductPicker({
   chosen,
   onConfirm,
   multiple = true,
+  visibleOnly = false,
   confirmLabel,
 }: ProductPickerProps): JSX.Element {
   const t = useTranslations('admin.products.picker');
@@ -40,7 +43,7 @@ export function ProductPicker({
   const [q, setQ] = useState('');
   const debounced = useDebounced(q.trim());
   const pages = useInfiniteQuery({
-    queryKey: ['stores', storeId, 'products', 'picker', debounced] as const,
+    queryKey: ['stores', storeId, 'products', 'picker', debounced, visibleOnly] as const,
     queryFn: ({ pageParam, signal }) =>
       api.listProducts(
         {
@@ -50,6 +53,7 @@ export function ProductPicker({
             sort: 'title',
             expand: undefined,
             ...(debounced === '' ? {} : { q: debounced }),
+            ...(visibleOnly ? { status: 'active' as const } : {}),
             ...(pageParam === null ? {} : { cursor: pageParam }),
           },
         },

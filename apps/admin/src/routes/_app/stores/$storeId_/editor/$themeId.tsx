@@ -20,7 +20,7 @@ export const Route = createFileRoute('/_app/stores/$storeId_/editor/$themeId')({
 });
 
 function EditorRoute(): JSX.Element {
-  const { api } = Route.useRouteContext();
+  const { api, ids } = Route.useRouteContext();
   const { storeId, themeId } = Route.useParams();
   const { data: me } = useSuspenseQuery(meQuery(api));
   const store = me.stores.find(({ id }) => id === storeId);
@@ -29,7 +29,7 @@ function EditorRoute(): JSX.Element {
   if (store === undefined) throw notFound();
   return (
     <RequirePermission store={store} permission="themes:read">
-      <ThemeEditor key={themeId} api={api} store={store} themeId={themeId} />
+      <ThemeEditor key={themeId} api={api} store={store} themeId={themeId} ids={ids} />
     </RequirePermission>
   );
 }

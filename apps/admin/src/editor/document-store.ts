@@ -17,8 +17,8 @@ export interface EditorPart {
   readonly document: unknown;
   /** Of the document the API has, on which `unsaved` builds. */
   readonly version: number;
-  /** The changes the API does not have yet, in order. */
-  readonly unsaved: JsonPatch;
+  /** The changes the API does not have yet, in order; each is valid only whole. */
+  readonly unsaved: readonly JsonPatch[];
 }
 
 interface Change {
@@ -36,6 +36,8 @@ interface EditorPage {
 export interface EditorState {
   readonly parts: Readonly<Record<string, EditorPart>>;
   readonly page: EditorPage;
+  /** The address each template was last shown at. */
+  readonly pages: Readonly<Record<string, string>>;
   /** A section or block; `null` stands for the theme itself. */
   readonly selection: PreviewTarget | null;
   readonly done: readonly Change[];
@@ -43,12 +45,14 @@ export interface EditorState {
 
   /** Takes a part as the API answers it, unless it holds changes the API does not have yet. */
   load(part: string, document: unknown, version: number): void;
+  /** Takes a part as the API has it, and drops the changes made to it here. */
+  reset(part: string, document: unknown, version: number): void;
   /** Makes a change; `false`, and nothing done, when it does not fit the part. */
   change(part: string, patch: JsonPatch): boolean;
   undo(): void;
   redo(): void;
-  /** The API has the first `operations` of a part's unsaved ones, and gave it `version`. */
-  saved(part: string, operations: number, version: number): void;
+  /** The API has the first `changes` of a part's unsaved ones, and gave it `version`. */
+  saved(part: string, changes: number, version: number): void;
   select(target: PreviewTarget | null): void;
   /** The preview shows `page`: what is selected on another page no longer is. */
   show(page: EditorPage): void;
@@ -72,7 +76,7 @@ function patchedParts(
   const result = applyPatch(current.document, patch);
   if (!result.ok) return null;
   const { document, inverse } = result.value;
-  const changed = { ...current, document, unsaved: [...current.unsaved, ...patch] };
+  const changed = { ...current, document, unsaved: [...current.unsaved, patch] };
   return { parts: { ...parts, [part]: changed }, inverse };
 }
 
@@ -82,16 +86,21 @@ export function createEditorStore(): EditorStore {
   return createStore<EditorState>()((set, get) => ({
     parts: {},
     page: { path: '/', template: 'index' },
+    pages: {},
     selection: null,
     done: [],
     undone: [],
 
     load(part, document, version) {
-      const { parts, done, undone } = get();
-      const current = parts[part];
+      const current = get().parts[part];
       if (current !== undefined && (current.unsaved.length > 0 || current.version >= version)) {
         return;
       }
+      get().reset(part, document, version);
+    },
+
+    reset(part, document, version) {
+      const { parts, done, undone } = get();
       // Changed elsewhere: the history of this part no longer leads anywhere.
       const others = ({ part: changed }: Change) => changed !== part;
       set({
@@ -128,11 +137,11 @@ export function createEditorStore(): EditorStore {
       set({ parts: result.parts, done: [...done, last], undone: undone.slice(0, -1) });
     },
 
-    saved(part, operations, version) {
+    saved(part, changes, version) {
       const { parts } = get();
       const current = parts[part];
       if (current === undefined) return;
-      const unsaved = current.unsaved.slice(operations);
+      const unsaved = current.unsaved.slice(changes);
       set({ parts: { ...parts, [part]: { ...current, version, unsaved } } });
     },
 
@@ -141,10 +150,11 @@ export function createEditorStore(): EditorStore {
     },
 
     show(page) {
-      const { selection } = get();
+      const { selection, pages } = get();
       const shown = [HEADER_GROUP, page.template, FOOTER_GROUP];
       set({
         page,
+        pages: { ...pages, [page.template]: page.path },
         selection: selection !== null && shown.includes(selection.template) ? selection : null,
       });
     },

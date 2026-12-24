@@ -684,6 +684,21 @@ export function themeSettingsQuery(
   });
 }
 
+/** The templates and section groups the theme has. */
+export function themeTemplatesQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<
+  Answer<'listThemeTemplates'>,
+  readonly ['stores', string, 'themes', string, 'template-list']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'template-list'] as const,
+    queryFn: ({ signal }) => api.listThemeTemplates({ params: { storeId, themeId } }, { signal }),
+  });
+}
+
 /** A template or section group of the theme, with its unpublished changes. */
 export function themeTemplateQuery(
   api: AdminApi,

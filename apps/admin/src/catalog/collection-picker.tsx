@@ -19,6 +19,8 @@ export interface CollectionPickerProps {
   readonly onConfirm: (collections: readonly Collection[]) => void;
   /** Several collections, as a list setting chooses them; one by default. */
   readonly multiple?: boolean;
+  /** Only the collections shoppers can see may be chosen. */
+  readonly visibleOnly?: boolean;
   readonly confirmLabel?: string;
 }
 
@@ -32,6 +34,7 @@ export function CollectionPicker({
   chosen,
   onConfirm,
   multiple = false,
+  visibleOnly = false,
   confirmLabel,
 }: CollectionPickerProps): JSX.Element {
   const t = useTranslations('admin.collections.picker');
@@ -85,7 +88,7 @@ export function CollectionPicker({
             ? tCollections('published')
             : tCollections('hidden'),
         ...(collection.image?.image ? { thumbnailUrl: collection.image.image.thumbnailUrl } : {}),
-        disabled: chosen.has(collection.id),
+        disabled: chosen.has(collection.id) || (visibleOnly && !collection.published),
       }))}
       loading={pages.isPending || pages.isFetchingNextPage}
       hasMore={pages.hasNextPage}

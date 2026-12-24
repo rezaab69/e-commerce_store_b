@@ -1,104 +1,444 @@
-// The structure pane (UX §6.2): the sections of the header group, the page's template and the
-// footer group in order, each with its blocks. Selecting one outlines it in the preview.
-import { type ManifestStructure, TemplateStructure } from '@sb/contracts';
+// The structure pane (UX §6.2; P5.2.2, P5.2.3): the sections of the header group, the page's
+// template and the footer group in order, each with its blocks. Selecting one outlines it in the
+// preview; its menu changes it. Items move by dragging, by Alt with an arrow key, or by menu.
 import type { PreviewTarget } from '@sb/contracts/editor-bridge';
-import { Badge, cn, Skeleton } from '@sb/ui';
-import { type JSX, useEffect, useRef } from 'react';
+import {
+  Badge,
+  Button,
+  cn,
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  Input,
+  Label,
+  Skeleton,
+} from '@sb/ui';
+import {
+  blockChoices,
+  duplicateRefusal,
+  INSTANCE_NAME_MAX,
+  type Refusal,
+  sectionChoices,
+} from '@sb/theme-sdk/document';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CopyIcon,
+  EllipsisIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
+import { type JSX, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { labelOf } from '../themes/settings-values.ts';
-import { type EditorPart, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
+import { type EditorPart, type EditorStore, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
+import {
+  readTemplate,
+  sameTarget,
+  type StructureItem,
+  structureOf,
+  type StructureSection,
+  type ThemeText,
+  typeNameIn,
+} from './structure.ts';
+import { type StructureActions, useStructureActions } from './structure-actions.ts';
+import { useSortable } from './use-sortable.ts';
 
-export interface ThemeText {
-  readonly manifest: ManifestStructure;
-  readonly messages: Readonly<Record<string, unknown>>;
+/** What has focus after a change: an element's row, or a template's "Add section" button. */
+type FocusTarget = PreviewTarget | { readonly template: string };
+
+const focusKey = (target: FocusTarget): string =>
+  'sectionId' in target
+    ? JSON.stringify([target.template, target.sectionId, target.blockId])
+    : JSON.stringify([target.template]);
+
+interface Asking {
+  readonly kind: 'rename' | 'remove';
+  readonly item: StructureItem;
 }
 
-interface StructureBlock {
-  readonly target: PreviewTarget;
-  readonly name: string;
-  readonly hidden: boolean;
+/** What every part of the tree needs. */
+interface TreeContext {
+  readonly text: ThemeText;
+  readonly selection: PreviewTarget | null;
+  readonly onSelect: (target: PreviewTarget | null) => void;
+  /** `null` for someone who may only look. */
+  readonly actions: StructureActions | null;
+  readonly ask: (asking: Asking) => void;
+  readonly menu: MenuFocus;
 }
 
-export interface StructureSection extends StructureBlock {
-  readonly blocks: readonly StructureBlock[];
+/** Where focus goes when a menu closes: to what its choice was about, else back to its button. */
+interface MenuFocus {
+  readonly onOpenChange: (open: boolean) => void;
+  readonly onCloseAutoFocus: (event: Event) => void;
 }
 
-/** A template's sections as the tree shows them, named by the theme; `null` when unreadable. */
-export function structureOf(
-  template: string,
-  document: unknown,
-  { manifest, messages }: ThemeText,
-): StructureSection[] | null {
-  const parsed = TemplateStructure.safeParse(document);
-  if (!parsed.success) return null;
-  const { sections, order } = parsed.data;
-  // A type the theme no longer has keeps its own name.
-  const nameIn = (definitions: Readonly<Record<string, { name: string }>>, type: string) =>
-    labelOf(messages, definitions[type]?.name ?? type);
-  return order.flatMap((sectionId) => {
-    const section = sections[sectionId];
-    if (section === undefined) return [];
-    const blocks = (section.blockOrder ?? []).flatMap((blockId): StructureBlock[] => {
-      const block = section.blocks?.[blockId];
-      return block === undefined
-        ? []
-        : [
-            {
-              target: { template, sectionId, blockId },
-              name: nameIn(manifest.blocks, block.type),
-              hidden: block.disabled ?? false,
-            },
-          ];
-    });
-    return [
-      {
-        target: { template, sectionId, blockId: null },
-        name: nameIn(manifest.sections, section.type),
-        hidden: section.disabled ?? false,
-        blocks,
-      },
-    ];
-  });
+/** Why something is not possible now, in words. */
+function useRefusalText(): (refusal: Refusal) => string {
+  const t = useTranslations('admin.editor.refusals');
+  return ({ code, maximum }) => {
+    switch (code) {
+      case 'too_many_sections':
+        return t('tooManySections', { maximum });
+      case 'too_many_blocks':
+        return t('tooManyBlocks', { maximum });
+      case 'too_many_of_type':
+        return t('tooManyOfType', { maximum });
+    }
+  };
 }
 
-export function sameTarget(a: PreviewTarget | null, b: PreviewTarget | null): boolean {
-  return a?.template === b?.template && a?.sectionId === b?.sectionId && a?.blockId === b?.blockId;
-}
-
-function StructureItem({
-  item,
-  selected,
+/**
+ * A menu item that may be refused. A refused one can still be reached, so that everyone can read
+ * why; choosing it does nothing.
+ */
+function ActionItem({
+  icon,
+  label,
+  hint,
+  refused = null,
   onSelect,
+}: {
+  readonly icon?: ReactNode;
+  readonly label: string;
+  readonly hint?: string;
+  readonly refused?: string | null;
+  readonly onSelect: () => void;
+}): JSX.Element {
+  return (
+    <DropdownMenuItem
+      aria-disabled={refused === null ? undefined : true}
+      className="aria-disabled:text-fg-muted"
+      onSelect={(event) => {
+        if (refused === null) onSelect();
+        else event.preventDefault();
+      }}
+    >
+      {icon}
+      <span className="flex min-w-0 flex-col">
+        <span>{label}</span>
+        {refused === null ? null : <span className="text-xs">{refused}</span>}
+      </span>
+      {hint === undefined ? null : (
+        <kbd aria-hidden className="ms-auto ps-4 font-sans text-xs text-fg-muted">
+          {hint}
+        </kbd>
+      )}
+    </DropdownMenuItem>
+  );
+}
+
+function AddMenu({
+  label,
+  buttonRef,
+  focusName,
+  menu,
+  children,
   className,
 }: {
-  readonly item: StructureBlock;
-  readonly selected: boolean;
-  readonly onSelect: (target: PreviewTarget) => void;
+  readonly label: string;
+  readonly buttonRef?: Ref<HTMLButtonElement>;
+  readonly focusName?: string;
+  readonly menu: MenuFocus;
+  readonly children: ReactNode;
   readonly className?: string;
 }): JSX.Element {
+  return (
+    <DropdownMenu onOpenChange={menu.onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          ref={buttonRef}
+          variant="ghost"
+          data-focus-target={focusName}
+          className={cn('w-full justify-start px-2 text-sm font-normal', className)}
+        >
+          <PlusIcon aria-hidden />
+          {label}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent onCloseAutoFocus={menu.onCloseAutoFocus}>{children}</DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function AddSection({
+  title,
+  template,
+  document,
+  actions,
+  context,
+}: {
+  readonly title: string;
+  readonly template: string;
+  readonly document: unknown;
+  readonly actions: StructureActions;
+  readonly context: TreeContext;
+}): JSX.Element | null {
   const t = useTranslations('admin.editor');
-  const buttonRef = useRef<HTMLButtonElement>(null);
+  const refusalText = useRefusalText();
+  const { text, menu } = context;
+  const structure = readTemplate(document);
+  if (structure === null) return null;
+  // Every preset is a choice; a type without any is one, with its defaults.
+  const choices = sectionChoices(structure, text.manifest, template).flatMap(
+    ({ type, presets, refusal }) => {
+      const names =
+        presets.length === 0
+          ? [typeNameIn(text, 'sections', type)]
+          : presets.map((name) => labelOf(text.messages, name));
+      return names.map((name, preset) => ({ type, preset, name, refusal }));
+    },
+  );
+  if (choices.length === 0) return null;
+  return (
+    <AddMenu
+      label={t('addSection', { place: title })}
+      focusName={focusKey({ template })}
+      menu={menu}
+    >
+      {choices.map(({ type, preset, name, refusal }) => (
+        <ActionItem
+          key={`${type}-${String(preset)}`}
+          label={name}
+          refused={refusal === null ? null : refusalText(refusal)}
+          onSelect={() => {
+            actions.addSection(template, type, preset);
+          }}
+        />
+      ))}
+    </AddMenu>
+  );
+}
+
+function AddBlock({
+  section,
+  document,
+  actions,
+  context,
+}: {
+  readonly section: StructureSection;
+  readonly document: unknown;
+  readonly actions: StructureActions;
+  readonly context: TreeContext;
+}): JSX.Element | null {
+  const t = useTranslations('admin.editor');
+  const refusalText = useRefusalText();
+  const { text, menu } = context;
+  const structure = readTemplate(document);
+  if (structure === null) return null;
+  const choices = blockChoices(structure, text.manifest, section.target.sectionId);
+  if (choices.length === 0) return null;
+  return (
+    <AddMenu label={t('addBlock', { section: section.name })} menu={menu} className="text-fg-muted">
+      {choices.map(({ type, refusal }) => (
+        <ActionItem
+          key={type}
+          label={typeNameIn(text, 'blocks', type)}
+          refused={refusal === null ? null : refusalText(refusal)}
+          onSelect={() => {
+            actions.addBlock(section.target, type);
+          }}
+        />
+      ))}
+    </AddMenu>
+  );
+}
+
+function ItemMenu({
+  item,
+  index,
+  count,
+  document,
+  actions,
+  context,
+}: {
+  readonly item: StructureItem;
+  readonly index: number;
+  readonly count: number;
+  readonly document: unknown;
+  readonly actions: StructureActions;
+  readonly context: TreeContext;
+}): JSX.Element {
+  const t = useTranslations('admin.editor');
+  const refusalText = useRefusalText();
+  const structure = readTemplate(document);
+  const refusal =
+    structure === null ? null : duplicateRefusal(structure, context.text.manifest, item.target);
+  return (
+    <DropdownMenu onOpenChange={context.menu.onOpenChange}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t('actionsFor', { name: item.name })}
+          className="size-8 shrink-0 text-inherit pointer-coarse:size-11"
+        >
+          <EllipsisIcon aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" onCloseAutoFocus={context.menu.onCloseAutoFocus}>
+        <ActionItem
+          icon={<PencilIcon aria-hidden />}
+          label={t('rename')}
+          onSelect={() => {
+            context.ask({ kind: 'rename', item });
+          }}
+        />
+        <ActionItem
+          icon={<CopyIcon aria-hidden />}
+          label={t('duplicate')}
+          refused={refusal === null ? null : refusalText(refusal)}
+          onSelect={() => {
+            actions.duplicate(item.target);
+          }}
+        />
+        <ActionItem
+          icon={item.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
+          label={item.hidden ? t('show') : t('hide')}
+          onSelect={() => {
+            actions.setHidden(item.target, !item.hidden);
+          }}
+        />
+        <ActionItem
+          icon={<ArrowUpIcon aria-hidden />}
+          label={t('moveUp')}
+          hint="Alt ↑"
+          refused={index === 0 ? t('refusals.first') : null}
+          onSelect={() => {
+            actions.step(item.target, -1);
+          }}
+        />
+        <ActionItem
+          icon={<ArrowDownIcon aria-hidden />}
+          label={t('moveDown')}
+          hint="Alt ↓"
+          refused={index === count - 1 ? t('refusals.last') : null}
+          onSelect={() => {
+            actions.step(item.target, 1);
+          }}
+        />
+        <DropdownMenuSeparator />
+        <ActionItem
+          icon={<Trash2Icon aria-hidden />}
+          label={t('remove')}
+          onSelect={() => {
+            context.ask({ kind: 'remove', item });
+          }}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function StructureRow({
+  item,
+  index,
+  siblings,
+  document,
+  context,
+  className,
+  children,
+}: {
+  readonly item: StructureItem;
+  readonly index: number;
+  readonly siblings: readonly StructureItem[];
+  readonly document: unknown;
+  readonly context: TreeContext;
+  readonly className?: string;
+  /** What is under it: a section's blocks. */
+  readonly children?: ReactNode;
+}): JSX.Element {
+  const t = useTranslations('admin.editor');
+  const { selection, onSelect, actions } = context;
+  const selected = sameTarget(item.target, selection);
+  const itemRef = useRef<HTMLLIElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const { template, sectionId, blockId } = item.target;
+  const { dragging, edge } = useSortable({
+    rowRef,
+    itemRef,
+    list: blockId === null ? template : `${template}/${sectionId}`,
+    index,
+    enabled: actions !== null,
+    onDrop: (from, to) => {
+      const moved = siblings[from];
+      if (moved !== undefined) actions?.move(moved.target, to);
+    },
+  });
   // Selected by a click in the preview, it may be out of sight here.
   useEffect(() => {
-    if (selected) buttonRef.current?.scrollIntoView({ block: 'nearest' });
+    if (selected) rowRef.current?.scrollIntoView({ block: 'nearest' });
   }, [selected]);
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      aria-current={selected ? 'true' : undefined}
-      onClick={() => {
-        onSelect(item.target);
-      }}
+    <li
+      ref={itemRef}
       className={cn(
-        'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm hover:bg-surface-sunken aria-[current=true]:bg-accent aria-[current=true]:text-on-accent pointer-coarse:min-h-11',
-        className,
+        'relative',
+        dragging && 'opacity-50',
+        edge !== null &&
+          'before:absolute before:inset-x-0 before:z-10 before:h-0.5 before:bg-accent',
+        edge === 'before' && 'before:-top-px',
+        edge === 'after' && 'before:-bottom-px',
       )}
     >
-      <span className="truncate">{item.name}</span>
-      {item.hidden ? <Badge>{t('hidden')}</Badge> : null}
-    </button>
+      <div
+        ref={rowRef}
+        className={cn(
+          'flex items-center rounded-md hover:bg-surface-sunken has-aria-[current=true]:bg-accent has-aria-[current=true]:text-on-accent',
+          className,
+        )}
+      >
+        {actions === null ? null : (
+          <GripVerticalIcon aria-hidden className="size-4 shrink-0 cursor-grab opacity-60" />
+        )}
+        <button
+          type="button"
+          data-focus-target={focusKey(item.target)}
+          aria-current={selected ? 'true' : undefined}
+          aria-keyshortcuts={actions === null ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
+          onClick={() => {
+            onSelect(item.target);
+          }}
+          onKeyDown={(event) => {
+            if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+            event.preventDefault();
+            actions?.step(item.target, event.key === 'ArrowUp' ? -1 : 1);
+          }}
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-start text-sm pointer-coarse:min-h-11"
+        >
+          <span className="truncate">{item.name}</span>
+          {item.hidden ? (
+            <Badge className="border-current text-inherit">{t('hidden')}</Badge>
+          ) : null}
+        </button>
+        {actions === null ? null : (
+          <ItemMenu
+            item={item}
+            index={index}
+            count={siblings.length}
+            document={document}
+            actions={actions}
+            context={context}
+          />
+        )}
+      </div>
+      {children}
+    </li>
   );
 }
 
@@ -106,69 +446,147 @@ function StructureGroup({
   title,
   template,
   part,
-  text,
-  selection,
-  onSelect,
+  context,
 }: {
   readonly title: string;
   readonly template: string;
   readonly part: EditorPart | undefined;
-  readonly text: ThemeText;
-  readonly selection: PreviewTarget | null;
-  readonly onSelect: (target: PreviewTarget) => void;
+  readonly context: TreeContext;
 }): JSX.Element {
   const t = useTranslations('admin.editor');
   const id = `structure-${template.replaceAll('.', '-')}`;
+  const { text, actions } = context;
   const sections = part === undefined ? undefined : structureOf(template, part.document, text);
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
       <h3 id={id} className="px-2 text-xs font-semibold text-fg-muted">
         {title}
       </h3>
-      {sections === undefined ? (
+      {part === undefined || sections === undefined ? (
         <Skeleton className="h-16 w-full" />
-      ) : sections === null || sections.length === 0 ? (
-        <p className="px-2 text-sm text-fg-muted">
-          {sections === null ? t('unreadable') : t('empty')}
-        </p>
+      ) : sections === null ? (
+        <p className="px-2 text-sm text-fg-muted">{t('unreadable')}</p>
       ) : (
-        <ul className="flex flex-col gap-0.5">
-          {sections.map((section) => (
-            <li key={section.target.sectionId}>
-              <StructureItem
-                item={section}
-                selected={sameTarget(section.target, selection)}
-                onSelect={onSelect}
-              />
-              {section.blocks.length === 0 ? null : (
-                <ul className="ms-3 flex flex-col gap-0.5 border-s border-border ps-1">
-                  {section.blocks.map((block) => (
-                    <li key={block.target.blockId}>
-                      <StructureItem
-                        item={block}
-                        selected={sameTarget(block.target, selection)}
-                        onSelect={onSelect}
+        <>
+          {sections.length === 0 ? (
+            <p className="px-2 text-sm text-fg-muted">{t('empty')}</p>
+          ) : (
+            <ul className="flex flex-col gap-0.5">
+              {sections.map((section, index) => (
+                <StructureRow
+                  key={section.target.sectionId}
+                  item={section}
+                  index={index}
+                  siblings={sections}
+                  document={part.document}
+                  context={context}
+                >
+                  <div className="ms-4 border-s border-border ps-1 empty:hidden">
+                    {section.blocks.length === 0 ? null : (
+                      <ul
+                        aria-label={t('blocksOf', { section: section.name })}
+                        className="flex flex-col gap-0.5"
+                      >
+                        {section.blocks.map((block, position) => (
+                          <StructureRow
+                            key={block.target.blockId}
+                            item={block}
+                            index={position}
+                            siblings={section.blocks}
+                            document={part.document}
+                            context={context}
+                          />
+                        ))}
+                      </ul>
+                    )}
+                    {actions === null ? null : (
+                      <AddBlock
+                        section={section}
+                        document={part.document}
+                        actions={actions}
+                        context={context}
                       />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
+                    )}
+                  </div>
+                </StructureRow>
+              ))}
+            </ul>
+          )}
+          {actions === null ? null : (
+            <AddSection
+              title={title}
+              template={template}
+              document={part.document}
+              actions={actions}
+              context={context}
+            />
+          )}
+        </>
       )}
     </section>
   );
 }
 
-export function StructureTree({
-  parts,
-  template,
-  templateName,
-  text,
-  selection,
-  onSelect,
+function RenameDialog({
+  item,
+  onRename,
+  onClose,
 }: {
+  readonly item: StructureItem;
+  readonly onRename: (name: string) => void;
+  readonly onClose: () => void;
+}): JSX.Element {
+  const t = useTranslations('admin.editor');
+  const tDialog = useTranslations('ui.dialog');
+  const id = useId();
+  const typeName = item.typeName ?? item.name;
+  const [name, setName] = useState(item.typeName === null ? '' : item.name);
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent closeLabel={tDialog('close')}>
+        <form
+          className="contents"
+          onSubmit={(event) => {
+            event.preventDefault();
+            onRename(name);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t('renameTitle', { name: item.name })}</DialogTitle>
+            <DialogDescription>{t('renameHint', { type: typeName })}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={id}>{t('name')}</Label>
+            <Input
+              id={id}
+              autoComplete="off"
+              maxLength={INSTANCE_NAME_MAX}
+              placeholder={typeName}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+              }}
+            />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit">{t('renameConfirm')}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export interface StructureTreeProps {
+  readonly editor: EditorStore;
   readonly parts: Readonly<Record<string, EditorPart>>;
   /** The template of the page in the preview, and what it is called. */
   readonly template: string;
@@ -176,23 +594,90 @@ export function StructureTree({
   readonly text: ThemeText;
   readonly selection: PreviewTarget | null;
   readonly onSelect: (target: PreviewTarget | null) => void;
-}): JSX.Element {
+  readonly editable: boolean;
+  /** A new identifier for a section or block. */
+  readonly nextId: () => string;
+}
+
+export function StructureTree({
+  editor,
+  parts,
+  template,
+  templateName,
+  text,
+  selection,
+  onSelect,
+  editable,
+  nextId,
+}: StructureTreeProps): JSX.Element {
   const t = useTranslations('admin.editor');
-  const shared = { text, selection, onSelect };
+  const tDialog = useTranslations('ui.dialog');
+  const treeRef = useRef<HTMLDivElement>(null);
+  const [asking, setAsking] = useState<Asking | null>(null);
+  // Where focus goes once a change is on the screen. A menu gives focus back as it closes, so what
+  // was chosen in one waits for that.
+  const wantedRef = useRef<string | null>(null);
+  const menuRef = useRef(false);
+  const settleFocus = (): boolean => {
+    const wanted = wantedRef.current;
+    wantedRef.current = null;
+    if (wanted === null) return false;
+    [...(treeRef.current?.querySelectorAll<HTMLElement>('[data-focus-target]') ?? [])]
+      .find(({ dataset }) => dataset.focusTarget === wanted)
+      ?.focus();
+    return true;
+  };
+  const menu: MenuFocus = {
+    onOpenChange: (open) => {
+      if (open) menuRef.current = true;
+    },
+    onCloseAutoFocus: (event) => {
+      menuRef.current = false;
+      if (settleFocus()) event.preventDefault();
+    },
+  };
+  useEffect(() => {
+    if (!menuRef.current) settleFocus();
+  });
+  const actions = useStructureActions({
+    editor,
+    text,
+    nextId,
+    select: onSelect,
+    focus: (target) => {
+      wantedRef.current = focusKey(target);
+    },
+  });
+  const context: TreeContext = {
+    text,
+    selection,
+    onSelect,
+    actions: editable ? actions : null,
+    ask: setAsking,
+    menu,
+  };
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={treeRef} className="flex flex-col gap-4">
+      <p role="status" className="sr-only">
+        {actions.announcement}
+      </p>
       <StructureGroup
         title={t('headerGroup')}
         template={HEADER_GROUP}
         part={parts[HEADER_GROUP]}
-        {...shared}
+        context={context}
       />
-      <StructureGroup title={templateName} template={template} part={parts[template]} {...shared} />
+      <StructureGroup
+        title={templateName}
+        template={template}
+        part={parts[template]}
+        context={context}
+      />
       <StructureGroup
         title={t('footerGroup')}
         template={FOOTER_GROUP}
         part={parts[FOOTER_GROUP]}
-        {...shared}
+        context={context}
       />
       <div className="border-t border-border pt-2">
         <button
@@ -206,6 +691,37 @@ export function StructureTree({
           {t('themeSettings')}
         </button>
       </div>
+      {asking?.kind === 'rename' ? (
+        <RenameDialog
+          item={asking.item}
+          onRename={(name) => {
+            actions.rename(asking.item.target, name);
+            setAsking(null);
+          }}
+          onClose={() => {
+            wantedRef.current = focusKey(asking.item.target);
+            setAsking(null);
+          }}
+        />
+      ) : null}
+      {asking?.kind === 'remove' ? (
+        <ConfirmDialog
+          open
+          onOpenChange={() => {
+            wantedRef.current = focusKey(asking.item.target);
+            setAsking(null);
+          }}
+          title={t('removeTitle', { name: asking.item.name })}
+          description={t('removeDescription')}
+          confirmLabel={t('removeConfirm')}
+          cancelLabel={t('cancel')}
+          closeLabel={tDialog('close')}
+          onConfirm={() => {
+            actions.remove(asking.item.target);
+            setAsking(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

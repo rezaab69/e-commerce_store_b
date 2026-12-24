@@ -275,6 +275,33 @@ describe('editing the published theme', () => {
     ).toMatchObject({ ok: false, error: { issues: [{ code: 'unknown_in_order' }] } });
   });
 
+  it('holds a changed structure to the theme’s rules, whoever sends it (P5.2.4)', async () => {
+    const id = await provisioned();
+    const add = (type: string, count = 1) =>
+      Array.from({ length: count }, (_, index) => `added-${String(index)}`).flatMap((key) => [
+        { op: 'add', path: `/sections/${key}`, value: { type } } as const,
+        { op: 'add', path: '/order/-', value: key } as const,
+      ]);
+    for (const [key, patch, code] of [
+      ['group.header', add('header'), 'too_many_of_type'],
+      ['index', add('product-main'), 'section_not_allowed'],
+      ['index', add('rich-text', 25), 'too_many_sections'],
+    ] as const) {
+      expect(await bed.useCases.patchTemplate(id, key, 1, patch)).toMatchObject({
+        ok: false,
+        error: { issues: [{ code }] },
+      });
+    }
+    const named = await bed.useCases.patchTemplate(id, 'index', 1, [
+      ...add('rich-text'),
+      { op: 'add', path: '/sections/added-0/name', value: 'Our story' },
+    ]);
+    expect(value(named)).toMatchObject({
+      kind: 'done',
+      value: { document: { sections: { 'added-0': { name: 'Our story' } } } },
+    });
+  });
+
   it('refuses an edit whose working copy a publish removed meanwhile', async () => {
     const id = await provisioned();
     value(await bed.useCases.replaceSettings(id, 1, {}));

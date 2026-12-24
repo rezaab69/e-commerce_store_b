@@ -19,12 +19,12 @@ describe('the document store (P5.1.5)', () => {
     expect(isDirty(state())).toBe(false);
     expect(state().change('index', hide)).toBe(true);
     expect(index()?.document).toMatchObject({ sections: { hero: { disabled: true } } });
-    expect(index()?.unsaved).toEqual(hide);
+    expect(index()?.unsaved).toEqual([hide]);
     expect(isDirty(state())).toBe(true);
 
     state().undo();
     expect(index()?.document).toEqual(DOCUMENT);
-    expect(index()?.unsaved).toEqual([...hide, { op: 'remove', path: '/sections/hero/disabled' }]);
+    expect(index()?.unsaved).toEqual([hide, [{ op: 'remove', path: '/sections/hero/disabled' }]]);
     state().undo();
     state().redo();
     expect(index()?.document).toMatchObject({ sections: { hero: { disabled: true } } });
@@ -48,12 +48,10 @@ describe('the document store (P5.1.5)', () => {
   it('keeps the changes made while others were being saved', () => {
     state().change('index', hide);
     const sending = index()?.unsaved.length ?? 0;
-    state().change('index', [{ op: 'replace', path: '/sections/hero/disabled', value: false }]);
+    const show = [{ op: 'replace', path: '/sections/hero/disabled', value: false }] as const;
+    state().change('index', show);
     state().saved('index', sending, 4);
-    expect(index()).toMatchObject({
-      version: 4,
-      unsaved: [{ op: 'replace', path: '/sections/hero/disabled', value: false }],
-    });
+    expect(index()).toMatchObject({ version: 4, unsaved: [show] });
   });
 
   it('takes a newer answer of the API, unless it holds changes of its own', () => {
@@ -66,6 +64,13 @@ describe('the document store (P5.1.5)', () => {
     expect(state().done).toHaveLength(1);
     state().load('index', { sections: {}, order: [] }, 5);
     expect(index()).toEqual({ document: { sections: {}, order: [] }, version: 5, unsaved: [] });
+    expect(state().done).toEqual([]);
+  });
+
+  it('takes the API’s state in place of its own changes when told to', () => {
+    state().change('index', hide);
+    state().reset('index', DOCUMENT, 7);
+    expect(index()).toEqual({ document: DOCUMENT, version: 7, unsaved: [] });
     expect(state().done).toEqual([]);
   });
 

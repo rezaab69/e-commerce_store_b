@@ -135,6 +135,22 @@ describe('the bridge in the preview (P5.1.4)', () => {
     });
   });
 
+  it('brings what was just added into view once it is on the page, and only then', async () => {
+    start();
+    tell({ type: 'select', target: target('product', 'added') });
+    await nextFrame();
+    expect(scrolled).not.toHaveBeenCalled();
+    const added = document.createElement('div');
+    Object.assign(added.dataset, { sbTemplate: 'product', sbSectionId: 'added' });
+    document.querySelector('main')?.append(added);
+    await vi.waitFor(() => {
+      expect(scrolled).toHaveBeenCalledOnce();
+    });
+    document.querySelector('main')?.append(document.createElement('p'));
+    await nextFrame();
+    expect(scrolled).toHaveBeenCalledOnce();
+  });
+
   it('selects on the first click, and lets a click on what is selected through', async () => {
     start();
     expect(click('link').defaultPrevented).toBe(true);

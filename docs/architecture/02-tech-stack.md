@@ -63,7 +63,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Admin server state | TanStack Query | 5.x | With the typed API client |
 | Admin tables and forms | TanStack Table, React Hook Form | 9.x / 7.x | Forms validated with the same Zod contracts as the API |
 | Editor state and rich text | Zustand, Tiptap | 5.x / 3.x | Patch-based history for undo and redo |
-| Drag and drop | Decided in P5-WP2 | — | See §3.4 |
+| Drag and drop | `@atlaskit/pragmatic-drag-and-drop` | 4.0.1 | Pointer only; keys and menus are ours. See §3.4 |
 | Storefront framework | Next.js, App Router | 16.x | Server rendering, streaming, tag-based caching ([ADR-006](../adr/0001-foundational-decisions.md)) |
 | Styling | Tailwind CSS | 4.x | Logical-property utilities for right-to-left |
 | Components | shadcn/ui on accessible headless primitives | — | Source lives in `packages/ui` |
@@ -125,9 +125,19 @@ The usual bridges between Zod and NestJS do not support the current major versio
 
 **Decision:** use the 0.45 line. All ORM usage is confined to `packages/db` and each module's `infrastructure/` folder, so the eventual move to 1.0 is contained. Migrations are plain SQL files, which no ORM change can invalidate.
 
-### 3.4 Drag and drop is undecided on purpose
+### 3.4 Drag and drop moves the pointer's way only
 
-`@dnd-kit/core` (6.3.1) is no longer updated, its successor `@dnd-kit/react` is still 0.x, and `@atlaskit/pragmatic-drag-and-drop` is at 4.0. The editor needs nested sortable lists with full keyboard and screen-reader support (NFR-A11Y-02). **Decision:** choose in P5-WP2 after a short spike against those requirements.
+The editor needs nested sortable lists in which everything also works by keyboard and is announced (NFR-A11Y-02). The spike of P5-WP2 (2026-12-24) compared the three candidates that are maintained; sizes are the parts we would use, minified and gzipped, without React:
+
+| Candidate | Size | Keyboard and screen readers | Verdict |
+| --- | --- | --- | --- |
+| `@atlaskit/pragmatic-drag-and-drop` 4.0.1 (Apache-2.0) | 7.1 kB | None; it leaves them to the application | **Chosen** |
+| `@dnd-kit/react` 0.5.4 (MIT) | 39.1 kB | A keyboard sensor that moves an item over the screen in steps of pixels | Still 0.x |
+| `react-aria-components` 1.23.0 (Apache-2.0) | 76.7 kB | Complete | A second component system beside Radix |
+
+`@dnd-kit/core` 6.3.1 has had no release since December 2024 and was left out.
+
+**Decision:** the pointer drags with Pragmatic drag and drop, on the browser's own drag and drop. Moving by keyboard is no imitation of dragging but a command: Alt with an arrow key, or "Move up" and "Move down" in the element's menu, which also give the pointer an alternative to dragging (WCAG 2.2, 2.5.7). Every way makes the same change (`apps/admin/src/editor/structure-actions.ts`), moves focus with the element and announces its new position. Replacing the library touches one file, `use-sortable.ts`.
 
 ### 3.5 Runtime requirements are satisfied
 

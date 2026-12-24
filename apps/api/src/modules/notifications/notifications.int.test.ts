@@ -406,7 +406,8 @@ describe('returned email (P4.10.4)', () => {
 
     const statuses = await system.query<Body>(
       `SELECT status, error FROM tenant.email_messages
-        WHERE related_id = ANY($1) AND type = 'order_confirmation' ORDER BY created_at`,
+        WHERE related_id = ANY($1::uuid[]) AND type = 'order_confirmation'
+        ORDER BY array_position($1::uuid[], related_id)`,
       [[bounced, complained].map(({ id }) => uuid(ID_PREFIXES.order, id))],
     );
     expect(statuses.rows).toEqual([

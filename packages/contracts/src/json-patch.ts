@@ -32,3 +32,5 @@ export const JsonPatchBody = z
     id: 'JsonPatch',
     description: 'Changes in order (RFC 6902), all made or none; without `copy`.',
   });
+
+export type JsonPatchBody = z.output<typeof JsonPatchBody>;

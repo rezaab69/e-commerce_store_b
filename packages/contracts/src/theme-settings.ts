@@ -120,23 +120,50 @@ export const ManifestSettings = z.looseObject({
 export type ManifestSettings = z.output<typeof ManifestSettings>;
 
 /** The parts of a theme's manifest that the visual editor's structure tree needs (P5.1.1). */
+const PresetSettings = z.record(z.string(), z.unknown());
+
 export const ManifestStructure = z.looseObject({
-  sections: z.record(z.string(), z.looseObject({ name: z.string() })),
-  blocks: z.record(z.string(), z.looseObject({ name: z.string() })),
+  sections: z.record(
+    z.string(),
+    z.looseObject({
+      name: z.string(),
+      /** The block types it accepts. */
+      blocks: z.array(z.string()),
+      maxBlocks: z.int().positive().nullable(),
+      maxPerTemplate: z.int().positive().nullable(),
+      /** The template types and groups it may go in; `null` for every template and no group. */
+      templates: z.array(z.string()).nullable(),
+      presets: z.array(
+        z.looseObject({
+          name: z.string(),
+          settings: PresetSettings,
+          blocks: z.array(z.looseObject({ type: z.string(), settings: PresetSettings })),
+        }),
+      ),
+    }),
+  ),
+  blocks: z.record(
+    z.string(),
+    z.looseObject({ name: z.string(), limit: z.int().positive().nullable() }),
+  ),
 });
 
 export type ManifestStructure = z.output<typeof ManifestStructure>;
 
-const BlockInstance = z.looseObject({ type: z.string(), disabled: z.boolean().optional() });
+const instance = {
+  type: z.string(),
+  /** What the merchant calls it, instead of the theme's name for its type. */
+  name: z.string().optional(),
+  disabled: z.boolean().optional(),
+};
 
 /** A template document (storefront §5), as far as its structure goes. */
 export const TemplateStructure = z.looseObject({
   sections: z.record(
     z.string(),
     z.looseObject({
-      type: z.string(),
-      disabled: z.boolean().optional(),
-      blocks: z.record(z.string(), BlockInstance).optional(),
+      ...instance,
+      blocks: z.record(z.string(), z.looseObject(instance)).optional(),
       blockOrder: z.array(z.string()).optional(),
     }),
   ),

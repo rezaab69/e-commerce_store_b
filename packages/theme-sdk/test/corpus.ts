@@ -38,6 +38,18 @@ export const VALID: readonly ValidCase[] = [
     document: doc({ hero: { type: 'hero' }, featured: { type: 'featured-collection' } }),
   },
   {
+    name: 'a home page with sections and blocks the merchant named',
+    key: 'index',
+    document: doc({
+      hero: {
+        type: 'hero',
+        name: 'Winter sale',
+        blocks: { title: { type: 'heading', name: 'Big title' } },
+        blockOrder: ['title'],
+      },
+    }),
+  },
+  {
     name: 'a home page with settings, blocks and hidden instances',
     key: 'index',
     document: doc({
