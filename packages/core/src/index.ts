@@ -32,6 +32,14 @@ export { type HandleRules, handleFromTitle, handleWithNumber, nextFreeHandle } f
 export { optionFilterValue, parseOptionFilterValue } from './option-values.ts';
 export { ID_PREFIXES, type IdEntity, type IdPrefix } from './id-prefixes.ts';
 export {
+  type AppliedPatch,
+  applyPatch,
+  type JsonPatch,
+  type JsonPatchOperation,
+  type JsonPatchProblem,
+  jsonPointer,
+} from './json-patch.ts';
+export {
   decimalAmount,
   type Money,
   type MoneyError,

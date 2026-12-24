@@ -1,20 +1,23 @@
 import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
+import { parseKeyRing } from '@sb/contracts/signed-token';
 import type { Clock, IdGenerator } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 import type { Logger } from 'pino';
 
+import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
-import { CLOCK, DATABASE, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import { API_ENV, CLOCK, DATABASE, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import { PreviewSessions } from './application/preview-sessions.ts';
 import { ShownThemes } from './application/shown-themes.ts';
 import { ThemeUseCases } from './application/themes.ts';
 import { themeRepositoryOf } from './infrastructure/postgres-theme-repository.ts';
 import { EntitlementThemeLimits, OutboxThemeEvents } from './infrastructure/theme-adapters.ts';
 import { PostgresThemeCatalog } from './infrastructure/theme-catalog.ts';
 import { ThemesController } from './interface/themes.controller.ts';
-import { THEME_USE_CASES } from './themes.tokens.ts';
+import { PREVIEW_SESSIONS, THEME_USE_CASES } from './themes.tokens.ts';
 
 /** Installs the default theme in every new store while it is provisioned (P3.2.3). */
 @Injectable()
@@ -93,6 +96,16 @@ const shownThemesProvider = {
           events: new OutboxThemeEvents(units),
         });
       },
+    },
+    {
+      provide: PREVIEW_SESSIONS,
+      inject: [API_ENV, CLOCK, UnitOfWork],
+      useFactory: (env: ApiEnv, clock: Clock, units: UnitOfWork) =>
+        new PreviewSessions({
+          clock,
+          themes: themeRepositoryOf(units),
+          keys: parseKeyRing(env.PREVIEW_TOKEN_KEYS),
+        }),
     },
     shownThemesProvider,
     ThemeRegistrations,

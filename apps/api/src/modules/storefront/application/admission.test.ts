@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoreProfile } from '../../../runtime/tenant/storefront-context.ts';
 import { type Credentials, StorefrontAdmission } from './admission.ts';
 import type { PublishableKeyRecord } from './ports.ts';
-import { PREVIEW_TOKEN } from './preview-token.ts';
+import { PREVIEW_TOKEN } from '../../themes/index.ts';
 
 const now = '2026-12-14T12:00:00.000Z';
 const storeA = '0193c0a0-0000-7000-8000-00000000000a' as Uuid;

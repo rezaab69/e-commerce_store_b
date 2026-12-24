@@ -8,8 +8,10 @@
 import {
   type AppError,
   appError,
+  applyPatch,
   err,
   invariant,
+  type JsonPatch,
   notFoundError,
   ok,
   type Result,
@@ -81,6 +83,25 @@ export interface SettingsView {
 /** The outcome of a change at an expected version: done, or the resource as it is now. */
 export type Versioned<T, C = T> =
   { readonly kind: 'done'; readonly value: T } | { readonly kind: 'conflict'; readonly current: C };
+
+/** `document` with `patch` applied, or what is wrong with the patch at its place in the body. */
+function patched(document: unknown, patch: JsonPatch): Result<unknown, AppError> {
+  const result = applyPatch(document, patch);
+  if (result.ok) return ok(result.value.document);
+  const { index, code } = result.error;
+  return err(
+    validationError([
+      {
+        path: `patch[${String(index)}]`,
+        code,
+        message:
+          code === 'test_failed'
+            ? 'The value is not the one tested for.'
+            : 'Names a place that is not there, or that cannot be written.',
+      },
+    ]),
+  );
+}
 
 const THEME = 'Theme';
 const TEMPLATE = 'Template';
@@ -258,14 +279,19 @@ export class ThemeUseCases {
   async replaceSettings(
     id: Uuid,
     expectedVersion: number,
-    settings: JsonObject,
+    settings: unknown,
   ): Promise<Result<Versioned<SettingsView>, AppError>> {
     const found = await this.#editable(id);
     if (found === null) return err(notFoundError(THEME));
     const { manifest } = await this.#major(found.instance);
     const valid = validateThemeSettings(settings, manifest);
     if (!valid.ok) return err(validationError(fieldIssuesOf('settings', valid.error)));
-    const clean = sanitizeSettings(manifest.settings, settings, this.#deps.sanitize);
+    const clean = sanitizeSettings(
+      manifest.settings,
+      // Verified boundary: valid settings are an object.
+      settings as JsonObject,
+      this.#deps.sanitize,
+    );
     const target = await this.#writable(found.instance, found.target, expectedVersion);
     if (!target.ok) return target;
     if (target.value === null) {
@@ -283,6 +309,22 @@ export class ThemeUseCases {
       return ok({ kind: 'conflict', current: current.value });
     }
     return ok({ kind: 'done', value: { settings: replaced.settings, version: replaced.version } });
+  }
+
+  /** Applies `patch` to the settings of `expectedVersion` (P5.1.2), checked as a whole. */
+  async patchSettings(
+    id: Uuid,
+    expectedVersion: number,
+    patch: JsonPatch,
+  ): Promise<Result<Versioned<SettingsView>, AppError>> {
+    const current = await this.settings(id);
+    if (!current.ok) return current;
+    if (current.value.version !== expectedVersion) {
+      return ok({ kind: 'conflict', current: current.value });
+    }
+    const settings = patched(current.value.settings, patch);
+    if (!settings.ok) return settings;
+    return this.replaceSettings(id, expectedVersion, settings.value);
   }
 
   async templates(id: Uuid): Promise<Result<TemplateRecord[], AppError>> {
@@ -328,6 +370,23 @@ export class ThemeUseCases {
       return ok({ kind: 'conflict', current: current.value });
     }
     return ok({ kind: 'done', value: replaced });
+  }
+
+  /** Applies `patch` to the template's document of `expectedVersion` (P5.1.2). */
+  async patchTemplate(
+    id: Uuid,
+    key: string,
+    expectedVersion: number,
+    patch: JsonPatch,
+  ): Promise<Result<Versioned<TemplateRecord>, AppError>> {
+    const current = await this.template(id, key);
+    if (!current.ok) return current;
+    if (current.value.version !== expectedVersion) {
+      return ok({ kind: 'conflict', current: current.value });
+    }
+    const document = patched(current.value.document, patch);
+    if (!document.ok) return document;
+    return this.replaceTemplate(id, key, expectedVersion, document.value);
   }
 
   /**

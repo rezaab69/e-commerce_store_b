@@ -25,7 +25,7 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 9 | 0 | Not started |
+| P5 | Visual builder, content and domains | 9 | 1 | In progress |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
@@ -2012,13 +2012,23 @@ Goal: merchants design their store visually, publish content, and use their own 
 
 **Covers:** THM-006 · **Depends on:** P3 · **Spec:** [Storefront §11–12][theme] · [UX §6.2][ux]
 
-- [ ] P5.1.1 — Full-screen editor route with the three-pane layout
-- [ ] P5.1.2 — Working copies: created on first edit; draft API with JSON Patch and versions
-- [ ] P5.1.3 — Preview sessions; preview frame in draft mode
-- [ ] P5.1.4 — Bridge protocol v1 in admin and storefront — handshake, select, selected, navigate, navigated, refresh — with origin checks
-- [ ] P5.1.5 — Document store: normalized working copy, selection, dirty state, patch history
-- [ ] P5.1.6 — Device widths and zoom
-- [ ] Verify — selecting in the tree outlines the element in the preview, and clicking in the preview selects it in the tree
+- [x] P5.1.1 — Full-screen editor route with the three-pane layout
+- [x] P5.1.2 — Working copies: created on first edit; draft API with JSON Patch and versions
+- [x] P5.1.3 — Preview sessions; preview frame in draft mode
+- [x] P5.1.4 — Bridge protocol v1 in admin and storefront — handshake, select, selected, navigate, navigated, refresh — with origin checks
+- [x] P5.1.5 — Document store: normalized working copy, selection, dirty state, patch history
+- [x] P5.1.6 — Device widths and zoom
+- [x] Verify — selecting in the tree outlines the element in the preview, and clicking in the preview selects it in the tree
+
+Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor.spec.ts`, desktop and mobile, against development servers: a section selected in the structure is outlined in the preview and brought into view; a click in the preview selects in the structure; both hold after a refresh and on another page.
+
+- **Nothing is edited in the editor yet.** The inspector says so, and leads to Online store → Themes for the theme's settings. The document store already makes, undoes and tracks changes; its first users are P5-WP2 and P5-WP3.
+- **JSON Patch** is our own (`packages/core/src/json-patch.ts`), as the editor needs the inverse of a patch and the API must refuse `copy`. A property test applies patches and their inverses to random documents.
+- **`PREVIEW_TOKEN` moved** from the `storefront` module to `themes`, which makes the tokens; `storefront` reads them through its public interface.
+- **The working copy** was built in P3-WP2; this package adds the patches.
+- **Zustand 5.1.0**, not 5.1.1, which was two days old.
+- **Not run locally:** the storefront's JavaScript budgets, which need a production build; the pipeline runs them.
+- **Follow-up for P5-WP3:** every saved change writes an audit entry, so autosave will write many; decide then whether to group them. **For P5-WP4:** the document store ignores an answer older than what it holds, so discarding a working copy must start it anew.
 
 ### P5-WP2 — Structure editing
 

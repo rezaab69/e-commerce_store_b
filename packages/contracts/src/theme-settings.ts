@@ -119,6 +119,32 @@ export const ManifestSettings = z.looseObject({
 
 export type ManifestSettings = z.output<typeof ManifestSettings>;
 
+/** The parts of a theme's manifest that the visual editor's structure tree needs (P5.1.1). */
+export const ManifestStructure = z.looseObject({
+  sections: z.record(z.string(), z.looseObject({ name: z.string() })),
+  blocks: z.record(z.string(), z.looseObject({ name: z.string() })),
+});
+
+export type ManifestStructure = z.output<typeof ManifestStructure>;
+
+const BlockInstance = z.looseObject({ type: z.string(), disabled: z.boolean().optional() });
+
+/** A template document (storefront §5), as far as its structure goes. */
+export const TemplateStructure = z.looseObject({
+  sections: z.record(
+    z.string(),
+    z.looseObject({
+      type: z.string(),
+      disabled: z.boolean().optional(),
+      blocks: z.record(z.string(), BlockInstance).optional(),
+      blockOrder: z.array(z.string()).optional(),
+    }),
+  ),
+  order: z.array(z.string()),
+});
+
+export type TemplateStructure = z.output<typeof TemplateStructure>;
+
 /** The settings by group, groups in the order their first setting comes; ungrouped as `null`. */
 export function settingGroups(
   settings: SettingsSchemaOf,

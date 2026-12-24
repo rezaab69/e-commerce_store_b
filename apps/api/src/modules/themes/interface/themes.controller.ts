@@ -4,6 +4,7 @@
 // all (P1.3.1, P1.4.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
+  createThemePreviewSession,
   deleteTheme,
   getTheme,
   getThemeCatalog,
@@ -13,6 +14,8 @@ import {
   installTheme,
   listThemes,
   listThemeTemplates,
+  patchThemeSettings,
+  patchThemeTemplate,
   publishTheme,
   type RouteInput,
   type RouteReplyBody,
@@ -20,7 +23,15 @@ import {
   updateThemeSettings,
   updateThemeTemplate,
 } from '@sb/contracts';
-import { decodeTypeId, encodeTypeId, ID_PREFIXES, notFoundError, type Uuid } from '@sb/core';
+import {
+  decodeTypeId,
+  encodeTypeId,
+  ID_PREFIXES,
+  invariant,
+  type JsonPatch,
+  notFoundError,
+  type Uuid,
+} from '@sb/core';
 import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
@@ -31,7 +42,8 @@ import { AppErrorException, orProblem } from '../../../runtime/http/problem-filt
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { CatalogEntry, TemplateRecord, ThemeActor } from '../application/ports.ts';
 import type { InstanceView, SettingsView, ThemeUseCases } from '../application/themes.ts';
-import { THEME_USE_CASES } from '../themes.tokens.ts';
+import type { PreviewSessions } from '../application/preview-sessions.ts';
+import { PREVIEW_SESSIONS, THEME_USE_CASES } from '../themes.tokens.ts';
 
 type InstanceBody = RouteReplyBody<typeof getTheme, 200>;
 type CatalogThemeBody = RouteReplyBody<typeof getThemeCatalog, 200>['data'][number];
@@ -91,12 +103,23 @@ function templateBody(template: TemplateRecord): TemplateBody {
   };
 }
 
+/** The members of the patched object that a patch names, for the audit log. */
+function touched(patch: JsonPatch): string {
+  const names = patch.flatMap(({ path }) => path.split('/').slice(1, 2));
+  return [...new Set(names)].sort().join(',');
+}
+
 @Controller()
 export class ThemesController {
   readonly #useCases: ThemeUseCases;
+  readonly #previews: PreviewSessions;
 
-  constructor(@Inject(THEME_USE_CASES) useCases: ThemeUseCases) {
+  constructor(
+    @Inject(THEME_USE_CASES) useCases: ThemeUseCases,
+    @Inject(PREVIEW_SESSIONS) previews: PreviewSessions,
+  ) {
     this.#useCases = useCases;
+    this.#previews = previews;
   }
 
   @Endpoint(getThemeCatalog)
@@ -210,6 +233,22 @@ export class ThemesController {
     return settingsBody(outcome.value);
   }
 
+  @Endpoint(patchThemeSettings)
+  async patchThemeSettings(
+    @ContractInput() { params, body, expectedVersion }: RouteInput<typeof patchThemeSettings>,
+  ): Promise<RouteReplyBody<typeof patchThemeSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.patchSettings(
+        uuidOf('themeInstance', params.themeId),
+        expectedVersion,
+        body.patch,
+      ),
+    );
+    if (outcome.kind === 'conflict') versionConflict(settingsBody(outcome.current));
+    noteAudit({ settings: touched(body.patch) });
+    return settingsBody(outcome.value);
+  }
+
   @Endpoint(listThemeTemplates)
   async listThemeTemplates(
     @ContractInput() { params }: RouteInput<typeof listThemeTemplates>,
@@ -250,6 +289,38 @@ export class ThemesController {
     if (outcome.kind === 'conflict') versionConflict(templateBody(outcome.current));
     noteAudit({ template: params.key });
     return templateBody(outcome.value);
+  }
+
+  @Endpoint(patchThemeTemplate)
+  async patchThemeTemplate(
+    @ContractInput() { params, body, expectedVersion }: RouteInput<typeof patchThemeTemplate>,
+  ): Promise<TemplateBody> {
+    const outcome = orProblem(
+      await this.#useCases.patchTemplate(
+        uuidOf('themeInstance', params.themeId),
+        params.key,
+        expectedVersion,
+        body.patch,
+      ),
+    );
+    if (outcome.kind === 'conflict') versionConflict(templateBody(outcome.current));
+    noteAudit({ template: params.key });
+    return templateBody(outcome.value);
+  }
+
+  @Endpoint(createThemePreviewSession)
+  async createThemePreviewSession(
+    @ContractInput() { params }: RouteInput<typeof createThemePreviewSession>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<RouteReplyBody<typeof createThemePreviewSession, 200>> {
+    invariant(store.actor.kind === 'user', 'Staff members call the Admin API');
+    const { token, expiresAt } = orProblem(
+      await this.#previews.create(uuidOf('themeInstance', params.themeId), {
+        storeId: store.storeId,
+        userId: store.actor.userId,
+      }),
+    );
+    return { token, expiresAt: expiresAt.toISOString() };
   }
 
   @Endpoint(publishTheme)

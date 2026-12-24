@@ -244,6 +244,38 @@ describe('templates and settings (P3.2.4, THM-014)', () => {
     expect(again.status).toBe(409);
   });
 
+  it('changes a template by a patch, in the working copy only (P5.1.2)', async () => {
+    const theme = await install('Patched');
+    const at = path(`/${theme.id}/templates/index`);
+    const before = await harness.call('GET', at, { cookie: merchant.cookie });
+    const [first] = (before.body.document as { order: string[] }).order;
+    const patch = (version: unknown, operations: unknown[]) =>
+      harness.call('PATCH', at, {
+        cookie: merchant.cookie,
+        headers: ifMatch(version),
+        body: { patch: operations },
+      });
+    const hide = { op: 'add', path: `/sections/${String(first)}/disabled`, value: true };
+
+    const changed = await patch(before.body.version, [hide]);
+    expect(changed.status, changed.text).toBe(200);
+    expect(changed.body.document).toMatchObject({
+      sections: { [String(first)]: { disabled: true } },
+    });
+    expect((await patch(before.body.version, [hide])).status).toBe(412);
+    const refused = await patch(changed.body.version, [{ op: 'remove', path: '/nowhere' }]);
+    expect(refused.status).toBe(422);
+    expect(refused.body.errors).toMatchObject([{ path: 'patch[0]', code: 'cannot_apply' }]);
+    // No value, and the operation left out on purpose.
+    for (const operation of [
+      { op: 'add', path: '/order/-' },
+      { op: 'copy', from: '/sections', path: '/sections/x' },
+    ]) {
+      expect((await patch(changed.body.version, [operation])).status).toBe(422);
+    }
+    await remove(theme);
+  });
+
   it('answers a stale version with 412 and the current state', async () => {
     const theme = await published();
     const reply = await harness.call('PUT', path(`/${theme.id}/settings`), {

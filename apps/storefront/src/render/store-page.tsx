@@ -5,6 +5,7 @@
 import type { FontId, FontScript } from '@sb/contracts';
 import { decimalAmount, isCurrencyCode, money } from '@sb/core';
 import type { StorefrontClient, StorefrontProduct, ThemeDefinition } from '@sb/theme-sdk';
+import { EDITOR_ATTRIBUTES } from '@sb/theme-sdk/runtime';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
@@ -394,13 +395,20 @@ async function renderPage(
   return (
     <>
       {layout.header === null ? null : (
-        <TemplateSections template={layout.header} options={options} />
+        <TemplateSections template={layout.header} templateKey="group.header" options={options} />
       )}
-      <main id="main-content">
-        <TemplateSections template={page.template} options={options} />
+      <main
+        id="main-content"
+        {...(draft ? { [EDITOR_ATTRIBUTES.template]: page.route.templateKey } : {})}
+      >
+        <TemplateSections
+          template={page.template}
+          templateKey={page.route.templateKey}
+          options={options}
+        />
       </main>
       {layout.footer === null ? null : (
-        <TemplateSections template={layout.footer} options={options} />
+        <TemplateSections template={layout.footer} templateKey="group.footer" options={options} />
       )}
     </>
   );

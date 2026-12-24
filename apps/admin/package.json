@@ -27,7 +27,8 @@
     "react-dom": "catalog:",
     "react-hook-form": "catalog:",
     "use-intl": "catalog:",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "zustand": "catalog:"
   },
   "devDependencies": {
     "@tailwindcss/vite": "catalog:",

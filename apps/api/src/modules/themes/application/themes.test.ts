@@ -230,6 +230,51 @@ describe('editing the published theme', () => {
     }
   });
 
+  it('applies a patch to what the client read, and checks the outcome (P5.1.2)', async () => {
+    const id = await provisioned();
+    const change = [{ op: 'add', path: '/colorAccent', value: '#ff0000' }] as const;
+    expect(value(await bed.useCases.patchSettings(id, 1, change))).toEqual({
+      kind: 'done',
+      value: { settings: { colorAccent: '#ff0000' }, version: 2 },
+    });
+    expect(value(await bed.useCases.patchSettings(id, 1, change))).toMatchObject({
+      kind: 'conflict',
+      current: { version: 2 },
+    });
+    expect(
+      await bed.useCases.patchSettings(id, 2, [
+        { op: 'replace', path: '/colorAccent', value: 'red' },
+      ]),
+    ).toMatchObject({ ok: false, error: { issues: [{ path: 'settings.colorAccent' }] } });
+
+    const [first] = value(await bed.useCases.template(id, 'index')).document.order as string[];
+    const hidden = value(
+      await bed.useCases.patchTemplate(id, 'index', 1, [
+        { op: 'add', path: `/sections/${String(first)}/disabled`, value: true },
+      ]),
+    );
+    expect(hidden).toMatchObject({
+      kind: 'done',
+      value: { version: 2, document: { sections: { [String(first)]: { disabled: true } } } },
+    });
+    expect(value(await bed.useCases.patchTemplate(id, 'index', 1, []))).toMatchObject({
+      kind: 'conflict',
+      current: { version: 2 },
+    });
+    expect(
+      await bed.useCases.patchTemplate(id, 'index', 2, [
+        { op: 'test', path: '/schemaVersion', value: 1 },
+        { op: 'remove', path: '/sections/none' },
+      ]),
+    ).toMatchObject({ ok: false, error: { issues: [{ path: 'patch[1]', code: 'cannot_apply' }] } });
+    // An order that names a section no longer there is no valid template.
+    expect(
+      await bed.useCases.patchTemplate(id, 'index', 2, [
+        { op: 'remove', path: `/sections/${String(first)}` },
+      ]),
+    ).toMatchObject({ ok: false, error: { issues: [{ code: 'unknown_in_order' }] } });
+  });
+
   it('refuses an edit whose working copy a publish removed meanwhile', async () => {
     const id = await provisioned();
     value(await bed.useCases.replaceSettings(id, 1, {}));

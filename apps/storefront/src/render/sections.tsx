@@ -128,9 +128,12 @@ function tracked(promise: Promise<LoaderOutcome<unknown>>): TrackedOutcome {
 /** The sections of a resolved template, in order. */
 export async function TemplateSections({
   template,
+  templateKey,
   options,
 }: {
   readonly template: ResolvedTemplate;
+  /** Which template or section group it is, for the editor. */
+  readonly templateKey: string;
   readonly options: RenderOptions;
 }): Promise<JSX.Element> {
   const { theme, storefront, route, draft, failedMessage } = options;
@@ -159,7 +162,12 @@ export async function TemplateSections({
   return (
     <>
       {sections.map(({ section, definition, outcome }, index) => (
-        <SectionFrame key={section.id} id={section.id} type={section.type}>
+        <SectionFrame
+          key={section.id}
+          id={section.id}
+          type={section.type}
+          template={draft ? templateKey : undefined}
+        >
           <SectionBoundary draft={draft} message={failedMessage(section.type)}>
             {/* Every section is a boundary: on the server, React keeps an error thrown deep in a
                 section inside it only at a Suspense boundary. */}

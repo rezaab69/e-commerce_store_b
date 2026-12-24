@@ -18,6 +18,8 @@ export default defineConfig({
         'src/render/request.ts',
         'src/render/store-page.tsx',
         'src/shopper/request.ts',
+        // Hooks of Next.js around `editor/bridge.ts`, which is tested.
+        'src/editor/preview-bridge.tsx',
       ],
       reportsDirectory: 'coverage',
       reporter: ['text', 'json-summary'],

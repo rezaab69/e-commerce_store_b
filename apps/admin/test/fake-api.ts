@@ -273,8 +273,13 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
       { name: 'stylePresets.midnight', settings: { colorAccent: '#fbbf24', radius: 12 } },
     ],
     colorSchemes: ['default', 'inverse'],
-    sections: {},
-    blocks: {},
+    sections: {
+      header: { name: 'sections.header.name' },
+      footer: { name: 'Footer' },
+      hero: { name: 'sections.hero.name' },
+      'rich-text': { name: 'Rich text' },
+    },
+    blocks: { slide: { name: 'Slide' } },
     migrations: [],
   },
   messages: {
@@ -284,8 +289,36 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
       headingWeight: 'Heading weight',
       headingWeights: { regular: 'Regular', bold: 'Bold' },
     },
+    sections: { header: { name: 'Site header' }, hero: { name: 'Hero' } },
     groups: { colors: 'Colors', layout: 'Layout', typography: 'Typography' },
     stylePresets: { classic: 'Classic', midnight: 'Midnight' },
+  },
+};
+
+/** The theme's templates: a header, a home page with a slideshow, a product page and a footer. */
+const THEME_TEMPLATES: Readonly<Record<string, Record<string, unknown>>> = {
+  'group.header': {
+    schemaVersion: 1,
+    sections: { main: { type: 'header' } },
+    order: ['main'],
+  },
+  index: {
+    schemaVersion: 1,
+    sections: {
+      main: {
+        type: 'hero',
+        blocks: { one: { type: 'slide' }, two: { type: 'slide', disabled: true } },
+        blockOrder: ['one', 'two'],
+      },
+      intro: { type: 'rich-text', disabled: true },
+    },
+    order: ['main', 'intro'],
+  },
+  product: { schemaVersion: 1, sections: { text: { type: 'rich-text' } }, order: ['text'] },
+  'group.footer': {
+    schemaVersion: 1,
+    sections: { main: { type: 'footer' } },
+    order: ['main'],
   },
 };
 
@@ -899,6 +932,14 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getTheme: () => Promise.resolve(THEME_INSTANCE),
     getThemeSettings: () => Promise.resolve(THEME_SETTINGS),
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
+    getThemeTemplate: ({ params: { key } }) => {
+      const document = THEME_TEMPLATES[key];
+      return document === undefined
+        ? Promise.reject(problem(404, { code: 'not_found' }))
+        : Promise.resolve({ key, document, version: 1, updatedAt: '2026-12-01T09:00:00.000Z' });
+    },
+    createThemePreviewSession: () =>
+      Promise.resolve({ token: 'v1.test.token.mac', expiresAt: '2026-12-01T10:00:00.000Z' }),
   };
 }
 

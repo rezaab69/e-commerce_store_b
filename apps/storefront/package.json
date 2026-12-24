@@ -51,6 +51,7 @@
     "@vitest/coverage-v8": "catalog:",
     "eslint": "catalog:",
     "fast-check": "catalog:",
+    "jsdom": "catalog:",
     "schema-dts": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

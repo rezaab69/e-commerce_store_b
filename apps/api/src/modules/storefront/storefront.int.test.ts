@@ -23,7 +23,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
-import { PREVIEW_TOKEN } from './application/preview-token.ts';
+import { PREVIEW_TOKEN } from '../themes/index.ts';
 
 const { database } = inject('testServices');
 
@@ -770,6 +770,15 @@ describe('the theme (P3.3.3)', () => {
     );
     return found?.id ?? '';
   }
+
+  it('opens a preview with the session the Admin API makes, for its theme alone (P5.1.3)', async () => {
+    const id = await publishedTheme();
+    const session = await admin(merchant, 'POST', `/themes/${id}/preview-session`);
+    expect(session.status, session.text).toBe(200);
+    const shown = await shop('/theme', { [PREVIEW_TOKEN_HEADER]: String(session.body.token) });
+    expect(shown.body).toMatchObject({ id, draft: true });
+    expect((await admin(other, 'POST', `/themes/${id}/preview-session`)).status).toBe(404);
+  });
 
   function previewOf(themeId: string, storeId = merchant.storeId): Record<string, string> {
     const token = signToken(

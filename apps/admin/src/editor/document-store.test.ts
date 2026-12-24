@@ -1,0 +1,86 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+
+import { createEditorStore, type EditorStore, HISTORY_MAX, isDirty } from './document-store.ts';
+
+const DOCUMENT = { sections: { hero: { type: 'hero' } }, order: ['hero'] };
+const hide = [{ op: 'add', path: '/sections/hero/disabled', value: true }] as const;
+
+let store: EditorStore;
+const state = () => store.getState();
+const index = () => state().parts.index;
+
+beforeEach(() => {
+  store = createEditorStore();
+  state().load('index', DOCUMENT, 3);
+});
+
+describe('the document store (P5.1.5)', () => {
+  it('makes a change, undoes and redoes it, and keeps what the API lacks', () => {
+    expect(isDirty(state())).toBe(false);
+    expect(state().change('index', hide)).toBe(true);
+    expect(index()?.document).toMatchObject({ sections: { hero: { disabled: true } } });
+    expect(index()?.unsaved).toEqual(hide);
+    expect(isDirty(state())).toBe(true);
+
+    state().undo();
+    expect(index()?.document).toEqual(DOCUMENT);
+    expect(index()?.unsaved).toEqual([...hide, { op: 'remove', path: '/sections/hero/disabled' }]);
+    state().undo();
+    state().redo();
+    expect(index()?.document).toMatchObject({ sections: { hero: { disabled: true } } });
+    state().redo();
+    expect(state().done).toHaveLength(1);
+  });
+
+  it('forgets what was undone once something else is changed', () => {
+    state().change('index', hide);
+    state().undo();
+    state().change('index', [{ op: 'add', path: '/order/-', value: 'x' }]);
+    expect(state().undone).toEqual([]);
+  });
+
+  it('refuses a change that does not fit, whole', () => {
+    expect(state().change('index', [...hide, { op: 'remove', path: '/nothing' }])).toBe(false);
+    expect(state().change('product', hide)).toBe(false);
+    expect(index()).toEqual({ document: DOCUMENT, version: 3, unsaved: [] });
+  });
+
+  it('keeps the changes made while others were being saved', () => {
+    state().change('index', hide);
+    const sending = index()?.unsaved.length ?? 0;
+    state().change('index', [{ op: 'replace', path: '/sections/hero/disabled', value: false }]);
+    state().saved('index', sending, 4);
+    expect(index()).toMatchObject({
+      version: 4,
+      unsaved: [{ op: 'replace', path: '/sections/hero/disabled', value: false }],
+    });
+  });
+
+  it('takes a newer answer of the API, unless it holds changes of its own', () => {
+    state().change('index', hide);
+    state().load('index', { sections: {}, order: [] }, 5);
+    expect(index()?.version).toBe(3);
+
+    state().saved('index', 1, 4);
+    state().load('index', DOCUMENT, 4);
+    expect(state().done).toHaveLength(1);
+    state().load('index', { sections: {}, order: [] }, 5);
+    expect(index()).toEqual({ document: { sections: {}, order: [] }, version: 5, unsaved: [] });
+    expect(state().done).toEqual([]);
+  });
+
+  it('bounds the history', () => {
+    for (let turn = 0; turn < HISTORY_MAX + 5; turn += 1) state().change('index', hide);
+    expect(state().done).toHaveLength(HISTORY_MAX);
+  });
+
+  it('keeps the selection while the page still shows it', () => {
+    const header = { template: 'group.header', sectionId: 'header', blockId: null };
+    state().select(header);
+    state().show({ path: '/products/desk', template: 'product' });
+    expect(state().selection).toEqual(header);
+    state().select({ template: 'product', sectionId: 'main', blockId: null });
+    state().show({ path: '/', template: 'index' });
+    expect(state().selection).toBeNull();
+  });
+});

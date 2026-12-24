@@ -684,6 +684,44 @@ export function themeSettingsQuery(
   });
 }
 
+/** A template or section group of the theme, with its unpublished changes. */
+export function themeTemplateQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+  key: string,
+): AdminQuery<
+  Answer<'getThemeTemplate'>,
+  readonly ['stores', string, 'themes', string, 'templates', string]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'templates', key] as const,
+    queryFn: ({ signal }) =>
+      api.getThemeTemplate({ params: { storeId, themeId, key } }, { signal }),
+  });
+}
+
+/** How long a preview session is used before the next: ten minutes less than it is valid. */
+const PREVIEW_SESSION_MS = 50 * 60_000;
+
+/** The token that opens the theme in the editor's preview (storefront §11), renewed in time. */
+export function themePreviewQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<
+  Answer<'createThemePreviewSession'>,
+  readonly ['stores', string, 'themes', string, 'preview-session']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'preview-session'] as const,
+    queryFn: ({ signal }) =>
+      api.createThemePreviewSession({ params: { storeId, themeId } }, { signal }),
+    staleTime: PREVIEW_SESSION_MS,
+    refetchInterval: PREVIEW_SESSION_MS,
+  });
+}
+
 /** A theme's schemas and their text in the admin's language; they change only with its version. */
 export function themeManifestQuery(
   api: AdminApi,
