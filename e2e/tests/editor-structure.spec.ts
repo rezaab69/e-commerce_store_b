@@ -17,13 +17,23 @@ async function tabTo(page: Page, name: string, key: 'Tab' | 'Shift+Tab' = 'Tab')
   throw new Error(`Tab does not reach "${name}"`);
 }
 
-/** Chooses an item of the open menu by typing the start of its name, as every menu allows. */
+/**
+ * Chooses an item of the menu a key opened, with the arrow key. The menu moves focus a moment after
+ * a key, so each item has it before the next key; pressed sooner, the arrow would go past the item.
+ */
 async function chooseItem(page: Page, name: string): Promise<void> {
   const item = page.getByRole('menuitem', { name });
   await expect(item).toBeVisible();
-  for (let presses = 0; presses < 30; presses += 1) {
-    if (await item.evaluate((element) => element === document.activeElement)) break;
+  const items = page.getByRole('menuitem');
+  const position = await item.evaluate((element) =>
+    [...(element.closest('[role="menu"]')?.querySelectorAll('[role="menuitem"]') ?? [])].indexOf(
+      element,
+    ),
+  );
+  await expect(items.first()).toBeFocused();
+  for (let next = 1; next <= position; next += 1) {
     await page.keyboard.press('ArrowDown');
+    await expect(items.nth(next)).toBeFocused();
   }
   await expect(item).toBeFocused();
   await page.keyboard.press('Enter');
