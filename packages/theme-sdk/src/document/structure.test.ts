@@ -301,5 +301,6 @@ describe('the editor and the server agree', () => {
       }
       expect(Object.keys(document.sections).length).toBeGreaterThan(0);
     }
-  });
+    // 1,200 steps, each validated: beside other packages' tests, a CI machine takes over 5 seconds.
+  }, 30_000);
 });
