@@ -17,13 +17,22 @@ interface SaverState {
 
 export interface SaverOptions {
   readonly editor: EditorStore;
-  /** Sends one part's patch; resolves to the version it has then. */
-  readonly save: (part: string, version: number, patch: JsonPatch) => Promise<number>;
+  /** Sends one part's patch; resolves to what the API has then. */
+  readonly save: (
+    part: string,
+    version: number,
+    patch: JsonPatch,
+  ) => Promise<{ readonly document: unknown; readonly version: number }>;
   /**
    * Whether the API refused what was sent, so that a further change may put it right: the part is
    * then tried again with it.
    */
   readonly refused?: (error: unknown) => boolean;
+  /**
+   * After a failure: whether the part's changes now build on what someone else saved, so that they
+   * can be sent again.
+   */
+  readonly rebased?: (part: string, error: unknown) => boolean;
 }
 
 export interface Saver {
@@ -33,7 +42,12 @@ export interface Saver {
   start(onSaved: (part: string) => void): () => void;
   /** Tries a part that failed again. */
   retry(part: string): void;
+  /** Sends what waits, without its pause; resolves once nothing is being sent any more. */
+  settle(): Promise<void>;
 }
+
+/** How often in a row the changes of a part are put on top of someone else's. */
+const REBASES_MAX = 3;
 
 /** As many whole changes as one request takes: at least one. */
 function nextChanges(unsaved: readonly JsonPatch[]): readonly JsonPatch[] {
@@ -45,9 +59,9 @@ function nextChanges(unsaved: readonly JsonPatch[]): readonly JsonPatch[] {
   return end === -1 ? unsaved : unsaved.slice(0, end);
 }
 
-export function createSaver({ editor, save, refused }: SaverOptions): Saver {
+export function createSaver({ editor, save, refused, rebased }: SaverOptions): Saver {
   const state = createStore<SaverState>()(() => ({ failures: {} }));
-  const saving = new Set<string>();
+  const saving = new Map<string, Promise<void>>();
   const timers = new Map<string, ReturnType<typeof setTimeout>>();
   const seen = new Map<string, readonly JsonPatch[]>();
   let saved: ((part: string) => void) | null = null;
@@ -63,12 +77,24 @@ export function createSaver({ editor, save, refused }: SaverOptions): Saver {
     timers.delete(part);
   };
 
-  const flush = async (part: string): Promise<void> => {
-    if (saving.has(part) || part in state.getState().failures) return;
-    saving.add(part);
+  const flush = (part: string): Promise<void> => {
+    const running = saving.get(part);
+    if (running !== undefined) return running;
+    if (part in state.getState().failures) return Promise.resolve();
+    const sending = send(part, 0).finally(() => {
+      saving.delete(part);
+      // Changed after the last answer was taken, before this ended.
+      if ((editor.getState().parts[part]?.unsaved.length ?? 0) > 0 && !timers.has(part)) {
+        void flush(part);
+      }
+    });
+    saving.set(part, sending);
+    return sending;
+  };
+
+  const send = async (part: string, rebases: number): Promise<void> => {
     // The last change there was when the request was sent.
     let last: JsonPatch | undefined;
-    let again = false;
     try {
       for (;;) {
         const current = editor.getState().parts[part];
@@ -77,21 +103,20 @@ export function createSaver({ editor, save, refused }: SaverOptions): Saver {
         if (timers.has(part)) return;
         const changes = nextChanges(current.unsaved);
         last = current.unsaved.at(-1);
-        const version = await save(part, current.version, compressPatch(changes.flat()));
-        editor.getState().saved(part, changes.length, version);
+        const answer = await save(part, current.version, compressPatch(changes.flat()));
+        editor.getState().saved(part, changes.length, answer.version, answer.document);
       }
       saved?.(part);
     } catch (error) {
       if (refused?.(error) === true && editor.getState().parts[part]?.unsaved.at(-1) !== last) {
         // Changed again meanwhile, which may have put it right.
-        again = true;
+        await send(part, rebases);
+      } else if (rebases < REBASES_MAX && rebased?.(part, error) === true) {
+        await send(part, rebases + 1);
       } else {
         state.setState(({ failures }) => ({ failures: { ...failures, [part]: error } }));
       }
-    } finally {
-      saving.delete(part);
     }
-    if (again) await flush(part);
   };
 
   const onChange = () => {
@@ -135,6 +160,13 @@ export function createSaver({ editor, save, refused }: SaverOptions): Saver {
       forgetFailure(part);
       cancelTimer(part);
       void flush(part);
+    },
+    async settle() {
+      for (const part of [...timers.keys()]) {
+        cancelTimer(part);
+        void flush(part);
+      }
+      while (saving.size > 0) await Promise.all(saving.values());
     },
   };
 }

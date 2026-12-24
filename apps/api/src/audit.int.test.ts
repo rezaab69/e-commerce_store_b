@@ -148,6 +148,14 @@ async function changeThemeSettings(): Promise<{ id: string; reply: Reply }> {
   return { id, reply };
 }
 
+async function auditedPreviewLink(): Promise<{ id: string; reply: Reply }> {
+  const { id } = await publishedTheme();
+  const reply = await as(merchant.cookie)('POST', themesPath(`/${id}/preview-links`), {
+    expiresInDays: 7,
+  });
+  return { id, reply };
+}
+
 function menusPath(suffix = ''): string {
   return `/admin/v1/stores/${merchant.storeId}/menus${suffix}`;
 }
@@ -358,6 +366,27 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   publishTheme: async () => {
     const { id } = await changeThemeSettings();
     return as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
+  },
+  discardThemeChanges: async () => {
+    const { id } = await changeThemeSettings();
+    return as(merchant.cookie)('POST', themesPath(`/${id}/discard`));
+  },
+  duplicateTheme: async () => {
+    const { id } = await publishedTheme();
+    return as(merchant.cookie)('POST', themesPath(`/${id}/duplicate`), { name: 'Audited copy' });
+  },
+  restoreThemeRevision: async () => {
+    const { id } = await changeThemeSettings();
+    await as(merchant.cookie)('POST', themesPath(`/${id}/publish`));
+    const revisions = await as(merchant.cookie)('GET', themesPath(`/${id}/revisions`));
+    const oldest = (revisions.body.data as { id: string }[]).at(-1)?.id;
+    return as(merchant.cookie)('POST', themesPath(`/${id}/revisions/${String(oldest)}/restore`));
+  },
+  createPreviewLink: async () => (await auditedPreviewLink()).reply,
+  revokePreviewLink: async () => {
+    const { id, reply } = await auditedPreviewLink();
+    const link = (reply.body.link as { id: string }).id;
+    return as(merchant.cookie)('DELETE', themesPath(`/${id}/preview-links/${link}`));
   },
   createMenu: () => createAuditedMenu(),
   replaceMenu: async () => {

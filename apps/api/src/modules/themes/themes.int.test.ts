@@ -5,7 +5,7 @@
 import { decodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { BASE_THEME } from '@sb/theme-base/package';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
@@ -27,6 +27,9 @@ beforeAll(async () => {
   useCases = harness.api.get<ThemeUseCases>(THEME_USE_CASES, { strict: false });
   units = harness.api.get(UnitOfWork, { strict: false });
 });
+
+// One session makes every request of this file: a fast machine would spend its burst.
+beforeEach(() => harness.resetRateLimits());
 
 afterAll(async () => {
   await harness.close();
@@ -222,6 +225,8 @@ describe('templates and settings (P3.2.4, THM-014)', () => {
       [instanceUuid(theme.id)],
     );
     expect(revisions).toEqual([
+      // The state the store was made with, which can be restored too.
+      { kind: 'publish', settings: {} },
       { kind: 'publish', settings: { colorAccent: '#aa0000', pageWidth: 90 } },
     ]);
     const events = await rows(
@@ -383,5 +388,162 @@ describe('publishing under concurrency (P3-WP2 Verify)', () => {
         merchant.storeUuid,
       ]),
     ).toEqual([{ role: 'published', settings: { colorText: '#123456' } }]);
+  });
+});
+
+describe('the editing lifecycle (P5-WP4)', () => {
+  const admin = (method: string, suffix: string, body?: unknown, cookie = merchant.cookie) =>
+    harness.call(method, path(suffix), { cookie, ...(body === undefined ? {} : { body }) });
+
+  async function setSettings(theme: string, settings: object): Promise<number> {
+    const current = await admin('GET', `/${theme}/settings`);
+    const changed = await harness.call('PUT', path(`/${theme}/settings`), {
+      cookie: merchant.cookie,
+      headers: ifMatch(current.body.version),
+      body: { settings },
+    });
+    expect(changed.status, changed.text).toBe(200);
+    return Number(changed.body.version);
+  }
+
+  interface RevisionBody {
+    readonly id: string;
+    readonly kind: string;
+    readonly createdBy: { readonly name: string } | null;
+  }
+
+  async function revisions(theme: string, query = ''): Promise<RevisionBody[]> {
+    const reply = await admin('GET', `/${theme}/revisions${query}`);
+    expect(reply.status, reply.text).toBe(200);
+    return reply.body.data as RevisionBody[];
+  }
+
+  it('discards the working copy, and no version of it comes back', async () => {
+    const { id } = await published();
+    const before = await admin('GET', `/${id}/settings`);
+    const templates = await admin('GET', `/${id}/templates`);
+    const version = await setSettings(id, { colorText: '#222222' });
+
+    const discarded = await admin('POST', `/${id}/discard`);
+    expect(discarded.status, discarded.text).toBe(200);
+    expect(discarded.body).toMatchObject({ id, hasUnpublishedChanges: false });
+    const after = await admin('GET', `/${id}/settings`);
+    expect(after.body.settings).toEqual(before.body.settings);
+    expect(Number(after.body.version)).toBeGreaterThan(version);
+    // What did not change keeps its versions, and when it was changed.
+    expect((await admin('GET', `/${id}/templates`)).body).toEqual(templates.body);
+    expect(await admin('POST', `/${id}/discard`)).toMatchObject({
+      status: 409,
+      body: { meta: { reason: 'nothing_to_discard' } },
+    });
+  });
+
+  it('restores a revision, which a publish then shows (P5.4.3)', async () => {
+    const { id } = await published();
+    await setSettings(id, { colorText: '#333333' });
+    expect((await admin('GET', `/${id}/changes`)).body).toMatchObject({
+      replaces: null,
+      settings: ['colorText'],
+      templates: [],
+      problems: [],
+    });
+    expect((await admin('POST', `/${id}/publish`)).status).toBe(200);
+    await setSettings(id, { colorText: '#444444' });
+    expect((await admin('POST', `/${id}/publish`)).status).toBe(200);
+
+    const [newest, previous] = await revisions(id);
+    expect(newest?.kind).toBe('publish');
+    expect(newest?.createdBy?.name).toMatch(/./);
+    const [first] = await revisions(id, '?limit=1');
+    expect(first?.id).toBe(newest?.id);
+
+    await setSettings(id, { colorText: '#555555' });
+    const restored = await admin('POST', `/${id}/revisions/${String(previous?.id)}/restore`);
+    expect(restored.status, restored.text).toBe(200);
+    expect((await admin('GET', `/${id}/settings`)).body.settings).toEqual({
+      colorText: '#333333',
+    });
+    expect((await revisions(id))[0]?.kind).toBe('autosave');
+    expect((await admin('POST', `/${id}/publish`)).status).toBe(200);
+    expect(
+      await rows(`select settings from tenant.theme_instances where store_id = $1`, [
+        merchant.storeUuid,
+      ]),
+    ).toEqual([{ settings: { colorText: '#333333' } }]);
+  });
+
+  it('duplicates a theme, with its unpublished changes', async () => {
+    const { id } = await published();
+    await setSettings(id, { colorText: '#666666' });
+    const copied = await admin('POST', `/${id}/duplicate`, { name: 'Copy of Base' });
+    expect(copied.status, copied.text).toBe(201);
+    const copy = copied.body as unknown as ThemeBody;
+    expect(copy).toMatchObject({ name: 'Copy of Base', role: 'draft', version: 1 });
+    expect((await admin('GET', `/${copy.id}/settings`)).body.settings).toEqual({
+      colorText: '#666666',
+    });
+    expect((await admin('GET', `/${copy.id}/changes`)).body.replaces).toMatchObject({ id });
+    expect(await revisions(copy.id)).toEqual([]);
+    await remove(copy);
+    expect((await admin('POST', `/${id}/discard`)).status).toBe(200);
+  });
+
+  it('keeps discards, restores, edits and publishes at once from waiting for each other', async () => {
+    const theme = await published();
+    const id = instanceUuid(theme.id);
+    const inUnit = (work: () => Promise<{ readonly ok: boolean }>) =>
+      units.run(
+        { storeId: merchant.storeUuid, actor: { kind: 'system', task: 'themes-lifecycle-test' } },
+        work,
+      );
+    const oldest = (await revisions(theme.id)).at(-1);
+    const decoded = decodeTypeId(ID_PREFIXES.themeRevision, oldest?.id ?? '');
+    if (!decoded.ok) throw new Error('No revision');
+    const edit = async (index: number) => {
+      const current = await useCases.settings(id);
+      if (!current.ok) return current;
+      const colorText = `#${String(100_000 + index)}`;
+      return useCases.replaceSettings(id, current.value.version, { colorText });
+    };
+    const work = [
+      edit,
+      () => useCases.restore(id, decoded.value, { type: 'system' }),
+      edit,
+      () => useCases.discard(id),
+      edit,
+      () => useCases.publish(id, { type: 'system' }),
+    ];
+    // Any of them may be refused; none may fail, as one of a deadlock would.
+    const outcomes = await Promise.all(
+      Array.from({ length: 36 }, (_, index) =>
+        inUnit(() => (work[index % work.length] ?? edit)(index)),
+      ),
+    );
+    expect(outcomes.some(({ ok }) => ok)).toBe(true);
+    expect(await publishedRows()).toHaveLength(1);
+    expect(
+      Number(
+        (
+          await rows(
+            `select count(*)::int as count from tenant.theme_instances
+              where store_id = $1 and working_copy_of is not null`,
+            [merchant.storeUuid],
+          )
+        )[0]?.count,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+
+  it('names who else has a theme open in the editor (P5.4.6)', async () => {
+    const { id } = await published();
+    const colleague = await harness.staff(merchant, 'admin');
+    const alone = await admin('POST', `/${id}/presence`);
+    expect(alone.status, alone.text).toBe(200);
+    expect(alone.body).toEqual({ others: [] });
+    const joined = await admin('POST', `/${id}/presence`, undefined, colleague.cookie);
+    expect(joined.body.others).toHaveLength(1);
+    expect((await admin('POST', `/${id}/presence`)).body.others).toHaveLength(1);
+    const unknown = `thi_${'0'.repeat(26)}`;
+    expect((await admin('POST', `/${unknown}/presence`)).status).toBe(404);
   });
 });

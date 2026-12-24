@@ -194,3 +194,36 @@ export const themeRevisions = tenantTable(
     check('theme_revisions_snapshot_check', sql`jsonb_typeof(snapshot) = 'object'`),
   ],
 );
+
+/**
+ * A link that shows an instance with its unpublished changes to whoever has it (THM-011), until it
+ * expires or is revoked.
+ */
+export const previewLinks = tenantTable(
+  'preview_links',
+  {
+    themeInstanceId: uuid().notNull(),
+    /** Hex SHA-256 of the 256-bit token in the link. */
+    tokenHash: text().notNull(),
+    /** The user who made it; null for the system. */
+    createdBy: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    revokedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'preview_links_theme_instance_fk',
+      columns: [table.storeId, table.themeInstanceId],
+      foreignColumns: [themeInstances.storeId, themeInstances.id],
+    }).onDelete('cascade'),
+    unique('preview_links_store_id_token_hash_key').on(table.storeId, table.tokenHash),
+    index('preview_links_store_id_theme_instance_id_created_at_idx').on(
+      table.storeId,
+      table.themeInstanceId,
+      table.createdAt,
+    ),
+    check('preview_links_token_hash_check', sql`token_hash ~ '^[0-9a-f]{64}$'`),
+    check('preview_links_expires_at_check', sql`expires_at > created_at`),
+  ],
+);

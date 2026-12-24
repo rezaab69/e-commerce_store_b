@@ -25,6 +25,8 @@ export interface Editor {
   readonly preview: FrameLocator;
   /** A new store's sections in the preview, by template and type. */
   readonly sectionOf: (template: string, type: string) => Locator;
+  /** Of the store the editor is open for. */
+  readonly handle: string;
 }
 
 /** Makes a store named "Candle Corner" and opens its theme from the themes screen. */
@@ -52,6 +54,7 @@ export async function openEditor(page: Page, info: TestInfo, prefix: string): Pr
     preview,
     sectionOf: (template, type) =>
       preview.locator(`[data-sb-template="${template}"][data-sb-section-type="${type}"]`),
+    handle: store.handle,
   };
 }
 

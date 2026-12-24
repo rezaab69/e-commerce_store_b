@@ -337,6 +337,43 @@ async function discountOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+/** A revision and a preview link of the merchant's published theme, made once where they can be. */
+async function themeHistoryOf(
+  merchant: Merchant,
+  themeId: string,
+): Promise<{ readonly revisionId: string; readonly linkId: string }> {
+  const theme = `/admin/v1/stores/${merchant.storeId}/themes/${themeId}`;
+  const { cookie } = merchant;
+  const firstOf = async (path: string) => {
+    const listed = await call('GET', `${theme}${path}`, { cookie });
+    expect(listed.status, listed.text).toBe(200);
+    return (listed.body.data as { id: string }[])[0]?.id;
+  };
+  let revisionId = await firstOf('/revisions');
+  if (revisionId === undefined) {
+    const settings = await call('GET', `${theme}/settings`, { cookie });
+    const changed = await call('PUT', `${theme}/settings`, {
+      cookie,
+      headers: { 'if-match': etagOf(Number(settings.body.version)) },
+      body: { settings: { colorAccent: '#0a0a0a' } },
+    });
+    expect(changed.status, changed.text).toBe(200);
+    const publishing = await call('POST', `${theme}/publish`, { cookie });
+    expect(publishing.status, publishing.text).toBe(200);
+    revisionId = await firstOf('/revisions');
+  }
+  let linkId = await firstOf('/preview-links');
+  if (linkId === undefined) {
+    const made = await call('POST', `${theme}/preview-links`, {
+      cookie,
+      body: { expiresInDays: 1 },
+    });
+    expect(made.status, made.text).toBe(201);
+    linkId = (made.body.link as { id: string }).id;
+  }
+  return { revisionId: revisionId ?? '', linkId };
+}
+
 /**
  * The merchant's identifiers for the fixture: the store, its owner as the member, a fresh open
  * invitation, a fresh media upload, a fresh product and a fresh export, so that a route that
@@ -483,6 +520,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     collectionId,
     jobId: (job.body.job as { id: string }).id,
     themeId: published?.id ?? '',
+    ...(await themeHistoryOf(merchant, published?.id ?? '')),
     key: 'index',
   };
 }

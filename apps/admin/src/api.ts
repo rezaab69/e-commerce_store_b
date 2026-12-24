@@ -24,6 +24,7 @@ import {
   STAFF_ROUTES,
   SYSTEM_ROUTES,
   TENANCY_ROUTES,
+  THEME_PRESENCE,
   THEME_ROUTES,
 } from '@sb/contracts';
 import {
@@ -713,6 +714,67 @@ export function themeTemplateQuery(
     queryKey: ['stores', storeId, 'themes', themeId, 'templates', key] as const,
     queryFn: ({ signal }) =>
       api.getThemeTemplate({ params: { storeId, themeId, key } }, { signal }),
+  });
+}
+
+/** The themes a store can add to its library. */
+export function themeCatalogQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getThemeCatalog'>, readonly ['stores', string, 'theme-catalog']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'theme-catalog'] as const,
+    queryFn: ({ signal }) => api.getThemeCatalog({ params: { storeId } }, { signal }),
+  });
+}
+
+/** What publishing the theme would change now: never an answer of a moment ago. */
+export function themeChangesQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<Answer<'getThemeChanges'>, readonly ['stores', string, 'themes', string, 'changes']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'changes'] as const,
+    queryFn: ({ signal }) => api.getThemeChanges({ params: { storeId, themeId } }, { signal }),
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+/** The theme's preview links that still open it. */
+export function previewLinksQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<
+  Answer<'listPreviewLinks'>,
+  readonly ['stores', string, 'themes', string, 'preview-links']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'preview-links'] as const,
+    queryFn: ({ signal }) => api.listPreviewLinks({ params: { storeId, themeId } }, { signal }),
+    staleTime: 0,
+  });
+}
+
+/** Who else has the theme open, asked as often as an open editor says that it is. */
+export function themePresenceQuery(
+  api: AdminApi,
+  storeId: string,
+  themeId: string,
+): AdminQuery<
+  Answer<'announceThemePresence'>,
+  readonly ['stores', string, 'themes', string, 'presence']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'themes', themeId, 'presence'] as const,
+    queryFn: ({ signal }) =>
+      api.announceThemePresence({ params: { storeId, themeId } }, { signal }),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    refetchInterval: THEME_PRESENCE.everySeconds * 1_000,
   });
 }
 

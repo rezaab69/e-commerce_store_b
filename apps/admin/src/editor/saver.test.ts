@@ -6,6 +6,9 @@ import { createSaver, SAVE_DELAY_MS, type SaverOptions } from './saver.ts';
 
 const add = (value: string): JsonPatch => [{ op: 'add', path: '/order/-', value }];
 
+/** What the API answers; its document is what the editor has, as far as the saver goes. */
+const answer = (version: number) => ({ document: { order: [] }, version });
+
 let editor: EditorStore;
 const onSaved = vi.fn<(part: string) => void>();
 const save = vi.fn<SaverOptions['save']>();
@@ -17,7 +20,7 @@ afterEach(() => {
 
 beforeEach(() => {
   onSaved.mockReset();
-  save.mockReset().mockImplementation((_, version) => Promise.resolve(version + 1));
+  save.mockReset().mockImplementation((_, version) => Promise.resolve(answer(version + 1)));
   editor = createEditorStore();
   editor.getState().load('index', { order: [] }, 1);
   editor.getState().load('product', { order: [] }, 1);
@@ -109,7 +112,7 @@ describe('saving the editor’s changes', () => {
     });
 
     it('goes on while the last pause is being saved', async () => {
-      const answers: ((version: number) => void)[] = [];
+      const answers: ((saved: ReturnType<typeof answer>) => void)[] = [];
       save.mockImplementation(
         () =>
           new Promise((resolve) => {
@@ -120,7 +123,7 @@ describe('saving the editor’s changes', () => {
       type('H');
       await wait(SAVE_DELAY_MS);
       type('He');
-      answers.shift()?.(2);
+      answers.shift()?.(answer(2));
       await wait(SAVE_DELAY_MS - 1);
       // Neither saved in the middle of the run, nor said to be saved.
       expect(save).toHaveBeenCalledOnce();
@@ -129,7 +132,7 @@ describe('saving the editor’s changes', () => {
       expect(save).toHaveBeenLastCalledWith('index', 2, [
         { op: 'add', path: '/title', value: 'He' },
       ]);
-      answers.shift()?.(3);
+      answers.shift()?.(answer(3));
       await wait(0);
       expect(onSaved).toHaveBeenCalledOnce();
     });
@@ -140,6 +143,54 @@ describe('saving the editor’s changes', () => {
       editor.getState().change('index', add('a'));
       expect(save).toHaveBeenCalledOnce();
     });
+  });
+
+  it('sends its changes again on top of what someone else saved, a few times', async () => {
+    const conflict = new Error('changed elsewhere');
+    let theirs = 5;
+    const rebased = vi.fn((part: string) => {
+      theirs += 1;
+      return editor.getState().rebase(part, { order: [], title: 'Theirs' }, theirs);
+    });
+    const saver = createSaver({ editor, save, rebased });
+    saver.start(onSaved);
+    save.mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict);
+    editor.getState().change('index', add('a'));
+    await vi.waitFor(() => {
+      expect(onSaved).toHaveBeenCalledOnce();
+    });
+    expect(save.mock.calls.map(([, version]) => version)).toEqual([1, 6, 7]);
+    expect(saver.state.getState().failures).toEqual({});
+
+    // Not for ever, and not when the changes meet.
+    save.mockRejectedValue(conflict);
+    editor.getState().change('index', add('b'));
+    await vi.waitFor(() => {
+      expect(saver.state.getState().failures).toEqual({ index: conflict });
+    });
+    expect(save).toHaveBeenCalledTimes(3 + 4);
+    rebased.mockReturnValue(false);
+    editor.getState().change('product', add('c'));
+    await vi.waitFor(() => {
+      expect(saver.state.getState().failures).toHaveProperty('product');
+    });
+    expect(save).toHaveBeenCalledTimes(3 + 4 + 1);
+  });
+
+  it('settles: what waits for a pause is sent, and it resolves once all has been', async () => {
+    const saver = createSaver({ editor, save });
+    saver.start(onSaved);
+    editor.getState().change('index', add('a'), 'run');
+    editor.getState().change('product', add('b'));
+    await saver.settle();
+    expect(save).toHaveBeenCalledTimes(2);
+    expect([unsaved(), unsaved('product')]).toEqual([0, 0]);
+
+    save.mockRejectedValue(new Error('offline'));
+    editor.getState().change('index', add('c'));
+    await saver.settle();
+    expect(saver.state.getState().failures).toHaveProperty('index');
+    expect(unsaved()).toBe(1);
   });
 
   it('tries what the API refused again with the change that may put it right', async () => {

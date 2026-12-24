@@ -57,9 +57,29 @@ export interface NewInstance {
   readonly now: Date;
 }
 
-export interface PublishedState {
+/** The settings and templates an instance is given, each with the least version it is to have. */
+export interface ThemeState {
   readonly settings: JsonObject;
-  readonly templates: readonly TemplateRecord[];
+  /** Of the instance, and so of its settings. */
+  readonly version: number;
+  readonly templates: readonly Pick<TemplateRecord, 'key' | 'document' | 'version'>[];
+}
+
+type RevisionKind = 'publish' | 'autosave' | 'manual';
+
+/** A revision in the theme's history, without its snapshot. */
+export interface RevisionRecord {
+  readonly id: Uuid;
+  readonly kind: RevisionKind;
+  readonly label: string | null;
+  readonly createdBy: Uuid | null;
+  readonly createdAt: Date;
+}
+
+/** What a revision keeps: the settings, and every template's document by key. */
+export interface ThemeSnapshot {
+  readonly settings: JsonObject;
+  readonly templates: Readonly<Record<string, JsonObject>>;
 }
 
 /** The store's theme instances, through the open unit of work. */
@@ -76,7 +96,7 @@ export interface ThemeRepository {
   insert(instance: NewInstance): Promise<void>;
   /**
    * Creates the working copy of the instance `of`, with its settings, templates and versions,
-   * unless it has one already. Returns the working copy.
+   * as they are once no publish holds it, unless it has one already. Returns the working copy.
    */
   createWorkingCopy(of: InstanceRecord, id: Uuid, now: Date): Promise<InstanceRecord>;
   /** Changes the name while the instance has `expectedVersion`; null when it has another. */
@@ -112,24 +132,68 @@ export interface ThemeRepository {
   lockPublished(): Promise<InstanceRecord | null>;
   /** Locks an instance against concurrent publishes and edits; null when it is gone. */
   lock(id: Uuid): Promise<InstanceRecord | null>;
-  /** Locks an instance for an edit (`FOR SHARE`), so that a publish waits for it; null when gone. */
-  lockForEdit(id: Uuid): Promise<InstanceRecord | null>;
+  /**
+   * Locks an instance for an edit, so that a publish waits for it; null when gone. `for share` for
+   * an edit of a template, which others may go beside; alone for one of the instance's own row.
+   */
+  lockForEdit(id: Uuid, edited: 'settings' | 'template'): Promise<InstanceRecord | null>;
   /**
    * Gives `target` the settings and templates of `state`: a template whose document changed gets
-   * a new version, one `state` lacks is removed. Bumps the instance's version.
+   * a new version, one `state` lacks is removed. Bumps the instance's version. No version is lower
+   * than the state's, so that one version never stands for two documents.
    */
-  overwrite(target: Uuid, state: PublishedState, now: Date): Promise<InstanceRecord>;
+  overwrite(target: Uuid, state: ThemeState, now: Date): Promise<InstanceRecord>;
   /** Makes `id` the published instance and the one published before, if any, a draft. */
   swapPublished(id: Uuid, previous: Uuid | null, now: Date): Promise<InstanceRecord>;
   deleteInstance(id: Uuid): Promise<void>;
   addRevision(revision: {
     readonly id: Uuid;
     readonly instanceId: Uuid;
-    readonly kind: 'publish';
-    readonly snapshot: JsonObject;
+    readonly kind: RevisionKind;
+    readonly snapshot: ThemeSnapshot;
     readonly createdBy: Uuid | null;
     readonly now: Date;
   }): Promise<void>;
+  /** The instance's revisions, newest first, from `after` on. */
+  revisions(
+    instanceId: Uuid,
+    after: CreatedPosition | null,
+    limit: number,
+  ): Promise<RevisionRecord[]>;
+  /** What the revision `id` of the instance keeps, or its newest one's without `id`. */
+  snapshot(instanceId: Uuid, id?: Uuid): Promise<ThemeSnapshot | null>;
+}
+
+/** A link that shows a theme (THM-011). */
+export interface PreviewLinkRecord {
+  readonly id: Uuid;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
+/** The store's preview links, through the open unit of work. */
+export interface PreviewLinkRepository {
+  /** The theme's links that are neither expired nor revoked at `now`, newest first. */
+  valid(themeId: Uuid, now: Date): Promise<PreviewLinkRecord[]>;
+  insert(
+    link: PreviewLinkRecord & {
+      readonly themeId: Uuid;
+      readonly tokenHash: string;
+      readonly createdBy: Uuid | null;
+    },
+  ): Promise<void>;
+  /** Whether it ended a valid link of the theme. */
+  revoke(themeId: Uuid, id: Uuid, now: Date): Promise<boolean>;
+  /** Deletes the theme's links that have expired or were revoked. */
+  deleteEnded(themeId: Uuid, now: Date): Promise<void>;
+  /** The theme of the valid link with this hash. */
+  themeOf(tokenHash: string, now: Date): Promise<Uuid | null>;
+}
+
+/** Who has a theme open in the editor (P5.4.6). */
+export interface ThemePresence {
+  /** Notes that `userId` has it open, and answers who else does, in a stable order. */
+  announce(storeId: Uuid, themeId: Uuid, userId: Uuid): Promise<readonly Uuid[]>;
 }
 
 /** A theme of the catalog, with the package of each major version the platform ships. */

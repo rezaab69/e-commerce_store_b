@@ -10,7 +10,8 @@
 // (P1.3.6). A member whose role lacks the route's permission gets 403 (API design §5; P1.4.2),
 // also before validation: the default is deny. The handler then runs in a unit of work of the
 // store (`withStore`), with the store context available through `@CurrentStore()`; the unit
-// commits after the response is built.
+// commits after the response is built. A route whose handler calls another system declares
+// `opensUnits` and opens its units itself, as no transaction stays open across a network call.
 //
 // It also applies API design §6.2: a request's `Idempotency-Key` is claimed before the handler
 // runs, and its response stored after (in the store's unit of work) or the claim released; a
@@ -43,6 +44,7 @@ import {
   etagOf,
   type HttpMethod,
   type HttpStatus,
+  idempotencyOf,
   IDEMPOTENCY_KEY_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
   IF_MATCH_HEADER,
@@ -98,6 +100,7 @@ import { AppErrorException, orProblem } from './problem-filter.ts';
 import { sessionTokenOf } from './session-token.ts';
 
 const ROUTE_CONTRACT = Symbol('sb:route-contract');
+const OPENS_UNITS = Symbol('sb:opens-units');
 
 const NEST_METHODS: Readonly<Record<HttpMethod, RequestMethod>> = {
   GET: RequestMethod.GET,
@@ -124,13 +127,23 @@ export function toRouterPath(path: string): string {
 /**
  * Makes a controller method the handler of `route`. The handler receives the validated input with
  * `@ContractInput()`, typed as `RouteInput<typeof route>`, and returns the success body, or
- * `reply(route, status, body)` for another declared status.
+ * `reply(route, status, body)` for another declared status. With `opensUnits`, a handler of a store
+ * route runs outside a unit of work and opens its own; it has no audit entry and no stored answer,
+ * which commit with a unit.
  */
-export function Endpoint(route: RouteContract): MethodDecorator {
+export function Endpoint(
+  route: RouteContract,
+  { opensUnits = false }: { readonly opensUnits?: boolean } = {},
+): MethodDecorator {
+  invariant(
+    !opensUnits || (route.audit === undefined && idempotencyOf(route) === null),
+    `${route.operationId} is audited or repeatable, so it runs in a unit of work`,
+  );
   return applyDecorators(
     RequestMapping({ path: toRouterPath(route.path), method: NEST_METHODS[route.method] }),
     HttpCode(route.successStatus),
     SetMetadata(ROUTE_CONTRACT, route),
+    SetMetadata(OPENS_UNITS, opensUnits),
   );
 }
 
@@ -254,7 +267,10 @@ export class EndpointInterceptor implements NestInterceptor {
     const http = context.switchToHttp();
     const request = http.getRequest<FastifyRequest>();
     const response = http.getResponse<FastifyReply>();
-    return defer(() => this.#handle(route, request, response, next));
+    // Verified boundary: only `Endpoint` sets this key, always to a boolean.
+    const opensUnits =
+      this.#reflector.get<boolean | undefined>(OPENS_UNITS, context.getHandler()) === true;
+    return defer(() => this.#handle(route, request, response, next, opensUnits));
   }
 
   async #handle(
@@ -262,6 +278,7 @@ export class EndpointInterceptor implements NestInterceptor {
     request: FastifyRequest,
     response: FastifyReply,
     next: CallHandler,
+    opensUnits: boolean,
   ): Promise<unknown> {
     const scope = storeScopeOf(route);
     const store = scope === 'store-path' ? await this.#admit(route, request) : undefined;
@@ -284,7 +301,7 @@ export class EndpointInterceptor implements NestInterceptor {
       const settled =
         store === undefined
           ? await this.#complete(claim, await handle())
-          : await this.#runInStore(route, request, store, handle, claim);
+          : await this.#runInStore(route, request, store, handle, claim, opensUnits);
       return render(route, request, response, settled, false);
     } catch (error) {
       // The change did not happen: the key may be used again.
@@ -304,11 +321,13 @@ export class EndpointInterceptor implements NestInterceptor {
     store: StoreContext,
     handle: () => Promise<Settled>,
     claim: KeyClaim | null,
+    opensUnits: boolean,
   ): Promise<Settled> {
     stores.set(request, store);
     if (store.actor.kind === 'user') {
       annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.user, store.actor.userId) });
     }
+    if (opensUnits) return handle();
     invariant(this.#units !== undefined, 'A route of a store needs the UnitOfWork');
     const { audit } = route;
     return this.#units.run(store, async () => {

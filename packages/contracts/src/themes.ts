@@ -18,11 +18,25 @@ const Timestamp = z.iso.datetime({ offset: false, precision: 3 });
 
 export const ThemeId = typeIdSchema('theme');
 export const ThemeInstanceId = typeIdSchema('themeInstance');
+export const ThemeRevisionId = typeIdSchema('themeRevision');
+export const PreviewLinkId = typeIdSchema('previewLink');
 
 export const THEME_INSTANCE_ROLES = ['published', 'draft'] as const;
 
 /** The longest name of a theme instance. */
 export const THEME_INSTANCE_NAME_MAX = 120;
+
+/** `publish`: what a publish made the theme; `autosave`: what restoring another revision replaced. */
+export const THEME_REVISION_KIND_VALUES = ['publish', 'autosave', 'manual'] as const;
+
+/** How many days a preview link may be valid. */
+export const PREVIEW_LINK_DAYS_MAX = 30;
+
+/** How many valid preview links a theme may have at once. */
+export const PREVIEW_LINKS_MAX = 20;
+
+/** How often an open editor says that it is, and how long others see it after the last time. */
+export const THEME_PRESENCE = Object.freeze({ everySeconds: 20, lastsSeconds: 45 });
 
 /**
  * A template's key (storefront §5): a template type with an optional alternate name, such as
@@ -173,9 +187,98 @@ export const ThemePreviewSession = z
     description: 'Shows one theme with its unpublished changes.',
   });
 
+export const DuplicateThemeRequest = z
+  .strictObject({ name: z.string().trim().min(1).max(THEME_INSTANCE_NAME_MAX) })
+  .meta({ id: 'DuplicateThemeRequest' });
+
+const ChangedSection = z.object({
+  id: z.string(),
+  type: z.string(),
+  name: z.string().nullable().meta({ description: 'The merchant’s own name for it, if any.' }),
+});
+
+export const ThemeChanges = z
+  .object({
+    replaces: z
+      .object({ id: ThemeInstanceId, name: z.string() })
+      .nullable()
+      .meta({ description: 'For a draft: the published theme whose place it would take.' }),
+    settings: z.array(z.string()).meta({
+      description: 'For the published theme: the global settings that differ, by key.',
+    }),
+    templates: z
+      .array(
+        z.object({
+          key: TemplateKey,
+          added: z.array(ChangedSection),
+          removed: z.array(ChangedSection),
+          changed: z.array(ChangedSection),
+          reordered: z.boolean(),
+        }),
+      )
+      .meta({ description: 'For the published theme: the templates that differ, and how.' }),
+    problems: z.array(z.object({ path: z.string(), code: z.string(), message: z.string() })).meta({
+      description:
+        'What keeps the theme from being published: each problem’s path, as `publish` answers it.',
+    }),
+  })
+  .meta({ id: 'ThemeChanges', description: 'What publishing a theme would change (P5.4.2).' });
+
+export const ThemeRevision = z
+  .object({
+    id: ThemeRevisionId,
+    kind: z.enum(THEME_REVISION_KIND_VALUES).meta({
+      description:
+        '`publish`: the theme as it was published. `autosave`: unpublished changes that restoring ' +
+        'another revision replaced.',
+    }),
+    label: z.string().nullable(),
+    createdBy: z
+      .object({ name: z.string().nullable() })
+      .nullable()
+      .meta({ description: 'The member of staff; `null` for the platform.' }),
+    createdAt: Timestamp,
+  })
+  .meta({ id: 'ThemeRevision', description: 'A state of a theme, kept (THM-008).' });
+
+export const ThemeRevisionList = listOf(ThemeRevision).meta({ id: 'ThemeRevisionList' });
+
+export const PreviewLink = z
+  .object({ id: PreviewLinkId, createdAt: Timestamp, expiresAt: Timestamp })
+  .meta({ id: 'PreviewLink', description: 'A link that shows a theme to who has it (THM-011).' });
+
+export const PreviewLinkList = z
+  .object({ data: z.array(PreviewLink) })
+  .meta({ id: 'PreviewLinkList', description: 'The theme’s valid links, newest first.' });
+
+export const CreatePreviewLinkRequest = z
+  .strictObject({ expiresInDays: z.int().min(1).max(PREVIEW_LINK_DAYS_MAX) })
+  .meta({ id: 'CreatePreviewLinkRequest' });
+
+export const CreatedPreviewLink = z
+  .object({
+    link: PreviewLink,
+    token: z.string().meta({
+      description:
+        'Goes in the `preview` parameter of the store’s addresses. Answered once: only its hash ' +
+        'is stored.',
+    }),
+  })
+  .meta({ id: 'CreatedPreviewLink' });
+
+export const ThemePresence = z
+  .object({
+    others: z
+      .array(z.object({ name: z.string() }))
+      .meta({ description: 'Other members of staff with the theme open in the editor.' }),
+  })
+  .meta({ id: 'ThemePresence' });
+
 const storeParams = z.object({ storeId: StoreId });
 const instanceParams = storeParams.extend({ themeId: ThemeInstanceId });
 const templateParams = instanceParams.extend({ key: TemplateKey });
+const revisionParams = instanceParams.extend({ revisionId: ThemeRevisionId });
+const previewLinkParams = instanceParams.extend({ linkId: PreviewLinkId });
 
 const THEMES_PATH = '/admin/v1/stores/{storeId}/themes';
 const ONE_THEME_PATH = `${THEMES_PATH}/{themeId}`;
@@ -494,6 +597,156 @@ export const publishTheme = defineRoute({
   },
 });
 
+export const getThemeChanges = defineRoute({
+  operationId: 'getThemeChanges',
+  surface: 'admin',
+  method: 'GET',
+  path: `${ONE_THEME_PATH}/changes`,
+  summary: 'Get what publishing would change',
+  description:
+    'For the published theme, how its unpublished changes differ from what shoppers see; for a ' +
+    'draft, which theme it would replace. With the problems that keep it from being published.',
+  tags,
+  permission: 'themes:read',
+  params: instanceParams,
+  responses: { 200: ThemeChanges, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const discardThemeChanges = defineRoute({
+  operationId: 'discardThemeChanges',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/discard`,
+  summary: 'Discard a theme’s unpublished changes',
+  description:
+    'Deletes the working copy: the theme is again as it was last published. Its settings and ' +
+    'templates get new versions where they differed, so that an earlier `ETag` of theirs is ' +
+    'refused. Without unpublished changes, 409.',
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.changes_discarded',
+  params: instanceParams,
+  responses: { 200: ThemeInstance, 401: Problem, 403: Problem, 404: Problem, 409: Problem },
+});
+
+export const duplicateTheme = defineRoute({
+  operationId: 'duplicateTheme',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/duplicate`,
+  summary: 'Duplicate a theme',
+  description:
+    'Adds a draft with the settings and templates of the theme, its unpublished changes ' +
+    'included. Beyond the plan’s number of themes, 403 `plan_limit_exceeded`.',
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.duplicated',
+  params: instanceParams,
+  body: DuplicateThemeRequest,
+  responses: { 201: ThemeInstance, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
+});
+
+export const listThemeRevisions = defineRoute({
+  operationId: 'listThemeRevisions',
+  surface: 'admin',
+  method: 'GET',
+  path: `${ONE_THEME_PATH}/revisions`,
+  summary: 'List a theme’s revisions',
+  description: 'Newest first.',
+  tags,
+  permission: 'themes:read',
+  params: instanceParams,
+  query: z.object({ ...pageQuery }),
+  responses: { 200: ThemeRevisionList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
+});
+
+export const restoreThemeRevision = defineRoute({
+  operationId: 'restoreThemeRevision',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/revisions/{revisionId}/restore`,
+  summary: 'Restore a revision',
+  description:
+    'Makes the revision the theme’s unpublished state, to review and publish; shoppers see ' +
+    'nothing of it before. The unpublished state it replaces is kept as an `autosave` revision.',
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.revision_restored',
+  params: revisionParams,
+  responses: { 200: ThemeInstance, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const listPreviewLinks = defineRoute({
+  operationId: 'listPreviewLinks',
+  surface: 'admin',
+  method: 'GET',
+  path: `${ONE_THEME_PATH}/preview-links`,
+  summary: 'List a theme’s preview links',
+  tags,
+  permission: 'themes:read',
+  params: instanceParams,
+  responses: { 200: PreviewLinkList, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const createPreviewLink = defineRoute({
+  operationId: 'createPreviewLink',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/preview-links`,
+  summary: 'Create a preview link',
+  description:
+    'A token with which anyone sees the store in this theme, its unpublished changes included, ' +
+    'until it expires or is revoked. ' +
+    `A theme has at most ${String(PREVIEW_LINKS_MAX)} valid links: 409.`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.preview_link_created',
+  // The answer holds the token, which is stored nowhere.
+  idempotency: 'never',
+  params: instanceParams,
+  body: CreatePreviewLinkRequest,
+  responses: {
+    201: CreatedPreviewLink,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    422: Problem,
+  },
+});
+
+export const revokePreviewLink = defineRoute({
+  operationId: 'revokePreviewLink',
+  surface: 'admin',
+  method: 'DELETE',
+  path: `${ONE_THEME_PATH}/preview-links/{linkId}`,
+  summary: 'Revoke a preview link',
+  description: 'Whoever has the link sees nothing of the theme from now on.',
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.preview_link_revoked',
+  params: previewLinkParams,
+  responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const announceThemePresence = defineRoute({
+  operationId: 'announceThemePresence',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/presence`,
+  summary: 'Say that the editor is open',
+  description:
+    `An open editor calls this every ${String(THEME_PRESENCE.everySeconds)} seconds, and learns ` +
+    'who else has the theme open. It is kept for ' +
+    `${String(THEME_PRESENCE.lastsSeconds)} seconds; nobody is named while that is not possible.`,
+  tags,
+  permission: 'themes:read',
+  changesNothing: true,
+  idempotency: 'never',
+  params: instanceParams,
+  responses: { 200: ThemePresence, 401: Problem, 403: Problem, 404: Problem },
+});
+
 export const THEME_ROUTES = Object.freeze([
   getThemeCatalog,
   listThemes,
@@ -511,4 +764,13 @@ export const THEME_ROUTES = Object.freeze([
   patchThemeTemplate,
   createThemePreviewSession,
   publishTheme,
+  getThemeChanges,
+  discardThemeChanges,
+  duplicateTheme,
+  listThemeRevisions,
+  restoreThemeRevision,
+  listPreviewLinks,
+  createPreviewLink,
+  revokePreviewLink,
+  announceThemePresence,
 ] as const);

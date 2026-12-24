@@ -329,7 +329,7 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 
   A token the API refuses gets the "preview has expired" page. Live pages answer `frame-ancestors 'none'`.
 - The token travels in the URL, not in a cookie, because the preview runs inside a cross-site frame where cookies are unreliable. The SDK's `Link` primitive carries the token across navigations automatically.
-- **Shareable preview links** (THM-011) use the same mechanism with a longer-lived, revocable token.
+- **Shareable preview links** (THM-011, P5-WP4) use the same parameter with another token: 256 random bits, of which only the hash is stored, for one theme of one store. A link lasts between one and 30 days, a theme has at most 20 at a time, and a revoked link stops at the next page. It shows the theme as the editor does, unpublished changes included, and follows it when it is published. The address is shown once, when the link is made. The Storefront API looks such a token up in the store that the request is for, so a link never opens another store.
 
 ## 12. Visual editor
 
@@ -393,16 +393,17 @@ Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/
 ### 12.4 Working copies, publishing and revisions
 
 - Editing never touches what shoppers see. Opening the published theme in the editor edits its **working copy** — a draft theme instance linked to the published one, created on first edit.
-- **Autosave** persists every change to the working copy. **Discard** deletes the working copy.
+- **Autosave** persists every change to the working copy. **Discard** deletes the working copy. A draft has none: it is edited itself, and goes back through its history. Versions go on from the deleted copy's, so an `ETag` never names another document than the one it was given for.
 - **Publish** copies the working copy over the published instance in one database transaction, records a revision, emits `theme.published`, and removes the working copy. Publishing a different theme from the library swaps the `published` role in one transaction.
 - Since P3-WP2 the Admin API does this: a working copy starts with its instance's settings, templates and their versions, so a client's `ETag` stays valid across its creation, and the instance's settings and templates are read and written through it from then on. Every publish takes a per-store advisory lock first, so publishes of a store happen one after another, then locks the published row and the instance it publishes; an edit locks what it writes for share, so a publish waits for the edits in flight, and an edit that finds its working copy published meanwhile answers `409`. Publishing a draft that has a working copy (a theme that was published and edited, then replaced) publishes the working copy's state.
-- **Revisions** are snapshots taken at each publish (and on demand). Restoring a revision loads it into the working copy for review; it goes live only when published.
-- **Undo and redo** operate on the session's patch history (bounded to 100 changes) and flow through the same save and preview path.
+- **What publishing changes** is asked of the API (`GET /themes/{id}/changes`, P5-WP4) and shown before it is confirmed: the settings, and for each template the sections added, removed, changed and put in another order. The same answer lists what keeps the theme from being published. Publishing checks all of it again.
+- **Revisions** are snapshots of the settings and every template, taken at each publish. The first publish of the published instance also keeps the state before it, which nobody published, so that a store can go back to how it began. Restoring a revision loads it into the working copy, or into the draft itself, for review; it goes live only when published. The unpublished state it replaces is kept as an `autosave` revision, unless the newest revision already holds it, so restoring loses nothing and does not ask. A template that the revision does not know stays. Restoring what is published already leaves no working copy. Snapshots on demand (`manual`) have no use yet.
+- **Undo and redo** operate on the session's patch history (bounded to 100 changes) and flow through the same save and preview path. Since P5-WP4 they have buttons and the usual keys (Ctrl or ⌘ with Z, with Shift or Y to redo), except while a text field has focus, whose own typing the browser undoes, and inside the preview frame, whose keys the admin does not see. Undoing a change of another page shows that page. Publishing keeps the history; discarding and restoring start it anew.
 
 ### 12.5 Concurrency and permissions
 
-- Settings and each template carry a version. A save with a stale version is rejected; the editor reloads that part and re-applies local changes where they do not conflict, otherwise it shows the conflict.
-- A presence indicator warns when another staff member has the same theme open.
+- Settings and each template carry a version. A save with a stale version is rejected with the current state; the editor applies its own unsaved changes on top of it where they do not meet, saves them and says so. Otherwise it shows the conflict and offers the saved version (P5-WP4). Changes meet where both touch the same setting, or something and what holds it; a list, such as the order of the sections, is one place. Changes made before the other's stay in the history only where they do not meet either.
+- A presence indicator warns when another staff member has the same theme open. The editor says every 20 seconds that it is open (`POST /themes/{id}/presence`), and the answer names the others of the last 45. It is kept in Valkey only and is a hint: when Valkey is unreachable nobody is named, and versions still protect every change.
 - Editing requires `themes:write`; publishing requires `themes:publish`.
 
 ### 12.6 Guardrails

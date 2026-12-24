@@ -62,6 +62,8 @@ function requestFor(route: RouteContract): { url: string; body: unknown } {
     if (name === 'collectionId') return encodeTypeId('col', ids.next());
     if (name === 'jobId') return encodeTypeId('job', ids.next());
     if (name === 'themeId') return encodeTypeId('thi', ids.next());
+    if (name === 'revisionId') return encodeTypeId('trev', ids.next());
+    if (name === 'linkId') return encodeTypeId('pvl', ids.next());
     if (name === 'publishableKeyId') return encodeTypeId('pkey', ids.next());
     if (name === 'menuId') return encodeTypeId('menu', ids.next());
     if (name === 'orderId') return encodeTypeId('ord', ids.next());

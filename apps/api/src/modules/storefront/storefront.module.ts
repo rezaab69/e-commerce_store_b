@@ -37,7 +37,7 @@ import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
 import { MediaAccess, MediaModule } from '../media/index.ts';
 import { ProductFiltering, SearchModule } from '../search/index.ts';
 import { StoreDirectory, TenancyModule } from '../tenancy/index.ts';
-import { ThemesModule } from '../themes/index.ts';
+import { PreviewLinks, ThemesModule } from '../themes/index.ts';
 import { ContentModule, ShownMenus } from '../content/index.ts';
 import { StorefrontAdmission } from './application/admission.ts';
 import type { StoreLookup } from './application/ports.ts';
@@ -112,13 +112,23 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     {
       // Admits the requests of the Storefront API (runtime/http/endpoint.ts).
       provide: STOREFRONT_ACCESS,
-      inject: [API_ENV, CLOCK, StoreDirectory, DomainDirectory, CachedKeyLookup],
+      inject: [
+        API_ENV,
+        CLOCK,
+        StoreDirectory,
+        DomainDirectory,
+        CachedKeyLookup,
+        UnitOfWork,
+        PreviewLinks,
+      ],
       useFactory: (
         env: ApiEnv,
         clock: Clock,
         stores: StoreDirectory,
         domains: DomainDirectory,
         keys: CachedKeyLookup,
+        units: UnitOfWork,
+        links: PreviewLinks,
       ): StorefrontAccess =>
         new CredentialStorefrontAccess(
           new StorefrontAdmission({
@@ -127,6 +137,10 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
             keys,
             serviceKeys: parseKeyRing(env.STOREFRONT_SERVICE_KEYS),
             previewKeys: parseKeyRing(env.PREVIEW_TOKEN_KEYS),
+            sharedPreview: (storeId, token) =>
+              units.run({ storeId, actor: { kind: 'system', task: 'preview-link' } }, () =>
+                links.themeOf(token),
+              ),
           }),
         ),
     },

@@ -65,9 +65,9 @@ import {
   structureKey,
   structureOf,
   type StructureSection,
-  type ThemeText,
   typeNameIn,
 } from './structure.ts';
+import type { ThemeText } from '../themes/theme-text.ts';
 import { type StructureActions, useStructureActions } from './structure-actions.ts';
 import { useSortable } from './use-sortable.ts';
 

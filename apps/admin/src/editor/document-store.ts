@@ -7,6 +7,8 @@ import type { PreviewTarget } from '@sb/contracts/editor-bridge';
 import { applyPatch, compressPatch, type JsonPatch } from '@sb/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
+import { changedPlaces, touches } from './rebase.ts';
+
 export const HEADER_GROUP = 'group.header';
 export const FOOTER_GROUP = 'group.footer';
 /** The part that holds the theme's own settings. */
@@ -20,7 +22,8 @@ export const RUN_PAUSE_MS = 1_000;
 
 interface EditorPart {
   readonly document: unknown;
-  /** Of the document the API has, on which `unsaved` builds. */
+  /** The document the API has, on which `unsaved` builds, and its version. */
+  readonly base: unknown;
   readonly version: number;
   /** The changes the API does not have yet, in order; each is valid only whole. */
   readonly unsaved: readonly JsonPatch[];
@@ -57,14 +60,21 @@ export interface EditorState {
   /** Takes a part as the API has it, and drops the changes made to it here. */
   reset(part: string, document: unknown, version: number): void;
   /**
+   * Takes a part as someone else changed it, with the unsaved changes made to it here on top;
+   * `false`, and nothing done, when both changed the same place. What can no longer be undone
+   * without undoing their changes leaves the history.
+   */
+  rebase(part: string, document: unknown, version: number): boolean;
+  /**
    * Makes a change; `false`, and nothing done, when it does not fit the part. Changes one after
    * another with the same `run`, as typing in a field makes them, are one in the history.
    */
   change(part: string, patch: JsonPatch, run?: string): boolean;
-  undo(): void;
-  redo(): void;
-  /** The API has the first `changes` of a part's unsaved ones, and gave it `version`. */
-  saved(part: string, changes: number, version: number): void;
+  /** The part it changed; `null` when there is nothing to undo. */
+  undo(): string | null;
+  redo(): string | null;
+  /** The API has the first `changes` of a part's unsaved ones: `document`, at `version`. */
+  saved(part: string, changes: number, version: number, document: unknown): void;
   select(target: PreviewTarget | null): void;
   /** The preview shows `page`: what is selected on another page no longer is. */
   show(page: EditorPage): void;
@@ -95,6 +105,23 @@ function patchedParts(
 
 export type EditorStore = StoreApi<EditorState>;
 
+/**
+ * `history`, whose last change is the next to be used, without the changes to `part` that lead
+ * through one of `places`: the last one that touches them, and those reached only after it.
+ */
+function still(
+  history: readonly Change[],
+  part: string,
+  places: readonly string[],
+): readonly Change[] {
+  const lost = history.findLastIndex(
+    (change) => change.part === part && touches([...change.patch, ...change.inverse], places),
+  );
+  return lost === -1
+    ? history
+    : history.filter((change, index) => change.part !== part || index > lost);
+}
+
 /** Adds `change` to the run it continues. */
 function continued(earlier: Change, change: Change): Change {
   return {
@@ -115,10 +142,10 @@ export function createEditorStore(now: () => number = () => performance.now()): 
 
     load(part, document, version) {
       const current = get().parts[part];
-      if (current !== undefined && (current.unsaved.length > 0 || current.version >= version)) {
-        return;
+      if (current === undefined) get().reset(part, document, version);
+      else if (current.unsaved.length === 0 && current.version < version) {
+        get().rebase(part, document, version);
       }
-      get().reset(part, document, version);
     },
 
     reset(part, document, version) {
@@ -126,10 +153,32 @@ export function createEditorStore(now: () => number = () => performance.now()): 
       // Changed elsewhere: the history of this part no longer leads anywhere.
       const others = ({ part: changed }: Change) => changed !== part;
       set({
-        parts: { ...parts, [part]: { document, version, unsaved: [], running: false } },
+        parts: {
+          ...parts,
+          [part]: { document, base: document, version, unsaved: [], running: false },
+        },
         done: done.filter(others),
         undone: undone.filter(others),
       });
+    },
+
+    rebase(part, document, version) {
+      const { parts, done, undone } = get();
+      const current = parts[part];
+      if (current === undefined) return false;
+      const places = changedPlaces(current.base, document);
+      if (touches(current.unsaved.flat(), places)) return false;
+      const result = applyPatch(document, current.unsaved.flat());
+      if (!result.ok) return false;
+      set({
+        parts: {
+          ...parts,
+          [part]: { ...current, document: result.value.document, base: document, version },
+        },
+        done: still(done, part, places),
+        undone: still(undone, part, places),
+      });
+      return true;
     },
 
     change(part, patch, key) {
@@ -156,27 +205,29 @@ export function createEditorStore(now: () => number = () => performance.now()): 
     undo() {
       const { done, undone } = get();
       const last = done.at(-1);
-      if (last === undefined) return;
+      if (last === undefined) return null;
       const result = patchedParts(get(), last.part, last.inverse);
-      if (result === null) return;
+      if (result === null) return null;
       set({ parts: result.parts, done: done.slice(0, -1), undone: [...undone, last] });
+      return last.part;
     },
 
     redo() {
       const { done, undone } = get();
       const last = undone.at(-1);
-      if (last === undefined) return;
+      if (last === undefined) return null;
       const result = patchedParts(get(), last.part, last.patch);
-      if (result === null) return;
+      if (result === null) return null;
       set({ parts: result.parts, done: [...done, last], undone: undone.slice(0, -1) });
+      return last.part;
     },
 
-    saved(part, changes, version) {
+    saved(part, changes, version, document) {
       const { parts } = get();
       const current = parts[part];
       if (current === undefined) return;
       const unsaved = current.unsaved.slice(changes);
-      set({ parts: { ...parts, [part]: { ...current, version, unsaved } } });
+      set({ parts: { ...parts, [part]: { ...current, base: document, version, unsaved } } });
     },
 
     select(target) {

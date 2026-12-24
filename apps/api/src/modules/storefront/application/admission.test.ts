@@ -20,6 +20,8 @@ const storeB = '0193c0a0-0000-7000-8000-00000000000b' as Uuid;
 const theme = '0193c0a0-0000-7000-8000-0000000000e1' as Uuid;
 const staff = '0193c0a0-0000-7000-8000-0000000000f1' as Uuid;
 const serviceKeys = parseKeyRing(`s1:${'11'.repeat(32)}`);
+/** The token of a preview link of store A. */
+const LINK = 'l'.repeat(43);
 const previewKeys = parseKeyRing(`p1:${'22'.repeat(32)}`);
 const KEY_A = `pk_${'a'.repeat(32)}`;
 const KEY_B = `pk_${'b'.repeat(32)}`;
@@ -60,6 +62,7 @@ function setup(status: StoreProfile['status'] = 'active') {
     clock,
     serviceKeys,
     previewKeys,
+    sharedPreview: (id, token) => Promise.resolve(id === storeA && token === LINK ? theme : null),
     stores: {
       storeAt: (hostname) => Promise.resolve(hostname === 'lamps.stores.localhost' ? storeA : null),
       profile: (id) => Promise.resolve(id === storeA || id === storeB ? profile(id, status) : null),
@@ -239,6 +242,17 @@ describe('every request', () => {
       expect((await admit({ publishableKey: KEY_A }, true)).ok).toBe(true);
     },
   );
+
+  it('sees the draft that a shared link opens, in that link’s store only', async () => {
+    const { admit } = setup();
+    expect(await admit({ publishableKey: KEY_A, previewToken: LINK })).toMatchObject({
+      value: { previewThemeId: theme },
+    });
+    const inOther = service({ storeId: encodeTypeId(ID_PREFIXES.store, storeB) });
+    expect(await admit({ serviceToken: inOther, previewToken: LINK })).toMatchObject({
+      error: { code: 'unauthenticated' },
+    });
+  });
 
   it('sees the draft its preview token names, in that token’s store only', async () => {
     const { admit, clock } = setup();

@@ -17,7 +17,8 @@ import { useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { EditorStore } from './document-store.ts';
-import { readTemplate, sameTarget, structureOf, type ThemeText } from './structure.ts';
+import type { ThemeText } from '../themes/theme-text.ts';
+import { readTemplate, sameTarget, structureOf } from './structure.ts';
 
 export interface StructureActions {
   /** What the last change did, for screen readers. */
