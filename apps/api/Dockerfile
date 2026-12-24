@@ -12,7 +12,7 @@
 # its migrations, which the pre-deploy migration job runs (infrastructure §6.3).
 
 # ---- Build: compile the API, then keep only its production dependencies ----------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 
 # The version in package.json's packageManager field; tools/ci checks that they agree.
 ARG PNPM_VERSION=12.21.0
@@ -35,7 +35,7 @@ RUN rm -rf node_modules apps/*/node_modules packages/*/node_modules themes/*/nod
  && pnpm install --frozen-lockfile --offline --ignore-scripts --prod --filter @sb/api...
 
 # ---- Runtime --------------------------------------------------------------------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS runtime
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS runtime
 
 ENV NODE_ENV=production \
     APP_ENV=production \

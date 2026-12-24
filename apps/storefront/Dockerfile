@@ -8,7 +8,7 @@
 # APP_ENV=production, which requires STORES_DOMAIN (apps/storefront/.env.example).
 
 # ---- Build ----------------------------------------------------------------------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
 
 # The version in package.json's packageManager field; tools/ci checks that they agree.
 ARG PNPM_VERSION=12.21.0
@@ -28,7 +28,7 @@ RUN pnpm install --frozen-lockfile --offline --ignore-scripts --filter @sb/store
  && pnpm --filter @sb/storefront build
 
 # ---- Runtime --------------------------------------------------------------------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS storefront
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS storefront
 
 # HOSTNAME 0.0.0.0, not a specific address: Next.js 16.4 keeps proxy rewrites inside the server
 # only when started on localhost or 0.0.0.0 (tech stack §3.9).
