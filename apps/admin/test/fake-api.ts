@@ -3,6 +3,7 @@
 // typed client builds them, so that the screens' error handling is what runs.
 import { ApiError } from '@sb/api-client';
 import { type Problem, ROLE_DEFINITIONS } from '@sb/contracts';
+import { applyPatch } from '@sb/core';
 import { vi } from 'vitest';
 
 import type { AdminApi, Answer, Me, MeStore } from '../src/api.ts';
@@ -222,6 +223,21 @@ export const THEME_SETTINGS: Answer<'getThemeSettings'> = {
   version: 4,
 };
 
+/** A section type that goes in every template, unless told otherwise. */
+function sectionType(name: string, rules: Readonly<Record<string, unknown>> = {}) {
+  return {
+    name,
+    settings: {},
+    blocks: [],
+    maxBlocks: null,
+    maxPerTemplate: null,
+    templates: null,
+    presets: [],
+    loader: false,
+    ...rules,
+  };
+}
+
 /** A manifest with a setting of most kinds, in the shape `buildManifest` writes. */
 const THEME_MANIFEST: Answer<'getThemeManifest'> = {
   locale: 'en',
@@ -274,12 +290,26 @@ const THEME_MANIFEST: Answer<'getThemeManifest'> = {
     ],
     colorSchemes: ['default', 'inverse'],
     sections: {
-      header: { name: 'sections.header.name' },
-      footer: { name: 'Footer' },
-      hero: { name: 'sections.hero.name' },
-      'rich-text': { name: 'Rich text' },
+      header: sectionType('sections.header.name', {
+        templates: ['group.header'],
+        maxPerTemplate: 1,
+      }),
+      footer: sectionType('Footer', { templates: ['group.footer'], maxPerTemplate: 1 }),
+      hero: sectionType('sections.hero.name', {
+        blocks: ['slide'],
+        maxBlocks: 3,
+        presets: [
+          {
+            name: 'Slideshow',
+            settings: { height: 70 },
+            blocks: [{ type: 'slide', settings: {} }],
+          },
+          { name: 'Tall hero', settings: { height: 100 }, blocks: [] },
+        ],
+      }),
+      'rich-text': sectionType('Rich text'),
     },
-    blocks: { slide: { name: 'Slide' } },
+    blocks: { slide: { name: 'Slide', settings: {}, limit: null } },
     migrations: [],
   },
   messages: {
@@ -855,6 +885,12 @@ export const EMAIL_MESSAGE: Answer<'listEmailMessages'>['data'][number] = {
 
 /** The default answers: a signed-in owner of one store. Override per test. */
 function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
+  const templates = new Map(
+    Object.entries(THEME_TEMPLATES).map(([key, document]): [string, Answer<'getThemeTemplate'>] => [
+      key,
+      { key, document, version: 1, updatedAt: '2026-12-01T09:00:00.000Z' },
+    ]),
+  );
   return {
     getVersion: () => Promise.resolve({ service: 'api', version: '1.2.3', commit: null }),
     getMe: () => Promise.resolve(me()),
@@ -932,11 +968,33 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getTheme: () => Promise.resolve(THEME_INSTANCE),
     getThemeSettings: () => Promise.resolve(THEME_SETTINGS),
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
+    listThemeTemplates: () =>
+      Promise.resolve({
+        data: [...templates.values()].map(({ key, version, updatedAt }) => ({
+          key,
+          version,
+          updatedAt,
+        })),
+      }),
     getThemeTemplate: ({ params: { key } }) => {
-      const document = THEME_TEMPLATES[key];
-      return document === undefined
+      const template = templates.get(key);
+      return template === undefined
         ? Promise.reject(problem(404, { code: 'not_found' }))
-        : Promise.resolve({ key, document, version: 1, updatedAt: '2026-12-01T09:00:00.000Z' });
+        : Promise.resolve(template);
+    },
+    // Changes what it answers from then on, as the API does.
+    patchThemeTemplate: ({ params: { key }, expectedVersion, body }) => {
+      const template = templates.get(key);
+      if (template === undefined) return Promise.reject(problem(404, { code: 'not_found' }));
+      if (template.version !== expectedVersion) {
+        return Promise.reject(problem(412, { code: 'version_conflict' }));
+      }
+      const applied = applyPatch(template.document, body.patch);
+      if (!applied.ok) return Promise.reject(problem(422, { code: 'validation_error' }));
+      const document = applied.value.document as Record<string, unknown>;
+      const changed = { ...template, document, version: template.version + 1 };
+      templates.set(key, changed);
+      return Promise.resolve(changed);
     },
     createThemePreviewSession: () =>
       Promise.resolve({ token: 'v1.test.token.mac', expiresAt: '2026-12-01T10:00:00.000Z' }),

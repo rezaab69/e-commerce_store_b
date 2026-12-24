@@ -50,6 +50,13 @@ function fromPreview(
 const target = (template: string, sectionId: string, blockId: string | null = null) =>
   ({ template, sectionId, blockId }) satisfies PreviewTarget;
 
+/** The rows of a part of the structure, without the buttons that change them. */
+const rowsOf = (group: HTMLElement) =>
+  within(group)
+    .getAllByRole('button')
+    .filter((button) => button.hasAttribute('aria-keyshortcuts'))
+    .map(({ textContent }) => textContent);
+
 const current = () =>
   screen
     .getAllByRole('button')
@@ -67,11 +74,7 @@ describe('the visual editor (P5-WP1)', () => {
     );
     const home = await screen.findByRole('region', { name: 'Home page' });
     await within(home).findByRole('button', { name: 'Hero' });
-    expect(
-      within(home)
-        .getAllByRole('button')
-        .map(({ textContent }) => textContent),
-    ).toEqual(['Hero', 'Slide', 'SlideHidden', 'Rich textHidden']);
+    expect(rowsOf(home)).toEqual(['Hero', 'Slide', 'SlideHidden', 'Rich textHidden']);
     const header = screen.getByRole('region', { name: 'Header' });
     expect(within(header).getByRole('button', { name: 'Site header' })).toBeTruthy();
     // It has the window to itself.
@@ -225,5 +228,252 @@ describe('the visual editor (P5-WP1)', () => {
       expect(document.querySelector('h1, h2')).not.toBeNull();
     });
     expect(api.createThemePreviewSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('editing the structure (P5-WP2)', () => {
+  const OPENED: PreviewMessage = { type: 'ready', path: '/', template: 'index' };
+
+  async function openEditor(api = fakeApi()) {
+    const rendered = renderAdmin(EDITOR, api);
+    await frame();
+    fromPreview(OPENED);
+    const home = await screen.findByRole('region', { name: 'Home page' });
+    await within(home).findByRole('button', { name: 'Hero' });
+    return { ...rendered, home };
+  }
+
+  type Opened = Awaited<ReturnType<typeof openEditor>>;
+
+  async function choose(
+    { user }: Pick<Opened, 'user'>,
+    opener: string,
+    item: string | RegExp,
+  ): Promise<void> {
+    await user.click(screen.getByRole('button', { name: opener }));
+    await user.click(await screen.findByRole('menuitem', { name: item }));
+  }
+
+  const announced = () => {
+    const structure = screen.getByRole('navigation', { name: 'Structure' });
+    return within(structure).getByRole('status').textContent;
+  };
+  const patches = (api: Opened['api']) =>
+    vi.mocked(api.patchThemeTemplate).mock.calls.map(([{ params, expectedVersion, body }]) => ({
+      key: params.key,
+      expectedVersion,
+      patch: body.patch,
+    }));
+  const lastSent = () => sent.map(({ message }) => message).at(-1);
+
+  it('adds a section from the catalog, saves it, and renders the preview again', async () => {
+    const opened = await openEditor();
+    const { api, home } = opened;
+    await choose(opened, 'Add section to Home page', 'Slideshow');
+
+    expect(rowsOf(home)).toEqual([
+      'Hero',
+      'Slide',
+      'SlideHidden',
+      'Rich textHidden',
+      'Hero',
+      'Slide',
+    ]);
+    const row = within(home).getAllByRole('button', { name: 'Hero' })[1];
+    await waitFor(() => {
+      expect(document.activeElement).toBe(row);
+    });
+    expect(row?.getAttribute('aria-current')).toBe('true');
+    expect(announced()).toBe('Hero added, 3 of 3');
+    await waitFor(() => {
+      expect(lastSent()).toMatchObject({ type: 'refresh' });
+    });
+    const [saved] = patches(api);
+    expect(saved).toMatchObject({ key: 'index', expectedVersion: 1 });
+    expect(saved?.patch[0]).toMatchObject({ value: { type: 'hero', settings: { height: 70 } } });
+  });
+
+  it('says why a section or block cannot be added, where it can be read', async () => {
+    const opened = await openEditor();
+    const { user, api } = opened;
+    await user.click(screen.getByRole('button', { name: 'Add section to Header' }));
+    const header = await screen.findByRole('menuitem', { name: /Site header/ });
+    expect(header.getAttribute('aria-disabled')).toBe('true');
+    expect(header.textContent).toContain('There can be only one');
+    await user.click(header);
+    await user.keyboard('{Escape}');
+
+    await choose(opened, 'Add block to Hero', 'Slide');
+    await user.click(screen.getByRole('button', { name: 'Add block to Hero' }));
+    const slide = await screen.findByRole('menuitem', { name: /Slide/ });
+    expect(slide.textContent).toContain('This section has at most 3 blocks');
+    await waitFor(() => {
+      expect(patches(api).map(({ key }) => key)).toEqual(['index']);
+    });
+  });
+
+  it('moves by key and by menu, keeps focus, and says where the element is', async () => {
+    const opened = await openEditor();
+    const { user, home, api } = opened;
+    const hero = within(home).getByRole('button', { name: 'Hero' });
+    hero.focus();
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(rowsOf(home)).toEqual(['Rich textHidden', 'Hero', 'Slide', 'SlideHidden']);
+    expect(document.activeElement?.textContent).toBe('Hero');
+    expect(announced()).toBe('Hero moved, now 2 of 2');
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+    expect(announced()).toBe('Hero is last already');
+
+    await choose(opened, 'Actions for Hero', /Move up/);
+    expect(rowsOf(home)[0]).toBe('Hero');
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Hero');
+    });
+    await waitFor(() => {
+      expect(patches(api)).toEqual([
+        {
+          key: 'index',
+          expectedVersion: 1,
+          patch: [{ op: 'move', from: '/order/0', path: '/order/1' }],
+        },
+        {
+          key: 'index',
+          expectedVersion: 2,
+          patch: [{ op: 'move', from: '/order/1', path: '/order/0' }],
+        },
+      ]);
+    });
+  });
+
+  it('duplicates, hides, shows and renames', async () => {
+    const opened = await openEditor();
+    const { user, home } = opened;
+    await choose(opened, 'Actions for Rich text', 'Show');
+    expect(announced()).toBe('Rich text shown');
+    await choose(opened, 'Actions for Rich text', 'Hide');
+    expect(rowsOf(home).at(-1)).toBe('Rich textHidden');
+
+    await choose(opened, 'Actions for Rich text', 'Rename');
+    const dialog = await screen.findByRole('dialog', { name: 'Rename Rich text' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'About us{Enter}');
+    expect(rowsOf(home).at(-1)).toBe('About usHidden');
+    expect(announced()).toBe('Now called About us');
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('About usHidden');
+    });
+    await user.keyboard('{Enter}');
+    expect(screen.getByText('Kind: Rich text')).toBeTruthy();
+
+    await choose(opened, 'Actions for About us', 'Duplicate');
+    expect(rowsOf(home).slice(-2)).toEqual(['About usHidden', 'About usHidden']);
+    expect(announced()).toBe('About us duplicated, the copy is 3 of 3');
+  });
+
+  it('removes once confirmed, and moves focus to what is left', async () => {
+    const opened = await openEditor();
+    const { user, home } = opened;
+    await user.click(within(home).getByRole('button', { name: 'Hero' }));
+    await choose(opened, 'Actions for Hero', 'Remove');
+    const dialog = await screen.findByRole('alertdialog', { name: 'Remove Hero?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(rowsOf(home)).toHaveLength(4);
+    await choose(opened, 'Actions for Hero', 'Remove');
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+
+    expect(rowsOf(home)).toEqual(['Rich textHidden']);
+    expect(announced()).toBe('Hero removed');
+    expect(current()).toEqual(['Theme settings']);
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Rich textHidden');
+    });
+    await choose(opened, 'Actions for Rich text', 'Remove');
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(within(home).getByText('No sections')).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe('Add section to Home page');
+    });
+  });
+
+  it('keeps what could not be saved, and saves it when tried again', async () => {
+    const api = fakeApi();
+    vi.mocked(api.patchThemeTemplate).mockRejectedValueOnce(
+      problem(503, { code: 'provider_unavailable' }),
+    );
+    const opened = await openEditor(api);
+    const { user, home } = opened;
+    await choose(opened, 'Actions for Rich text', 'Show');
+    expect(await screen.findByText('Your changes to Home page are not saved')).toBeTruthy();
+    expect(rowsOf(home).at(-1)).toBe('Rich text');
+
+    // Leaving would lose them.
+    await user.click(screen.getByRole('link', { name: 'Exit the editor' }));
+    await user.click(await screen.findByRole('button', { name: /^(Stay|Keep editing)/ }));
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => {
+      expect(screen.queryByText('Your changes to Home page are not saved')).toBeNull();
+    });
+    expect(patches(api)).toHaveLength(2);
+  });
+
+  it('loads the saved version when someone else changed the page', async () => {
+    const api = fakeApi();
+    const opened = await openEditor(api);
+    const { user, home } = opened;
+    // Another window hides the hero.
+    await api.patchThemeTemplate({
+      params: { storeId: IDS.store, themeId: IDS.themeInstance, key: 'index' },
+      expectedVersion: 1,
+      body: { patch: [{ op: 'add', path: '/sections/main/disabled', value: true }] },
+    });
+    await choose(opened, 'Actions for Rich text', 'Show');
+    expect(await screen.findByText('Home page was changed elsewhere')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Load the saved version' }));
+    await waitFor(() => {
+      expect(rowsOf(home)).toEqual(['HeroHidden', 'Slide', 'SlideHidden', 'Rich textHidden']);
+    });
+    expect(screen.queryByText('Home page was changed elsewhere')).toBeNull();
+    await choose(opened, 'Actions for Rich text', 'Show');
+    await waitFor(() => {
+      expect(patches(api).at(-1)).toMatchObject({ expectedVersion: 2 });
+    });
+  });
+
+  it('shows the structure without a way to change it to someone who may only read', async () => {
+    const reader = me({ stores: [storeOfMe({ permissions: ['store:read', 'themes:read'] })] });
+    await openEditor(fakeApi({ getMe: () => Promise.resolve(reader) }));
+    expect(screen.queryByRole('button', { name: /^(Actions for|Add )/ })).toBeNull();
+  });
+
+  it('switches templates by opening a page of theirs, and lets one choose which', async () => {
+    const api = fakeApi();
+    const { user } = await openEditor(api);
+    const switchTo = async (name: string) => {
+      await user.click(screen.getByRole('combobox', { name: 'Template' }));
+      await user.click(await screen.findByRole('option', { name }));
+    };
+    await switchTo('Product');
+    await waitFor(() => {
+      expect(lastSent()).toMatchObject({ type: 'navigate' });
+    });
+    const { path } = lastSent() as { path: string };
+    expect(path).toMatch(/^\/products\/.+/);
+    fromPreview({ type: 'ready', path, template: 'product' });
+    expect(await screen.findByRole('region', { name: 'Product' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Choose the product to show' }));
+    const picker = await screen.findByRole('dialog', { name: 'Choose the product to show' });
+    const options = await within(picker).findAllByRole('radio');
+    await user.click(options[1] ?? picker);
+    await user.click(within(picker).getByRole('button', { name: 'Show in the preview' }));
+    const other = lastSent() as { path: string };
+    expect(other.path).not.toBe(path);
+    fromPreview({ type: 'ready', path: other.path, template: 'product' });
+
+    // Back and forth, the page seen last is the one shown.
+    await switchTo('Home page');
+    expect(lastSent()).toMatchObject({ type: 'navigate', path: '/' });
+    fromPreview(OPENED);
+    await switchTo('Product');
+    expect(lastSent()).toMatchObject({ type: 'navigate', path: other.path });
   });
 });

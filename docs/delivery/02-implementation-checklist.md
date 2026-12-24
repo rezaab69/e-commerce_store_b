@@ -25,7 +25,7 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 9 | 1 | In progress |
+| P5 | Visual builder, content and domains | 9 | 2 | In progress |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
@@ -2034,12 +2034,22 @@ Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor.spec.ts`, desktop 
 
 **Covers:** THM-005 · **Depends on:** P5-WP1 · **Spec:** [Storefront §12][theme] · [Tech stack §3.4][stack]
 
-- [ ] P5.2.1 — Drag-and-drop library chosen by a spike against NFR-A11Y-02 and recorded in the tech-stack document
-- [ ] P5.2.2 — Structure tree: header group, template sections, footer group, nested blocks
-- [ ] P5.2.3 — Operations: add from the catalog with presets, remove, duplicate, hide, rename, reorder — by pointer and by keyboard
-- [ ] P5.2.4 — Schema constraints applied in the interface and on the server
-- [ ] P5.2.5 — Template switcher with a preview-resource picker
-- [ ] Verify — end to end, a home page is built from an empty template using only the keyboard
+- [x] P5.2.1 — Drag-and-drop library chosen by a spike against NFR-A11Y-02 and recorded in the tech-stack document
+- [x] P5.2.2 — Structure tree: header group, template sections, footer group, nested blocks
+- [x] P5.2.3 — Operations: add from the catalog with presets, remove, duplicate, hide, rename, reorder — by pointer and by keyboard
+- [x] P5.2.4 — Schema constraints applied in the interface and on the server
+- [x] P5.2.5 — Template switcher with a preview-resource picker
+- [x] Verify — end to end, a home page is built from an empty template using only the keyboard
+
+Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor-structure.spec.ts`, desktop and mobile, against development servers: with the keyboard alone the default home page is emptied, then built from sections that are added, moved, named, duplicated and hidden, and is the same after loading it again.
+
+- **Library:** Pragmatic drag and drop, for the pointer only (tech stack §3.4). Moving by key or menu is a command of our own on the same change.
+- **Names** are a new optional `name` of sections and blocks in the template document (storefront §5 rule 9). The format's version stays 1: older documents are valid as they are.
+- **The catalog offers sections without presets too**, with their defaults. Otherwise the header and footer, which have none, could be removed and never added again.
+- **Removing asks first**, as undo has no button before P5-WP4; reconsider there.
+- **Changes are saved at once**, part of what P5.4.1 calls autosave, since a structural change is seen only once it is saved (storefront §12.3). The unsaved indicator, undo buttons and discard stay in P5-WP4. After a version conflict the editor offers the saved version; applying the changes again on top of it is P5.4.6.
+- **Moves stay among siblings:** a block cannot be dragged to another section.
+- **No preview yet** for the page, blog and article templates: the store has nothing to show with them before P5-WP6, so the switcher lists them as unavailable.
 
 ### P5-WP3 — Inspector and inputs
 

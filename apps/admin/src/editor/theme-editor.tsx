@@ -1,9 +1,10 @@
 // The visual editor (UX §6.2; storefront §12; P5-WP1): the structure at the inline start, the
 // store itself in the middle and the inspector at the inline end. On narrow screens the two side
-// panes open over the preview. This package is its foundation: what is selected and shown, and
-// the document store that later packages change through (P5-WP2 to P5-WP4).
-import { ManifestStructure } from '@sb/contracts';
+// panes open over the preview. The structure can be changed (P5-WP2): each change is saved to the
+// working copy at once, and the preview is then rendered again. Settings come with P5-WP3.
+import { type JsonPatchBody, ManifestStructure } from '@sb/contracts';
 import type { PreviewMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
+import type { IdGenerator } from '@sb/core';
 import type { Messages } from '@sb/i18n';
 import {
   Badge,
@@ -16,8 +17,9 @@ import {
   SelectTrigger,
   SelectValue,
   Skeleton,
+  useToast,
 } from '@sb/ui';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeftIcon,
@@ -28,7 +30,7 @@ import {
   SmartphoneIcon,
   TabletIcon,
 } from 'lucide-react';
-import { type JSX, useEffect, useMemo, useRef, useState } from 'react';
+import { type JSX, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
@@ -39,19 +41,27 @@ import {
   themeManifestQuery,
   themePreviewQuery,
   themeQuery,
+  themesQuery,
   themeTemplateQuery,
 } from '../api.ts';
+import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { storefrontUrl } from '../env.ts';
+import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
 import {
   createEditorStore,
   type EditorStore,
   FOOTER_GROUP,
   HEADER_GROUP,
+  isDirty,
 } from './document-store.ts';
 import { type Device, DEVICES, type Zoom, ZOOMS } from './frame-layout.ts';
 import { PreviewFrame, type PreviewHandle } from './preview-frame.tsx';
-import { sameTarget, StructureTree, structureOf, type ThemeText } from './structure-tree.tsx';
+import { can } from '../shell/navigation.ts';
+import { createSaver } from './saver.ts';
+import { sameTarget, structureOf, type ThemeText } from './structure.ts';
+import { StructureTree } from './structure-tree.tsx';
+import { TemplateSwitcher } from './template-switcher.tsx';
 
 const DEVICE_ICONS = { desktop: MonitorIcon, tablet: TabletIcon, mobile: SmartphoneIcon };
 
@@ -59,9 +69,11 @@ interface EditorProps {
   readonly api: AdminApi;
   readonly store: MeStore;
   readonly themeId: string;
+  /** Identifiers for new sections and blocks. */
+  readonly ids: IdGenerator;
 }
 
-export function ThemeEditor({ api, store, themeId }: EditorProps): JSX.Element {
+export function ThemeEditor({ api, store, themeId, ids }: EditorProps): JSX.Element {
   const t = useTranslations('admin.editor');
   const locale = useLocale();
   const theme = useQuery(themeQuery(api, store.id, themeId));
@@ -115,6 +127,7 @@ export function ThemeEditor({ api, store, themeId }: EditorProps): JSX.Element {
       api={api}
       store={store}
       themeId={themeId}
+      ids={ids}
       name={theme.data.name}
       role={theme.data.role}
       text={text}
@@ -127,7 +140,7 @@ export function ThemeEditor({ api, store, themeId }: EditorProps): JSX.Element {
 
 /** Keeps the store's parts of the page as the API has them; their queries, to load them again. */
 function useTemplates(
-  { api, store, themeId }: EditorProps,
+  { api, store, themeId }: Omit<EditorProps, 'ids'>,
   editor: EditorStore,
   template: string,
 ): { readonly error: Error | null; readonly refetch: () => void } {
@@ -170,19 +183,22 @@ const TEMPLATE_NAMES: Readonly<
   '404': 'notFound',
 };
 
-function useTemplateName(template: string): string {
+function useTemplateNames(): (template: string) => string {
   const t = useTranslations('admin.editor');
-  const [type = '', alternate] = template.split('.');
-  const key = TEMPLATE_NAMES[type];
-  // A type this version of the admin does not know keeps its own name.
-  const name = key === undefined ? type : t(`templates.${key}`);
-  return alternate === undefined ? name : t('alternate', { type: name, name: alternate });
+  return (template) => {
+    const [type = '', alternate] = template.split('.');
+    const key = TEMPLATE_NAMES[type];
+    // A type this version of the admin does not know keeps its own name.
+    const name = key === undefined ? type : t(`templates.${key}`);
+    return alternate === undefined ? name : t('alternate', { type: name, name: alternate });
+  };
 }
 
 function Editor({
   api,
   store,
   themeId,
+  ids,
   name,
   role,
   text,
@@ -203,8 +219,12 @@ function Editor({
   const page = useStore(editor, (state) => state.page);
   const selection = useStore(editor, (state) => state.selection);
   const templates = useTemplates({ api, store, themeId }, editor, page.template);
-  const templateName = useTemplateName(page.template);
+  const pages = useStore(editor, (state) => state.pages);
+  const nameOf = useTemplateNames();
   const previewRef = useRef<PreviewHandle>(null);
+  const saving = useSaving({ api, store, themeId }, editor, () => {
+    previewRef.current?.send({ type: 'refresh' });
+  });
   const [start, setStart] = useState({ attempt: 0, path: '/' });
   const [opened, setOpened] = useState(token);
   const [device, setDevice] = useState<Device>('desktop');
@@ -251,7 +271,17 @@ function Editor({
         </Button>
         <h1 className="truncate text-sm font-semibold">{name}</h1>
         <Badge tone={role === 'published' ? 'success' : 'neutral'}>{t(`roles.${role}`)}</Badge>
-        <p className="text-sm text-fg-muted">{t('page', { template: templateName })}</p>
+        <TemplateSwitcher
+          api={api}
+          store={store}
+          themeId={themeId}
+          template={page.template}
+          nameOf={nameOf}
+          lastPageOf={(template) => pages[template]}
+          onOpen={(path) => {
+            previewRef.current?.send({ type: 'navigate', path });
+          }}
+        />
         <div className="ms-auto flex flex-wrap items-center gap-2">
           <PaneToggle pane="structure" open={pane} onChange={setPane} label={t('structure')} />
           <PaneToggle pane="inspector" open={pane} onChange={setPane} label={t('inspector')} />
@@ -307,6 +337,7 @@ function Editor({
           </Button>
         </div>
       </header>
+      <UnsavedChanges when={saving.unsaved} />
       <div className="relative flex min-h-0 flex-1">
         <nav
           id="editor-structure"
@@ -314,14 +345,18 @@ function Editor({
           data-open={pane === 'structure'}
           className="hidden w-64 shrink-0 overflow-y-auto border-e border-border bg-surface p-2 data-[open=true]:absolute data-[open=true]:inset-y-0 data-[open=true]:start-0 data-[open=true]:z-10 data-[open=true]:block data-[open=true]:shadow-lg lg:static! lg:block lg:shadow-none!"
         >
+          <SavingFailures nameOf={nameOf} {...saving} />
           {templates.error === null ? (
             <StructureTree
+              editor={editor}
               parts={parts}
               template={page.template}
-              templateName={templateName}
+              templateName={nameOf(page.template)}
               text={text}
               selection={selection}
               onSelect={select}
+              editable={can(store, 'themes:write')}
+              nextId={() => ids.next()}
             />
           ) : (
             <ListFailed error={templates.error} retry={templates.refetch} />
@@ -360,6 +395,126 @@ function Editor({
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+interface Saving {
+  /** What could not be saved, by part. */
+  readonly failures: Readonly<Record<string, unknown>>;
+  /** Whether the API lacks any change. */
+  readonly unsaved: boolean;
+  readonly retry: (part: string) => void;
+  /** Gives up the changes to a part, and takes it as the API has it. */
+  readonly reload: (part: string) => Promise<void>;
+}
+
+/** Saves every change to the working copy as it is made; `onSaved` once a part is saved. */
+function useSaving(
+  { api, store, themeId }: Omit<EditorProps, 'ids'>,
+  editor: EditorStore,
+  onSaved: () => void,
+): Saving {
+  const queryClient = useQueryClient();
+  const saved = useEffectEvent(onSaved);
+  const [saver] = useState(() =>
+    createSaver({
+      editor,
+      save: async (key, version, patch) => {
+        const answer = await api.patchThemeTemplate({
+          params: { storeId: store.id, themeId, key },
+          expectedVersion: version,
+          body: { patch: patch as JsonPatchBody },
+        });
+        queryClient.setQueryData(themeTemplateQuery(api, store.id, themeId, key).queryKey, answer);
+        return answer.version;
+      },
+    }),
+  );
+  useEffect(
+    () =>
+      saver.start(() => {
+        saved();
+        // The themes screen says whether there is something to publish.
+        for (const { queryKey } of [
+          themeQuery(api, store.id, themeId),
+          themesQuery(api, store.id),
+        ]) {
+          void queryClient.invalidateQueries({ queryKey, exact: true, refetchType: 'none' });
+        }
+      }),
+    [saver, api, store.id, themeId, queryClient],
+  );
+  return {
+    failures: useStore(saver.state, (state) => state.failures),
+    unsaved: useStore(editor, isDirty),
+    retry: (part) => {
+      saver.retry(part);
+    },
+    reload: async (part) => {
+      const answer = await queryClient.query({
+        ...themeTemplateQuery(api, store.id, themeId, part),
+        staleTime: 0,
+      });
+      editor.getState().reset(part, answer.document, answer.version);
+      saver.retry(part);
+    },
+  };
+}
+
+/** Changes that could not be saved: try again, or give them up when that cannot help. */
+function SavingFailures({
+  failures,
+  nameOf,
+  retry,
+  reload,
+}: Omit<Saving, 'unsaved'> & {
+  readonly nameOf: (template: string) => string;
+}): JSX.Element {
+  const t = useTranslations('admin.editor');
+  const describeFailure = useDescribeFailure();
+  const toast = useToast();
+  const partName = (part: string) =>
+    part === HEADER_GROUP
+      ? t('headerGroup')
+      : part === FOOTER_GROUP
+        ? t('footerGroup')
+        : nameOf(part);
+  return (
+    <div className="flex flex-col gap-2 not-empty:mb-4">
+      {Object.entries(failures).map(([part, error]) => {
+        const code = problemCodeOf(error);
+        const conflict = code === 'version_conflict';
+        const hopeless = conflict || code === 'validation_error';
+        return (
+          <Banner
+            key={part}
+            tone="danger"
+            title={t(conflict ? 'changedElsewhere' : 'notSaved', { part: partName(part) })}
+            description={conflict ? t('changedElsewhereDescription') : describeFailure(error)}
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (!hopeless) {
+                    retry(part);
+                    return;
+                  }
+                  reload(part).catch((failure: unknown) => {
+                    toast({
+                      title: t('reloadFailed'),
+                      description: describeFailure(failure),
+                      tone: 'danger',
+                    });
+                  });
+                }}
+              >
+                {t(hopeless ? 'loadSaved' : 'saveAgain')}
+              </Button>
+            }
+          />
+        );
+      })}
     </div>
   );
 }
@@ -435,6 +590,9 @@ function ElementInspector({
         <p className="text-sm text-fg-muted">
           {block === undefined ? t('sectionIn') : t('blockIn', { section: section.name })}
         </p>
+        {element.typeName === null ? null : (
+          <p className="text-sm text-fg-muted">{t('typeIs', { type: element.typeName })}</p>
+        )}
       </div>
       {element.hidden ? <Badge>{t('hidden')}</Badge> : null}
       <p className="text-sm text-fg-muted">{t('notEditable')}</p>

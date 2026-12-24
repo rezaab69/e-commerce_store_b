@@ -96,6 +96,8 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
   let hovered: PreviewTarget | null = null;
   let greeted = false;
   let toAnnounce = false;
+  // Selected before it is on the page, as what was just added is: shown once it is there.
+  let toReveal = false;
   let frame: number | null = null;
 
   const send = (message: PreviewMessage) => {
@@ -122,7 +124,12 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
   const draw = () => {
     frame = null;
     if (toAnnounce) announceNow();
-    place(selectedBox, elementOf(document, selected));
+    const element = elementOf(document, selected);
+    if (toReveal && element !== null) {
+      toReveal = false;
+      element.scrollIntoView({ block: 'nearest' });
+    }
+    place(selectedBox, element);
     place(hoverBox, sameTarget(hovered, selected) ? null : elementOf(document, hovered));
   };
   const redraw = () => {
@@ -143,7 +150,7 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
     switch (message.type) {
       case 'select':
         selected = message.target;
-        elementOf(document, selected)?.scrollIntoView({ block: 'nearest' });
+        toReveal = true;
         redraw();
         break;
       case 'navigate':
@@ -171,6 +178,7 @@ export function startBridge({ view, adminOrigin, refresh }: BridgeOptions): Brid
     event.preventDefault();
     event.stopPropagation();
     selected = target;
+    toReveal = false;
     send({ type: 'selected', target });
     redraw();
   };

@@ -25,7 +25,7 @@ Theme instance (a store's configuration of a theme)        ← one is published 
  ├─ Global settings            colors, typography, layout, logo …
  ├─ Section groups             group.header, group.footer   (shared by all pages)
  └─ Templates                  index, product, collection, page, …   (+ alternates such as product.sale)
-     └─ Sections (ordered)     each: type, settings, blocks (ordered), disabled flag
+     └─ Sections (ordered)     each: type, settings, blocks (ordered), name, disabled flag
          └─ Blocks             each: type, settings
 ```
 
@@ -177,7 +177,8 @@ Rules:
 6. **Section groups** (`group.header`, `group.footer`) use the same document shape and are rendered around every template.
 7. **Where sections may go.** A section lists the template types (`product`, …) and groups it may appear in; one that lists none may appear in every template but in no group. Alternate templates (`product.gift`) count as their type.
 8. **Issues are addressable.** Validation returns every problem at once, each with a JSON Pointer path (RFC 6901) to the offending value and a stable code (`unknown_section`, `too_many_blocks`, `not_on_step`, …), so the editor can mark the exact field.
-9. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
+9. **Names are for the editor.** A section or block may carry a `name` of at most 60 characters, which the editor shows instead of the theme's name for its type (P5-WP2). The storefront never renders it, but the document is readable through the Storefront API, so it is no place for a secret.
+10. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
 
 ## 6. Rendering pipeline
 
@@ -363,7 +364,7 @@ How version 1 behaves:
 - **`ready` and `navigated`.** Every load sends `ready`. `navigated` is for a page that changed its address without loading. The path never carries the preview token.
 - **Clicks.** The first click on an element selects it and does nothing else. On what is selected already, a click does what it does in the store, so links can be followed. Key presses always do.
 - **Outlines** are drawn over the page, not on its elements, so no theme can hide or move them.
-- **`refresh`** renders the page again in place (`router.refresh()`), which keeps scroll position and selection.
+- **`refresh`** renders the page again in place (`router.refresh()`), which keeps scroll position and selection. What is selected before it is on the page, as a section just added is, scrolls into view once it appears.
 - **No greeting.** A page that loads without a `ready` is not one of the preview: another site, the checkout and account pages, which refuse every frame, or an expired preview. The editor says so and offers the home page.
 - **Not in a frame** the bridge does nothing. Live pages do not load it.
 
@@ -374,6 +375,8 @@ How version 1 behaves:
 3. In parallel, changes are debounced and saved to the working copy through the API as a JSON Patch with the base version (`PATCH …/settings` and `PATCH …/templates/{key}` since P5-WP1; debouncing comes with P5-WP3). `copy` is not supported: a short patch of copies could grow a document without limit.
 4. If the change needs server rendering, the editor sends `refresh` after the save succeeds; the preview re-renders the affected content with the new draft and keeps scroll position and selection.
 5. Structural changes (add, remove, reorder) always follow the save-then-refresh path.
+
+Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/src/editor/saver.ts`): one request at a time for each template, each at the version the last answer gave, and changes made meanwhile go together in the next. A change is never split between requests, since only whole ones leave a valid document. What could not be saved stays in the editor with "Try again"; after a version conflict, or a refusal, the editor offers to load the saved version instead. Leaving with unsaved changes asks first.
 
 ### 12.4 Working copies, publishing and revisions
 
@@ -392,10 +395,12 @@ How version 1 behaves:
 
 ### 12.6 Guardrails
 
-- The "add section" catalog only offers what the schema allows at that position; limits are enforced in the UI and on the server.
+- The "add section" catalog only offers what the schema allows at that position; limits are enforced in the UI and on the server. The operations are in `@sb/theme-sdk/document` beside the validator (`structure.ts`, P5-WP2), and a test applies random series of them to show that the validator accepts what they make and rejects what they refuse. Each preset of a section is one choice of the catalog; a section without presets is one choice, with its defaults. A choice at its limit stays in the menu with the reason.
+- Sections stay in their template or group, and blocks in their section.
 - Color pairs below WCAG AA contrast show a warning in the picker.
 - Publishing is blocked while any template is invalid; the editor lists the problems and links to them.
-- Every editor operation has a keyboard path (NFR-A11Y-02).
+- Every editor operation has a keyboard path, moves focus to what it changed, and is announced (NFR-A11Y-02).
+- Choosing a template opens a page that uses it: the page seen last, else the first visible product or collection, a written policy, or one the merchant picks (P5-WP2). Pages, blogs and articles wait for P5-WP6, which gives them something to show.
 
 ## 13. Theme versions and updates
 

@@ -176,6 +176,9 @@ catalogs:
     '@adobe/structured-data-validator':
       specifier: 1.7.1
       version: 1.7.1
+    '@atlaskit/pragmatic-drag-and-drop':
+      specifier: 4.0.1
+      version: 4.0.1
     '@aws-sdk/client-s3':
       specifier: 3.1186.0
       version: 3.1186.0
@@ -532,6 +535,9 @@ importers:
 
   apps/admin:
     dependencies:
+      '@atlaskit/pragmatic-drag-and-drop':
+        specifier: 'catalog:'
+        version: 4.0.1
       '@hookform/resolvers':
         specifier: 'catalog:'
         version: 7.0.12(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -550,6 +556,9 @@ importers:
       '@sb/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
+      '@sb/theme-sdk':
+        specifier: workspace:*
+        version: link:../../packages/theme-sdk
       '@sb/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -1563,6 +1572,9 @@ packages:
   '@adobe/structured-data-validator@1.7.1':
     resolution: {integrity: sha512-zH6kpCWxCnW7ILDsVMWZ1p+UGNuQszSfo03tw+lL6bMdsTKNudl3L6+LQjCein6SVd1qvr9UXZWv6wF5cFGjSg==}
     engines: {node: '>=18.0.0'}
+
+  '@atlaskit/pragmatic-drag-and-drop@4.0.1':
+    resolution: {integrity: sha512-vDy5GW9XvwE8ponhrGFMgDb1DmsiHlbspmpE9B38uIIrhZ8YKVy6IvwKYgdDNnm8Sh4pMwdTIvBZT0lu0MC3JQ==}
 
   '@aws-sdk/checksums@3.1002.8':
     resolution: {integrity: sha512-ZyhZXsDqSDjJaOeg5w22mjeJK0bb9W2zWURxyDBCBxO1IoaAmKfZtbldEsjZn4TdCYojcfTP2Ei/4gBmma9RzA==}
@@ -5103,6 +5115,9 @@ packages:
   bcrypt-pbkdf@1.0.2:
     resolution: {integrity: sha512-qeFIXtP4MSoi6NLqO12WfqARWWuCKi2Rn/9hJLEmtB5yTNr9DqFWkJRCf2qShWzPeAMRnOgCrq0sg/KLv5ES9w==}
 
+  bind-event-listener@3.0.0:
+    resolution: {integrity: sha512-PJvH288AWQhKs2v9zyfYdPzlPqf5bXbGMmhmUIY9x4dAUGIWgomO771oBQNwJnMQSnUIXhKu6sgzpBRXTlvb8Q==}
+
   bl@4.1.0:
     resolution: {integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==}
 
@@ -6653,6 +6668,9 @@ packages:
       '@types/react-dom':
         optional: true
 
+  raf-schd@4.0.3:
+    resolution: {integrity: sha512-tQkJl2GRWh83ui2DiPTJz9wEiMN20syf+5oKfB03yYP7ioZcJwsIK8FjrtLwH1m7C7e+Tt2yYBlrOpdT+dyeIQ==}
+
   react-dom@19.3.1:
     resolution: {integrity: sha512-Y0bARz53lhEC1NMCASs0/j+faB/zqt3R8hpvg1e8+61ZVJ4UL0UdC4cBbXfZMcIuhrfgeILTLe+ZeBCavQPtKQ==}
     peerDependencies:
@@ -7471,6 +7489,12 @@ packages:
 snapshots:
 
   '@adobe/structured-data-validator@1.7.1': {}
+
+  '@atlaskit/pragmatic-drag-and-drop@4.0.1':
+    dependencies:
+      '@babel/runtime': 7.29.14
+      bind-event-listener: 3.0.0
+      raf-schd: 4.0.3
 
   '@aws-sdk/checksums@3.1002.8':
     dependencies:
@@ -10745,6 +10769,8 @@ snapshots:
     dependencies:
       tweetnacl: 0.14.5
 
+  bind-event-listener@3.0.0: {}
+
   bl@4.1.0:
     dependencies:
       buffer: 5.7.1
@@ -12430,6 +12456,8 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
+
+  raf-schd@4.0.3: {}
 
   react-dom@19.3.1(react@19.3.1):
     dependencies:
