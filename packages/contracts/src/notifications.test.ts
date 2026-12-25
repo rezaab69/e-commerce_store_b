@@ -20,6 +20,10 @@ describe('the notifications contracts (P4-WP10)', () => {
     ).toEqual([
       ['listNotificationTemplates', 'GET', 'settings:read'],
       ['previewNotification', 'GET', 'settings:read'],
+      ['previewEmailTemplate', 'POST', 'settings:read'],
+      ['getEmailTemplate', 'GET', 'settings:read'],
+      ['replaceEmailTemplate', 'PUT', 'settings:write'],
+      ['restoreEmailTemplate', 'DELETE', 'settings:write'],
       ['sendTestNotification', 'POST', 'settings:write'],
       ['listEmailMessages', 'GET', 'orders:read'],
       ['getNotificationPreferences', 'GET', 'orders:read'],
@@ -30,7 +34,9 @@ describe('the notifications contracts (P4-WP10)', () => {
 
   it('put every change on the record', () => {
     for (const route of NOTIFICATION_ROUTES) {
-      expect('audit' in route).toBe(route.method !== 'GET');
+      // The preview of a template is a POST, for its text, and changes nothing.
+      const isChange = route.method !== 'GET' && !('changesNothing' in route);
+      expect('audit' in route).toBe(isChange);
     }
   });
 

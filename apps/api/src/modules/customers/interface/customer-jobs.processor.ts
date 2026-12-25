@@ -11,13 +11,19 @@ import {
   enqueueTenantJob,
   SteppedTenantJobProcessor,
   type StoreStep,
+  TenantJobProcessor,
 } from '../../../runtime/queue/tenant-job.ts';
 import type { JobProcessor } from '../../../runtime/queue/worker-host.ts';
 import { CLOCK } from '../../../runtime/tokens.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
+import { SegmentUseCases } from '../application/segments.ts';
 import { RETENTION_BATCH, SignInUseCases } from '../application/sign-in.ts';
 import { CUSTOMERS_SCHEDULED_QUEUE } from '../customers.tokens.ts';
-import { signInCleanupJob, signInCleanupScheduleJob } from '../infrastructure/customer-jobs.ts';
+import {
+  segmentCountsJob,
+  signInCleanupJob,
+  signInCleanupScheduleJob,
+} from '../infrastructure/customer-jobs.ts';
 
 /** Batches per job: a store with more to delete finishes the next night. */
 const MAX_BATCHES = 100;
@@ -46,6 +52,24 @@ export class SignInCleanupProcessor extends SteppedTenantJobProcessor<
       if (deleted < RETENTION_BATCH) return { batches: batch };
     }
     return { batches: MAX_BATCHES };
+  }
+}
+
+@Injectable()
+export class SegmentCountsProcessor extends TenantJobProcessor<typeof segmentCountsJob.data> {
+  readonly job = segmentCountsJob;
+  readonly #segments: Pick<SegmentUseCases, 'recount'>;
+
+  constructor(
+    @Inject(SegmentUseCases) segments: Pick<SegmentUseCases, 'recount'>,
+    @Inject(UnitOfWork) units: UnitOfWork,
+  ) {
+    super(units);
+    this.#segments = segments;
+  }
+
+  protected async processInStore(): Promise<{ readonly segments: number }> {
+    return { segments: await this.#segments.recount() };
   }
 }
 

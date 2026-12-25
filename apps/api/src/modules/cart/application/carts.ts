@@ -19,7 +19,7 @@ import {
   validationError,
 } from '@sb/core';
 
-import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
+import { type Basket, type EvaluatedDiscount, refusalError } from '../../discounts/index.ts';
 import type { ShippingQuote } from '../../shipping/index.ts';
 import {
   availabilityOf,
@@ -33,12 +33,27 @@ import {
   matchingLine,
   mergeLines,
   noticesOf,
+  type CustomItem,
 } from '../domain/cart.ts';
 import { type CheckoutAddress, checkedAddress } from '../domain/checkout.ts';
 import { type LineAmounts, merchandiseOf, priceCart, type PricedCart } from './pricing.ts';
-import type { CartChange, CartDependencies, CartRecord, CartTaxes, CartVariant } from './ports.ts';
+import {
+  type CartChange,
+  type CartDependencies,
+  type CartRecord,
+  type CartTaxes,
+  type CartVariant,
+  PREPARED_LIFETIME_DAYS,
+} from './ports.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The code of the shipping staff agreed on for a prepared cart. */
+const FIXED_RATE = 'fixed';
+
+const PREPARED = appError('conflict', 'The store put this order together: its items are fixed.', {
+  meta: { reason: 'prepared' },
+});
 
 const CART_NOT_FOUND = notFoundError('Cart');
 const LINE_NOT_FOUND = notFoundError('Cart line');
@@ -59,8 +74,8 @@ interface CartLineView {
 }
 
 export interface CartDiscountView extends Pick<
-  EvaluatedCode,
-  'code' | 'title' | 'kind' | 'refusal'
+  EvaluatedDiscount,
+  'id' | 'code' | 'title' | 'kind' | 'refusal'
 > {
   /** What it takes off. */
   readonly amount: Money;
@@ -70,7 +85,7 @@ export interface CartView {
   readonly cart: CartRecord;
   readonly lines: readonly CartLineView[];
   readonly totals: PricedCart['totals'];
-  /** The cart's codes, those that do not apply included. */
+  /** The cart's codes, those that do not apply included, and the automatic discounts that do. */
   readonly discounts: readonly CartDiscountView[];
   readonly notices: readonly CartNotice[];
   readonly requiresShipping: boolean;
@@ -102,6 +117,38 @@ export interface CartKey {
   readonly token: string;
 }
 
+/** An item staff wrote, as the catalog would answer it. */
+function customVariant(
+  line: CartLineRecord,
+  { requiresShipping, taxable }: CustomItem,
+): CartVariant {
+  return {
+    id: line.variantId,
+    productId: line.variantId,
+    productHandle: '',
+    title: '',
+    productTitle: line.productTitle,
+    sku: null,
+    optionValues: [],
+    // A custom item has a price of its own (`cart_lines_custom_check`).
+    priceAmount: line.fixedPriceAmount ?? 0,
+    compareAtAmount: null,
+    imageId: null,
+    taxable,
+    requiresShipping,
+    weightGrams: null,
+  };
+}
+
+function atFixedPrice(
+  variant: CartVariant | undefined,
+  { fixedPriceAmount }: CartLineRecord,
+): CartVariant | undefined {
+  return variant === undefined || fixedPriceAmount === null
+    ? variant
+    : { ...variant, priceAmount: fixedPriceAmount, compareAtAmount: null };
+}
+
 export class CartUseCases {
   readonly #deps: CartDependencies;
 
@@ -109,8 +156,9 @@ export class CartUseCases {
     this.#deps = deps;
   }
 
-  #expiry(now: Date): Date {
-    return new Date(now.getTime() + this.#deps.lifetimeDays * DAY_MS);
+  #expiry(now: Date, { isPrepared }: Pick<CartRecord, 'isPrepared'>): Date {
+    const days = isPrepared ? PREPARED_LIFETIME_DAYS : this.#deps.lifetimeDays;
+    return new Date(now.getTime() + days * DAY_MS);
   }
 
   /** The cart the key proves, if it is still there; any other answers `not_found`, all alike. */
@@ -118,13 +166,22 @@ export class CartUseCases {
     const cart = await this.#deps.carts().find(key.cartId, { lock });
     if (
       cart === null ||
-      !this.#deps.tokens.matches(key.token, cart.tokenHash) ||
+      !this.#isProvenBy(key.token, cart) ||
       cart.status === 'expired' ||
       cart.expiresAt.getTime() <= this.#deps.clock.now().getTime()
     ) {
       return err(CART_NOT_FOUND);
     }
     return ok(cart);
+  }
+
+  /** Its own token, or that of the link in a recovery email (CHK-010). */
+  #isProvenBy(token: string, cart: CartRecord): boolean {
+    return this.#deps.tokens.matches(token, cart.tokenHash) || this.#isRecovering(token, cart);
+  }
+
+  #isRecovering(token: string, { recoveryTokenHash }: CartRecord): boolean {
+    return recoveryTokenHash !== null && this.#deps.tokens.matches(token, recoveryTokenHash);
   }
 
   /**
@@ -143,11 +200,19 @@ export class CartUseCases {
     return found;
   }
 
+  /** As `#findForChange`, for what is in the cart: that of a prepared cart is the store's. */
+  async #findToFill(key: CartKey): Promise<Result<CartRecord, AppError>> {
+    const found = await this.#findForChange(key);
+    return found.ok && found.value.isPrepared ? err(PREPARED) : found;
+  }
+
   async #live(
     cart: Pick<CartRecord, 'id' | 'status'>,
     lines: readonly CartLineRecord[],
   ): Promise<readonly LiveLine[]> {
-    const ids = [...new Set(lines.map(({ variantId }) => variantId))];
+    const ids = [
+      ...new Set(lines.filter(({ custom }) => custom === null).map(({ variantId }) => variantId)),
+    ];
     const [variants, stock] = await Promise.all([
       this.#deps.catalog.cartVariants(ids),
       this.#deps.stock.stockOf(ids),
@@ -161,7 +226,11 @@ export class CartUseCases {
       units.set(variantId, (units.get(variantId) ?? 0) + quantity);
     }
     return lines.map((line) => {
-      const variant = variants.get(line.variantId);
+      if (line.custom !== null) {
+        const availability = { available: true, reason: null, quantityAvailable: null } as const;
+        return { line, variant: customVariant(line, line.custom), availability };
+      }
+      const variant = atFixedPrice(variants.get(line.variantId), line);
       const level = stock.get(line.variantId);
       const shared =
         level?.limited !== true
@@ -209,11 +278,11 @@ export class CartUseCases {
     const { notices, seen } = noticesOf(live);
     if (seen.length > 0 && write) await repository.saveSeen(seen, this.#deps.clock.now());
     const basket = this.#basket(cart, live);
-    const codes =
-      cart.discountCodes.length === 0
-        ? []
-        : await this.#deps.discounts.evaluate(cart.discountCodes, basket);
-    const discounts = codes.flatMap(({ pricing }) => pricing ?? []);
+    // The prices of a prepared cart are what staff agreed on: nothing comes off them.
+    const evaluated = cart.isPrepared
+      ? []
+      : await this.#deps.discounts.evaluate(cart.discountCodes, basket);
+    const discounts = evaluated.flatMap(({ pricing }) => pricing ?? []);
     const requiresShipping = live.some(
       ({ variant }) => (variant as CartVariant | undefined)?.requiresShipping === true,
     );
@@ -222,7 +291,9 @@ export class CartUseCases {
     const shipping = await this.#shippingOf(cart, live, merchandiseOf(goods).amount);
     const shippingRate =
       shipping.kind === 'rates'
-        ? (shipping.rates.find(({ code }) => code === cart.shippingRateCode) ?? null)
+        ? (shipping.rates.find(
+            ({ code }) => code === FIXED_RATE || code === cart.shippingRateCode,
+          ) ?? null)
         : null;
     const priced =
       shippingRate === null
@@ -247,13 +318,14 @@ export class CartUseCases {
         return { line, variant: variant as CartVariant | undefined, availability, amounts };
       }),
       totals: priced.totals,
-      discounts: codes.map(({ code, title, kind, pricing, refusal }) => ({
+      discounts: evaluated.map(({ id, code, title, kind, pricing, refusal }) => ({
+        id,
         code,
         title,
         kind,
         refusal,
         amount:
-          priced.totals.discounts.find(({ id }) => id === pricing?.id)?.amount ??
+          priced.totals.discounts.find((priced) => priced.id === pricing?.id)?.amount ??
           money(0, basket.currency),
       })),
       notices,
@@ -283,6 +355,10 @@ export class CartUseCases {
       return [{ quantity: line.quantity, requiresShipping, weightGrams }];
     });
     if (!lines.some(({ requiresShipping }) => requiresShipping)) return { kind: 'not_required' };
+    if (cart.fixedShipping !== null) {
+      const rate = { ...cart.fixedShipping, code: FIXED_RATE, deliveryEstimate: '' };
+      return { kind: 'rates', rates: [{ ...rate, method: 'shipping', instructions: '' }] };
+    }
     if (cart.shippingAddress === null) return { kind: 'address_needed' };
     return this.#deps.shipping.quote(lines, merchandiseAmount, cart.shippingAddress);
   }
@@ -297,7 +373,7 @@ export class CartUseCases {
       ...cart,
       ...change,
       version: cart.version + 1,
-      expiresAt: this.#expiry(now),
+      expiresAt: this.#expiry(now, cart),
       updatedAt: now,
     };
     await this.#deps.carts().updateCart(cart.id, {
@@ -350,6 +426,8 @@ export class CartUseCases {
       seenAvailable: true,
       productTitle: variant.productTitle,
       variantTitle: variant.title,
+      fixedPriceAmount: null,
+      custom: null,
     };
   }
 
@@ -373,14 +451,19 @@ export class CartUseCases {
       shippingRateCode: null,
       marketingOptIn: false,
       checkoutStartedAt: null,
+      recoveryTokenHash: null,
+      recoveryOpenedAt: null,
       snapshot: null,
       status: 'active',
       currencyCode: input.currencyCode,
       discountCodes: [],
       note: input.note,
       attributes: input.attributes,
+      attribution: null,
+      isPrepared: false,
+      fixedShipping: null,
       version: 1,
-      expiresAt: this.#expiry(now),
+      expiresAt: this.#expiry(now, { isPrepared: false }),
       createdAt: now,
       updatedAt: now,
     };
@@ -425,9 +508,7 @@ export class CartUseCases {
       (cart) =>
         cart.expiresAt.getTime() > now &&
         (cart.customerId === customerId ||
-          (cart.customerId === null &&
-            device !== null &&
-            this.#deps.tokens.matches(device.token, cart.tokenHash))),
+          (cart.customerId === null && device !== null && this.#isProvenBy(device.token, cart))),
     );
     const kept = carts.find(({ id }) => id === device?.cartId) ?? carts[0];
     if (kept === undefined) return err(CART_NOT_FOUND);
@@ -467,18 +548,30 @@ export class CartUseCases {
     const found = await this.#find(key, false);
     if (!found.ok) return found;
     const now = this.#deps.clock.now();
-    const stale = found.value.expiresAt.getTime() < this.#expiry(now).getTime() - DAY_MS;
+    const stale =
+      found.value.expiresAt.getTime() < this.#expiry(now, found.value).getTime() - DAY_MS;
+    // The page the link leads to reads the cart: this is when its shopper is back.
+    const returns =
+      found.value.recoveryOpenedAt === null &&
+      found.value.status === 'active' &&
+      this.#isRecovering(key.token, found.value);
     const { unseen, ...view } = await this.#view(found.value, false);
-    if (!stale && !unseen) return ok(view);
+    if (!stale && !unseen && !returns) return ok(view);
     // Something to keep: read again under the lock, so that a concurrent change is not undone.
     const locked = await this.#find(key, true);
     if (!locked.ok) return locked;
+    if (returns) await this.#deps.carts().opened(locked.value.id, now);
     if (stale) {
-      const expiresAt = this.#expiry(now);
+      const expiresAt = this.#expiry(now, locked.value);
       await this.#deps.carts().touch(locked.value.id, expiresAt);
       return ok(await this.#view({ ...locked.value, expiresAt }, true));
     }
     return ok(await this.#view(locked.value, true));
+  }
+
+  /** A cart another module found, as its shopper would see it now; it keeps nothing as seen. */
+  async viewOf(cart: CartRecord): Promise<CartView> {
+    return this.#view(cart, false);
   }
 
   /** Whether the cart the key proves is being paid for. */
@@ -539,7 +632,7 @@ export class CartUseCases {
 
   /** Adds a line, or the quantity to the line of the same variant and properties. */
   async addLine(key: CartKey, input: LineInput): Promise<Result<CartView, AppError>> {
-    const found = await this.#findForChange(key);
+    const found = await this.#findToFill(key);
     if (!found.ok) return found;
     const repository = this.#deps.carts();
     const lines = await repository.lines(found.value.id);
@@ -587,7 +680,7 @@ export class CartUseCases {
     lineId: Uuid,
     change: { readonly quantity?: number; readonly properties?: readonly CartProperty[] },
   ): Promise<Result<CartView, AppError>> {
-    const found = await this.#findForChange(key);
+    const found = await this.#findToFill(key);
     if (!found.ok) return found;
     const repository = this.#deps.carts();
     const lines = await repository.lines(found.value.id);
@@ -617,7 +710,7 @@ export class CartUseCases {
   }
 
   async removeLine(key: CartKey, lineId: Uuid): Promise<Result<CartView, AppError>> {
-    const found = await this.#findForChange(key);
+    const found = await this.#findToFill(key);
     if (!found.ok) return found;
     const repository = this.#deps.carts();
     const lines = await repository.lines(found.value.id);
@@ -628,20 +721,39 @@ export class CartUseCases {
 
   /**
    * Applies a discount code, in the place of the one the cart has (commerce flows §9: one per
-   * cart). One that does not apply is refused with its reason, and the cart keeps what it has.
+   * cart). One that does not apply is refused with its reason, and so is one that would cost the
+   * shopper more, because it does not combine with a better automatic discount. The cart then keeps
+   * what it has.
    */
   async applyDiscountCode(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
-    const found = await this.#findForChange(key);
+    const found = await this.#findToFill(key);
     if (!found.ok) return found;
     const live = await this.#live(found.value, await this.#deps.carts().lines(found.value.id));
     const checked = await this.#deps.discounts.check(code, this.#basket(found.value, live));
     if (!checked.ok) return checked;
-    return ok(await this.#changed(found.value, { discountCodes: [checked.value] }));
+    const discountCodes = [checked.value];
+    if (await this.#costsMore(found.value, discountCodes)) {
+      return err(refusalError({ reason: 'better_discount' }));
+    }
+    return ok(await this.#changed(found.value, { discountCodes }));
+  }
+
+  /** Whether the cart costs more with the codes than with the automatic discounts alone. */
+  async #costsMore(cart: CartRecord, discountCodes: readonly string[]): Promise<boolean> {
+    const without = await this.#view({ ...cart, discountCodes: [] }, false);
+    if (without.discounts.length === 0) return false;
+    const view = await this.#view({ ...cart, discountCodes }, false);
+    // What free shipping is worth is not known before a rate is chosen.
+    const isKnown = view.shippingRate !== null || !view.requiresShipping;
+    const isShipping = view.discounts.some(
+      ({ kind, refusal }) => kind === 'free_shipping' && refusal === null,
+    );
+    return (isKnown || !isShipping) && view.totals.total.amount > without.totals.total.amount;
   }
 
   /** Removes a code, in any case; one the cart does not have is already removed. */
   async removeDiscountCode(key: CartKey, code: string): Promise<Result<CartView, AppError>> {
-    const found = await this.#findForChange(key);
+    const found = await this.#findToFill(key);
     if (!found.ok) return found;
     const removed = code.toLowerCase();
     const discountCodes = found.value.discountCodes.filter((own) => own.toLowerCase() !== removed);

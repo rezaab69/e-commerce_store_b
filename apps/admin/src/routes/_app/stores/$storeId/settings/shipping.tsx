@@ -21,7 +21,7 @@ import { type JSX, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import { generalSettingsQuery, shippingZonesQuery } from '../../../../../api.ts';
-import { type Conventions, weightTextOf } from '../../../../../catalog/product-form.ts';
+import { type Units, weightTextOf } from '../../../../../catalog/product-form.ts';
 import { Section } from '../../../../../catalog/section.tsx';
 import { useDescribeFailure } from '../../../../../errors.ts';
 import {
@@ -30,6 +30,7 @@ import {
   LoadFailed,
   SettingsHeader,
 } from '../../../../../settings/settings-page.tsx';
+import { DeliveryOptions } from '../../../../../shipping/delivery-options.tsx';
 import { RateDialog } from '../../../../../shipping/rate-dialog.tsx';
 import type { ShippingRate, ShippingZone } from '../../../../../shipping/rate-form.ts';
 import { ZoneDialog } from '../../../../../shipping/zone-dialog.tsx';
@@ -37,6 +38,7 @@ import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import {
   useStoreCurrency,
+  useStoreDetails,
   useStoreFormatters,
 } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
@@ -72,6 +74,7 @@ function Shipping(): JSX.Element {
   const zones = useQuery(shippingZonesQuery(api, store.id));
   const general = useQuery(generalSettingsQuery(api, store.id));
   const currency = useStoreCurrency();
+  const storeDetails = useStoreDetails().data;
   const [editing, setEditing] = useState<Editing | null>(null);
   const [deletion, setDeletion] = useState<Deletion | null>(null);
   const editable = can(store, 'settings:write');
@@ -161,6 +164,13 @@ function Shipping(): JSX.Element {
             }}
           />
         ))}
+        <DeliveryOptions
+          api={api}
+          store={store}
+          storeCountry={storeDetails?.countryCode ?? ''}
+          conventions={conventions}
+          onDelete={setDeletion}
+        />
         {editing?.what === 'zone' ? (
           <ZoneDialog
             api={api}
@@ -235,7 +245,7 @@ function useCountriesText(): (zone: ShippingZone) => string {
 }
 
 /** When a rate applies, in words. */
-function useConditionText(conventions: Conventions): (rate: ShippingRate) => string {
+function useConditionText(conventions: Units): (rate: ShippingRate) => string {
   const t = useTranslations('admin.settings.shipping.conditions');
   const formatters = useStoreFormatters();
   const { locale, currency, weightUnit } = conventions;
@@ -262,7 +272,7 @@ function Zone({
   onDeleteRate,
 }: {
   readonly zone: ShippingZone;
-  readonly conventions: Conventions;
+  readonly conventions: Units;
   readonly editable: boolean;
   readonly onEdit: (editing: Editing) => void;
   readonly onDeleteZone: () => void;

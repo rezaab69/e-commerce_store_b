@@ -12,6 +12,21 @@ export const cartCleanupJob = defineTenantJob({
   data: z.object({}),
 });
 
+/** Finds one store's abandoned checkouts (CHK-010). */
+export const abandonedCheckoutsJob = defineTenantJob({
+  queue: 'scheduled',
+  name: 'scheduled.abandoned_checkouts_store',
+  data: z.object({}),
+});
+
+/** Every ten minutes: an email is asked for at most that much later than the store wants it. */
+export const abandonedCheckoutsScheduleJob = defineJob({
+  queue: 'scheduled',
+  name: 'scheduled.abandoned_checkouts',
+  payload: z.object({}),
+  schedule: '*/10 * * * *',
+});
+
 /** Every night, a cleanup job for each store. */
 export const cartCleanupScheduleJob = defineJob({
   queue: 'scheduled',

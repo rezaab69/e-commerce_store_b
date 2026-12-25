@@ -16,7 +16,12 @@ import {
   weightTextOf,
 } from './product-form.ts';
 
-const USD: Conventions = { locale: 'en', currency: 'USD', weightUnit: 'kg' };
+const USD: Conventions = {
+  locale: 'en',
+  currency: 'USD',
+  weightUnit: 'kg',
+  timeZone: 'Asia/Tehran',
+};
 
 function variant(overrides: Partial<VariantValues> = {}): VariantValues {
   return { ...emptyProductValues().variants[0]!, ...overrides };
@@ -105,6 +110,7 @@ const PRODUCT: Product = {
   seo: { title: null, description: 'A warm lamp' },
   templateSuffix: null,
   publishedAt: null,
+  publishAt: null,
   options: [{ name: 'Size', position: 1, values: ['S', 'M'] }],
   variants: [
     {
@@ -196,6 +202,7 @@ describe('a product in the form and back', () => {
       ok: true,
       body: {
         title: 'Lamp',
+        publishAt: null,
         descriptionHtml: '<p>Warm</p>',
         status: 'draft',
         vendor: 'Acme',
@@ -220,6 +227,7 @@ describe('a product in the form and back', () => {
             weightGrams: 1250,
             inventoryTracked: true,
             inventoryPolicy: 'deny',
+            lowStockThreshold: null,
           },
           {
             id: 'variant_2',
@@ -234,6 +242,7 @@ describe('a product in the form and back', () => {
             weightGrams: 500,
             inventoryTracked: false,
             inventoryPolicy: 'continue',
+            lowStockThreshold: null,
           },
         ],
       },
@@ -323,5 +332,36 @@ describe('issues the API reported, on the form’s fields', () => {
   it('include a missing title', () => {
     const result = requestOf({ ...emptyProductValues(), variants: [variant({ price: '1' })] }, USD);
     expect(result).toEqual({ ok: false, issues: [{ path: 'title', code: 'required' }] });
+  });
+});
+
+describe('when a draft is published (CAT-012)', () => {
+  const at = '2026-12-24T18:00:30.000Z';
+  const draft = valuesOfProduct({ ...PRODUCT, publishAt: at }, null, USD);
+
+  it('is in the store’s time zone, and as it was while nobody changes it', () => {
+    expect(draft.publishAt).toBe('2026-12-24T21:30');
+    expect(requestOf(draft, USD)).toMatchObject({ ok: true, body: { publishAt: at } });
+    expect(requestOf({ ...draft, publishAt: '2026-12-25T00:00' }, USD)).toMatchObject({
+      body: { publishAt: '2026-12-24T20:30:00.000Z' },
+    });
+  });
+
+  it('is nothing once it is active, and a date that exists', () => {
+    expect(requestOf({ ...draft, status: 'active' }, USD)).toMatchObject({
+      body: { publishAt: null },
+    });
+    expect(requestOf({ ...draft, publishAt: '2026-02-30T10:00' }, USD)).toMatchObject({
+      issues: [{ path: 'publishAt', code: 'invalid_date' }],
+    });
+  });
+
+  it('comes with a threshold for the email about stock', () => {
+    const variants = draft.variants.map((one) => ({ ...one, lowStockThreshold: '3' }));
+    expect(requestOf({ ...draft, variants }, USD)).toMatchObject({
+      body: { variants: [{ lowStockThreshold: 3 }, { lowStockThreshold: 3 }] },
+    });
+    const wrong = draft.variants.map((one) => ({ ...one, lowStockThreshold: 'few' }));
+    expect(requestOf({ ...draft, variants: wrong }, USD)).toMatchObject({ ok: false });
   });
 });

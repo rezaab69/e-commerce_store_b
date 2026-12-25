@@ -6,16 +6,19 @@ import type { SettingsSchemaOf } from '@sb/contracts';
 import type { EditorMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
 import {
   changeSetting,
+  hasSources,
   settingPatch,
   stylePresetPatch,
+  templateTypeOf,
   withStylePreset,
 } from '@sb/theme-sdk/document';
 import { Badge, Banner, Skeleton } from '@sb/ui';
+import { useQuery } from '@tanstack/react-query';
 import { type JSX, memo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import type { AdminApi } from '../api.ts';
+import { type AdminApi, metafieldDefinitionsQuery } from '../api.ts';
 import { useDescribeProblem } from '../themes/describe-problem.ts';
 import { SettingsForm } from '../themes/settings-form.tsx';
 import { effectiveValues, settingProblem, type SettingValues } from '../themes/settings-values.ts';
@@ -185,6 +188,13 @@ function Settings({
   readonly path: readonly string[];
 }): JSX.Element {
   const describe = useDescribeProblem();
+  // Sections of a product's or a collection's page can show its custom data.
+  const owner = selection === null ? null : (templateTypeOf(selection.template) ?? '');
+  const definitions = useQuery({
+    ...metafieldDefinitionsQuery(api, storeId),
+    enabled: owner !== null && hasSources(owner),
+  });
+  const sources = definitions.data?.data.filter(({ ownerType }) => ownerType === owner) ?? [];
   // What a field shows instead of what is stored: a value that is not valid, or none yet where an
   // empty one stands for the default.
   const [drafts, setDrafts] = useState<SettingValues>({});
@@ -259,6 +269,7 @@ function Settings({
           messages: text.messages,
           colorSchemes: text.theme.colorSchemes,
           canUpload,
+          sources,
         }}
         headingLevel={3}
       />

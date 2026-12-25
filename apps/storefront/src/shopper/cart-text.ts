@@ -130,6 +130,16 @@ function discountProblem(
       return minimum.quantity === null
         ? t('storefront.cart.discount.notApplicable')
         : t('storefront.cart.discount.minimumQuantity', { count: minimum.quantity });
+    case 'sign_in_needed':
+      return t('storefront.cart.discount.signInNeeded');
+    case 'not_eligible':
+      return t('storefront.cart.discount.notEligible');
+    case 'items_missing':
+      return t('storefront.cart.discount.itemsMissing');
+    case 'not_combinable':
+      return t('storefront.cart.discount.notCombinable');
+    case 'better_discount':
+      return t('storefront.cart.discount.betterDiscount');
     case 'not_found':
       return t('storefront.cart.discount.notFound');
     case null:
@@ -137,18 +147,23 @@ function discountProblem(
   }
 }
 
+/** What a discount does, as "$5.00 off". */
+function effectOf(
+  { kind, amount }: Pick<DiscountBody, 'amount' | 'kind'>,
+  { formatters, t }: CartText,
+): string {
+  return kind === 'free_shipping'
+    ? t('storefront.cart.discount.freeShipping')
+    : t('storefront.cart.discount.amountOff', { amount: formatters.money(moneyOf(amount)) });
+}
+
 function shownDiscount(discount: DiscountBody, text: CartText): ShownCartDiscountCode {
-  const { formatters, t } = text;
-  const { code, title, kind, applicable, reason, amount } = discount;
-  const effect =
-    kind === 'free_shipping'
-      ? t('storefront.cart.discount.freeShipping')
-      : t('storefront.cart.discount.amountOff', { amount: formatters.money(moneyOf(amount)) });
+  const { code, title, applicable, reason } = discount;
   const minimum = { subtotal: discount.minimumSubtotal, quantity: discount.minimumQuantity };
   return {
     code,
     title: title === '' ? null : title,
-    effect: applicable ? effect : null,
+    effect: applicable ? effectOf(discount, text) : null,
     problem: applicable ? null : discountProblem(reason, minimum, text),
   };
 }
@@ -171,8 +186,13 @@ export function shownCart(cart: CartBody, text: CartText): ShownCart {
     discount:
       totals.discountTotal.amount === 0 ? null : formatters.money(moneyOf(totals.discountTotal)),
     discountCodes: cart.discounts.map((discount) => shownDiscount(discount, text)),
+    automaticDiscounts: cart.automaticDiscounts.map((discount) => ({
+      title: discount.title,
+      effect: effectOf(discount, text),
+    })),
     total: formatters.money(moneyOf(totals.total)),
     taxesIncluded: totals.taxesIncluded,
+    isPrepared: cart.isPrepared,
     note: cart.note ?? '',
     checkoutReady: cart.checkoutReady,
     announcement: t('storefront.cart.items', { count: cart.itemCount }),
@@ -189,8 +209,10 @@ export function emptyCart(currency: string, { formatters, t }: CartText): ShownC
     subtotal: nothing,
     discount: null,
     discountCodes: [],
+    automaticDiscounts: [],
     total: nothing,
     taxesIncluded: false,
+    isPrepared: false,
     note: '',
     checkoutReady: false,
     announcement: t('storefront.cart.items', { count: 0 }),

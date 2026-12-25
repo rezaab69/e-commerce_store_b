@@ -61,6 +61,8 @@ export class UpdateCheckoutSettings {
         orderNotes: changes.orderNotes ?? current.orderNotes,
         marketingOptIn: changes.marketingOptIn ?? current.marketingOptIn,
         termsRequired: changes.termsRequired ?? current.termsRequired,
+        captureMode: changes.captureMode ?? current.captureMode,
+        recovery: changes.recovery ?? current.recovery,
       };
       const settings = await repository.writeCheckout(document, expectedVersion, now);
       // Another request changed the row between the read and the write.

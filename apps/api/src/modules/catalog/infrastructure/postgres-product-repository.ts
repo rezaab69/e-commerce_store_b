@@ -18,6 +18,7 @@ import {
   eq,
   inArray,
   isNull,
+  lte,
   max,
   min,
   notInArray,
@@ -26,6 +27,7 @@ import {
 } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
+import { containing } from '../../../runtime/database/like.ts';
 import { TenantRepository, type TenantScope } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
@@ -39,7 +41,7 @@ import type {
   VariantRecord,
 } from '../application/ports.ts';
 import type { OptionSpec } from '../domain/variant-matrix.ts';
-import { containing, violates } from './sql-helpers.ts';
+import { violates } from './sql-helpers.ts';
 import type { StockedVariantsRegistry } from './stocked-variants.ts';
 
 type ProductRow = typeof products.$inferSelect;
@@ -82,6 +84,7 @@ function fieldsOf(row: ProductRow) {
     seoDescription: row.seoDescription,
     templateSuffix: row.templateSuffix,
     publishedAt: row.publishedAt,
+    publishAt: row.publishAt,
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -123,6 +126,7 @@ function productColumns(state: ProductState) {
     seoDescription: state.seoDescription,
     templateSuffix: state.templateSuffix,
     publishedAt: state.publishedAt,
+    publishAt: state.publishAt,
   };
 }
 
@@ -383,6 +387,16 @@ class PostgresProductRepository extends TenantRepository implements ProductRepos
         const rest = lower.startsWith(prefix) ? lower.slice(prefix.length) : '';
         return /^[0-9]+$/u.test(rest);
       });
+  }
+
+  async dueToPublish(now: Date, limit: number): Promise<readonly Uuid[]> {
+    const rows = await this.tx
+      .select({ id: products.id })
+      .from(products)
+      .where(this.#live(lte(products.publishAt, now)))
+      .orderBy(asc(products.publishAt))
+      .limit(limit);
+    return rows.map(({ id }) => id as Uuid);
   }
 
   async count(): Promise<number> {

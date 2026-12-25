@@ -1,12 +1,21 @@
 // `tenant.email_messages` and `tenant.notification_preferences` (data model §7), in the open unit of
 // work of a store.
 import type { Uuid } from '@sb/core';
-import { emailMessages, notificationPreferences } from '@sb/db';
+import { emailMessages, notificationPreferences, notificationTemplates } from '@sb/db';
 import { and, asc, count, desc, eq, gte, inArray, lt, or, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
-import type { Claim, EmailLog, EmailRecord, NewEmail, Preferences } from '../application/ports.ts';
+import type {
+  Choices,
+  Claim,
+  EmailLog,
+  EmailRecord,
+  NewEmail,
+  Preferences,
+} from '../application/ports.ts';
+import type { SavedTemplate, TemplateRepository } from '../application/templates.ts';
+import type { NotificationType } from '../domain/notification.ts';
 
 type Row = typeof emailMessages.$inferSelect;
 
@@ -26,6 +35,7 @@ function emailOf(row: Row): EmailRecord {
         ? null
         : { type: relatedType, id: relatedId as Uuid },
     detailId: row.detailId as Uuid | null,
+    locale: row.locale,
     createdAt: row.createdAt,
     sentAt: row.sentAt,
   };
@@ -195,24 +205,82 @@ class PostgresEmailLog extends TenantRepository implements EmailLog {
 }
 
 class PostgresPreferences extends TenantRepository implements Preferences {
-  async newOrder(): Promise<ReadonlyMap<Uuid, boolean>> {
+  async all(): Promise<ReadonlyMap<Uuid, Choices>> {
+    const { userId, newOrder, lowStock } = notificationPreferences;
     const rows = await this.tx
-      .select({ userId: notificationPreferences.userId, wanted: notificationPreferences.newOrder })
+      .select({ userId, newOrder, lowStock })
       .from(notificationPreferences)
       .where(this.ofStore(notificationPreferences.storeId));
     // Verified boundary: user_id holds UUIDs.
-    return new Map(rows.map(({ userId, wanted }) => [userId as Uuid, wanted]));
+    return new Map(rows.map(({ userId: user, ...chosen }) => [user as Uuid, chosen]));
   }
 
-  async setNewOrder(userId: Uuid, newOrder: boolean, now: Date): Promise<void> {
+  async set(
+    userId: Uuid,
+    chosen: { readonly newOrder: boolean; readonly lowStock?: boolean | undefined },
+    now: Date,
+  ): Promise<void> {
     await this.tx
       .insert(notificationPreferences)
-      .values({ storeId: this.storeId, userId, newOrder, updatedAt: now })
+      .values({ storeId: this.storeId, userId, ...chosen, updatedAt: now })
       .onConflictDoUpdate({
         target: [notificationPreferences.storeId, notificationPreferences.userId],
-        set: { newOrder, updatedAt: now },
+        set: { ...chosen, updatedAt: now },
       });
   }
+}
+
+class PostgresTemplates extends TenantRepository implements TemplateRepository {
+  #one(type: NotificationType, locale: string) {
+    return and(
+      this.ofStore(notificationTemplates.storeId),
+      eq(notificationTemplates.type, type),
+      eq(notificationTemplates.locale, locale),
+    );
+  }
+
+  list(): Promise<readonly Pick<SavedTemplate, 'type' | 'locale'>[]> {
+    const { type, locale } = notificationTemplates;
+    return this.tx
+      .select({ type, locale })
+      .from(notificationTemplates)
+      .where(this.ofStore(notificationTemplates.storeId));
+  }
+
+  async find(type: NotificationType, locale: string): Promise<SavedTemplate | null> {
+    const [row] = await this.tx.select().from(notificationTemplates).where(this.#one(type, locale));
+    if (row === undefined) return null;
+    const { subject, title, body, version, updatedAt } = row;
+    return { type, locale, subject, title, body, version, updatedAt };
+  }
+
+  async insert(id: Uuid, template: SavedTemplate): Promise<boolean> {
+    const { storeId, type, locale } = notificationTemplates;
+    const inserted = await this.tx
+      .insert(notificationTemplates)
+      .values({ ...template, id, storeId: this.storeId, createdAt: template.updatedAt })
+      .onConflictDoNothing({ target: [storeId, type, locale] })
+      .returning({ id: notificationTemplates.id });
+    return inserted.length > 0;
+  }
+
+  async update(template: SavedTemplate, expectedVersion: number): Promise<boolean> {
+    const { type, locale, ...changes } = template;
+    const updated = await this.tx
+      .update(notificationTemplates)
+      .set(changes)
+      .where(and(this.#one(type, locale), eq(notificationTemplates.version, expectedVersion)))
+      .returning({ id: notificationTemplates.id });
+    return updated.length > 0;
+  }
+
+  async delete(type: NotificationType, locale: string): Promise<void> {
+    await this.tx.delete(notificationTemplates).where(this.#one(type, locale));
+  }
+}
+
+export function templatesOf(units: UnitOfWork): () => TemplateRepository {
+  return () => new PostgresTemplates(units.scope);
 }
 
 export function emailLogOf(units: UnitOfWork): () => EmailLog {

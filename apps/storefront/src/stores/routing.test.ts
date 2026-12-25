@@ -81,7 +81,14 @@ describe('decideRoute', () => {
 
   it('sends the checkout and an order to the shopper’s own routes', () => {
     const route = (path: string) => decideRoute(STORE.primaryDomain, STORE, address(path));
-    for (const path of ['/checkout', '/checkout/return?payment=pays_1', '/orders/abc']) {
+    for (const path of [
+      '/checkout',
+      '/checkout/return?payment=pays_1',
+      '/orders/abc',
+      '/orders/abc/reviews',
+      '/email-preferences/abc',
+      '/cart/restore/cart_1/abc?code=BACK',
+    ]) {
       expect(route(path)).toEqual({
         kind: 'shopper-page',
         rewrite: `/shopper/${STORE.id}${path}`,
@@ -210,9 +217,18 @@ describe('decideRoute', () => {
     });
 
     it('serves the runtime’s own endpoints, which no template renders', () => {
-      for (const path of ['/search/suggest?q=la', '/web-vitals']) {
+      for (const path of ['/search/suggest?q=la', '/web-vitals', '/pixels']) {
         expect(pageOf(path), path).toEqual({ kind: 'served' });
       }
+    });
+
+    it('leads a channel to its feed, for this moment only (MKT-002)', () => {
+      expect(decideRoute(STORE.primaryDomain, STORE, address('/feeds/google.xml'))).toMatchObject({
+        kind: 'live',
+        rewrite: `/shopper/${STORE.id}/feeds/google`,
+        cacheClass: 'private',
+      });
+      expect(pageOf('/feeds/other.xml')).toMatchObject({ kind: 'missing' });
     });
 
     it('sends the cart’s endpoints to the shopper’s routes, kept nowhere, in a preview too', () => {
@@ -222,6 +238,9 @@ describe('decideRoute', () => {
         '/cart/change',
         '/cart/discount',
         '/cart/note?preview=tok',
+        '/visit',
+        '/consent',
+        '/pixels/order',
       ]) {
         expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
           kind: 'live',
@@ -340,6 +359,7 @@ describe('a store that asks for a password (TEN-007)', () => {
     });
     expect(decide('/robots.txt').kind).toBe('live');
     expect(decide('/orders/token').kind).toBe('shopper-page');
+    expect(decide('/email-preferences/token').kind).toBe('shopper-page');
     expect(decide('/?preview=token')).toMatchObject({ kind: 'draft' });
     expect(decide('/cart/data?preview=token').kind).toBe('live');
   });

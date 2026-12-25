@@ -14,25 +14,62 @@ import {
   STORE,
 } from '../test-support/testbed.ts';
 import type { NotificationType } from '../domain/notification.ts';
+import { sampleNotification } from './sample.ts';
 import { DeliverEmails } from './delivering.ts';
 
 const EMAIL = '0193a9c4-1a2b-7c3d-8e4f-0000000000f1' as Uuid;
+const UNSUBSCRIBE = 'https://lamps.example.com/email-preferences/token';
+const RELATED = new Map([
+  ['staff_contact_message', 'form_submission'],
+  ['abandoned_checkout', 'cart'],
+  ['staff_low_stock', 'low_stock'],
+] as const satisfies [NotificationType, string][]) as ReadonlyMap<
+  NotificationType,
+  'form_submission' | 'cart' | 'low_stock'
+>;
 const CODE = '0193a9c4-1a2b-7c3d-8e4f-0000000000f2' as Uuid;
 
 function delivering() {
   const bed = notificationTestbed();
   const codes = new Map([[CODE, { email: 'ada@example.com', code: '012345', locale: null }]]);
+  const settled: string[] = [];
+  const recovery = { wanted: true };
+  const low = [{ title: 'Lamp', variantTitle: 'Blue', available: 2 }];
   const deliver = new DeliverEmails({
     ...bed.deps,
     provider: bed.provider,
     orders: { find: () => Promise.resolve(bed.store.notice) },
     codes: { issue: (id) => Promise.resolve(codes.get(id) ?? null) },
     messages: { find: () => Promise.resolve(bed.store.message) },
+    recovery: {
+      prepare: (_storeId, _cartId, look) => {
+        const sample = sampleNotification('abandoned_checkout', look);
+        const isRecovery = recovery.wanted && sample.type === 'abandoned_checkout';
+        return Promise.resolve(isRecovery ? { ...sample, unsubscribeUrl: UNSUBSCRIBE } : null);
+      },
+      settled: (cartId, status) => {
+        settled.push(`${cartId} ${status}`);
+        return Promise.resolve();
+      },
+    },
+    drafts: { invoiceOf: () => Promise.resolve(null) },
+    invitations: {
+      prepare: (_storeId, _orderId, look) => {
+        const sample = sampleNotification('review_request', look);
+        const isInvited = recovery.wanted && sample.type === 'review_request';
+        const invitation = isInvited ? { ...sample, unsubscribeUrl: UNSUBSCRIBE } : null;
+        return Promise.resolve(invitation === null ? null : { invitation, locale: 'en' });
+      },
+    },
+    stock: { digested: () => Promise.resolve({ items: low, count: low.length }) },
     adminUrl: 'https://admin.example.com',
   });
   const store = { storeId: STORE, inStore: bed.inStore };
   return {
     ...bed,
+    recovery,
+    low,
+    settled,
     codes,
     log: bed.log,
     add: (type: NotificationType, detailId: Uuid | null = null, toEmail = 'ada@example.com') =>
@@ -43,7 +80,7 @@ function delivering() {
           isTest: false,
           toEmail,
           related: {
-            type: type === 'staff_contact_message' ? 'form_submission' : 'order',
+            type: RELATED.get(type) ?? 'order',
             id: ORDER,
           },
           detailId,
@@ -122,6 +159,33 @@ describe('sending an email of the log (P4.10.1, P4.10.3)', () => {
     expect(log.rows[0]).toMatchObject({ status: 'failed' });
     expect(log.rows[0]?.error).toMatch(/^550 no such user/);
     expect(log.rows[0]?.error).toHaveLength(500);
+  });
+
+  it('about a checkout says how to unsubscribe, and its end is told to the cart (CHK-010)', async () => {
+    const { add, failures, send, sent, settled } = delivering();
+    await add('abandoned_checkout');
+    failures.push(new Error('ECONNREFUSED'));
+    await expect(send()).rejects.toThrow('ECONNREFUSED');
+    expect(settled).toEqual([]);
+
+    expect(await send()).toEqual({ kind: 'sent' });
+    expect(sent).toMatchObject([{ unsubscribeUrl: UNSUBSCRIBE }]);
+    expect(sent[0]?.text).toContain(UNSUBSCRIBE);
+    expect(settled).toEqual([`${ORDER} sent`]);
+  });
+
+  it('about a checkout is given up once it is refused, or not wanted any more', async () => {
+    const refused = delivering();
+    await refused.add('abandoned_checkout');
+    refused.failures.push(new EmailRefusedError('550 no'));
+    expect(await refused.send()).toEqual({ kind: 'refused' });
+    expect(refused.settled).toEqual([`${ORDER} failed`]);
+
+    const bought = delivering();
+    bought.recovery.wanted = false;
+    await bought.add('abandoned_checkout');
+    expect(await bought.send()).toEqual({ kind: 'skipped' });
+    expect(bought.sent).toEqual([]);
   });
 
   it('waits for an email whose unit of work has not committed', async () => {
@@ -252,5 +316,37 @@ describe('the email with a sign-in code (IDN-013)', () => {
     expect(await sendCode()).toEqual({ kind: 'skipped' });
     expect(sent).toEqual([]);
     expect(log.rows).toEqual([]);
+  });
+});
+
+describe('the other emails that come by themselves (CAT-011, INV-005)', () => {
+  it('ask for a review, with a way to get no more', async () => {
+    const { add, send, sent } = delivering();
+    await add('review_request');
+    expect(await send()).toEqual({ kind: 'sent' });
+    expect(sent[0]?.unsubscribeUrl).toBe(UNSUBSCRIBE);
+
+    const other = delivering();
+    other.recovery.wanted = false;
+    await other.add('review_request');
+    expect(await other.send()).toEqual({ kind: 'skipped' });
+  });
+
+  it('tell staff what runs out, while it does and while they are staff', async () => {
+    const { add, send, sent, store } = delivering();
+    store.staff = [person('bob@example.com')];
+    await add('staff_low_stock', null, 'bob@example.com');
+    expect(await send()).toEqual({ kind: 'sent' });
+    expect(sent[0]?.text).toContain('Lamp');
+    expect(sent[0]?.text).toMatch(/admin\.example\.com\/stores\/store_\w+\/inventory/);
+
+    const restocked = delivering();
+    restocked.store.staff = store.staff;
+    restocked.low.length = 0;
+    await restocked.add('staff_low_stock', null, 'bob@example.com');
+    expect(await restocked.send()).toEqual({ kind: 'skipped' });
+    const stranger = delivering();
+    await stranger.add('staff_low_stock', null, 'left@example.com');
+    expect(await stranger.send()).toEqual({ kind: 'skipped' });
   });
 });

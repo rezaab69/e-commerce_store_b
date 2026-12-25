@@ -21,6 +21,7 @@ import { normalizeHost, type StoreProfile } from './stores/host.ts';
 import { hosts } from './stores/hosts.ts';
 import { accessOfCookies, opens } from './shopper/access.ts';
 import { resolveLivePage } from './stores/live-page.ts';
+import { PIXELS_PATH } from './tracking/paths.ts';
 import {
   decideRoute,
   isDemoRequest,
@@ -188,16 +189,14 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
           });
         }
       }
-      // Live pages may not be framed (security §6). Their cache policy is the CDN's (storefront
-      // §8); Next.js keeps a `Cache-Control` and a status it finds on a dynamic page's response.
+      // Their cache policy is the CDN's (storefront §8); Next.js keeps a `Cache-Control` and a status it finds on a dynamic page's response.
       return NextResponse.rewrite(new URL(answer.rewrite, request.nextUrl), {
         status: answer.status,
         headers: {
           ...(store === null || store === undefined
             ? {}
             : pageCacheHeaders(decision.cacheClass, store.id)),
-          'content-security-policy': "frame-ancestors 'none'",
-          'x-frame-options': 'DENY',
+          ...framing(pathname),
         },
       });
     }
@@ -215,6 +214,16 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         },
       });
   }
+}
+
+/**
+ * Live pages may not be framed (security §6), but for the one an order's page tells pixels of the
+ * purchase with, which only the store itself frames.
+ */
+function framing(pathname: string): Readonly<Record<string, string>> {
+  return pathname === PIXELS_PATH
+    ? { 'content-security-policy': "frame-ancestors 'self'", 'x-frame-options': 'SAMEORIGIN' }
+    : { 'content-security-policy': "frame-ancestors 'none'", 'x-frame-options': 'DENY' };
 }
 
 export const config = {

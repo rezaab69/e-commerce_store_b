@@ -18,6 +18,7 @@ import type {
   ProviderPayment,
   ProviderPaymentRef,
 } from '../application/provider.ts';
+import type { PaymentMode } from '../domain/method.ts';
 
 const FAKE_SIGNATURE_HEADER = 'x-fake-signature';
 
@@ -54,6 +55,13 @@ export class FakeBank {
     payment.errorCode = outcome === 'approved' ? null : 'card_declined';
   }
 
+  /** The bank gives a payment that was only held back, as it does after its time. */
+  letGo(ref: string): void {
+    const payment = this.payments.get(ref);
+    if (payment?.status !== 'authorized') throw new Error(`${ref} is not held`);
+    payment.status = 'canceled';
+  }
+
   /** The notification the bank would send about a payment. */
   notification(
     credentials: ProviderCredentials,
@@ -84,6 +92,9 @@ export class FakePaymentProvider implements PaymentProvider {
     flow: 'redirect',
     wallets: false,
     manualCapture: true,
+    holdHours: 7 * 24,
+    cancels: true,
+    listsHeld: true,
     refunds: 'partial',
     refundWindowMinutes: null,
     notifications: true,
@@ -96,6 +107,10 @@ export class FakePaymentProvider implements PaymentProvider {
 
   identifierOf(credentials: ProviderCredentials): string {
     return credentials.apiKey ?? '';
+  }
+
+  accepts(_mode: PaymentMode, credentials: ProviderCredentials): boolean {
+    return credentials.apiKey !== undefined;
   }
 
   async create(

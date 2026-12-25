@@ -5,7 +5,7 @@ import { amountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { Answer } from '../api.ts';
-import { type Conventions, gramsOf, weightTextOf } from '../catalog/product-form.ts';
+import { gramsOf, type Units, weightTextOf } from '../catalog/product-form.ts';
 
 export type ShippingZone = Answer<'getShippingZone'>;
 export type ShippingRate = Answer<'createShippingRate'>;
@@ -32,7 +32,7 @@ export const RATE_FIELDS = [
   'isActive',
 ] as const satisfies readonly (keyof RateValues)[];
 
-export function rateValues(rate: ShippingRate | null, conventions: Conventions): RateValues {
+export function rateValues(rate: ShippingRate | null, conventions: Units): RateValues {
   const { currency, locale, weightUnit } = conventions;
   const bound = (value: number | null) => {
     if (value === null || rate === null) return '';
@@ -60,7 +60,7 @@ interface RateIssue {
 /** The request of the form, or what is wrong with its fields. */
 export function rateBody(
   values: RateValues,
-  { currency, locale, weightUnit }: Conventions,
+  { currency, locale, weightUnit }: Units,
 ):
   | { readonly ok: true; readonly body: RateBody }
   | { readonly ok: false; readonly issues: readonly RateIssue[] } {

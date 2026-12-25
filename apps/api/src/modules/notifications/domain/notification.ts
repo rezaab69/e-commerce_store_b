@@ -11,6 +11,12 @@ export const NOTIFICATIONS = Object.freeze({
   sign_in_code: 'shopper',
   staff_new_order: 'staff',
   staff_contact_message: 'staff',
+  abandoned_checkout: 'shopper',
+  order_invoice: 'shopper',
+  ready_for_pickup: 'shopper',
+  staff_capture_reminder: 'staff',
+  staff_low_stock: 'staff',
+  review_request: 'shopper',
 } as const);
 
 export type NotificationType = keyof typeof NOTIFICATIONS;
@@ -25,6 +31,8 @@ export interface StoreLook {
   readonly timeZone: string;
   readonly currencyCode: string;
   readonly logo: { readonly url: string; readonly width: number; readonly height: number } | null;
+  /** Of the business, under every email; empty for nothing. */
+  readonly footer: string;
   readonly color: string;
   readonly textColor: string;
 }

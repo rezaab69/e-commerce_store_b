@@ -30,7 +30,7 @@ export const ORGANIZATION_STATUSES = ['active', 'suspended', 'closed'] as const;
 /** TEN-006; transitions in system architecture §7.7. */
 export const STORE_STATUSES = ['trial', 'active', 'past_due', 'suspended', 'closed'] as const;
 
-export const STORE_COUNTER_KEYS = ['order_number', 'invoice_number'] as const;
+export const STORE_COUNTER_KEYS = ['order_number', 'invoice_number', 'draft_number'] as const;
 
 export const WEIGHT_UNITS = ['kg', 'g', 'lb', 'oz'] as const;
 
@@ -213,6 +213,14 @@ export const storeSettings = tenantTable(
     notifications: jsonb()
       .notNull()
       .default(sql`'{}'::jsonb`),
+    /** What shoppers are asked and shown of reviews (CAT-011). */
+    reviews: jsonb()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    /** Settings → Invoices (ORD-006). */
+    invoices: jsonb()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     seo: jsonb().notNull(),
     tracking: jsonb().notNull(),
     version: integer().notNull().default(1),
@@ -234,6 +242,9 @@ export const storeCounters = tenantTable(
   },
   (table) => [
     unique('store_counters_store_id_key_key').on(table.storeId, table.key),
-    check('store_counters_key_check', sql`key in ('order_number', 'invoice_number')`),
+    check(
+      'store_counters_key_check',
+      sql`key in ('order_number', 'invoice_number', 'draft_number')`,
+    ),
   ],
 );

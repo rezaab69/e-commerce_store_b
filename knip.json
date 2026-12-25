@@ -4,7 +4,12 @@
     ".": {},
     "apps/api": {
       "entry": ["src/main.ts", "src/worker.ts", "src/telemetry.ts", "scripts/*.ts"],
-      "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"]
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts"],
+      "ignoreDependencies": [
+        "@fontsource/frank-ruhl-libre",
+        "@fontsource/inter",
+        "@fontsource/vazirmatn"
+      ]
     },
     "apps/storefront": {
       "entry": ["scripts/*.ts"],

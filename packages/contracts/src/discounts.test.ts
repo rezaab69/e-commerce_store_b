@@ -24,6 +24,10 @@ describe('a new discount', () => {
       usageLimitPerCustomer: null,
       endsAt: null,
       enabled: true,
+      buyXGetY: null,
+      eligibility: { type: 'everyone' },
+      priority: 0,
+      combinesWith: [],
     });
   });
 

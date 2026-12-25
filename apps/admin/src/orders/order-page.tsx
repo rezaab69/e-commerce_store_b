@@ -1,6 +1,7 @@
 // An order's page (UX §4 "Orders"; ORD-002, ORD-003, ORD-005, TAX-003; P4.8.5): what was sold and
 // what it came to, whose it is and where it goes, its payments and its timeline, and what staff can
 // do with it now, which the API says. What was sent and given back is in `after-sale-sections.tsx`.
+import { ORDER_DOCUMENT_TYPES } from '@sb/contracts';
 import { addressLines } from '@sb/core/addresses';
 import { countryOptions } from '@sb/i18n';
 import { Badge, Banner, Button, ConfirmDialog, PageHeader, useToast } from '@sb/ui';
@@ -11,8 +12,10 @@ import { type JSX, type ReactNode, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import type { AdminApi, MeStore, Order } from '../api.ts';
+import { saveFile } from '../components/save-file.ts';
 import { Section } from '../catalog/section.tsx';
 import { messageKeyOf, problemCodeOf, useDescribeFailure } from '../errors.ts';
+import { MetafieldsSection } from '../metafields/metafields-section.tsx';
 import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
 import { Refunds, Shipments } from './after-sale-sections.tsx';
@@ -75,6 +78,7 @@ export function OrderPage({
       {pending === undefined ? null : (
         <Banner title={t('refundPending', { amount: moneyText(formatters, pending.amount) })} />
       )}
+      <HeldPayment order={order} />
       {order.test ? <Banner tone="warning" title={t('testTitle')} /> : null}
       {order.cancelledAt === null || order.cancelReason === null ? null : (
         <Banner
@@ -91,6 +95,7 @@ export function OrderPage({
           <Shipments api={api} store={store} order={order} />
           <Payment order={order} />
           <Refunds order={order} />
+          <MetafieldsSection api={api} store={store} ownerType="order" ownerId={order.id} />
           <OrderTimeline
             api={api}
             store={store}
@@ -101,6 +106,7 @@ export function OrderPage({
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <CustomerSection store={store} order={order} />
+          <Documents api={api} store={store} order={order} />
           {order.note === '' && order.attributes.length === 0 ? null : (
             <Section title={t('shopperNote')}>
               {order.note === '' ? null : (
@@ -116,7 +122,15 @@ export function OrderPage({
   );
 }
 
-type PlainAction = Extract<Order['actions'][number], 'archive' | 'unarchive' | 'mark_paid'>;
+type PlainAction = Extract<
+  Order['actions'][number],
+  'archive' | 'unarchive' | 'mark_paid' | 'capture' | 'void'
+>;
+
+/** What is asked about before it is done: none of it can be undone. */
+type AskedAction = Extract<PlainAction, 'mark_paid' | 'capture' | 'void'>;
+
+const ASKED_ACTIONS = ['mark_paid', 'capture', 'void'] as const satisfies readonly AskedAction[];
 
 /** The permission of each action (API design §5). */
 const NEEDS = {
@@ -126,6 +140,8 @@ const NEEDS = {
   mark_paid: 'orders:write',
   fulfill: 'orders:fulfill',
   refund: 'orders:refund',
+  capture: 'orders:write',
+  void: 'orders:write',
 } as const satisfies Record<Order['actions'][number], string>;
 
 function OrderActions({
@@ -147,7 +163,7 @@ function OrderActions({
   const describeFailure = useDescribeFailure();
   const changed = useOrderChanged(api, store.id);
   const [asking, setAsking] = useState<
-    'cancel' | 'mark_paid' | 'fulfill' | 'refund' | 'refund_all' | null
+    'cancel' | AskedAction | 'fulfill' | 'refund' | 'refund_all' | null
   >(null);
   const act = useMutation({
     mutationFn: (action: PlainAction) => {
@@ -155,8 +171,18 @@ function OrderActions({
         params: { storeId: store.id, orderId: order.id },
         idempotencyKey: ids.next(),
       };
-      if (action === 'mark_paid') return api.markOrderPaid(request);
-      return action === 'archive' ? api.archiveOrder(request) : api.unarchiveOrder(request);
+      switch (action) {
+        case 'mark_paid':
+          return api.markOrderPaid(request);
+        case 'capture':
+          return api.captureOrderPayment(request);
+        case 'void':
+          return api.voidOrderPayment(request);
+        case 'archive':
+          return api.archiveOrder(request);
+        case 'unarchive':
+          return api.unarchiveOrder(request);
+      }
     },
     meta: { failures: 'local' },
     onSuccess: async (saved, action) => {
@@ -221,7 +247,7 @@ function OrderActions({
       ) : null}
       {offers('fulfill') ? (
         <Button
-          variant={offers('mark_paid') ? 'secondary' : 'primary'}
+          variant={offers('mark_paid') || offers('capture') ? 'secondary' : 'primary'}
           disabled={act.isPending}
           onClick={() => {
             setAsking('fulfill');
@@ -230,32 +256,47 @@ function OrderActions({
           {t('fulfill')}
         </Button>
       ) : null}
-      {offers('mark_paid') ? (
+      {offers('void') ? (
         <Button
+          variant="secondary"
           disabled={act.isPending}
           onClick={() => {
-            setAsking('mark_paid');
+            setAsking('void');
           }}
         >
-          {t('markPaid')}
+          {t('void')}
         </Button>
       ) : null}
-      <ConfirmDialog
-        open={asking === 'mark_paid'}
-        onOpenChange={close}
-        tone="primary"
-        title={t('markPaidTitle', { name: order.name })}
-        description={t('markPaidDescription', {
-          total: moneyText(formatters, order.total),
-        })}
-        confirmLabel={t('markPaid')}
-        cancelLabel={t('keep')}
-        closeLabel={tDialog('close')}
-        pending={act.isPending}
-        onConfirm={() => {
-          act.mutate('mark_paid');
-        }}
-      />
+      {(['mark_paid', 'capture'] as const).filter(offers).map((action) => (
+        <Button
+          key={action}
+          disabled={act.isPending}
+          onClick={() => {
+            setAsking(action);
+          }}
+        >
+          {t(messageKeyOf(action))}
+        </Button>
+      ))}
+      {ASKED_ACTIONS.map((action) => (
+        <ConfirmDialog
+          key={action}
+          open={asking === action}
+          onOpenChange={close}
+          tone={action === 'void' ? 'danger' : 'primary'}
+          title={t(`${messageKeyOf(action)}Title`, { name: order.name })}
+          description={t(`${messageKeyOf(action)}Description`, {
+            total: moneyText(formatters, order.total),
+          })}
+          confirmLabel={t(messageKeyOf(action))}
+          cancelLabel={t('keep')}
+          closeLabel={tDialog('close')}
+          pending={act.isPending}
+          onConfirm={() => {
+            act.mutate(action);
+          }}
+        />
+      ))}
       {asking === 'cancel' ? (
         <CancelOrderDialog
           api={api}
@@ -344,7 +385,9 @@ function Items({ order }: { readonly order: Order }): JSX.Element {
         ))}
         {order.shipping === null ? null : (
           <Amount
-            label={t('shipping', { title: order.shipping.title })}
+            label={t(`delivery.${messageKeyOf(order.shipping.method)}`, {
+              title: order.shipping.title,
+            })}
             value={text(totals.shippingTotal)}
           />
         )}
@@ -447,6 +490,70 @@ function Payment({ order }: { readonly order: Order }): JSX.Element {
           ))}
         </ul>
       )}
+    </Section>
+  );
+}
+
+/** A payment that is held and not taken yet (PAY-009): until when, or what was asked about it. */
+function HeldPayment({ order }: { readonly order: Order }): JSX.Element | null {
+  const t = useTranslations('admin.orders.page');
+  const formatters = useStoreFormatters();
+  if (order.financialStatus !== 'authorized') return null;
+  if (order.paymentAction !== null) return <Banner title={t(`${order.paymentAction}Pending`)} />;
+  return (
+    <Banner
+      title={t('held', { total: moneyText(formatters, order.total) })}
+      {...(order.captureBefore === null
+        ? {}
+        : {
+            description: t('heldUntil', {
+              date: formatters.dateTime(new Date(order.captureBefore)),
+            }),
+          })}
+    />
+  );
+}
+
+/** The invoice and the packing slip, as files (ORD-006). */
+function Documents({
+  api,
+  store,
+  order,
+}: {
+  readonly api: AdminApi;
+  readonly store: MeStore;
+  readonly order: Order;
+}): JSX.Element {
+  const t = useTranslations('admin.orders.page');
+  const toast = useToast();
+  const describeFailure = useDescribeFailure();
+  const make = useMutation({
+    mutationFn: (documentType: (typeof ORDER_DOCUMENT_TYPES)[number]) =>
+      api.createOrderDocument({ params: { storeId: store.id, orderId: order.id, documentType } }),
+    meta: { failures: 'local' },
+    onSuccess: ({ filename, contentType, content }) => {
+      saveFile(filename, contentType, content);
+    },
+    onError: (error) => {
+      toast({ title: t('documentFailed'), description: describeFailure(error), tone: 'danger' });
+    },
+  });
+  return (
+    <Section title={t('documents')}>
+      <div className="flex flex-wrap gap-2">
+        {ORDER_DOCUMENT_TYPES.map((type) => (
+          <Button
+            key={type}
+            variant="secondary"
+            disabled={make.isPending}
+            onClick={() => {
+              make.mutate(type);
+            }}
+          >
+            {t(`documentTypes.${messageKeyOf(type)}`)}
+          </Button>
+        ))}
+      </div>
     </Section>
   );
 }

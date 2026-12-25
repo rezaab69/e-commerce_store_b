@@ -3,12 +3,26 @@
 // the cart's tokens.
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
-import type { Basket, EvaluatedCode } from '../../discounts/index.ts';
+import type { Basket, EvaluatedDiscount } from '../../discounts/index.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { PaymentSessions } from '../../payments/index.ts';
 import type { ShippingQuote } from '../../shipping/index.ts';
 import type { CheckoutAddress, CheckoutSnapshot } from '../domain/checkout.ts';
 import type { CartLineRecord, CartProperty, LiveStock, LiveVariant } from '../domain/cart.ts';
+
+/** Where the visit began in which a shopper filled the cart or went to the checkout (MKT-001). */
+export interface CartAttribution {
+  readonly sessionId: Uuid;
+  /** A campaign's source, a site's name, or `direct`. */
+  readonly source: string;
+  readonly medium: string | null;
+  readonly campaign: string | null;
+}
+
+export interface FixedShipping {
+  readonly name: string;
+  readonly amount: number;
+}
 
 type CartStatus = 'active' | 'locked' | 'completed' | 'expired';
 
@@ -28,6 +42,10 @@ export interface CartRecord {
   readonly marketingOptIn: boolean;
   /** When the checkout first captured an email. */
   readonly checkoutStartedAt: Date | null;
+  /** Of the token in the link of a recovery email (CHK-010), which opens the cart as its own does. */
+  readonly recoveryTokenHash: string | null;
+  /** When the cart was first opened by that link. */
+  readonly recoveryOpenedAt: Date | null;
   /** While it is being paid for: what the checkout froze. */
   readonly snapshot: CheckoutSnapshot | null;
   readonly status: CartStatus;
@@ -36,6 +54,12 @@ export interface CartRecord {
   readonly discountCodes: readonly string[];
   readonly note: string | null;
   readonly attributes: readonly CartProperty[];
+  /** Where its shopper came from; null while nobody can tell (MKT-001). */
+  readonly attribution: CartAttribution | null;
+  /** Filled by staff for a customer (ORD-008), who pays it and changes nothing in it. */
+  readonly isPrepared: boolean;
+  /** The shipping staff agreed on, in the place of the store's rates. */
+  readonly fixedShipping: FixedShipping | null;
   readonly version: number;
   readonly expiresAt: Date;
   readonly createdAt: Date;
@@ -45,11 +69,12 @@ export interface CartRecord {
 /** What a change writes to the cart itself; every change moves its version on. */
 export interface CartChange {
   readonly tokenHash?: string;
-  readonly customerId?: Uuid;
+  readonly customerId?: Uuid | null;
+  readonly fixedShipping?: FixedShipping | null;
   readonly discountCodes?: readonly string[];
   readonly note?: string | null;
   readonly attributes?: readonly CartProperty[];
-  readonly email?: string;
+  readonly email?: string | null;
   readonly phone?: string;
   readonly shippingAddress?: CheckoutAddress | null;
   readonly billingAddress?: CheckoutAddress | null;
@@ -94,6 +119,10 @@ export interface CartRepository {
   ): Promise<readonly { readonly cartId: Uuid; readonly paymentSessionId: Uuid }[]>;
   /** Moves the cart's expiry on without a change of version. */
   touch(id: Uuid, expiresAt: Date): Promise<void>;
+  /** The shopper came back by the link of the recovery email. */
+  opened(id: Uuid, now: Date): Promise<void>;
+  /** The token its link may carry from now on. */
+  setLinkToken(id: Uuid, hash: string): Promise<void>;
   insertLine(cartId: Uuid, line: CartLineRecord, now: Date): Promise<void>;
   updateLine(
     lineId: Uuid,
@@ -134,8 +163,8 @@ interface CartStock {
 }
 
 interface CartDiscountCodes {
-  /** What each code does to the cart as it is now. */
-  evaluate(codes: readonly string[], basket: Basket): Promise<readonly EvaluatedCode[]>;
+  /** What each code and the store's automatic discounts do to the cart as it is now. */
+  evaluate(codes: readonly string[], basket: Basket): Promise<readonly EvaluatedDiscount[]>;
   /** The code as the merchant writes it when it applies, or `discount_not_applicable`. */
   check(code: string, basket: Basket): Promise<Result<string, AppError>>;
 }
@@ -154,6 +183,11 @@ interface TaxedPlace {
   readonly regionCode: string;
 }
 
+interface ShippedPlace extends TaxedPlace {
+  readonly city?: string;
+  readonly postalCode?: string;
+}
+
 interface CartShipping {
   /** What shipping the lines costs, for goods worth `merchandiseAmount` after discounts. */
   quote(
@@ -163,14 +197,19 @@ interface CartShipping {
       readonly weightGrams: number | null;
     }[],
     merchandiseAmount: number,
-    destination: TaxedPlace,
+    destination: ShippedPlace,
   ): Promise<ShippingQuote>;
 }
 
 export interface CartEvents {
   /** The cart's checkout captured an email for the first time. */
   checkoutStarted(cartId: Uuid, occurredAt: Date): Promise<void>;
+  /** Its shopper stayed away (CHK-010). */
+  checkoutAbandoned(cartId: Uuid, occurredAt: Date): Promise<void>;
 }
+
+/** Longer than anybody waits: a prepared cart goes with its draft. */
+export const PREPARED_LIFETIME_DAYS = 3_650;
 
 export interface CartTokens {
   /** A new token: secret, unguessable. */

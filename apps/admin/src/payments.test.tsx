@@ -30,11 +30,11 @@ describe('Settings → Payments (P4.6.7)', () => {
     expect(within(online).getByText('On')).toBeTruthy();
     expect(within(online).getByText('Merchant ID ends in 05be')).toBeTruthy();
     expect(within(onDelivery).getByText('Off')).toBeTruthy();
-    // Cash is there; the other manual method can be added, and Zarinpal not in this currency.
+    // Cash is there; the other manual method can be added, and no gateway takes this currency.
     expect(await screen.findByRole('button', { name: 'Add Bank transfer' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add Cash on delivery' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Connect Zarinpal' })).toBeNull();
-    expect(screen.getByText(/It takes Iranian Rial only/)).toBeTruthy();
+    expect(screen.getAllByText(/It takes Iranian Rial only/)).toHaveLength(2);
   });
 
   it('shows no test mode once only live methods are on', async () => {
@@ -85,6 +85,37 @@ describe('Settings → Payments (P4.6.7)', () => {
         credentials: { merchantId: MERCHANT_ID },
         enabled: true,
       },
+    });
+  });
+
+  it('connects Zibal: its test account needs no ID, a live one its own', async () => {
+    const api = fakeApi({
+      getStore: inRials,
+      listPaymentProviders: () => Promise.resolve({ data: [] }),
+      createPaymentProvider: () => Promise.resolve(zarinpal),
+    });
+    const { user } = renderAdmin(PAYMENTS, api);
+    await user.click(await screen.findByRole('button', { name: 'Connect Zibal' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Add Zibal' });
+    const save = within(dialog).getByRole('button', { name: 'Save payment method' });
+    expect(within(dialog).getByText(/It needs no ID/)).toBeTruthy();
+    expect(within(dialog).queryByLabelText('Merchant ID')).toBeNull();
+
+    await user.click(within(dialog).getByLabelText('Account'));
+    await user.click(await screen.findByRole('option', { name: 'Live' }));
+    await user.click(save);
+    expect(within(dialog).getByText(/as the Zibal panel shows it/)).toBeTruthy();
+    await user.click(within(dialog).getByLabelText('Account'));
+    await user.click(await screen.findByRole('option', { name: 'Test' }));
+    await user.click(save);
+    await waitFor(() => {
+      expect(api.createPaymentProvider.mock.lastCall?.[0].body).toEqual({
+        provider: 'zibal',
+        mode: 'test',
+        displayName: 'Pay online with Zibal',
+        credentials: { merchantId: 'zibal' },
+        enabled: true,
+      });
     });
   });
 

@@ -9,6 +9,8 @@ import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 import type { StorefrontCatalog } from '../../catalog/index.ts';
 import type { InventoryAvailability } from '../../inventory/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
+import type { Metafields } from '../../metafields/index.ts';
+import type { Reviews } from '../../reviews/index.ts';
 import type { ProductFiltering } from '../../search/index.ts';
 
 export interface PublishableKeyRecord {
@@ -46,9 +48,11 @@ type InStore = <T>(context: StoreContext, fn: () => Promise<T>) => Promise<T>;
 
 export interface StorefrontCatalogDependencies {
   readonly inStore: InStore;
-  readonly catalog: Omit<StorefrontCatalog, 'cartVariants'>;
+  readonly catalog: Omit<StorefrontCatalog, 'cartVariants' | 'feedProducts'>;
   readonly availability: Pick<InventoryAvailability, 'forSale'>;
   readonly media: Pick<MediaAccess, 'views'>;
+  readonly metafields: Pick<Metafields, 'shown'>;
+  readonly reviews: Pick<Reviews, 'published' | 'ratingsOf'>;
   readonly filtering: Pick<ProductFiltering, 'matching' | 'facets' | 'search' | 'suggest'>;
   /** Reports that the search engine did not answer. */
   readonly onEngineFailure: (error: unknown) => void;

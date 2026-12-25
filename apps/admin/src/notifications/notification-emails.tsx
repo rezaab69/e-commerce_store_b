@@ -13,7 +13,7 @@ import {
   useToast,
 } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRouteContext } from '@tanstack/react-router';
+import { Link, useRouteContext } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -27,6 +27,7 @@ import { Section } from '../catalog/section.tsx';
 import { messageKeyOf, useDescribeFailure } from '../errors.ts';
 import { LoadFailed } from '../settings/settings-page.tsx';
 import { can } from '../shell/navigation.ts';
+import { EmailFrame } from './email-frame.tsx';
 
 export function NotificationEmails({ store }: { readonly store: MeStore }): JSX.Element {
   const t = useTranslations('admin.settings.notifications');
@@ -65,15 +66,29 @@ export function NotificationEmails({ store }: { readonly store: MeStore }): JSX.
         />
       ) : (
         <ul className="divide-y divide-border">
-          {templates.data.data.map(({ type, audience }) => {
+          {templates.data.data.map(({ type, audience, customizedLocales }) => {
             const email = t(`types.${messageKeyOf(type)}`);
             return (
               <li key={type} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="font-medium">{email}</span>
                   <Badge tone="neutral">{t(`audiences.${audience}`)}</Badge>
+                  {customizedLocales.length === 0 ? null : (
+                    <Badge tone="success">{t('customized')}</Badge>
+                  )}
                 </span>
-                <span className="flex gap-2">
+                <span className="flex flex-wrap gap-2">
+                  {can(store, 'settings:write') ? (
+                    <Button variant="secondary" size="sm" asChild>
+                      <Link
+                        to="/stores/$storeId/settings/notifications/$type"
+                        params={{ storeId: store.id, type }}
+                        aria-label={t('editOf', { email })}
+                      >
+                        {t('edit')}
+                      </Link>
+                    </Button>
+                  ) : null}
                   <Button
                     variant="secondary"
                     size="sm"
@@ -152,28 +167,7 @@ function PreviewDialog({
             retry={() => void preview.refetch()}
           />
         ) : (
-          <>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              {[
-                ['from', preview.data.from] as const,
-                ['replyTo', preview.data.replyTo] as const,
-                ['subject', preview.data.subject] as const,
-              ].map(([label, value]) =>
-                value === '' ? null : (
-                  <div key={label} className="contents">
-                    <dt className="text-fg-muted">{t(`previewDialog.${label}`)}</dt>
-                    <dd className="break-words">{value}</dd>
-                  </div>
-                ),
-              )}
-            </dl>
-            <iframe
-              title={t('previewDialog.frame')}
-              sandbox=""
-              srcDoc={preview.data.html}
-              className="h-[60dvh] w-full rounded-md border border-border bg-white"
-            />
-          </>
+          <EmailFrame preview={preview.data} />
         )}
       </DialogContent>
     </Dialog>

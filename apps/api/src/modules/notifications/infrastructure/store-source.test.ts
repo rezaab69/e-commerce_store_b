@@ -15,6 +15,7 @@ function source({
   height = 250,
   sizes = [160, 480, 960],
   storefrontUrl = 'https://{domain}',
+  branding = {},
 }: {
   readonly hostname?: string | null;
   readonly accent?: string;
@@ -22,6 +23,7 @@ function source({
   readonly height?: number;
   readonly sizes?: readonly number[];
   readonly storefrontUrl?: string;
+  readonly branding?: { readonly logoId?: Uuid; readonly color?: string; readonly footer?: string };
 } = {}) {
   const profile = {
     name: 'Lamps',
@@ -63,7 +65,14 @@ function source({
     media: { views: () => Promise.resolve(new Map([[LOGO, view]])) },
     sender: {
       current: () =>
-        Promise.resolve({ senderName: 'The lamps', contactEmail: 'hello@example.com' }),
+        Promise.resolve({
+          senderName: 'The lamps',
+          contactEmail: 'hello@example.com',
+          logoId: null,
+          color: '',
+          footer: '',
+          ...branding,
+        }),
     },
     staff: {
       withPermission: (_store: Uuid, permission: string) =>
@@ -82,9 +91,23 @@ describe('what the store is, for its emails (P4.10.1)', () => {
       timeZone: 'Europe/Berlin',
       currencyCode: 'EUR',
       logo: { url: 'https://img.example/480', width: 200, height: 50 },
+      footer: '',
       color: '#0a7d4f',
       textColor: '#ffffff',
     });
+  });
+
+  it('is what the merchant chose for emails, before the theme (P6.6.2)', async () => {
+    const own = source({ branding: { color: '#ffe08a', footer: 'Lamps Ltd' } });
+    expect(await own.look(STORE)).toMatchObject({
+      color: '#ffe08a',
+      // Readable on it, whatever the theme has.
+      textColor: '#000000',
+      footer: 'Lamps Ltd',
+    });
+    // A logo that is gone gives way to the theme's.
+    const gone = '0193a9c4-1a2b-7c3d-8e4f-0000000000f9' as Uuid;
+    expect((await source({ branding: { logoId: gone } }).look(STORE))?.logo).not.toBeNull();
   });
 
   it('keeps a tall logo low, and never enlarges a small one', async () => {

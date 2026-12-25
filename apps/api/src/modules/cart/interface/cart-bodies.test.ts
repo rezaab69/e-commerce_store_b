@@ -161,6 +161,8 @@ describe('what a cart ships with', () => {
           amount: { amount: 490, currency: 'EUR' },
           deliveryEstimate: '',
           selected: true,
+          method: 'shipping',
+          instructions: '',
         },
       ],
     });

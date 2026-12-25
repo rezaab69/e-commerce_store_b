@@ -9,6 +9,7 @@ import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { InProcessRateLimiter, ValkeyRateLimiter } from '../../runtime/http/rate-limit.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
+import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import {
   API_ENV,
@@ -18,30 +19,50 @@ import {
   LOGGER,
   VALKEY,
 } from '../../runtime/tokens.ts';
-import { GetCustomerAccounts, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
+import { IdentityModule } from '../identity/index.ts';
+import {
+  GetCustomerAccounts,
+  StoreDirectory,
+  TenancyModule,
+  TenancyWorkerModule,
+} from '../tenancy/index.ts';
+import { CustomerTransfer } from './application/customer-transfer.ts';
 import { CustomerUseCases } from './application/customers.ts';
+import { EmailPreferences, MarketingAudience } from './application/email-preferences.ts';
 import { NewsletterSignUp } from './application/newsletter.ts';
+import { CustomerNames } from './application/names.ts';
 import { OrderCustomers } from './application/order-customers.ts';
 import type { CustomerDependencies, SignInCodeRequests } from './application/ports.ts';
+import { CustomerSegments, SegmentUseCases } from './application/segments.ts';
 import { SignInCodes } from './application/sign-in-codes.ts';
 import { SignInUseCases } from './application/sign-in.ts';
 import {
   CUSTOMERS_EMAIL_QUEUE,
   CUSTOMERS_SCHEDULED_QUEUE,
+  SEGMENT_COUNTS_SCHEDULE,
   SIGN_IN_LIMITER,
 } from './customers.tokens.ts';
 import { BucketSignInLimiter } from './infrastructure/bucket-sign-in-limiter.ts';
-import { QueuedSignInCodes } from './infrastructure/customer-jobs.ts';
+import {
+  QueuedSignInCodes,
+  segmentCountsJob,
+  segmentCountsScheduleJob,
+} from './infrastructure/customer-jobs.ts';
+import { KeyedMarketingTokens } from './infrastructure/marketing-tokens.ts';
 import { OutboxCustomerEvents } from './infrastructure/outbox-customer-events.ts';
 import { customerRepositoryOf } from './infrastructure/postgres-customer-repository.ts';
+import { segmentRepositoryOf } from './infrastructure/postgres-segment-repository.ts';
 import { signInRepositoryOf } from './infrastructure/postgres-sign-in-repository.ts';
 import { KeyedSignInSecrets } from './infrastructure/sign-in-secrets.ts';
 import {
+  SegmentCountsProcessor,
   SignInCleanupProcessor,
   SignInCleanupScheduleProcessor,
 } from './interface/customer-jobs.processor.ts';
 import { CustomersController } from './interface/customers.controller.ts';
+import { EmailPreferencesController } from './interface/email-preferences.controller.ts';
 import { NewsletterController } from './interface/newsletter.controller.ts';
+import { SegmentsController } from './interface/segments.controller.ts';
 import { ShopperAccountController } from './interface/shopper-account.controller.ts';
 import { ShopperSessions } from './interface/shopper-sessions.ts';
 
@@ -51,9 +72,30 @@ function dependencies(clock: Clock, ids: IdGenerator, units: UnitOfWork): Custom
     ids,
     customers: customerRepositoryOf(units),
     signIns: signInRepositoryOf(units),
-    events: new OutboxCustomerEvents(units),
+    segments: segmentRepositoryOf(units),
+    events: new OutboxCustomerEvents(units, ids, customerRepositoryOf(units)),
   };
 }
+
+/** What both processes build of the shared dependencies alone. */
+const sharedProviders = [CustomerNames, CustomerSegments, SegmentUseCases, CustomerTransfer].map(
+  (UseCases) => ({
+    provide: UseCases,
+    inject: [CLOCK, ID_GENERATOR, UnitOfWork],
+    useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
+      new UseCases(dependencies(clock, ids, units)),
+  }),
+);
+
+const preferenceProviders = [EmailPreferences, MarketingAudience].map((UseCases) => ({
+  provide: UseCases,
+  inject: [API_ENV, CLOCK, ID_GENERATOR, UnitOfWork],
+  useFactory: (env: ApiEnv, clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
+    new UseCases({
+      ...dependencies(clock, ids, units),
+      tokens: new KeyedMarketingTokens(env.PREVIEW_TOKEN_KEYS),
+    }),
+}));
 
 /** The customers of orders, for the checkout (P4-WP7). */
 const orderCustomersProvider = {
@@ -87,9 +129,17 @@ class EmailQueueCloser implements OnApplicationShutdown {
 
 /** The customers module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [TenancyModule],
-  controllers: [CustomersController, ShopperAccountController, NewsletterController],
+  imports: [IdentityModule, TenancyModule],
+  controllers: [
+    CustomersController,
+    SegmentsController,
+    ShopperAccountController,
+    NewsletterController,
+    EmailPreferencesController,
+  ],
   providers: [
+    ...sharedProviders,
+    ...preferenceProviders,
     {
       provide: NewsletterSignUp,
       inject: [CLOCK, ID_GENERATOR, UnitOfWork],
@@ -167,7 +217,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
     },
     orderCustomersProvider,
   ],
-  exports: [OrderCustomers, ShopperSessions],
+  exports: [CustomerNames, CustomerSegments, OrderCustomers, ShopperSessions],
 })
 export class CustomersModule {}
 
@@ -209,10 +259,34 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
       inject: [SignInUseCases],
       useFactory: (signIn: SignInUseCases) => new SignInCodes(signIn),
     },
+    ...sharedProviders,
+    ...preferenceProviders,
+    SegmentCountsProcessor,
+    {
+      provide: SEGMENT_COUNTS_SCHEDULE,
+      inject: [StoreDirectory, CUSTOMERS_SCHEDULED_QUEUE, CLOCK],
+      useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
+        new EveryStoreProcessor(segmentCountsScheduleJob, segmentCountsJob, 'hour', {
+          stores,
+          queue,
+          clock,
+        }),
+    },
     SignInCleanupProcessor,
     SignInCleanupScheduleProcessor,
     orderCustomersProvider,
   ],
-  exports: [OrderCustomers, SignInCodes, SignInCleanupProcessor, SignInCleanupScheduleProcessor],
+  exports: [
+    CustomerNames,
+    CustomerSegments,
+    CustomerTransfer,
+    MarketingAudience,
+    OrderCustomers,
+    SEGMENT_COUNTS_SCHEDULE,
+    SegmentCountsProcessor,
+    SignInCodes,
+    SignInCleanupProcessor,
+    SignInCleanupScheduleProcessor,
+  ],
 })
 export class CustomersWorkerModule {}

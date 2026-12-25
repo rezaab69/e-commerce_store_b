@@ -59,6 +59,10 @@ export interface OfferedRate {
   readonly name: string;
   readonly amount: number;
   readonly deliveryEstimate: string;
+  /** How the order then reaches the shopper (FUL-004). */
+  readonly method: 'shipping' | 'pickup' | 'local_delivery';
+  /** Where and when to collect it, or how it is brought; empty for a parcel. */
+  readonly instructions: string;
 }
 
 /** Prices a parcel to a destination, in minor units of the store's currency. */

@@ -6,6 +6,7 @@ import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
 import {
+  admin,
   createDiscountCode,
   type CreatedProduct,
   createProduct,
@@ -163,6 +164,36 @@ test.describe.serial('checkout', () => {
     await page.goto(storeUrl(handle, '/checkout'));
     await expect(page).toHaveURL(storeUrl(handle, '/cart'));
     await expect(page.getByText('Your cart is empty.')).toBeVisible();
+  });
+
+  test('through the second gateway, beside the first (P6-WP9)', async ({ page }) => {
+    const ofStore = { cookie, organizationId: '' };
+    const added = await admin(ofStore, storeId, 'POST', '/payments/providers', {
+      provider: 'zibal',
+      mode: 'test',
+      displayName: 'Zibal',
+      credentials: { merchantId: 'zibal' },
+      enabled: true,
+    });
+    await toPayment(page);
+    await expect(page.getByRole('radio', { name: /Pay online/ })).toBeVisible();
+    await page.getByRole('radio', { name: /Zibal/ }).check();
+    await place(page).click();
+    // Its page lets nobody in without a `Referer`: the store named itself on the way.
+    await expect(page.getByRole('heading', { name: /^Zibal test: 490000 rials/ })).toBeVisible(
+      FIRST,
+    );
+    await page.getByRole('link', { name: 'Decline' }).click();
+    await expect(page.getByText('Choose how you want to pay.')).toBeVisible(FIRST);
+
+    await page.getByRole('radio', { name: /Zibal/ }).check();
+    await place(page).click();
+    await page.getByRole('link', { name: 'Pay', exact: true }).click(FIRST);
+    await expectOrder(page);
+    await expect(page.getByText('Paid', { exact: false }).first()).toBeVisible();
+    await admin(ofStore, storeId, 'PATCH', `/payments/providers/${String(added.id)}`, {
+      enabled: false,
+    });
   });
 
   test('with the bank’s extra step, returning three times at once: one order', async ({ page }) => {

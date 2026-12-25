@@ -131,6 +131,11 @@ class InMemoryProductRepository implements ProductRepository {
     );
   }
 
+  dueToPublish(now: Date, limit: number): Promise<readonly Uuid[]> {
+    const due = this.#live().filter(({ publishAt }) => publishAt !== null && publishAt <= now);
+    return Promise.resolve(due.slice(0, limit).map(({ id }) => id));
+  }
+
   count(): Promise<number> {
     return Promise.resolve(this.#live().length);
   }

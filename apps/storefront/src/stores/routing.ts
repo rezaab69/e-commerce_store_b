@@ -10,6 +10,7 @@ import {
 } from '@sb/theme-sdk/runtime';
 
 import { matchRoute, type NamedResource, pathSegments } from '../render/routes.ts';
+import { CONSENT_PATH, PIXELS_PATH, PURCHASE_PATH, VISIT_PATH } from '../tracking/paths.ts';
 import { feedAt } from '../render/feed.ts';
 import { sitemapFileAt } from '../render/sitemaps.ts';
 import { type PageCacheClass, pageCacheClassOf } from './cache-policy.ts';
@@ -89,6 +90,9 @@ const SEO_ROOT = '/seo';
  */
 const SHOPPER_ROOT = '/shopper';
 const SHOPPER_PATHS: ReadonlySet<string> = new Set([
+  VISIT_PATH,
+  CONSENT_PATH,
+  PURCHASE_PATH,
   ...Object.values(CART_PATHS),
   ...Object.values(SHOPPER_FORM_PATHS),
   STORE_PASSWORD_FORM.action,
@@ -98,13 +102,25 @@ const SHOPPER_PATHS: ReadonlySet<string> = new Set([
  * checkout, an order by its token, and the account. A preview has the live store's.
  */
 const CHECKOUT_PATH = '/checkout';
-const ORDER_PATH = /^\/orders\/[^/]+$/;
+/** An order, and the reviews of what was in it. */
+const ORDER_PATH = /^\/orders\/[^/]+(?:\/reviews)?$/;
 const ACCOUNT_PATH = '/account';
+/** What a marketing email's reader is sent, by the token of its link (MKT-003). */
+const PREFERENCES_PATH = /^\/email-preferences\/[^/]+$/;
+/** Puts a checkout that was left back into the browser, by the cart and its token (CHK-010). */
+const RESTORE_PATH = /^\/cart\/restore\/[^/]+\/[^/]+$/;
 /** The route of the theme's 404 template, under a store's live tree, followed by the path. */
 const MISSING_ROUTE = '/missing';
 
 /** The runtime's own endpoints on a store's host (`src/app/live/[store]/…/route.ts`). */
-const RUNTIME_ENDPOINTS: ReadonlySet<string> = new Set(['/search/suggest', '/web-vitals']);
+const RUNTIME_ENDPOINTS: ReadonlySet<string> = new Set([
+  '/search/suggest',
+  '/web-vitals',
+  PIXELS_PATH,
+]);
+
+/** A feed of the store's products, for the channel that asks for it (MKT-002). */
+const FEED_PATH = /^\/feeds\/(google|meta)\.xml$/;
 
 function livePage(storeRoot: string, pathname: string): LivePage {
   if (RUNTIME_ENDPOINTS.has(pathname)) return { kind: 'served' };
@@ -138,7 +154,8 @@ function queryOf(searchParams: URLSearchParams): string {
 /**
  * Where a visitor is led who may not see the page, or needs not be asked (TEN-007); `null` for
  * everybody else. Without the password a store shows the page that asks for it, `robots.txt`, which
- * then turns crawlers away, and an order to whoever holds its unguessable address. A preview is
+ * then turns crawlers away, and an order or a customer's preferences to whoever holds the unguessable
+ * address. A preview is
  * let through: the API checks its token, and only drafts and the cart's endpoints read it.
  */
 function doorOf(
@@ -156,6 +173,7 @@ function doorOf(
     pathname === STORE_PASSWORD_FORM.action ||
     pathname === '/robots.txt' ||
     ORDER_PATH.test(pathname) ||
+    PREFERENCES_PATH.test(pathname) ||
     (isPreview && !isFirstPartyPage(pathname));
   return isFree ? null : STORE_PASSWORD_FORM.page;
 }
@@ -212,6 +230,17 @@ export function decideRoute(
     };
   }
 
+  const feed = FEED_PATH.exec(pathname)?.[1];
+  if (feed !== undefined) {
+    return {
+      kind: 'live',
+      rewrite: `${SHOPPER_ROOT}/${storeSegment}/feeds/${feed}`,
+      // It leads to a file for a few minutes only.
+      cacheClass: 'private',
+      page: { kind: 'served' },
+    };
+  }
+
   if (SHOPPER_PATHS.has(pathname)) {
     return {
       kind: 'live',
@@ -225,6 +254,8 @@ export function decideRoute(
   if (
     isUnder(CHECKOUT_PATH) ||
     ORDER_PATH.test(pathname) ||
+    PREFERENCES_PATH.test(pathname) ||
+    RESTORE_PATH.test(pathname) ||
     // A store that offers no accounts has nothing there: its 404 page answers.
     (store.customerAccounts && isUnder(ACCOUNT_PATH))
   ) {

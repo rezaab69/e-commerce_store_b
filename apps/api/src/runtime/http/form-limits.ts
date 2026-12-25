@@ -12,7 +12,7 @@ import { AppErrorException } from './problem-filter.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import type { TokenBucketRule } from './token-bucket.ts';
 
-export type ShopperForm = 'contact' | 'newsletter' | 'password';
+export type ShopperForm = 'contact' | 'newsletter' | 'password' | 'review';
 
 const HOUR = 3_600;
 
@@ -23,6 +23,8 @@ const PER_ADDRESS: TokenBucketRule = Object.freeze({ burst: 5, ratePerSecond: 10
 const PER_STORE: Readonly<Record<ShopperForm, TokenBucketRule>> = Object.freeze({
   contact: { burst: 30, ratePerSecond: 60 / HOUR },
   newsletter: { burst: 100, ratePerSecond: 600 / HOUR },
+  // Behind the token of an order, so only shoppers of the store get this far (CAT-011).
+  review: { burst: 100, ratePerSecond: 600 / HOUR },
   // The password of a store that is not open yet (TEN-007): many visitors, few guesses each.
   password: { burst: 100, ratePerSecond: 600 / HOUR },
 });

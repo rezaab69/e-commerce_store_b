@@ -10,7 +10,11 @@ export {
 } from './application/sessions.ts';
 export { PaymentReconciliation, type Reconciliation } from './application/reconciling.ts';
 /** For the orders module (P4-WP8). */
-export { OrderPayments, type PaymentStanding } from './application/order-payments.ts';
+export {
+  type HeldPayment,
+  OrderPayments,
+  type PaymentStanding,
+} from './application/order-payments.ts';
 export type { OrderTransactionRecord, PaymentSession } from './application/ports.ts';
 export type { PaymentMethod } from './domain/method.ts';
 export {

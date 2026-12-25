@@ -2,7 +2,7 @@ import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { notificationTestbed, ORDER, person, SHIPMENT, STORE } from '../test-support/testbed.ts';
-import { AnnounceContact, AnnounceOrders, type OrderNews } from './announcing.ts';
+import { AnnounceContact, AnnounceLowStock, AnnounceOrders, type OrderNews } from './announcing.ts';
 
 const EVENT = '0193a9c4-1a2b-7c3d-8e4f-0000000000e1' as Uuid;
 const placed: OrderNews = {
@@ -11,6 +11,7 @@ const placed: OrderNews = {
   orderId: ORDER,
   detailId: null,
   shopperEmail: 'ada@example.com',
+  isPickup: false,
 };
 
 function announcing() {
@@ -40,7 +41,9 @@ describe('the emails about an event (NTF-001)', () => {
     const { store, chosen, tell, asked } = announcing();
     const [owner, bob] = [person('owner@example.com', true), person('bob@example.com')];
     store.staff = [owner, bob];
-    chosen.set(owner.userId, false).set(bob.userId, true);
+    chosen
+      .set(owner.userId, { newOrder: false, lowStock: null })
+      .set(bob.userId, { newOrder: true, lowStock: null });
 
     await tell(placed);
 
@@ -96,5 +99,25 @@ describe('a message of the contact form (CNT-006)', () => {
     store.staff = [person('owner@example.com', true), person('bob@example.com')];
     await new AnnounceContact(deps).execute(STORE, MESSAGE);
     expect(asked()).toEqual([['staff_contact_message', 'owner@example.com']]);
+  });
+});
+
+describe('the emails about what runs out (INV-005)', () => {
+  it('go once to owners, and to staff who asked for them', async () => {
+    const { deps, store, chosen, log } = notificationTestbed();
+    const [owner, bob, eve] = [
+      person('owner@example.com', true),
+      person('bob@example.com'),
+      person('eve@example.com'),
+    ];
+    store.staff = [owner, bob, eve];
+    chosen.set(bob.userId, { newOrder: false, lowStock: true });
+    const announce = new AnnounceLowStock(deps);
+    expect(await announce.execute(STORE, SHIPMENT)).toBe(2);
+    expect(await announce.execute(STORE, SHIPMENT)).toBe(0);
+    expect(log.rows.map(({ type, toEmail }) => [type, toEmail])).toEqual([
+      ['staff_low_stock', 'owner@example.com'],
+      ['staff_low_stock', 'bob@example.com'],
+    ]);
   });
 });

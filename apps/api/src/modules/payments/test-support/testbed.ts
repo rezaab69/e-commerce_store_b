@@ -30,7 +30,9 @@ import type { PaymentMethod } from '../domain/method.ts';
 import { FakeBank, FakePaymentProvider } from '../infrastructure/fake-provider.ts';
 import { SecretBoxVault } from '../infrastructure/payment-adapters.ts';
 import { ZarinpalProvider } from '../infrastructure/zarinpal-provider.ts';
+import { ZibalProvider } from '../infrastructure/zibal-provider.ts';
 import { ZarinpalStub } from './zarinpal-stub.ts';
+import { ZibalStub } from './zibal-stub.ts';
 
 interface NotificationRow extends StoredNotification {
   readonly payload: string;
@@ -49,6 +51,7 @@ export interface Testbed {
   readonly context: StoreContext;
   readonly bank: FakeBank;
   readonly zarinpal: ZarinpalStub;
+  readonly zibal: ZibalStub;
   readonly methods: PaymentMethods;
   readonly sessions: PaymentSessions;
   readonly orderPayments: OrderPayments;
@@ -95,6 +98,7 @@ export function testbed(currency = 'EUR'): Testbed {
   const hooks: Testbed['hooks'] = {};
   const bank = new FakeBank();
   const zarinpal = new ZarinpalStub();
+  const zibal = new ZibalStub();
   const store: PaymentStore = { storeId: ids.next(), currency };
   const context: StoreContext = {
     storeId: store.storeId,
@@ -229,10 +233,11 @@ export function testbed(currency = 'EUR'): Testbed {
     health: new ProviderHealth(clock),
     ids,
     providers: new Map(
-      [new FakePaymentProvider(bank), new ZarinpalProvider(zarinpal.fetch)].map((provider) => [
-        provider.name,
-        provider,
-      ]),
+      [
+        new FakePaymentProvider(bank),
+        new ZarinpalProvider(zarinpal.fetch),
+        new ZibalProvider(zibal.fetch),
+      ].map((provider) => [provider.name, provider]),
     ),
     vault: new SecretBoxVault(
       new SecretBox(new LocalKeyManagement(parseKeyRing(`test:${'ab'.repeat(32)}`))),
@@ -298,6 +303,7 @@ export function testbed(currency = 'EUR'): Testbed {
     context,
     bank,
     zarinpal,
+    zibal,
     methods,
     sessions,
     orderPayments: new OrderPayments(deps),

@@ -31,6 +31,8 @@ interface NewEntry {
 /** An order with its payments. */
 export interface OrderView extends WholeOrder {
   readonly transactions: readonly OrderTransactionRecord[];
+  /** Until when a held payment can be taken; `null` for any other, or when nobody knows. */
+  readonly heldUntil: Date | null;
 }
 
 export class OrderChanges {
@@ -90,6 +92,12 @@ export class OrderChanges {
   }
 
   async view(whole: WholeOrder): Promise<OrderView> {
-    return { ...whole, transactions: await this.#deps.payments.ofOrder(whole.order.id) };
+    const { id, financialStatus } = whole.order;
+    const held = financialStatus === 'authorized' ? await this.#deps.payments.heldFor(id) : null;
+    return {
+      ...whole,
+      transactions: await this.#deps.payments.ofOrder(id),
+      heldUntil: held?.until ?? null,
+    };
   }
 }

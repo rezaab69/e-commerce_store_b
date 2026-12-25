@@ -2,7 +2,8 @@
 // applied to every setting the document does not store, images and links resolved through
 // references the runtime looked up, and hidden or unknown sections and blocks left out.
 import type { StorefrontImage } from '../data/types.ts';
-import type { ImageValue, LinkValue, ResolvedLink } from '../settings.ts';
+import type { ImageValue, LinkValue, ResolvedLink, SettingDescriptor } from '../settings.ts';
+import { type SourceData, sourceKeyOf, valueOfSource } from '../sources.ts';
 import { checkValue, type ValueContext } from '../values.ts';
 import type { SettingsManifest, ThemeManifest } from './manifest.ts';
 import type { TemplateDocument } from './template.ts';
@@ -13,6 +14,11 @@ export interface References {
   readonly images: ReadonlyMap<string, StorefrontImage>;
   /** Addresses of linked resources by `linkKey`. */
   readonly links: ReadonlyMap<string, string>;
+  /**
+   * The custom data of the page's resource by key (CAT-010). Without it, settings that show some
+   * fall back to their defaults.
+   */
+  readonly sources?: ReadonlyMap<string, SourceData>;
 }
 
 export const NO_REFERENCES: References = Object.freeze({ images: new Map(), links: new Map() });
@@ -47,6 +53,24 @@ function resolveImage(value: ImageValue, references: References): StorefrontImag
   };
 }
 
+/** What `stored` stands for: itself, or what the field it names holds, if that can be shown. */
+function heldValue(
+  descriptor: SettingDescriptor,
+  stored: unknown,
+  { sources }: References,
+  context: ValueContext,
+): unknown {
+  if (stored === undefined || checkValue(descriptor, stored, context) !== null) return undefined;
+  const key = sourceKeyOf(stored);
+  if (key === null) return stored;
+  const data = sources?.get(key);
+  const value = data === undefined ? undefined : valueOfSource(descriptor.kind, data);
+  if (value === undefined || descriptor.kind === 'image') return undefined;
+  // Long text is shown whole; a number out of bounds, or a video from elsewhere, is not shown.
+  const problem = checkValue(descriptor, value, context);
+  return problem === null || problem.code === 'too_long' ? value : undefined;
+}
+
 /**
  * The values a component receives: each stored value that is still valid, otherwise the default,
  * otherwise `null`. A value that became invalid (after a theme update, say) falls back rather than
@@ -60,15 +84,14 @@ export function resolveSettings(
 ): Readonly<Record<string, unknown>> {
   const resolved: Record<string, unknown> = {};
   for (const [key, descriptor] of Object.entries(schema)) {
-    const candidate = stored?.[key];
     const value =
-      candidate !== undefined && checkValue(descriptor, candidate, context) === null
-        ? candidate
-        : 'default' in descriptor
-          ? descriptor.default
-          : undefined;
+      heldValue(descriptor, stored?.[key], references, context) ??
+      ('default' in descriptor ? descriptor.default : undefined);
     if (descriptor.kind === 'image') {
-      resolved[key] = value === undefined ? null : resolveImage(value as ImageValue, references);
+      const source = context.sources === true ? sourceKeyOf(stored?.[key]) : null;
+      if (source !== null) resolved[key] = references.sources?.get(source)?.image ?? null;
+      else
+        resolved[key] = value === undefined ? null : resolveImage(value as ImageValue, references);
     } else if (descriptor.kind === 'link') {
       resolved[key] = value === undefined ? null : resolveLink(value as LinkValue, references);
     } else if (descriptor.kind === 'product_list' || descriptor.kind === 'collection_list') {
@@ -116,7 +139,10 @@ export function resolveTemplate(
   manifest: ThemeManifest,
   references: References = NO_REFERENCES,
 ): ResolvedTemplate {
-  const context: ValueContext = { colorSchemes: manifest.colorSchemes };
+  const context: ValueContext = {
+    colorSchemes: manifest.colorSchemes,
+    sources: references.sources !== undefined,
+  };
   const sections: ResolvedSection[] = [];
   const skipped: SkippedInstance[] = [];
   for (const id of new Set(document.order)) {
@@ -210,6 +236,15 @@ export function referencesOf(
     }
   }
   return { mediaIds: [...mediaIds], links: [...links.values()] };
+}
+
+/** Whether a setting of the document shows custom data, which the runtime then looks up. */
+export function usesSources(document: TemplateDocument): boolean {
+  return Object.values(document.sections).some((section) =>
+    [section, ...Object.values(section.blocks ?? {})].some(({ settings }) =>
+      Object.values(settings ?? {}).some((value) => sourceKeyOf(value) !== null),
+    ),
+  );
 }
 
 /** The theme's global settings with defaults applied and references resolved. */

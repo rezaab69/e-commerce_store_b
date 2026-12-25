@@ -10,7 +10,7 @@ import type {
   Redemption,
 } from '../application/ports.ts';
 import { CartDiscounts, DiscountRedemptions } from '../application/redeeming.ts';
-import { type Discount, stateOf } from '../domain/discount.ts';
+import { type Discount, isAutomatic, stateOf } from '../domain/discount.ts';
 
 type StoredRedemption = Redemption & { readonly orderId: Uuid | null };
 
@@ -20,7 +20,7 @@ class MemoryDiscounts implements DiscountRepository {
 
   #taken({ id, code }: Discount): boolean {
     return [...this.stored.values()].some(
-      (other) => other.id !== id && other.code.toLowerCase() === code.toLowerCase(),
+      (other) => code !== '' && other.id !== id && other.code.toLowerCase() === code.toLowerCase(),
     );
   }
 
@@ -30,11 +30,12 @@ class MemoryDiscounts implements DiscountRepository {
     this.stored.set(id, { ...discount, usedCount: discount.usedCount + by });
   }
 
-  list: DiscountRepository['list'] = ({ limit, sort, after, search, state, now }) => {
+  list: DiscountRepository['list'] = ({ limit, sort, after, search, state, now, automatic }) => {
     const sign = sort.direction === 'asc' ? 1 : -1;
     const text = search?.toLowerCase();
     const found = [...this.stored.values()]
       .filter((discount) => state === null || stateOf(discount, now) === state)
+      .filter((discount) => automatic === null || isAutomatic(discount) === automatic)
       .filter(
         ({ code, title }) => text === undefined || `${code}\n${title}`.toLowerCase().includes(text),
       )
@@ -51,6 +52,18 @@ class MemoryDiscounts implements DiscountRepository {
       [...this.stored.values()].find(
         (discount) => discount.code.toLowerCase() === code.toLowerCase(),
       ) ?? null,
+    );
+  automatic = (now: Date) =>
+    Promise.resolve(
+      [...this.stored.values()]
+        .filter((discount) => isAutomatic(discount) && stateOf(discount, now) === 'active')
+        .toSorted((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : 1)),
+    );
+  countAutomatic = (except: Uuid | null) =>
+    Promise.resolve(
+      [...this.stored.values()].filter(
+        (discount) => isAutomatic(discount) && discount.enabled && discount.id !== except,
+      ).length,
     );
   insert = (discount: Discount) => {
     if (this.#taken(discount)) return Promise.resolve(false);
@@ -121,6 +134,10 @@ export interface DiscountTestbed {
   readonly collections: Map<Uuid, string>;
   /** The collections of each product. */
   readonly memberships: Map<Uuid, ReadonlySet<Uuid>>;
+  readonly segments: Map<Uuid, string>;
+  readonly customers: Map<Uuid, string>;
+  /** The segments of each customer. */
+  readonly inSegments: Map<Uuid, ReadonlySet<Uuid>>;
   readonly useCases: DiscountUseCases;
   readonly cart: CartDiscounts;
   readonly redemptions: DiscountRedemptions;
@@ -133,6 +150,9 @@ export function discountTestbed(): DiscountTestbed {
   const products = new Map<Uuid, string>();
   const collections = new Map<Uuid, string>();
   const memberships = new Map<Uuid, ReadonlySet<Uuid>>();
+  const segments = new Map<Uuid, string>();
+  const customers = new Map<Uuid, string>();
+  const inSegments = new Map<Uuid, ReadonlySet<Uuid>>();
   const among = (titles: ReadonlyMap<Uuid, string>, wanted: readonly Uuid[]) =>
     Promise.resolve(new Map([...titles].filter(([id]) => wanted.includes(id))));
   const deps: DiscountDependencies = {
@@ -145,8 +165,19 @@ export function discountTestbed(): DiscountTestbed {
       membershipsOf: (wanted) =>
         Promise.resolve(new Map([...memberships].filter(([id]) => wanted.includes(id)))),
     },
+    audience: {
+      segmentNames: (wanted) => among(segments, wanted),
+      customerNames: (wanted) => among(customers, wanted),
+      segmentsOf: (customerId, wanted) =>
+        Promise.resolve(
+          new Set([...(inSegments.get(customerId) ?? [])].filter((id) => wanted.includes(id))),
+        ),
+    },
   };
   return {
+    segments,
+    customers,
+    inSegments,
     clock,
     ids,
     repository,

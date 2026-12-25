@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 
 import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
@@ -24,13 +25,22 @@ import { MediaModule } from '../media/index.ts';
 import { PaymentSessions, PaymentsModule, PaymentsWorkerModule } from '../payments/index.ts';
 import { ShippingModule, ShippingQuotes } from '../shipping/index.ts';
 import { StoreTaxes, TaxModule } from '../tax/index.ts';
-import { TenancyWorkerModule } from '../tenancy/index.ts';
+import { StoreDirectory, TenancyWorkerModule } from '../tenancy/index.ts';
+import { AbandonedCarts } from './application/abandoned.ts';
 import { CartUseCases } from './application/carts.ts';
 import { CartCleanup } from './application/cleanup.ts';
 import { CartLocks } from './application/locks.ts';
-import { CART_SCHEDULED_QUEUE } from './cart.tokens.ts';
+import { PreparedCartLinks, PreparedCarts } from './application/prepared.ts';
+import { ABANDONED_CHECKOUTS_SCHEDULE, CART_SCHEDULED_QUEUE } from './cart.tokens.ts';
+import { CartAttributions } from './infrastructure/cart-attributions.ts';
 import { OutboxCartEvents } from './infrastructure/cart-events.ts';
-import { cartTokens } from './infrastructure/cart-tokens.ts';
+import {
+  abandonedCheckoutsJob,
+  abandonedCheckoutsScheduleJob,
+} from './infrastructure/cart-jobs.ts';
+import { cartTokens, recoveryTokens } from './infrastructure/cart-tokens.ts';
+import { abandonedCartsOf } from './infrastructure/postgres-abandoned-carts.ts';
+import { AbandonedCheckoutsProcessor } from './interface/abandoned-carts.processor.ts';
 import { cartRepositoryOf } from './infrastructure/postgres-cart-repository.ts';
 import {
   CartCleanupProcessor,
@@ -49,6 +59,33 @@ const locksProvider = {
     stock: InventoryReservations,
     discounts: DiscountRedemptions,
   ) => new CartLocks({ clock, units, carts: cartRepositoryOf(units), payments, stock, discounts }),
+};
+
+/** Checkouts that were left, for their list and for the emails about them (P6-WP3). */
+const abandonedProvider = {
+  provide: AbandonedCarts,
+  inject: [API_ENV, CLOCK, UnitOfWork],
+  useFactory: (env: ApiEnv, clock: Clock, units: UnitOfWork) =>
+    new AbandonedCarts({
+      clock,
+      abandoned: abandonedCartsOf(units),
+      events: new OutboxCartEvents(units),
+      tokens: cartTokens,
+      recoveryToken: recoveryTokens(env.PREVIEW_TOKEN_KEYS),
+      lifetimeDays: env.CART_LIFETIME_DAYS,
+    }),
+};
+
+/** The links customers open their draft orders by (P6-WP7), for the draft and its email. */
+const linksProvider = {
+  provide: PreparedCartLinks,
+  inject: [API_ENV, UnitOfWork],
+  useFactory: (env: ApiEnv, units: UnitOfWork) =>
+    new PreparedCartLinks({
+      carts: cartRepositoryOf(units),
+      tokens: cartTokens,
+      linkToken: recoveryTokens(env.PREVIEW_TOKEN_KEYS),
+    }),
 };
 
 /** The cart module; its responsibility is its row in system architecture §6.1. */
@@ -107,8 +144,44 @@ const locksProvider = {
         }),
     },
     locksProvider,
+    abandonedProvider,
+    linksProvider,
+    {
+      // Draft orders (P6-WP7).
+      provide: PreparedCarts,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork, StorefrontCatalog, CartUseCases, PreparedCartLinks],
+      useFactory: (
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        catalog: StorefrontCatalog,
+        views: CartUseCases,
+        links: PreparedCartLinks,
+      ) =>
+        new PreparedCarts({
+          clock,
+          ids,
+          carts: cartRepositoryOf(units),
+          catalog,
+          views,
+          tokens: cartTokens,
+          links,
+        }),
+    },
+    {
+      provide: CartAttributions,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new CartAttributions(units),
+    },
   ],
-  exports: [CartLocks, CartUseCases],
+  exports: [
+    AbandonedCarts,
+    CartAttributions,
+    CartLocks,
+    CartUseCases,
+    PreparedCartLinks,
+    PreparedCarts,
+  ],
 })
 export class CartModule {}
 
@@ -154,7 +227,29 @@ class CartWorkerResources implements OnApplicationShutdown {
     CartCleanupProcessor,
     CartCleanupScheduleProcessor,
     locksProvider,
+    linksProvider,
+    abandonedProvider,
+    AbandonedCheckoutsProcessor,
+    {
+      provide: ABANDONED_CHECKOUTS_SCHEDULE,
+      inject: [StoreDirectory, CART_SCHEDULED_QUEUE, CLOCK],
+      useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
+        new EveryStoreProcessor(
+          abandonedCheckoutsScheduleJob,
+          abandonedCheckoutsJob,
+          'tenMinutes',
+          { stores, queue, clock },
+        ),
+    },
   ],
-  exports: [CartLocks, CartCleanupProcessor, CartCleanupScheduleProcessor],
+  exports: [
+    ABANDONED_CHECKOUTS_SCHEDULE,
+    AbandonedCarts,
+    AbandonedCheckoutsProcessor,
+    CartLocks,
+    CartCleanupProcessor,
+    CartCleanupScheduleProcessor,
+    PreparedCartLinks,
+  ],
 })
 export class CartWorkerModule {}

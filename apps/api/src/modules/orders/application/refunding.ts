@@ -38,6 +38,7 @@ const NOTHING_TO_REFUND = appError('conflict', 'The order holds no money that ca
 
 const PROVIDER_CANNOT: Readonly<Record<NonNullable<PaymentStanding['reason']>, string>> = {
   manual_payment: 'The payment was not made through a provider.',
+  not_offered: 'The provider gives no money back for the platform.',
   window_closed: 'The provider gives nothing back so long after the payment.',
   already_refunded: 'The provider gives money back only once for a payment.',
 };
@@ -292,14 +293,14 @@ export class RefundOrders {
     await this.#deps.orders().saveUnits(changed);
     for (const restock of [true, false]) {
       const removed = units
-        .filter((each) => each.restock === restock && each.removed > 0)
+        .filter((each) => each.restock === restock && each.removed > 0 && !each.line.isCustom)
         .map((each) => ({ variantId: each.line.variantId, quantity: each.removed }));
       if (removed.length > 0) {
         await this.#deps.stock.releaseUnits(order.id, removed, { restock, actor });
       }
     }
     const returned = units
-      .filter((each) => each.restock && each.returned > 0)
+      .filter((each) => each.restock && each.returned > 0 && !each.line.isCustom)
       .map((each) => ({ variantId: each.line.variantId, quantity: each.returned }));
     if (returned.length > 0) await this.#deps.stock.restock(order.id, returned, actor);
 

@@ -5,6 +5,7 @@
 import {
   BULK_IMPORT_MAX_BYTES,
   BULK_FILENAME_MAX_LENGTH,
+  CUSTOMER_CSV_COLUMNS,
   INVENTORY_CSV_COLUMNS,
   type Permission,
   PRODUCT_CSV_COLUMNS,
@@ -12,10 +13,11 @@ import {
 import type { IdGenerator } from '@sb/core';
 
 import type { AdminApi, BulkJob } from '../api.ts';
+import type { FileOrigin } from './column-mapping.tsx';
 
 export type BulkKind = BulkJob['kind'];
-export type ImportKind = Extract<BulkKind, 'product_import' | 'inventory_import'>;
-export type ExportKind = Extract<BulkKind, 'product_export' | 'inventory_export'>;
+export type ImportKind = Extract<BulkKind, `${string}_import`>;
+export type ExportKind = Extract<BulkKind, `${string}_export`>;
 
 /** What creating, and so cancelling, a job of each kind needs, as the API checks it. */
 export const PERMISSION_OF: Readonly<Record<BulkKind, Permission>> = {
@@ -23,6 +25,9 @@ export const PERMISSION_OF: Readonly<Record<BulkKind, Permission>> = {
   product_export: 'products:read',
   inventory_import: 'inventory:write',
   inventory_export: 'inventory:read',
+  customer_import: 'customers:write',
+  customer_export: 'customers:export',
+  order_export: 'orders:read',
 };
 
 export type ImportRefusal = 'not_csv' | 'empty' | 'too_large';
@@ -48,20 +53,37 @@ export class StorageRefused extends Error {
   }
 }
 
+/** The kind of import, with what the API is told of the file when it is not the platform's own. */
+function originOf(kind: ImportKind, origin: FileOrigin | null) {
+  if (origin === null || kind === 'inventory_import') return { kind };
+  const { source, mapping, amountsIn } = origin;
+  const read = {
+    source,
+    ...(Object.keys(mapping).length === 0 ? {} : { columns: { ...mapping } }),
+  };
+  return kind === 'product_import' ? { kind, ...read, amountsIn } : { kind, ...read };
+}
+
 /** Creates the job, sends the file to storage with exactly the headers the API named, starts it. */
 export async function startImport(
   { api, ids }: { readonly api: AdminApi; readonly ids: IdGenerator },
   storeId: string,
-  request: { readonly kind: ImportKind; readonly file: File; readonly dryRun: boolean },
+  request: {
+    readonly kind: ImportKind;
+    readonly file: File;
+    readonly dryRun: boolean;
+    /** Where the file comes from; the platform's own format when it is left out. */
+    readonly origin?: FileOrigin | null;
+  },
   fetchFile: typeof fetch = fetch,
 ): Promise<BulkJob> {
-  const { kind, file, dryRun } = request;
+  const { kind, file, dryRun, origin = null } = request;
   const created = await api.createBulkJob({
     params: { storeId },
     body: {
-      kind,
       file: { filename: file.name.slice(0, BULK_FILENAME_MAX_LENGTH), byteSize: file.size },
       dryRun,
+      ...originOf(kind, origin),
     },
     idempotencyKey: ids.next(),
   });
@@ -78,11 +100,17 @@ export async function startImport(
 /** Read by spreadsheet programs as a sign of UTF-8. */
 const BYTE_ORDER_MARK = '\uFEFF';
 
+const TEMPLATES: Readonly<Record<ImportKind, readonly [string, readonly string[]]>> = {
+  product_import: ['products', PRODUCT_CSV_COLUMNS],
+  inventory_import: ['inventory', INVENTORY_CSV_COLUMNS],
+  customer_import: ['customers', CUSTOMER_CSV_COLUMNS],
+};
+
 /** The template of an import: the columns an export writes, as a CSV file's header. */
 export function templateOf(kind: ImportKind): { readonly filename: string; readonly text: string } {
-  const columns = kind === 'product_import' ? PRODUCT_CSV_COLUMNS : INVENTORY_CSV_COLUMNS;
+  const [name, columns] = TEMPLATES[kind];
   return {
-    filename: kind === 'product_import' ? 'products-template.csv' : 'inventory-template.csv',
+    filename: `${name}-template.csv`,
     // A byte order mark, as exports have, so that spreadsheet programs read UTF-8.
     text: `${BYTE_ORDER_MARK}${columns.join(',')}\r\n`,
   };

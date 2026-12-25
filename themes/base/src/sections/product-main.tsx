@@ -26,6 +26,7 @@ import {
   VariantPicker,
   VariantPrice,
 } from '../client/product-form.tsx';
+import { RatingLine } from '../components/stars.tsx';
 import { t } from '../text.ts';
 
 const title = defineBlock({ type: 'title', name: 'blocks.title.name', limit: 1 });
@@ -201,6 +202,7 @@ export const productMain = defineSection({
                           <p className="product__vendor">{product.vendor}</p>
                         ) : null}
                         <h1>{product.title}</h1>
+                        <RatingLine rating={product.rating} />
                       </Block>
                     );
                   case 'price':

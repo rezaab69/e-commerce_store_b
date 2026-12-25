@@ -4,7 +4,7 @@
 // rounded. Mixing currencies is a defect and throws.
 import { type CurrencyCode, currencyExponent, type Money, money } from '@sb/core';
 
-import { allocateUnits } from './units.ts';
+import { allocateUnits, roundHalfUp } from './units.ts';
 
 function sameCurrency(left: Money, right: Money): void {
   if (left.currency !== right.currency) {
@@ -44,6 +44,15 @@ export function sumMoney(currency: CurrencyCode, amounts: readonly Money[]): Mon
 export function multiplyMoney(value: Money, factor: number): Money {
   if (!Number.isSafeInteger(factor)) throw new RangeError(`Not a whole factor: ${String(factor)}`);
   return moneyOf(BigInt(value.amount) * BigInt(factor), value.currency);
+}
+
+/** The amount shared evenly among `count`, rounded half up; `null` when there is nobody. */
+export function averageMoney(total: Money, count: number): Money | null {
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new RangeError(`Not a number of things: ${String(count)}`);
+  }
+  if (count === 0) return null;
+  return moneyOf(roundHalfUp(BigInt(total.amount), BigInt(count)), total.currency);
 }
 
 /**

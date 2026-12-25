@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   CUSTOMER,
+  EXPORT_JOB,
   fakeApi,
   IDS,
   me,
@@ -97,6 +98,29 @@ describe('Orders (ORD-001, P4.8.5)', () => {
     });
   });
 
+  it('exports what the list shows (ORD-007)', async () => {
+    const api = fakeApi({
+      createBulkJob: () => Promise.resolve({ job: EXPORT_JOB, upload: null }),
+    });
+    const { router, user } = renderAdmin(`${ORDERS}?payment=paid&to=2026-12-24`, api);
+    await screen.findByRole('table', { name: 'Orders' });
+    await user.click(screen.getByRole('button', { name: 'Export' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export orders' });
+    expect(within(dialog).getByRole('radio', { name: /in the current view/ })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Export' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/stores/${IDS.store}/bulk-jobs`);
+    });
+    expect(api.createBulkJob.mock.lastCall?.[0].body).toEqual({
+      kind: 'order_export',
+      filters: {
+        status: 'open',
+        financialStatus: 'paid',
+        placedBefore: '2026-12-24T23:00:00.000Z',
+      },
+    });
+  });
+
   it('is reached from a customer who has orders', async () => {
     const api = fakeApi({ getCustomer: () => Promise.resolve({ ...CUSTOMER, ordersCount: 1 }) });
     const { router, user } = renderAdmin(`/stores/${IDS.store}/customers/${CUSTOMER.id}`, api);
@@ -160,6 +184,72 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
       params: { storeId: IDS.store, orderId: ORDER.id },
       idempotencyKey: expect.any(String) as unknown,
     });
+  });
+
+  it('has a held payment taken or given up, and waits for the provider (PAY-009)', async () => {
+    const held = {
+      ...ORDER,
+      financialStatus: 'authorized' as const,
+      captureBefore: '2026-12-26T10:00:00.000Z',
+      actions: ['capture' as const, 'void' as const],
+    };
+    const api = fakeApi({
+      getOrder: () => Promise.resolve(held),
+      captureOrderPayment: () =>
+        Promise.resolve({ ...held, paymentAction: 'capture' as const, actions: [] }),
+    });
+    const { user } = renderAdmin(PAGE, api);
+    expect(
+      await screen.findByText('The payment of €52.50 is held and not taken yet.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Take it before Dec 26, 2026/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Give payment up' }));
+    const giving = await screen.findByRole('alertdialog', { name: /^Give up the payment/ });
+    await user.click(within(giving).getByRole('button', { name: 'Go back' }));
+    await user.click(screen.getByRole('button', { name: 'Take payment' }));
+    const taking = await screen.findByRole('alertdialog', {
+      name: 'Take the payment of order #1001?',
+    });
+    await user.click(within(taking).getByRole('button', { name: 'Take payment' }));
+    expect(await screen.findByText('The payment provider is taking the payment.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Take payment' })).toBeNull();
+    expect(api.captureOrderPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ idempotencyKey: expect.any(String) as unknown }),
+    );
+  });
+
+  it('gives its invoice and packing slip as files (ORD-006)', async () => {
+    const saved: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function save(
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:file', revokeObjectURL: () => undefined }),
+    );
+    const api = fakeApi({
+      createOrderDocument: () =>
+        Promise.resolve({
+          filename: 'invoice-1001.pdf',
+          contentType: 'application/pdf',
+          content: btoa('%PDF-1.7'),
+        }),
+    });
+    const { user } = renderAdmin(PAGE, api);
+    await user.click(await screen.findByRole('button', { name: 'Invoice' }));
+    await waitFor(() => {
+      expect(saved).toEqual(['invoice-1001.pdf']);
+    });
+    api.createOrderDocument.mockImplementation(() => Promise.reject(problem(500)));
+    await user.click(screen.getByRole('button', { name: 'Packing slip' }));
+    expect(await screen.findByText('The document was not made')).toBeTruthy();
+    expect(api.createOrderDocument.mock.calls.map(([{ params }]) => params.documentType)).toEqual([
+      'invoice',
+      'packing_slip',
+    ]);
+    click.mockRestore();
   });
 
   it('is cancelled with a reason, and says that a paid order’s money stays', async () => {

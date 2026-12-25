@@ -23,7 +23,7 @@ import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.12.0',
+  version: '1.13.0',
   settings,
   // Each meets WCAG AA contrast in every color scheme (src/theme.test.tsx).
   stylePresets: [

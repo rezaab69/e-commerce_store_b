@@ -19,8 +19,8 @@ import type {
   OrderDependencies,
   OrderDraft,
   OrderEventRecord,
+  ListedOrder,
   OrderListQuery,
-  OrderRecord,
   OrderTaxRecord,
   PlacedOrder,
   WholeOrder,
@@ -32,6 +32,8 @@ export interface Placement {
   readonly customerId: Uuid | null;
   /** `pending`: the merchant is paid later. */
   readonly paid: boolean;
+  /** The payment is held, for staff to take (PAY-009). */
+  readonly held?: boolean;
   /** Variants sold beyond their stock, which the merchant has to settle (commerce flows §6.2). */
   readonly oversold: readonly Uuid[];
 }
@@ -75,7 +77,7 @@ export class PlaceOrder {
   async ofCustomer(
     customerId: Uuid,
     page: Pick<OrderListQuery, 'after' | 'limit'>,
-  ): Promise<readonly { readonly order: OrderRecord; readonly statusToken: string }[]> {
+  ): Promise<readonly { readonly order: ListedOrder; readonly statusToken: string }[]> {
     const found = await this.#deps.orders().list({ ...page, customerId, direction: 'desc' });
     return found.map((order) => ({
       order,
@@ -88,7 +90,7 @@ export class PlaceOrder {
     return found === null ? err(notFoundError('Order')) : ok(found);
   }
 
-  #timeline({ paid, oversold }: Placement): readonly OrderEventRecord[] {
+  #timeline({ paid, held = false, oversold }: Placement): readonly OrderEventRecord[] {
     const event = (
       type: OrderEventRecord['type'],
       data: OrderEventRecord['data'] = {},
@@ -100,14 +102,14 @@ export class PlaceOrder {
     const variantIds = oversold.map((id) => encodeTypeId(ID_PREFIXES.variant, id));
     return [
       event('placed'),
-      ...(paid ? [event('paid')] : []),
+      ...(paid ? [event('paid')] : held ? [event('authorized')] : []),
       ...(oversold.length > 0 ? [event('oversold', { variantIds })] : []),
     ];
   }
 
   #orderOf(
     draft: OrderDraft,
-    { orderId, customerId, paid }: Placement,
+    { orderId, customerId, paid, held = false }: Placement,
     issued: Pick<WholeOrder['order'], 'number' | 'name' | 'statusTokenHash' | 'placedAt'>,
   ): WholeOrder {
     const { totals, taxedAt } = draft;
@@ -134,6 +136,7 @@ export class PlaceOrder {
       for (const each of priced.taxLines) tax(each, { lineId: id, shippingLineId: null });
       return {
         ...line,
+        isCustom: line.isCustom ?? false,
         id,
         position,
         unitPrice: priced.unitPrice.amount,
@@ -153,6 +156,8 @@ export class PlaceOrder {
             id: this.#deps.ids.next(),
             title: totals.shipping.title,
             code: totals.shipping.code,
+            method: draft.delivery?.method ?? 'shipping',
+            instructions: draft.delivery?.instructions ?? '',
             amount: totals.shipping.amount.amount,
             discount: totals.shipping.discount.amount,
             tax: totals.shipping.tax.amount,
@@ -179,7 +184,7 @@ export class PlaceOrder {
           total: totals.total.amount,
         },
         taxesIncluded: totals.taxesIncluded,
-        financialStatus: paid ? 'paid' : 'pending',
+        financialStatus: paid ? 'paid' : held ? 'authorized' : 'pending',
         fulfillmentStatus: draft.lines.some(({ requiresShipping }) => requiresShipping)
           ? 'unfulfilled'
           : 'not_required',
@@ -188,6 +193,8 @@ export class PlaceOrder {
         billingAddress: draft.billingAddress,
         note: draft.note,
         attributes: draft.attributes,
+        // A payment that began before orders had one is of a draft without it.
+        attribution: draft.attribution ?? null,
         test: draft.test,
         locale: draft.locale,
         calculationVersion: totals.calculationVersion,
@@ -196,6 +203,7 @@ export class PlaceOrder {
         tags: [],
         cancelledAt: null,
         cancelReason: null,
+        paymentAction: null,
         version: 1,
         updatedAt: issued.placedAt,
       },

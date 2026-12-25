@@ -51,13 +51,13 @@ The decisions made at the inception of the project are recorded together in [000
 | [ADR-021](0021-zarinpal-reference-gateway.md) | Zarinpal, a redirect gateway, is the reference payment provider | Accepted |
 | [ADR-022](0022-email-over-any-smtp-relay.md) | Email goes out over any SMTP relay, and bounces come back by email | Accepted |
 | [ADR-023](0023-staging-on-one-linux-server.md) | Staging runs on one Linux server, deployed by the pipeline with Docker Compose | Accepted |
+| [ADR-024](0024-zibal-second-gateway.md) | Zibal is the second payment gateway, in the mode that returns money nobody took | Accepted |
 
 Decisions already scheduled for the future:
 
 | Decision | When | Where |
 | --- | --- | --- |
 | Drag-and-drop library for the editor | P5-WP2 | Recorded in the tech-stack document |
-| Second payment provider for the launch market | P6-WP9 | New ADR |
 | Execution model for third-party themes | P8-WP4 | New ADR |
 
 ## Template

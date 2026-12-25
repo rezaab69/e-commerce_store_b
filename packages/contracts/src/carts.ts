@@ -10,8 +10,10 @@ import { EmailAddress } from './auth.ts';
 import { VariantId } from './catalog.ts';
 import { CheckoutAddress } from './checkout-address.ts';
 import { CUSTOMER_PHONE_MAX_LENGTH, CustomerPhone } from './customers.ts';
-import { DISCOUNT_CODE_MAX_LENGTH, DISCOUNT_REFUSALS } from './discounts.ts';
+import { DISCOUNT_CODE_MAX_LENGTH } from './discount-code.ts';
+import { DISCOUNT_REFUSALS } from './discounts.ts';
 import { typeIdSchema } from './ids.ts';
+import { DELIVERY_METHODS } from './delivery-methods.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { Money, StorefrontImage } from './storefront.ts';
@@ -107,6 +109,9 @@ export const CartLine = z
     discount: Money,
     total: Money,
     availability: CartLineAvailability,
+    isCustom: z.boolean().default(false).meta({
+      description: 'An item the store wrote itself: `variantId` then names nothing.',
+    }),
   })
   .meta({ id: 'CartLine' });
 
@@ -134,7 +139,7 @@ export const CartDiscount = z
   .object({
     code: z.string().meta({ description: 'As the merchant writes it.' }),
     title: z.string().meta({ description: 'What the shopper reads beside it; may be empty.' }),
-    kind: z.enum(['percentage', 'fixed_amount', 'free_shipping']).nullable().meta({
+    kind: z.enum(['percentage', 'fixed_amount', 'free_shipping', 'buy_x_get_y']).nullable().meta({
       description: '`null` once the discount is gone.',
     }),
     applicable: z.boolean().meta({
@@ -157,6 +162,14 @@ export const CartDiscount = z
   })
   .meta({ id: 'CartDiscount' });
 
+const AutomaticCartDiscount = z
+  .object({
+    title: z.string(),
+    kind: z.enum(['percentage', 'fixed_amount', 'free_shipping', 'buy_x_get_y']),
+    amount: Money.meta({ description: 'What it takes off; see `CartDiscount.amount`.' }),
+  })
+  .meta({ id: 'AutomaticCartDiscount' });
+
 const phone = CustomerPhone.meta({
   description: `At most ${String(CUSTOMER_PHONE_MAX_LENGTH)} characters; empty when not given.`,
 });
@@ -169,7 +182,13 @@ const marketingOptIn = z.boolean().meta({
 });
 
 export const CartShippingRate = z
-  .object({ code: z.string(), name: z.string(), amount: Money, deliveryEstimate: z.string() })
+  .object({
+    code: z.string(),
+    name: z.string(),
+    amount: Money,
+    deliveryEstimate: z.string(),
+    method: z.enum(DELIVERY_METHODS).default('shipping'),
+  })
   .meta({ id: 'CartShippingRate', description: 'The rate chosen, at its price now.' });
 
 export const CartTotals = z
@@ -188,6 +207,14 @@ export const Cart = z
   .object({
     id: CartId,
     status: z.enum(['active', 'locked', 'completed']),
+    isPrepared: z
+      .boolean()
+      .default(false)
+      .meta({
+        description:
+          'Put together by the store for its customer (ORD-008): its lines and discounts cannot ' +
+          'change, only the contact, the addresses and the shipping.',
+      }),
     currency: z.string(),
     note,
     attributes: z.array(CartProperty),
@@ -201,6 +228,9 @@ export const Cart = z
     requiresShipping: z.boolean().meta({ description: 'Whether anything in it ships.' }),
     shippingRate: CartShippingRate.nullable(),
     discounts: z.array(CartDiscount).meta({ description: 'The code applied; at most one.' }),
+    automaticDiscounts: z.array(AutomaticCartDiscount).meta({
+      description: 'Those that apply without a code (DSC-003).',
+    }),
     totals: CartTotals,
     notices: z.array(CartNotice),
     checkoutReady: z.boolean().meta({

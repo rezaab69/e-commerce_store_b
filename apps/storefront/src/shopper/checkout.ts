@@ -71,6 +71,10 @@ export interface CheckoutRequestScope {
   readonly origin: string;
   /** Whether shoppers reach stores over HTTPS. */
   readonly secure: boolean;
+  /** Cookies that go with the shopper to the order's page, by its token (P6.5.2). */
+  readonly orderCookies?: (statusToken: string) => readonly string[];
+  /** The first page of the checkout was shown for a cart (ANL-003). */
+  readonly onStarted?: (cartId: string) => void;
   readonly onFailure: (error: unknown) => void;
 }
 
@@ -288,10 +292,11 @@ async function shown(visit: Visit, asked: CheckoutStep | null, how: Shown = {}):
   const usable = asked !== 'shipping' || cart.requiresShipping;
   const step = asked !== null && isBefore && usable ? asked : first;
   const state = await stateOf(visit, how.information === undefined ? step : 'information', how);
-  const { lines, discountCodes } = shownCart(cart, textOf(scope));
+  const { lines, discountCodes, automaticDiscounts } = shownCart(cart, textOf(scope));
   const summary: SummaryState = {
     problems: lines.map(({ problem }) => problem),
     codes: discountCodes,
+    automatic: automaticDiscounts,
     refused: how.refusedCode ?? null,
   };
   const content = checkoutPage(scope.look, cart, { state, summary, message: how.message ?? null });
@@ -329,8 +334,8 @@ const isCompleted = (error: ApiError) => reasonOf(error) === 'completed';
 const orderPath = (token: string) => `/orders/${token}`;
 
 /** To the order's page, without the cart it was. */
-function toOrder({ secure }: CheckoutRequestScope, token: string): Response {
-  return redirect(orderPath(token), [clearedCartCookie(secure)]);
+function toOrder({ secure, orderCookies }: CheckoutRequestScope, token: string): Response {
+  return redirect(orderPath(token), [clearedCartCookie(secure), ...(orderCookies?.(token) ?? [])]);
 }
 
 /** The order a completed cart has become; a cart is completed once, so asking again is safe. */
@@ -551,6 +556,7 @@ async function respond(scope: CheckoutRequestScope, form: FormValues | null): Pr
   if (visit.cart.status === 'completed') return orderOfCompleted(visit);
   if (visit.cart.lines.length === 0) return redirect('/cart');
   if (post === null || form === null) {
+    scope.onStarted?.(visit.cart.id);
     return shown(visit, askedStep(request), { message: problemText(scope) });
   }
   try {
@@ -569,6 +575,9 @@ async function respond(scope: CheckoutRequestScope, form: FormValues | null): Pr
 export async function checkoutResponse(scope: CheckoutRequestScope): Promise<Response> {
   const { request } = scope;
   let form: FormValues | null = null;
+  // A gateway that tells the shopper's return beside the shopper (ADR-024). It is signed by nobody,
+  // so it changes nothing: the API asks the gateway itself.
+  if (request.method === 'POST' && scope.path[0] === 'return') return plain(204);
   if (request.method === 'POST') {
     if (!isSameOrigin(request.headers)) return plain(403);
     const type = request.headers.get('content-type') ?? '';
@@ -588,13 +597,19 @@ export async function checkoutResponse(scope: CheckoutRequestScope): Promise<Res
 
 /** The page of the order with this token, for whoever has its address (P4.7.6). */
 export async function orderResponse(
-  scope: Pick<CheckoutRequestScope, 'api' | 'look' | 'onFailure'>,
+  scope: Pick<CheckoutRequestScope, 'api' | 'look' | 'onFailure'> & {
+    /** The page that tells pixels of a purchase that was just made. */
+    readonly frame?: string | undefined;
+  },
   orderToken: string,
 ): Promise<Response> {
-  const { api, look, onFailure } = scope;
+  const { api, frame, look, onFailure } = scope;
   try {
     const order = await api(null).getStorefrontOrder({ params: { orderToken } });
-    return page(scope, orderPage(look, order));
+    return page(scope, {
+      ...orderPage(look, order, `/orders/${orderToken}/reviews`),
+      ...(frame === undefined ? {} : { frame }),
+    });
   } catch (error) {
     if (hasStatus(error, 404, 422, 400)) return page(scope, noticePage(look, 'noOrder'), 404);
     onFailure(error);

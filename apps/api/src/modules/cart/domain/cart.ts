@@ -31,6 +31,15 @@ export interface CartLineRecord {
   readonly seenAvailable: boolean;
   readonly productTitle: string;
   readonly variantTitle: string;
+  /** The unit price staff gave it, in the place of the catalog's (ORD-008). */
+  readonly fixedPriceAmount: number | null;
+  /** An item staff wrote, which the catalog does not have: its variant is the line's own id. */
+  readonly custom: CustomItem | null;
+}
+
+export interface CustomItem {
+  readonly requiresShipping: boolean;
+  readonly taxable: boolean;
 }
 
 /** What the cart needs of a variant shoppers can buy now. */

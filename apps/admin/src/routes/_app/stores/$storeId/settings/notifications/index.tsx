@@ -12,17 +12,21 @@ import {
   type Answer,
   notificationPreferencesQuery,
   notificationSettingsQuery,
-} from '../../../../../api.ts';
-import { Section } from '../../../../../catalog/section.tsx';
-import { NoAccess } from '../../../../../components/route-states.tsx';
-import { UnsavedChanges } from '../../../../../components/unsaved-changes.tsx';
-import { problemCodeOf, useDescribeError, useDescribeFailure } from '../../../../../errors.ts';
-import { cursorSearchFields } from '../../../../../lists/pages.ts';
-import { EmailLog } from '../../../../../notifications/email-log.tsx';
-import { NotificationEmails } from '../../../../../notifications/notification-emails.tsx';
-import { LoadFailed, SettingsHeader } from '../../../../../settings/settings-page.tsx';
-import { can } from '../../../../../shell/navigation.ts';
-import { useCurrentStore } from '../route.tsx';
+} from '../../../../../../api.ts';
+import { Section } from '../../../../../../catalog/section.tsx';
+import { NoAccess } from '../../../../../../components/route-states.tsx';
+import { UnsavedChanges } from '../../../../../../components/unsaved-changes.tsx';
+import { problemCodeOf, useDescribeError, useDescribeFailure } from '../../../../../../errors.ts';
+import { cursorSearchFields } from '../../../../../../lists/pages.ts';
+import {
+  BrandingFields,
+  type BrandingValues,
+} from '../../../../../../notifications/branding-fields.tsx';
+import { EmailLog } from '../../../../../../notifications/email-log.tsx';
+import { NotificationEmails } from '../../../../../../notifications/notification-emails.tsx';
+import { LoadFailed, SettingsHeader } from '../../../../../../settings/settings-page.tsx';
+import { can } from '../../../../../../shell/navigation.ts';
+import { useCurrentStore } from '../../route.tsx';
 
 /** The email log's page, in the URL. */
 const logSearch = z.object({ ...cursorSearchFields });
@@ -31,7 +35,7 @@ const logSearch = z.object({ ...cursorSearchFields });
  * Settings → Notifications (NTF-001, P4.10.5): who emails come from and what they look like, for
  * those who see the settings; what one is told about and the sent emails, for those who see orders.
  */
-export const Route = createFileRoute('/_app/stores/$storeId/settings/notifications')({
+export const Route = createFileRoute('/_app/stores/$storeId/settings/notifications/')({
   validateSearch: logSearch,
   component: NotificationsPage,
 });
@@ -39,6 +43,17 @@ export const Route = createFileRoute('/_app/stores/$storeId/settings/notificatio
 type Settings = Answer<'getNotificationSettings'>;
 
 const FORM_ID = 'notification-settings';
+
+interface Values extends BrandingValues {
+  readonly senderName: string;
+}
+
+const valuesOf = ({ senderName, logoId, color, footer }: Settings): Values => ({
+  senderName,
+  logoId,
+  color,
+  footer,
+});
 
 function NotificationsPage(): JSX.Element {
   const t = useTranslations('admin.settings.notifications');
@@ -77,8 +92,8 @@ function OwnPreferences(): JSX.Element {
   const query = notificationPreferencesQuery(api, store.id);
   const preferences = useQuery(query);
   const choose = useMutation({
-    mutationFn: (newOrder: boolean) =>
-      api.updateNotificationPreferences({ params: { storeId: store.id }, body: { newOrder } }),
+    mutationFn: (body: Answer<'getNotificationPreferences'>) =>
+      api.updateNotificationPreferences({ params: { storeId: store.id }, body }),
     meta: { failures: 'local' },
     onSuccess: (saved) => {
       queryClient.setQueryData(query.queryKey, saved);
@@ -102,25 +117,33 @@ function OwnPreferences(): JSX.Element {
           retry={() => void preferences.refetch()}
         />
       ) : (
-        <div className="flex items-start gap-3">
-          <Checkbox
-            id={id}
-            aria-describedby={`${id}-help`}
+        <div className="flex flex-col gap-4">
+          {(['newOrder', 'lowStock'] as const).map((what) => {
             // What was asked for shows at once, and goes back when it was not saved.
-            checked={choose.isPending ? choose.variables : preferences.data.newOrder}
-            disabled={choose.isPending}
-            onChange={(event) => {
-              choose.mutate(event.currentTarget.checked);
-            }}
-          />
-          <div className="flex flex-col gap-1">
-            <label htmlFor={id} className="text-sm font-medium">
-              {t('fields.newOrder')}
-            </label>
-            <p id={`${id}-help`} className="text-sm text-fg-muted">
-              {t('newOrderHelp')}
-            </p>
-          </div>
+            const chosen = choose.isPending ? choose.variables : preferences.data;
+            return (
+              <div key={what} className="flex items-start gap-3">
+                <Checkbox
+                  id={`${id}-${what}`}
+                  aria-describedby={`${id}-${what}-help`}
+                  checked={chosen[what]}
+                  disabled={choose.isPending}
+                  onChange={(event) => {
+                    choose.mutate({ ...preferences.data, [what]: event.currentTarget.checked });
+                  }}
+                />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor={`${id}-${what}`} className="text-sm font-medium">
+                    {t(`fields.${what}`)}
+                  </label>
+                  <p id={`${id}-${what}-help`} className="text-sm text-fg-muted">
+                    {t(`${what}Help`)}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+          <p className="text-sm text-fg-muted">{t('onlyYou')}</p>
         </div>
       )}
     </Section>
@@ -157,20 +180,26 @@ function SenderForm({ settings }: { readonly settings: Settings }): JSX.Element 
   const describeFailure = useDescribeFailure();
   const editable = can(store, 'settings:write');
   const [version, setVersion] = useState(settings.version);
-  const form = useForm({ defaultValues: { senderName: settings.senderName } });
-  const { isDirty } = form.formState;
+  const form = useForm({ defaultValues: valuesOf(settings) });
+  const { isDirty, dirtyFields } = form.formState;
   const save = useMutation({
-    mutationFn: (body: { senderName: string }) =>
+    mutationFn: (values: Values) =>
       api.updateNotificationSettings({
         params: { storeId: store.id },
-        body,
+        // Only what was changed here: the rest may have been changed elsewhere.
+        body: {
+          ...(dirtyFields.senderName === true ? { senderName: values.senderName } : {}),
+          ...(dirtyFields.logoId === true ? { logoId: values.logoId } : {}),
+          ...(dirtyFields.color === true ? { color: values.color } : {}),
+          ...(dirtyFields.footer === true ? { footer: values.footer } : {}),
+        },
         expectedVersion: version,
       }),
     meta: { failures: 'local' },
     onSuccess: async (saved) => {
       queryClient.setQueryData(notificationSettingsQuery(api, store.id).queryKey, saved);
       setVersion(saved.version);
-      form.reset({ senderName: saved.senderName });
+      form.reset(valuesOf(saved));
       toast({ title: t('saved'), tone: 'success' });
       // The store's groups of settings share one version, and the previews name the sender.
       await Promise.all([
@@ -202,8 +231,8 @@ function SenderForm({ settings }: { readonly settings: Settings }): JSX.Element 
         form={form}
         describeError={describeError}
         onSubmit={(event) =>
-          void form.handleSubmit((body) => {
-            save.mutate(body);
+          void form.handleSubmit((values) => {
+            save.mutate(values);
           })(event)
         }
       >
@@ -216,6 +245,9 @@ function SenderForm({ settings }: { readonly settings: Settings }): JSX.Element 
               placeholder={store.name}
               maxLength={SENDER_NAME_MAX_LENGTH}
             />
+          </Section>
+          <Section title={t('branding.title')} description={t('branding.help')}>
+            <BrandingFields api={api} store={store} disabled={!editable || save.isPending} />
           </Section>
         </fieldset>
       </Form>

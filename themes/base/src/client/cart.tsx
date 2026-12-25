@@ -146,10 +146,13 @@ function LineQuantity({
 function Line({
   line,
   labels,
+  isFixed,
   onQuantity,
 }: {
   readonly line: ShownCartLine;
   readonly labels: CartLabels;
+  /** Of an order the store put together: it says how many, and offers no change. */
+  readonly isFixed: boolean;
   readonly onQuantity: (quantity: number) => void;
 }): JSX.Element {
   const id = useId();
@@ -185,19 +188,25 @@ function Line({
         )}
         <Price line={line} labels={labels} />
         {line.problem === null ? null : <p className="cart-line__problem">{line.problem}</p>}
-        <div className="cart-line__actions">
-          <LineQuantity line={line} titleId={titleId} labels={labels} onChange={onQuantity} />
-          <button
-            type="button"
-            className="cart-line__remove"
-            aria-labelledby={`${id}-remove ${titleId}`}
-            onClick={() => {
-              onQuantity(0);
-            }}
-          >
-            <span id={`${id}-remove`}>{labels.remove}</span>
-          </button>
-        </div>
+        {isFixed ? (
+          <p>
+            {labels.quantity}: {line.quantity}
+          </p>
+        ) : (
+          <div className="cart-line__actions">
+            <LineQuantity line={line} titleId={titleId} labels={labels} onChange={onQuantity} />
+            <button
+              type="button"
+              className="cart-line__remove"
+              aria-labelledby={`${id}-remove ${titleId}`}
+              onClick={() => {
+                onQuantity(0);
+              }}
+            >
+              <span id={`${id}-remove`}>{labels.remove}</span>
+            </button>
+          </div>
+        )}
       </div>
       <p className="cart-line__total">{line.total}</p>
     </li>
@@ -273,11 +282,13 @@ function NoteField({
  */
 function DiscountCodes({
   codes,
+  automatic,
   labels,
   showField,
   onRemoved,
 }: {
   readonly codes: ShownCart['discountCodes'];
+  readonly automatic: ShownCart['automaticDiscounts'];
   readonly labels: CartLabels;
   readonly showField: boolean;
   /** The button pressed goes with its code. */
@@ -288,7 +299,7 @@ function DiscountCodes({
   const [typed, setTyped] = useState('');
   const [refusal, setRefusal] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
-  if (codes.length === 0 && !showField) return null;
+  if (codes.length === 0 && automatic.length === 0 && !showField) return null;
   const apply = async () => {
     const code = typed.trim();
     if (code === '' || applying) return;
@@ -301,6 +312,15 @@ function DiscountCodes({
   return (
     <div className="cart-discounts">
       <ul aria-live="polite">
+        {automatic.map(({ title, effect }, index) => (
+          // Two may have one title; their order is that of the store.
+          <li key={`${String(index)}-${title}`}>
+            <div>
+              <p className="cart-discounts__code">{title}</p>
+              <p>{effect}</p>
+            </div>
+          </li>
+        ))}
         {codes.map(({ code, title, effect, problem }) => (
           <li key={code}>
             <div>
@@ -459,6 +479,7 @@ export function CartContents({
                 key={line.id}
                 line={line}
                 labels={labels}
+                isFixed={cart.isPrepared}
                 onQuantity={(quantity) => {
                   void state.setQuantity(line.id, quantity);
                   // The button pressed goes with its line: focus stays in the cart.
@@ -478,8 +499,9 @@ export function CartContents({
           ) : null}
           <DiscountCodes
             codes={cart.discountCodes}
+            automatic={cart.automaticDiscounts}
             labels={labels}
-            showField={showDiscountCode}
+            showField={showDiscountCode && !cart.isPrepared}
             onRemoved={() => rootRef.current?.focus()}
           />
           <Totals cart={cart} labels={labels} />

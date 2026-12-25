@@ -14,9 +14,16 @@ export interface PaymentStanding {
   /** `whole`: only all of it at once. */
   readonly refunds: 'any' | 'whole' | 'none';
   /** Why the provider gives nothing back. */
-  readonly reason: 'manual_payment' | 'window_closed' | 'already_refunded' | null;
+  readonly reason: 'manual_payment' | 'not_offered' | 'window_closed' | 'already_refunded' | null;
   /** The payment to give back from; `null` for one staff recorded. */
   readonly sessionId: Uuid | null;
+}
+
+/** A payment that waits for its money to be taken (PAY-009). */
+export interface HeldPayment {
+  readonly sessionId: Uuid;
+  /** After that its provider gives the money back; `null` when it does not say. */
+  readonly until: Date | null;
 }
 
 const isReceived = ({ kind, status }: OrderTransactionRecord): boolean =>
@@ -32,6 +39,19 @@ export class OrderPayments {
   /** The oldest first. */
   ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]> {
     return this.#deps.ledger().ofOrder(orderId);
+  }
+
+  /** The payment of an order whose money is held, or was. */
+  async heldFor(orderId: Uuid): Promise<HeldPayment | null> {
+    const held = (await this.ofOrder(orderId)).find(
+      ({ kind, status }) => kind === 'authorization' && status === 'success',
+    );
+    if (held === undefined || held.sessionId === null) return null;
+    const hours = this.#deps.providers.get(held.provider)?.capabilities.holdHours ?? null;
+    return {
+      sessionId: held.sessionId,
+      until: hours === null ? null : new Date(held.processedAt.getTime() + hours * 3_600_000),
+    };
   }
 
   /** The whole of a manual method's payment: the ledger takes it once for an order. */
@@ -76,6 +96,7 @@ export class OrderPayments {
       return { ...standing, refunds: 'none', reason: 'manual_payment' };
     }
     const { refunds, refundWindowMinutes: minutes } = provider.capabilities;
+    if (refunds === 'none') return { ...standing, refunds: 'none', reason: 'not_offered' };
     const age = this.#deps.clock.now().getTime() - payment.processedAt.getTime();
     if (minutes !== null && age >= minutes * 60_000) {
       return { ...standing, refunds: 'none', reason: 'window_closed' };

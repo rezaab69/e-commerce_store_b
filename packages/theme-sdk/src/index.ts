@@ -10,6 +10,7 @@ export type {
   ListingOptions,
   ListingPage,
   ListOptions,
+  ProductReviews,
   Reference,
   SearchResults,
   StorefrontClient,
@@ -40,6 +41,8 @@ export type {
   StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
+  StorefrontRating,
+  StorefrontReview,
   StorefrontVariant,
 } from './data/types.ts';
 export {

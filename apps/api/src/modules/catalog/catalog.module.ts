@@ -3,6 +3,7 @@ import type { Clock, IdGenerator } from '@sb/core';
 
 import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import { everyStoreSchedule } from '../../runtime/queue/every-store-schedule.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
@@ -13,7 +14,12 @@ import {
   MediaReferenceRegistry,
   MediaWorkerModule,
 } from '../media/index.ts';
-import { LaunchChecks, TenancyModule } from '../tenancy/index.ts';
+import {
+  LaunchChecks,
+  StoreDirectory,
+  TenancyModule,
+  TenancyWorkerModule,
+} from '../tenancy/index.ts';
 import { CatalogTransfer } from './application/catalog-transfer.ts';
 import { CollectionMembership } from './application/collection-membership.ts';
 import { CollectionStockRegistry } from './application/collection-stock.ts';
@@ -21,13 +27,18 @@ import { type CollectionUseCases, createCollectionUseCases } from './application
 import { type CatalogUseCases, createCatalogUseCases } from './application/products.ts';
 import { SampleData } from './application/sample-data.ts';
 import { VariantListenerRegistry } from './application/variant-listeners.ts';
-import { CATALOG_USE_CASES, COLLECTION_USE_CASES } from './catalog.tokens.ts';
+import {
+  CATALOG_USE_CASES,
+  COLLECTION_USE_CASES,
+  PUBLISH_PRODUCTS_SCHEDULE,
+} from './catalog.tokens.ts';
 import {
   EntitlementProductLimits,
   MediaLibraryImages,
   OutboxCollectionEvents,
   OutboxProductEvents,
 } from './infrastructure/catalog-adapters.ts';
+import { publishProductsJob, publishProductsScheduleJob } from './infrastructure/catalog-jobs.ts';
 import { CatalogProducts } from './infrastructure/catalog-products.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
@@ -38,6 +49,7 @@ import { StockedVariantsRegistry } from './infrastructure/stocked-variants.ts';
 import { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
 import { CollectionsController } from './interface/collections.controller.ts';
 import { ProductsController } from './interface/products.controller.ts';
+import { PublishProductsProcessor } from './interface/publish-products.processor.ts';
 import { SampleDataController } from './interface/sample-data.controller.ts';
 
 const useCasesProvider = {
@@ -137,6 +149,13 @@ class CatalogMediaRegistration implements OnModuleInit {
   }
 }
 
+/** The catalog as shoppers see it, in either process (P3-WP3; feeds, P6-WP5). */
+const shownCatalogProvider = {
+  provide: StorefrontCatalog,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new StorefrontCatalog(units),
+};
+
 /** The catalog module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [BillingModule, ContentModule, MediaModule, TenancyModule],
@@ -161,12 +180,7 @@ class CatalogMediaRegistration implements OnModuleInit {
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
-    {
-      // The catalog as shoppers see it (P3-WP3).
-      provide: StorefrontCatalog,
-      inject: [UnitOfWork],
-      useFactory: (units: UnitOfWork) => new StorefrontCatalog(units),
-    },
+    shownCatalogProvider,
     productsProvider,
   ],
   exports: [
@@ -189,12 +203,13 @@ export class CatalogModule {
 
 /**
  * The catalog module of the worker: the matching of automated collections (CAT-005), and products
- * imported and exported by the bulk module (`CatalogTransfer`, P2-WP7). The inventory module
+ * imported and exported by the bulk module (`CatalogTransfer`, P2-WP7), and drafts that publish
+ * themselves (P6-WP8). The inventory module
  * provides the stock of variants (`CollectionStockRegistry.provide`) and hears saved variants
  * (`VariantListenerRegistry.register`).
  */
 @Module({
-  imports: [BillingModule, ContentWorkerModule, MediaWorkerModule],
+  imports: [BillingModule, ContentWorkerModule, MediaWorkerModule, TenancyWorkerModule],
   providers: [
     useCasesProvider,
     { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
@@ -227,10 +242,22 @@ export class CatalogModule {
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) => new CatalogVariants(units),
     },
+    shownCatalogProvider,
     productsProvider,
+    PublishProductsProcessor,
+    everyStoreSchedule({
+      token: PUBLISH_PRODUCTS_SCHEDULE,
+      stores: StoreDirectory,
+      job: publishProductsScheduleJob,
+      storeJob: publishProductsJob,
+      period: 'tenMinutes',
+    }),
   ],
   exports: [
     CollectionMembershipSubscriber,
+    PUBLISH_PRODUCTS_SCHEDULE,
+    PublishProductsProcessor,
+    StorefrontCatalog,
     CollectionStockRegistry,
     CatalogVariants,
     CatalogProducts,

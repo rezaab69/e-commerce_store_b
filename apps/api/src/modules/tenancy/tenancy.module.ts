@@ -49,6 +49,9 @@ import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { GetCheckoutSettings } from './application/checkout-settings.ts';
+import { GetInvoiceSettings } from './application/invoice-settings.ts';
+import { GetReviewSettings } from './application/review-settings.ts';
+import { GetTrackingSettings } from './application/tracking-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
 import { LaunchStore } from './application/launch.ts';
 import { LaunchChecks } from './application/launch-checks.ts';
@@ -143,6 +146,20 @@ class InvitationQueueCloser implements OnApplicationShutdown {
   }
 }
 
+/** What the checkout asks for, and what happens when it is left, in the open unit of work. */
+const checkoutSettingsProvider = {
+  provide: GetCheckoutSettings,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new GetCheckoutSettings({ settings: storeSettingsOf(units) }),
+};
+
+/** What a store does with reviews, in the open unit of work of either process (P6-WP8). */
+const reviewSettingsProvider = {
+  provide: GetReviewSettings,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new GetReviewSettings({ settings: storeSettingsOf(units) }),
+};
+
 /** The numbers of orders, in the open unit of work (P4-WP7). */
 const orderNumbersProvider = {
   provide: OrderNumbers,
@@ -154,8 +171,9 @@ const orderNumbersProvider = {
 const notificationProviders = [
   {
     provide: StoreSender,
-    inject: [UnitOfWork],
-    useFactory: (units: UnitOfWork) => new StoreSender({ settings: storeSettingsOf(units) }),
+    inject: [UnitOfWork, CLOCK],
+    useFactory: (units: UnitOfWork, clock: Clock) =>
+      new StoreSender({ settings: storeSettingsOf(units), clock }),
   },
   {
     provide: StoreStaff,
@@ -324,19 +342,28 @@ const notificationProviders = [
       useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
     },
     {
+      // How a store numbers its invoices, in the open unit of work (P6-WP7).
+      provide: GetInvoiceSettings,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) =>
+        new GetInvoiceSettings({ settings: storeSettingsOf(units) }),
+    },
+    reviewSettingsProvider,
+    {
+      // The pixels of a store, in the open unit of work (P6-WP5).
+      provide: GetTrackingSettings,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) =>
+        new GetTrackingSettings({ settings: storeSettingsOf(units) }),
+    },
+    {
       // Whether a store has customer accounts, in the open unit of work (P4-WP3).
       provide: GetCustomerAccounts,
       inject: [UnitOfWork],
       useFactory: (units: UnitOfWork) =>
         new GetCustomerAccounts({ settings: storeSettingsOf(units) }),
     },
-    {
-      // What the checkout asks for, in the open unit of work (P4-WP7).
-      provide: GetCheckoutSettings,
-      inject: [UnitOfWork],
-      useFactory: (units: UnitOfWork) =>
-        new GetCheckoutSettings({ settings: storeSettingsOf(units) }),
-    },
+    checkoutSettingsProvider,
     orderNumbersProvider,
     ...notificationProviders,
     {
@@ -355,6 +382,9 @@ const notificationProviders = [
     StoreDirectory,
     GetCheckoutSettings,
     GetCustomerAccounts,
+    GetInvoiceSettings,
+    GetReviewSettings,
+    GetTrackingSettings,
     OrderNumbers,
     GetTaxSettings,
     StoreSender,
@@ -409,6 +439,8 @@ export class TenancyModule {}
         ),
     },
     InvitationEmailProcessor,
+    checkoutSettingsProvider,
+    reviewSettingsProvider,
     orderNumbersProvider,
     ...notificationProviders,
     {
@@ -417,6 +449,14 @@ export class TenancyModule {}
       useFactory: (db: RuntimeDatabase) => new StoreDirectory(db),
     },
   ],
-  exports: [OrderNumbers, InvitationEmailProcessor, StoreDirectory, StoreSender, StoreStaff],
+  exports: [
+    GetCheckoutSettings,
+    GetReviewSettings,
+    OrderNumbers,
+    InvitationEmailProcessor,
+    StoreDirectory,
+    StoreSender,
+    StoreStaff,
+  ],
 })
 export class TenancyWorkerModule {}

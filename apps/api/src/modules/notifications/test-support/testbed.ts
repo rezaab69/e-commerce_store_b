@@ -1,14 +1,17 @@
 // The notifications use cases over memory: the email log with its key, claims and leases as the
 // database keeps them, a store, and a mail server that does what a test says.
-import { type ManualClock, manualClock, type Uuid } from '@sb/core';
+import { type ManualClock, manualClock, money, type Uuid } from '@sb/core';
 
 import type { EmailMessage, EmailProvider } from '../../../runtime/email/email.ts';
 import type { StoreStep } from '../../../runtime/queue/tenant-job.ts';
+import type { AbandonedCart } from '../../cart/index.ts';
 import type { ContactMessage } from '../../content/index.ts';
 import type { OrderNotice } from '../../orders/index.ts';
 import type { StoreLook } from '../domain/notification.ts';
 import { sampleNotification } from '../application/sample.ts';
+import type { SavedTemplate } from '../application/templates.ts';
 import type {
+  Choices,
   EmailLog,
   EmailRecord,
   NotificationDependencies,
@@ -19,6 +22,7 @@ export const STORE = '0193a9c4-1a2b-7c3d-8e4f-0000000000a1' as Uuid;
 export const ORDER = '0193a9c4-1a2b-7c3d-8e4f-0000000000b1' as Uuid;
 export const SHIPMENT = '0193a9c4-1a2b-7c3d-8e4f-0000000000c1' as Uuid;
 export const REFUND = '0193a9c4-1a2b-7c3d-8e4f-0000000000d1' as Uuid;
+export const CART = '0193a9c4-1a2b-7c3d-8e4f-0000000000e1' as Uuid;
 export const NOW = new Date('2026-12-22T10:00:00.000Z');
 
 export const LOOK: StoreLook = {
@@ -28,8 +32,36 @@ export const LOOK: StoreLook = {
   timeZone: 'UTC',
   currencyCode: 'EUR',
   logo: null,
+  footer: '',
   color: '#0a7d4f',
   textColor: '#ffffff',
+};
+
+const CHANGED = new Date('2026-12-21T20:00:00.000Z');
+
+export const LEFT: AbandonedCart = {
+  id: CART,
+  email: 'ada@example.com',
+  customerName: 'Ada Lovelace',
+  marketingOptIn: true,
+  currencyCode: 'EUR',
+  discountCodes: [],
+  isCompleted: false,
+  isLive: true,
+  lines: [
+    {
+      title: 'Lamp <1>',
+      variantTitle: 'Blue',
+      quantity: 2,
+      total: money(9_000, 'EUR'),
+    },
+  ],
+  value: money(9_000, 'EUR'),
+  recoveryEmail: null,
+  openedAt: null,
+  abandonedAt: NOW,
+  changedAt: CHANGED,
+  status: 'open',
 };
 
 type Stored = EmailRecord & { dedupeKey: string; leasedUntil: Date | null; attempts: number };
@@ -44,6 +76,7 @@ class MemoryEmailLog implements EmailLog {
     }
     this.rows.push({
       ...email,
+      locale: email.locale ?? null,
       subject: null,
       status: 'queued',
       error: null,
@@ -152,7 +185,9 @@ interface NotificationTestbed {
   readonly clock: ManualClock;
   readonly log: MemoryEmailLog;
   /** Whether each member of staff wants to be told of new orders, where they chose. */
-  readonly chosen: Map<Uuid, boolean>;
+  readonly chosen: Map<Uuid, Choices>;
+  /** The store's own words, by type and language. */
+  readonly templates: Map<string, SavedTemplate>;
   /** The emails handed to the worker. */
   readonly requested: Uuid[];
   readonly store: {
@@ -175,7 +210,9 @@ interface NotificationTestbed {
 export function notificationTestbed(): NotificationTestbed {
   const clock = manualClock(NOW);
   const log = new MemoryEmailLog();
-  const chosen = new Map<Uuid, boolean>();
+  const chosen = new Map<Uuid, Choices>();
+  const templates = new Map<string, SavedTemplate>();
+  const keyOf = ({ type, locale }: Pick<SavedTemplate, 'type' | 'locale'>) => `${type} ${locale}`;
   const requested: Uuid[] = [];
   const store: NotificationTestbed['store'] = {
     look: LOOK,
@@ -199,9 +236,29 @@ export function notificationTestbed(): NotificationTestbed {
     },
     emails: () => log,
     preferences: () => ({
-      newOrder: () => Promise.resolve(chosen),
-      setNewOrder: (userId, wanted) => {
-        chosen.set(userId, wanted);
+      all: () => Promise.resolve(chosen),
+      set: (userId, wanted) => {
+        const lowStock = wanted.lowStock ?? chosen.get(userId)?.lowStock ?? null;
+        chosen.set(userId, { newOrder: wanted.newOrder, lowStock });
+        return Promise.resolve();
+      },
+    }),
+    templates: () => ({
+      list: () => Promise.resolve([...templates.values()]),
+      find: (type, locale) => Promise.resolve(templates.get(keyOf({ type, locale })) ?? null),
+      insert: (_id, template) => {
+        if (templates.has(keyOf(template))) return Promise.resolve(false);
+        templates.set(keyOf(template), template);
+        return Promise.resolve(true);
+      },
+      update: (template, expectedVersion) => {
+        const found = templates.get(keyOf(template));
+        if (found?.version !== expectedVersion) return Promise.resolve(false);
+        templates.set(keyOf(template), template);
+        return Promise.resolve(true);
+      },
+      delete: (type, locale) => {
+        templates.delete(keyOf({ type, locale }));
         return Promise.resolve();
       },
     }),
@@ -222,6 +279,7 @@ export function notificationTestbed(): NotificationTestbed {
     clock,
     log,
     chosen,
+    templates,
     requested,
     store,
     sent,

@@ -1,7 +1,16 @@
 // The customer routes of both APIs over the in-memory test bed: what they answer, against the
 // contracts, and what they refuse. The same routes over HTTP and PostgreSQL are in
 // customers.int.test.ts.
-import { createCustomer, getCustomer, getCustomerProfile, listCustomers } from '@sb/contracts';
+import {
+  createCustomer,
+  createCustomerComment,
+  getCustomer,
+  getCustomerProfile,
+  getSegment,
+  listCustomerEvents,
+  listCustomers,
+  listSegments,
+} from '@sb/contracts';
 import { createUuidV7Generator, encodeTypeId, ID_PREFIXES, manualClock } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
@@ -14,6 +23,8 @@ import type { SignInLimiter } from '../application/ports.ts';
 import { SIGN_IN_LIMITS } from '../domain/sign-in.ts';
 import { customerTestbed } from '../test-support/testbed.ts';
 import { CustomersController } from './customers.controller.ts';
+import { EmailPreferencesController } from './email-preferences.controller.ts';
+import { SegmentsController } from './segments.controller.ts';
 import { ShopperAccountController } from './shopper-account.controller.ts';
 import { ShopperSessions } from './shopper-sessions.ts';
 
@@ -100,9 +111,30 @@ function world({ enabled = true } = {}) {
       return Promise.resolve(limited.retryAfter);
     },
   });
-  const admin = new CustomersController(bed.useCases, {
-    currencyOf: () => Promise.resolve('EUR'),
-  } as unknown as StoreDirectory);
+  const admin = new CustomersController(
+    bed.useCases,
+    { currencyOf: () => Promise.resolve('EUR') } as unknown as StoreDirectory,
+    {
+      byIds: (users) =>
+        Promise.resolve(
+          new Map(
+            users.map((id) => [
+              id,
+              {
+                id,
+                name: 'Grace',
+                email: 'grace@example.test',
+                locale: 'en',
+                active: true,
+                emailVerified: true,
+              },
+            ]),
+          ),
+        ),
+    },
+  );
+  const segments = new SegmentsController(bed.segments);
+  const preferences = new EmailPreferencesController(units, bed.preferences);
 
   /** Signs `EMAIL` in and answers the session. */
   const signIn = async (userAgent?: string) => {
@@ -111,7 +143,7 @@ function world({ enabled = true } = {}) {
     const body = { email: EMAIL, code: issued?.code ?? '' };
     return shopper.verify(caller, input({ body }), SERVER_IP, SHOPPER_IP, userAgent);
   };
-  return { bed, shopper, admin, hits, limited, signIn };
+  return { bed, shopper, admin, segments, preferences, hits, limited, signIn };
 }
 
 const problem = (code: string, more: object = {}) => ({ error: { code, ...more } });
@@ -346,10 +378,102 @@ describe('customers for staff', () => {
   });
 });
 
+describe('a customer’s timeline (CUS-004)', () => {
+  it('holds the notes of staff under their name', async () => {
+    const { admin } = world();
+    const { id } = await admin.create(staff, input({ body: CUSTOMER }));
+    const params = { customerId: id };
+
+    const note = await admin.comment(staff, input({ params, body: { message: 'Called back' } }));
+
+    expect(createCustomerComment.responses[201].parse(note)).toMatchObject({
+      type: 'comment',
+      message: 'Called back',
+      actor: { type: 'user', name: 'Grace' },
+    });
+    const listed = await admin.timeline(input({ params, query: { limit: 10, cursor: undefined } }));
+    expect(listCustomerEvents.responses[200].parse(listed).data).toEqual([note]);
+    await expect(
+      admin.timeline(
+        input({ params: { customerId: 'cus_no' }, query: { limit: 10, cursor: undefined } }),
+      ),
+    ).rejects.toMatchObject(problem('not_found'));
+  });
+});
+
+describe('segments (CUS-004)', () => {
+  const BODY = {
+    name: 'Regulars',
+    match: 'all' as const,
+    conditions: [{ field: 'tag' as const, relation: 'has' as const, value: 'vip' }],
+  };
+
+  it('are saved, listed, counted, changed at the version read, and deleted', async () => {
+    const { admin, segments } = world();
+    await admin.create(staff, input({ body: CUSTOMER }));
+
+    const made = await segments.create(input({ body: BODY }));
+    expect(getSegment.responses[200].parse(made)).toMatchObject({ ...BODY, customersCount: 1 });
+    const query = listSegments.query.parse({});
+    expect((await segments.list(input({ query }))).data).toEqual([made]);
+    expect(await segments.count(input({ query: BODY }))).toEqual({ count: 1 });
+
+    const params = { segmentId: made.id };
+    const rename = (expectedVersion: number) =>
+      segments.update({
+        params: { storeId: '', ...params },
+        query: {},
+        body: { name: 'VIPs' },
+        expectedVersion,
+      });
+    expect(await rename(1)).toMatchObject({ name: 'VIPs', version: 2 });
+    await expect(rename(1)).rejects.toMatchObject({ current: { version: 2 } });
+
+    await segments.delete(input({ params }));
+    await expect(segments.get(input({ params }))).rejects.toMatchObject(problem('not_found'));
+    await expect(segments.get(input({ params: { segmentId: 'seg_no' } }))).rejects.toMatchObject(
+      problem('not_found'),
+    );
+  });
+
+  it('narrow the list of customers', async () => {
+    const { admin, segments } = world();
+    const { id } = await admin.create(staff, input({ body: CUSTOMER }));
+    await admin.create(staff, input({ body: { ...CUSTOMER, email: 'eve@x.test', tags: [] } }));
+    const segment = await segments.create(input({ body: BODY }));
+
+    const listed = async (segmentId: string) =>
+      admin.list(staff, input({ query: { ...listCustomers.query.parse({}), segmentId } }));
+    expect((await listed(segment.id)).data.map((customer) => customer.id)).toEqual([id]);
+    await expect(listed('seg_no')).rejects.toMatchObject(problem('validation_error'));
+  });
+});
+
+describe('the preference page (MKT-003)', () => {
+  it('shows and changes what the customer of the link is sent', async () => {
+    const { admin, bed, preferences } = world();
+    await admin.create(staff, input({ body: CUSTOMER }));
+    const member = await bed.audience.member(storeId, EMAIL);
+    const params = { token: member?.token ?? '' };
+
+    expect(await preferences.get(caller, input({ params }))).toEqual({
+      email: 'a…@example.test',
+      marketing: true,
+    });
+    expect(
+      await preferences.update(caller, input({ params, body: { marketing: false } })),
+    ).toMatchObject({ marketing: false });
+    await expect(
+      preferences.get(caller, input({ params: { token: 'made-up' } })),
+    ).rejects.toMatchObject(problem('not_found'));
+  });
+});
+
 describe('the events of a customer', () => {
   it('name who caused them: the shopper, the member of staff, or the system', async () => {
     const customerId = ids.next();
     const rows: object[] = [];
+    const told: object[] = [];
     const record = async (context: StoreContext, by: 'context' | 'shopper') => {
       const units = {
         context,
@@ -363,13 +487,32 @@ describe('the events of a customer', () => {
         }),
       } as unknown as UnitOfWork;
       const kind = by === 'shopper' ? 'created' : 'updated';
-      await new OutboxCustomerEvents(units).record(kind, customerId, by, new Date(0));
+      const events = new OutboxCustomerEvents(
+        units,
+        createUuidV7Generator({ clock: manualClock(new Date(0)) }),
+        () => ({
+          insertEntry: (_customer, { type, data, actor }) => {
+            told.push({ type, data, actor });
+            return Promise.resolve();
+          },
+        }),
+      );
+      await events.record(kind, customerId, by, new Date(0), [
+        { type: 'subscribed', source: 'admin' },
+      ]);
     };
 
     await record(caller.context, 'shopper');
     await record(staff, 'context');
     await record({ storeId, actor: { kind: 'system' } as StoreContext['actor'] }, 'context');
 
+    expect(told).toEqual(
+      ['shopper', 'user', 'system'].map((type) => ({
+        type: 'subscribed',
+        data: { source: 'admin' },
+        actor: expect.objectContaining({ type }) as unknown,
+      })),
+    );
     const payload = { customerId: encodeTypeId(ID_PREFIXES.customer, customerId) };
     const userId = staff.actor.kind === 'user' ? staff.actor.userId : null;
     expect(rows).toMatchObject([

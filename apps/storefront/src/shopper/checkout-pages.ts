@@ -14,7 +14,7 @@ import {
   type StorefrontOrder,
 } from '@sb/contracts';
 import { addressFormat, isAddressCountry, regionOptions } from '@sb/core/addresses';
-import type { ShownCartDiscountCode } from '@sb/theme-sdk/runtime';
+import type { ShownAutomaticDiscount, ShownCartDiscountCode } from '@sb/theme-sdk/runtime';
 import type { z } from 'zod';
 
 import { moneyOf, thumbnailOf } from '../render/suggest.ts';
@@ -185,6 +185,7 @@ export interface SummaryState {
   /** What the shown cart says of each line, by its place. */
   readonly problems: readonly (string | null)[];
   readonly codes: readonly ShownCartDiscountCode[];
+  readonly automatic: readonly ShownAutomaticDiscount[];
   /** The code that was typed and refused, with the reason. */
   readonly refused: { readonly code: string; readonly reason: string } | null;
 }
@@ -205,7 +206,7 @@ function cartLines(cart: CartBody, { problems }: SummaryState): SummaryLine[] {
 function summaryOf(look: CheckoutLook, cart: CartBody, state: SummaryState): Html {
   const { t, formatters } = look;
   const { totals, shippingRate, requiresShipping } = cart;
-  const { codes, refused } = state;
+  const { codes, automatic, refused } = state;
   const amount = (value: CartBody['totals']['total']) => formatters.money(moneyOf(value));
   const shipping = (): readonly [string, string] | null => {
     if (!requiresShipping) return null;
@@ -228,9 +229,21 @@ function summaryOf(look: CheckoutLook, cart: CartBody, state: SummaryState): Htm
   return markup`<details class="summary"${refused === null ? null : markup` open`}>
 <summary><span>${t('storefront.checkout.summary')}</span><span>${amount(totals.total)}</span></summary>
 <div>${linesOf(look, cartLines(cart, state))}
-<p><a class="link" href="${CART}">${t('storefront.checkout.changeCart')}</a></p>
+${
+  cart.isPrepared
+    ? markup`<p>${t('storefront.checkout.prepared', { storeName: look.storeName })}</p>`
+    : markup`<p><a class="link" href="${CART}">${t('storefront.checkout.changeCart')}</a></p>`
+}
+${automatic.map(
+  ({ title, effect }) =>
+    markup`<p class="applied"><span><strong>${title}</strong><br><span class="small">${effect}</span></span></p>`,
+)}
 ${applied}
-<form class="code-form" method="post" action="${CHECKOUT}/discount" novalidate>
+${
+  // The prices of an order the store put together are what was agreed on.
+  cart.isPrepared
+    ? null
+    : markup`<form class="code-form" method="post" action="${CHECKOUT}/discount" novalidate>
 ${field({
   name: 'code',
   label: t('storefront.checkout.discountCode'),
@@ -239,7 +252,8 @@ ${field({
   autocomplete: 'off',
   maxLength: DISCOUNT_CODE_MAX_LENGTH,
   focused: refused !== null,
-})}<button>${t('storefront.checkout.apply')}</button></form>
+})}<button>${t('storefront.checkout.apply')}</button></form>`
+}
 ${totalsOf(
   [
     [t('storefront.checkout.subtotal'), amount(totals.subtotal)],
@@ -432,6 +446,8 @@ ${rates.map(
       rate === chosen ? markup` checked` : null
     }><span class="name"><strong>${rate.name}</strong>${
       rate.deliveryEstimate === '' ? null : markup`<small>${rate.deliveryEstimate}</small>`
+    }${
+      rate.instructions === '' ? null : markup`<small class="preline">${rate.instructions}</small>`
     }</span><span class="amount">${
       rate.amount.amount === 0
         ? t('storefront.checkout.free')
@@ -587,6 +603,8 @@ export function handOffPage(look: CheckoutLook, url: string): ShopperPage {
     title,
     logo: look.logo,
     refresh: { url, seconds: 0 },
+    // Gateways let nobody pay who does not come from a site registered with them (ADR-024).
+    namesOrigin: true,
     content: markup`<h1>${title}</h1>
 <p>${t('storefront.checkout.handOff')}</p>
 <p><a class="button" href="${url}">${t('storefront.checkout.handOffAction')}</a></p>`,
@@ -676,9 +694,10 @@ function refundedOf({ t, formatters }: CheckoutLook, { totals }: OrderBody): Htm
 function shipmentOf(
   { t, formatters }: CheckoutLook,
   { shippedAt, trackingCompany, trackingNumber, trackingUrl, lines }: Shipment,
+  isPickup: boolean,
 ): Html {
   const carrier = [trackingCompany, trackingNumber].filter((text) => text !== '');
-  return markup`<li><p>${t('storefront.order.shipment', {
+  return markup`<li><p>${t(isPickup ? 'storefront.order.readySince' : 'storefront.order.shipment', {
     date: formatters.dateTime(new Date(shippedAt), 'long'),
   })}${carrier.map((text) => markup`<br><bdi>${text}</bdi>`)}${
     // The platform takes no other address, and the page checks again: staff wrote it.
@@ -696,17 +715,30 @@ function shipmentOf(
 }
 
 /** An order for whoever has its address (CHK-007). */
-export function orderPage(look: CheckoutLook, order: OrderBody): ShopperPage {
+export function orderPage(
+  look: CheckoutLook,
+  order: OrderBody,
+  /** Where the shopper reviews what was in it. */
+  reviewsUrl: string,
+): ShopperPage {
   const { t, formatters, locale } = look;
   const countries = new Map(countriesIn(locale).map(({ value, label }) => [value, label]));
   const envelope = (address: NonNullable<OrderBody['shippingAddress']>) =>
     markup`<address>${envelopeOf(address, countries, locale).map((line) => markup`<bdi>${line}</bdi><br>`)}</address>`;
   const lines: SummaryLine[] = order.lines.map((line) => ({ ...line, problem: null }));
   const { shippingAddress, billingAddress, payment } = order;
-  const delivery = deliveryText(t, order);
+  const isPickup = order.shipping?.method === 'pickup';
+  const delivery = deliveryText(t, order, order.shipping?.method ?? null);
   const fact = (title: string, content: Html) =>
     markup`<section><h2>${title}</h2>${content}</section>`;
   const title = t('storefront.order.title', { name: order.name });
+  // Something of it has arrived, or needed no way; the page itself says what can be reviewed.
+  const canReview =
+    !order.test &&
+    order.status !== 'cancelled' &&
+    order.financialStatus !== 'refunded' &&
+    (order.fulfillments.length > 0 ||
+      (order.shippingAddress === null && order.financialStatus === 'paid'));
   return {
     title,
     style: STYLE,
@@ -722,6 +754,11 @@ ${
 ${order.test ? markup`<p class="notice">${t('storefront.order.test')}</p>` : null}
 <p>${t('storefront.order.placedAt', { date: formatters.dateTime(new Date(order.placedAt), 'long') })}<br>
 ${t('storefront.order.keep')}</p>
+${
+  canReview
+    ? markup`<p><a class="button" href="${reviewsUrl}">${t('storefront.order.review')}</a></p>`
+    : null
+}
 <div class="facts">
 ${[
   fact(
@@ -741,10 +778,14 @@ ${
           markup`<p>${delivery}${
             order.shipping === null ? null : markup`<br>${order.shipping.title}`
           }</p>${
+            order.shipping === null || order.shipping.instructions === ''
+              ? null
+              : markup`<p class="preline">${order.shipping.instructions}</p>`
+          }${
             order.fulfillments.length === 0
               ? null
               : markup`
-<ul class="shipments">${order.fulfillments.map((shipment) => shipmentOf(look, shipment))}</ul>`
+<ul class="shipments">${order.fulfillments.map((shipment) => shipmentOf(look, shipment, isPickup))}</ul>`
           }`,
         ),
       ]),

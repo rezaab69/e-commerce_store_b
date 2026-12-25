@@ -10,28 +10,58 @@ import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
-import { CartLocks, CartModule, CartUseCases, CartWorkerModule } from '../cart/index.ts';
-import { CustomersModule, CustomersWorkerModule, OrderCustomers } from '../customers/index.ts';
+import {
+  CartLocks,
+  CartModule,
+  CartUseCases,
+  CartWorkerModule,
+  PreparedCartLinks,
+  PreparedCarts,
+} from '../cart/index.ts';
+import {
+  CustomerNames,
+  CustomersModule,
+  CustomersWorkerModule,
+  OrderCustomers,
+} from '../customers/index.ts';
 import { DiscountRedemptions, DiscountsModule, DiscountsWorkerModule } from '../discounts/index.ts';
+import { DomainsModule } from '../domains/index.ts';
 import {
   InventoryModule,
   InventoryReservations,
   InventoryWorkerModule,
 } from '../inventory/index.ts';
-import { OrdersModule, OrdersWorkerModule, PlaceOrder } from '../orders/index.ts';
+import { MediaModule } from '../media/index.ts';
+import {
+  HeldPayments,
+  ManageOrders,
+  OrdersModule,
+  OrdersWorkerModule,
+  PlaceOrder,
+} from '../orders/index.ts';
 import {
   PaymentMethods,
   PaymentSessions,
   PaymentsModule,
   PaymentsWorkerModule,
 } from '../payments/index.ts';
-import { GetCheckoutSettings, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
+import {
+  GetCheckoutSettings,
+  OrderNumbers,
+  TenancyModule,
+  TenancyWorkerModule,
+} from '../tenancy/index.ts';
 import { Checkout } from './application/checkout.ts';
 import { CompleteCheckout } from './application/completing.ts';
+import { DraftInvoices, DraftOrders } from './application/draft-orders.ts';
 import { CHECKOUT_PAYMENTS_QUEUE, CHECKOUT_SCHEDULED_QUEUE } from './checkout.tokens.ts';
 import { QueuedCheckoutWork } from './infrastructure/checkout-jobs.ts';
 import { CheckoutMetrics } from './infrastructure/checkout-measures.ts';
+import { draftOrderEvents } from './infrastructure/draft-order-events.ts';
+import { draftOrdersOf } from './infrastructure/postgres-draft-orders.ts';
+import { AbandonedCheckoutsController } from './interface/abandoned-checkouts.controller.ts';
 import { CheckoutController } from './interface/checkout.controller.ts';
+import { DraftOrdersController } from './interface/draft-orders.controller.ts';
 import {
   CheckoutSweepProcessor,
   CheckoutSweepScheduleProcessor,
@@ -86,6 +116,7 @@ const providers = [
       DiscountRedemptions,
       OrderCustomers,
       PlaceOrder,
+      HeldPayments,
       LOGGER,
       ERROR_REPORTER,
     ],
@@ -99,6 +130,7 @@ const providers = [
       discounts: DiscountRedemptions,
       customers: OrderCustomers,
       orders: PlaceOrder,
+      held: HeldPayments,
       logger: Logger,
       errors: ErrorReporter,
     ) =>
@@ -113,6 +145,8 @@ const providers = [
         discounts,
         customers,
         orders,
+        drafts: draftOrdersOf(units),
+        held,
         alert: (message, about) => {
           logger.error({ event: 'checkout.payment_without_order', ...about }, message);
           errors.report(new Error(message));
@@ -128,14 +162,56 @@ const providers = [
     CartModule,
     CustomersModule,
     DiscountsModule,
+    DomainsModule,
     InventoryModule,
+    MediaModule,
     OrdersModule,
     PaymentsModule,
     TenancyModule,
   ],
-  controllers: [CheckoutController],
+  controllers: [AbandonedCheckoutsController, CheckoutController, DraftOrdersController],
   providers: [
     ...providers,
+    {
+      provide: DraftOrders,
+      inject: [
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        PreparedCarts,
+        PreparedCartLinks,
+        CustomerNames,
+        OrderNumbers,
+        CompleteCheckout,
+        ManageOrders,
+        GetCheckoutSettings,
+      ],
+      useFactory: (
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        carts: PreparedCarts,
+        links: PreparedCartLinks,
+        customers: CustomerNames,
+        numbers: OrderNumbers,
+        completion: CompleteCheckout,
+        orders: ManageOrders,
+        settings: GetCheckoutSettings,
+      ) =>
+        new DraftOrders({
+          clock,
+          ids,
+          drafts: draftOrdersOf(units),
+          carts,
+          links,
+          customers,
+          numbers,
+          completion,
+          orders,
+          settings,
+          events: draftOrderEvents(units),
+        }),
+    },
     {
       provide: Checkout,
       inject: [
@@ -222,6 +298,13 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     },
     ScheduledQueueCloser,
     {
+      // The email with a draft's link (ORD-008).
+      provide: DraftInvoices,
+      inject: [UnitOfWork, PreparedCartLinks],
+      useFactory: (units: UnitOfWork, links: PreparedCartLinks) =>
+        new DraftInvoices(draftOrdersOf(units), links),
+    },
+    {
       provide: PaymentOutcomeSubscriber,
       inject: [QueuedCheckoutWork],
       useFactory: (work: QueuedCheckoutWork) => new PaymentOutcomeSubscriber(work),
@@ -231,6 +314,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     CheckoutSweepScheduleProcessor,
   ],
   exports: [
+    DraftInvoices,
     PaymentOutcomeSubscriber,
     SettleCheckoutProcessor,
     CheckoutSweepProcessor,

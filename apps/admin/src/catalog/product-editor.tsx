@@ -376,6 +376,14 @@ export function ProductEditor({
                 }))}
                 description={t(`statusHelp.${status}`)}
               />
+              {status === 'draft' ? (
+                <TextField
+                  name="publishAt"
+                  type="datetime-local"
+                  label={t('fields.publishAt')}
+                  description={t('publishAtHelp', { timeZone: conventions.timeZone })}
+                />
+              ) : null}
             </Section>
             <Section title={t('template')}>
               <TemplateField
@@ -852,6 +860,13 @@ function InventoryFields({
             label={t('fields.continueSelling')}
             description={t('continueSellingHelp')}
             className="sm:col-span-2"
+          />
+          <TextField
+            name={`variants.${String(index)}.lowStockThreshold`}
+            label={t('fields.lowStockThreshold')}
+            description={t('lowStockHelp')}
+            inputMode="numeric"
+            autoComplete="off"
           />
         </>
       ) : null}

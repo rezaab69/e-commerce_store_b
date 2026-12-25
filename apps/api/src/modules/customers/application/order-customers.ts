@@ -3,8 +3,9 @@
 import type { Uuid } from '@sb/core';
 
 import { answerConsent } from '../domain/customer.ts';
+import { happeningsOf, type OrderHappening } from '../domain/timeline.ts';
 import { newCustomer } from './customers.ts';
-import type { CustomerDependencies, CustomerRecord, OrderTotals } from './ports.ts';
+import type { CustomerDependencies, CustomerRecord, OrderTotals, TimelineEntry } from './ports.ts';
 
 export interface OrderContact {
   /** The account the shopper was signed in to; `null` for a guest. */
@@ -44,7 +45,13 @@ export class OrderCustomers {
         now,
       );
       if (await customers.insert(created)) {
-        await this.#deps.events.record('created', created.id, 'shopper', now);
+        await this.#deps.events.record(
+          'created',
+          created.id,
+          'shopper',
+          now,
+          happeningsOf(null, created),
+        );
         return created.id;
       }
       // Created meanwhile, by another order or a sign-in: theirs is the customer now.
@@ -53,7 +60,7 @@ export class OrderCustomers {
     const next = this.#completed(known, contact, now);
     if (next === known) return known.id;
     await customers.update({ ...next, version: known.version + 1, updatedAt: now });
-    await this.#deps.events.record('updated', known.id, 'shopper', now);
+    await this.#deps.events.record('updated', known.id, 'shopper', now, happeningsOf(known, next));
     return known.id;
   }
 
@@ -66,6 +73,38 @@ export class OrderCustomers {
     const customers = this.#deps.customers();
     if ((await customers.find(customerId, { lock: true })) === null) return;
     await customers.setOrderTotals(customerId, await count());
+  }
+
+  /**
+   * Writes an order's news into the timeline of its customer (CUS-004); `key` names the event, so
+   * that one delivered again adds nothing.
+   */
+  async tell(
+    customerId: Uuid,
+    news: {
+      readonly type: OrderHappening;
+      readonly orderId: Uuid;
+      readonly orderName: string;
+      readonly key: string;
+      readonly at: Date;
+      readonly actor: TimelineEntry['actor'];
+    },
+  ): Promise<void> {
+    const customers = this.#deps.customers();
+    if ((await customers.find(customerId, { lock: false })) === null) return;
+    const { type, orderId, orderName, key, at, actor } = news;
+    await customers.insertEntry(
+      customerId,
+      {
+        id: this.#deps.ids.next(),
+        type,
+        message: null,
+        data: { orderId, orderName },
+        actor,
+        createdAt: at,
+      },
+      key,
+    );
   }
 
   #completed(customer: CustomerRecord, contact: OrderContact, now: Date): CustomerRecord {

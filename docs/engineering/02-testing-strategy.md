@@ -144,8 +144,8 @@ Journey numbers refer to [UX §7](../product/04-ux-and-information-architecture.
 | J3 | Editor: add, edit and reorder sections → preview on mobile → publish → storefront updated | P5 |
 | — | Editor by keyboard only | P5 |
 | J8 | Connect a custom domain against the fake provider; on staging against a real test domain | P5 |
-| — | Abandoned checkout → recovery email → restored cart | P6 |
-| — | Analytics dashboard matches orders for a seeded period | P6 |
+| — | Abandoned checkout → recovery email → restored cart (`apps/api/src/abandoned-checkouts.int.test.ts`; the link in a browser: `e2e/tests/recovery.spec.ts`) | P6 |
+| — | Analytics dashboard matches orders for a seeded period (`apps/api/src/modules/analytics/analytics.int.test.ts`; in a browser, with consent and pixels: `e2e/tests/tracking.spec.ts`) | P6 |
 | J9 | Trial → subscribe → upgrade → failed payment → grace → suspension → reactivation | P7 |
 | J10 | Platform staff impersonation with reason → merchant sees the audit entry | P7 |
 

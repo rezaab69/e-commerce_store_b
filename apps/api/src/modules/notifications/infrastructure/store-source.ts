@@ -2,6 +2,7 @@
 // staff (tenancy), its address (domains), and the logo and color of its published theme (themes,
 // media).
 import type { Uuid } from '@sb/core';
+import { contrastRatio } from '@sb/theme-sdk/document';
 
 import type { DomainDirectory } from '../../domains/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
@@ -18,12 +19,18 @@ const TEXT_COLOR = '#ffffff';
 const LOGO_WIDTH = 200;
 const LOGO_HEIGHT = 80;
 
+/** Black or white, whichever reads better on the merchant's color. */
+const readableOn = (color: string): string =>
+  (contrastRatio('#ffffff', color) ?? 0) >= (contrastRatio('#000000', color) ?? 0)
+    ? '#ffffff'
+    : '#000000';
+
 interface Sources {
   readonly stores: Pick<StoreDirectory, 'publicStore'>;
   readonly domains: Pick<DomainDirectory, 'primaryHostname'>;
   readonly themes: ShownThemes;
   readonly media: Pick<MediaAccess, 'views'>;
-  readonly sender: StoreSender;
+  readonly sender: Pick<StoreSender, 'current'>;
   readonly staff: StoreStaff;
   /** `https://{domain}` (`STOREFRONT_URL`). */
   readonly storefrontUrl: string;
@@ -54,18 +61,29 @@ export function storeSource(sources: Sources): StoreSource {
       ]);
       if (store === null || hostname === null) return null;
       const { accent, accentText, logoId } = await themeLook(themes);
+      const branding = await sender.current();
+      // A logo of the merchant's that is gone, or is not ready, gives way to the theme's.
+      const ownLogo = await logo(branding.logoId);
       return {
         storeName: store.name,
         url: storefrontUrl.replace('{domain}', hostname),
         locale: store.defaultLocale,
         timeZone: store.timezone,
         currencyCode: store.currencyCode,
-        logo: await logo(logoId),
-        color: accent ?? COLOR,
-        textColor: accent === null ? TEXT_COLOR : (accentText ?? TEXT_COLOR),
+        logo: ownLogo ?? (await logo(logoId)),
+        footer: branding.footer,
+        ...(branding.color === ''
+          ? {
+              color: accent ?? COLOR,
+              textColor: accent === null ? TEXT_COLOR : (accentText ?? TEXT_COLOR),
+            }
+          : { color: branding.color, textColor: readableOn(branding.color) }),
       };
     },
-    sender: () => sender.current(),
+    sender: async () => {
+      const { senderName, contactEmail } = await sender.current();
+      return { senderName, contactEmail };
+    },
     staff: (storeId) => staff.withPermission(storeId, 'orders:read'),
   };
 }

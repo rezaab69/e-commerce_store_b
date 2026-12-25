@@ -1,4 +1,4 @@
-// The rules of discount codes (DSC-001, DSC-002; commerce flows §9): which discounts can exist, and
+// The rules of discounts (DSC-001 to DSC-005; commerce flows §9): which discounts can exist, and
 // whether one applies to a cart and to which of its lines. Pure: the use cases read the discount,
 // its uses, the collections of the cart's products and the cart's value, and hand them here. How much
 // it takes off is computed by the totals engine, from what `application/pricing.ts` makes of it.
@@ -12,17 +12,39 @@ import {
   type Uuid,
 } from '@sb/core';
 
-export type DiscountValue =
+/** Where a discount applies: on products, on the order, on shipping. */
+export type DiscountClass = 'product' | 'order' | 'shipping';
+
+export type SimpleValue =
   | { readonly kind: 'percentage'; readonly percentageBps: number }
   /** In minor units of the store's currency. */
   | { readonly kind: 'fixed_amount'; readonly amount: number }
   | { readonly kind: 'free_shipping' };
 
+/** "Buy X, get Y" (DSC-004): the discount's target is what counts as bought. */
+export interface Offer {
+  readonly buyQuantity: number;
+  readonly getQuantity: number;
+  readonly get: DiscountTarget;
+  readonly maxUsesPerOrder: number | null;
+}
+
+export type DiscountValue =
+  | SimpleValue
+  /** The percentage is off each unit got. */
+  | (Offer & { readonly kind: 'buy_x_get_y'; readonly percentageBps: number });
+
 export type DiscountTarget =
   | { readonly type: 'order' }
   | { readonly type: 'products' | 'collections'; readonly ids: readonly Uuid[] };
 
+/** Whom it is for; `segments` and `customers` need a customer who has signed in. */
+export type Eligibility =
+  | { readonly type: 'everyone' }
+  | { readonly type: 'segments' | 'customers'; readonly ids: readonly Uuid[] };
+
 export interface DiscountFields {
+  /** Empty for an automatic discount. */
   readonly code: string;
   readonly title: string;
   readonly value: DiscountValue;
@@ -35,7 +57,14 @@ export interface DiscountFields {
   /** The first moment it no longer applies. */
   readonly endsAt: Date | null;
   readonly enabled: boolean;
+  /** Automatic discounts are tried from the lowest number on. */
+  readonly priority: number;
+  readonly combinesWith: readonly DiscountClass[];
+  readonly eligibility: Eligibility;
 }
+
+/** One that applies without a code (DSC-003). */
+export const isAutomatic = ({ code }: Pick<DiscountFields, 'code'>): boolean => code === '';
 
 export interface Discount extends DiscountFields {
   readonly id: Uuid;
@@ -57,14 +86,44 @@ export function stateOf(
   return 'active';
 }
 
+/** The value and the offer that a discount's value is made of; no offer in an ordinary one. */
+export function partsOf(value: DiscountValue): {
+  readonly simple: SimpleValue;
+  readonly offer: Offer | null;
+} {
+  if (value.kind !== 'buy_x_get_y') return { simple: value, offer: null };
+  const { percentageBps, buyQuantity, getQuantity, get, maxUsesPerOrder } = value;
+  return {
+    simple: { kind: 'percentage', percentageBps },
+    offer: { buyQuantity, getQuantity, get, maxUsesPerOrder },
+  };
+}
+
+/** The value made of both, or `null` where an offer comes without a percentage. */
+export function valueOfParts(simple: SimpleValue, offer: Offer | null): DiscountValue | null {
+  if (offer === null) return simple;
+  return simple.kind === 'percentage'
+    ? { ...offer, kind: 'buy_x_get_y', percentageBps: simple.percentageBps }
+    : null;
+}
+
 /** What the fields say that no discount can be. */
 export function discountIssues({
+  code,
+  title,
   value,
   target,
   startsAt,
   endsAt,
 }: DiscountFields): readonly FieldIssue[] {
   const issues: FieldIssue[] = [];
+  if (code === '' && title === '') {
+    issues.push({
+      path: 'title',
+      code: 'required',
+      message: 'An automatic discount needs a title, which shoppers read.',
+    });
+  }
   if (value.kind === 'free_shipping' && target.type !== 'order') {
     issues.push({
       path: 'target',
@@ -115,14 +174,22 @@ export type DiscountRefusal =
         | 'expired'
         | 'usage_limit_reached'
         | 'customer_limit_reached'
-        | 'no_eligible_items';
+        | 'no_eligible_items'
+        | 'sign_in_needed'
+        | 'not_eligible'
+        | 'items_missing'
+        | 'not_combinable'
+        | 'better_discount';
     }
   | { readonly reason: 'minimum_subtotal'; readonly minimum: Money }
   | { readonly reason: 'minimum_quantity'; readonly minimum: number };
 
+/** The whole order, or some of its lines. */
+export type LinePool = 'order' | { readonly lineIds: readonly Uuid[] };
+
 export type DiscountEvaluation =
-  /** With the lines it reduces, or the whole order. */
-  | { readonly applicable: true; readonly target: 'order' | { readonly lineIds: readonly Uuid[] } }
+  /** With the lines it reduces, or the whole order; for "buy X, get Y", those bought and those got. */
+  | { readonly applicable: true; readonly target: LinePool; readonly get?: LinePool }
   | { readonly applicable: false; readonly refusal: DiscountRefusal };
 
 const TIMING_REFUSAL = {
@@ -150,8 +217,12 @@ function eligibleLines(
   );
 }
 
+const poolOf = (target: DiscountTarget, lines: readonly BasketLine[]): LinePool =>
+  target.type === 'order' ? 'order' : { lineIds: lines.map(({ id }) => id) };
+
 /**
- * Whether the discount applies to the basket now (commerce flows §9), and to which lines. The minimums are of the whole cart before discounts, whatever the discount targets
+ * Whether the discount applies to the basket now (commerce flows §9), and to which lines.
+ * The minimums are of the whole cart before discounts, whatever the discount targets
  * (DSC-002: "minimum order value or quantity").
  */
 export function evaluateDiscount(
@@ -161,9 +232,15 @@ export function evaluateDiscount(
     use,
     collections,
     subtotal,
+    isMember,
+    isOfferMet,
     now,
   }: {
     readonly use: DiscountUse;
+    /** Whether the basket's customer is one the discount is for, or in a segment it is for. */
+    readonly isMember: boolean;
+    /** Whether the basket holds a whole set of an offer: what is bought and what is got. */
+    readonly isOfferMet: (offer: Offer, bought: LinePool, got: LinePool) => boolean;
     /** Of every line, before discounts. */
     readonly subtotal: Money;
     readonly collections: ReadonlyMap<Uuid, ReadonlySet<Uuid>>;
@@ -177,6 +254,9 @@ export function evaluateDiscount(
   if (reached(discount.usageLimit, use.total)) return refused({ reason: 'usage_limit_reached' });
   if (reached(discount.usageLimitPerCustomer, use.byCustomer)) {
     return refused({ reason: 'customer_limit_reached' });
+  }
+  if (discount.eligibility.type !== 'everyone' && !isMember) {
+    return refused({ reason: basket.customerId === null ? 'sign_in_needed' : 'not_eligible' });
   }
   const { currency, lines } = basket;
   const eligible = eligibleLines(discount.target, lines, collections);
@@ -192,10 +272,13 @@ export function evaluateDiscount(
   ) {
     return refused({ reason: 'minimum_quantity', minimum: minQuantity });
   }
-  return {
-    applicable: true,
-    target: discount.target.type === 'order' ? 'order' : { lineIds: eligible.map(({ id }) => id) },
-  };
+  const target = poolOf(discount.target, eligible);
+  if (discount.value.kind !== 'buy_x_get_y') return { applicable: true, target };
+  const { value } = discount;
+  const get = poolOf(value.get, eligibleLines(value.get, lines, collections));
+  return isOfferMet(value, target, get)
+    ? { applicable: true, target, get }
+    : refused({ reason: 'items_missing' });
 }
 
 const REFUSAL_MESSAGE: Readonly<Record<DiscountRefusal['reason'], string>> = {
@@ -208,6 +291,11 @@ const REFUSAL_MESSAGE: Readonly<Record<DiscountRefusal['reason'], string>> = {
   no_eligible_items: 'This discount code does not apply to anything in the cart.',
   minimum_subtotal: 'The items in the cart are worth less than this discount code needs.',
   minimum_quantity: 'The cart holds fewer items than this discount code needs.',
+  sign_in_needed: 'This discount code is for certain customers, who need to sign in.',
+  not_eligible: 'This discount code is for other customers.',
+  items_missing: 'The cart does not hold everything this offer needs.',
+  not_combinable: 'This discount code does not combine with the others of the cart.',
+  better_discount: 'The cart already has a better discount, which this code does not combine with.',
 };
 
 /** The refusal as the API answers it: `discount_not_applicable`, with the reason in `meta`. */

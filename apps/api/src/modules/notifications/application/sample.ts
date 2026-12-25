@@ -18,7 +18,42 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
     };
   }
   const inMoney = (amount: number) => money(amount, look.currencyCode as CurrencyCode);
-  const shipped = type === 'shipping_confirmation' || type === 'shipping_update';
+  if (type === 'abandoned_checkout') {
+    return {
+      type,
+      lines: [{ title: 'Example lamp', variantTitle: 'Blue', quantity: 2, total: inMoney(9_000) }],
+      value: inMoney(9_000),
+      discountCode: null,
+      url: look.url,
+      unsubscribeUrl: look.url,
+    };
+  }
+  if (type === 'order_invoice') {
+    return {
+      type,
+      name: '#D1',
+      lines: [{ title: 'Example lamp', variantTitle: 'Blue', quantity: 2, total: inMoney(9_000) }],
+      total: inMoney(10_000),
+      message: '',
+      url: look.url,
+    };
+  }
+  if (type === 'staff_low_stock') {
+    const items = [{ title: 'Example lamp', variantTitle: 'Blue', available: 2 }];
+    return { type, items, count: 1, url: look.url };
+  }
+  if (type === 'review_request') {
+    return {
+      type,
+      orderName: '#1001',
+      customerName: 'Ada Lovelace',
+      products: ['Example lamp'],
+      url: look.url,
+      unsubscribeUrl: look.url,
+    };
+  }
+  const shipped =
+    type === 'shipping_confirmation' || type === 'shipping_update' || type === 'ready_for_pickup';
   const address = {
     firstName: 'Ada',
     lastName: 'Lovelace',
@@ -44,7 +79,12 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
       name: '#1001',
       placedAt: PLACED_AT,
       status: type === 'order_cancelled' ? ('cancelled' as const) : ('open' as const),
-      financialStatus: type === 'order_refunded' ? ('refunded' as const) : ('paid' as const),
+      financialStatus:
+        type === 'order_refunded'
+          ? ('refunded' as const)
+          : type === 'staff_capture_reminder'
+            ? ('authorized' as const)
+            : ('paid' as const),
       fulfillmentStatus: shipped ? ('fulfilled' as const) : ('unfulfilled' as const),
       test: true,
       email: 'ada@example.com',
@@ -55,6 +95,7 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
           title: 'Example lamp',
           variantTitle: 'Blue',
           quantity: 2,
+          variantId: null,
           properties: [],
           image: null,
           unitPrice: inMoney(4_500),
@@ -64,7 +105,12 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
         },
       ],
       discounts: [],
-      shipping: { title: 'Standard', amount: inMoney(1_000) },
+      shipping: {
+        title: type === 'ready_for_pickup' ? 'Collect in store' : 'Standard',
+        amount: inMoney(1_000),
+        method: type === 'ready_for_pickup' ? ('pickup' as const) : ('shipping' as const),
+        instructions: type === 'ready_for_pickup' ? '12 Example Street\nEvery day, 9 to 18' : '',
+      },
       taxes: [],
       totals: {
         subtotal: inMoney(9_000),
@@ -84,6 +130,7 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
   switch (type) {
     case 'shipping_confirmation':
     case 'shipping_update':
+    case 'ready_for_pickup':
       return { type, ...about, shipment };
     case 'order_cancelled':
       return { type, ...about, reason: 'customer' };
@@ -91,6 +138,7 @@ export function sampleNotification(type: NotificationType, look: StoreLook): Not
       return { type, ...about, refund: { amount: inMoney(10_000), method: 'provider' } };
     case 'order_confirmation':
     case 'staff_new_order':
+    case 'staff_capture_reminder':
       return { type, ...about };
   }
 }

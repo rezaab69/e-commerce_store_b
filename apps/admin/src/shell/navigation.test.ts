@@ -15,14 +15,27 @@ describe('visibleNavigation', () => {
   it('shows an owner everything that is built', () => {
     expect(labels(visibleNavigation(storeOfMe()))).toEqual([
       { label: 'home', locked: false, children: [] },
-      { label: 'orders', locked: false, children: [] },
+      {
+        label: 'orders',
+        locked: false,
+        children: ['allOrders', 'draftOrders', 'abandonedCheckouts'],
+      },
       {
         label: 'products',
         locked: false,
-        children: ['allProducts', 'collections', 'inventory', 'importsAndExports'],
+        children: ['allProducts', 'collections', 'inventory', 'reviews', 'importsAndExports'],
       },
-      { label: 'customers', locked: false, children: [] },
+      {
+        label: 'customers',
+        locked: false,
+        children: ['allCustomers', 'segments', 'subscribers'],
+      },
       { label: 'discounts', locked: false, children: [] },
+      {
+        label: 'analytics',
+        locked: false,
+        children: ['analyticsDashboard', 'analyticsReports'],
+      },
       {
         label: 'content',
         locked: false,
@@ -38,10 +51,14 @@ describe('visibleNavigation', () => {
           'settingsLocations',
           'settingsCustomerAccounts',
           'settingsCheckout',
+          'settingsInvoices',
           'settingsNotifications',
           'settingsPayments',
           'settingsShipping',
           'settingsTaxes',
+          'settingsTracking',
+          'settingsReviews',
+          'settingsCustomData',
           'settingsPolicies',
         ],
       },
@@ -79,9 +96,13 @@ describe('visibleNavigation', () => {
         'settingsGeneral',
         'settingsCustomerAccounts',
         'settingsCheckout',
+        'settingsInvoices',
         'settingsNotifications',
         'settingsShipping',
         'settingsTaxes',
+        'settingsTracking',
+        'settingsReviews',
+        'settingsCustomData',
       ],
     });
   });

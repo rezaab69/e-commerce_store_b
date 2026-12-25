@@ -6,15 +6,24 @@ import { Controller, Inject } from '@nestjs/common';
 import {
   createCustomer,
   createCustomerAddress,
+  createCustomerComment,
   deleteCustomerAddress,
   getCustomer,
+  listCustomerEvents,
   listCustomers,
   type RouteInput,
   type RouteReplyBody,
   updateCustomer,
   updateCustomerAddress,
 } from '@sb/contracts';
-import { decodeTypeId, ID_PREFIXES, invariant, notFoundError, type Uuid } from '@sb/core';
+import {
+  decodeTypeId,
+  ID_PREFIXES,
+  invariant,
+  notFoundError,
+  type Uuid,
+  validationError,
+} from '@sb/core';
 import { z } from 'zod';
 
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
@@ -22,14 +31,18 @@ import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/end
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { IdentityAccounts } from '../../identity/index.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
 import { CustomerUseCases } from '../application/customers.ts';
+import type { TimelineEntry } from '../application/ports.ts';
 import { definedFields } from './defined-fields.ts';
 import {
   type AddressBody,
   addressBody,
   type CustomerBody,
   customerBody,
+  type CustomerEventBody,
+  customerEventBody,
   summaryBody,
 } from './customer-bodies.ts';
 
@@ -47,17 +60,30 @@ export function addressUuid(id: string): Uuid {
   return decoded.value;
 }
 
+/** A malformed identifier is a segment the store does not have, as the use case answers it. */
+function segmentIdOf(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.segment, id);
+  if (decoded.ok) return decoded.value;
+  const issue = { path: 'segmentId', code: 'invalid', message: 'This is not a segment.' };
+  throw new AppErrorException(validationError([issue]));
+}
+
+const TIMELINE_SORT = 'createdAt:desc';
+
 @Controller()
 export class CustomersController {
   readonly #customers: CustomerUseCases;
   readonly #stores: StoreDirectory;
+  readonly #accounts: Pick<IdentityAccounts, 'byIds'>;
 
   constructor(
     @Inject(CustomerUseCases) customers: CustomerUseCases,
     @Inject(StoreDirectory) stores: StoreDirectory,
+    @Inject(IdentityAccounts) accounts: Pick<IdentityAccounts, 'byIds'>,
   ) {
     this.#customers = customers;
     this.#stores = stores;
+    this.#accounts = accounts;
   }
 
   async #currency({ storeId }: StoreContext): Promise<string> {
@@ -74,9 +100,9 @@ export class CustomersController {
     const { field, direction } = query.sort;
     const sort = `${field}:${direction}`;
     const after = orProblem(decodeCursor(query.cursor, sort, LIST_POSITION));
-    const [currency, customers] = await Promise.all([
-      this.#currency(store),
-      this.#customers.list({
+    const currency = await this.#currency(store);
+    const customers = orProblem(
+      await this.#customers.list({
         // One more than the page: it tells whether there is a next one.
         limit: query.limit + 1,
         sort: { field, direction },
@@ -84,8 +110,11 @@ export class CustomersController {
         after: after === null ? null : { value: after[0], id: after[1] as Uuid },
         search: query.q ?? null,
         state: query.state ?? null,
+        marketing: query.marketing ?? null,
+        tag: query.tag ?? null,
+        segmentId: query.segmentId === undefined ? null : segmentIdOf(query.segmentId),
       }),
-    ]);
+    );
     const listed = pageOf(customers, query.limit, sort, (customer) => [
       customer[field].toISOString(),
       customer.id,
@@ -129,6 +158,52 @@ export class CustomersController {
     const currency = await this.#currency(store);
     if (outcome.kind === 'conflict') versionConflict(customerBody(outcome.current, currency));
     return customerBody(outcome.view, currency);
+  }
+
+  /** The entries with the names of the staff who caused them. */
+  async #entries(entries: readonly TimelineEntry[]): Promise<CustomerEventBody[]> {
+    const staff = entries.flatMap(({ actor }) =>
+      actor.type === 'user' && actor.id !== null ? [actor.id] : [],
+    );
+    const names = staff.length === 0 ? new Map() : await this.#accounts.byIds([...new Set(staff)]);
+    return entries.map((entry) => customerEventBody(entry, names));
+  }
+
+  @Endpoint(listCustomerEvents)
+  async timeline(
+    @ContractInput() { params, query }: RouteInput<typeof listCustomerEvents>,
+  ): Promise<RouteReplyBody<typeof listCustomerEvents, 200>> {
+    const after = orProblem(decodeCursor(query.cursor, TIMELINE_SORT, LIST_POSITION));
+    const entries = orProblem(
+      await this.#customers.timeline(
+        customerUuid(params.customerId),
+        // Verified boundary: the cursor's schema checked that the identifier is a UUID.
+        after === null ? null : { at: after[0], id: after[1] as Uuid },
+        query.limit + 1,
+      ),
+    );
+    const listed = pageOf(entries, query.limit, TIMELINE_SORT, ({ createdAt, id }) => [
+      createdAt.toISOString(),
+      id,
+    ]);
+    return { data: await this.#entries(listed.data), page: listed.page };
+  }
+
+  @Endpoint(createCustomerComment)
+  async comment(
+    @CurrentStore() { actor }: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof createCustomerComment>,
+  ): Promise<CustomerEventBody> {
+    const entry = orProblem(
+      await this.#customers.comment(
+        customerUuid(params.customerId),
+        body.message,
+        actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+      ),
+    );
+    const [comment] = await this.#entries([entry]);
+    invariant(comment !== undefined, 'The note was written');
+    return comment;
   }
 
   @Endpoint(createCustomerAddress)

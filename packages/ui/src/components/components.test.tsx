@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -120,6 +120,35 @@ describe('Table', () => {
     ]);
     expect(screen.getByRole('cell', { name: 'Lamp' }).className).toContain('px-3');
     expect(screen.getAllByRole('columnheader')[0]!.className).toContain('text-start');
+  });
+
+  it('can be focused while it is wider than its place, so that the keys scroll it', () => {
+    let resized = (): void => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+      },
+    );
+    const { container } = render(<Table />);
+    const place = container.querySelector('[data-slot="table-container"]')!;
+    const width = vi.spyOn(place, 'scrollWidth', 'get').mockReturnValue(900);
+    vi.spyOn(place, 'clientWidth', 'get').mockReturnValue(400);
+    act(() => {
+      resized();
+    });
+    expect(place.getAttribute('tabindex')).toBe('0');
+    width.mockReturnValue(400);
+    act(() => {
+      resized();
+    });
+    expect(place.hasAttribute('tabindex')).toBe(false);
+    vi.unstubAllGlobals();
   });
 });
 

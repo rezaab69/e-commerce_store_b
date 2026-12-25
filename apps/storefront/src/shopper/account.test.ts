@@ -71,6 +71,7 @@ const ORDER = {
   status: 'open',
   financialStatus: 'paid',
   fulfillmentStatus: 'unfulfilled',
+  deliveryMethod: 'shipping',
   total: { amount: 5_250, currency: 'EUR' },
 };
 const orders = (data: readonly object[] = [], nextCursor: string | null = null) =>
@@ -298,6 +299,7 @@ describe('signing in with a code (IDN-013)', () => {
       requiresShipping: true,
       shippingRate: null,
       discounts: [],
+      automaticDiscounts: [],
       notices: [],
       checkoutReady: false,
       version: 2,

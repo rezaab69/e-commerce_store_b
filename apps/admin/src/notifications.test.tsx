@@ -2,7 +2,15 @@ import type { Permission } from '@sb/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { EMAIL_MESSAGE, fakeApi, IDS, me, problem, storeOfMe } from '../test/fake-api.ts';
+import {
+  EMAIL_MESSAGE,
+  fakeApi,
+  IDS,
+  me,
+  NOTIFICATION_SETTINGS,
+  problem,
+  storeOfMe,
+} from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 
 const PATH = `/stores/${IDS.store}/settings/notifications`;
@@ -48,7 +56,7 @@ describe('Settings → Notifications (NTF-001)', () => {
   it('saves the sender’s name, after a change made meanwhile', async () => {
     const api = fakeApi({
       updateNotificationSettings: () =>
-        Promise.reject(problem(412, { current: { senderName: '', version: 7 } })),
+        Promise.reject(problem(412, { current: { ...NOTIFICATION_SETTINGS, version: 7 } })),
     });
     const { user } = renderAdmin(PATH, api);
     await user.type(await screen.findByLabelText('Sender name'), 'The lamps');
@@ -62,7 +70,7 @@ describe('Settings → Notifications (NTF-001)', () => {
     expect(await screen.findByText('The settings were not saved')).toBeTruthy();
 
     api.updateNotificationSettings.mockImplementation(() =>
-      Promise.resolve({ senderName: 'The lamps', version: 8 }),
+      Promise.resolve({ ...NOTIFICATION_SETTINGS, senderName: 'The lamps', version: 8 }),
     );
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Settings saved')).toBeTruthy();
@@ -76,7 +84,7 @@ describe('Settings → Notifications (NTF-001)', () => {
   it('lets whoever sees orders choose, and see what was sent, without the settings', async () => {
     const api = fakeApi({
       getMe: () => withPermissions('store:read', 'orders:read'),
-      getNotificationPreferences: () => Promise.resolve({ newOrder: false }),
+      getNotificationPreferences: () => Promise.resolve({ newOrder: false, lowStock: false }),
       updateNotificationPreferences: () => Promise.reject(problem(500)),
       listEmailMessages: () =>
         Promise.resolve({
@@ -99,7 +107,9 @@ describe('Settings → Notifications (NTF-001)', () => {
     await user.click(choice);
     expect(await screen.findByText('Your choice was not saved')).toBeTruthy();
     expect(choice.checked).toBe(false);
-    api.updateNotificationPreferences.mockImplementation(() => Promise.resolve({ newOrder: true }));
+    api.updateNotificationPreferences.mockImplementation(() =>
+      Promise.resolve({ newOrder: true, lowStock: false }),
+    );
     await user.click(choice);
     expect(await screen.findByText('Your choice is saved')).toBeTruthy();
     expect(choice.checked).toBe(true);

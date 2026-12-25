@@ -65,6 +65,8 @@ export const orders = tenantTable(
     refundedAmount: amount(),
     taxesIncluded: boolean().notNull(),
     financialStatus: text({ enum: ORDER_FINANCIAL_STATUSES }).notNull(),
+    /** What staff asked of a payment that is held, until its provider has answered (PAY-009). */
+    paymentAction: text({ enum: ['capture', 'void'] }),
     fulfillmentStatus: text({ enum: ORDER_FULFILLMENT_STATUSES }).notNull(),
     status: text({ enum: ORDER_STATUSES }).notNull(),
     cancelReason: text(),
@@ -76,6 +78,8 @@ export const orders = tenantTable(
     note: text().notNull(),
     /** What the storefront attached to the cart (CRT-005). */
     attributes: jsonb().notNull(),
+    /** Where its shopper came from (MKT-001); null when nobody could tell. */
+    attribution: jsonb(),
     tags: text()
       .array()
       .notNull()
@@ -108,6 +112,10 @@ export const orders = tenantTable(
     unique('orders_store_id_status_token_hash_key').on(table.storeId, table.statusTokenHash),
     index('orders_store_id_customer_id_idx').on(table.storeId, table.customerId),
     index('orders_store_id_placed_at_idx').on(table.storeId, table.placedAt),
+    // Payments that are held and not taken yet (PAY-009).
+    index('orders_store_id_authorized_idx')
+      .on(table.storeId, table.placedAt)
+      .where(sql`financial_status = 'authorized'`),
     check(
       'orders_financial_status_check',
       sql`financial_status in ('pending', 'authorized', 'paid', 'partially_refunded', 'refunded', 'voided')`,
@@ -115,6 +123,10 @@ export const orders = tenantTable(
     check(
       'orders_fulfillment_status_check',
       sql`fulfillment_status in ('unfulfilled', 'partially_fulfilled', 'fulfilled', 'not_required')`,
+    ),
+    check(
+      'orders_payment_action_check',
+      sql`payment_action is null or (payment_action in ('capture', 'void') and financial_status = 'authorized')`,
     ),
     check('orders_status_check', sql`status in ('open', 'archived', 'cancelled')`),
     check('orders_status_token_hash_check', sql`status_token_hash ~ '^[0-9a-f]{64}$'`),
@@ -148,6 +160,8 @@ export const orderLines = tenantTable(
     discountAmount: amount(),
     taxAmount: amount(),
     totalAmount: amount(),
+    /** Not of the catalog (ORD-008): its variant and product are the identifier of a cart's line. */
+    isCustom: boolean().notNull().default(false),
     isTaxable: boolean().notNull(),
     requiresShipping: boolean().notNull(),
     weightGrams: integer(),
@@ -184,6 +198,31 @@ export const orderLines = tenantTable(
   ],
 );
 
+/** The invoice of an order (ORD-006): numbered in its store when it is first made, once. */
+export const invoices = tenantTable(
+  'invoices',
+  {
+    orderId: uuid().notNull(),
+    /** From `store_counters`; null where invoices go by the number of their order. */
+    number: bigint({ mode: 'number' }),
+    /** As it is printed. */
+    name: text().notNull(),
+    issuedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'invoices_order_fk',
+      columns: [table.storeId, table.orderId],
+      foreignColumns: [orders.storeId, orders.id],
+    }),
+    unique('invoices_store_id_order_id_key').on(table.storeId, table.orderId),
+    unique('invoices_store_id_number_key').on(table.storeId, table.number),
+  ],
+);
+
+/** How the goods reach the shopper (FUL-004). */
+export const DELIVERY_METHODS = ['shipping', 'pickup', 'local_delivery'] as const;
+
 /** The shipping the shopper chose. */
 export const orderShippingLines = tenantTable(
   'order_shipping_lines',
@@ -191,6 +230,9 @@ export const orderShippingLines = tenantTable(
     orderId: uuid().notNull(),
     title: text().notNull(),
     code: text().notNull(),
+    method: text({ enum: DELIVERY_METHODS }).notNull().default('shipping'),
+    /** Where and when to collect it, or how it is brought, as the merchant wrote it (FUL-004). */
+    instructions: text().notNull().default(''),
     amount: amount(),
     discountAmount: amount(),
     taxAmount: amount(),
@@ -202,6 +244,10 @@ export const orderShippingLines = tenantTable(
       foreignColumns: [orders.storeId, orders.id],
     }),
     index('order_shipping_lines_store_id_order_id_idx').on(table.storeId, table.orderId),
+    check(
+      'order_shipping_lines_method_check',
+      sql`method in ('shipping', 'pickup', 'local_delivery')`,
+    ),
     check(
       'order_shipping_lines_amounts_check',
       sql`amount >= 0 and discount_amount between 0 and amount and tax_amount >= 0`,

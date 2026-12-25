@@ -148,6 +148,28 @@ class UpdateProduct extends CatalogUseCase {
   }
 }
 
+/** Products published in one unit of work. */
+export const PUBLISH_BATCH = 50;
+
+class PublishDueProducts extends CatalogUseCase {
+  /**
+   * Publishes the drafts whose time has come (CAT-012), as a merchant would; how many. One that
+   * somebody saves at the same moment waits for the next time.
+   */
+  async execute(): Promise<number> {
+    const repository = this.deps.products();
+    const update = new UpdateProduct(this.deps);
+    let published = 0;
+    for (const id of await repository.dueToPublish(this.deps.clock.now(), PUBLISH_BATCH)) {
+      const product = await repository.find(id);
+      if (product === null) continue;
+      const outcome = await update.execute(id, product.version, { status: 'active' });
+      if (outcome.ok && outcome.value.kind === 'updated') published += 1;
+    }
+    return published;
+  }
+}
+
 class DeleteProduct extends CatalogUseCase {
   /**
    * Behind `products:delete`. The product and its variants leave the catalog and its handle is free
@@ -208,6 +230,7 @@ class DuplicateProduct extends CatalogUseCase {
       seoDescription: source.seoDescription,
       templateSuffix: source.templateSuffix,
       publishedAt: request.status === 'active' ? now : null,
+      publishAt: null,
       options: source.options,
       variants: source.variants.map((variant) => ({
         ...variant,
@@ -250,6 +273,7 @@ export interface CatalogUseCases {
   readonly getProduct: GetProduct;
   readonly listProducts: ListProducts;
   readonly updateProduct: UpdateProduct;
+  readonly publishDueProducts: PublishDueProducts;
   readonly deleteProduct: DeleteProduct;
   readonly duplicateProduct: DuplicateProduct;
   readonly mediaReferences: ProductMediaReferences;
@@ -263,6 +287,7 @@ export function createCatalogUseCases(deps: CatalogDependencies): CatalogUseCase
     getProduct: new GetProduct(deps),
     listProducts: new ListProducts(deps),
     updateProduct: new UpdateProduct(deps),
+    publishDueProducts: new PublishDueProducts(deps),
     deleteProduct: new DeleteProduct(deps),
     duplicateProduct: new DuplicateProduct(deps),
     mediaReferences: new ProductMediaReferences(deps),

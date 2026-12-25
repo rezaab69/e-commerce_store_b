@@ -118,9 +118,11 @@ describe('the store pages', () => {
         'shopper/account.ts',
         'shopper/cart.ts',
         'shopper/checkout.ts',
+        'shopper/restore.ts',
+        'shopper/tracking.ts',
       ]),
     );
-    expect(setting).toHaveLength(4);
+    expect(setting).toHaveLength(6);
   });
 
   it('would be caught reading them', () => {

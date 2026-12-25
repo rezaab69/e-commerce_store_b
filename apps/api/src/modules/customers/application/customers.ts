@@ -25,12 +25,15 @@ import {
   normalizeEmail,
   stateWhenDisabled,
 } from '../domain/customer.ts';
+import { happeningsOf } from '../domain/timeline.ts';
 import type {
   AddressFields,
   AddressRecord,
   CustomerDependencies,
   CustomerListQuery,
   CustomerRecord,
+  TimelineEntry,
+  TimelinePosition,
 } from './ports.ts';
 
 const CUSTOMER_NOT_FOUND = notFoundError('Customer');
@@ -98,8 +101,48 @@ export class CustomerUseCases {
     this.#deps = deps;
   }
 
-  list(query: CustomerListQuery): Promise<readonly CustomerRecord[]> {
-    return this.#deps.customers().list(query);
+  /** `segmentId` narrows the list to a segment of the store. */
+  async list({
+    segmentId,
+    ...query
+  }: Omit<CustomerListQuery, 'segment'> & { readonly segmentId: Uuid | null }): Promise<
+    Result<readonly CustomerRecord[], AppError>
+  > {
+    const segment = await segmentFilterOf(this.#deps, segmentId);
+    return segment.ok
+      ? ok(await this.#deps.customers().list({ ...query, segment: segment.value }))
+      : segment;
+  }
+
+  /** The newest first; one more than a page tells whether there is a next one. */
+  async timeline(
+    id: Uuid,
+    after: TimelinePosition | null,
+    limit: number,
+  ): Promise<Result<readonly TimelineEntry[], AppError>> {
+    const customers = this.#deps.customers();
+    if ((await customers.find(id, { lock: false })) === null) return err(CUSTOMER_NOT_FOUND);
+    return ok(await customers.entries(id, after, limit));
+  }
+
+  /** A note of staff for each other; never changed or deleted. */
+  async comment(
+    id: Uuid,
+    message: string,
+    actor: TimelineEntry['actor'],
+  ): Promise<Result<TimelineEntry, AppError>> {
+    const customers = this.#deps.customers();
+    if ((await customers.find(id, { lock: false })) === null) return err(CUSTOMER_NOT_FOUND);
+    const entry: TimelineEntry = {
+      id: this.#deps.ids.next(),
+      type: 'comment',
+      message,
+      data: {},
+      actor,
+      createdAt: this.#deps.clock.now(),
+    };
+    await customers.insertEntry(id, entry, null);
+    return ok(entry);
   }
 
   async #view(customer: CustomerRecord): Promise<CustomerView> {
@@ -120,7 +163,13 @@ export class CustomerUseCases {
       consent: answerConsent(NEVER_ASKED, acceptsMarketing, 'admin', now),
     };
     if (!(await this.#deps.customers().insert(customer))) return err(EMAIL_TAKEN);
-    await this.#deps.events.record('created', customer.id, 'context', now);
+    await this.#deps.events.record(
+      'created',
+      customer.id,
+      'context',
+      now,
+      happeningsOf(null, customer),
+    );
     return ok({ customer, addresses: [] });
   }
 
@@ -148,7 +197,7 @@ export class CustomerUseCases {
     if (next.email !== current.email || next.state === 'disabled') {
       await this.#deps.signIns().revokeSessionsOf(id, now);
     }
-    await this.#deps.events.record('updated', id, 'context', now);
+    await this.#deps.events.record('updated', id, 'context', now, happeningsOf(current, next));
     return ok({ kind: 'updated', view: await this.#view(next) });
   }
 
@@ -168,7 +217,7 @@ export class CustomerUseCases {
     });
     const written = await repository.update(next);
     invariant(written, 'A profile keeps its email, which cannot be taken');
-    await this.#deps.events.record('updated', id, 'shopper', now);
+    await this.#deps.events.record('updated', id, 'shopper', now, happeningsOf(current, next));
     return ok(next);
   }
 
@@ -263,8 +312,24 @@ export class CustomerUseCases {
   }
 }
 
+/** The conditions of a segment for a list or an export; `null` without one. */
+export async function segmentFilterOf(
+  deps: Pick<CustomerDependencies, 'clock' | 'segments'>,
+  segmentId: Uuid | null,
+): Promise<Result<CustomerListQuery['segment'], AppError>> {
+  if (segmentId === null) return ok(null);
+  const filter = await deps.segments().find(segmentId, { lock: false });
+  return filter === null
+    ? err(
+        validationError([
+          { path: 'segmentId', code: 'invalid', message: 'This is not a segment of the store.' },
+        ]),
+      )
+    : ok({ filter, now: deps.clock.now() });
+}
+
 /** The address in its country's form, when it is complete there (CHK-003). */
-function checkedAddress<T extends AddressFields>(address: T): Result<T, AppError> {
+export function checkedAddress<T extends AddressFields>(address: T): Result<T, AppError> {
   const normalized = normalizeAddress(address);
   const issues = addressIssues(normalized);
   return issues.length === 0 ? ok(normalized) : err(validationError(issues));

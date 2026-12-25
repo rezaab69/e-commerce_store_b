@@ -4,7 +4,7 @@
 // the merchant's own, as documented. The sandbox itself is `pnpm test:providers`.
 import { randomInt } from 'node:crypto';
 
-import type { FetchLike } from '../infrastructure/zarinpal-provider.ts';
+import type { FetchLike } from '../infrastructure/provider-http.ts';
 
 interface StubPayment {
   readonly merchant: string;

@@ -1,0 +1,4 @@
+Customer ID,First Name,Last Name,Email,Accepts Email Marketing,Default Address Company,Default Address Address1,Default Address Address2,Default Address City,Default Address Province Code,Default Address Country Code,Default Address Zip,Default Address Phone,Phone,Accepts SMS Marketing,Total Spent,Total Orders,Note,Tax Exempt,Tags
+'7001,Mina,Rao,mina@example.com,yes,Rao Studio,12 King St,Unit 4,Ottawa,ON,CA,K1A 0B1,'+16135550100,,no,240.00,3,Likes linen,no,"wholesale, vip"
+'7002,Jo,Lind,jo@example.com,no,,,,Ottawa,,CA,,,+16135550101,no,0.00,0,,yes,
+'7003,Only,Phone,,no,,,,,,,,,+16135550102,no,0.00,0,,no,

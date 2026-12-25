@@ -55,6 +55,8 @@ const victim: StoreIdentifiers = {
   customerId: 'cus_victim',
   addressId: 'addr_victim',
   customerToken: 'session_victim',
+  segmentId: 'seg_victim',
+  token: 'link_victim',
   shippingZoneId: 'sz_victim',
   shippingRateId: 'sr_victim',
   taxRateId: 'tax_victim',
@@ -67,6 +69,14 @@ const victim: StoreIdentifiers = {
   returnUrl: 'https://store.example/checkout/return',
   type: 'order_confirmation',
   policyType: 'refund',
+  report: 'sales_by_day',
+  channel: 'google',
+  locale: 'en',
+  draftOrderId: 'dord_victim',
+  deliveryOptionId: 'dopt_victim',
+  metafieldDefinitionId: 'mfd_victim',
+  reviewId: 'rev_victim',
+  documentType: 'invoice',
 };
 const attacker: StoreIdentifiers = {
   storeId: 'store_attacker',
@@ -101,6 +111,8 @@ const attacker: StoreIdentifiers = {
   customerId: 'cus_attacker',
   addressId: 'addr_attacker',
   customerToken: 'session_attacker',
+  segmentId: 'seg_attacker',
+  token: 'link_attacker',
   shippingZoneId: 'sz_attacker',
   shippingRateId: 'sr_attacker',
   taxRateId: 'tax_attacker',
@@ -113,6 +125,14 @@ const attacker: StoreIdentifiers = {
   returnUrl: 'https://other.example/checkout/return',
   type: 'order_confirmation',
   policyType: 'refund',
+  report: 'sales_by_day',
+  channel: 'google',
+  locale: 'en',
+  draftOrderId: 'dord_attacker',
+  deliveryOptionId: 'dopt_attacker',
+  metafieldDefinitionId: 'mfd_attacker',
+  reviewId: 'rev_attacker',
+  documentType: 'invoice',
 };
 
 const getThing = defineRoute({

@@ -43,7 +43,7 @@ const styles = css`
 
 export const theme = defineTheme({
   name: 'atelier',
-  version: '1.0.0',
+  version: '1.1.0',
   settings: settingsWith({
     colorBackground: '#fdfcfa',
     colorSurface: '#f1ece4',

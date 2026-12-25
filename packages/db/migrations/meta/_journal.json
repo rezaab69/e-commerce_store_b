@@ -274,6 +274,83 @@
       "when": 1798143956348,
       "tag": "0038_sample_records",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798174239923,
+      "tag": "0039_customer_segments",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798176830633,
+      "tag": "0040_discounts_ii",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798178614417,
+      "tag": "0041_abandoned_checkouts",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798178629429,
+      "tag": "0042_abandoned_checkouts_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798180984220,
+      "tag": "0043_analytics",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798182159005,
+      "tag": "0044_tracking",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1798183850217,
+      "tag": "0045_notification_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1798187407859,
+      "tag": "0046_order_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798187413784,
+      "tag": "0047_authorized_orders_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1798189697577,
+      "tag": "0048_catalog_enrichment",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1798189702388,
+      "tag": "0049_products_publish_at_index",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ Other modules import only `index.ts`. The folders follow engineering standards Â
 | Returned email          | `domain/mail-report.ts`, `infrastructure/imap-mailbox.ts`           | The `Message-ID` of every email names its store and row. Reports are untrusted: they are looked up and nothing more                       |
 | Preview and test        | `domain/sample.ts`, `application/managing.ts`                       | A made-up order. A test goes to the caller's own address                                                                                  |
 | Retention               | `interface/email-jobs.processor.ts`                                 | 90 days, deleted nightly for each store                                                                                                   |
+| Reviews and stock | `application/inviting-reviews.ts`, `application/announcing.ts` (`AnnounceLowStock`) | A shopper is asked for a review only with consent to marketing, checked again as the email is sent; staff who opted in hear once what runs out (P6-WP8) |
 
 **To add an email:** a type in `packages/contracts` and `packages/db` (with a migration for the check), its audience and sample, its texts, a case in `rendering.ts`, and who asks for it.
 

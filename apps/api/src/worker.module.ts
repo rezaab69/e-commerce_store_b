@@ -4,22 +4,39 @@ import type { Logger } from 'pino';
 
 import type { ApiEnv } from './env.ts';
 import {
+  AnalyticsWorkerModule,
+  CONSENT_CLEANUP_SCHEDULE,
+  ConsentCleanupProcessor,
+  COUNT_VISITS_SCHEDULE,
+  CountVisitsProcessor,
+  PurchasesSubscriber,
+} from './modules/analytics/index.ts';
+import {
   BulkCleanupProcessor,
   BulkCleanupScheduleProcessor,
   BulkRunProcessor,
   BulkWorkerModule,
 } from './modules/bulk/index.ts';
 import {
+  ABANDONED_CHECKOUTS_SCHEDULE,
+  AbandonedCheckoutsProcessor,
   CartCleanupProcessor,
   CartCleanupScheduleProcessor,
   CartWorkerModule,
 } from './modules/cart/index.ts';
 import {
   CustomersWorkerModule,
+  SEGMENT_COUNTS_SCHEDULE,
+  SegmentCountsProcessor,
   SignInCleanupProcessor,
   SignInCleanupScheduleProcessor,
 } from './modules/customers/index.ts';
-import { CatalogWorkerModule, CollectionMembershipSubscriber } from './modules/catalog/index.ts';
+import {
+  CatalogWorkerModule,
+  CollectionMembershipSubscriber,
+  PUBLISH_PRODUCTS_SCHEDULE,
+  PublishProductsProcessor,
+} from './modules/catalog/index.ts';
 import {
   AccountEmailProcessor,
   CredentialCleanupProcessor,
@@ -43,22 +60,34 @@ import {
   DomainChecksProcessor,
   DomainsWorkerModule,
 } from './modules/domains/index.ts';
-import { InventoryWorkerModule } from './modules/inventory/index.ts';
 import {
+  InventoryWorkerModule,
+  LOW_STOCK_SCHEDULE,
+  LowStockProcessor,
+} from './modules/inventory/index.ts';
+import {
+  AbandonedCheckoutsSubscriber,
   EmailLogCleanupProcessor,
   EmailLogCleanupScheduleProcessor,
   NotificationProcessor,
   NotificationsWorkerModule,
   ContactMessagesSubscriber,
+  DraftOrdersSubscriber,
+  LowStockSubscriber,
   OrderEmailsSubscriber,
   ReturnedEmailProcessor,
+  ReviewRequestsSubscriber,
   SignInCodeEmailProcessor,
 } from './modules/notifications/index.ts';
 import {
+  ActOnPaymentProcessor,
   CustomerTotalsSubscriber,
+  HELD_PAYMENTS_SCHEDULE,
   MakeRefundProcessor,
   OrdersWorkerModule,
+  PaymentActionSubscriber,
   RefundRequestSubscriber,
+  ReviewHeldPaymentsProcessor,
 } from './modules/orders/index.ts';
 import {
   PaymentCheckProcessor,
@@ -80,8 +109,15 @@ import {
 import {
   CacheInvalidationProcessor,
   CacheInvalidationSubscriber,
+  PRODUCT_FEEDS_SCHEDULE,
+  ProductFeedsProcessor,
   StorefrontWorkerModule,
 } from './modules/storefront/index.ts';
+import {
+  RequestReviewsProcessor,
+  REVIEW_REQUESTS_SCHEDULE,
+  ReviewsWorkerModule,
+} from './modules/reviews/index.ts';
 import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
@@ -137,8 +173,12 @@ export class WorkerModule {
         OrdersWorkerModule,
         // Payments that become orders, and carts whose payment is over (P4-WP7).
         CheckoutWorkerModule,
+        // Asking shoppers for reviews (P6-WP8).
+        ReviewsWorkerModule,
         // The emails to shoppers and staff, and what comes back (P4-WP10).
         NotificationsWorkerModule,
+        // Purchases at the end of visits, and the hourly count (P6-WP4).
+        AnalyticsWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -152,8 +192,14 @@ export class WorkerModule {
             PaymentOutcomeSubscriber,
             CustomerTotalsSubscriber,
             RefundRequestSubscriber,
+            PaymentActionSubscriber,
             OrderEmailsSubscriber,
             ContactMessagesSubscriber,
+            DraftOrdersSubscriber,
+            ReviewRequestsSubscriber,
+            LowStockSubscriber,
+            AbandonedCheckoutsSubscriber,
+            PurchasesSubscriber,
             ClosedStoreDomainsSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
@@ -186,9 +232,19 @@ export class WorkerModule {
             CacheInvalidationProcessor,
             CartCleanupProcessor,
             CartCleanupScheduleProcessor,
+            AbandonedCheckoutsProcessor,
+            ABANDONED_CHECKOUTS_SCHEDULE,
             SignInCodeEmailProcessor,
             SignInCleanupProcessor,
             SignInCleanupScheduleProcessor,
+            SegmentCountsProcessor,
+            SEGMENT_COUNTS_SCHEDULE,
+            CountVisitsProcessor,
+            COUNT_VISITS_SCHEDULE,
+            ConsentCleanupProcessor,
+            CONSENT_CLEANUP_SCHEDULE,
+            ProductFeedsProcessor,
+            PRODUCT_FEEDS_SCHEDULE,
             PaymentCheckProcessor,
             PaymentNotificationProcessor,
             PaymentNightlyProcessor,
@@ -197,11 +253,20 @@ export class WorkerModule {
             CheckoutSweepProcessor,
             CheckoutSweepScheduleProcessor,
             MakeRefundProcessor,
+            ActOnPaymentProcessor,
+            ReviewHeldPaymentsProcessor,
+            HELD_PAYMENTS_SCHEDULE,
             NotificationProcessor,
             ReturnedEmailProcessor,
             EmailLogCleanupProcessor,
             EmailLogCleanupScheduleProcessor,
             EventDeliveryProcessor,
+            PublishProductsProcessor,
+            PUBLISH_PRODUCTS_SCHEDULE,
+            LowStockProcessor,
+            LOW_STOCK_SCHEDULE,
+            RequestReviewsProcessor,
+            REVIEW_REQUESTS_SCHEDULE,
             PartitionMaintenanceProcessor,
             PaymentIntegrityProcessor,
           ],

@@ -1,4 +1,4 @@
-// Discount codes end to end (P4-WP5 Verify): HTTP into the API with PostgreSQL and Valkey in
+// Discounts end to end (P4-WP5 and P6-WP2 Verify): HTTP into the API with PostgreSQL and Valkey in
 // containers. A merchant creates codes; shoppers apply and remove them and are told why one does not
 // apply; and uses claimed at the same moment never exceed a limit, for the store or for a customer.
 import {
@@ -7,7 +7,14 @@ import {
   etagOf,
   PUBLISHABLE_KEY_HEADER,
 } from '@sb/contracts';
-import { createUuidV7Generator, decodeTypeId, ID_PREFIXES, money, systemClock } from '@sb/core';
+import {
+  createUuidV7Generator,
+  decodeTypeId,
+  ID_PREFIXES,
+  money,
+  systemClock,
+  type Uuid,
+} from '@sb/core';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
@@ -270,6 +277,186 @@ describe('a shopper’s code (P4.5.4)', () => {
   });
 });
 
+describe('automatic discounts and offers (P6-WP2)', () => {
+  /** Turned off again, since an automatic discount is on every cart of the store. */
+  async function during(discounts: readonly object[], use: () => Promise<void>): Promise<void> {
+    const made = [];
+    for (const body of discounts) made.push(await created('/discounts', body));
+    try {
+      await use();
+    } finally {
+      for (const { id } of made) {
+        const { body } = await admin('GET', `/discounts/${String(id)}`);
+        await admin('PATCH', `/discounts/${String(id)}`, { enabled: false }, body);
+      }
+    }
+  }
+
+  it('apply by priority where they combine, beside the shopper’s code', async () => {
+    const mugs = { type: 'collections', ids: [summer] };
+    const sale = {
+      ...PERCENT,
+      title: 'Summer sale',
+      target: mugs,
+      priority: 1,
+      combinesWith: ['order'],
+    };
+    const rest = { ...PERCENT, title: 'Everything', priority: 2 };
+    await created('/discounts', {
+      code: 'BESIDE',
+      value: { kind: 'fixed_amount', amount: { amount: 500 } },
+      combinesWith: ['product'],
+    });
+    await during([sale, rest], async () => {
+      const cart = await cartOf({ mug: 2, lamp: 1 });
+      // The sale has the lower number, and "Everything" lets nothing beside it.
+      expect(cart).toMatchObject({
+        discounts: [],
+        automaticDiscounts: [{ title: 'Summer sale', kind: 'percentage', amount: { amount: 200 } }],
+        totals: { total: { amount: 5_800 } },
+      });
+      const both = await apply(cart, 'beside');
+      expect(both.body, both.text).toMatchObject({
+        discounts: [{ code: 'BESIDE', amount: { amount: 500 } }],
+        automaticDiscounts: [{ title: 'Summer sale' }],
+        totals: { total: { amount: 5_300 } },
+      });
+      // A code that would leave the cart dearer than the sale does.
+      await created('/discounts', {
+        code: 'WORSE',
+        value: { kind: 'fixed_amount', amount: { amount: 100 } },
+      });
+      expect(await apply(await cartOf({ mug: 2, lamp: 1 }), 'worse')).toMatchObject({
+        status: 422,
+        body: { meta: { reason: 'better_discount' } },
+      });
+    });
+    const after = await cartOf({ mug: 1 });
+    expect(after).toMatchObject({ automaticDiscounts: [] });
+  });
+
+  it('buy X, get Y gives the cheapest, once per set, and is read back as it was made', async () => {
+    const offer = {
+      title: 'A mug with every lamp',
+      value: { kind: 'percentage', percentageBps: 10_000 },
+      buyXGetY: {
+        buyQuantity: 1,
+        getQuantity: 1,
+        get: { type: 'collections', ids: [summer] },
+        maxUsesPerOrder: 2,
+      },
+      target: { type: 'products', ids: [products.get('lamp')] },
+    };
+    await during([offer], async () => {
+      const listed = await admin('GET', '/discounts?automatic=true&q=mug%20with');
+      expect((listed.body.data as unknown[])[0]).toMatchObject({
+        code: '',
+        automatic: true,
+        value: { kind: 'percentage', percentageBps: 10_000 },
+        buyXGetY: {
+          maxUsesPerOrder: 2,
+          get: { type: 'collections', items: [{ id: summer, title: 'Summer' }] },
+        },
+        target: { items: [{ id: products.get('lamp'), title: 'lamp' }] },
+        eligibility: { type: 'everyone' },
+      });
+      for (const [lamp, mug, off] of [
+        [1, 3, 1_000],
+        [3, 3, 2_000],
+      ] as const) {
+        expect(await cartOf({ lamp, mug })).toMatchObject({
+          totals: { discountTotal: { amount: off } },
+        });
+      }
+      expect(await cartOf({ lamp: 2 })).toMatchObject({ automaticDiscounts: [] });
+    });
+  });
+
+  it('are for a segment only, which then cannot be deleted', async () => {
+    const segment = await created('/segments', {
+      name: 'Big spenders',
+      conditions: [{ field: 'totalSpent', relation: 'at_least', value: 1 }],
+    });
+    const segmentId = String(segment.id);
+    const discount = await created('/discounts', {
+      ...PERCENT,
+      code: 'SPENDERS',
+      eligibility: { type: 'segments', ids: [segmentId] },
+    });
+    expect(discount.eligibility).toEqual({
+      type: 'segments',
+      items: [{ id: segmentId, title: 'Big spenders' }],
+    });
+    expect(await apply(await cartOf({ mug: 1 }), 'spenders')).toMatchObject({
+      status: 422,
+      body: { meta: { reason: 'sign_in_needed' } },
+    });
+    expect((await admin('DELETE', `/segments/${segmentId}`)).status).toBe(409);
+    // Another store's segment is none of this store's.
+    const theirs = await admin(
+      'POST',
+      '/discounts',
+      { ...PERCENT, code: 'X', eligibility: { type: 'segments', ids: [segmentId] } },
+      { merchant: other },
+    );
+    expect(theirs).toMatchObject({
+      status: 422,
+      body: { errors: [{ path: 'eligibility.ids[0]' }] },
+    });
+    const { id, version } = discount;
+    const opened = await admin(
+      'PATCH',
+      `/discounts/${String(id)}`,
+      { eligibility: { type: 'everyone' } },
+      { version },
+    );
+    expect(opened.status, opened.text).toBe(200);
+    expect((await admin('DELETE', `/segments/${segmentId}`)).status).toBe(204);
+  });
+
+  it('are reported from the orders that have them (DSC-006)', async () => {
+    const today = new Date(systemClock.now()).toISOString().slice(0, 10);
+    const yesterday = new Date(systemClock.now().getTime() - 86_400_000).toISOString().slice(0, 10);
+    const tomorrow = new Date(systemClock.now().getTime() + 86_400_000).toISOString().slice(0, 10);
+    const report = `/discount-report?from=${yesterday}&to=${tomorrow}`;
+    const free = await created('/products', {
+      title: 'card',
+      status: 'active',
+      variants: [{ price: { amount: 300 }, inventoryTracked: false, requiresShipping: false }],
+    });
+    variants.set('card', String((free.variants as { id: string }[])[0]?.id));
+    const everything = {
+      title: 'On the house',
+      value: { kind: 'percentage', percentageBps: 10_000 },
+    };
+    await during([everything], async () => {
+      for (const quantity of [1, 2]) {
+        const cart = await cartOf({ card: quantity });
+        await shop('PATCH', `/${cart.id}`, cart, { email: 'reader@example.com' });
+        const done = await shop('POST', `/${cart.id}/complete`, cart, {});
+        expect(done.status, done.text).toBe(200);
+      }
+    });
+    const { body } = await admin('GET', report);
+    expect(body).toMatchObject({
+      currency: 'EUR',
+      data: [
+        {
+          code: '',
+          title: 'On the house',
+          ordersCount: 2,
+          discountTotal: { amount: 900, currency: 'EUR' },
+          revenue: { amount: 0, currency: 'EUR' },
+        },
+      ],
+    });
+    const none = await admin('GET', `/discount-report?from=2020-01-01&to=2020-12-31`);
+    expect(none.body.data).toEqual([]);
+    expect((await admin('GET', `/discount-report?from=${today}&to=2020-01-01`)).status).toBe(422);
+    expect((await admin('GET', report, undefined, { merchant: other })).body.data).toEqual([]);
+  });
+});
+
 describe('simultaneous uses (P4.5.3, DSC-002)', () => {
   const OFF = money(100, 'EUR');
 
@@ -293,8 +480,21 @@ describe('simultaneous uses (P4.5.3, DSC-002)', () => {
     return units.run({ storeId: store.storeUuid, actor }, () => use(redemptions));
   }
 
-  const claim = (code: string, of: Basket) =>
-    inUnit((redemptions) => redemptions.claim(code, of, OFF));
+  /** By code, as the tests name them; the checkout names discounts by identifier. */
+  async function idOf(code: string): Promise<Uuid> {
+    const { rows } = await system.query<{ id: Uuid }>(
+      'select id from tenant.discounts where store_id = $1 and code = $2',
+      [store.storeUuid, code],
+    );
+    const [row] = rows;
+    if (row === undefined) throw new Error(`no discount ${code}`);
+    return row.id;
+  }
+
+  const claim = async (code: string, of: Basket) => {
+    const claims = [{ id: await idOf(code), amount: OFF }];
+    return inUnit((redemptions) => redemptions.claim(claims, of));
+  };
   const release = ({ cartId }: Basket) => inUnit((redemptions) => redemptions.release(cartId));
 
   async function counted(id: unknown): Promise<{ used: number; redemptions: number }> {
@@ -389,7 +589,7 @@ describe('simultaneous uses (P4.5.3, DSC-002)', () => {
     await expect(counted(id)).resolves.toEqual({ used: 1, redemptions: 1 });
 
     const failing = inUnit(async (redemptions) => {
-      await redemptions.claim('TWICE', basket(), OFF);
+      await redemptions.claim([{ id: await idOf('TWICE'), amount: OFF }], basket());
       throw new Error('the payment provider refused');
     });
     await expect(failing).rejects.toThrow('refused');

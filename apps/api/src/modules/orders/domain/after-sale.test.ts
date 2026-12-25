@@ -68,7 +68,7 @@ describe('what staff can do after the sale', () => {
   const money = { captured: 1_000, refunded: 0 };
 
   it('sends and refunds a paid order, one refund at a time', () => {
-    const whole = { order: PAID, lines: [line()], refunds: [] };
+    const whole = { order: PAID, lines: [line()], refunds: [], paymentAction: null };
     expect(afterSaleActionsOf(whole, money)).toEqual(['cancel', 'archive', 'fulfill', 'refund']);
     expect(afterSaleActionsOf({ ...whole, refunds: [{ status: 'failed' }] }, money)).toContain(
       'refund',
@@ -84,6 +84,7 @@ describe('what staff can do after the sale', () => {
       order: { ...PAID, status: 'cancelled' as const },
       lines: [line()],
       refunds: [],
+      paymentAction: null,
     };
     expect(afterSaleActionsOf(whole, money)).toEqual(['refund']);
   });
@@ -91,7 +92,7 @@ describe('what staff can do after the sale', () => {
   it('gives nothing back of an order that cost nothing, was not paid, or is refunded', () => {
     const actions = (financialStatus: 'paid' | 'pending' | 'refunded', captured: number) =>
       afterSaleActionsOf(
-        { order: { ...PAID, financialStatus }, lines: [], refunds: [] },
+        { order: { ...PAID, financialStatus }, lines: [], refunds: [], paymentAction: null },
         { captured, refunded: 0 },
       );
     expect(actions('paid', 0)).not.toContain('refund');

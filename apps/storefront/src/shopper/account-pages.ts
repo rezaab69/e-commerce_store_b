@@ -132,7 +132,7 @@ export function ordersPage(
     const states =
       order.status === 'cancelled'
         ? [t('storefront.account.orderCancelled')]
-        : [paymentText(t, order), deliveryText(t, order)];
+        : [paymentText(t, order), deliveryText(t, order, order.deliveryMethod ?? null)];
     return markup`<li class="card">
 <p><a class="link" href="/orders/${order.statusToken}">${t('storefront.order.title', { name: order.name })}</a></p>
 <p>${formatters.date(new Date(order.placedAt), 'long')} · ${formatters.money(moneyOf(order.total))}<br>

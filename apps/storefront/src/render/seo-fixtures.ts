@@ -61,6 +61,7 @@ export const PRODUCT = {
   compareAtPrice: null,
   priceVaries: false,
   available: true,
+  rating: null,
   descriptionHtml: '<p>A warm <strong>brass</strong> lamp &amp; a linen shade.</p>',
   productType: 'Lighting',
   tags: [],

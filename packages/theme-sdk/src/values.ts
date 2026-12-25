@@ -4,6 +4,7 @@ import { isFontId } from '@sb/contracts';
 import { ID_PREFIXES } from '@sb/core';
 
 import { forbiddenCss } from './document/custom-css.ts';
+import { isSourceValue, SOURCE_TYPES, sourceKeyOf } from './sources.ts';
 import {
   ALIGNMENTS,
   FIXED_LINKS,
@@ -28,7 +29,9 @@ export interface ValueProblem {
     | 'css_not_allowed'
     | 'too_many'
     | 'duplicate'
-    | 'unknown_key';
+    | 'unknown_key'
+    /** The setting cannot show custom data, or nothing on this page has any. */
+    | 'source_not_allowed';
   /** Under the setting's own path, for problems inside a structured value. */
   readonly path?: readonly (string | number)[];
   readonly params?: Readonly<Record<string, string | number>>;
@@ -38,6 +41,8 @@ export interface ValueProblem {
 export interface ValueContext {
   /** The color schemes of the theme, if it declares any. */
   readonly colorSchemes: readonly string[] | null;
+  /** Whether settings may show the custom data of the page's resource (`sources.ts`). */
+  readonly sources?: boolean;
 }
 
 /** A TypeID's suffix: 26 base32 digits, the first at most 7 (data model §1.2). */
@@ -189,6 +194,12 @@ export function checkValue(
   value: unknown,
   context: ValueContext,
 ): ValueProblem | null {
+  if (sourceKeyOf(value) !== null) {
+    if (context.sources !== true || SOURCE_TYPES[descriptor.kind] === undefined) {
+      return { code: 'source_not_allowed' };
+    }
+    return isSourceValue(value) ? null : { code: 'invalid_format', path: ['metafield'] };
+  }
   switch (descriptor.kind) {
     case 'text':
     case 'textarea':

@@ -16,6 +16,7 @@ const summary = (id: string): StorefrontProductSummary => ({
   compareAtPrice: null,
   priceVaries: false,
   available: true,
+  rating: null,
 });
 const html = '' as RichTextHtml;
 
@@ -27,6 +28,7 @@ const BLOG = {
   title: 'News',
   seo: NO_SEO,
   templateSuffix: null,
+  metafields: [],
   updatedAt: AT,
 };
 const ARTICLE = {
@@ -42,6 +44,7 @@ const ARTICLE = {
   bodyHtml: html,
   seo: NO_SEO,
   templateSuffix: null,
+  metafields: [],
   updatedAt: AT,
 };
 
@@ -64,6 +67,7 @@ function fakeClient(): StorefrontClient {
                 variants: [],
                 seo: { title: null, description: null },
                 templateSuffix: null,
+                metafields: [],
                 publishedAt: null,
                 updatedAt: '2026-12-14T12:00:00.000Z',
               },
@@ -73,6 +77,7 @@ function fakeClient(): StorefrontClient {
         Promise.resolve(ids.filter((id) => id !== 'gone').map(summary)),
       ),
       recommendations: vi.fn(() => Promise.resolve([summary('p2'), summary('p3')])),
+      reviews: vi.fn(() => Promise.resolve({ rating: null, reviews: [] })),
     },
     collections: {
       get: vi.fn(() => Promise.resolve(null)),
@@ -86,6 +91,7 @@ function fakeClient(): StorefrontClient {
             image: null,
             seo: { title: null, description: null },
             templateSuffix: null,
+            metafields: [],
             updatedAt: '2026-12-14T12:00:00.000Z',
           },
         ]),
@@ -100,6 +106,7 @@ function fakeClient(): StorefrontClient {
             image: null,
             seo: { title: null, description: null },
             templateSuffix: null,
+            metafields: [],
             updatedAt: '2026-12-14T12:00:00.000Z',
           },
         ]),
@@ -148,6 +155,7 @@ function fakeClient(): StorefrontClient {
           bodyHtml: html,
           seo: NO_SEO,
           templateSuffix: null,
+          metafields: [],
           updatedAt: AT,
         }),
       ),

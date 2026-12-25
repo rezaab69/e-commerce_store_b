@@ -78,7 +78,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 | NFR-SEC-04 | Reviewed ([security §8](../architecture/07-security-and-compliance.md)) |
 | Staging, synthetic purchase, backups | **Open:** built and rehearsed (P0-WP8, 2026-12-24); needs the server and the domains |
 | Internal store on staging | **Open:** needs staging (P4.12.6) |
-| D1 and D2 | D2 is decided (Zarinpal). **D1 is open:** launch market and languages |
+| D1 and D2 | D2 is decided (Zarinpal, then Zibal). D1 is decided for the start (Iran first, 2026-12-25); the admin's languages and the legal review stay open |
 | Documentation review | **Open:** each work package updated its specifications; the review as a whole was not done |
 
 ### M2 — Private beta: "real merchants run their business" (end of P6)
@@ -90,6 +90,19 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 - [ ] Production is live with SLO dashboards, alerts, business-hours on-call and one successful restore drill.
 - [ ] Interim legal terms and privacy notice are in place for beta merchants.
 - [ ] Invited merchants are selling with live payments.
+
+**State on 2026-12-25 (end of P6's packages): not passed.** It follows M1, which is open too.
+
+| Criterion | State |
+| --- | --- |
+| Journeys J3 and J8 | J3 and J8, the latter with a stand-in for DNS and certificates, run in every pull request; J8 with real ones needs staging (P5-WP7) |
+| NFR-USAB-01 | **Open:** needs sessions with merchants (P5-WP9) |
+| Three first-party themes | The quality matrix runs in every pull request (P5-WP8) |
+| Two payment providers | Zarinpal and Zibal pass the conformance suite against their own test environments (P6-WP9) |
+| Analytics and consent | The reconciliation test and `e2e/tests/tracking.spec.ts` run in every pull request |
+| Production, on-call, restore drill | **Open:** needs decision D3 for production |
+| Interim legal terms, privacy notice | **Open:** needs legal advice, as does P6.3.4 |
+| Merchants with live payments | **Open:** needs the merchants and their gateway accounts |
 
 ### M3 — General availability (end of P7)
 
@@ -355,9 +368,9 @@ From [Product vision §11](../product/01-product-vision-and-scope.md#11-assumpti
 | D7 Source control and CI | P0-WP6 | Start of P0 |
 | D3 Hosting and data residency | P0-WP8 | Decided for staging 2026-12-24: one Linux server ([ADR-023](../adr/0023-staging-on-one-linux-server.md)). For production: before M2 |
 | D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | Decided for staging 2026-12-24: two registered domains, names open. Final before P5-WP7 |
-| D2 Launch payment gateway | P4-WP6 | Decided 2026-12-22: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)) |
+| D2 Launch payment gateway | P4-WP6 | Decided 2026-12-22: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)); second gateway 2026-12-25: Zibal ([ADR-024](../adr/0024-zibal-second-gateway.md)) |
 | D8 Email provider | P4-WP10 | Decided 2026-12-23: any SMTP relay (ADR-022) |
-| D1 Launch market and languages | P6-WP9, P7-WP9; legal review | By the M1 gate |
+| D1 Launch market and languages | P7-WP9; legal review | Launch market decided 2026-12-25: Iran first. Languages of the admin: before P7-WP9 |
 | D5 Pricing and plans · D6 Commercial model | P7-WP1, P7-WP2 | Start of P7 |
 
 ## 8. Estimation assumptions

@@ -4,6 +4,7 @@
 // again rather than stored twice, so importing a file again adds no media. The record is written
 // first (`pending`), then the file, then the record is made ready: each database step is a unit of
 // its own, and a step that never ran leaves a pending record the nightly cleanup removes.
+import { MEDIA_ALT_MAX_LENGTH } from '@sb/contracts';
 import { err, ok, type Result, type Uuid } from '@sb/core';
 
 import { cleanFilename, type FailureReason, storageKeyOf } from '../domain/upload-rules.ts';
@@ -44,7 +45,12 @@ export class MediaImports {
    */
   async importImage(
     storeId: Uuid,
-    file: { readonly bytes: Uint8Array; readonly filename: string },
+    file: {
+      readonly bytes: Uint8Array;
+      readonly filename: string;
+      /** Alternative text for an image that is new to the library. */
+      readonly alt?: string | null;
+    },
     inStore: InStore,
   ): Promise<Result<ImportedImage, ImageRefusal>> {
     const verdict = judgeImage(this.#deps, file.bytes, null);
@@ -77,6 +83,10 @@ export class MediaImports {
       if (!(await media.finishReady(id, { ...facts, placeholderColor }, now))) {
         throw new Error(`Imported media ${id} could not be made ready`);
       }
+      const alt = file.alt?.trim().slice(0, MEDIA_ALT_MAX_LENGTH) ?? '';
+      if (alt === '') return;
+      const stored = await media.find(id);
+      if (stored !== null) await media.update(id, { alt }, stored.version, now);
     });
     return ok({ id, reused: false });
   }

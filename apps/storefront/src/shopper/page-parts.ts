@@ -122,7 +122,7 @@ const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).di
  * Only the page's own style and script, by their hashes, and pictures of the origins it shows:
  * no other origin, no inline attribute, and nobody else's script (security §6.2).
  */
-function policyOf(style: string, { script = '', images = [] }: ShopperPage): string {
+function policyOf(style: string, { script = '', images = [], frame }: ShopperPage): string {
   const origins = new Set(
     images.map((url) => (URL.canParse(url) ? new URL(url).origin : "'self'")),
   );
@@ -131,6 +131,7 @@ function policyOf(style: string, { script = '', images = [] }: ShopperPage): str
     `style-src ${sha256(style)}`,
     ...(script === '' ? [] : [`script-src ${sha256(script)}`]),
     ...(origins.size === 0 ? [] : [`img-src ${[...origins].join(' ')}`]),
+    ...(frame === undefined ? [] : ["frame-src 'self'"]),
     "font-src 'self'",
     "form-action 'self'",
     "base-uri 'none'",
@@ -151,8 +152,12 @@ export interface ShopperPage {
   readonly logo?: PageLogo | null;
   /** Another address to go on to, and the seconds to wait before. */
   readonly refresh?: { readonly url: string; readonly seconds: number };
+  /** A page of the store's own that does its work out of sight. */
+  readonly frame?: string;
   /** Whether the address is a secret, which no other page may be told. */
   readonly secret?: boolean;
+  /** Whether the next site is told which store the shopper comes from: its origin, and no more. */
+  readonly namesOrigin?: boolean;
 }
 
 export interface PageLogo {
@@ -209,6 +214,11 @@ ${
 ${page.content}
 </main>
 ${policiesFooter(look)}
+${
+  page.frame === undefined
+    ? null
+    : markup`<iframe src="${page.frame}" title="" hidden aria-hidden="true" referrerpolicy="no-referrer"></iframe>`
+}
 ${script === '' ? null : markup`<script>${new Html(script)}</script>`}
 </body>
 </html>
@@ -221,7 +231,12 @@ ${script === '' ? null : markup`<script>${new Html(script)}</script>`}
       'cache-control': 'private, no-store',
       'content-security-policy': policyOf(style, { ...page, images }),
       // The browser still names this origin to the store's own forms.
-      'referrer-policy': page.secret === true ? 'no-referrer' : 'same-origin',
+      'referrer-policy':
+        page.secret === true
+          ? 'no-referrer'
+          : page.namesOrigin === true
+            ? 'strict-origin-when-cross-origin'
+            : 'same-origin',
       'x-content-type-options': 'nosniff',
       'x-frame-options': 'DENY',
       'x-robots-tag': 'noindex',
@@ -237,6 +252,8 @@ export const doneNotice = (message: string | null): Html | null =>
 
 export interface FieldSpec {
   readonly name: string;
+  /** Where a page has the field more than once; its name otherwise. */
+  readonly id?: string;
   readonly label: string;
   readonly value: string;
   readonly error: string | undefined;
@@ -257,11 +274,11 @@ export interface FieldSpec {
 }
 
 export function field(spec: FieldSpec): Html {
-  const { name, value, error, options, required = false } = spec;
+  const { name, id = name, value, error, options, required = false } = spec;
   // Boolean attributes and the error's reference are ours alone, never a shopper's words.
-  const shared = markup`id="${name}" name="${name}" autocomplete="${spec.autocomplete}"${
+  const shared = markup`id="${id}" name="${name}" autocomplete="${spec.autocomplete}"${
     required ? markup` required` : null
-  }${error === undefined ? null : markup` aria-invalid="true" aria-describedby="${name}-error"`}${
+  }${error === undefined ? null : markup` aria-invalid="true" aria-describedby="${id}-error"`}${
     spec.invalid === undefined ? null : markup` data-invalid="${spec.invalid}"`
   }${spec.submits === undefined ? null : markup` data-submits="${spec.submits}"`}${
     spec.focused === true ? markup` autofocus` : null
@@ -278,9 +295,9 @@ export function field(spec: FieldSpec): Html {
             markup`<option value="${option.value}"${option.value === value ? markup` selected` : null}>${option.label}</option>`,
         )}</select>`;
   return markup`<div${spec.wide === true ? markup` class="wide"` : null}>
-<label for="${name}">${spec.label}</label>
+<label for="${id}">${spec.label}</label>
 ${control}
-${error === undefined ? null : markup`<p class="error" id="${name}-error">${error}</p>`}
+${error === undefined ? null : markup`<p class="error" id="${id}-error">${error}</p>`}
 </div>`;
 }
 

@@ -4,7 +4,7 @@
 // staff preview, test and choose. The harness records what the worker hands to the mail server.
 import { randomUUID } from 'node:crypto';
 
-import { CART_TOKEN_HEADER, PUBLISHABLE_KEY_HEADER } from '@sb/contracts';
+import { CART_TOKEN_HEADER, NOTIFICATION_TYPES, PUBLISHABLE_KEY_HEADER } from '@sb/contracts';
 import { decodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { startMailbox, type TestMailbox } from '@sb/testing';
 import { Queue } from 'bullmq';
@@ -429,7 +429,7 @@ describe('returned email (P4.10.4)', () => {
 describe('staff (P4.10.5)', () => {
   it('see what each email looks like, and send one to themselves', async () => {
     const templates = await admin('GET', '/notifications/templates');
-    expect(templates.body.data).toHaveLength(8);
+    expect(templates.body.data).toHaveLength(NOTIFICATION_TYPES.length);
     const preview = await admin('GET', '/notifications/templates/order_confirmation/preview');
     expect(preview.body).toMatchObject({
       from: store.storeName,
@@ -462,11 +462,62 @@ describe('staff (P4.10.5)', () => {
     expect(sentTo(order.email)[0]?.fromName).toBe('The mug people');
   });
 
+  it('are written in the store’s own words, with its own look (NTF-002, P6.6.1, P6.6.2)', async () => {
+    // The store sells in German, which the platform has no words of its own for.
+    const path = '/notifications/templates/order_confirmation/locales/de';
+    const url = `/admin/v1/stores/${store.storeId}${path}`;
+    const read = await admin('GET', path);
+    expect(read.body).toMatchObject({
+      isCustomized: false,
+      subject: 'Order {{order_name}} confirmed',
+      version: 1,
+    });
+    const words = {
+      subject: 'Thanks {{customer_name}}: {{order_name}}',
+      title: 'Merci',
+      body: 'We are packing <b>{{order_name}}</b>.',
+    };
+    const save = (body: unknown, version: string) =>
+      harness.call('PUT', url, { cookie: store.cookie, headers: { 'if-match': version }, body });
+    const refused = await save({ ...words, subject: '{{code}}' }, '"1"');
+    expect(refused.status).toBe(422);
+    expect(refused.body).toMatchObject({
+      errors: [{ path: 'subject', code: 'unknown_variable' }],
+    });
+    // A header cannot be added: a line break in a subject is refused before anything reads it.
+    expect((await save({ ...words, subject: 'Hi\r\nBcc: x@y.example' }, '"1"')).status).toBe(422);
+    const saved = await save(words, '"1"');
+    expect(saved.status, saved.text).toBe(200);
+    expect(saved.body).toMatchObject({ ...words, isCustomized: true, version: 2 });
+    expect((await save(words, '"1"')).status).toBe(412);
+
+    const settings = `/admin/v1/stores/${store.storeId}/settings/notifications`;
+    const current = await harness.call('GET', settings, { cookie: store.cookie });
+    const look = await harness.call('PATCH', settings, {
+      cookie: store.cookie,
+      headers: { 'if-match': current.headers.get('etag') ?? '' },
+      body: { color: '#FFE08A', footer: 'Mugs Ltd\n12 Kiln Lane' },
+    });
+    expect(look.body).toMatchObject({ color: '#ffe08a', logoId: null });
+
+    const order = await bought();
+    await logOf(order, 2);
+    const [email] = sentTo(order.email);
+    expect(email?.subject).toBe(`Thanks Ada Lovelace: ${order.name}`);
+    expect(email?.html).toContain(`&lt;b&gt;${order.name}&lt;/b&gt;`);
+    expect(email?.html).toContain('Mugs Ltd<br>12 Kiln Lane');
+    expect(email?.html).toContain('#ffe08a');
+
+    const restored = await harness.call('DELETE', url, { cookie: store.cookie });
+    expect(restored.body).toMatchObject({ isCustomized: false, version: 1 });
+  });
+
   it('choose for themselves whether they are told of new orders', async () => {
     const path = '/notifications/preferences';
-    expect((await admin('GET', path)).body).toEqual({ newOrder: true });
+    expect((await admin('GET', path)).body).toEqual({ newOrder: true, lowStock: true });
     expect((await admin('GET', path, undefined, fulfiller.cookie)).body).toEqual({
       newOrder: false,
+      lowStock: false,
     });
     await admin('PUT', path, { newOrder: true }, fulfiller.cookie);
     await admin('PUT', path, { newOrder: false });

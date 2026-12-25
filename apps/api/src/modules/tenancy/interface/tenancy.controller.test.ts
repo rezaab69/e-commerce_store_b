@@ -8,6 +8,9 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Test } from '@nestjs/testing';
 import {
   SETTINGS_ROUTES,
+  INVOICE_SETTINGS_ROUTES,
+  REVIEW_SETTINGS_ROUTES,
+  TRACKING_SETTINGS_ROUTES,
   TENANCY_ROUTES,
   UNIT_SYSTEMS as CONTRACT_UNIT_SYSTEMS,
   WEIGHT_UNITS as CONTRACT_WEIGHT_UNITS,
@@ -120,7 +123,18 @@ async function start(): Promise<{ app: NestFastifyApplication; organizationId: s
     ...NEST_HTTP_OPTIONS,
     logger: false,
   });
-  await initHttpApp(app, { env, logger, ids, contracts: [...TENANCY_ROUTES, ...SETTINGS_ROUTES] });
+  await initHttpApp(app, {
+    env,
+    logger,
+    ids,
+    contracts: [
+      ...TENANCY_ROUTES,
+      ...SETTINGS_ROUTES,
+      ...TRACKING_SETTINGS_ROUTES,
+      ...INVOICE_SETTINGS_ROUTES,
+      ...REVIEW_SETTINGS_ROUTES,
+    ],
+  });
   running.push(app);
   // Sign-up's hook, registered by AccountOrganizationHook when the module started.
   await hooks.run(inertTransaction(), {

@@ -10,12 +10,19 @@ export type { SuggestedCollection, SuggestedProduct, Suggestions } from './sugge
 export { HoneypotField } from './honeypot-field.tsx';
 export { SHOPPER_FORM_PATHS, type ShopperFormName, STORE_PASSWORD_FORM } from './shopper-form.ts';
 export { type ShopperFormState, type UseShopperForm, useShopperForm } from './use-shopper-form.ts';
-export { type UseCart, resetPageCart, useCart } from './use-cart.ts';
+export {
+  CART_ADDED_EVENT,
+  type CartAdded,
+  resetPageCart,
+  type UseCart,
+  useCart,
+} from './use-cart.ts';
 export type { CartOutcome, CartState } from './cart-store.ts';
 export type {
   CartAddition,
   CartNoticeText,
   ShownCart,
+  ShownAutomaticDiscount,
   ShownCartDiscountCode,
   ShownCartLine,
 } from './cart.ts';

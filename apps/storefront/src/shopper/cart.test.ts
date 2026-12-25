@@ -48,6 +48,7 @@ function lineBody(changes: Partial<LineBody> = {}): LineBody {
     discount: usd(0),
     total: usd(4_800),
     availability: { available: true, reason: null, quantityAvailable: null },
+    isCustom: false,
     ...changes,
   };
 }
@@ -57,6 +58,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
   return {
     id: CART,
     status: 'active',
+    isPrepared: false,
     currency: 'USD',
     note: null,
     attributes: [],
@@ -79,6 +81,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
     requiresShipping: true,
     shippingRate: null,
     discounts: [],
+    automaticDiscounts: [],
     notices: [],
     checkoutReady: true,
     version: 2,
@@ -319,7 +322,9 @@ describe('reading the cart', () => {
         subtotal: '$48.00',
         discount: null,
         discountCodes: [],
+        automaticDiscounts: [],
         taxesIncluded: false,
+        isPrepared: false,
         total: '$48.00',
         note: 'Hi',
         checkoutReady: true,
@@ -685,6 +690,7 @@ describe('a discount code on the cart (P4.5.4)', () => {
               discount(),
               discount({ code: 'SHIP', title: '', kind: 'free_shipping', amount: usd(0) }),
             ],
+            automaticDiscounts: [{ title: 'Two for one', kind: 'buy_x_get_y', amount: usd(200) }],
           }),
         ),
       ],
@@ -693,6 +699,9 @@ describe('a discount code on the cart (P4.5.4)', () => {
     expect(applied.answer?.cart?.discountCodes).toEqual([
       { code: 'TEN-OFF', title: 'Summer', effect: '$4.80 off', problem: null },
       { code: 'SHIP', title: null, effect: 'Free shipping at checkout', problem: null },
+    ]);
+    expect(applied.answer?.cart?.automaticDiscounts).toEqual([
+      { title: 'Two for one', effect: '$2.00 off' },
     ]);
     const removed = await ask('discount', [Response.json(cartBody())], {
       body: { code: 'TEN-OFF', applied: false },
@@ -714,6 +723,14 @@ describe('a discount code on the cart (P4.5.4)', () => {
     ['no_eligible_items', 'This code does not apply to anything in your cart.'],
     ['minimum_subtotal', 'This code needs an order of at least $50.00.'],
     ['minimum_quantity', 'This code needs at least 3 items in the cart.'],
+    ['sign_in_needed', 'This code is for certain customers. Sign in to use it.'],
+    ['not_eligible', 'This code is for other customers.'],
+    ['items_missing', 'Add everything this offer needs to your cart to use this code.'],
+    ['not_combinable', 'This code does not combine with the discount you have.'],
+    [
+      'better_discount',
+      'Your cart already has a better discount, which this code does not combine with.',
+    ],
   ] as const;
 
   it.each(REASONS)('that does not apply says so: %s', async (reason, message) => {

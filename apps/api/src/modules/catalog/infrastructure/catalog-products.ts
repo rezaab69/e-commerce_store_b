@@ -45,6 +45,12 @@ function grouped<T extends { readonly productId: string }>(rows: readonly T[]): 
   return map;
 }
 
+interface ProductCollection {
+  readonly productId: Uuid;
+  readonly collectionId: Uuid;
+  readonly title: string;
+}
+
 class ProductReader extends TenantRepository {
   #live(...conditions: Parameters<typeof and>) {
     return and(this.ofStore(products.storeId), isNull(products.deletedAt), ...conditions);
@@ -179,6 +185,36 @@ class ProductReader extends TenantRepository {
     return new Map(rows.map(({ id, title }) => [id as Uuid, title]));
   }
 
+  async collectionsOf(productIds: readonly Uuid[]): Promise<readonly ProductCollection[]> {
+    if (productIds.length === 0) return [];
+    const rows = await this.tx
+      .select({
+        productId: collectionProducts.productId,
+        collectionId: collections.id,
+        title: collections.title,
+      })
+      .from(collectionProducts)
+      .innerJoin(
+        collections,
+        and(
+          eq(collections.storeId, collectionProducts.storeId),
+          eq(collections.id, collectionProducts.collectionId),
+        ),
+      )
+      .where(
+        and(
+          this.ofStore(collectionProducts.storeId),
+          inArray(collectionProducts.productId, [...productIds]),
+        ),
+      );
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    return rows.map((row) => ({
+      ...row,
+      productId: row.productId as Uuid,
+      collectionId: row.collectionId as Uuid,
+    }));
+  }
+
   async membershipsOf(
     productIds: readonly Uuid[],
     collectionIds: readonly Uuid[],
@@ -277,6 +313,11 @@ export class CatalogProducts {
     collectionIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, ReadonlySet<Uuid>>> {
     return this.#reader().membershipsOf(productIds, collectionIds);
+  }
+
+  /** Every collection each of the products is in: one entry for each pair. */
+  collectionsOf(productIds: readonly Uuid[]): Promise<readonly ProductCollection[]> {
+    return this.#reader().collectionsOf(productIds);
   }
 
   /** The product of a variant, removed variants included. */

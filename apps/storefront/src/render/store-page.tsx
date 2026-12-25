@@ -30,6 +30,10 @@ import {
 } from './request.ts';
 import { policyTypeOf } from './resources.ts';
 import { matchRoute, type RouteMatch } from './routes.ts';
+import { askEarlyScript } from '../tracking/ask-early.ts';
+import type { Tracking } from '../tracking/consent.ts';
+import { consentTexts, viewedProduct } from '../tracking/page-props.ts';
+import { Visits } from '../tracking/visits.tsx';
 import { TemplateSections } from './sections.tsx';
 import { scriptJson, structuredData } from './structured-data.ts';
 import { WebVitalsReporter } from './web-vitals-reporter.tsx';
@@ -283,10 +287,27 @@ export async function StorePage({
     subjectOf(storefront, request.match),
   ]);
   if (page === null) notFound();
+  const tracking = load.snapshot.store.tracking ?? UNSET_TRACKING;
   return (
     <>
       {page}
       <PageData snapshot={load.snapshot} match={request.match} subject={subject} />
+      {/* Not a draft, nor the page that asks for the store's password. */}
+      {previewToken === null && !isDoor(request.match) ? (
+        <>
+          <Visits
+            path={place.path}
+            product={subject.kind === 'product' ? viewedProduct(subject.product) : null}
+            tracking={tracking}
+            texts={consentTexts(load.snapshot.store, storeLanguage(load.snapshot).t)}
+          />
+          <script
+            // Made of the storefront's own constants.
+            // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml -- as above; `consent` picks one of two texts
+            dangerouslySetInnerHTML={{ __html: askEarlyScript(tracking.consent) }} // eslint-disable-line @eslint-react/dom-no-dangerously-set-innerhtml
+          />
+        </>
+      ) : null}
     </>
   );
 }
@@ -392,6 +413,14 @@ async function notFoundPage(place: RequestPlace): Promise<JSX.Element | null> {
     query: {},
   });
 }
+
+/** For a store whose answer was kept from before it said so. */
+const UNSET_TRACKING: Tracking = {
+  consent: 'where_required',
+  googleAnalyticsId: '',
+  metaPixelId: '',
+  tagManagerId: '',
+};
 
 function isDoor(match: RouteMatch): boolean {
   return match.kind === 'template' && match.templateKey === 'password';

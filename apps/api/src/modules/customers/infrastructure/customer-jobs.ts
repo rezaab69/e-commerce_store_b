@@ -28,6 +28,21 @@ export const signInCleanupScheduleJob = defineJob({
   schedule: '10 5 * * *',
 });
 
+/** Counts a store's segments again (P6.1.2). */
+export const segmentCountsJob = defineTenantJob({
+  queue: 'scheduled',
+  name: 'scheduled.segment_counts_store',
+  data: z.object({}),
+});
+
+/** Every hour: conditions on days change by themselves. */
+export const segmentCountsScheduleJob = defineJob({
+  queue: 'scheduled',
+  name: 'scheduled.segment_counts',
+  payload: z.object({}),
+  schedule: '25 * * * *',
+});
+
 const ENQUEUE_TIMEOUT_MS = 2_000;
 
 /**

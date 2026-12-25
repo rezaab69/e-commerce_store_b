@@ -3,10 +3,14 @@
 // audit log says which test was sent and what was chosen, never an address.
 import { Controller, Inject } from '@nestjs/common';
 import {
+  getEmailTemplate,
   getNotificationPreferences,
   listEmailMessages,
   listNotificationTemplates,
+  previewEmailTemplate,
   previewNotification,
+  replaceEmailTemplate,
+  restoreEmailTemplate,
   type RouteInput,
   type RouteReplyBody,
   sendTestNotification,
@@ -16,15 +20,20 @@ import { encodeTypeId, ID_PREFIXES, invariant, notFoundError, type Uuid } from '
 import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
+import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { IdentityAccounts } from '../../identity/index.ts';
-import { ManageNotifications } from '../application/managing.ts';
+import { type EmailPreview, ManageNotifications } from '../application/managing.ts';
 import type { EmailRecord } from '../application/ports.ts';
+import type { EditableTemplate } from '../application/templates.ts';
+import type { NotificationType } from '../domain/notification.ts';
 
 type EmailBody = RouteReplyBody<typeof sendTestNotification, 200>;
+type TemplateBody = RouteReplyBody<typeof getEmailTemplate, 200>;
+type PreviewBody = RouteReplyBody<typeof previewNotification, 200>;
 type PreferencesBody = RouteReplyBody<typeof getNotificationPreferences, 200>;
 
 const LOG_SORT = 'createdAt:desc';
@@ -46,11 +55,28 @@ function emailBody(email: EmailRecord): EmailBody {
   };
 }
 
+const templateBody = ({ variables, updatedAt, ...template }: EditableTemplate): TemplateBody => ({
+  ...template,
+  variables: [...variables],
+  updatedAt: updatedAt?.toISOString() ?? null,
+});
+
+function previewBody(
+  type: NotificationType,
+  { from, replyTo, subject, html, text }: EmailPreview,
+): PreviewBody {
+  return { type, from, replyTo, subject, html, text };
+}
+
 /** The member of staff who asks: every caller of these routes is one. */
 function callerOf({ actor }: StoreContext) {
   invariant(actor.kind === 'user', 'A person calls the Admin API');
   return actor;
 }
+
+/** Only an owner may hand the store over (security §5.1). */
+const isOwner = ({ permissions }: ReturnType<typeof callerOf>): boolean =>
+  permissions.has('store:transfer');
 
 @Controller()
 export class NotificationsController {
@@ -66,28 +92,71 @@ export class NotificationsController {
   }
 
   @Endpoint(listNotificationTemplates)
-  templates(): RouteReplyBody<typeof listNotificationTemplates, 200> {
-    return { data: [...this.#notifications.templates()] };
+  async templates(): Promise<RouteReplyBody<typeof listNotificationTemplates, 200>> {
+    const templates = await this.#notifications.templates();
+    return {
+      data: templates.map(({ customizedLocales, ...template }) => ({
+        ...template,
+        customizedLocales: [...customizedLocales],
+      })),
+    };
   }
 
   @Endpoint(previewNotification)
   async preview(
     @CurrentStore() { storeId }: StoreContext,
-    @ContractInput() { params: { type } }: RouteInput<typeof previewNotification>,
-  ): Promise<RouteReplyBody<typeof previewNotification, 200>> {
-    const { from, replyTo, subject, html, text } = await this.#notifications.preview(storeId, type);
-    return { type, from, replyTo, subject, html, text };
+    @ContractInput() { params: { type }, query }: RouteInput<typeof previewNotification>,
+  ): Promise<PreviewBody> {
+    return previewBody(type, await this.#notifications.preview(storeId, type, query.locale));
+  }
+
+  @Endpoint(previewEmailTemplate)
+  async previewDraft(
+    @CurrentStore() { storeId }: StoreContext,
+    @ContractInput() { params: { type, locale }, body }: RouteInput<typeof previewEmailTemplate>,
+  ): Promise<PreviewBody> {
+    const preview = await this.#notifications.previewOf(storeId, type, locale, body);
+    return previewBody(type, orProblem(preview));
+  }
+
+  @Endpoint(getEmailTemplate)
+  async template(
+    @ContractInput() { params: { type, locale } }: RouteInput<typeof getEmailTemplate>,
+  ): Promise<TemplateBody> {
+    return templateBody(orProblem(await this.#notifications.words.get(type, locale)));
+  }
+
+  @Endpoint(replaceEmailTemplate)
+  async replaceTemplate(
+    @ContractInput()
+    { params: { type, locale }, body, expectedVersion }: RouteInput<typeof replaceEmailTemplate>,
+  ): Promise<TemplateBody> {
+    const outcome = orProblem(
+      await this.#notifications.words.replace(type, locale, expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict(templateBody(outcome.current));
+    noteAudit({ type, locale: outcome.template.locale });
+    return templateBody(outcome.template);
+  }
+
+  @Endpoint(restoreEmailTemplate)
+  async restoreTemplate(
+    @ContractInput() { params: { type, locale } }: RouteInput<typeof restoreEmailTemplate>,
+  ): Promise<TemplateBody> {
+    const restored = orProblem(await this.#notifications.words.restore(type, locale));
+    noteAudit({ type, locale: restored.locale });
+    return templateBody(restored);
   }
 
   @Endpoint(sendTestNotification)
   async sendTest(
     @CurrentStore() store: StoreContext,
-    @ContractInput() { params: { type } }: RouteInput<typeof sendTestNotification>,
+    @ContractInput() { params: { type }, query }: RouteInput<typeof sendTestNotification>,
   ): Promise<EmailBody> {
     const { userId } = callerOf(store);
     const account = (await this.#accounts.byIds([userId])).get(userId);
     if (account === undefined) throw new AppErrorException(notFoundError('Account'));
-    const sent = orProblem(await this.#notifications.sendTest(type, account.email));
+    const sent = orProblem(await this.#notifications.sendTest(type, account.email, query.locale));
     noteAudit({ type });
     return emailBody(sent);
   }
@@ -114,19 +183,18 @@ export class NotificationsController {
 
   @Endpoint(getNotificationPreferences)
   async preferences(@CurrentStore() store: StoreContext): Promise<PreferencesBody> {
-    const { userId, permissions } = callerOf(store);
-    // Only an owner may hand the store over (security §5.1).
-    const owner = permissions.has('store:transfer');
-    return { newOrder: await this.#notifications.wantsNewOrders(userId, owner) };
+    const caller = callerOf(store);
+    return this.#notifications.choicesOf(caller.userId, isOwner(caller));
   }
 
   @Endpoint(updateNotificationPreferences)
   async choose(
     @CurrentStore() store: StoreContext,
-    @ContractInput() { body: { newOrder } }: RouteInput<typeof updateNotificationPreferences>,
+    @ContractInput() { body }: RouteInput<typeof updateNotificationPreferences>,
   ): Promise<PreferencesBody> {
-    await this.#notifications.choose(callerOf(store).userId, newOrder);
-    noteAudit({ newOrder });
-    return { newOrder };
+    const caller = callerOf(store);
+    const chosen = await this.#notifications.choose(caller.userId, isOwner(caller), body);
+    noteAudit(chosen);
+    return chosen;
   }
 }

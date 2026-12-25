@@ -6,8 +6,9 @@ import { AWAY, BUSY, checkoutTestbed, uuid } from '../test-support/testbed.ts';
 const REFUSED = appError('payment_failed', 'No');
 
 /** A cart whose payment the provider has started. */
-async function paying() {
+async function paying(captureMode: 'automatic' | 'manual' = 'automatic') {
   const bed = checkoutTestbed();
+  bed.state.settings.captureMode = captureMode;
   const session = await bed.checkout.start(bed.context, bed.request());
   if (!session.ok) throw new Error(session.error.code);
   bed.calls.length = 0;
@@ -30,6 +31,7 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
       'place paid, 0 oversold',
       'discount to order',
       'complete',
+      'draft to order',
     ]);
     // Again, from the other trigger: the same order, and no second capture.
     expect(await settle()).toEqual(settled);
@@ -74,7 +76,7 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
     bed.outcome(id, status);
 
     expect(await settle()).toEqual({ ok: true, value: { kind: 'failed', reason: status } });
-    expect(bed.calls).toEqual(['sync', `release as ${as}`]);
+    expect(bed.calls).toEqual(['sync', `follow ${status}`, `release as ${as}`]);
   });
 
   it('opens the cart again when the provider refuses to answer or to give the money', async () => {
@@ -87,6 +89,23 @@ describe('CompleteCheckout (commerce flows §4.1)', () => {
     bed.state.answers.set('capture', [err(REFUSED)]);
     expect(await settle()).toMatchObject({ value: { reason: 'capture_failed' } });
     expect(bed.state.drafts).toEqual([]);
+  });
+
+  it('holds the money when the store takes it later, and makes the order all the same', async () => {
+    const { bed, id, settle } = await paying('manual');
+    bed.outcome(id, 'authorized');
+
+    expect(await settle()).toMatchObject({ value: { kind: 'order' } });
+    expect(bed.calls).toContain('place held, 0 oversold');
+    expect(bed.calls).not.toContain('capture');
+    // The order follows its payment from then on, whoever asks.
+    expect(await settle()).toMatchObject({ value: { kind: 'order' } });
+    bed.outcome(id, 'expired');
+    await settle();
+    expect(bed.calls.filter((call) => call.startsWith('follow'))).toEqual([
+      'follow authorized',
+      'follow expired',
+    ]);
   });
 
   it('is tried again later when the provider is away, with the cart still locked', async () => {

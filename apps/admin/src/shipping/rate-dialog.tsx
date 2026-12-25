@@ -6,7 +6,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 
 import type { AdminApi } from '../api.ts';
-import type { Conventions } from '../catalog/product-form.ts';
+import type { Units } from '../catalog/product-form.ts';
 import { applyFieldIssues, messageKeyOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
 import {
@@ -33,7 +33,7 @@ export function RateDialog({
   readonly zone: ShippingZone;
   /** `null` for a new rate. */
   readonly rate: ShippingRate | null;
-  readonly conventions: Conventions;
+  readonly conventions: Units;
   readonly onSaved: () => Promise<unknown>;
   readonly onClose: () => void;
 }): JSX.Element {

@@ -1,11 +1,12 @@
-// `inventory.level_changed` into the outbox of the current unit of work. The catalog's variants
+// `inventory.level_changed` and `inventory.stock_low` into the outbox of the current unit of work. The catalog's variants
 // need no adapter: catalog's `CatalogVariants` (through its index) is the `InventoryVariants` port.
-import { inventoryLevelChanged } from '@sb/contracts';
+import { inventoryLevelChanged, stockLow } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { InventoryActor, LevelEvents, LevelRecord } from '../application/ports.ts';
+import type { LowStockDependencies } from '../application/low-stock.ts';
 import { availableOf } from '../domain/stock.ts';
 
 export class OutboxLevelEvents implements LevelEvents {
@@ -32,4 +33,25 @@ export class OutboxLevelEvents implements LevelEvents {
       },
     });
   }
+}
+
+export function stockLowEvent(
+  units: Pick<UnitOfWork, 'controlTransaction' | 'context'>,
+): LowStockDependencies['told'] {
+  return async ({ id, variantIds, count }, occurredAt) => {
+    const transaction = units.controlTransaction();
+    invariant(transaction !== undefined, 'A digest is recorded in a unit of work');
+    const { storeId } = units.context;
+    await recordEvent(transaction, stockLow, {
+      aggregateId: storeId,
+      storeId,
+      actor: { type: 'system', id: null },
+      occurredAt,
+      data: {
+        digestId: id,
+        variantIds: variantIds.map((variantId) => encodeTypeId(ID_PREFIXES.variant, variantId)),
+        count,
+      },
+    });
+  };
 }

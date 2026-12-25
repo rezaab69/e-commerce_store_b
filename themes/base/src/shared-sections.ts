@@ -28,6 +28,7 @@ import { multiColumn } from './sections/multi-column.tsx';
 import { newsletter } from './sections/newsletter.tsx';
 import { notFound } from './sections/not-found.tsx';
 import { productMain } from './sections/product-main.tsx';
+import { productReviews } from './sections/product-reviews.tsx';
 import { productRecommendations } from './sections/product-recommendations.tsx';
 import { richText } from './sections/rich-text.tsx';
 import { testimonials } from './sections/testimonials.tsx';
@@ -56,6 +57,7 @@ export const sharedSections = [
   newsletter,
   customHtml,
   productMain,
+  productReviews,
   productRecommendations,
   collectionBanner,
   collectionProducts,

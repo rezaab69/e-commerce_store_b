@@ -16,7 +16,18 @@ interface ProviderCapabilities {
   readonly wallets: boolean;
   /** Whether an approved payment can wait for days before it is captured (PAY-009). */
   readonly manualCapture: boolean;
-  readonly refunds: 'full' | 'partial';
+  /** How long it then waits before the provider gives it back; `null` when it cannot wait. */
+  readonly holdHours: number | null;
+  /**
+   * Whether a payment that is not taken can be given up at the provider. Where it cannot, `cancel`
+   * says only that nobody here will take it, and paid money goes back to the shopper by itself: a
+   * provider that keeps such money cannot be offered.
+   */
+  readonly cancels: boolean;
+  /** Whether `held` can say what is paid and not taken; otherwise it answers an empty list. */
+  readonly listsHeld: boolean;
+  /** `none`: the merchant gives money back at the provider, and records it (P4.9.3). */
+  readonly refunds: 'none' | 'full' | 'partial';
   /** How long after the capture a refund is possible; `null` without a limit. */
   readonly refundWindowMinutes: number | null;
   /** Whether it notifies the platform. One that does not is asked instead. */
@@ -94,6 +105,8 @@ export interface PaymentProvider {
   readonly currencies: readonly string[] | null;
   /** The credential whose end the merchant recognizes the account by. */
   identifierOf(credentials: ProviderCredentials): string;
+  /** Whether the credentials have the provider's form and are of this mode; nobody is asked. */
+  accepts(mode: PaymentMode, credentials: ProviderCredentials): boolean;
   create(
     account: ProviderAccount,
     payment: NewProviderPayment,

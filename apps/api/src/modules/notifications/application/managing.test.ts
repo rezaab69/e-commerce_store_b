@@ -11,7 +11,7 @@ function managing() {
 describe('staff and the emails of their store (P4.10.5)', () => {
   it('see each of them with a made-up order', async () => {
     const { notifications, sent, log } = managing();
-    for (const { type, audience } of notifications.templates()) {
+    for (const { type, audience } of await notifications.templates()) {
       const preview = await notifications.preview(STORE, type);
       expect(preview.subject).not.toBe('');
       expect(preview.from).toBe('Lamps <& Co>');
@@ -44,9 +44,20 @@ describe('staff and the emails of their store (P4.10.5)', () => {
   it('are told of new orders when they own the store, until they choose', async () => {
     const { notifications } = managing();
     const { userId } = person('bob@example.com');
-    expect(await notifications.wantsNewOrders(userId, true)).toBe(true);
-    expect(await notifications.wantsNewOrders(userId, false)).toBe(false);
-    await notifications.choose(userId, false);
-    expect(await notifications.wantsNewOrders(userId, true)).toBe(false);
+    const everything = { newOrder: true, lowStock: true };
+    expect(await notifications.choicesOf(userId, true)).toEqual(everything);
+    expect(await notifications.choicesOf(userId, false)).toEqual({
+      newOrder: false,
+      lowStock: false,
+    });
+    // What is left out stays as it was.
+    await notifications.choose(userId, true, { newOrder: false });
+    expect(await notifications.choicesOf(userId, true)).toEqual({ ...everything, newOrder: false });
+    await notifications.choose(userId, true, { newOrder: true, lowStock: false });
+    await notifications.choose(userId, true, { newOrder: false });
+    expect(await notifications.choicesOf(userId, true)).toEqual({
+      newOrder: false,
+      lowStock: false,
+    });
   });
 });

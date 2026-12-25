@@ -5,6 +5,8 @@
 import { z } from 'zod';
 
 import { EmailAddress } from './auth.ts';
+import { DISCOUNT_CODE_MAX_LENGTH } from './discount-code.ts';
+import { MediaId } from './media.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { StoreId } from './tenancy.ts';
@@ -200,8 +202,39 @@ const checkoutSettings = {
   }),
 };
 
+/** Three days: later than that an email no longer reminds anybody. */
+export const CHECKOUT_RECOVERY_HOURS_MAX = 72;
+
+export const CheckoutRecovery = z
+  .object({
+    enabled: z.boolean().meta({
+      description:
+        'Whether shoppers who left are sent an email with a link that restores their cart. Only ' +
+        'those who agreed to marketing email are.',
+    }),
+    afterHours: z.int().min(1).max(CHECKOUT_RECOVERY_HOURS_MAX).meta({
+      description: 'Hours without a visit after which a checkout counts as abandoned.',
+    }),
+    discountCode: z.string().trim().max(DISCOUNT_CODE_MAX_LENGTH).meta({
+      description:
+        'A discount code the email offers and its link applies, while it can be used. Empty for none.',
+    }),
+  })
+  .meta({ id: 'CheckoutRecovery', description: 'Abandoned checkouts (CHK-010).' });
+
+const captureMode = z.enum(['automatic', 'manual']).meta({
+  description:
+    'When the money of a payment is taken: at once, or by staff later (PAY-009). Only of ' +
+    'payment methods that can hold a payment (`canHoldPayments`); the others take it at once.',
+});
+
 export const CheckoutSettings = z
-  .object({ ...checkoutSettings, version: z.int().positive() })
+  .object({
+    ...checkoutSettings,
+    captureMode,
+    recovery: CheckoutRecovery,
+    version: z.int().positive(),
+  })
   .meta({ id: 'CheckoutSettings', description: 'What the checkout asks for (CHK-011).' });
 
 const CHECKOUT_PATH = '/admin/v1/stores/{storeId}/settings/checkout';
@@ -233,7 +266,10 @@ export const updateCheckoutSettings = defineRoute({
   audit: 'settings.checkout_updated',
   versioned: true,
   params: storeParams,
-  body: z.object(checkoutSettings).partial().meta({ id: 'UpdateCheckoutSettingsRequest' }),
+  body: z
+    .object({ ...checkoutSettings, captureMode, recovery: CheckoutRecovery })
+    .partial()
+    .meta({ id: 'UpdateCheckoutSettingsRequest' }),
   responses: {
     200: CheckoutSettings,
     401: Problem,
@@ -258,8 +294,27 @@ const senderName = z
   .regex(/^[^\p{Cc}]*$/u)
   .meta({ description: 'Who emails to shoppers come from; the store’s name when empty.' });
 
+export const EMAIL_FOOTER_MAX_LENGTH = 500;
+
+/** How emails look, beyond what the theme says (P6.6.2). */
+const emailBranding = {
+  logoId: MediaId.nullable().meta({
+    description: 'The picture above every email; the logo of the theme when `null`.',
+  }),
+  color: z
+    .union([z.literal(''), z.string().regex(/^#[0-9a-f]{6}$/i)])
+    .meta({ description: 'Of the buttons, as `#rrggbb`; the theme’s accent when empty.' }),
+  footer: z
+    .string()
+    .trim()
+    .max(EMAIL_FOOTER_MAX_LENGTH)
+    // Lines are allowed, other control characters are not.
+    .regex(/^[^\p{Cc}]*(?:\n[^\p{Cc}]*)*$/u)
+    .meta({ description: 'Plain text under every email, such as the address of the business.' }),
+};
+
 export const NotificationSettings = z
-  .object({ senderName, version: z.int().positive() })
+  .object({ senderName, ...emailBranding, version: z.int().positive() })
   .meta({ id: 'NotificationSettings', description: 'How a store’s emails are sent (NTF-001).' });
 
 /** The longest home page title and description search engines show whole, with some room. */
@@ -385,7 +440,10 @@ export const updateNotificationSettings = defineRoute({
   audit: 'settings.notifications_updated',
   versioned: true,
   params: storeParams,
-  body: z.object({ senderName }).partial().meta({ id: 'UpdateNotificationSettingsRequest' }),
+  body: z
+    .object({ senderName, ...emailBranding })
+    .partial()
+    .meta({ id: 'UpdateNotificationSettingsRequest' }),
   responses: {
     200: NotificationSettings,
     401: Problem,

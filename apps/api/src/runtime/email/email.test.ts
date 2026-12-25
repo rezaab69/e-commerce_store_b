@@ -52,6 +52,19 @@ afterEach(() => {
 });
 
 describe('email over SMTP (P4.10.4)', () => {
+  it('tells mail programs how to unsubscribe from marketing, and only from that (MKT-003)', async () => {
+    const { url, message } = await mailServer();
+    const provider = createSmtpEmailProvider({ url, from: 'no-reply@example.com' });
+    await provider.send(EMAIL);
+    expect(message()).not.toContain('List-Unsubscribe');
+
+    const unsubscribeUrl = 'https://lamps.example.com/email-preferences/abc';
+    await provider.send({ ...EMAIL, unsubscribeUrl });
+    provider.close();
+    expect(message()).toContain(`List-Unsubscribe: <${unsubscribeUrl}>`);
+    expect(message()).toContain('List-Unsubscribe-Post: List-Unsubscribe=One-Click');
+  });
+
   it('goes out under the store’s name, from the platform’s address', async () => {
     const { url, commands, message } = await mailServer();
     const provider = createSmtpEmailProvider({

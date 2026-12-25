@@ -107,6 +107,10 @@ export interface InventoryRepository {
   ): Promise<void>;
   /** What each variant has available, summed over its locations; variants without levels absent. */
   availableOf(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, number>>;
+  /** The variants the store was told of, in one digest or in any. */
+  lowStockNotices(digestId: Uuid | null): Promise<readonly { readonly variantId: Uuid }[]>;
+  noteLowStock(digestId: Uuid, variantIds: readonly Uuid[], now: Date): Promise<void>;
+  forgetLowStock(variantIds: readonly Uuid[]): Promise<void>;
   recordMovement(movement: MovementRecord): Promise<void>;
   /** What the ledger still commits to the order: its sale, less what was fulfilled or cancelled. */
   committedTo(orderId: Uuid): Promise<readonly OrderCommitment[]>;

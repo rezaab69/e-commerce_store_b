@@ -37,7 +37,7 @@ const styles = css`
 
 export const theme = defineTheme({
   name: 'bazaar',
-  version: '1.0.0',
+  version: '1.1.0',
   settings: settingsWith({
     colorSurface: '#f2f5f9',
     colorText: '#17202a',

@@ -1,9 +1,13 @@
 // Store settings in the Admin API (API design §10.2): the general group (TEN-005), customer
-// accounts (IDN-013), the checkout (CHK-011), notifications (NTF-001), taxes (TAX-001) and the online store's preferences (TEN-007). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
+// accounts (IDN-013), the checkout (CHK-011), notifications (NTF-001), taxes (TAX-001), tracking
+// (SFR-012) and the online store's preferences (TEN-007). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
 // unit of work (P1.3.1, P1.4.2); `If-Match` arrives as `expectedVersion` (API design §6.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
   getCheckoutSettings,
+  getInvoiceSettings,
+  getReviewSettings,
+  getTrackingSettings,
   getCustomerAccountsSettings,
   getGeneralSettings,
   getNotificationSettings,
@@ -12,19 +16,23 @@ import {
   type RouteReplyBody,
   getTaxSettings,
   updateCheckoutSettings,
+  updateInvoiceSettings,
+  updateReviewSettings,
+  updateTrackingSettings,
   updateCustomerAccountsSettings,
   updateNotificationSettings,
   updateStorefrontSettings,
   updateTaxSettings,
   updateGeneralSettings,
 } from '@sb/contracts';
+import { decodeTypeId, encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
-import type { StorefrontSettingsRecord } from '../application/ports.ts';
+import type { NotificationSettingsRecord, StorefrontSettingsRecord } from '../application/ports.ts';
 import type { GeneralSettingsView } from '../application/settings.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
@@ -56,6 +64,20 @@ function storefrontBody({
 }: StorefrontSettingsRecord): RouteReplyBody<typeof getStorefrontSettings, 200> {
   const hasPassword = passwordHash !== null;
   return { homeTitle, homeDescription, isPasswordEnabled, hasPassword, version };
+}
+
+function notificationsBody({
+  logoId,
+  ...settings
+}: NotificationSettingsRecord): RouteReplyBody<typeof getNotificationSettings, 200> {
+  return { ...settings, logoId: logoId === null ? null : encodeTypeId(ID_PREFIXES.media, logoId) };
+}
+
+/** Whether there is such a picture is seen when an email is written: only the store's own count. */
+function mediaIdOf(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.media, id);
+  invariant(decoded.ok, 'The contract checked the identifier');
+  return decoded.value;
 }
 
 @Controller()
@@ -103,9 +125,65 @@ export class SettingsController {
     return { ...outcome.settings };
   }
 
+  @Endpoint(getInvoiceSettings)
+  async getInvoices(): Promise<RouteReplyBody<typeof getInvoiceSettings, 200>> {
+    return { ...(await this.#useCases.getInvoiceSettings.execute()) };
+  }
+
+  @Endpoint(updateInvoiceSettings)
+  async updateInvoices(
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateInvoiceSettings>,
+  ): Promise<RouteReplyBody<typeof updateInvoiceSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateInvoiceSettings.execute(expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    const { numbering, prefix, taxId } = outcome.settings;
+    noteAudit({ numbering, prefix, taxId });
+    return { ...outcome.settings };
+  }
+
+  @Endpoint(getReviewSettings)
+  async getReviews(): Promise<RouteReplyBody<typeof getReviewSettings, 200>> {
+    return { ...(await this.#useCases.getReviewSettings.execute()) };
+  }
+
+  @Endpoint(updateReviewSettings)
+  async updateReviews(
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateReviewSettings>,
+  ): Promise<RouteReplyBody<typeof updateReviewSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateReviewSettings.execute(expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    const { version, ...settings } = outcome.settings;
+    noteAudit(settings);
+    return { ...settings, version };
+  }
+
+  @Endpoint(getTrackingSettings)
+  async getTracking(): Promise<RouteReplyBody<typeof getTrackingSettings, 200>> {
+    return { ...(await this.#useCases.getTrackingSettings.execute()) };
+  }
+
+  @Endpoint(updateTrackingSettings)
+  async updateTracking(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateTrackingSettings>,
+  ): Promise<RouteReplyBody<typeof updateTrackingSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateTrackingSettings.execute(store.storeId, expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
+    const { version, ...settings } = outcome.settings;
+    noteAudit({ ...settings });
+    return { ...settings, version };
+  }
+
   @Endpoint(getCheckoutSettings)
   async getCheckout(): Promise<RouteReplyBody<typeof getCheckoutSettings, 200>> {
-    return { ...(await this.#useCases.getCheckoutSettings.execute()) };
+    const settings = await this.#useCases.getCheckoutSettings.execute();
+    return { ...settings, recovery: { ...settings.recovery } };
   }
 
   @Endpoint(updateCheckoutSettings)
@@ -116,10 +194,18 @@ export class SettingsController {
     const outcome = orProblem(
       await this.#useCases.updateCheckoutSettings.execute(store.storeId, expectedVersion, body),
     );
-    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
-    const { version, ...settings } = outcome.settings;
-    noteAudit(settings);
-    return { ...settings, version };
+    if (outcome.kind === 'conflict') {
+      const { current } = outcome;
+      versionConflict({ ...current, recovery: { ...current.recovery } });
+    }
+    const { version, recovery, ...settings } = outcome.settings;
+    noteAudit({
+      ...settings,
+      recovery: recovery.enabled,
+      recoveryAfterHours: recovery.afterHours,
+      recoveryDiscountCode: recovery.discountCode,
+    });
+    return { ...settings, recovery: { ...recovery }, version };
   }
 
   @Endpoint(getStorefrontSettings)
@@ -143,16 +229,20 @@ export class SettingsController {
 
   @Endpoint(getNotificationSettings)
   async getNotifications(): Promise<RouteReplyBody<typeof getNotificationSettings, 200>> {
-    return { ...(await this.#useCases.getNotificationSettings.execute()) };
+    return notificationsBody(await this.#useCases.getNotificationSettings.execute());
   }
 
   @Endpoint(updateNotificationSettings)
   async updateNotifications(
     @ContractInput() { body, expectedVersion }: RouteInput<typeof updateNotificationSettings>,
   ): Promise<RouteReplyBody<typeof updateNotificationSettings, 200>> {
-    const outcome = await this.#useCases.updateNotificationSettings.execute(expectedVersion, body);
-    if (outcome.kind === 'conflict') versionConflict({ ...outcome.current });
-    const { version, ...settings } = outcome.settings;
+    const { logoId, ...others } = body;
+    const outcome = await this.#useCases.updateNotificationSettings.execute(expectedVersion, {
+      ...others,
+      logoId: typeof logoId === 'string' ? mediaIdOf(logoId) : logoId,
+    });
+    if (outcome.kind === 'conflict') versionConflict(notificationsBody(outcome.current));
+    const { version, ...settings } = notificationsBody(outcome.settings);
     noteAudit(settings);
     return { ...settings, version };
   }

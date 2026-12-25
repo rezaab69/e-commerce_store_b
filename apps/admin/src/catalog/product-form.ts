@@ -3,7 +3,14 @@
 // by `@sb/i18n`, digit by digit; nothing here computes with money.
 import type { CreateProductRequest, WEIGHT_UNITS } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
-import { amountInputOf, decimalInputOf, parseAmountInput, parseDecimalInput } from '@sb/i18n';
+import {
+  amountInputOf,
+  dateTimeInputOf,
+  decimalInputOf,
+  parseAmountInput,
+  parseDateTimeInput,
+  parseDecimalInput,
+} from '@sb/i18n';
 
 import type { z } from 'zod';
 
@@ -12,11 +19,17 @@ import { suffixOf, type TemplateChoice, templateChoiceOf } from '../themes/templ
 
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 
-/** What the store's values are written in. */
-export interface Conventions {
+/** What prices and weights are written in. */
+export interface Units {
   readonly locale: string;
   readonly currency: CurrencyCode;
   readonly weightUnit: WeightUnit;
+}
+
+/** What the store's values are written in. */
+export interface Conventions extends Units {
+  /** Of the store: when a product is published is said in it. */
+  readonly timeZone: string;
 }
 
 export interface OptionValues {
@@ -46,12 +59,18 @@ export interface VariantValues {
   readonly onHand: string;
   /** On hand when the editor opened; `null` for a new variant or unknown stock. */
   readonly onHandBefore: number | null;
+  /** At how many staff are told, as typed (INV-005). */
+  readonly lowStockThreshold: string;
 }
 
 export interface ProductValues {
   readonly title: string;
   readonly descriptionHtml: string;
   readonly status: Product['status'];
+  /** When a draft is published by itself, as a `datetime-local` field holds it; may be empty. */
+  readonly publishAt: string;
+  /** The time as stored: kept as it is while `publishAt` still shows it. */
+  readonly publishAtBefore: string | null;
   readonly handle: string;
   readonly vendor: string;
   readonly productType: string;
@@ -150,6 +169,7 @@ function emptyVariant(): VariantValues {
     continueSelling: false,
     onHand: '',
     onHandBefore: null,
+    lowStockThreshold: '',
   };
 }
 
@@ -159,6 +179,8 @@ export function emptyProductValues(): ProductValues {
     title: '',
     descriptionHtml: '',
     status: 'draft',
+    publishAt: '',
+    publishAtBefore: null,
     handle: '',
     vendor: '',
     productType: '',
@@ -195,7 +217,7 @@ export function weightTextOf(grams: number | null, unit: WeightUnit, locale: str
 export function valuesOfProduct(
   product: Product,
   onHand: ReadonlyMap<string, number> | null,
-  { locale, currency, weightUnit }: Conventions,
+  { locale, currency, weightUnit, timeZone }: Conventions,
 ): ProductValues {
   const amount = (price: { readonly amount: number } | null) =>
     price === null ? '' : amountInputOf(price.amount, currency, locale);
@@ -203,6 +225,9 @@ export function valuesOfProduct(
     title: product.title,
     descriptionHtml: product.descriptionHtml,
     status: product.status,
+    publishAt:
+      product.publishAt === null ? '' : dateTimeInputOf(new Date(product.publishAt), timeZone),
+    publishAtBefore: product.publishAt,
     handle: product.handle,
     vendor: product.vendor ?? '',
     productType: product.productType ?? '',
@@ -233,13 +258,20 @@ export function valuesOfProduct(
         continueSelling: variant.inventoryPolicy === 'continue',
         onHand: stock === null ? '' : String(stock),
         onHandBefore: stock,
+        lowStockThreshold:
+          variant.lowStockThreshold === null ? '' : String(variant.lowStockThreshold),
       };
     }),
   };
 }
 
 type IssueCode =
-  'required' | 'duplicate' | 'invalid_amount' | 'invalid_weight' | 'invalid_quantity';
+  | 'required'
+  | 'duplicate'
+  | 'invalid_amount'
+  | 'invalid_weight'
+  | 'invalid_quantity'
+  | 'invalid_date';
 
 export interface FormIssue {
   readonly path: string;
@@ -256,6 +288,17 @@ export type ProductBody = ProductRequest &
 
 const QUANTITY = /^\d{1,10}$/u;
 
+/** When a draft is published; `null` for never by itself, `undefined` for no date and time. */
+function publishTimeOf(
+  { status, publishAt, publishAtBefore }: ProductValues,
+  timeZone: string,
+): string | null | undefined {
+  if (status !== 'draft' || publishAt === '') return null;
+  const isUnchanged =
+    publishAtBefore !== null && dateTimeInputOf(new Date(publishAtBefore), timeZone) === publishAt;
+  return isUnchanged ? publishAtBefore : parseDateTimeInput(publishAt, timeZone)?.toISOString();
+}
+
 function orNull(text: string): string | null {
   const trimmed = text.trim();
   return trimmed === '' ? null : trimmed;
@@ -267,7 +310,7 @@ function orNull(text: string): string | null {
  */
 export function requestOf(
   values: ProductValues,
-  { locale, currency, weightUnit }: Conventions,
+  { locale, currency, weightUnit, timeZone }: Conventions,
 ):
   | { readonly ok: true; readonly body: ProductBody }
   | { readonly ok: false; readonly issues: FormIssue[] } {
@@ -305,6 +348,11 @@ export function requestOf(
     if (variant.onHand.trim() !== '' && !QUANTITY.test(variant.onHand.trim())) {
       issues.push({ path: at('onHand'), code: 'invalid_quantity' });
     }
+    const threshold = variant.lowStockThreshold.trim();
+    // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- QUANTITY is anchored, without nested repetition, at most 10 digits
+    if (threshold !== '' && !QUANTITY.test(threshold)) {
+      issues.push({ path: at('lowStockThreshold'), code: 'invalid_quantity' });
+    }
     return {
       ...(variant.id === null ? {} : { id: variant.id }),
       optionValues: [...variant.optionValues],
@@ -318,8 +366,11 @@ export function requestOf(
       weightGrams: grams ?? null,
       inventoryTracked: variant.tracked,
       inventoryPolicy: variant.continueSelling ? 'continue' : 'deny',
+      lowStockThreshold: threshold === '' ? null : Number(threshold),
     };
   });
+  const publishAt = publishTimeOf(values, timeZone);
+  if (publishAt === undefined) issues.push({ path: 'publishAt', code: 'invalid_date' });
   if (issues.length > 0) return { ok: false, issues };
   const handle = values.handle.trim();
   return {
@@ -328,6 +379,7 @@ export function requestOf(
       title: values.title.trim(),
       ...(handle === '' ? {} : { handle }),
       descriptionHtml: values.descriptionHtml,
+      publishAt: publishAt ?? null,
       status: values.status,
       vendor: orNull(values.vendor),
       productType: orNull(values.productType),
@@ -370,6 +422,7 @@ const VARIANT_FIELDS: Readonly<Record<string, string>> = {
   sku: 'sku',
   barcode: 'barcode',
   weightGrams: 'weight',
+  lowStockThreshold: 'lowStockThreshold',
 };
 
 const SAME_FIELDS = new Set([
@@ -379,6 +432,7 @@ const SAME_FIELDS = new Set([
   'vendor',
   'productType',
   'status',
+  'publishAt',
 ]);
 
 /**

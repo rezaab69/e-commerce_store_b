@@ -1,5 +1,6 @@
 // The events of an order into the outbox of the open unit of work, with who caused them.
 import {
+  captureDue,
   fulfillmentUpdated,
   orderCancelled,
   orderFulfilled,
@@ -7,6 +8,7 @@ import {
   orderPlaced,
   orderRefunded,
   orderUpdated,
+  paymentActionRequested,
   refundRequested,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
@@ -20,6 +22,8 @@ const DEFINITIONS = {
   paid: orderPaid,
   cancelled: orderCancelled,
   updated: orderUpdated,
+  payment_action_requested: paymentActionRequested,
+  capture_due: captureDue,
 } as const;
 
 const SENT = { fulfilled: orderFulfilled, tracking_updated: fulfillmentUpdated } as const;

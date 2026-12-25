@@ -25,13 +25,14 @@ import {
   Textarea,
 } from '@sb/ui';
 import { dateTimeInputOf, parseDateTimeInput } from '@sb/i18n';
+import { sourceKeyOf } from '@sb/theme-sdk/document';
 import { RichTextEditor } from '@sb/ui/rich-text';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownIcon, ArrowUpIcon, RotateCcwIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { type JSX, type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AdminApi, type Media, menusQuery } from '../api.ts';
+import { type AdminApi, type Media, menusQuery, type MetafieldDefinition } from '../api.ts';
 import { CollectionPicker } from '../catalog/collection-picker.tsx';
 import { ProductPicker } from '../catalog/product-picker.tsx';
 import { useRichTextLabels } from '../catalog/rich-text-labels.ts';
@@ -39,6 +40,7 @@ import { ContentPicker } from '../content/content-picker.tsx';
 import { LinkDialog, linkKey, useDescribeLink, useLinkTitles } from '../content/links.tsx';
 import { MediaPicker } from '../media/media-picker.tsx';
 import { useFormattersOf } from '../stores/use-store-formatters.ts';
+import { ConnectedSource, SourceMenu, sourcesFor } from './custom-data-source.tsx';
 import {
   baselineOf,
   contrastProblems,
@@ -58,6 +60,8 @@ interface SettingsFormContext {
   /** The theme's color schemes, or `null` when it has none. */
   readonly colorSchemes: readonly string[] | null;
   readonly canUpload: boolean;
+  /** The store's fields of what the page shows, which settings can show (CAT-010). */
+  readonly sources?: readonly MetafieldDefinition[];
 }
 
 export interface SettingsFormProps {
@@ -297,14 +301,50 @@ function SettingField(props: FieldProps): JSX.Element {
   const { descriptor, value, onChange, disabled, context } = props;
   const t = useTranslations('admin.themes.settingsForm');
   const fieldRef = useRef<HTMLDivElement>(null);
+  const label = labelOf(context.messages, descriptor.label);
+  const fields = sourcesFor(descriptor, context.sources ?? []);
+  const source = sourceKeyOf(value);
+  /** The control is another one now: focus stays with its setting. */
+  const focusSoon = () => {
+    setTimeout(() => {
+      fieldRef.current?.querySelector<HTMLElement>('input, textarea, button')?.focus();
+    });
+  };
+  if (source !== null) {
+    return (
+      <div ref={fieldRef}>
+        <ConnectedSource
+          label={label}
+          fieldKey={source}
+          fields={fields}
+          error={props.error}
+          disabled={disabled}
+          onDisconnect={() => {
+            onChange(baselineOf(descriptor));
+            focusSoon();
+          }}
+        />
+      </div>
+    );
+  }
   return (
     <div ref={fieldRef} className="flex flex-col gap-1">
       <SettingControl {...props} />
+      {disabled ? null : (
+        <SourceMenu
+          label={label}
+          fields={fields}
+          onChoose={(key) => {
+            onChange({ metafield: key });
+            focusSoon();
+          }}
+        />
+      )}
       {!disabled && isChanged(descriptor, value) ? (
         <Button
           type="button"
           variant="ghost"
-          aria-label={t('resetOf', { label: labelOf(context.messages, descriptor.label) })}
+          aria-label={t('resetOf', { label })}
           className="h-7 w-fit gap-1.5 px-1.5 text-xs font-normal text-fg-muted pointer-coarse:h-11"
           onClick={() => {
             onChange(baselineOf(descriptor));

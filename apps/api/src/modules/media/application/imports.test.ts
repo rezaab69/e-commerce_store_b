@@ -51,6 +51,14 @@ describe('images imported from bytes (P2.7.3)', () => {
     expect(bed.inspections).toEqual([]);
   });
 
+  it('gives a new image its alternative text, and leaves that of one it has', async () => {
+    const { bed, imports } = world();
+    const image = { bytes: pngImage(12, 12), filename: 'a.png' };
+    const first = await imports.importImage(TEST_STORE, { ...image, alt: ' A lamp ' }, bed.inStore);
+    await imports.importImage(TEST_STORE, { ...image, alt: 'Another' }, bed.inStore);
+    expect(first.ok && bed.repository.rows.get(first.value.id)?.alt).toBe('A lamp');
+  });
+
   it('reuses a ready image with the same content instead of storing it again', async () => {
     const { bed, imports } = world();
     const png = pngImage(10, 10);

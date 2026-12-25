@@ -1,7 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { analystMe, EXPORT_JOB, fakeApi, IDS, IMPORT_JOB } from '../test/fake-api.ts';
+import {
+  analystMe,
+  EXPORT_JOB,
+  fakeApi,
+  IDS,
+  IMPORT_JOB,
+  STORE as STORE_BODY,
+} from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 
 const STORE = `/stores/${IDS.store}`;
@@ -187,5 +194,138 @@ describe('Imports & exports (P2.7.5)', () => {
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
     // Exporting is reading: an analyst may stop an export of theirs.
     expect(await screen.findByRole('button', { name: 'Cancel Product export' })).toBeTruthy();
+  });
+});
+
+describe('importing from another platform (P6.10.2)', () => {
+  const answers = {
+    createBulkJob: () =>
+      Promise.resolve({ job: { ...IMPORT_JOB, status: 'awaiting_file' as const }, upload: UPLOAD }),
+    startBulkJob: () => Promise.resolve({ ...IMPORT_JOB, status: 'queued' as const }),
+    getBulkJob: () => Promise.resolve({ ...IMPORT_JOB, dryRun: true }),
+  };
+
+  async function chosen(csv: string, api: ReturnType<typeof fakeApi>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+    );
+    const { user } = renderAdmin(`${STORE}/products`, api);
+    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Import products' });
+    await user.upload(within(dialog).getByLabelText('CSV file'), new File([csv], 'export.csv'));
+    await user.click(within(dialog).getByRole('button', { name: 'Check file' }));
+    return { user };
+  }
+
+  it('shows what a file of WooCommerce is read as, and sends what the merchant changed', async () => {
+    const api = fakeApi(answers);
+    const { user } = await chosen(
+      'ID,Type,Name,Regular price,Purchase note,Marke,Attribute 1 name\n7,simple,Mug,9.50,Thanks,Harbor,Size\n',
+      api,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'What the columns are' });
+    expect(api.createBulkJob).not.toHaveBeenCalled();
+    const readAs = (column: string) =>
+      within(dialog).getByRole<HTMLSelectElement>('combobox', {
+        name: `What “${column}” is read as`,
+      });
+    expect(
+      within(dialog).getByRole<HTMLSelectElement>('combobox', { name: 'Where the file comes from' })
+        .value,
+    ).toBe('woocommerce');
+    expect(readAs('Regular price').value).toBe('price');
+    expect(readAs('Purchase note').value).toBe('');
+    expect(within(dialog).getByText('Harbor')).toBeTruthy();
+    expect(within(dialog).getByText(/The columns of 1 attribute are read together/)).toBeTruthy();
+
+    // Without a name there is no product.
+    await user.selectOptions(readAs('Name'), '');
+    await user.click(within(dialog).getByRole('button', { name: 'Check file' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'No column is read as “Title”. Choose the one that is.',
+    );
+    await user.selectOptions(readAs('Name'), 'title');
+    await user.selectOptions(readAs('Marke'), 'vendor');
+    await user.click(within(dialog).getByRole('button', { name: 'Check file' }));
+
+    await waitFor(() => {
+      expect(api.createBulkJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            kind: 'product_import',
+            source: 'woocommerce',
+            columns: { Name: 'title', Marke: 'vendor' },
+            amountsIn: 'currency',
+            dryRun: true,
+          }) as unknown,
+        }),
+      );
+    });
+    // From what the check found, back to the columns.
+    await user.click(await screen.findByRole('button', { name: 'What the columns are' }));
+    expect(readAs('Marke').value).toBe('vendor');
+  });
+
+  it('asks what a file it does not know is, and refuses two columns for one field', async () => {
+    const api = fakeApi(answers);
+    const { user } = await chosen('Artikel,Name\nmug,Mug\n', api);
+    const dialog = await screen.findByRole('dialog', { name: 'What the columns are' });
+    expect(within(dialog).getByText('We do not know this file')).toBeTruthy();
+    for (const column of ['Artikel', 'Name']) {
+      await user.selectOptions(
+        within(dialog).getByRole('combobox', { name: `What “${column}” is read as` }),
+        'handle',
+      );
+    }
+    await user.click(within(dialog).getByRole('button', { name: 'Import without checking' }));
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'Two columns are read as “Handle (address)”. Leave one of them out.',
+    );
+    expect(api.createBulkJob).not.toHaveBeenCalled();
+  });
+
+  it('asks a store that sells in rials whether the prices are in toman', async () => {
+    const api = fakeApi({
+      ...answers,
+      getStore: () => Promise.resolve({ ...STORE_BODY, currencyCode: 'IRR' }),
+    });
+    const { user } = await chosen('Type,Name,Regular price\nsimple,Mug,90000\n', api);
+    const dialog = await screen.findByRole('dialog', { name: 'What the columns are' });
+    await user.click(within(dialog).getByRole('radio', { name: 'Toman (ten rials each)' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Import without checking' }));
+    await waitFor(() => {
+      expect(api.createBulkJob).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({ amountsIn: 'toman', dryRun: false }) as unknown,
+        }),
+      );
+    });
+  });
+
+  it('says what is left to do once the products are in, the redirects among it', async () => {
+    const api = fakeApi({
+      listBulkJobs: () =>
+        Promise.resolve({
+          data: [
+            {
+              ...IMPORT_JOB,
+              source: 'woocommerce',
+              result: { ...IMPORT_JOB.errorReport!, url: 'https://storage.test/redirects.csv' },
+            },
+          ],
+          page: { nextCursor: null, hasMore: false },
+        }),
+    });
+    const { user } = renderAdmin(`${STORE}/bulk-jobs`, api);
+    await user.click(await screen.findByRole('button', { name: 'What to do next' }));
+    const dialog = await screen.findByRole('dialog', { name: 'After the import' });
+    expect(within(dialog).getAllByRole('listitem')).toHaveLength(5);
+    expect(
+      within(dialog).getByRole('link', { name: 'Download the redirects' }).getAttribute('href'),
+    ).toBe('https://storage.test/redirects.csv');
+    expect(
+      within(dialog).getByRole('link', { name: 'Go to redirects' }).getAttribute('href'),
+    ).toContain(`${STORE}/content/redirects`);
   });
 });

@@ -244,24 +244,71 @@ describe('the checkout settings (CHK-011)', () => {
   });
 });
 
+describe('the settings of tracking and consent (SFR-011, SFR-012)', () => {
+  it('start with nothing, change at the version read, and reach the storefront', async () => {
+    const { bed, useCases, storeId } = await world();
+    const update = (version: number, changes: object) =>
+      useCases.updateTrackingSettings.execute(storeId, version, changes);
+    await expect(useCases.getTrackingSettings.execute()).resolves.toEqual({
+      consent: 'where_required',
+      googleAnalyticsId: '',
+      metaPixelId: '',
+      tagManagerId: '',
+      version: 1,
+    });
+    await expect(update(1, { googleAnalyticsId: 'G-ABC123' })).resolves.toMatchObject({
+      ok: true,
+      value: { kind: 'updated', settings: { consent: 'where_required', version: 2 } },
+    });
+    expect(bed.store.events.map(({ type }) => type)).toContain('store.updated');
+    await expect(update(1, { consent: 'everywhere' })).resolves.toMatchObject({
+      value: { kind: 'conflict', current: { googleAnalyticsId: 'G-ABC123' } },
+    });
+    await expect(useCases.updateTrackingSettings.execute(nowhere, 1, {})).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+  });
+});
+
 describe('the settings of notifications (NTF-001)', () => {
   it('name the sender, at the version read, and tell the contact address with it', async () => {
     const { bed, useCases } = await world();
 
+    const look = { logoId: null, color: '', footer: '' };
     await expect(useCases.getNotificationSettings.execute()).resolves.toEqual({
       senderName: '',
+      ...look,
       version: 1,
     });
     await expect(
       useCases.updateNotificationSettings.execute(1, { senderName: 'Northwind' }),
-    ).resolves.toEqual({ kind: 'updated', settings: { senderName: 'Northwind', version: 2 } });
+    ).resolves.toEqual({
+      kind: 'updated',
+      settings: { senderName: 'Northwind', ...look, version: 2 },
+    });
     await expect(
       useCases.updateNotificationSettings.execute(1, { senderName: 'Too late' }),
     ).resolves.toMatchObject({ kind: 'conflict', current: { senderName: 'Northwind' } });
     await expect(new StoreSender(bed.deps).current()).resolves.toEqual({
       senderName: 'Northwind',
+      ...look,
       contactEmail: '',
     });
+  });
+
+  it('keep the look of emails, and let go of a logo that is deleted (P6.6.2)', async () => {
+    const { bed, useCases } = await world();
+    const logoId = '0193a9c4-1a2b-7c3d-8e4f-0000000000f1' as Uuid;
+    const look = { logoId, color: '#ffe08a', footer: 'Northwind Ltd\n1 Quay' };
+    await useCases.updateNotificationSettings.execute(1, look);
+    await useCases.updateNotificationSettings.execute(2, { senderName: 'Northwind' });
+    const sender = new StoreSender(bed.deps);
+    await expect(sender.current()).resolves.toMatchObject({ ...look, senderName: 'Northwind' });
+
+    await sender.removeLogo();
+
+    await expect(sender.current()).resolves.toMatchObject({ ...look, logoId: null });
   });
 });
 
@@ -403,6 +450,47 @@ describe('the launch (TEN-007, TEN-008)', () => {
     expect(bed.store.events).toHaveLength(updates);
     await expect(launch.execute(nowhere, ada)).resolves.toMatchObject({
       error: { code: 'not_found' },
+    });
+  });
+});
+
+describe('the settings of invoices and reviews (ORD-006, CAT-011)', () => {
+  it('change what a request names, and keep the rest', async () => {
+    const { useCases } = await world();
+    const { getInvoiceSettings, getReviewSettings } = useCases;
+    expect(await getInvoiceSettings.execute()).toMatchObject({ numbering: 'order', version: 1 });
+
+    expect(
+      await useCases.updateInvoiceSettings.execute(1, { numbering: 'own', prefix: 'F-' }),
+    ).toMatchObject({ value: { kind: 'updated', settings: { prefix: 'F-', version: 2 } } });
+    await useCases.updateInvoiceSettings.execute(2, { taxId: '10102', footer: 'Thanks' });
+    expect(await getInvoiceSettings.execute()).toEqual({
+      numbering: 'own',
+      prefix: 'F-',
+      taxId: '10102',
+      footer: 'Thanks',
+      version: 3,
+    });
+
+    await useCases.updateReviewSettings.execute(3, { requestEmails: true, requestAfterDays: 7 });
+    await useCases.updateReviewSettings.execute(4, { moderation: 'suspicious' });
+    expect(await getReviewSettings.execute()).toEqual({
+      requestEmails: true,
+      requestAfterDays: 7,
+      moderation: 'suspicious',
+      version: 5,
+    });
+  });
+
+  it('refuse a change of a version that is no longer theirs', async () => {
+    const { useCases } = await world();
+    await useCases.updateInvoiceSettings.execute(1, { prefix: 'F-' });
+
+    expect(await useCases.updateInvoiceSettings.execute(1, { prefix: 'G-' })).toMatchObject({
+      value: { kind: 'conflict', current: { prefix: 'F-', version: 2 } },
+    });
+    expect(await useCases.updateReviewSettings.execute(1, { requestAfterDays: 3 })).toMatchObject({
+      value: { kind: 'conflict', current: { requestAfterDays: 14, version: 2 } },
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   type CssConstruct,
   forbiddenCss,
   MIN_TEXT_CONTRAST,
+  sourceKeyOf,
 } from '@sb/theme-sdk/document';
 
 export type SettingValues = Readonly<Record<string, unknown>>;
@@ -128,7 +129,10 @@ export function visibleSettings(
 ): string[] {
   return keys.filter((key) => {
     const condition = schema[key]?.visibleIf;
-    return condition === undefined || values[condition.setting] === condition.equals;
+    if (condition === undefined) return true;
+    const value = values[condition.setting];
+    // What custom data will be is not known here.
+    return value === condition.equals || sourceKeyOf(value) !== null;
   });
 }
 
@@ -183,6 +187,8 @@ export function settingProblem(
   descriptor: SettingDescriptor,
   value: unknown,
 ): SettingProblem | null {
+  // The key of a field is chosen, never typed.
+  if (sourceKeyOf(value) !== null) return null;
   switch (descriptor.kind) {
     case 'text':
     case 'textarea':

@@ -3,7 +3,7 @@ import type { Clock, CurrencyCode, IdGenerator, Money, Uuid } from '@sb/core';
 import type { PostalAddress } from '@sb/core/addresses';
 import type { TotalsBreakdown } from '@sb/pricing';
 
-import type { OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
+import type { HeldPayment, OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
 import type { OrderTotals } from '../../customers/index.ts';
 import type { OrderState } from '../domain/status.ts';
 
@@ -32,6 +32,17 @@ interface DraftLine {
   readonly taxable: boolean;
   readonly requiresShipping: boolean;
   readonly weightGrams: number | null;
+  /** Written by staff (ORD-008): its variant names nothing. Missing in older drafts. */
+  readonly isCustom?: boolean;
+}
+
+/** Where the shopper came from (MKT-001), as the cart had it. */
+export interface Attribution {
+  readonly source: string;
+  readonly medium: string | null;
+  readonly campaign: string | null;
+  /** The visit it was. */
+  readonly sessionId: Uuid;
 }
 
 /**
@@ -39,6 +50,8 @@ interface DraftLine {
  * it is locked.
  */
 export interface OrderDraft {
+  /** Missing in a draft that was frozen before orders had one. */
+  readonly attribution?: Attribution | null;
   readonly cartId: Uuid;
   readonly email: string;
   readonly phone: string;
@@ -60,6 +73,14 @@ export interface OrderDraft {
     readonly instructions: string;
   } | null;
   readonly test: boolean;
+  /** How it reaches the shopper (FUL-004); missing in older drafts and when nothing ships. */
+  readonly delivery?: OrderDelivery;
+}
+
+export interface OrderDelivery {
+  readonly method: 'shipping' | 'pickup' | 'local_delivery';
+  /** Where and when to collect it, or how it is brought, as the merchant wrote it. */
+  readonly instructions: string;
 }
 
 export interface PlacedOrder {
@@ -95,6 +116,7 @@ export interface OrderRecord extends OrderSummary, OrderState {
   readonly billingAddress: OrderAddress | null;
   readonly note: string;
   readonly attributes: readonly OrderProperty[];
+  readonly attribution: Attribution | null;
   readonly test: boolean;
   readonly locale: string;
   readonly calculationVersion: number;
@@ -104,13 +126,18 @@ export interface OrderRecord extends OrderSummary, OrderState {
   readonly tags: readonly string[];
   readonly cancelledAt: Date | null;
   readonly cancelReason: CancelReason | null;
+  /** What was asked of a held payment, until its provider has answered (PAY-009). */
+  readonly paymentAction: PaymentAction | null;
   readonly version: number;
   readonly updatedAt: Date;
 }
 
+export type PaymentAction = 'capture' | 'void';
+
 export type CancelReason = 'customer' | 'out_of_stock' | 'fraud' | 'unpaid' | 'other';
 
-export interface OrderLineRecord extends Omit<DraftLine, 'taxable'> {
+export interface OrderLineRecord extends Omit<DraftLine, 'taxable' | 'isCustom'> {
+  readonly isCustom: boolean;
   readonly position: number;
   readonly taxable: boolean;
   readonly unitPrice: number;
@@ -166,7 +193,7 @@ export interface RefundRecord {
   readonly lines: readonly RefundLineRecord[];
 }
 
-interface OrderShippingRecord {
+interface OrderShippingRecord extends OrderDelivery {
   readonly id: Uuid;
   readonly title: string;
   readonly code: string;
@@ -210,7 +237,13 @@ export type OrderEventType =
   | 'fulfilled'
   | 'tracking_changed'
   | 'refunded'
-  | 'refund_failed';
+  | 'refund_failed'
+  | 'authorized'
+  | 'capture_requested'
+  | 'capture_failed'
+  | 'void_requested'
+  | 'voided'
+  | 'capture_due';
 
 export interface OrderEventData {
   readonly reason?: CancelReason;
@@ -260,6 +293,8 @@ export interface WholeOrder {
 export interface ListedOrder extends OrderRecord {
   /** Units over all lines. */
   readonly itemCount: number;
+  /** `null` when there was nothing to deliver. */
+  readonly deliveryMethod: OrderDelivery['method'] | null;
 }
 
 export interface TimePosition {
@@ -312,6 +347,10 @@ export interface OrderRepository {
    * and the money received and not given back. Orders paid in a sandbox count for nothing.
    */
   totalsOf(customerId: Uuid): Promise<OrderTotals>;
+  /** Those whose payment is held, the oldest first (PAY-009). */
+  held(after: TimePosition | null, limit: number): Promise<readonly OrderRecord[]>;
+  /** Whether the timeline has an entry of the type. */
+  hasEvent(orderId: Uuid, type: OrderEventType): Promise<boolean>;
   findByCart(cartId: Uuid): Promise<OrderSummary | null>;
   findByToken(statusTokenHash: string): Promise<WholeOrder | null>;
   /** Refused by the database when the cart has an order already. */
@@ -345,7 +384,9 @@ export type OrderEventKind =
   | 'fulfilled'
   | 'tracking_updated'
   | 'refund_requested'
-  | 'refunded';
+  | 'refunded'
+  | 'payment_action_requested'
+  | 'capture_due';
 
 export interface OrderDependencies {
   readonly clock: Clock;
@@ -383,6 +424,8 @@ interface OrderLedger {
   /** Staff gave money back themselves; its transaction. */
   returned(orderId: Uuid, refund: { readonly id: Uuid; readonly amount: Money }): Promise<Uuid>;
   standing(orderId: Uuid, currency: CurrencyCode): Promise<PaymentStanding>;
+  /** The payment whose money waits to be taken (PAY-009). */
+  heldFor(orderId: Uuid): Promise<HeldPayment | null>;
 }
 
 export interface ManagingDependencies extends Pick<
@@ -391,4 +434,77 @@ export interface ManagingDependencies extends Pick<
 > {
   readonly stock: OrderStock;
   readonly payments: OrderLedger;
+}
+
+/** What a discount did in a period, from the orders that have it (DSC-006). */
+export interface DiscountUsageRecord {
+  readonly discountId: Uuid | null;
+  /** Empty for an automatic discount. */
+  readonly code: string;
+  readonly title: string;
+  readonly ordersCount: number;
+  readonly discountTotal: number;
+  readonly revenue: number;
+}
+
+/** Reports over the order ledger. */
+export interface OrderReports {
+  /** Of the orders placed on these days in the store's time zone; the most revenue first. */
+  discountUsage(
+    range: Days,
+    timeZone: string,
+    limit: number,
+  ): Promise<readonly DiscountUsageRecord[]>;
+  /** Of each day with an order, the earliest first. */
+  byDay(
+    range: Days,
+    timeZone: string,
+  ): Promise<readonly (SalesRecord & { readonly date: string })[]>;
+  /** The lines sold, the most sold for first. */
+  byProduct(range: Days, timeZone: string, limit: number): Promise<readonly ProductSalesRecord[]>;
+  /** Units sold less those refunded, by variant. */
+  unitsSold(range: Days, timeZone: string): Promise<ReadonlyMap<Uuid, number>>;
+  /** Where the goods went, or the bill; empty for neither. */
+  byCountry(range: Days, timeZone: string): Promise<readonly KeyedSales[]>;
+  byChannel(range: Days, timeZone: string): Promise<readonly KeyedSales[]>;
+  /** By where the shoppers came from (MKT-001). */
+  bySource(range: Days, timeZone: string, limit: number): Promise<readonly SourceSales[]>;
+  /** Orders that were their customer's first, and the others. */
+  byCustomerType(
+    range: Days,
+    timeZone: string,
+  ): Promise<readonly (KeyedSales & { readonly customers: number })[]>;
+}
+
+/** Whole days in the store's time zone, both included. */
+interface Days {
+  readonly from: string;
+  readonly to: string;
+}
+
+/** Of some orders: how many, and their totals less their refunds, in minor units. */
+export interface SalesRecord {
+  readonly orders: number;
+  readonly sales: number;
+}
+
+interface KeyedSales extends SalesRecord {
+  readonly key: string;
+}
+
+interface SourceSales extends SalesRecord {
+  /** Null for orders nobody can tell the source of. */
+  readonly source: string | null;
+  readonly medium: string | null;
+  readonly campaign: string | null;
+}
+
+interface ProductSalesRecord {
+  readonly productId: Uuid;
+  /** As the newest of the orders has it. */
+  readonly title: string;
+  readonly quantity: number;
+  readonly refundedQuantity: number;
+  /** What the lines were sold for, after discounts and before refunds. */
+  readonly sales: number;
 }

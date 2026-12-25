@@ -18,6 +18,12 @@ export const NOTIFICATION_TYPES = [
   'sign_in_code',
   'staff_new_order',
   'staff_contact_message',
+  'abandoned_checkout',
+  'order_invoice',
+  'ready_for_pickup',
+  'staff_capture_reminder',
+  'staff_low_stock',
+  'review_request',
 ] as const;
 
 export const EMAIL_STATUSES = [
@@ -48,12 +54,14 @@ export const emailMessages = tenantTable(
     providerMessageId: text(),
     /** What the mail server said, when it was refused or came back. */
     error: text(),
-    relatedType: text({ enum: ['order', 'sign_in_code', 'form_submission'] }),
+    relatedType: text({ enum: ['order', 'sign_in_code', 'form_submission', 'cart', 'low_stock'] }),
     relatedId: uuid(),
     /** The shipment or the refund of the order it is about. */
     detailId: uuid(),
     /** The event and the recipient: what may be sent once. */
     dedupeKey: text().notNull(),
+    /** The language of a test; other emails are in their recipient's. */
+    locale: text(),
     sentAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
@@ -63,7 +71,7 @@ export const emailMessages = tenantTable(
     index('email_messages_store_id_created_at_idx').on(table.storeId, table.createdAt, table.id),
     check(
       'email_messages_type_check',
-      sql`type in ('order_confirmation', 'shipping_confirmation', 'shipping_update', 'order_cancelled', 'order_refunded', 'sign_in_code', 'staff_new_order', 'staff_contact_message')`,
+      sql`type in ('order_confirmation', 'shipping_confirmation', 'shipping_update', 'order_cancelled', 'order_refunded', 'sign_in_code', 'staff_new_order', 'staff_contact_message', 'abandoned_checkout', 'order_invoice', 'ready_for_pickup', 'staff_capture_reminder', 'staff_low_stock', 'review_request')`,
     ),
     check(
       'email_messages_status_check',
@@ -77,12 +85,39 @@ export const emailMessages = tenantTable(
   ],
 );
 
+/** A store's own words for an email in one language (NTF-002); defaults live in code. */
+export const notificationTemplates = tenantTable(
+  'notification_templates',
+  {
+    type: text({ enum: NOTIFICATION_TYPES }).notNull(),
+    /** BCP 47, in its canonical form. */
+    locale: text().notNull(),
+    subject: text().notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    version: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('notification_templates_store_id_type_locale_key').on(
+      table.storeId,
+      table.type,
+      table.locale,
+    ),
+    // One line: what a subject must be, whatever wrote it (security §6.1).
+    check('notification_templates_subject_check', sql`subject !~ '[[:cntrl:]]'`),
+  ],
+);
+
 /** What a member of staff chose; without a row the default of their role holds. */
 export const notificationPreferences = tenantTable(
   'notification_preferences',
   {
     userId: uuid().notNull(),
     newOrder: boolean().notNull(),
+    /** `null` while they have not chosen: the default of their role holds. */
+    lowStock: boolean(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [

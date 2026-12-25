@@ -29,7 +29,10 @@ import { z } from 'zod';
  * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
  * discount with its code, which both stores write alike; a payment method; and an order
  * with the token of its page and a shipment; and a type of email, the same in every store; and a
- * page, a blog with an article, a redirect, and a domain.
+ * page, a blog with an article, a redirect, and a domain; and a customer segment, and the token of
+ * a marketing email's link; and a report, a product feed's channel, a language and a type of document,
+ * the same in every store; and a draft order and a way to collect orders; and a field of the
+ * merchant's own, and a review of the product by the order's shopper.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -64,6 +67,8 @@ const FIXTURE_IDENTIFIERS = [
   'customerId',
   'addressId',
   'customerToken',
+  'segmentId',
+  'token',
   'shippingZoneId',
   'shippingRateId',
   'taxRateId',
@@ -76,6 +81,14 @@ const FIXTURE_IDENTIFIERS = [
   'returnUrl',
   'type',
   'policyType',
+  'report',
+  'channel',
+  'locale',
+  'draftOrderId',
+  'deliveryOptionId',
+  'documentType',
+  'metafieldDefinitionId',
+  'reviewId',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;
@@ -112,6 +125,25 @@ const VALID_BODIES: Readonly<
     paymentMethodId: paymentProviderId,
     returnUrl,
   }),
+  updateEmailPreferences: () => ({ marketing: false }),
+  updateProductFeed: () => ({ enabled: true }),
+  previewEmailTemplate: () => ({ subject: 'Hello', title: 'Hello', body: 'Hello' }),
+  replaceEmailTemplate: () => ({ subject: 'Hello', title: 'Hello', body: 'Hello' }),
+  recordStorefrontEvent: () => ({ type: 'page_view', path: '/' }),
+  recordConsent: () => ({
+    consentId: NO_LINE,
+    analytics: false,
+    marketing: false,
+    region: 'opt_in',
+    version: 1,
+  }),
+  writeReview: ({ storeId }: StoreIdentifiers) => ({ rating: 5, authorName: 'Sam', body: storeId }),
+  updateProductMetafields: () => ({ values: {} }),
+  updateVariantMetafields: () => ({ values: {} }),
+  updateCollectionMetafields: () => ({ values: {} }),
+  updateCustomerMetafields: () => ({ values: {} }),
+  updateOrderMetafields: () => ({ values: {} }),
+  moderateReview: () => ({ status: 'published' }),
   fulfillOrder: () => ({ lines: [{ lineId: encodeTypeId('ol', NO_LINE), quantity: 1 }] }),
   refundOrder: () => ({ amount: { amount: 1 }, method: 'manual', reason: 'other' }),
   // Without a cart there is nothing to claim.
@@ -124,7 +156,7 @@ const VALID_BODIES: Readonly<
 export function namesStoreResource(route: RouteContract): boolean {
   return (
     storeScopeOf(route) === 'store-path' ||
-    /\{((product|collection|menu|page|blog)Handle|cartId|orderToken)\}/.test(route.path)
+    /\{((product|collection|menu|page|blog)Handle|cartId|orderToken|token)\}/.test(route.path)
   );
 }
 

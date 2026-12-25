@@ -78,6 +78,8 @@ test.describe.serial('cart', () => {
     const drawer = page.getByRole('dialog', { name: 'Your cart' });
 
     await page.goto(storeUrl(store.handle, `/products/${lantern.handle}`));
+    // The page's script runs: a click before it leads to the cart's page, which has its own test.
+    await expect(page.locator('form input[name="id"]')).toBeAttached();
     await page.getByRole('radio', { name: 'Blue', exact: true }).check();
     await page.getByRole('button', { name: 'Increase quantity' }).click();
     await page.getByRole('button', { name: 'Add to cart' }).click();
@@ -94,6 +96,7 @@ test.describe.serial('cart', () => {
 
     await page.goto(storeUrl(store.handle, `/products/${mug.handle}`));
     await expect(header.getByRole('link', { name: 'Cart 2 items' })).toBeVisible();
+    await expect(page.locator('form input[name="id"]')).toBeAttached();
     await page.getByRole('button', { name: 'Add to cart' }).click();
     await expect(drawer.getByText('Stoneware mug')).toBeVisible();
     await drawer.getByRole('link', { name: 'View cart' }).click();

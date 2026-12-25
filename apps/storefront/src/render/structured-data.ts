@@ -128,6 +128,16 @@ function productData(product: StorefrontProduct, { origin, t }: Place): JsonLd[]
     ...(product.productType === null ? {} : { category: product.productType }),
     ...(sku === null || sku === undefined ? {} : { sku }),
     offers,
+    // Of reviews by buyers, which the page shows (CAT-011).
+    ...(product.rating === null
+      ? {}
+      : {
+          aggregateRating: {
+            '@type': 'AggregateRating',
+            ratingValue: product.rating.average,
+            reviewCount: product.rating.count,
+          },
+        }),
   };
   return [
     data,

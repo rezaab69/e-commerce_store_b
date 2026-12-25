@@ -27,10 +27,12 @@ import { useTranslations } from 'use-intl';
 import { type AdminApi, type Customer, customerQuery, type MeStore } from '../api.ts';
 import { Section } from '../catalog/section.tsx';
 import { UnsavedChanges } from '../components/unsaved-changes.tsx';
-import { problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
+import { messageKeyOf, problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
+import { MetafieldsSection } from '../metafields/metafields-section.tsx';
 import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
 import { CustomerAddresses } from './customer-addresses.tsx';
+import { CustomerTimeline } from './customer-timeline.tsx';
 import {
   customerBody,
   customerFieldOf,
@@ -245,7 +247,21 @@ export function CustomerEditor({
           {customer === null ? (
             <p className="text-sm text-fg-muted">{t('addressesAfterCreate')}</p>
           ) : (
-            <CustomerAddresses api={api} store={store} customer={customer} editable={editable} />
+            <>
+              <CustomerAddresses api={api} store={store} customer={customer} editable={editable} />
+              <MetafieldsSection
+                api={api}
+                store={store}
+                ownerType="customer"
+                ownerId={customer.id}
+              />
+              <CustomerTimeline
+                api={api}
+                store={store}
+                customerId={customer.id}
+                version={version}
+              />
+            </>
           )}
         </div>
         {customer === null ? null : (
@@ -292,7 +308,10 @@ function ConsentRecord({ customer }: { readonly customer: Customer }): JSX.Eleme
   const formatters = useStoreFormatters();
   const { accepted, changedAt, source } = customer.marketing;
   if (changedAt === null || source === null) return <>{t('consentNever')}</>;
-  const values = { date: formatters.date(new Date(changedAt)), source: t(`sources.${source}`) };
+  const values = {
+    date: formatters.date(new Date(changedAt)),
+    source: t(`sources.${messageKeyOf(source)}`),
+  };
   return <>{accepted ? t('consentGiven', values) : t('consentWithdrawn', values)}</>;
 }
 

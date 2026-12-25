@@ -1,4 +1,5 @@
 import { money, type Uuid } from '@sb/core';
+import { unitsGot } from '@sb/pricing';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -32,6 +33,9 @@ const TEN_PERCENT: Discount = {
   startsAt: at('2026-12-01T00:00:00.000Z'),
   endsAt: null,
   enabled: true,
+  priority: 0,
+  combinesWith: [],
+  eligibility: { type: 'everyone' },
   usedCount: 0,
   version: 1,
   createdAt: NOW,
@@ -58,10 +62,20 @@ function evaluated(
     collections = new Map([[SHIRT, new Set([SUMMER])]]),
     now = NOW,
     subtotal = money(5_000, 'EUR'),
+    isMember = false,
   }: Partial<Parameters<typeof evaluateDiscount>[2] & { readonly basket: Basket }> = {},
 ): DiscountEvaluation {
   const discount = changes === null ? null : { ...TEN_PERCENT, ...changes };
-  return evaluateDiscount(discount, basket, { use, collections, subtotal, now });
+  return evaluateDiscount(discount, basket, {
+    use,
+    collections,
+    subtotal,
+    isMember,
+    now,
+    isOfferMet: ({ buyQuantity, getQuantity }, buy, get) =>
+      unitsGot({ buyQuantity, getQuantity, maxApplications: null, buy, get }, basket.lines).size >
+      0,
+  });
 }
 
 const refused = (refusal: DiscountRefusal) => ({ applicable: false, refusal });

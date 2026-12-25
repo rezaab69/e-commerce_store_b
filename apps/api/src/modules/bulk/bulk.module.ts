@@ -10,8 +10,10 @@ import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { S3ObjectStorage, storageSettingsOf } from '../../runtime/storage/s3-object-storage.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
 import { CatalogTransfer, CatalogWorkerModule } from '../catalog/index.ts';
+import { CustomersWorkerModule, CustomerTransfer } from '../customers/index.ts';
 import { InventoryTransfer, InventoryWorkerModule } from '../inventory/index.ts';
 import { MediaAccess, MediaImports, MediaWorkerModule } from '../media/index.ts';
+import { OrdersWorkerModule, OrderTransfer } from '../orders/index.ts';
 import { StoreDirectory, TenancyWorkerModule } from '../tenancy/index.ts';
 import {
   type BulkJobUseCases,
@@ -117,7 +119,14 @@ export class BulkModule {}
  * inventory modules, and cleans up each store's jobs every night.
  */
 @Module({
-  imports: [TenancyWorkerModule, MediaWorkerModule, CatalogWorkerModule, InventoryWorkerModule],
+  imports: [
+    TenancyWorkerModule,
+    MediaWorkerModule,
+    CatalogWorkerModule,
+    InventoryWorkerModule,
+    CustomersWorkerModule,
+    OrdersWorkerModule,
+  ],
   providers: [
     queueProvider('sb-worker-bulk'),
     storageProvider,
@@ -130,6 +139,8 @@ export class BulkModule {}
         MediaImports,
         MediaAccess,
         InventoryTransfer,
+        CustomerTransfer,
+        OrderTransfer,
         StoreDirectory,
       ],
       useFactory: (
@@ -138,6 +149,8 @@ export class BulkModule {}
         imports: MediaImports,
         access: MediaAccess,
         inventory: InventoryTransfer,
+        customers: CustomerTransfer,
+        orders: OrderTransfer,
         stores: StoreDirectory,
       ): BulkUseCases =>
         createBulkUseCases({
@@ -146,6 +159,8 @@ export class BulkModule {}
           catalog,
           media: new LibraryMedia(imports, access),
           inventory,
+          customers,
+          orders,
           currency: new RegistryStoreCurrency(stores),
         }),
     },

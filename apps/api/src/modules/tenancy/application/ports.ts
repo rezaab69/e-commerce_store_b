@@ -4,7 +4,11 @@ import type { Entitlements } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { NotificationDocument } from '../domain/notification-settings.ts';
 import type { CheckoutDocument } from '../domain/checkout-settings.ts';
+import type { InvoiceDocument } from '../domain/invoice-settings.ts';
+import type { ReviewDocument } from '../domain/review-settings.ts';
+import type { TrackingDocument } from '../domain/tracking-settings.ts';
 import type { GeneralDocument, WeightUnit } from '../domain/general-settings.ts';
 import type { StoreLifecycleChange, StoreStatus } from '../domain/lifecycle.ts';
 
@@ -381,9 +385,7 @@ export interface CustomerAccountsRecord {
 }
 
 /** Settings → Notifications (NTF-001), as `store_settings` holds them. */
-export interface NotificationSettingsRecord {
-  /** Empty for the store's own name. */
-  readonly senderName: string;
+export interface NotificationSettingsRecord extends NotificationDocument {
   readonly version: number;
 }
 
@@ -395,6 +397,21 @@ export interface StorefrontSettingsRecord {
   readonly isPasswordEnabled: boolean;
   /** `null` while no password was ever set. */
   readonly passwordHash: string | null;
+  readonly version: number;
+}
+
+/** Settings → Tracking & consent (SFR-011, SFR-012), as `store_settings` holds them. */
+export interface TrackingSettingsRecord extends TrackingDocument {
+  readonly version: number;
+}
+
+/** Settings → Invoices (ORD-006), as `store_settings` holds them. */
+export interface InvoiceSettingsRecord extends InvoiceDocument {
+  readonly version: number;
+}
+
+/** What a store does with reviews (CAT-011), as `store_settings` holds it. */
+export interface ReviewSettingsRecord extends ReviewDocument {
   readonly version: number;
 }
 
@@ -449,6 +466,27 @@ export interface StoreSettingsRepository {
   ): Promise<StorefrontSettingsRecord | null>;
   /** Turns the storefront's password off, whatever the version: the store launches. */
   openStorefront(now: Date): Promise<void>;
+  readTracking(): Promise<TrackingSettingsRecord | null>;
+  /** `null` when the row has another version by now. */
+  writeTracking(
+    settings: TrackingDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<TrackingSettingsRecord | null>;
+  readInvoices(): Promise<InvoiceSettingsRecord | null>;
+  /** `null` when the row has another version by now. */
+  writeInvoices(
+    settings: InvoiceDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<InvoiceSettingsRecord | null>;
+  readReviews(): Promise<ReviewSettingsRecord | null>;
+  /** `null` when the row has another version by now. */
+  writeReviews(
+    settings: ReviewDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<ReviewSettingsRecord | null>;
   readCheckout(): Promise<CheckoutSettingsRecord | null>;
   /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
   writeCheckout(

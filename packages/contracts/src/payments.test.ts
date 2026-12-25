@@ -52,7 +52,10 @@ describe('payment methods in the contracts (PAY-003, PAY-006, PAY-007)', () => {
   });
 
   it('never echoes a rejected credential in the message', () => {
-    const parsed = updatePaymentProvider.body.safeParse({ credentials: { merchantId: 'sk-1234' } });
+    const parsed = updatePaymentProvider.body.safeParse({
+      credentials: { merchantId: 'sk-1234!' },
+    });
+    expect(parsed.success).toBe(false);
 
     expect(JSON.stringify(parsed.error?.issues)).not.toContain('sk-1234');
   });

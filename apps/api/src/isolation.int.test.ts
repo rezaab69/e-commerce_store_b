@@ -27,6 +27,7 @@ import { z } from 'zod';
 
 import { AppModule } from './app.module.ts';
 import { loadApiEnv } from './env.ts';
+import { KeyedMarketingTokens } from './modules/customers/infrastructure/marketing-tokens.ts';
 import { TenantRepository } from './runtime/database/tenant-repository.ts';
 import { UnitOfWork } from './runtime/database/unit-of-work.ts';
 import { createHttpApp } from './runtime/http/http-app.ts';
@@ -247,6 +248,73 @@ async function taxRateOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+/** A draft order with an item of its own (P6-WP7). */
+async function draftOrderOf(merchant: Merchant): Promise<string> {
+  const created = await call('POST', `/admin/v1/stores/${merchant.storeId}/draft-orders`, {
+    cookie: merchant.cookie,
+    body: {
+      email: `${merchant.storeUuid}@example.com`,
+      lines: [{ title: `Of ${merchant.storeId}`, quantity: 1, price: { amount: 100 } }],
+    },
+  });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
+/** Where the store's orders are collected; made again once a route has deleted it. */
+async function deliveryOptionOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/shipping/delivery-options`;
+  const { cookie } = merchant;
+  const options = await call('GET', path, { cookie });
+  const existing = (options.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const body = { kind: 'pickup', name: `At ${merchant.storeId}`, price: { amount: 0 } };
+  const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
+/** A field of the store's own, made again once a route has deleted it. */
+async function metafieldOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/metafield-definitions`;
+  const { cookie } = merchant;
+  const fields = await call('GET', path, { cookie });
+  const existing = (fields.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const body = {
+    ownerType: 'product',
+    key: 'care',
+    type: 'text',
+    name: merchant.storeId,
+    description: '',
+    rules: { min: null, max: null, choices: [] },
+    isVisible: true,
+  };
+  const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
+/**
+ * A review of the product by the shopper of the store's order, which is made to be of this product:
+ * the order is made once, and a product for every case.
+ */
+async function reviewOf(merchant: Merchant, orderId: string, productId: string): Promise<string> {
+  const [order, product] = [decodeTypeId('ord', orderId), decodeTypeId('prod', productId)];
+  if (!order.ok || !product.ok) throw new Error(`${orderId} ${productId}`);
+  await system.query('update tenant.order_lines set product_id = $2 where order_id = $1', [
+    order.value,
+    product.value,
+  ]);
+  const { rows } = await system.query<{ id: Uuid }>(
+    `insert into tenant.reviews (store_id, product_id, order_id, status, rating, title, body,
+       author_name, suspicions, created_at, updated_at)
+     values ($1, $2, $3, 'published', 5, '', $4, 'Sam', '{}', now(), now()) returning id`,
+    [merchant.storeUuid, product.value, order.value, merchant.storeId],
+  );
+  return encodeTypeId('rev', rows[0]?.id ?? order.value);
+}
+
 /** The store's payment method, made again once a route has deleted it. */
 async function paymentMethodOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/payments/providers`;
@@ -258,6 +326,30 @@ async function paymentMethodOf(merchant: Merchant): Promise<string> {
   const created = await call('POST', path, { cookie, body });
   expect(created.status, created.text).toBe(201);
   return String(created.body.id);
+}
+
+/** The store's segment, made again once a route has deleted it. */
+async function segmentOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/segments`;
+  const { cookie } = merchant;
+  const segments = await call('GET', path, { cookie });
+  const existing = (segments.body.data as { id: string }[])[0];
+  if (existing !== undefined) return existing.id;
+  const conditions = [{ field: 'ordersCount', relation: 'at_least', value: 0 }];
+  const created = await call('POST', path, {
+    cookie,
+    body: { name: merchant.storeId, conditions },
+  });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
+/** The token of the link that a marketing email to the customer ends with. */
+function marketingTokenOf(merchant: Merchant, customerId: string): string {
+  const decoded = decodeTypeId('cus', customerId);
+  if (!decoded.ok) throw new Error(`not a customer: ${customerId}`);
+  const tokens = new KeyedMarketingTokens(env.PREVIEW_TOKEN_KEYS);
+  return tokens.create(merchant.storeUuid, decoded.value);
 }
 
 interface OwnOrder {
@@ -485,15 +577,28 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   });
   expect(policy.status, policy.text).toBe(200);
   const { shippingZoneId, shippingRateId } = await shippingOf(merchant);
+  // A feed that was made once: only its address is asked for.
+  await system.query(
+    `insert into tenant.product_feeds (store_id, channel, is_enabled, file_key, generated_at, created_at, updated_at)
+     values ($1, 'google', true, $2, now(), now(), now())
+     on conflict (store_id, channel) do nothing`,
+    [merchant.storeUuid, `stores/${merchant.storeUuid}/feeds/google.xml`],
+  );
+  const order = await orderOf(merchant);
   return {
     ...(await contentOf(merchant)),
     shippingZoneId,
     shippingRateId,
     taxRateId: await taxRateOf(merchant),
+    draftOrderId: await draftOrderOf(merchant),
+    deliveryOptionId: await deliveryOptionOf(merchant),
+    documentType: 'packing_slip',
     discountId: await discountOf(merchant),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',
-    ...(await orderOf(merchant)),
+    ...order,
+    metafieldDefinitionId: await metafieldOf(merchant),
+    reviewId: await reviewOf(merchant, order.orderId, productId),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
@@ -506,6 +611,9 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     resource: 'products',
     // A type of email: each store's look like itself.
     type: 'order_confirmation',
+    report: 'sales_by_day',
+    channel: 'google',
+    locale: 'en',
     cartId: String(cart.body.id),
     lineId: String((cart.body.lines as { id: string }[])[0]?.id),
     variantId,
@@ -513,6 +621,8 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     customerId,
     addressId: String(address.body.id),
     customerToken,
+    segmentId: await segmentOf(merchant),
+    token: marketingTokenOf(merchant, customerId),
     storeId: merchant.storeId,
     userId: merchant.userId,
     invitationId: String(invited.body.id),
@@ -757,7 +867,8 @@ describe('the database layer alone (P1.3.5)', () => {
       await new UnfilteredCounters(units.scope).list(),
     ]);
 
-    expect(filtered).toHaveLength(2);
+    // The numbers of its orders, its invoices and its draft orders.
+    expect(filtered).toHaveLength(3);
     expect(unfiltered).toEqual(filtered);
   });
 });

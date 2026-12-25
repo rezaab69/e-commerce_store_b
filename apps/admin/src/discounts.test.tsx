@@ -121,6 +121,10 @@ describe('Discounts (DSC-001, P4.5.5)', () => {
         usageLimit: 50,
         usageLimitPerCustomer: null,
         endsAt: null,
+        buyXGetY: null,
+        eligibility: { type: 'everyone' },
+        priority: 0,
+        combinesWith: [],
       },
     });
   });
@@ -228,5 +232,149 @@ describe('Discounts (DSC-001, P4.5.5)', () => {
     );
     expect(screen.queryByRole('button', { name: 'Add products' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete discount' })).toBeNull();
+  });
+});
+
+describe('Automatic discounts and offers (P6-WP2)', () => {
+  const offer = {
+    ...DISCOUNT,
+    code: '',
+    automatic: true,
+    title: 'A bulb with every lamp',
+    value: { kind: 'percentage' as const, percentageBps: 10_000 },
+    buyXGetY: {
+      buyQuantity: 1,
+      getQuantity: 2,
+      maxUsesPerOrder: null,
+      get: { type: 'order' as const },
+    },
+    eligibility: {
+      type: 'segments' as const,
+      items: [{ id: 'seg_01h455vb4pex5vsknk084sn02q', title: 'Big spenders' }],
+    },
+    priority: 3,
+    combinesWith: ['shipping' as const],
+  };
+
+  it('are listed by their title, and say what they give', async () => {
+    const api = fakeApi({
+      listDiscounts: () =>
+        Promise.resolve({ data: [offer], page: { nextCursor: null, hasMore: false } }),
+    });
+    renderAdmin(DISCOUNTS, api);
+    expect(await screen.findByRole('link', { name: 'A bulb with every lamp' })).toBeTruthy();
+    expect(screen.getByText('Automatic')).toBeTruthy();
+    expect(screen.getByText('Buy 1, get 2 free')).toBeTruthy();
+  });
+
+  it('are created with what is bought and got, whom they are for and what they combine with', async () => {
+    const api = fakeApi({ createDiscount: () => Promise.resolve(offer) });
+    const { user } = renderAdmin(`${DISCOUNTS}/new`, api);
+    const choose = async (field: string, option: string) => {
+      await user.click(screen.getByRole('combobox', { name: field }));
+      await user.click(await screen.findByRole('option', { name: option }));
+    };
+    await screen.findByLabelText('Discount code');
+    await choose('Method', 'Automatic');
+    expect(screen.queryByLabelText('Discount code')).toBeNull();
+    await choose('Type', 'Buy X, get Y');
+    await choose('For', 'Customers in segments');
+    await user.click(screen.getByRole('button', { name: 'Create discount' }));
+    expect(await screen.findByText('An automatic discount needs a name.')).toBeTruthy();
+    expect(screen.getAllByText('Enter how many.')).toHaveLength(2);
+    expect(
+      screen.getByText('Choose at least one segment.', { selector: '[role=alert]' }),
+    ).toBeTruthy();
+    expect(api.createDiscount).not.toHaveBeenCalled();
+
+    await user.type(screen.getByLabelText('Name shown to shoppers'), 'A bulb with every lamp');
+    await user.type(screen.getByLabelText('Shoppers buy (items)'), '1');
+    await user.type(screen.getByLabelText('They get (items)'), '2');
+    await user.type(screen.getByLabelText('Percentage off each'), '100');
+    await user.click(screen.getByRole('button', { name: 'Add segments' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(await within(dialog).findByRole('checkbox', { name: /Big spenders/ }));
+    await user.click(within(dialog).getByRole('button', { name: 'Add segments' }));
+    await user.click(screen.getByLabelText('Combines with free shipping'));
+    await user.click(screen.getByRole('button', { name: 'Create discount' }));
+    await waitFor(() => {
+      expect(api.createDiscount).toHaveBeenCalledWith({
+        params: { storeId: IDS.store },
+        body: expect.objectContaining({
+          code: '',
+          title: 'A bulb with every lamp',
+          value: { kind: 'percentage', percentageBps: 10_000 },
+          target: { type: 'order' },
+          buyXGetY: {
+            buyQuantity: 1,
+            getQuantity: 2,
+            get: { type: 'order' },
+            maxUsesPerOrder: null,
+          },
+          eligibility: { type: 'segments', ids: ['seg_01h455vb4pex5vsknk084sn02q'] },
+          combinesWith: ['shipping'],
+        }) as unknown,
+      });
+    });
+  });
+
+  it('keep what they are when only something else is changed', async () => {
+    const api = fakeApi({
+      getDiscount: () => Promise.resolve(offer),
+      updateDiscount: () => Promise.resolve({ ...offer, version: 4 }),
+    });
+    const { user } = renderAdmin(PAGE, api);
+    const priority = await screen.findByLabelText('Order of trying');
+    await user.clear(priority);
+    await user.type(priority, '1');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(api.updateDiscount).toHaveBeenCalledWith(
+        expect.objectContaining({
+          body: expect.objectContaining({
+            priority: 1,
+            value: offer.value,
+            buyXGetY: offer.buyXGetY,
+            eligibility: { type: 'segments', ids: [offer.eligibility.items[0]?.id] },
+            combinesWith: ['shipping'],
+          }) as unknown,
+        }),
+      );
+    });
+  });
+
+  it('are reported by the orders that have them (DSC-006)', async () => {
+    const eur = (amount: number) => ({ amount, currency: 'EUR' });
+    const api = fakeApi({
+      getDiscountReport: ({ query }) =>
+        Promise.resolve({
+          ...query,
+          currency: 'EUR',
+          data: [
+            {
+              discountId: DISCOUNT.id,
+              code: '',
+              title: 'Summer sale',
+              ordersCount: 12,
+              discountTotal: eur(4_500),
+              revenue: eur(98_000),
+            },
+          ],
+        }),
+    });
+    const { router, user } = renderAdmin(`${DISCOUNTS}/report?from=2026-12-01&to=2026-12-24`, api);
+    const table = await screen.findByRole('table', { name: 'Discount usage' });
+    for (const text of ['Summer sale', 'Automatic', '12', '€45.00', '€980.00']) {
+      expect(within(table).getByText(text)).toBeTruthy();
+    }
+    expect(api.getDiscountReport).toHaveBeenCalledWith(
+      { params: { storeId: IDS.store }, query: { from: '2026-12-01', to: '2026-12-24' } },
+      expect.anything(),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Period' }));
+    await user.click(await screen.findByRole('option', { name: 'Last 7 days' }));
+    await waitFor(() => {
+      expect(router.state.location.search).toEqual({ days: '7' });
+    });
   });
 });

@@ -15,7 +15,14 @@ export interface OrderState {
   readonly fulfillmentStatus: FulfillmentStatus;
 }
 
-export const ORDER_ACTIONS = ['cancel', 'archive', 'unarchive', 'mark_paid'] as const;
+export const ORDER_ACTIONS = [
+  'cancel',
+  'archive',
+  'unarchive',
+  'mark_paid',
+  'capture',
+  'void',
+] as const;
 
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
@@ -24,8 +31,8 @@ export function transition(state: OrderState, action: OrderAction): OrderState |
   const { status, financialStatus, fulfillmentStatus } = state;
   switch (action) {
     case 'cancel':
-      // What was sent cannot be called back. An authorization is held at the provider, who would
-      // have to be asked to void it; the checkout takes the money at once, so none is left so.
+      // What was sent cannot be called back. A payment that is held has to be given up at its
+      // provider first (`void`).
       if (status !== 'open' || fulfillmentStatus === 'fulfilled') return null;
       if (financialStatus === 'authorized') return null;
       return {
@@ -41,6 +48,15 @@ export function transition(state: OrderState, action: OrderAction): OrderState |
     case 'mark_paid':
       return status !== 'cancelled' && financialStatus === 'pending'
         ? { ...state, financialStatus: 'paid' }
+        : null;
+    // What a held payment becomes once its provider has done it (PAY-009).
+    case 'capture':
+      return status !== 'cancelled' && financialStatus === 'authorized'
+        ? { ...state, financialStatus: 'paid' }
+        : null;
+    case 'void':
+      return status !== 'cancelled' && financialStatus === 'authorized'
+        ? { ...state, financialStatus: 'voided' }
         : null;
   }
 }

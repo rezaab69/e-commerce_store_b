@@ -10,6 +10,14 @@ import {
   INITIAL_CART_STATE,
 } from './cart-store.ts';
 
+/** Told to the page when something was put into the cart: what the runtime measures it by (P6.5.2). */
+export const CART_ADDED_EVENT = 'sb:cart-added';
+
+export interface CartAdded {
+  readonly variantId: string;
+  readonly quantity: number;
+}
+
 let shared: CartStore | null = null;
 
 /** The page's cart, made when a component first needs it in the browser. */
@@ -32,7 +40,16 @@ export function resetPageCart(): void {
 
 /** What `useCart` does; each may be called from an event handler or an effect. */
 const ACTIONS = Object.freeze({
-  add: ((input) => pageCart().add(input)) satisfies CartStore['add'],
+  add: (async (input) => {
+    const outcome = await pageCart().add(input);
+    if (outcome.ok) {
+      const { variantId, quantity } = input;
+      window.dispatchEvent(
+        new CustomEvent<CartAdded>(CART_ADDED_EVENT, { detail: { variantId, quantity } }),
+      );
+    }
+    return outcome;
+  }) satisfies CartStore['add'],
   setQuantity: ((lineId, quantity) =>
     pageCart().setQuantity(lineId, quantity)) satisfies CartStore['setQuantity'],
   remove: (lineId: string) => pageCart().setQuantity(lineId, 0),

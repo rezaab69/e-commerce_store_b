@@ -20,7 +20,8 @@ export class NotCsv extends Error {
 }
 
 /** Fields and records past these are not accepted: a hostile file cannot fill memory. */
-const LIMITS = { maxFieldLength: 65_536, maxFields: 64 };
+// Other platforms write a column for each attribute and piece of metadata: hundreds of them.
+const LIMITS = { maxFieldLength: 65_536, maxFields: 1_024 };
 
 /** The records of the bytes, as they arrive. */
 export async function* csvRows(body: AsyncIterable<Uint8Array>): AsyncGenerator<CsvRow> {
@@ -99,6 +100,17 @@ export function jobFileKey(
   file: 'input' | 'result' | 'errors',
 ): string {
   return `stores/${storeId}/bulk/${jobId}/${file}.csv`;
+}
+
+/** The redirects from the old addresses of products, as the redirects' import takes them. */
+export async function writeRedirects(
+  writer: FileWriter,
+  redirects: readonly (readonly [from: string, to: string])[],
+): Promise<void> {
+  const file = new CsvFileWriter(writer);
+  await file.write(['from', 'to']);
+  for (const redirect of redirects) await file.write(redirect);
+  await file.finish();
 }
 
 /** The error report: one row per issue, in the order they were found. */

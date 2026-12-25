@@ -3,7 +3,7 @@
 // host or the store, and a preview token passed on in draft mode. Answers without a preview token
 // go through the storefront's cache; drafts never do (storefront §11).
 import { type ApiClient, createApiClient } from '@sb/api-client';
-import { PREVIEW_TOKEN_HEADER, STOREFRONT_ROUTES } from '@sb/contracts';
+import { PREVIEW_TOKEN_HEADER, THEME_DATA_ROUTES } from '@sb/contracts';
 import {
   type KeyRing,
   SERVICE_TOKEN,
@@ -21,7 +21,7 @@ interface AnswerCache {
   ): Promise<Response>;
 }
 
-export type StoreApi = ApiClient<typeof STOREFRONT_ROUTES>;
+export type StoreApi = ApiClient<typeof THEME_DATA_ROUTES>;
 
 export interface StoreApiOptions {
   readonly baseUrl: string;
@@ -66,5 +66,5 @@ export function createStoreApi({
     const url = input instanceof Request ? input.url : String(input);
     return cache.get(cacheKeyOf(claims, url), send, 'storeId' in claims ? claims.storeId : null);
   };
-  return createApiClient(STOREFRONT_ROUTES, { baseUrl, fetch: signedFetch });
+  return createApiClient(THEME_DATA_ROUTES, { baseUrl, fetch: signedFetch });
 }

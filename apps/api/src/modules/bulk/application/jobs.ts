@@ -2,6 +2,7 @@
 // or export, confirming an import's upload, reading jobs and cancelling them. They run in the
 // store's unit of work, which the tenant interceptor opened after checking `products:read`; each
 // kind then needs its own permission. Jobs run in the worker once the unit has committed.
+import type { ImportMapping, ImportSource } from '@sb/contracts';
 import { type AppError, appError, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
 import { jobFileKey } from './files.ts';
@@ -28,14 +29,23 @@ const PERMISSION_TO_CREATE: Readonly<Record<BulkJobKind, string>> = Object.freez
   product_export: 'products:read',
   inventory_import: 'inventory:write',
   inventory_export: 'inventory:read',
+  customer_import: 'customers:write',
+  customer_export: 'customers:export',
+  order_export: 'orders:read',
 });
 
-/** The permission to see each kind of job, besides the route's `products:read`. */
+/**
+ * The permission to see each kind of job, besides the route's `products:read`. The files of
+ * customer jobs hold their contact details: seeing one takes what starting it takes.
+ */
 const PERMISSION_TO_SEE: Readonly<Record<BulkJobKind, string>> = Object.freeze({
   product_import: 'products:read',
   product_export: 'products:read',
   inventory_import: 'inventory:read',
   inventory_export: 'inventory:read',
+  customer_import: 'customers:write',
+  customer_export: 'customers:export',
+  order_export: 'orders:read',
 });
 
 const KINDS: readonly BulkJobKind[] = [
@@ -43,6 +53,9 @@ const KINDS: readonly BulkJobKind[] = [
   'product_export',
   'inventory_import',
   'inventory_export',
+  'customer_import',
+  'customer_export',
+  'order_export',
 ];
 
 /** Upload slots and download links are valid this long. */
@@ -73,13 +86,21 @@ export interface BulkJobView extends BulkJobRecord {
   readonly errorReport: Download | null;
 }
 
+export type ImportKind = 'product_import' | 'inventory_import' | 'customer_import';
+
 export type CreateRequest =
   | {
-      readonly kind: 'product_import' | 'inventory_import';
+      readonly kind: ImportKind;
       readonly file: { readonly filename: string; readonly byteSize: number };
       readonly dryRun: boolean;
+      readonly source?: ImportSource;
+      readonly columns?: ImportMapping | undefined;
+      readonly amountsIn?: 'currency' | 'toman';
     }
-  | { readonly kind: 'product_export'; readonly filters: Readonly<Record<string, string>> }
+  | {
+      readonly kind: 'product_export' | 'customer_export' | 'order_export';
+      readonly filters: Readonly<Record<string, string>>;
+    }
   | { readonly kind: 'inventory_export'; readonly locationId: Uuid | null };
 
 interface CreatedJob {
@@ -91,6 +112,16 @@ interface CreatedJob {
   } | null;
 }
 
+const EXPORTED: Readonly<Record<BulkJobKind, string>> = Object.freeze({
+  product_import: 'products',
+  product_export: 'products',
+  inventory_import: 'inventory',
+  inventory_export: 'inventory',
+  customer_import: 'customers',
+  customer_export: 'customers',
+  order_export: 'orders',
+});
+
 /** The name a file is downloaded as. */
 function downloadName(job: BulkJobRecord, file: 'result' | 'errors'): string {
   const day = job.createdAt.toISOString().slice(0, 10);
@@ -98,7 +129,9 @@ function downloadName(job: BulkJobRecord, file: 'result' | 'errors'): string {
     const base = (job.params.filename ?? job.kind).replace(/\.csv$/iu, '');
     return `${base}-errors.csv`;
   }
-  return job.kind === 'product_export' ? `products-${day}.csv` : `inventory-${day}.csv`;
+  // What an import leaves behind is the redirects from the products' old addresses.
+  if (job.kind === 'product_import') return `redirects-${day}.csv`;
+  return `${EXPORTED[job.kind]}-${day}.csv`;
 }
 
 abstract class BulkUseCase {
@@ -154,14 +187,25 @@ class CreateBulkJob extends BulkUseCase {
     if (!actor.may(permission)) return { ok: false, error: forbidden(permission) };
     const now = this.deps.clock.now();
     const id = this.deps.ids.next();
-    const isImport = request.kind === 'product_import' || request.kind === 'inventory_import';
+    const isImport = 'file' in request;
     let params: BulkParams;
     switch (request.kind) {
       case 'product_import':
       case 'inventory_import':
-        params = { filename: request.file.filename, byteSize: request.file.byteSize };
+      case 'customer_import':
+        params = {
+          filename: request.file.filename,
+          byteSize: request.file.byteSize,
+          ...(request.source === undefined || request.source === 'storebuilder'
+            ? {}
+            : { source: request.source }),
+          ...(request.columns === undefined ? {} : { columns: request.columns }),
+          ...(request.amountsIn === 'toman' ? { amountsIn: request.amountsIn } : {}),
+        };
         break;
       case 'product_export':
+      case 'customer_export':
+      case 'order_export':
         params = { filters: request.filters };
         break;
       case 'inventory_export':

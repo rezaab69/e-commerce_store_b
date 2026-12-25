@@ -7,15 +7,17 @@ import type { Uuid } from '@sb/core';
 import type { NotificationType } from '../domain/notification.ts';
 import type { NotificationDependencies } from './ports.ts';
 
-export type OrderHappening = 'placed' | 'cancelled' | 'fulfilled' | 'tracking_changed' | 'refunded';
+export type OrderHappening =
+  'placed' | 'cancelled' | 'fulfilled' | 'tracking_changed' | 'refunded' | 'capture_due';
 
-const FOR_THE_SHOPPER: Readonly<Record<OrderHappening, NotificationType>> = Object.freeze({
-  placed: 'order_confirmation',
-  cancelled: 'order_cancelled',
-  fulfilled: 'shipping_confirmation',
-  tracking_changed: 'shipping_update',
-  refunded: 'order_refunded',
-});
+const FOR_THE_SHOPPER: Readonly<Record<Exclude<OrderHappening, 'capture_due'>, NotificationType>> =
+  Object.freeze({
+    placed: 'order_confirmation',
+    cancelled: 'order_cancelled',
+    fulfilled: 'shipping_confirmation',
+    tracking_changed: 'shipping_update',
+    refunded: 'order_refunded',
+  });
 
 export interface OrderNews {
   readonly eventId: Uuid;
@@ -24,6 +26,8 @@ export interface OrderNews {
   /** The shipment or the refund. */
   readonly detailId: Uuid | null;
   readonly shopperEmail: string;
+  /** Whether the shopper collects it (FUL-004): what was sent is then ready for them. */
+  readonly isPickup: boolean;
 }
 
 export class AnnounceOrders {
@@ -35,21 +39,31 @@ export class AnnounceOrders {
 
   /** How many emails were asked for. */
   async execute(storeId: Uuid, news: OrderNews): Promise<number> {
-    const { what, shopperEmail } = news;
-    const shopper = await this.#ask(news, FOR_THE_SHOPPER[what], shopperEmail, 'shopper');
+    const { what, shopperEmail, isPickup } = news;
+    if (what === 'capture_due') return this.#tellStaff(storeId, news, 'staff_capture_reminder');
+    const type = what === 'fulfilled' && isPickup ? 'ready_for_pickup' : FOR_THE_SHOPPER[what];
+    const shopper = await this.#ask(news, type, shopperEmail, 'shopper');
     if (what !== 'placed') return shopper;
-    let asked = shopper;
-    for (const { userId, email } of await this.#toldOfOrders(storeId)) {
-      asked += await this.#ask(news, 'staff_new_order', email, userId);
-    }
-    return asked;
+    return shopper + (await this.#tellStaff(storeId, news, 'staff_new_order'));
   }
 
   /** Staff who may see orders and want to be told of new ones: owners unless they said no. */
   async #toldOfOrders(storeId: Uuid) {
-    const chosen = await this.#deps.preferences().newOrder();
+    const chosen = await this.#deps.preferences().all();
     const staff = await this.#deps.stores.staff(storeId);
-    return staff.filter(({ userId, owner }) => chosen.get(userId) ?? owner);
+    return staff.filter(({ userId, owner }) => chosen.get(userId)?.newOrder ?? owner);
+  }
+
+  async #tellStaff(
+    storeId: Uuid,
+    news: OrderNews,
+    type: 'staff_new_order' | 'staff_capture_reminder',
+  ): Promise<number> {
+    let asked = 0;
+    for (const { userId, email } of await this.#toldOfOrders(storeId)) {
+      asked += await this.#ask(news, type, email, userId);
+    }
+    return asked;
   }
 
   async #ask(
@@ -74,6 +88,41 @@ export class AnnounceOrders {
     if (!added) return 0;
     await this.#deps.requests.request(id);
     return 1;
+  }
+}
+
+/** What runs out (INV-005): one email a day at most to each of the staff who want to know. */
+export class AnnounceLowStock {
+  readonly #deps: NotificationDependencies;
+
+  constructor(deps: NotificationDependencies) {
+    this.#deps = deps;
+  }
+
+  /** Owners unless they said no, and staff who said yes; how many emails were asked for. */
+  async execute(storeId: Uuid, digestId: Uuid): Promise<number> {
+    const chosen = await this.#deps.preferences().all();
+    let asked = 0;
+    for (const { userId, email, owner } of await this.#deps.stores.staff(storeId)) {
+      if (!(chosen.get(userId)?.lowStock ?? owner)) continue;
+      const id = this.#deps.ids.next();
+      const added = await this.#deps.emails().add(
+        {
+          id,
+          type: 'staff_low_stock',
+          isTest: false,
+          toEmail: email,
+          related: { type: 'low_stock', id: digestId },
+          detailId: null,
+          dedupeKey: `low_stock:${digestId}:${userId}`,
+        },
+        this.#deps.clock.now(),
+      );
+      if (!added) continue;
+      await this.#deps.requests.request(id);
+      asked += 1;
+    }
+    return asked;
   }
 }
 
