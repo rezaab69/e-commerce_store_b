@@ -34,7 +34,7 @@ import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/htt
 import { encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
-import { ShownPolicies } from '../../content/index.ts';
+import { ShownContent, ShownPolicies } from '../../content/index.ts';
 import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
 import { type ResolvedMenuItem, StorefrontMenus } from '../application/storefront-menus.ts';
 import { StorefrontReads } from '../application/storefront-reads.ts';
@@ -46,7 +46,7 @@ import {
   productTags,
   summaryBody,
 } from './storefront-bodies.ts';
-import { GetCheckoutSettings, GetCustomerAccounts } from '../../tenancy/index.ts';
+import { GetCheckoutSettings, GetCustomerAccounts, StorefrontDoor } from '../../tenancy/index.ts';
 import {
   cursorKeyOf,
   cursorValuesOf,
@@ -71,6 +71,11 @@ function menuItemBody(item: ResolvedMenuItem): StorefrontMenuItem {
   return { title: item.title, href: item.href, items: item.items.map(menuItemBody) };
 }
 
+/** Whether the platform's own storefront asks, with a service token. */
+function isFirstParty({ actor }: StorefrontCaller['context']): boolean {
+  return actor.kind === 'storefront' && actor.client === 'first_party';
+}
+
 @Controller()
 export class StorefrontController {
   readonly #reads: StorefrontReads;
@@ -80,6 +85,8 @@ export class StorefrontController {
   readonly #accounts: GetCustomerAccounts;
   readonly #checkout: GetCheckoutSettings;
   readonly #policies: ShownPolicies;
+  readonly #content: ShownContent;
+  readonly #door: StorefrontDoor;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
@@ -89,7 +96,11 @@ export class StorefrontController {
     @Inject(GetCustomerAccounts) accounts: GetCustomerAccounts,
     @Inject(GetCheckoutSettings) checkout: GetCheckoutSettings,
     @Inject(ShownPolicies) policies: ShownPolicies,
+    @Inject(ShownContent) content: ShownContent,
+    @Inject(StorefrontDoor) door: StorefrontDoor,
   ) {
+    this.#door = door;
+    this.#content = content;
     this.#policies = policies;
     this.#accounts = accounts;
     this.#checkout = checkout;
@@ -113,12 +124,16 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const { theme, accounts, checkout, policies } = await this.#units.run(context, async () => ({
-      theme: await this.#themes.published(),
-      accounts: await this.#accounts.execute(),
-      checkout: await this.#checkout.execute(),
-      policies: await this.#policies.types(),
-    }));
+    const { theme, accounts, checkout, policies, door } = await this.#units.run(
+      context,
+      async () => ({
+        theme: await this.#themes.published(),
+        accounts: await this.#accounts.execute(),
+        checkout: await this.#checkout.execute(),
+        policies: await this.#policies.types(),
+        door: await this.#door.current(profile.id),
+      }),
+    );
     const reference =
       theme === null
         ? null
@@ -150,6 +165,10 @@ export class StorefrontController {
           termsRequired: checkout.termsRequired,
         },
         policies: [...policies],
+        home: { ...door.home },
+        isPasswordProtected: door.accessKey !== null,
+        // A headless storefront has its own door.
+        accessKey: isFirstParty(context) ? door.accessKey : null,
       },
       reference === null ? [] : [cacheTags.theme(reference.id)],
     );
@@ -316,7 +335,9 @@ export class StorefrontController {
     @CurrentStorefront() caller: StorefrontCaller,
   ): Answer<typeof getStorefrontSitemap> {
     // A product that is published or hidden changes the counts: they are fresh for a moment.
-    return this.#answer(caller, await this.#reads.shownCounts(caller.context), [], 'brief');
+    const catalog = await this.#reads.shownCounts(caller.context);
+    const content = await this.#units.run(caller.context, () => this.#content.counts());
+    return this.#answer(caller, { ...catalog, ...content }, [], 'brief');
   }
 
   @Endpoint(listStorefrontSitemapEntries)
@@ -324,10 +345,12 @@ export class StorefrontController {
     @CurrentStorefront() caller: StorefrontCaller,
     @ContractInput() { params, query }: RouteInput<typeof listStorefrontSitemapEntries>,
   ): Answer<typeof listStorefrontSitemapEntries> {
-    const entries = await this.#reads.sitemapEntries(caller.context, params.resource, {
-      offset: (query.page - 1) * SITEMAP_PAGE_SIZE,
-      limit: SITEMAP_PAGE_SIZE,
-    });
+    const { resource } = params;
+    const page = { offset: (query.page - 1) * SITEMAP_PAGE_SIZE, limit: SITEMAP_PAGE_SIZE };
+    const entries =
+      resource === 'products' || resource === 'collections'
+        ? await this.#reads.sitemapEntries(caller.context, resource, page)
+        : await this.#units.run(caller.context, () => this.#content.entries(resource, page));
     const data = entries.map(({ handle, updatedAt }) => ({
       handle,
       updatedAt: updatedAt.toISOString(),
@@ -357,6 +380,8 @@ export class StorefrontController {
         ...menu.collections.map((collection) =>
           cacheTags.collection(encodeTypeId(ID_PREFIXES.collection, collection)),
         ),
+        ...menu.pages.map((page) => cacheTags.page(encodeTypeId(ID_PREFIXES.page, page))),
+        ...menu.blogs.map((blog) => cacheTags.blog(encodeTypeId(ID_PREFIXES.blog, blog))),
       ],
     );
   }

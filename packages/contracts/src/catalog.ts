@@ -9,6 +9,7 @@ import { expandParam, idsFilter, listOf, pageQuery, searchParam, sortParam } fro
 import { MediaId, MediaImage } from './media.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
+import { TemplateSuffix } from './template-suffix.ts';
 import { StoreId } from './tenancy.ts';
 
 const tags = ['Products'];
@@ -173,6 +174,7 @@ const productFields = {
   productType: z.string().nullable(),
   tags: z.array(z.string()),
   seo: Seo,
+  templateSuffix: TemplateSuffix.nullable(),
   publishedAt: Timestamp.nullable().meta({ description: 'When it first became `active`.' }),
   options: z.array(ProductOption),
   createdAt: Timestamp,
@@ -223,6 +225,7 @@ const writableFields = {
     .max(PRODUCT_TAGS_MAX)
     .meta({ description: 'Repeated tags, case aside, are kept once.' }),
   seo: SeoInput,
+  templateSuffix: TemplateSuffix.nullable(),
   options: z.array(ProductOptionInput).max(PRODUCT_OPTIONS_MAX),
   variants: z
     .array(VariantInput)
@@ -252,6 +255,7 @@ export const CreateProductRequest = z
     productType: writableFields.productType.optional(),
     tags: writableFields.tags.optional(),
     seo: writableFields.seo.optional(),
+    templateSuffix: writableFields.templateSuffix.optional(),
     options: writableFields.options.optional(),
     variants: writableFields.variants.optional(),
     media: writableFields.media.optional(),
@@ -268,6 +272,7 @@ export const UpdateProductRequest = z
     productType: writableFields.productType.optional(),
     tags: writableFields.tags.optional(),
     seo: writableFields.seo.optional(),
+    templateSuffix: writableFields.templateSuffix.optional(),
     options: writableFields.options.optional().meta({
       description: 'Replaces the options. Without `variants`, the variants follow them.',
     }),

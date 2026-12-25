@@ -7,7 +7,7 @@ import type { NotificationType, StoreLook } from '../domain/notification.ts';
 type EmailStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'bounced' | 'complained';
 
 interface RelatedTo {
-  readonly type: 'order' | 'sign_in_code';
+  readonly type: 'order' | 'sign_in_code' | 'form_submission';
   readonly id: Uuid;
 }
 

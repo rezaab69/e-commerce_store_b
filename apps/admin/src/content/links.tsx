@@ -1,7 +1,7 @@
 // Links (P3.6.2): what a menu item, or a theme's `link` setting, goes to — a fixed page of the store,
-// a product or collection chosen with its picker, or an address (CNT-001; storefront §4). The
+// a product, collection, page or blog chosen with its picker, or an address (CNT-001; storefront §4). The
 // dialog edits one link, with the item's title when it has one; `useLinkTitles` names the
-// products and collections links go to, in one request per kind.
+// resources links go to, in one request per kind.
 import {
   isMenuLinkAddress,
   MENU_ITEM_TITLE_MAX_LENGTH,
@@ -23,27 +23,40 @@ import { useQuery } from '@tanstack/react-query';
 import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import type { AdminApi } from '../api.ts';
+import { type AdminApi, blogsQuery, pagesQuery } from '../api.ts';
 import { CollectionPicker } from '../catalog/collection-picker.tsx';
 import { ProductPicker } from '../catalog/product-picker.tsx';
+import { ContentPicker } from './content-picker.tsx';
 
-/** The kinds a merchant chooses from; pages and blogs join with them (P5). */
-const LINK_KINDS = ['home', 'collections', 'search', 'collection', 'product', 'url'] as const;
+/** The kinds a merchant chooses from. */
+const LINK_KINDS = [
+  'home',
+  'collections',
+  'search',
+  'collection',
+  'product',
+  'page',
+  'blog',
+  'url',
+] as const;
 
 type LinkKind = (typeof LINK_KINDS)[number];
 
-/** The key of a product or collection link in `useLinkTitles`'s answer. */
+const isResourceKind = (kind: LinkKind) =>
+  kind === 'product' || kind === 'collection' || kind === 'page' || kind === 'blog';
+
+/** The key of a link to a resource in `useLinkTitles`'s answer. */
 export function linkKey(link: MenuLink): string | null {
   return 'id' in link ? `${link.type}:${link.id}` : null;
 }
 
-/** The titles of the products and collections `links` go to, by `linkKey`. */
+/** The titles of what `links` go to, by `linkKey`. */
 export function useLinkTitles(
   api: AdminApi,
   storeId: string,
   links: readonly MenuLink[],
 ): ReadonlyMap<string, string> {
-  const idsOf = (type: 'product' | 'collection') =>
+  const idsOf = (type: 'product' | 'collection' | 'page') =>
     [...new Set(links.flatMap((link) => (link.type === type ? [link.id] : [])))].toSorted();
   const productIds = idsOf('product');
   const collectionIds = idsOf('collection');
@@ -68,7 +81,19 @@ export function useLinkTitles(
       ),
     enabled: collectionIds.length > 0,
   });
+  const pageIds = idsOf('page');
+  const pages = useQuery({
+    ...pagesQuery(api, storeId, { limit: 100, ids: pageIds.join(',') }),
+    enabled: pageIds.length > 0,
+  });
+  // A store has few blogs: all of them are one read.
+  const blogs = useQuery({
+    ...blogsQuery(api, storeId),
+    enabled: links.some(({ type }) => type === 'blog'),
+  });
   return new Map([
+    ...(pages.data?.data ?? []).map(({ id, title }) => [`page:${id}`, title] as const),
+    ...(blogs.data?.data ?? []).map(({ id, title }) => [`blog:${id}`, title] as const),
     ...(products.data?.data ?? []).map(({ id, title }) => [`product:${id}`, title] as const),
     ...(collections.data?.data ?? []).map(({ id, title }) => [`collection:${id}`, title] as const),
   ]);
@@ -116,8 +141,7 @@ export interface LinkDialogProps {
 }
 
 function kindOf(link: MenuLink | null): LinkKind {
-  if (link === null) return 'collection';
-  return link.type === 'page' || link.type === 'blog' ? 'url' : link.type;
+  return link === null ? 'collection' : link.type;
 }
 
 /** Edits a link, and the title of the item it belongs to (UX §5 "Pickers"). */
@@ -166,6 +190,8 @@ function LinkForm({
         return isMenuLinkAddress(url.trim()) ? { type: 'url', url: url.trim() } : null;
       case 'product':
       case 'collection':
+      case 'page':
+      case 'blog':
         return resource === null ? null : { type: kind, id: resource.id };
     }
   };
@@ -179,7 +205,9 @@ function LinkForm({
             target:
               kind === 'url'
                 ? t('urlInvalid')
-                : t(`choose.${kind === 'product' ? 'product' : 'collection'}Required`),
+                : isResourceKind(kind)
+                  ? t(`choose.${kind}Required`)
+                  : t('urlInvalid'),
           }
         : {}),
     };
@@ -267,7 +295,7 @@ function LinkForm({
             {t('urlHelp')}
           </p>
         </div>
-      ) : kind === 'product' || kind === 'collection' ? (
+      ) : isResourceKind(kind) ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm" aria-live="polite">
             {resource === null ? t(`choose.${kind}None`) : resource.title}
@@ -296,6 +324,19 @@ function LinkForm({
                   setResource({ id: product.id, title: product.title });
                   if (withTitle && title.trim() === '') setTitle(product.title);
                 }
+                setPicking(false);
+              }}
+            />
+          ) : kind === 'page' || kind === 'blog' ? (
+            <ContentPicker
+              api={api}
+              storeId={storeId}
+              kind={kind}
+              open={picking}
+              onOpenChange={setPicking}
+              onConfirm={(chosen) => {
+                setResource({ id: chosen.id, title: chosen.title });
+                if (withTitle && title.trim() === '') setTitle(chosen.title);
                 setPicking(false);
               }}
             />

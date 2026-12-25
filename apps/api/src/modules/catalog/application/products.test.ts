@@ -307,6 +307,15 @@ describe('changing a product (CAT-001, CAT-002)', () => {
     expect(after.handle).toBe('wool-scarf');
   });
 
+  it('tells of an address that changed, once shoppers could have seen it (CNT-004)', async () => {
+    const { bed, product } = await shirt();
+    await bed.useCases.updateProduct.execute(product.id, 1, { handle: 'shirt' });
+    expect(bed.moves).toEqual([]);
+    await bed.useCases.updateProduct.execute(product.id, 2, { status: 'active' });
+    await bed.useCases.updateProduct.execute(product.id, 3, { handle: 'summer-shirt' });
+    expect(bed.moves).toEqual([{ from: '/products/shirt', to: '/products/summer-shirt' }]);
+  });
+
   it('keeps the first publication date when archived and made active again', async () => {
     const { bed, product } = await shirt();
     updated(valueOf(await bed.useCases.updateProduct.execute(product.id, 1, { status: 'active' })));

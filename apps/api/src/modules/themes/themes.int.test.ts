@@ -109,7 +109,17 @@ describe('the catalog and provisioning (P3.2.2, P3.2.3)', () => {
         slug: 'base',
         name: 'Base',
         versions: [{ major: 1, version: BASE_THEME.manifest.version }],
+        description: expect.stringMatching(/^An all-rounder/) as string,
+        styles: expect.arrayContaining([
+          {
+            slug: 'midnight',
+            name: 'Midnight',
+            colors: ['#0f172a', '#1e293b', '#f1f5f9', '#fbbf24', '#0f172a'],
+          },
+        ]) as unknown[],
       }),
+      expect.objectContaining({ slug: 'atelier', name: 'Atelier' }),
+      expect.objectContaining({ slug: 'bazaar', name: 'Bazaar' }),
     ]);
     expect(
       await rows(

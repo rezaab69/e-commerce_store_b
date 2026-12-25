@@ -5,10 +5,11 @@ import { CART_LINE_QUANTITY_MAX, StorefrontImage } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
 import { createFormatters } from '@sb/i18n';
-import { PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
+import { PREVIEW_PARAMETER, type ShopperFormName } from '@sb/theme-sdk/runtime';
 
 import { createCartApi } from '../data/cart-api.ts';
 import { createCheckoutApi } from '../data/checkout-api.ts';
+import { createFormsApi } from '../data/forms-api.ts';
 import { createCustomerApi } from '../data/customer-api.ts';
 import { env, storeOrigin } from '../env.ts';
 import { fontFaceCss, fontsInUse, scriptOf } from '../fonts/faces.ts';
@@ -16,10 +17,12 @@ import { translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
 import { cssVariables, fontSettings } from '../render/css-variables.ts';
 import { storeLayout, storeRequest, storeSnapshot } from '../render/request.ts';
+import { doorResponse } from './access.ts';
 import { accountResponse } from './account.ts';
 import { type CartAction, cartResponse } from './cart.ts';
 import { checkoutResponse, orderResponse } from './checkout.ts';
 import type { CheckoutLook, CheckoutRules } from './checkout-pages.ts';
+import { formResponse } from './forms.ts';
 import type { PageLogo, PageLook } from './page-parts.ts';
 import { shopperIp } from './shopper-ip.ts';
 
@@ -90,6 +93,52 @@ export function cartRoute(action: CartAction): ShopperRoute {
   };
 }
 
+/** The route of a form of the store (CNT-006); the proxy rewrites it from the store's own host. */
+export function formRoute(form: ShopperFormName): ShopperRoute {
+  return async (request, { params }) => {
+    const { store: storeId } = await params;
+    return formResponse(
+      {
+        request,
+        api: createFormsApi({
+          baseUrl: env.API_URL,
+          keys,
+          storeId,
+          shopperIp: shopperIp(request.headers, env.TRUST_PROXY_HOPS),
+          clock: systemClock,
+        }),
+        look: async () => (await storePages(storeId))?.look ?? null,
+        onFailure: (error) => {
+          logEvent('error', 'form.failed', { storeId, form }, error);
+        },
+      },
+      form,
+    );
+  };
+}
+
+/** The route that takes the password of a store that is not open yet (TEN-007). */
+export function doorRoute(): ShopperRoute {
+  return async (request, { params }) => {
+    const { store: storeId } = await params;
+    return doorResponse({
+      request,
+      api: createFormsApi({
+        baseUrl: env.API_URL,
+        keys,
+        storeId,
+        shopperIp: shopperIp(request.headers, env.TRUST_PROXY_HOPS),
+        clock: systemClock,
+      }),
+      now: systemClock.now(),
+      secure: env.STORES_SCHEME === 'https',
+      onFailure: (error) => {
+        logEvent('error', 'door.failed', { storeId }, error);
+      },
+    });
+  };
+}
+
 interface PageRouteContext {
   readonly params: Promise<{ readonly store: string; readonly path?: string[] }>;
 }
@@ -116,7 +165,7 @@ async function storePages(storeId: string) {
     variables: cssVariables(schema, settings, script),
     fontFaces: fontFaceCss(fontsInUse(fontSettings(schema, settings), script)),
   };
-  return { store, look, header };
+  return { store, look, header, settings };
 }
 
 type StorePages = NonNullable<Awaited<ReturnType<typeof storePages>>>;
@@ -124,10 +173,14 @@ type StorePages = NonNullable<Awaited<ReturnType<typeof storePages>>>;
 /** The width the logo is shown at, at most: two pixels of the picture for one of the page. */
 const LOGO_WIDTH = 400;
 
-/** The image a header section of the theme has as its `logo` setting (CHK-008). */
-function logoOf({ header }: StorePages): PageLogo | null {
-  for (const section of header?.sections ?? []) {
-    const image = StorefrontImage.safeParse(section.settings.logo);
+/** The logo of the theme's header, or of its global settings (CHK-008). */
+function logoOf({ header, settings }: StorePages): PageLogo | null {
+  const logos = [
+    ...(header?.sections ?? []).map((section) => section.settings.logo),
+    settings.logo,
+  ];
+  for (const logo of logos) {
+    const image = StorefrontImage.safeParse(logo);
     if (!image.success) continue;
     const { url, width, height, sizes } = image.data;
     const fitting = [...sizes]

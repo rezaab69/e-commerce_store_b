@@ -250,6 +250,8 @@ export interface TenancyRepositories {
     ): Promise<readonly (StoreMembership & { readonly store: Store })[]>;
     update(id: Uuid, changes: StoreChanges, now: Date): Promise<void>;
     setLifecycle(id: Uuid, change: StoreLifecycleChange): Promise<void>;
+    /** Sets `launched_at` unless it is set; true when this call set it. */
+    markLaunched(id: Uuid, now: Date): Promise<boolean>;
     /** Sets `provisioned_at` unless it is set; true when this call set it. */
     markProvisioned(id: Uuid, now: Date): Promise<boolean>;
     /** The organization's stores that are not closed. */
@@ -312,6 +314,7 @@ export interface AccountProfile {
   readonly name: string;
   readonly locale: string;
   readonly active: boolean;
+  readonly emailVerified: boolean;
 }
 
 /** Opaque 256-bit tokens for invitation links; only their hash is stored. */
@@ -384,6 +387,17 @@ export interface NotificationSettingsRecord {
   readonly version: number;
 }
 
+/** Online store → Preferences (TEN-007), as `store_settings` holds them. */
+export interface StorefrontSettingsRecord {
+  /** Empty for the store's own name. */
+  readonly homeTitle: string;
+  readonly homeDescription: string;
+  readonly isPasswordEnabled: boolean;
+  /** `null` while no password was ever set. */
+  readonly passwordHash: string | null;
+  readonly version: number;
+}
+
 /** Settings → Checkout (CHK-011), as `store_settings` holds them. */
 export interface CheckoutSettingsRecord extends CheckoutDocument {
   readonly version: number;
@@ -425,6 +439,16 @@ export interface StoreSettingsRepository {
     expectedVersion: number,
     now: Date,
   ): Promise<NotificationSettingsRecord | null>;
+  /** `null` before provisioning has written the row. */
+  readStorefront(): Promise<StorefrontSettingsRecord | null>;
+  /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
+  writeStorefront(
+    settings: Omit<StorefrontSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<StorefrontSettingsRecord | null>;
+  /** Turns the storefront's password off, whatever the version: the store launches. */
+  openStorefront(now: Date): Promise<void>;
   readCheckout(): Promise<CheckoutSettingsRecord | null>;
   /** Writes them while the row still has `expectedVersion`; `null` when it no longer has. */
   writeCheckout(
@@ -461,4 +485,9 @@ export interface TenancyDependencies {
   readonly invitationEmails: InvitationEmailRequests;
   readonly invitationSender: InvitationEmailSender;
   readonly links: InvitationLinks;
+  /** Hashes and checks the storefront's password, as the identity module does accounts'. */
+  readonly passwords: {
+    hash(password: string): Promise<string>;
+    verify(stored: string | null, password: string): Promise<boolean>;
+  };
 }

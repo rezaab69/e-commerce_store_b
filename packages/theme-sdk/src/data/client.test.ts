@@ -19,6 +19,32 @@ const summary = (id: string): StorefrontProductSummary => ({
 });
 const html = '' as RichTextHtml;
 
+const AT = '2026-12-24T10:00:00.000Z';
+const NO_SEO = { title: null, description: null };
+const BLOG = {
+  id: 'b1',
+  handle: 'news',
+  title: 'News',
+  seo: NO_SEO,
+  templateSuffix: null,
+  updatedAt: AT,
+};
+const ARTICLE = {
+  id: 'a1',
+  handle: 'first',
+  blog: { id: 'b1', handle: 'news', title: 'News' },
+  title: 'First',
+  excerpt: null,
+  authorName: null,
+  tags: [],
+  image: null,
+  publishedAt: AT,
+  bodyHtml: html,
+  seo: NO_SEO,
+  templateSuffix: null,
+  updatedAt: AT,
+};
+
 const collectionProducts = vi.fn(() => Promise.resolve([summary('p4')]));
 
 function fakeClient(): StorefrontClient {
@@ -37,6 +63,7 @@ function fakeClient(): StorefrontClient {
                 options: [],
                 variants: [],
                 seo: { title: null, description: null },
+                templateSuffix: null,
                 publishedAt: null,
                 updatedAt: '2026-12-14T12:00:00.000Z',
               },
@@ -58,6 +85,7 @@ function fakeClient(): StorefrontClient {
             descriptionHtml: html,
             image: null,
             seo: { title: null, description: null },
+            templateSuffix: null,
             updatedAt: '2026-12-14T12:00:00.000Z',
           },
         ]),
@@ -71,6 +99,7 @@ function fakeClient(): StorefrontClient {
             descriptionHtml: html,
             image: null,
             seo: { title: null, description: null },
+            templateSuffix: null,
             updatedAt: '2026-12-14T12:00:00.000Z',
           },
         ]),
@@ -110,7 +139,32 @@ function fakeClient(): StorefrontClient {
       ),
     },
     pages: {
-      get: vi.fn(() => Promise.resolve({ id: 'g1', handle: 'about', title: 'About', body: html })),
+      list: vi.fn(() => Promise.resolve([{ id: 'g1', handle: 'about', title: 'About' }])),
+      get: vi.fn(() =>
+        Promise.resolve({
+          id: 'g1',
+          handle: 'about',
+          title: 'About',
+          bodyHtml: html,
+          seo: NO_SEO,
+          templateSuffix: null,
+          updatedAt: AT,
+        }),
+      ),
+    },
+    blogs: {
+      get: vi.fn(() => Promise.resolve(BLOG)),
+      all: vi.fn(() => Promise.resolve([BLOG])),
+      articles: vi.fn((blog: Reference) =>
+        Promise.resolve(
+          'handle' in blog && blog.handle === 'gone'
+            ? null
+            : { articles: [ARTICLE], nextCursor: null },
+        ),
+      ),
+      article: vi.fn((_blog: Reference, reference: Reference) =>
+        Promise.resolve('handle' in reference && reference.handle === 'gone' ? null : ARTICLE),
+      ),
     },
     policies: {
       get: vi.fn(() =>
@@ -143,6 +197,20 @@ describe('tagStorefrontClient', () => {
     await storefront.menus.get({ handle: 'main-menu' });
     await storefront.pages.get({ handle: 'about' });
     expect(tags).toEqual(['product:p1', 'menu:m1', 'page:g1']);
+  });
+
+  it('tags articles with their blog, whose lists they join', async () => {
+    const { tags, storefront } = tagged();
+    await storefront.blogs.articles({ id: 'b1' });
+    await storefront.blogs.article({ handle: 'news' }, { handle: 'first' });
+    expect(tags).toEqual(['blog:b1', 'article:a1', 'blog:b1']);
+    tags.length = 0;
+    expect(await storefront.blogs.articles({ handle: 'gone' })).toBeNull();
+    expect(await storefront.blogs.article({ handle: 'news' }, { handle: 'gone' })).toBeNull();
+    await storefront.blogs.get({ handle: 'news' });
+    await storefront.blogs.all();
+    await storefront.pages.list(['g1', 'g2']);
+    expect(tags).toEqual(['blog:b1', 'blog:b1', 'page:g1', 'page:g2']);
   });
 
   it('tags a missing resource by the identifier asked for, and not at all by handle', async () => {

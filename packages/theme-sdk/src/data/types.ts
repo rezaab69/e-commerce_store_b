@@ -55,14 +55,15 @@ export type StorefrontFacets = Shown<z.output<typeof contracts.StorefrontFacets>
 /** A policy of the store, named by its type: the theme's catalog has its title. */
 export type StorefrontPolicy = Shown<z.output<typeof contracts.StorefrontPolicy>>;
 
-// Pages are the SDK's own until the Storefront API has them (P5).
+/** A page of the store's own text. */
+export type StorefrontPage = Shown<z.output<typeof contracts.StorefrontPage>>;
 
-export interface StorefrontPage {
-  readonly id: string;
-  readonly handle: string;
-  readonly title: string;
-  readonly body: RichTextHtml;
-}
+export type StorefrontBlog = Shown<z.output<typeof contracts.StorefrontBlog>>;
+
+/** An article as a blog's list shows it. */
+export type StorefrontArticleSummary = Shown<z.output<typeof contracts.StorefrontArticleSummary>>;
+
+export type StorefrontArticle = Shown<z.output<typeof contracts.StorefrontArticle>>;
 
 // What a shopper chose on a collection or search page (P3-WP7): `listing.ts` reads and writes it.
 /** `field` ascending, `-field` descending; `null` for the page's own order. */

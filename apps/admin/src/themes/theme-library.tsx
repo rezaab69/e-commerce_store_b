@@ -4,7 +4,6 @@
 import { THEME_INSTANCE_NAME_MAX } from '@sb/contracts';
 import {
   Badge,
-  Banner,
   Button,
   ConfirmDialog,
   Dialog,
@@ -19,17 +18,15 @@ import {
   DropdownMenuTrigger,
   Input,
   Label,
-  LoadingState,
-  Skeleton,
   useToast,
 } from '@sb/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { EllipsisIcon } from 'lucide-react';
 import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AdminApi, type MeStore, themeCatalogQuery, type ThemeInstance } from '../api.ts';
+import type { AdminApi, MeStore, ThemeInstance } from '../api.ts';
 import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { can } from '../shell/navigation.ts';
 import { PublishDialog } from './publish-dialog.tsx';
@@ -39,9 +36,10 @@ interface LibraryProps {
   readonly store: MeStore;
 }
 
-type OpenDialog =
-  | { readonly kind: 'add' }
-  | { readonly kind: 'publish' | 'rename' | 'delete'; readonly theme: ThemeInstance };
+interface OpenDialog {
+  readonly kind: 'publish' | 'rename' | 'delete';
+  readonly theme: ThemeInstance;
+}
 
 /** Reads the library, and what is shown of its themes, again. */
 function useRefreshThemes(store: MeStore): () => Promise<void> {
@@ -98,13 +96,10 @@ export function ThemeLibrary({
           {t('library')}
         </h2>
         {editable ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setDialog({ kind: 'add' });
-            }}
-          >
-            {t('addTheme')}
+          <Button variant="secondary" asChild>
+            <Link to="/stores/$storeId/online-store/theme-catalog" params={{ storeId: store.id }}>
+              {t('addTheme')}
+            </Link>
           </Button>
         ) : null}
       </div>
@@ -146,9 +141,7 @@ export function ThemeLibrary({
           </li>
         ))}
       </ul>
-      {dialog === null ? null : dialog.kind === 'add' ? (
-        <AddThemeDialog api={api} store={store} onClose={close} />
-      ) : dialog.kind === 'publish' ? (
+      {dialog === null ? null : dialog.kind === 'publish' ? (
         <PublishDialog api={api} store={store} theme={dialog.theme} onClose={close} />
       ) : dialog.kind === 'rename' ? (
         <RenameThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
@@ -211,80 +204,6 @@ function Actions({
 
 interface DialogProps extends LibraryProps {
   readonly onClose: () => void;
-}
-
-function AddThemeDialog({ api, store, onClose }: DialogProps): JSX.Element {
-  const t = useTranslations('admin.themes');
-  const tDialog = useTranslations('ui.dialog');
-  const toast = useToast();
-  const describe = useDescribeChange();
-  const refresh = useRefreshThemes(store);
-  const catalog = useQuery(themeCatalogQuery(api, store.id));
-  const add = useMutation({
-    mutationFn: (themeId: string) =>
-      api.installTheme({ params: { storeId: store.id }, body: { themeId } }),
-    meta: { failures: 'local' },
-    onSuccess: async ({ name }) => {
-      toast({ title: t('added', { name }), tone: 'success' });
-      onClose();
-      await refresh();
-    },
-    onError: (error) => {
-      toast({ title: t('addFailed'), description: describe(error), tone: 'danger' });
-    },
-  });
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !add.isPending) onClose();
-      }}
-    >
-      <DialogContent closeLabel={tDialog('close')}>
-        <DialogHeader>
-          <DialogTitle>{t('addThemeTitle')}</DialogTitle>
-          <DialogDescription>{t('addThemeDescription')}</DialogDescription>
-        </DialogHeader>
-        {catalog.isError ? (
-          <Banner
-            tone="danger"
-            title={t('catalogFailed')}
-            description={describe(catalog.error)}
-            action={
-              <Button variant="secondary" onClick={() => void catalog.refetch()}>
-                {t('retry')}
-              </Button>
-            }
-          />
-        ) : catalog.data === undefined ? (
-          <LoadingState label={t('catalogLoading')}>
-            <Skeleton className="h-16 w-full" />
-          </LoadingState>
-        ) : (
-          <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
-            {catalog.data.data.map(({ id, name, author, versions }) => (
-              <li key={id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-                <div>
-                  <p className="font-medium">
-                    {t('version', { theme: name, version: versions.at(-1)?.version ?? '' })}
-                  </p>
-                  <p className="text-sm text-fg-muted">{t('by', { author })}</p>
-                </div>
-                <Button
-                  disabled={add.isPending}
-                  onClick={() => {
-                    add.mutate(id);
-                  }}
-                >
-                  {t('add', { name })}
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 function RenameThemeDialog({

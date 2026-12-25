@@ -19,8 +19,13 @@ type NavigationLabel =
   | 'content'
   | 'mediaLibrary'
   | 'menus'
+  | 'pages'
+  | 'blogs'
+  | 'redirects'
   | 'onlineStore'
   | 'themes'
+  | 'domains'
+  | 'preferences'
   | 'settings'
   | 'settingsGeneral'
   | 'settingsStaff'
@@ -33,7 +38,7 @@ type NavigationLabel =
   | 'settingsShipping'
   | 'settingsTaxes';
 
-type NavigationPath =
+export type NavigationPath =
   | '/stores/$storeId'
   | '/stores/$storeId/orders'
   | '/stores/$storeId/products'
@@ -44,7 +49,12 @@ type NavigationPath =
   | '/stores/$storeId/discounts'
   | '/stores/$storeId/content/media'
   | '/stores/$storeId/content/menus'
+  | '/stores/$storeId/content/pages'
+  | '/stores/$storeId/content/blogs'
+  | '/stores/$storeId/content/redirects'
   | '/stores/$storeId/online-store/themes'
+  | '/stores/$storeId/online-store/domains'
+  | '/stores/$storeId/online-store/preferences'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
   | '/stores/$storeId/settings/staff'
@@ -79,8 +89,8 @@ export interface VisibleEntry {
 
 /**
  * UX §3 as far as it is built: Home; Orders; Products with All products, Collections, Inventory and
- * Imports & exports; Customers; Discounts; Content with Menus and the Media library; Online store
- * with Themes;
+ * Imports & exports; Customers; Discounts; Content with Pages, Blogs, Menus, the Media library and
+ * Redirects; Online store with Themes, Domains and Preferences;
  * Settings with General, Staff & permissions, Locations, Customer accounts, Checkout, Notifications,
  * Payments, Shipping & delivery, Taxes and Policies.
  */
@@ -106,22 +116,35 @@ const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'discounts', to: '/stores/$storeId/discounts', permission: 'discounts:read' },
   {
     label: 'content',
-    to: '/stores/$storeId/content/media',
-    permission: 'media:read',
+    to: '/stores/$storeId/content/pages',
+    permission: ['content:read', 'media:read'],
     children: [
+      { label: 'pages', to: '/stores/$storeId/content/pages', permission: 'content:read' },
+      { label: 'blogs', to: '/stores/$storeId/content/blogs', permission: 'content:read' },
       { label: 'menus', to: '/stores/$storeId/content/menus', permission: 'content:read' },
       { label: 'mediaLibrary', to: '/stores/$storeId/content/media', permission: 'media:read' },
+      { label: 'redirects', to: '/stores/$storeId/content/redirects', permission: 'content:read' },
     ],
   },
   {
     label: 'onlineStore',
     to: '/stores/$storeId/online-store/themes',
-    permission: 'themes:read',
+    permission: ['themes:read', 'domains:manage', 'settings:read'],
     children: [
       {
         label: 'themes',
         to: '/stores/$storeId/online-store/themes',
         permission: 'themes:read',
+      },
+      {
+        label: 'domains',
+        to: '/stores/$storeId/online-store/domains',
+        permission: 'domains:manage',
+      },
+      {
+        label: 'preferences',
+        to: '/stores/$storeId/online-store/preferences',
+        permission: 'settings:read',
       },
     ],
   },
@@ -202,7 +225,14 @@ export function visibleNavigation(
     const children = visibleNavigation(store, entry.children ?? []);
     if (entry.children !== undefined && children.length === 0) continue;
     const locked = entry.entitlement !== undefined && !store.entitlements[entry.entitlement];
-    visible.push({ label: entry.label, to: entry.to, locked, children });
+    // A group leads to its first screen, or to another when the role does not allow that one.
+    const leadsToChild = entry.children?.some(({ to }) => to === entry.to) ?? false;
+    const first = children[0];
+    const to =
+      leadsToChild && first !== undefined && !children.some((child) => child.to === entry.to)
+        ? first.to
+        : entry.to;
+    visible.push({ label: entry.label, to, locked, children });
   }
   return visible;
 }

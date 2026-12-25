@@ -236,6 +236,42 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
     return row === undefined ? null : instanceOf(row);
   }
 
+  async insertTemplate(
+    instanceId: Uuid,
+    { key, document }: { readonly key: string; readonly document: JsonObject },
+    now: Date,
+  ): Promise<boolean> {
+    const inserted = await this.tx
+      .insert(themeTemplates)
+      .values({
+        storeId: this.storeId,
+        themeInstanceId: instanceId,
+        key,
+        document,
+        version: 1,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .onConflictDoNothing()
+      .returning({ key: themeTemplates.key });
+    return inserted.length > 0;
+  }
+
+  async deleteTemplate(instanceId: Uuid, key: string, expectedVersion: number): Promise<boolean> {
+    const deleted = await this.tx
+      .delete(themeTemplates)
+      .where(
+        and(
+          this.ofStore(themeTemplates.storeId),
+          eq(themeTemplates.themeInstanceId, instanceId),
+          eq(themeTemplates.key, key),
+          eq(themeTemplates.version, expectedVersion),
+        ),
+      )
+      .returning({ key: themeTemplates.key });
+    return deleted.length > 0;
+  }
+
   async templates(instanceId: Uuid): Promise<TemplateRecord[]> {
     const rows = await this.tx
       .select()
@@ -386,6 +422,15 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
 
   async deleteInstance(id: Uuid): Promise<void> {
     await this.tx.delete(themeInstances).where(this.#own(id));
+  }
+
+  async hasRevisions(): Promise<boolean> {
+    const rows = await this.tx
+      .select({ id: themeRevisions.id })
+      .from(themeRevisions)
+      .where(this.ofStore(themeRevisions.storeId))
+      .limit(1);
+    return rows.length > 0;
   }
 
   async addRevision(revision: {

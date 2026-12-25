@@ -2,8 +2,6 @@
 // The interceptor has admitted the request to the store of its credential; each route opens one
 // unit of work of that store, in which the session is checked and the answer read. A refused code
 // ends the request only after its unit has committed, so that the attempt stays counted.
-import { isIP } from 'node:net';
-
 import { Controller, Headers, Inject, Ip } from '@nestjs/common';
 import {
   createOwnAddress,
@@ -24,6 +22,7 @@ import { type AppError, appError, type Result, type Uuid } from '@sb/core';
 
 import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/http/endpoint.ts';
+import { shopperAddress } from '../../../runtime/http/form-limits.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
 import { CustomerUseCases } from '../application/customers.ts';
@@ -39,20 +38,6 @@ import { ShopperSessions } from './shopper-sessions.ts';
 
 /** Kept of a browser's name, which has no length of its own. */
 const USER_AGENT_MAX = 500;
-
-/**
- * The shopper's address: the one the storefront server names, or that of a headless client. `null`
- * when the storefront server names none: its own is that of every shopper.
- */
-function shopperIp(
-  { context }: StorefrontCaller,
-  clientIp: string,
-  named: string | undefined,
-): string | null {
-  const firstParty = context.actor.kind === 'storefront' && context.actor.client === 'first_party';
-  const ip = firstParty ? (named ?? '') : clientIp;
-  return isIP(ip) === 0 ? null : ip;
-}
 
 @Controller()
 export class ShopperAccountController {
@@ -104,7 +89,7 @@ export class ShopperAccountController {
     @Ip() clientIp: string,
     @Headers(SHOPPER_IP_HEADER) named: string | undefined,
   ): Promise<void> {
-    const ip = shopperIp(caller, clientIp, named);
+    const ip = shopperAddress(caller, clientIp, named);
     if (ip !== null) {
       await this.#limit(
         { action: 'request', scope: 'ip', value: ip },
@@ -133,7 +118,7 @@ export class ShopperAccountController {
     @Headers(SHOPPER_IP_HEADER) named: string | undefined,
     @Headers('user-agent') userAgent: string | undefined,
   ): Promise<RouteReplyBody<typeof verifyCustomerCode, 200>> {
-    const ip = shopperIp(caller, clientIp, named);
+    const ip = shopperAddress(caller, clientIp, named);
     if (ip !== null) {
       await this.#limit(
         { action: 'attempt', scope: 'ip', value: ip },

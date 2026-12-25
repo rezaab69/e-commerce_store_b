@@ -113,17 +113,22 @@ Network rules: only the edge reaches the load balancer; data stores have no publ
 | `console.<separate internal domain>` | Platform console (P7) | Edge certificate; access-restricted |
 | `*.<STORES_DOMAIN>` | Every store's default address | Wildcard certificate |
 | `cdn.<STORES_DOMAIN>` | Media and transformed images | Wildcard certificate; cookieless |
-| Merchant custom domains | A store's own domain | Issued and renewed per hostname by the edge |
+| Merchant custom domains | A store's own domain | Issued on the first visit and renewed per hostname by the edge, once ownership is proven |
 
 **`STORES_DOMAIN` is a separate registrable domain** from `PLATFORM_DOMAIN`, and is submitted to the Public Suffix List as soon as decision D4 names it (P5.7.7, moved from P3), because inclusion takes time. Together these guarantee that no store page shares a site with the admin or with another store ([ADR-013](../adr/0001-foundational-decisions.md)).
 
-**Connecting a custom domain (P5):**
+**Connecting a custom domain (P5-WP7).** What serves the domains is behind `DomainProvider` in the `domains` module. The platform's own edge is the production adapter: nothing is registered with anyone.
 
-1. The merchant adds the hostname in the admin. The platform registers it with the edge provider through `DomainProvider`.
-2. The merchant creates two DNS records: a TXT record proving ownership and a CNAME (or the provider's apex equivalent) routing traffic.
-3. A background job polls verification and certificate status and updates the domain record.
-4. When the certificate is active, the host map is updated, the domain can be made primary, and other hostnames of the store redirect to it.
-5. Removing the domain or closing the store deregisters the hostname.
+1. The merchant adds the hostname in the admin and gets the DNS records to create: a TXT record at `_storebuilder.<hostname>` with a secret of that store, and a CNAME to the edge's hostname or, for a domain itself, A and AAAA records with its addresses. The edge's hostname is `DOMAINS_TARGET`, or `STORES_DOMAIN` when that is not set.
+2. The worker looks at what is due every minute: every minute in a new domain's first hour, every ten minutes on its first day, then hourly, for 14 days. The TXT record makes the domain `verified`. Only then does it ask the edge for the hostname over TLS, at the edge's own address, which makes the edge get the certificate before the first shopper comes.
+3. Caddy makes certificates on demand, and asks the storefront first (`/healthz/certificate?domain=`), which says yes only for a hostname with a store: its free address, or a domain it has proven.
+4. With a certificate, the domain can be made primary. The store's other hostnames, the free address too, then redirect to it with 308, path and query kept, and every canonical address, sitemap and email names it. Carts stay with the host they were made on. HTTP leads to HTTPS, and every answer carries HSTS for two years.
+5. A verified domain is looked at every day. One whose TXT record stays away for three days is released; one that leads elsewhere for three days stops being primary, and the store is at its free address again. A DNS server that does not answer changes nothing.
+6. Removing the domain, or closing the store, releases it at once.
+
+The storefront's instances keep which store is at which host for 30 seconds, and that none is for 10. The worker announces every invalidated tag on a Valkey channel, so a change is seen at once; a lost message costs those seconds.
+
+On a developer's machine and in tests a stand-in (`DOMAIN_PROVIDER=local`) connects names under `.localhost` at once: `www.brand.localhost`. Names that begin with `unproven.`, `mismatched.` or `unrouted.` stay as a merchant would see them with that mistake.
 
 ## 6. Delivery pipeline
 

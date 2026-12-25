@@ -6,13 +6,25 @@ import { colorScheme } from '../settings.ts';
 export const richText = defineSection({
   type: 'rich-text',
   name: 'sections.richText.name',
+  category: 'content',
   settings: {
     heading: s.text({ label: 'sections.richText.settings.heading' }),
     body: s.richtext({ label: 'sections.richText.settings.body' }),
     alignment: s.alignment({ label: 'sections.richText.settings.alignment' }),
     colorScheme: colorScheme(),
   },
-  presets: [{ name: 'sections.richText.name' }],
+  presets: [
+    { name: 'sections.richText.name' },
+    {
+      name: 'presets.introduction',
+      settings: {
+        heading: 'placeholders.aboutHeading',
+        body: 'placeholders.aboutText',
+        alignment: 'center',
+        colorScheme: 'surface',
+      },
+    },
+  ],
   Component: ({ settings }) =>
     settings.heading === null && settings.body === null ? null : (
       <section

@@ -661,6 +661,14 @@ export class PostgresTenancyStore implements TenancyStore {
             })
             .where(eq(stores.id, id));
         },
+        markLaunched: async (id, now) => {
+          const marked = await tx
+            .update(stores)
+            .set({ launchedAt: now, updatedAt: now })
+            .where(and(eq(stores.id, id), isNull(stores.launchedAt)))
+            .returning({ id: stores.id });
+          return marked.length > 0;
+        },
         markProvisioned: async (id, now) => {
           const marked = await tx
             .update(stores)

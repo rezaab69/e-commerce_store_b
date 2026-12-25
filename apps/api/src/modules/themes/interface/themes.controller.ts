@@ -7,7 +7,9 @@ import {
   announceThemePresence,
   createPreviewLink,
   createThemePreviewSession,
+  createThemeTemplate,
   deleteTheme,
+  deleteThemeTemplate,
   discardThemeChanges,
   duplicateTheme,
   getTheme,
@@ -43,6 +45,7 @@ import {
 } from '@sb/core';
 import { z } from 'zod';
 
+import { presetSlug } from '@sb/theme-sdk/document';
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -59,7 +62,12 @@ import type {
   ThemeActor,
   ThemePresence,
 } from '../application/ports.ts';
-import type { InstanceView, SettingsView, ThemeUseCases } from '../application/themes.ts';
+import {
+  editorLocale,
+  type InstanceView,
+  type SettingsView,
+  type ThemeUseCases,
+} from '../application/themes.ts';
 import type { PreviewSessions } from '../application/preview-sessions.ts';
 import { PREVIEW_SESSIONS, THEME_PRESENCE_STORE, THEME_USE_CASES } from '../themes.tokens.ts';
 
@@ -91,13 +99,46 @@ function actorOf(store: StoreContext): ThemeActor {
     : { type: 'system' };
 }
 
-function catalogThemeBody(theme: CatalogEntry): CatalogThemeBody {
+/** The text at a dotted path of a theme's catalog; the path itself without one. */
+function textAt(messages: Readonly<Record<string, unknown>>, path: string): string {
+  let node: unknown = messages;
+  for (const part of path.split('.')) {
+    node =
+      typeof node === 'object' && node !== null ? (node as Record<string, unknown>)[part] : null;
+  }
+  return typeof node === 'string' ? node : path;
+}
+
+/** The colors of each look, from its own settings and the theme's defaults. */
+function stylesBody(
+  { manifest }: CatalogEntry['majors'][number],
+  text: (path: string) => string,
+): CatalogThemeBody['styles'] {
+  const colors = Object.entries(manifest.settings).filter(([, { kind }]) => kind === 'color');
+  return manifest.stylePresets.map(({ name, settings }) => ({
+    slug: presetSlug(name),
+    name: text(name),
+    colors: colors.flatMap(([key, descriptor]) => {
+      const color = settings[key] ?? ('default' in descriptor ? descriptor.default : undefined);
+      return typeof color === 'string' ? [color] : [];
+    }),
+  }));
+}
+
+function catalogThemeBody(theme: CatalogEntry, locale: string | null): CatalogThemeBody {
+  const latest = theme.majors.at(-1);
+  invariant(latest !== undefined, `Theme ${theme.slug} has no version`);
+  const { locales, defaultLocale } = latest;
+  const messages = locales[editorLocale(Object.keys(locales), defaultLocale, locale)] ?? {};
+  const text = (path: string) => textAt(messages, path);
   return {
     id: encodeTypeId(ID_PREFIXES.theme, theme.id),
     slug: theme.slug,
     name: theme.name,
     author: theme.author,
     versions: theme.majors.map(({ major, version }) => ({ major, version })),
+    description: text('theme.description'),
+    styles: stylesBody(latest, text),
   };
 }
 
@@ -171,8 +212,11 @@ export class ThemesController {
   }
 
   @Endpoint(getThemeCatalog)
-  async getThemeCatalog(): Promise<RouteReplyBody<typeof getThemeCatalog, 200>> {
-    return { data: (await this.#useCases.catalog()).map(catalogThemeBody) };
+  async getThemeCatalog(
+    @ContractInput() { query }: RouteInput<typeof getThemeCatalog>,
+  ): Promise<RouteReplyBody<typeof getThemeCatalog, 200>> {
+    const themes = await this.#useCases.catalog();
+    return { data: themes.map((theme) => catalogThemeBody(theme, query.locale ?? null)) };
   }
 
   @Endpoint(listThemes)
@@ -320,6 +364,32 @@ export class ThemesController {
     return templateBody(
       orProblem(await this.#useCases.template(uuidOf('themeInstance', params.themeId), params.key)),
     );
+  }
+
+  @Endpoint(createThemeTemplate)
+  async createThemeTemplate(
+    @ContractInput() { params, body }: RouteInput<typeof createThemeTemplate>,
+  ): Promise<TemplateBody> {
+    const template = orProblem(
+      await this.#useCases.createTemplate(uuidOf('themeInstance', params.themeId), body),
+    );
+    noteAudit({ template: template.key });
+    return templateBody(template);
+  }
+
+  @Endpoint(deleteThemeTemplate)
+  async deleteThemeTemplate(
+    @ContractInput() { params, expectedVersion }: RouteInput<typeof deleteThemeTemplate>,
+  ): Promise<void> {
+    const outcome = orProblem(
+      await this.#useCases.deleteTemplate(
+        uuidOf('themeInstance', params.themeId),
+        params.key,
+        expectedVersion,
+      ),
+    );
+    if (outcome.kind === 'conflict') versionConflict(templateBody(outcome.current));
+    noteAudit({ template: params.key });
   }
 
   @Endpoint(updateThemeTemplate)

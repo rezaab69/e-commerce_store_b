@@ -103,7 +103,10 @@ export const themeInstances = tenantTable(
     settings: jsonb()
       .notNull()
       .default(sql`'{}'::jsonb`),
-    /** THM-012, from P5. */
+    /**
+     * Not read: custom CSS (THM-012) is the global setting `customCss`, so that it is saved, undone,
+     * published and restored like the others. A later release drops the column.
+     */
     customCss: text(),
     version: integer().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),

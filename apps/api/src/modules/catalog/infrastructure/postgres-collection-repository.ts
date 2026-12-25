@@ -70,6 +70,7 @@ function stateOf(row: CollectionRow): CollectionState {
     imageMediaId: row.imageMediaId as Uuid | null,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
+    templateSuffix: row.templateSuffix,
     publishedAt: row.publishedAt,
     rulesRevision: row.rulesRevision,
   };
@@ -111,6 +112,7 @@ function columnsOf(state: CollectionState) {
     imageMediaId: state.imageMediaId,
     seoTitle: state.seoTitle,
     seoDescription: state.seoDescription,
+    templateSuffix: state.templateSuffix,
     publishedAt: state.publishedAt,
     rulesRevision: state.rulesRevision,
   };

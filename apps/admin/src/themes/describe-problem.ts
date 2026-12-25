@@ -11,6 +11,10 @@ export function useDescribeProblem(): (problem: SettingProblem) => string {
         return t('invalidFormat');
       case 'video_host':
         return t('videoHost');
+      case 'css_not_allowed':
+        return problem.construct === 'url()'
+          ? t('cssAddress')
+          : t('cssNotAllowed', { construct: problem.construct });
       case 'too_long':
         return t('tooLong', { maximum: problem.maximum });
       case 'too_big':

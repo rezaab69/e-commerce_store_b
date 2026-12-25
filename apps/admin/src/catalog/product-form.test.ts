@@ -103,6 +103,7 @@ const PRODUCT: Product = {
   productType: null,
   tags: ['brass', 'desk'],
   seo: { title: null, description: 'A warm lamp' },
+  templateSuffix: null,
   publishedAt: null,
   options: [{ name: 'Size', position: 1, values: ['S', 'M'] }],
   variants: [
@@ -201,6 +202,7 @@ describe('a product in the form and back', () => {
         productType: null,
         tags: ['brass', 'desk'],
         seo: { title: null, description: 'A warm lamp' },
+        templateSuffix: null,
         options: [{ name: 'Size', values: ['S', 'M'] }],
         media: ['media_1'],
         variants: [

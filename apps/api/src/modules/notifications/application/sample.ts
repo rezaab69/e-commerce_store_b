@@ -9,6 +9,14 @@ const PLACED_AT = '2026-01-15T10:30:00.000Z';
 
 export function sampleNotification(type: NotificationType, look: StoreLook): Notification {
   if (type === 'sign_in_code') return { type, code: '123456' };
+  if (type === 'staff_contact_message') {
+    return {
+      type,
+      name: 'Ada Lovelace',
+      email: 'ada@example.com',
+      message: 'Hello!\nDo you ship the blue lamp to London?',
+    };
+  }
   const inMoney = (amount: number) => money(amount, look.currencyCode as CurrencyCode);
   const shipped = type === 'shipping_confirmation' || type === 'shipping_update';
   const address = {

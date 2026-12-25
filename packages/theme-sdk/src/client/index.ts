@@ -7,6 +7,9 @@ export {
   usePredictiveSearch,
 } from './use-predictive-search.ts';
 export type { SuggestedCollection, SuggestedProduct, Suggestions } from './suggestions.ts';
+export { HoneypotField } from './honeypot-field.tsx';
+export { SHOPPER_FORM_PATHS, type ShopperFormName, STORE_PASSWORD_FORM } from './shopper-form.ts';
+export { type ShopperFormState, type UseShopperForm, useShopperForm } from './use-shopper-form.ts';
 export { type UseCart, resetPageCart, useCart } from './use-cart.ts';
 export type { CartOutcome, CartState } from './cart-store.ts';
 export type {

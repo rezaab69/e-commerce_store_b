@@ -106,3 +106,35 @@ export function createValkeyClient(
   client.connect().catch(() => undefined);
   return client;
 }
+
+/**
+ * Listens to a channel on a connection of its own, for as long as the process runs. `onListening`
+ * is called each time it begins to, so also after an outage.
+ */
+export function listenTo(
+  url: string,
+  channel: string,
+  {
+    onMessage,
+    onListening,
+  }: { readonly onMessage: (message: string) => void; readonly onListening: () => void },
+): Redis {
+  const client = new Redis(url, {
+    connectionName: 'sb-storefront-listener',
+    lazyConnect: true,
+    // Subscribed by hand on every connection, to know when it listens again.
+    autoResubscribe: false,
+    enableOfflineQueue: false,
+    maxRetriesPerRequest: 1,
+  });
+  // The shared cache's own connection reports an outage.
+  client.on('error', () => undefined);
+  client.on('message', (_channel, message) => {
+    onMessage(message);
+  });
+  client.on('ready', () => {
+    client.subscribe(channel).then(onListening, () => undefined);
+  });
+  client.connect().catch(() => undefined);
+  return client;
+}

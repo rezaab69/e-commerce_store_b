@@ -10,6 +10,7 @@ import { JsonPatchBody } from './json-patch.ts';
 import { listOf, pageQuery } from './list.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
+import { TemplateSuffix } from './template-suffix.ts';
 import { StoreId } from './tenancy.ts';
 
 const tags = ['Themes'];
@@ -34,6 +35,9 @@ export const PREVIEW_LINK_DAYS_MAX = 30;
 
 /** How many valid preview links a theme may have at once. */
 export const PREVIEW_LINKS_MAX = 20;
+
+/** The most alternate templates of one theme. */
+export const ALTERNATE_TEMPLATES_MAX = 50;
 
 /** How often an open editor says that it is, and how long others see it after the last time. */
 export const THEME_PRESENCE = Object.freeze({ everySeconds: 20, lastsSeconds: 45 });
@@ -72,6 +76,16 @@ export const CatalogTheme = z
     versions: z
       .array(z.object({ major: z.int().min(0), version: z.string() }))
       .meta({ description: 'The current version of each major version a store can install.' }),
+    description: z.string().meta({ description: 'What it is for, in the caller’s language.' }),
+    styles: z
+      .array(
+        z.object({
+          slug: z.string().meta({ description: 'Names the look in the address of a demo.' }),
+          name: z.string(),
+          colors: z.array(z.string()).meta({ description: 'Its colors, the background first.' }),
+        }),
+      )
+      .meta({ description: 'The looks the theme offers, the usual one first (THM-004).' }),
   })
   .meta({ id: 'CatalogTheme', description: 'A theme stores can install (THM-001).' });
 
@@ -165,6 +179,18 @@ export const ThemeManifestAnswer = z
 export const UpdateThemeTemplateRequest = z
   .strictObject({ document: TemplateDocument })
   .meta({ id: 'UpdateThemeTemplateRequest' });
+
+export const CreateThemeTemplateRequest = z
+  .strictObject({
+    type: z.enum(['product', 'collection', 'page', 'blog', 'article']).meta({
+      description: 'What it shows: only what can be given a template has alternates (THM-010).',
+    }),
+    name: TemplateSuffix.meta({ description: 'Its name: `wide` makes `page.wide`.' }),
+    copyOf: TemplateKey.optional().meta({
+      description: 'The template of the same type it begins as; the usual one when omitted.',
+    }),
+  })
+  .meta({ id: 'CreateThemeTemplateRequest' });
 
 export const PatchThemeSettingsRequest = z
   .strictObject({ patch: JsonPatchBody })
@@ -297,7 +323,12 @@ export const getThemeCatalog = defineRoute({
   tags,
   permission: 'themes:read',
   params: storeParams,
-  responses: { 200: ThemeCatalog, 401: Problem, 403: Problem, 404: Problem },
+  query: z.object({
+    locale: z.string().trim().min(2).max(35).optional().meta({
+      description: 'BCP 47 language of the descriptions; the theme’s own where it lacks it.',
+    }),
+  }),
+  responses: { 200: ThemeCatalog, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
 });
 
 export const listThemes = defineRoute({
@@ -532,6 +563,54 @@ export const updateThemeTemplate = defineRoute({
   },
 });
 
+export const createThemeTemplate = defineRoute({
+  operationId: 'createThemeTemplate',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/templates`,
+  summary: 'Create an alternate template',
+  description:
+    `Another layout for some products, collections, pages, blogs or articles, which name it as ` +
+    `their \`templateSuffix\`. 409 when the theme has one of that name, or too many. ${EDITS_GO_TO_THE_WORKING_COPY}`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.template_created',
+  params: instanceParams,
+  body: CreateThemeTemplateRequest,
+  responses: {
+    201: ThemeTemplate,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    422: Problem,
+  },
+});
+
+export const deleteThemeTemplate = defineRoute({
+  operationId: 'deleteThemeTemplate',
+  surface: 'admin',
+  method: 'DELETE',
+  path: `${ONE_THEME_PATH}/templates/{key}`,
+  summary: 'Delete an alternate template',
+  description:
+    'Needs `If-Match`. What names it is shown with the usual template. The usual ones cannot be ' +
+    `deleted: 409. ${EDITS_GO_TO_THE_WORKING_COPY}`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.template_deleted',
+  versioned: true,
+  params: templateParams,
+  responses: {
+    204: null,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    412: versionConflictOf(ThemeTemplate),
+  },
+});
+
 export const patchThemeTemplate = defineRoute({
   operationId: 'patchThemeTemplate',
   surface: 'admin',
@@ -762,6 +841,8 @@ export const THEME_ROUTES = Object.freeze([
   getThemeTemplate,
   updateThemeTemplate,
   patchThemeTemplate,
+  createThemeTemplate,
+  deleteThemeTemplate,
   createThemePreviewSession,
   publishTheme,
   getThemeChanges,

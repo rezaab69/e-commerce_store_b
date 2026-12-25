@@ -5,7 +5,7 @@
 import type { FontId, FontScript } from '@sb/contracts';
 import { decimalAmount, isCurrencyCode, money } from '@sb/core';
 import type { StorefrontClient, StorefrontProduct, ThemeDefinition } from '@sb/theme-sdk';
-import { EDITOR_ATTRIBUTES } from '@sb/theme-sdk/runtime';
+import { EDITOR_ATTRIBUTES, TEMPLATE_PARAMETER } from '@sb/theme-sdk/runtime';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
@@ -15,7 +15,8 @@ import { fontFaceCss, fontPreloads, fontsInUse, scriptOf } from '../fonts/faces.
 import { catalogLocale, translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
 import { cssVariables, fontSettings } from './css-variables.ts';
-import { pageMetadata, type PageSubject } from './metadata.ts';
+import { CustomStyles } from './custom-styles.tsx';
+import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
 import {
   rememberedPlace,
@@ -84,11 +85,21 @@ async function subjectOf(storefront: StorefrontClient, match: RouteMatch): Promi
       const collection = await storefront.collections.get({ handle: named.handle });
       return collection === null ? { kind: 'not-found' } : { kind: 'collection', collection };
     }
-    case 'page':
-    case 'blog':
-    case 'article':
-      // They answer 404 until they come (P5).
-      return { kind: 'not-found' };
+    case 'page': {
+      const page = await storefront.pages.get({ handle: named.handle });
+      return page === null ? { kind: 'not-found' } : { kind: 'page', page };
+    }
+    case 'blog': {
+      const blog = await storefront.blogs.get({ handle: named.handle });
+      return blog === null ? { kind: 'not-found' } : { kind: 'blog', blog };
+    }
+    case 'article': {
+      const article = await storefront.blogs.article(
+        { handle: named.parent ?? '' },
+        { handle: named.handle },
+      );
+      return article === null ? { kind: 'not-found' } : { kind: 'article', article };
+    }
     case 'policy': {
       const type = policyTypeOf(named.handle);
       const policy = type === null ? null : await storefront.policies.get(type);
@@ -115,7 +126,12 @@ export async function storePageMetadata({
   const { store } = load.snapshot;
   const match = matchRoute(placeOf(segments).segments);
   const { storefront } = storeRequest(storeId, previewToken);
-  const metadata = pageMetadata(match, await subjectOf(storefront, match), {
+  const [subject, { settings }] = await Promise.all([
+    subjectOf(storefront, match),
+    storeLayout(storeId, previewToken, load.snapshot),
+  ]);
+  const metadata = pageMetadata(match, subject, {
+    brand: brandImages(settings),
     query: queryOf(searchParams),
     store,
     origin: storeOrigin(store.primaryDomain),
@@ -142,6 +158,7 @@ export async function StoreDocument({
       <body>
         <FontFaces fonts={fontsInUse(fontSettings(schema, settings), script)} script={script} />
         <ThemeStyles theme={snapshot.definition} />
+        <CustomStyles css={settings.customCss} />
         {children}
         {/* Shoppers' Core Web Vitals, from live pages only (P3.10.5). */}
         {previewToken === null ? (
@@ -252,10 +269,13 @@ export async function StorePage({
   if (load.kind === 'preview-refused') return null;
   const place = placeOf(segments);
   rememberPlace({ storeId, previewToken, path: place.path });
+  const { [TEMPLATE_PARAMETER]: asked, ...query } = queryOf(searchParams);
   const request: PageRequest = {
     match: matchRoute(place.segments),
     path: place.path,
-    query: queryOf(searchParams),
+    query,
+    // Only in a draft: the editor shows a template that nothing uses yet.
+    template: previewToken === null ? null : (asked?.[0] ?? null),
   };
   const { storefront } = storeRequest(storeId, previewToken);
   const [page, subject] = await Promise.all([
@@ -349,10 +369,12 @@ export async function storeMissingMetadata(storeId: string): Promise<Metadata> {
   const load = await storeSnapshot(storeId, null);
   if (load.kind !== 'ready') return {};
   const { store } = load.snapshot;
+  const { settings } = await storeLayout(storeId, null, load.snapshot);
   return pageMetadata(
     NOT_FOUND_ROUTE,
     { kind: 'not-found' },
     {
+      brand: brandImages(settings),
       query: {},
       store,
       origin: storeOrigin(store.primaryDomain),
@@ -371,18 +393,22 @@ async function notFoundPage(place: RequestPlace): Promise<JSX.Element | null> {
   });
 }
 
+function isDoor(match: RouteMatch): boolean {
+  return match.kind === 'template' && match.templateKey === 'password';
+}
+
 async function renderPage(
   snapshot: StoreSnapshot,
   { storeId, previewToken }: StoreParams,
   request: PageRequest,
 ): Promise<JSX.Element | null> {
-  setRenderContext(snapshot, previewToken);
   const { api, storefront, draft } = storeRequest(storeId, previewToken);
   const [page, layout] = await Promise.all([
     loadPage(api, storefront, snapshot, request, invalidTemplate(storeId)),
     storeLayout(storeId, previewToken, snapshot),
   ]);
   if (page.kind === 'not-found') return null;
+  setRenderContext(snapshot, layout.settings, previewToken);
   const { t } = storeLanguage(snapshot);
   const options = {
     theme: snapshot.definition,
@@ -392,10 +418,12 @@ async function renderPage(
     failedMessage: (type: string) => t('storefront.section.failed', { type }),
     storeId,
   };
+  // The page that asks for the password stands alone: every link of the groups leads back to it.
+  const { header, footer } = isDoor(request.match) ? { header: null, footer: null } : layout;
   return (
     <>
-      {layout.header === null ? null : (
-        <TemplateSections template={layout.header} templateKey="group.header" options={options} />
+      {header === null ? null : (
+        <TemplateSections template={header} templateKey="group.header" options={options} />
       )}
       <main
         id="main-content"
@@ -407,8 +435,8 @@ async function renderPage(
           options={options}
         />
       </main>
-      {layout.footer === null ? null : (
-        <TemplateSections template={layout.footer} templateKey="group.footer" options={options} />
+      {footer === null ? null : (
+        <TemplateSections template={footer} templateKey="group.footer" options={options} />
       )}
     </>
   );

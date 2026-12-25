@@ -17,6 +17,16 @@ const THEMES: Readonly<Record<string, RegisteredTheme>> = Object.freeze({
     load: async () => (await import('@sb/theme-base')).theme,
     templates: async () => (await import('@sb/theme-base/package')).BASE_THEME.templates,
   },
+  atelier: {
+    major: 1,
+    load: async () => (await import('@sb/theme-atelier')).theme,
+    templates: async () => (await import('@sb/theme-atelier/package')).ATELIER_THEME.templates,
+  },
+  bazaar: {
+    major: 1,
+    load: async () => (await import('@sb/theme-bazaar')).theme,
+    templates: async () => (await import('@sb/theme-bazaar/package')).BAZAAR_THEME.templates,
+  },
 });
 
 /** The code of a store's theme; `null` when this storefront does not ship it. */

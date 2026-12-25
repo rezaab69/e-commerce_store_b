@@ -4,6 +4,7 @@ import { type ManualClock, manualClock, type Uuid } from '@sb/core';
 
 import type { EmailMessage, EmailProvider } from '../../../runtime/email/email.ts';
 import type { StoreStep } from '../../../runtime/queue/tenant-job.ts';
+import type { ContactMessage } from '../../content/index.ts';
 import type { OrderNotice } from '../../orders/index.ts';
 import type { StoreLook } from '../domain/notification.ts';
 import { sampleNotification } from '../application/sample.ts';
@@ -160,6 +161,8 @@ interface NotificationTestbed {
     contactEmail: string;
     staff: Recipient[];
     notice: OrderNotice | null;
+    /** The contact form's. */
+    message: ContactMessage | null;
   };
   readonly sent: (EmailMessage & { readonly inTransaction: boolean })[];
   /** What the mail server answers next, before it accepts again. */
@@ -180,6 +183,7 @@ export function notificationTestbed(): NotificationTestbed {
     contactEmail: 'hello@lamps.example.com',
     staff: [],
     notice: noticeOf(),
+    message: { name: 'Grace', email: 'grace@example.com', message: 'Do you ship to Kiel?' },
   };
   let open = false;
   const sent: (EmailMessage & { readonly inTransaction: boolean })[] = [];

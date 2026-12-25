@@ -325,6 +325,8 @@ function Editor({
           template={page.template}
           nameOf={nameOf}
           lastPageOf={(template) => pages[template]}
+          page={page.path}
+          editable={editable}
           onOpen={(path) => {
             previewRef.current?.send({ type: 'navigate', path });
           }}

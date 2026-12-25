@@ -10,30 +10,59 @@ export function policyTypeOf(handle: string): PolicyType | null {
   return POLICY_TYPES.find((type) => type === handle) ?? null;
 }
 
+/** A resource with the alternate template it asks for (THM-010), `null` for the usual one. */
+export interface FoundResource {
+  readonly resource: RouteResource;
+  readonly templateSuffix: string | null;
+}
+
 /** A resource the route names, looked up; `null` when shoppers cannot see it. */
 export async function lookUpResource(
   storefront: StorefrontClient,
   named: NamedResource,
-): Promise<RouteResource | null> {
-  const found = await (async () => {
-    switch (named.type) {
-      case 'product':
-        return storefront.products.get({ handle: named.handle });
-      case 'collection':
-        return storefront.collections.get({ handle: named.handle });
-      case 'page':
-        return storefront.pages.get({ handle: named.handle });
-      case 'blog':
-      case 'article':
-        // They come with content (P5).
-        return null;
-      case 'policy': {
-        const type = policyTypeOf(named.handle);
-        const policy = type === null ? null : await storefront.policies.get(type);
-        // Its type names it, as an identifier and in its address.
-        return policy === null ? null : { id: policy.type, handle: policy.type };
-      }
+): Promise<FoundResource | null> {
+  const { type } = named;
+  const shown = (
+    found: {
+      readonly id: string;
+      readonly handle: string;
+      readonly templateSuffix: string | null;
+    } | null,
+  ): FoundResource | null =>
+    found === null
+      ? null
+      : {
+          resource: { type, id: found.id, handle: found.handle },
+          templateSuffix: found.templateSuffix,
+        };
+  switch (type) {
+    case 'product':
+      return shown(await storefront.products.get({ handle: named.handle }));
+    case 'collection':
+      return shown(await storefront.collections.get({ handle: named.handle }));
+    case 'page':
+      return shown(await storefront.pages.get({ handle: named.handle }));
+    case 'blog':
+      return shown(await storefront.blogs.get({ handle: named.handle }));
+    case 'article': {
+      const article = await storefront.blogs.article(
+        { handle: named.parent ?? '' },
+        { handle: named.handle },
+      );
+      if (article === null) return null;
+      const { id, handle, blog, templateSuffix } = article;
+      return {
+        resource: { type, id, handle, blog: { id: blog.id, handle: blog.handle } },
+        templateSuffix,
+      };
     }
-  })();
-  return found === null ? null : { type: named.type, id: found.id, handle: found.handle };
+    case 'policy': {
+      const policyType = policyTypeOf(named.handle);
+      const policy = policyType === null ? null : await storefront.policies.get(policyType);
+      // Its type names it, as an identifier and in its address.
+      return policy === null
+        ? null
+        : { resource: { type, id: policy.type, handle: policy.type }, templateSuffix: null };
+    }
+  }
 }

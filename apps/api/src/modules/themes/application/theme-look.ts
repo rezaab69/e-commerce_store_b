@@ -1,6 +1,7 @@
 // What an email takes from the store's published theme (NTF-001): the color of its buttons and its
 // logo. They are the settings the storefront's own first-party pages use (storefront §10): the
-// global `colorAccent` and `colorAccentText`, and the `logo` of a section of the header.
+// global `colorAccent` and `colorAccentText`, and the `logo` of a section of the header, else the
+// global one.
 import { decodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { type TemplateDocument, templateDocumentSchema } from '@sb/theme-sdk/document';
 
@@ -18,14 +19,20 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 const colorOf = (value: unknown): string | null =>
   typeof value === 'string' && HEX_COLOR.test(value) ? value : null;
 
+function mediaIdOf(value: unknown): Uuid | null {
+  // Images are stored with their identifier, their alt text and focal point (storefront §4).
+  const id =
+    typeof value === 'object' && value !== null && 'mediaId' in value ? value.mediaId : null;
+  const decoded = typeof id === 'string' ? decodeTypeId(ID_PREFIXES.media, id) : null;
+  return decoded?.ok === true ? decoded.value : null;
+}
+
 /** The logo of the first shown section that has one. */
 function logoOf({ order, sections }: TemplateDocument): Uuid | null {
   for (const key of order) {
     const section = sections[key];
-    const logo = section?.disabled === true ? undefined : section?.settings?.logo;
-    if (typeof logo !== 'string') continue;
-    const id = decodeTypeId(ID_PREFIXES.media, logo);
-    if (id.ok) return id.value;
+    const id = section?.disabled === true ? null : mediaIdOf(section?.settings?.logo);
+    if (id !== null) return id;
   }
   return null;
 }
@@ -49,6 +56,6 @@ export async function themeLook(
   return {
     accent: colorOf(setting('colorAccent')),
     accentText: colorOf(setting('colorAccentText')),
-    logoId: header.success ? logoOf(header.data) : null,
+    logoId: (header.success ? logoOf(header.data) : null) ?? mediaIdOf(theme.settings.logo),
   };
 }

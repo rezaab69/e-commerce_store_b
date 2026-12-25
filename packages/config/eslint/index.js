@@ -38,6 +38,17 @@ export const THEME_IMPORT_RESTRICTIONS = {
   ],
 };
 
+/** The same for the platform's own themes that share the base theme's sections (P5-WP8). */
+export const DERIVED_THEME_IMPORT_RESTRICTIONS = {
+  patterns: [
+    {
+      regex:
+        '^(?!(?:@sb/theme-sdk|@sb/theme-sdk/client|@sb/theme-base/kit|react|react-dom)$)(?!\\.{1,2}/)',
+      message: THEME_IMPORTS,
+    },
+  ],
+};
+
 /** The syntax every package forbids (engineering standards §3). */
 const KERNEL_RESTRICTED_SYNTAX = [
   {
@@ -243,14 +254,18 @@ export function createReactConfig({ tsconfigRootDir }) {
  * The configuration of a theme package (`themes/*`): everything of `createReactConfig`, and only
  * the imports of `THEME_IMPORT_RESTRICTIONS` in its source. Its tests may import test tools.
  *
- * @param {{ tsconfigRootDir: string }} options See `createConfig`.
+ * @param {{ tsconfigRootDir: string, sharesBase?: boolean }} options See `createConfig`;
+ * `sharesBase` for a first-party theme built on `@sb/theme-base/kit`.
  */
-export function createThemeConfig({ tsconfigRootDir }) {
+export function createThemeConfig({ tsconfigRootDir, sharesBase = false }) {
   return defineConfig(createReactConfig({ tsconfigRootDir }), {
     files: ['src/**/*.{ts,tsx}'],
     ignores: ['**/*.test.{ts,tsx}'],
     rules: {
-      'no-restricted-imports': ['error', THEME_IMPORT_RESTRICTIONS],
+      'no-restricted-imports': [
+        'error',
+        sharesBase ? DERIVED_THEME_IMPORT_RESTRICTIONS : THEME_IMPORT_RESTRICTIONS,
+      ],
     },
   });
 }

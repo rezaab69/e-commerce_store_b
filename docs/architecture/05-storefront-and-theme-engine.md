@@ -46,7 +46,9 @@ themes/base/
   styles/                  design tokens as CSS variables driven by global settings
 ```
 
-Themes may import only `@sb/theme-sdk`, React, and their own files. This is enforced by lint and is what keeps the option of third-party themes open (§17).
+The platform ships three first-party themes (THM-001, P5-WP8): **Base**, an all-rounder and every store's first theme; **Atelier**, for a few things with a story, with serif headings, tall pictures and a centered header; and **Bazaar**, for many products, with search always open, categories and offers first, and dense lists. Atelier and Bazaar share the base theme's sections, settings and styles through `@sb/theme-base/kit` and its text through `@sb/theme-base/locales`, and add a header, sections, looks and templates of their own. A change to the kit is therefore a change to every theme: additive, and a new minor version of each whose manifest it changes.
+
+Themes may import only `@sb/theme-sdk`, React, their own files and, among first-party themes, `@sb/theme-base`. This is enforced by lint and is what keeps the option of third-party themes open (§17).
 
 ### 3.1 Defining a section
 
@@ -133,8 +135,14 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | `product`, `collection`, `page`, `blog`, `menu` | Resource identifier | Resource picker | No |
 | `product_list`, `collection_list` | Ordered identifiers | Multi-select picker | No |
 | `html` | Markup rendered in a sandbox (§15) | Code field | No |
+| `css` | A stylesheet that passes the check of §15 (P5-WP5) | Code field | No |
+| `date_time` | An instant in UTC (P5-WP6), for the countdown | Date and time in the store's time zone | No |
 
 "Instant preview" settings are applied in the browser immediately: text, rich text and tokens of a section or block where the theme marked them, and global settings as CSS variables. All others are re-rendered by the server (§12.3). Settings may declare `visibleIf` conditions on sibling settings.
+
+**Settings the platform reads (P5-WP5).** Some global settings mean the same in every theme, so the platform can use them outside the theme: `logo` (the checkout, account pages and emails), `favicon`, `socialImage` (what a shared link shows when the page has no image of its own), `colorAccent` and `colorAccentText` (first-party pages and emails) and `customCss` (§15). `@sb/theme-base/testing` checks that every first-party theme has them, of the right kind.
+
+**Style presets and section presets (P5-WP5).** A style preset is a named set of global settings; choosing one replaces the colors, type and layout and keeps the logo, the links and the custom CSS (`withStylePreset`). It is one step of the editor's history. A section's presets are what the add-section catalog offers, grouped by the section's `category` (`banners`, `products`, `content`, `proof`, `contact`, `advanced`); their text is a key of the theme's catalog and is written in the merchant's language when the section is added.
 
 **Labels and the admin's form (P3-WP6).** A setting's `label` and `info`, and an option's label, are keys of the theme's editor catalog (a dotted path such as `settings.colorAccent`), or text. A setting's `group` is named by `groups.<group>` in the same catalog, and a color scheme by `colorSchemes.<scheme>`; without one, the editor shows the key. The Admin API's `GET /themes/{id}/manifest` answers the manifest with the catalog in the merchant's language, and the admin builds one form for every type above from it (`apps/admin/src/themes/settings-form.tsx`), which the visual editor's inspector uses too (P5-WP3). A setting with a default that holds something else can be reset to it. `@sb/contracts` describes the setting types (`SettingDescriptor`), and a test of the SDK keeps every builder readable by it. Until P5-WP6 the form lets no `page` or `blog` be chosen. A `font` is chosen from the curated catalog by the family's name (P3.8.5).
 
@@ -180,13 +188,14 @@ Rules:
 7. **Where sections may go.** A section lists the template types (`product`, …) and groups it may appear in; one that lists none may appear in every template but in no group. Alternate templates (`product.gift`) count as their type.
 8. **Issues are addressable.** Validation returns every problem at once, each with a JSON Pointer path (RFC 6901) to the offending value and a stable code (`unknown_section`, `too_many_blocks`, `not_on_step`, …), so the editor can mark the exact field.
 9. **Names are for the editor.** A section or block may carry a `name` of at most 60 characters, which the editor shows instead of the theme's name for its type (P5-WP2). The storefront never renders it, but the document is readable through the Storefront API, so it is no place for a secret.
-10. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
+10. **Alternate templates (THM-010, P5-WP6).** A template of a product, collection, page, blog or article can have alternates, `<type>.<name>`, at most 50 per theme. One begins as a copy, and belongs to its theme. The product or page names it in `template_suffix`; where the published theme has no template of that name, the usual one is shown, so changing themes breaks nothing. A draft page takes `?previewTemplate=<key>`, so that the editor can show an alternate nothing uses yet; live pages do not read it.
+11. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
 
 ## 6. Rendering pipeline
 
 1. **Resolve the store.** The storefront's request-interception layer (`proxy.ts` in Next.js 16) normalizes the host and looks it up in the cached host map. Unknown hosts get a platform 404. Non-primary hosts redirect to the primary domain.
-2. **Apply store state.** Password-protected stores show the password page; suspended and closed stores show an unavailable page with the correct status code.
-3. **Resolve redirects.** A path with no route match is checked against the store's redirects before returning 404.
+2. **Apply store state.** Suspended and closed stores show an unavailable page with the correct status code. A store that asks for a password (TEN-007, P5-WP9) leads visitors without it to `/password`, the theme's own page without header and footer; the form there works without a script. Whoever gives the password holds the store's access key in a host-only cookie for 30 days. The key is an HMAC of the password's hash, so another password locks everybody out. The proxy compares it before any page, sends every page `private, no-store` and turns crawlers away in `robots.txt`. An order at its unguessable address and a preview with its token stay reachable.
+3. **Resolve redirects** (CNT-004, P5-WP6). An address that shows nothing is looked up among the store's redirects before the 404 page: 308 to where it leads, with the query the shopper came with. The answers, also that there is none, are in the shared cache under the tag `redirects:<store>`.
 4. **Pick the template.** Route → template key (see [UX §8](../product/04-ux-and-information-architecture.md#8-storefront-page-inventory)), using the resource's alternate template when one is assigned.
 5. **Load configuration.** Published theme settings, the template and both section groups — cached and tagged.
 6. **Run loaders in parallel**, each with a timeout. All data comes from the Storefront API through the tagged data client.
@@ -318,6 +327,12 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 - **Leaving to pay** goes through a page of the store that sends the shopper on: with `form-action 'self'`, browsers also refuse a form's redirect to another origin. **Coming back** is `/checkout/return`, which asks the API to complete the checkout; while there is no outcome it asks again by itself a few times.
 - **The order** is at `/orders/{token}`, for whoever has the address: `no-store`, `noindex`, and without a referrer.
 
+### 10.1 Forms, feeds and crawlers (P5-WP6)
+
+- **The contact form and the newsletter** are posted to `/forms/contact` and `/forms/newsletter` on the store's host. They work without a script; with one, the page shows the outcome in place. The storefront takes them from the store's own pages alone and drops what fills in a field no person sees. The API limits and keeps them (security §9), and the worker emails a message to the merchant.
+- **Feeds**: `/blogs/<blog>/feed.xml` is RSS 2.0 of the newest 20 articles, named in the blog's pages. Pages, blogs and articles are in the sitemap, and an article has `BlogPosting` structured data.
+- **The home page's title and description** are the merchant's (Online store → Preferences, P5-WP9), or else the store's name and a sentence with it. The image of shared links is the theme's `socialImage`.
+
 ## 11. Draft mode and preview
 
 - The editor asks the API for a **preview session**: a short-lived, signed token bound to one theme instance and one staff user. The Storefront API reads it from `X-Preview-Token` since P3-WP3; the editor gets one from `POST /themes/{id}/preview-session` since P5-WP1. It lasts an hour, and the editor replaces it after 50 minutes, which loads the preview again on the same page.
@@ -436,20 +451,22 @@ Enforced in CI for first-party themes and, from P8, by the theme-check tool for 
 | **Localization** | No hard-coded text; logical CSS properties; no text baked into images; money, dates and numbers through SDK components (NFR-I18N-01, NFR-I18N-02) |
 | **SEO** | One `h1` per page; semantic markup; no overriding of platform-generated metadata |
 | **Resilience** | Every section renders an empty state when its data or references are missing |
+| **Theme quality matrix (P5.8.3)** | Every first-party theme passes the same checks: `describeTheme` of `@sb/theme-base/testing` (package, text, contrast of every style preset in every color scheme, every section with and without data), axe on every template in both directions, the visual baselines, and the JavaScript budget per template |
 | **Testing** | Each section has presets rendered in the theme playground for visual-regression, accessibility and right-to-left checks |
 
 ## 15. Custom code
 
 | Capability | Limits |
 | --- | --- |
-| **Custom CSS** per theme instance (THM-012) | Size-limited; sanitized (no imports, no script-capable constructs); injected after theme styles; never applied to first-party pages |
-| **Custom HTML block** (THM-012) | Rendered inside a sandboxed frame with an opaque origin: no access to the page, cookies, storage or shopper data. Height adapts by message |
+| **Custom CSS** per theme instance (THM-012) | The global setting `customCss`, so that undo, publishing, revisions and preview treat it as any other. At most 50,000 characters. Refused, with the construct named, rather than changed in silence: `@import`, `</style`, `expression(`, `javascript:`, `behavior:`, `-moz-binding`, and `url()` other than `https:` and images in `data:` (`forbiddenCss` in `@sb/theme-sdk/document`, which reads through comments and escapes). Checked by the API when it is saved, by the form while it is written, and again before it is rendered. In a `<style>` of its own after the theme's; never on first-party pages |
+| **Custom HTML block** (THM-012) | Rendered inside a sandboxed frame (`srcdoc`, `allow-scripts allow-forms allow-popups`, never `allow-same-origin`) with an opaque origin: no access to the page, cookies, storage or shopper data. Height adapts by message, up to a limit. `e2e/tests/custom-code.spec.ts` runs a script in it that tries each |
 | **Tracking pixels** (SFR-012) | Only through the consent-aware tracking manager (P6), never through theme code or custom HTML |
 | **Arbitrary scripts in the page** | Not available in v1. App scripts arrive in P8 behind consent categories |
 
 ## 16. Local development
 
 - `pnpm dev` serves seeded stores at `http://<handle>.stores.localhost:3000`, with hot reload for theme code.
+- **Theme demos** (THM-001, P5.8.4): `/demo/<theme>/<locale>/<style>/<index | collection | product>` on the stores domain itself renders a page of a theme in one of its looks from the SDK's sample store, in every environment. The admin's theme catalog and the welcome page frame it; `frame-ancestors` names the admin alone, the page is `noindex`, and its content is `inert`, since its links lead nowhere.
 - A **theme playground** route renders every section with each of its presets, in both text directions — the basis for visual-regression and accessibility tests. It is `/playground/<theme>/<locale>/<style>` on the stores domain itself (`http://stores.localhost:3000`), and `…/templates/<key>` renders a default template. It uses the storefront's renderer over the SDK's sample store; `?data=empty` renders sections without their data. A sample cart answers its pages' `/cart/data` (P4-WP2). It answers in development and test only, never on a store's host, with `noindex` and `no-store`. A right-to-left check uses the `ar-XB` pseudo-locale. Its visual baselines are taken in the Playwright container (`pnpm --filter @sb/e2e test:visual`).
 - Template documents for the seeded stores live in `themes/<theme>/templates` and are installed by the seed script.
 

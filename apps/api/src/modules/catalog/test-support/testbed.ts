@@ -214,6 +214,8 @@ export interface CatalogTestbed {
   readonly savedVariants: Uuid[][];
   /** The store's product limit; `null` without one. */
   limit: number | null;
+  /** The addresses that changed, as the content module hears of them. */
+  readonly moves: { readonly from: string; readonly to: string }[];
   /** A new ready image of the library. */
   addImage(): Uuid;
 }
@@ -241,6 +243,7 @@ export function catalogTestbed(options: { maxVariants?: number } = {}): CatalogT
     events,
     savedVariants,
     limit: null,
+    moves: [],
     addImage: () => {
       const id = ids.next();
       images.set(id, {
@@ -285,6 +288,10 @@ export function catalogTestbed(options: { maxVariants?: number } = {}): CatalogT
                 }
               : ok(undefined),
           ),
+      },
+      moved: (moved) => {
+        bed.moves.push(...moved);
+        return Promise.resolve();
       },
       variantListeners: {
         saved: (variantIds) => {

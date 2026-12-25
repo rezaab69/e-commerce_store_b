@@ -14,6 +14,7 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { EmailProvider } from '../../runtime/email/email.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, EMAIL_PROVIDER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import { ContactMessages, ContentWorkerModule } from '../content/index.ts';
 import { CustomersWorkerModule, SignInCodes } from '../customers/index.ts';
 import { DomainDirectory, DomainsModule } from '../domains/index.ts';
 import { IdentityModule } from '../identity/index.ts';
@@ -27,7 +28,7 @@ import {
   TenancyWorkerModule,
 } from '../tenancy/index.ts';
 import { ShownThemes, ThemesModule, ThemesWorkerModule } from '../themes/index.ts';
-import { AnnounceOrders } from './application/announcing.ts';
+import { AnnounceContact, AnnounceOrders } from './application/announcing.ts';
 import { DeliverEmails } from './application/delivering.ts';
 import { ManageNotifications } from './application/managing.ts';
 import type { NotificationDependencies } from './application/ports.ts';
@@ -35,6 +36,7 @@ import { ImapMailbox } from './infrastructure/imap-mailbox.ts';
 import { QueuedEmails } from './infrastructure/notification-jobs.ts';
 import { emailLogOf, preferencesOf } from './infrastructure/postgres-notifications.ts';
 import { storeSource } from './infrastructure/store-source.ts';
+import { ContactMessagesSubscriber } from './interface/contact-messages.subscriber.ts';
 import {
   EmailLogCleanupProcessor,
   EmailLogCleanupScheduleProcessor,
@@ -158,6 +160,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     MediaWorkerModule,
     OrdersWorkerModule,
     CustomersWorkerModule,
+    ContentWorkerModule,
   ],
   providers: [
     queueProvider(NOTIFICATIONS_QUEUE, 'email', 'sb-worker-notifications'),
@@ -167,20 +170,42 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     ...sharedProviders,
     {
       provide: DeliverEmails,
-      inject: [API_ENV, NOTIFICATION_DEPENDENCIES, EMAIL_PROVIDER, OrderNotices, SignInCodes],
+      inject: [
+        API_ENV,
+        NOTIFICATION_DEPENDENCIES,
+        EMAIL_PROVIDER,
+        OrderNotices,
+        SignInCodes,
+        ContactMessages,
+      ],
       useFactory: (
         env: ApiEnv,
         deps: NotificationDependencies,
         provider: EmailProvider,
         orders: OrderNotices,
         codes: SignInCodes,
-      ) => new DeliverEmails({ ...deps, provider, orders, codes, adminUrl: env.ADMIN_URL }),
+        messages: ContactMessages,
+      ) =>
+        new DeliverEmails({
+          ...deps,
+          provider,
+          orders,
+          codes,
+          messages,
+          adminUrl: env.ADMIN_URL,
+        }),
     },
     {
       provide: OrderEmailsSubscriber,
       inject: [NOTIFICATION_DEPENDENCIES, OrderNotices, UnitOfWork],
       useFactory: (deps: NotificationDependencies, orders: OrderNotices, units: UnitOfWork) =>
         new OrderEmailsSubscriber(new AnnounceOrders(deps), orders, units),
+    },
+    {
+      provide: ContactMessagesSubscriber,
+      inject: [NOTIFICATION_DEPENDENCIES, UnitOfWork],
+      useFactory: (deps: NotificationDependencies, units: UnitOfWork) =>
+        new ContactMessagesSubscriber(new AnnounceContact(deps), units),
     },
     ...[NotificationProcessor, SignInCodeEmailProcessor].map((Processor) => ({
       provide: Processor,
@@ -202,9 +227,12 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     },
     {
       provide: EmailLogCleanupProcessor,
-      inject: [ManageNotifications, UnitOfWork],
-      useFactory: (notifications: ManageNotifications, units: UnitOfWork) =>
-        new EmailLogCleanupProcessor(notifications, units),
+      inject: [ManageNotifications, ContactMessages, UnitOfWork],
+      useFactory: (
+        notifications: ManageNotifications,
+        messages: ContactMessages,
+        units: UnitOfWork,
+      ) => new EmailLogCleanupProcessor(notifications, messages, units),
     },
     {
       provide: EmailLogCleanupScheduleProcessor,
@@ -214,6 +242,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     },
   ],
   exports: [
+    ContactMessagesSubscriber,
     EmailLogCleanupProcessor,
     EmailLogCleanupScheduleProcessor,
     NotificationProcessor,

@@ -29,6 +29,7 @@ const collection = {
   descriptionHtml: '<p>Light</p>',
   image: null,
   seo,
+  templateSuffix: null,
   updatedAt,
 };
 const page = { nextCursor: null, hasMore: false };
@@ -74,6 +75,7 @@ describe('createStorefrontClient', () => {
         },
       ],
       seo,
+      templateSuffix: null,
       publishedAt: null,
       updatedAt,
     };
@@ -151,11 +153,62 @@ describe('createStorefrontClient', () => {
     expect(asked).toEqual(['/menus/main-menu', `/menus/${menu.id}`, '/menus/gone']);
   });
 
-  it('has no pages until the API has them', async () => {
-    const { storefront, asked } = clientOf({});
-
-    expect(await storefront.pages.get({ handle: 'about' })).toBeNull();
-    expect(asked).toEqual([]);
+  it('reads pages, blogs and articles, and starts again after a stale cursor (P5-WP6)', async () => {
+    const seo = { title: null, description: null };
+    const updatedAt = '2026-12-24T10:00:00.000Z';
+    const page = {
+      id: 'page_01h455vb4pex5vsknk084sn02q',
+      handle: 'about',
+      title: 'About',
+      bodyHtml: '<p>Hello</p>',
+      seo,
+      templateSuffix: 'wide',
+      updatedAt,
+    };
+    const blog = {
+      id: 'blog_01h455vb4pex5vsknk084sn02q',
+      handle: 'news',
+      title: 'News',
+      seo,
+      templateSuffix: null,
+      updatedAt,
+    };
+    const summary = {
+      id: 'art_01h455vb4pex5vsknk084sn02q',
+      handle: 'first',
+      blog: { id: blog.id, handle: 'news', title: 'News' },
+      title: 'First',
+      excerpt: null,
+      authorName: null,
+      tags: [],
+      image: null,
+      publishedAt: updatedAt,
+    };
+    const article = { ...summary, bodyHtml: '<p>One</p>', seo, templateSuffix: null, updatedAt };
+    const list = { data: [summary], page: { nextCursor: 'next', hasMore: true } };
+    const { storefront, asked } = clientOf({
+      '/pages/about': page,
+      [`/pages?ids=${page.id}`]: { data: [{ id: page.id, handle: 'about', title: 'About' }] },
+      '/blogs': { data: [blog] },
+      '/blogs/news': blog,
+      '/blogs/news/articles?limit=3': list,
+      '/blogs/news/articles/first': article,
+    });
+    const news = { handle: 'news' };
+    expect(await storefront.pages.get({ handle: 'about' })).toEqual(page);
+    expect(await storefront.pages.get({ handle: 'gone' })).toBeNull();
+    expect(await storefront.pages.list([page.id])).toMatchObject([{ handle: 'about' }]);
+    expect(await storefront.pages.list([])).toEqual([]);
+    expect(await storefront.blogs.all()).toEqual([blog]);
+    expect(await storefront.blogs.get(news)).toEqual(blog);
+    expect(await storefront.blogs.articles(news, { limit: 3 })).toEqual({
+      articles: [summary],
+      nextCursor: 'next',
+    });
+    expect(await storefront.blogs.articles({ handle: 'gone' })).toBeNull();
+    expect(await storefront.blogs.article(news, { handle: 'first' })).toEqual(article);
+    expect(await storefront.blogs.article(news, { handle: 'gone' })).toBeNull();
+    expect(asked).toContain('/blogs/news/articles?limit=3');
   });
 
   describe('listings and search', () => {

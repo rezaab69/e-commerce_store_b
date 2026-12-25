@@ -78,6 +78,7 @@ export function productBody(page: ProductPage, currency: string): ProductBody {
       imageId: variant.mediaId === null ? null : encodeTypeId(ID_PREFIXES.media, variant.mediaId),
     })),
     seo: { title: product.seoTitle, description: product.seoDescription },
+    templateSuffix: product.templateSuffix,
     publishedAt: product.publishedAt?.toISOString() ?? null,
     updatedAt: product.updatedAt.toISOString(),
   };
@@ -91,6 +92,7 @@ export function collectionBody({ collection, image }: CollectionCard): Collectio
     descriptionHtml: collection.descriptionHtml,
     image: imageBody(image),
     seo: { title: collection.seoTitle, description: collection.seoDescription },
+    templateSuffix: collection.templateSuffix,
     updatedAt: collection.updatedAt.toISOString(),
   };
 }

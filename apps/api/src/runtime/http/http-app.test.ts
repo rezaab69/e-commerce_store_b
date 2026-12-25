@@ -1071,7 +1071,13 @@ describe('the HTTP application', () => {
 
     it('does not exist in production', async () => {
       const { app } = await start({
-        source: { ...LOCAL_DEFAULTS, APP_ENV: 'production', HOST: '0.0.0.0' },
+        source: {
+          ...LOCAL_DEFAULTS,
+          APP_ENV: 'production',
+          HOST: '0.0.0.0',
+          // The stand-in for local domains is refused there.
+          DOMAIN_PROVIDER: 'edge',
+        },
       });
 
       const response = await app.inject({ method: 'GET', url: '/reference/' });

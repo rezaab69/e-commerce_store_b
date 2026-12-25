@@ -50,7 +50,7 @@ describe('the create-store wizard', { timeout: 60_000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Create store' }));
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/stores/${NEW_STORE}`);
+      expect(router.state.location.pathname).toBe(`/stores/${NEW_STORE}/welcome`);
     });
     expect(api.createStore).toHaveBeenCalledWith({
       params: { orgId: IDS.organization },

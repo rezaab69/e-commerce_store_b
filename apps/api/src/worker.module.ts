@@ -38,12 +38,18 @@ import {
   PaymentOutcomeSubscriber,
   SettleCheckoutProcessor,
 } from './modules/checkout/index.ts';
+import {
+  ClosedStoreDomainsSubscriber,
+  DomainChecksProcessor,
+  DomainsWorkerModule,
+} from './modules/domains/index.ts';
 import { InventoryWorkerModule } from './modules/inventory/index.ts';
 import {
   EmailLogCleanupProcessor,
   EmailLogCleanupScheduleProcessor,
   NotificationProcessor,
   NotificationsWorkerModule,
+  ContactMessagesSubscriber,
   OrderEmailsSubscriber,
   ReturnedEmailProcessor,
   SignInCodeEmailProcessor,
@@ -112,6 +118,8 @@ export class WorkerModule {
         EmailModule,
         IdentityWorkerModule,
         TenancyWorkerModule,
+        // The DNS records and certificates of stores' own domains (P5-WP7).
+        DomainsWorkerModule,
         MediaWorkerModule,
         CatalogWorkerModule,
         InventoryWorkerModule,
@@ -145,6 +153,8 @@ export class WorkerModule {
             CustomerTotalsSubscriber,
             RefundRequestSubscriber,
             OrderEmailsSubscriber,
+            ContactMessagesSubscriber,
+            ClosedStoreDomainsSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -159,6 +169,7 @@ export class WorkerModule {
             AccountEmailProcessor,
             CredentialCleanupProcessor,
             IdempotencyCleanupProcessor,
+            DomainChecksProcessor,
             InvitationEmailProcessor,
             MediaInspectionProcessor,
             MediaCleanupProcessor,

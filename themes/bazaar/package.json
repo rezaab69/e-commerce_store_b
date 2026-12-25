@@ -1,0 +1,38 @@
+{
+  "name": "@sb/theme-bazaar",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A first-party theme for stores with many products: search first, dense product lists, offers and categories up front.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/theme.tsx",
+    "./package": "./package.ts"
+  },
+  "scripts": {
+    "lint": "eslint . && sb-theme-manifest src/theme.tsx manifest.json --check",
+    "manifest": "sb-theme-manifest src/theme.tsx manifest.json",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/theme-base": "workspace:*",
+    "@sb/theme-sdk": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

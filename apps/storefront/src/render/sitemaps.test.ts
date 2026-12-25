@@ -33,7 +33,13 @@ describe('robots.txt (P3.8.3)', () => {
 
 describe('the sitemap index', () => {
   it('lists the pages’ map, and a map for every page of products and collections', () => {
-    const index = sitemapIndex(ORIGIN, { products: SITEMAP_PAGE_SIZE + 1, collections: 3 });
+    const index = sitemapIndex(ORIGIN, {
+      products: SITEMAP_PAGE_SIZE + 1,
+      collections: 3,
+      pages: 0,
+      blogs: 1,
+      articles: 2,
+    });
     expect(index).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -42,6 +48,8 @@ describe('the sitemap index', () => {
         '<sitemap><loc>https://lamps.example/sitemap/products-1.xml</loc></sitemap>',
         '<sitemap><loc>https://lamps.example/sitemap/products-2.xml</loc></sitemap>',
         '<sitemap><loc>https://lamps.example/sitemap/collections-1.xml</loc></sitemap>',
+        '<sitemap><loc>https://lamps.example/sitemap/blogs-1.xml</loc></sitemap>',
+        '<sitemap><loc>https://lamps.example/sitemap/articles-1.xml</loc></sitemap>',
         '</sitemapindex>',
         '',
       ].join('\n'),
@@ -49,13 +57,24 @@ describe('the sitemap index', () => {
   });
 
   it('lists no map of what the store does not have', () => {
-    const index = sitemapIndex(ORIGIN, { products: 0, collections: 0 });
+    const index = sitemapIndex(ORIGIN, {
+      products: 0,
+      collections: 0,
+      pages: 0,
+      blogs: 0,
+      articles: 0,
+    });
     expect(index).toContain('pages.xml');
     expect(index).not.toMatch(/products|collections/u);
   });
 });
 
 describe('the maps', () => {
+  it('name an article by its blog and itself', () => {
+    expect(resourcePath('articles', 'news/opening-day')).toBe('/blogs/news/opening-day');
+    expect(resourcePath('pages', 'über-uns')).toBe('/pages/%C3%BCber-uns');
+  });
+
   it('list each address, with when it last changed', () => {
     expect(
       urlSet(ORIGIN, [
@@ -99,8 +118,7 @@ describe('the maps', () => {
       '/sitemap/products-0.xml',
       '/sitemap/products-01.xml',
       '/sitemap/products-123456.xml',
-      '/sitemap/pages-1.xml',
-      '/sitemap/blogs-1.xml',
+      '/sitemap/menus-1.xml',
       '/sitemap/products-1.xml/more',
       '/collections/sitemap/products-1.xml',
     ]) {

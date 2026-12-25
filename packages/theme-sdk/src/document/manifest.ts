@@ -7,7 +7,7 @@ import type { AnySectionDefinition, BlockDefinition, ThemeInput } from '../defin
 import type { SettingDescriptor, SettingsSchema } from '../settings.ts';
 import { checkValue, type ValueContext } from '../values.ts';
 import { DEFAULT_TEMPLATE_LIMITS } from './limits.ts';
-import { SECTION_GROUPS, TEMPLATE_TYPES } from './template.ts';
+import { SECTION_GROUPS, type SectionCategory, TEMPLATE_TYPES } from './template.ts';
 
 /** The version of the manifest format. */
 export const MANIFEST_VERSION = 1;
@@ -25,6 +25,8 @@ export interface PresetManifest {
 
 export interface SectionManifest {
   readonly name: string;
+  /** Where the editor offers it; missing for a section it offers after the others. */
+  readonly category?: SectionCategory;
   readonly settings: SettingsManifest;
   /** The block types the section accepts. */
   readonly blocks: readonly string[];
@@ -91,7 +93,7 @@ function checkDescriptor(
   const at = `${where}.${key}`;
   if (!SETTING_KEY.test(key)) problems.add(at, 'a setting key is a camelCase word');
   const { kind } = descriptor;
-  if (kind === 'text' || kind === 'textarea' || kind === 'richtext' || kind === 'html') {
+  if ('maxLength' in descriptor) {
     if (!isPositiveInteger(descriptor.maxLength)) {
       problems.add(at, 'the maximum length is a positive whole number');
     }
@@ -253,6 +255,7 @@ function sectionManifest(
   });
   return {
     name: section.name,
+    ...(section.category === undefined ? {} : { category: section.category }),
     settings,
     blocks: accepted,
     maxBlocks: section.maxBlocks ?? null,

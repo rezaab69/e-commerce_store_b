@@ -13,6 +13,7 @@ import { amountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { Collection } from '../api.ts';
+import { suffixOf, type TemplateChoice, templateChoiceOf } from '../themes/template-field.tsx';
 
 export type RuleField = (typeof COLLECTION_RULE_FIELDS)[number];
 export type RuleRelation = (typeof COLLECTION_RULE_RELATIONS)[number];
@@ -59,6 +60,7 @@ export interface CollectionValues {
   readonly rulesMatch: (typeof COLLECTION_RULES_MATCH)[number];
   readonly rules: readonly RuleValues[];
   readonly imageId: string | null;
+  readonly template: TemplateChoice;
   readonly seoTitle: string;
   readonly seoDescription: string;
 }
@@ -85,6 +87,7 @@ export function emptyCollectionValues(): CollectionValues {
     rulesMatch: 'all',
     rules: [{ field: 'tag', relation: 'equals', value: '' }],
     imageId: null,
+    template: 'usual',
     seoTitle: '',
     seoDescription: '',
   };
@@ -146,6 +149,7 @@ export function valuesOfCollection(
         rule.field === 'price' ? amountInputOf(rule.value, currency, locale) : String(rule.value),
     })),
     imageId: collection.image?.id ?? null,
+    template: templateChoiceOf(collection.templateSuffix),
     seoTitle: collection.seo.title ?? '',
     seoDescription: collection.seo.description ?? '',
   };
@@ -165,6 +169,7 @@ export interface CollectionBody {
   readonly rulesMatch?: CollectionValues['rulesMatch'];
   readonly rules?: Rule[];
   readonly imageId: string | null;
+  readonly templateSuffix: string | null;
   readonly seo: { readonly title: string | null; readonly description: string | null };
 }
 
@@ -196,6 +201,7 @@ export function requestOfCollection(
       sortOrder: values.sortOrder,
       ...(values.kind === 'automated' ? { rulesMatch: values.rulesMatch, rules } : {}),
       imageId: values.imageId,
+      templateSuffix: suffixOf(values.template),
       seo: { title: orNull(values.seoTitle), description: orNull(values.seoDescription) },
     },
   };

@@ -20,6 +20,7 @@ import {
 } from '../../runtime/tokens.ts';
 import { GetCustomerAccounts, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
 import { CustomerUseCases } from './application/customers.ts';
+import { NewsletterSignUp } from './application/newsletter.ts';
 import { OrderCustomers } from './application/order-customers.ts';
 import type { CustomerDependencies, SignInCodeRequests } from './application/ports.ts';
 import { SignInCodes } from './application/sign-in-codes.ts';
@@ -40,6 +41,7 @@ import {
   SignInCleanupScheduleProcessor,
 } from './interface/customer-jobs.processor.ts';
 import { CustomersController } from './interface/customers.controller.ts';
+import { NewsletterController } from './interface/newsletter.controller.ts';
 import { ShopperAccountController } from './interface/shopper-account.controller.ts';
 import { ShopperSessions } from './interface/shopper-sessions.ts';
 
@@ -86,8 +88,14 @@ class EmailQueueCloser implements OnApplicationShutdown {
 /** The customers module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [TenancyModule],
-  controllers: [CustomersController, ShopperAccountController],
+  controllers: [CustomersController, ShopperAccountController, NewsletterController],
   providers: [
+    {
+      provide: NewsletterSignUp,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork],
+      useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
+        new NewsletterSignUp(dependencies(clock, ids, units)),
+    },
     {
       provide: CUSTOMERS_EMAIL_QUEUE,
       inject: [API_ENV],

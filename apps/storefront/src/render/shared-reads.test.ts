@@ -12,7 +12,8 @@ function clientWith(
   const client = {
     products: { get, list, recommendations: vi.fn() },
     collections: { get: vi.fn(), list: vi.fn(), all: vi.fn(), products: vi.fn(), listing: vi.fn() },
-    pages: { get: vi.fn() },
+    pages: { get: vi.fn(), list: vi.fn() },
+    blogs: { get: vi.fn(), all: vi.fn(), articles: vi.fn(), article: vi.fn() },
     menus: { get: vi.fn() },
     search: { products: vi.fn() },
   };

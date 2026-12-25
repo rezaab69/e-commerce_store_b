@@ -5,6 +5,8 @@ import type { StorefrontOrder } from '@sb/contracts';
 import type { Money } from '@sb/core';
 import type { z } from 'zod';
 
+import type { ContactMessage } from '../../content/index.ts';
+
 type OrderView = z.output<typeof StorefrontOrder>;
 export type Shipment = OrderView['fulfillments'][number];
 
@@ -25,4 +27,5 @@ export type Notification =
       readonly type: 'order_refunded';
       readonly refund: { readonly amount: Money; readonly method: 'provider' | 'manual' };
     })
+  | ({ readonly type: 'staff_contact_message' } & ContactMessage)
   | { readonly type: 'sign_in_code'; readonly code: string };

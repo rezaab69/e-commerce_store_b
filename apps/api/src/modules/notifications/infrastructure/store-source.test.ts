@@ -51,7 +51,10 @@ function source({
           document: {
             schemaVersion: 1,
             sections: {
-              top: { type: 'header', settings: { logo: encodeTypeId(ID_PREFIXES.media, LOGO) } },
+              top: {
+                type: 'header',
+                settings: { logo: { mediaId: encodeTypeId(ID_PREFIXES.media, LOGO) } },
+              },
             },
             order: ['top'],
           },

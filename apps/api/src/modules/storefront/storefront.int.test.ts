@@ -213,6 +213,9 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
       timezone: 'Europe/Berlin',
       primaryDomain: `${merchant.handle}.${harness.env.STORES_DOMAIN}`,
       policies: [],
+      home: { title: null, description: null },
+      isPasswordProtected: false,
+      accessKey: null,
       customerAccounts: true,
       checkout: {
         phone: 'optional',
@@ -437,13 +440,18 @@ describe('sitemaps (P3.8.3)', () => {
     expect(counts.body).toEqual({
       products: entries.length,
       collections: handlesOf(listedCollections.body).length,
+      // Content joined in P5-WP6 (pages.int.test.ts).
+      pages: 0,
+      blogs: 0,
+      articles: 0,
     });
     expect(handlesOf(products.body)).toEqual(handlesOf(listedProducts.body));
     expect(handlesOf(collections.body)).toEqual(handlesOf(listedCollections.body));
     expect(entries.every(({ updatedAt }) => !Number.isNaN(Date.parse(updatedAt)))).toBe(true);
     expect(pastTheEnd.body).toEqual({ data: [] });
     // No resource has that address; a page out of range is a query error.
-    expect((await shop('/sitemap/pages')).status).toBe(404);
+    expect((await shop('/sitemap/pages')).body).toEqual({ data: [] });
+    expect((await shop('/sitemap/menus')).status).toBe(404);
     expect((await shop('/sitemap/products?page=0')).status).toBe(422);
   });
 });

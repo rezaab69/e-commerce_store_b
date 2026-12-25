@@ -8,6 +8,7 @@ import { amountInputOf, decimalInputOf, parseAmountInput, parseDecimalInput } fr
 import type { z } from 'zod';
 
 import type { Product } from '../api.ts';
+import { suffixOf, type TemplateChoice, templateChoiceOf } from '../themes/template-field.tsx';
 
 export type WeightUnit = (typeof WEIGHT_UNITS)[number];
 
@@ -56,6 +57,7 @@ export interface ProductValues {
   readonly productType: string;
   /** Tags as typed, separated by commas. */
   readonly tags: string;
+  readonly template: TemplateChoice;
   readonly seoTitle: string;
   readonly seoDescription: string;
   /** Images of the media library, in order; the first is featured. */
@@ -161,6 +163,7 @@ export function emptyProductValues(): ProductValues {
     vendor: '',
     productType: '',
     tags: '',
+    template: 'usual',
     seoTitle: '',
     seoDescription: '',
     media: [],
@@ -204,6 +207,7 @@ export function valuesOfProduct(
     vendor: product.vendor ?? '',
     productType: product.productType ?? '',
     tags: product.tags.join(', '),
+    template: templateChoiceOf(product.templateSuffix),
     seoTitle: product.seo.title ?? '',
     seoDescription: product.seo.description ?? '',
     media: product.media.map(({ id }) => id),
@@ -329,6 +333,7 @@ export function requestOf(
       productType: orNull(values.productType),
       tags: splitValues(values.tags),
       seo: { title: orNull(values.seoTitle), description: orNull(values.seoDescription) },
+      templateSuffix: suffixOf(values.template),
       options: usableOptions(values.options),
       variants,
       media: [...values.media],

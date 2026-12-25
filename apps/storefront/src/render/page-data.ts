@@ -21,7 +21,7 @@ import type { StoreApi } from '../data/store-api.ts';
 import type { StoreProfile } from '../stores/host.ts';
 import type { RouteMatch } from './routes.ts';
 import { lookUpResource } from './resources.ts';
-import { loadTheme } from './themes.ts';
+import { loadTheme, registeredTheme } from './themes.ts';
 
 type ThemeAnswer = Awaited<ReturnType<StoreApi['getStorefrontTheme']>>;
 type StorefrontImage = ThemeAnswer['images'][number];
@@ -100,7 +100,7 @@ export async function loadTemplate(
 /**
  * What image and link settings name, looked up: images from what the API answered with the
  * documents and the theme, resources through the data client, which finds only what shoppers may
- * see. A link to a page or a blog stays unresolved until the API has them (P5).
+ * see.
  */
 async function lookUpReferences(
   snapshot: StoreSnapshot,
@@ -125,10 +125,21 @@ async function lookUpReferences(
   );
   const idsOf = (type: string) =>
     request.links.flatMap((link) => (link.type === type ? [link.id] : []));
-  const [products, collections] = await Promise.all([
+  const [products, collections, pages, blogs] = await Promise.all([
     storefront.products.list(idsOf('product')),
     storefront.collections.list(idsOf('collection')),
+    storefront.pages.list(idsOf('page')),
+    // A store has few blogs: all of them are one read.
+    idsOf('blog').length === 0 ? [] : storefront.blogs.all(),
   ]);
+  const linksTo = (
+    type: 'page' | 'blog',
+    items: readonly { readonly id: string; readonly handle: string }[],
+  ) =>
+    items.map(
+      ({ id, handle }) =>
+        [linkKey({ type, id }), `/${type}s/${encodeURIComponent(handle)}`] as const,
+    );
   const links = new Map<string, string>([
     ...products.map(
       ({ id, handle }) =>
@@ -141,6 +152,8 @@ async function lookUpReferences(
           `/collections/${encodeURIComponent(handle)}`,
         ] as const,
     ),
+    ...linksTo('page', pages),
+    ...linksTo('blog', blogs),
   ]);
   return { images, links };
 }
@@ -159,6 +172,24 @@ export interface PageRequest {
   readonly path: string;
   /** Every value of each query parameter, in the order the address gives them. */
   readonly query: Readonly<Record<string, readonly string[]>>;
+  /** In a draft: the template of the same type to show instead, as the editor asks. */
+  readonly template?: string | null;
+}
+
+/**
+ * The template that shows a resource of the route (THM-010): the one the editor asks for, else the
+ * alternate the resource names, else the usual one, which also stands in for one the theme lacks.
+ */
+export function templateKeyOf(
+  usual: TemplateKey,
+  templates: readonly string[],
+  { suffix, asked }: { readonly suffix: string | null; readonly asked: string | null },
+): TemplateKey {
+  const wanted = [asked, suffix === null ? null : `${usual}.${suffix}`];
+  // Verified boundary: the theme's templates have valid keys.
+  return (wanted.find(
+    (key) => key !== null && key.startsWith(`${usual}.`) && templates.includes(key),
+  ) ?? usual) as TemplateKey;
 }
 
 /** The first value of each parameter, as `RouteContext.searchParams` gives them. */
@@ -177,28 +208,45 @@ export async function loadPage(
   api: StoreApi,
   storefront: StorefrontClient,
   snapshot: StoreSnapshot,
-  { match, path, query }: PageRequest,
+  { match, path, query, template: asked = null }: PageRequest,
   onInvalid: (key: TemplateKey) => void,
 ): Promise<PageLoad> {
   if (match.kind === 'not-found') return { kind: 'not-found' };
-  const [resource, template] = await Promise.all([
-    match.resource === null ? null : lookUpResource(storefront, match.resource),
-    loadTemplate(api, match.templateKey, onInvalid),
-  ]);
-  if ((match.resource !== null && resource === null) || template === null) {
+  const usual = match.templateKey;
+  const { templates } = snapshot.theme;
+  const found = match.resource === null ? null : lookUpResource(storefront, match.resource);
+  const keyFor = async () =>
+    templateKeyOf(usual, templates, { suffix: (await found)?.templateSuffix ?? null, asked });
+  // Only a theme with alternates of the type has to wait for the resource to know the template.
+  const hasAlternates = templates.some((key) => key.startsWith(`${usual}.`));
+  const templateKey = hasAlternates ? await keyFor() : usual;
+  const [shown, stored] = await Promise.all([found, loadTemplate(api, templateKey, onInvalid)]);
+  let template = stored;
+  if ((match.resource !== null && shown === null) || template === null) {
     return { kind: 'not-found' };
+  }
+  if (usual === 'password' && template.document.order.length === 0 && asked === null) {
+    // Stores from before the page had a section kept an empty template: visitors need its form.
+    const own = await defaultTemplate(snapshot.theme.slug, usual);
+    if (own !== null) template = { document: own, images: [] };
   }
   return {
     kind: 'page',
     template: await resolved(snapshot, storefront, template),
     route: {
-      templateKey: match.templateKey,
+      templateKey,
       path,
-      resource,
+      resource: shown?.resource ?? null,
       searchParams: match.readsQuery ? firstValues(query) : {},
       query: match.readsQuery ? query : {},
     },
   };
+}
+
+/** The template the theme ships for `key`, as a store that installs it now receives it. */
+async function defaultTemplate(slug: string, key: TemplateKey): Promise<TemplateDocument | null> {
+  const templates = await registeredTheme(slug)?.templates();
+  return templateDocumentSchema.safeParse(templates?.[key]).data ?? null;
 }
 
 async function resolved(

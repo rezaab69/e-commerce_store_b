@@ -17,25 +17,9 @@ import type {
 } from '../application/ports.ts';
 import type { MenuItemRow, MenuLink } from '../domain/menus.ts';
 import { menuTree } from '../domain/menus.ts';
+import { likeLiteral, violates } from './sql-helpers.ts';
 
 const HANDLE_KEY = 'menus_store_id_handle_key';
-
-/** Whether `error` (or what it wraps) violates the unique key `constraint`. */
-function violates(error: unknown, constraint: string): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 3 && current instanceof Error; depth += 1) {
-    if (
-      'code' in current &&
-      current.code === '23505' &&
-      'constraint' in current &&
-      current.constraint === constraint
-    ) {
-      return true;
-    }
-    current = current.cause;
-  }
-  return false;
-}
 
 type ItemRow = typeof menuItems.$inferSelect;
 
@@ -146,14 +130,13 @@ class PostgresMenuRepository extends TenantRepository implements MenuRepository 
   }
 
   async handlesLike(base: string): Promise<readonly string[]> {
-    const escaped = base.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
     const rows = await this.tx
       .select({ handle: menus.handle })
       .from(menus)
       .where(
         and(
           this.ofStore(menus.storeId),
-          or(eq(menus.handle, base), sql`${menus.handle} like ${`${escaped}-%`}`),
+          or(eq(menus.handle, base), sql`${menus.handle} like ${`${likeLiteral(base)}-%`}`),
         ),
       );
     return rows.map(({ handle }) => handle);

@@ -44,7 +44,10 @@ export interface CreateStoreInput {
   readonly defaultLocale: string;
 }
 
-async function view(domains: TenancyRepositories['domains'], store: Store): Promise<StoreView> {
+export async function view(
+  domains: TenancyRepositories['domains'],
+  store: Store,
+): Promise<StoreView> {
   const primaryDomain = (await domains.primaryHostnames([store.id])).get(store.id);
   invariant(primaryDomain !== undefined, `Store ${store.id} has no primary domain`);
   return { ...store, primaryDomain };

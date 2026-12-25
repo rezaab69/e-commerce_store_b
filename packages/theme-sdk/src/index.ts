@@ -4,6 +4,8 @@
 export type { Money as MoneyValue } from '@sb/core';
 
 export type {
+  ArticleOptions,
+  ArticlePage,
   CollectionListing,
   ListingOptions,
   ListingPage,
@@ -26,6 +28,9 @@ export {
 } from './data/listing.ts';
 export type {
   RichTextHtml,
+  StorefrontArticle,
+  StorefrontArticleSummary,
+  StorefrontBlog,
   StorefrontCollection,
   StorefrontFacets,
   StorefrontImage,
@@ -71,7 +76,8 @@ export {
   type EditableAttributes,
   editableAttributes,
 } from './primitives/editor.tsx';
-export { currentStore, type StoreInfo, storeMoney } from './primitives/context.ts';
+export { currentStore, type StoreInfo, storeMoney, themeSettings } from './primitives/context.ts';
+export { CustomHtml, type CustomHtmlProps } from './primitives/custom-html.tsx';
 export { Form, type FormProps } from './primitives/form.tsx';
 export { Image, type ImageProps } from './primitives/image.tsx';
 export { Link, type LinkProps } from './primitives/link.tsx';
@@ -102,6 +108,8 @@ export {
   type TokenDescriptor,
 } from './settings.ts';
 export { css } from './styles.ts';
+export { formatDate } from './primitives/date.ts';
+export { videoEmbed, type VideoEmbed } from './video.ts';
 export {
   type MessageKey,
   type MessageTree,

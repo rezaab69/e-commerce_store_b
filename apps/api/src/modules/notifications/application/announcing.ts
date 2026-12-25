@@ -76,3 +76,44 @@ export class AnnounceOrders {
     return 1;
   }
 }
+
+/** A message of the contact form (CNT-006): one email to the store. */
+export class AnnounceContact {
+  readonly #deps: Pick<
+    NotificationDependencies,
+    'clock' | 'emails' | 'ids' | 'requests' | 'stores'
+  >;
+
+  constructor(deps: NotificationDependencies) {
+    this.#deps = deps;
+  }
+
+  /** To the store's contact address, or its owners when it has none; how many were asked for. */
+  async execute(storeId: Uuid, messageId: Uuid): Promise<number> {
+    const { contactEmail } = await this.#deps.stores.sender();
+    const recipients =
+      contactEmail === ''
+        ? (await this.#deps.stores.staff(storeId)).filter(({ owner }) => owner)
+        : [{ userId: 'contact', email: contactEmail }];
+    let asked = 0;
+    for (const { userId, email } of recipients) {
+      const id = this.#deps.ids.next();
+      const added = await this.#deps.emails().add(
+        {
+          id,
+          type: 'staff_contact_message',
+          isTest: false,
+          toEmail: email,
+          related: { type: 'form_submission', id: messageId },
+          detailId: null,
+          dedupeKey: `form_submission:${messageId}:${userId}`,
+        },
+        this.#deps.clock.now(),
+      );
+      if (!added) continue;
+      await this.#deps.requests.request(id);
+      asked += 1;
+    }
+    return asked;
+  }
+}

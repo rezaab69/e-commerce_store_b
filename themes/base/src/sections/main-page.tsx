@@ -4,8 +4,8 @@ import { POLICY_TITLES, policyTypeOf } from '../policies.ts';
 import { t } from '../text.ts';
 
 /**
- * A content page's title and text, or a policy's (1.10.0), which is titled in the store's language.
- * The Storefront API has no pages until P5; until then a page renders nothing.
+ * A content page's title and text (CNT-002), or a policy's (1.10.0), which is titled in the store's
+ * language.
  */
 export const mainPage = defineSection({
   type: 'main-page',
@@ -23,7 +23,7 @@ export const mainPage = defineSection({
     }
     if (route.resource?.type !== 'page') return null;
     const page = await storefront.pages.get({ id: route.resource.id });
-    return page === null ? null : { kind: 'page' as const, title: page.title, body: page.body };
+    return page === null ? null : { kind: 'page' as const, title: page.title, body: page.bodyHtml };
   },
   Component: ({ data: page }) =>
     page === null ? null : (

@@ -19,6 +19,7 @@ import { answers } from '../data/answers.ts';
 import { createStoreApi, type StoreApi } from '../data/store-api.ts';
 import { env, storeOrigin } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
+import { FEED_ARTICLES, rssFeed } from './feed.ts';
 import { loadLayout, loadStore, type StoreSnapshot } from './page-data.ts';
 import { sharingReads } from './shared-reads.ts';
 import {
@@ -113,6 +114,7 @@ export function renderContextFor(
     storeName,
     customerAccounts,
     policies,
+    settings,
     locale,
     timeZone,
     currency,
@@ -121,6 +123,8 @@ export function renderContextFor(
     readonly storeName: string;
     readonly customerAccounts: boolean;
     readonly policies: readonly PolicyType[];
+    /** The theme's global settings, resolved. */
+    readonly settings: Readonly<Record<string, unknown>>;
     readonly locale: string;
     readonly timeZone: string;
     readonly currency: CurrencyCode;
@@ -142,6 +146,7 @@ export function renderContextFor(
     },
     text: themeText(theme, { locale, timeZone }),
     store: { name: storeName, customerAccounts, policies },
+    settings,
   };
 }
 
@@ -156,12 +161,17 @@ function storeCurrency(code: string): CurrencyCode {
 }
 
 /** Sets what the primitives read for this request (`@sb/theme-sdk` primitives). */
-export function setRenderContext(snapshot: StoreSnapshot, previewToken: string | null): void {
+export function setRenderContext(
+  snapshot: StoreSnapshot,
+  settings: Readonly<Record<string, unknown>>,
+  previewToken: string | null,
+): void {
   assignRenderContext(
     renderContextFor(snapshot.definition, {
       storeName: snapshot.store.name,
       customerAccounts: snapshot.store.customerAccounts ?? false,
       policies: snapshot.store.policies ?? [],
+      settings,
       locale: snapshot.store.defaultLocale,
       timeZone: snapshot.store.timezone,
       currency: storeCurrency(snapshot.store.currencyCode),
@@ -194,8 +204,12 @@ export async function storeSuggestions(
 
 const NO_STORE = { 'cache-control': 'no-store' };
 
-/** What a store tells crawlers (`render/sitemaps.ts`): `robots.txt`, the sitemap index, a map. */
-export type CrawlerFile = { readonly kind: 'robots' } | { readonly kind: 'index' } | SitemapFile;
+/** What a store tells programs: `robots.txt`, the sitemap index, a map, or a blog's feed. */
+export type CrawlerFile =
+  | { readonly kind: 'robots' }
+  | { readonly kind: 'index' }
+  | { readonly kind: 'feed'; readonly blog: string }
+  | SitemapFile;
 
 const TEXT = { 'content-type': 'text/plain; charset=utf-8' };
 const XML = { 'content-type': 'application/xml; charset=utf-8' };
@@ -205,17 +219,32 @@ const XML = { 'content-type': 'application/xml; charset=utf-8' };
  * 503 while the API cannot answer, which crawlers take as "come back later".
  */
 export async function crawlerResponse(storeId: string, file: CrawlerFile): Promise<Response> {
-  const { api } = storeRequest(storeId, null);
+  const { api, storefront } = storeRequest(storeId, null);
   try {
     const store = await api.getStorefrontStore();
     const origin = storeOrigin(store.primaryDomain);
     switch (file.kind) {
       case 'robots':
-        return new Response(robotsTxt(origin), { headers: TEXT });
+        return new Response(robotsTxt(origin, { isOpen: !store.isPasswordProtected }), {
+          headers: TEXT,
+        });
       case 'index':
         return new Response(sitemapIndex(origin, await api.getStorefrontSitemap()), {
           headers: XML,
         });
+      case 'feed': {
+        const reference = { handle: file.blog };
+        const [blog, page] = await Promise.all([
+          storefront.blogs.get(reference),
+          storefront.blogs.articles(reference, { limit: FEED_ARTICLES }),
+        ]);
+        if (blog === null || page === null) {
+          return new Response('Not found', { status: 404, headers: TEXT });
+        }
+        return new Response(rssFeed({ origin, store }, blog, page.articles), {
+          headers: { 'content-type': 'application/rss+xml; charset=utf-8' },
+        });
+      }
       case 'pages':
         return new Response(urlSet(origin, sitemapPages(store.policies)), { headers: XML });
       case 'resource': {

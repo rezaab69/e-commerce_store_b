@@ -47,6 +47,8 @@ export const products = tenantTable(
     seoDescription: text(),
     /** When the product first became active; kept when it is archived or set back to draft. */
     publishedAt: timestamp({ withTimezone: true }),
+    /** The alternate template it is shown with (P5-WP6); null for the usual one. */
+    templateSuffix: text(),
     version: integer().notNull().default(1),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
@@ -233,6 +235,8 @@ export const collections = tenantTable(
     seoDescription: text(),
     /** When it was last published; `null` while unpublished. */
     publishedAt: timestamp({ withTimezone: true }),
+    /** The alternate template it is shown with (P5-WP6); null for the usual one. */
+    templateSuffix: text(),
     /** Moves with every change of the rules; 0 for a manual collection. */
     rulesRevision: integer().notNull().default(0),
     /** The rules revision the rule membership was matched to; behind it, the worker rebuilds. */
@@ -308,5 +312,32 @@ export const collectionProducts = tenantTable(
       'collection_products_position_check',
       sql`(source = 'manual') = (position is not null) and (position is null or position >= 1)`,
     ),
+  ],
+);
+
+/**
+ * The sample products and collections of a new store (P5-WP9), so that removing them takes exactly
+ * those: each row names one or the other, and goes when it goes.
+ */
+export const sampleRecords = tenantTable(
+  'sample_records',
+  {
+    productId: uuid(),
+    collectionId: uuid(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'sample_records_product_fk',
+      columns: [table.storeId, table.productId],
+      foreignColumns: [products.storeId, products.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'sample_records_collection_fk',
+      columns: [table.storeId, table.collectionId],
+      foreignColumns: [collections.storeId, collections.id],
+    }).onDelete('cascade'),
+    unique('sample_records_store_id_product_id_key').on(table.storeId, table.productId),
+    unique('sample_records_store_id_collection_id_key').on(table.storeId, table.collectionId),
+    check('sample_records_one_check', sql`(product_id is null) <> (collection_id is null)`),
   ],
 );

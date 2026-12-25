@@ -1,5 +1,5 @@
 // Store settings in the Admin API (API design §10.2): the general group (TEN-005), customer
-// accounts (IDN-013), the checkout (CHK-011), notifications (NTF-001) and taxes (TAX-001). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
+// accounts (IDN-013), the checkout (CHK-011), notifications (NTF-001), taxes (TAX-001) and the online store's preferences (TEN-007). The tenant interceptor admits the caller to the store, checks the route's permission and opens the store's
 // unit of work (P1.3.1, P1.4.2); `If-Match` arrives as `expectedVersion` (API design §6.2).
 import { Controller, Inject } from '@nestjs/common';
 import {
@@ -7,12 +7,14 @@ import {
   getCustomerAccountsSettings,
   getGeneralSettings,
   getNotificationSettings,
+  getStorefrontSettings,
   type RouteInput,
   type RouteReplyBody,
   getTaxSettings,
   updateCheckoutSettings,
   updateCustomerAccountsSettings,
   updateNotificationSettings,
+  updateStorefrontSettings,
   updateTaxSettings,
   updateGeneralSettings,
 } from '@sb/contracts';
@@ -22,6 +24,7 @@ import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { StorefrontSettingsRecord } from '../application/ports.ts';
 import type { GeneralSettingsView } from '../application/settings.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
@@ -41,6 +44,18 @@ function generalSettingsBody(settings: GeneralSettingsView): GeneralSettingsBody
     orderNumberSuffix: settings.orderNumberSuffix,
     version: settings.version,
   };
+}
+
+/** The preferences without the password's hash, which never leaves the server. */
+function storefrontBody({
+  homeTitle,
+  homeDescription,
+  isPasswordEnabled,
+  passwordHash,
+  version,
+}: StorefrontSettingsRecord): RouteReplyBody<typeof getStorefrontSettings, 200> {
+  const hasPassword = passwordHash !== null;
+  return { homeTitle, homeDescription, isPasswordEnabled, hasPassword, version };
 }
 
 @Controller()
@@ -105,6 +120,25 @@ export class SettingsController {
     const { version, ...settings } = outcome.settings;
     noteAudit(settings);
     return { ...settings, version };
+  }
+
+  @Endpoint(getStorefrontSettings)
+  async getStorefront(): Promise<RouteReplyBody<typeof getStorefrontSettings, 200>> {
+    return storefrontBody(await this.#useCases.getStorefrontSettings.execute());
+  }
+
+  @Endpoint(updateStorefrontSettings)
+  async updateStorefront(
+    @CurrentStore() { storeId }: StoreContext,
+    @ContractInput() { body, expectedVersion }: RouteInput<typeof updateStorefrontSettings>,
+  ): Promise<RouteReplyBody<typeof updateStorefrontSettings, 200>> {
+    const outcome = orProblem(
+      await this.#useCases.updateStorefrontSettings.execute(storeId, expectedVersion, body),
+    );
+    if (outcome.kind === 'conflict') versionConflict(storefrontBody(outcome.current));
+    // Which settings, never the password.
+    noteAudit({ changed: Object.keys(body).sort().join(', ') });
+    return storefrontBody(outcome.settings);
   }
 
   @Endpoint(getNotificationSettings)

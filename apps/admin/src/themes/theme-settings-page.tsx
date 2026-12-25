@@ -11,18 +11,14 @@ import {
   LoadingState,
   PageHeader,
   SaveBar,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Skeleton,
   useToast,
 } from '@sb/ui';
+import { withStylePreset } from '@sb/theme-sdk/document';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ExternalLinkIcon } from 'lucide-react';
-import { type JSX, useId, useMemo, useState } from 'react';
+import { type JSX, useMemo, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 
 import {
@@ -43,7 +39,8 @@ import { can } from '../shell/navigation.ts';
 import { useDescribeProblem } from './describe-problem.ts';
 import { PublishDialog } from './publish-dialog.tsx';
 import { SettingsForm } from './settings-form.tsx';
-import { effectiveValues, labelOf, settingProblem, storedValues } from './settings-values.ts';
+import { effectiveValues, settingProblem, storedValues } from './settings-values.ts';
+import { StylePresets } from './style-presets.tsx';
 import { ThemeLibrary } from './theme-library.tsx';
 
 type Settings = Answer<'getThemeSettings'>;
@@ -242,7 +239,6 @@ function ThemeSettingsForm({
   const toast = useToast();
   const queryClient = useQueryClient();
   const describeFailure = useDescribeFailure();
-  const presetId = useId();
   const editable = can(store, 'themes:write');
   const schema = manifest.settings;
   const [base, setBase] = useState(settings);
@@ -320,41 +316,27 @@ function ThemeSettingsForm({
   return (
     <section aria-labelledby="theme-settings-title" className="flex max-w-3xl flex-col gap-4">
       <UnsavedChanges when={dirty && !save.isPending} />
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 id="theme-settings-title" className="text-base font-semibold">
-            {t('settings')}
-          </h2>
-          <p className="text-sm text-fg-muted">{t('settingsDescription')}</p>
-        </div>
-        {manifest.stylePresets.length > 0 && editable ? (
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={presetId} className="text-sm font-medium">
-              {t('stylePreset')}
-            </label>
-            <Select
-              value=""
-              onValueChange={(name) => {
-                const preset = manifest.stylePresets.find((candidate) => candidate.name === name);
-                if (preset === undefined) return;
-                setValues(effectiveValues(schema, {}, preset.settings));
-                setServerErrors({});
-              }}
-            >
-              <SelectTrigger id={presetId} className="min-w-48">
-                <SelectValue placeholder={t('choosePreset')} />
-              </SelectTrigger>
-              <SelectContent>
-                {manifest.stylePresets.map((preset) => (
-                  <SelectItem key={preset.name} value={preset.name}>
-                    {labelOf(messages, preset.name)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        ) : null}
+      <div>
+        <h2 id="theme-settings-title" className="text-base font-semibold">
+          {t('settings')}
+        </h2>
+        <p className="text-sm text-fg-muted">{t('settingsDescription')}</p>
       </div>
+      {editable ? (
+        <StylePresets
+          theme={manifest}
+          messages={messages}
+          onApply={(preset) => {
+            setValues((current) =>
+              effectiveValues(
+                schema,
+                withStylePreset(schema, storedValues(schema, current), preset),
+              ),
+            );
+            setServerErrors({});
+          }}
+        />
+      ) : null}
       {conflict === null ? null : (
         <Banner
           tone="warning"

@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { playgroundUrl, THEME_TEMPLATES } from '../support/urls.ts';
+import { playgroundUrl, THEME_TEMPLATES, THEMES } from '../support/urls.ts';
 
 const DIRECTIONS = [
   { locale: 'en', dir: 'ltr' },
@@ -9,6 +9,8 @@ const DIRECTIONS = [
 
 /** Opens a playground page and waits until every streamed section is in place. */
 async function open(page: Page, url: string, dir: 'ltr' | 'rtl'): Promise<void> {
+  // A countdown shows the same time left in every run.
+  await page.clock.setFixedTime('2026-12-24T12:00:00.000Z');
   const response = await page.goto(url);
   expect(response?.status(), url).toBe(200);
   await expect(page.locator('html')).toHaveAttribute('dir', dir);
@@ -37,4 +39,21 @@ for (const { locale, dir } of DIRECTIONS) {
       });
     }
   });
+}
+
+// The other first-party themes (P5.8.3): the pages that differ from the base theme's, whose sections
+// they share, and their own sections in their own look.
+for (const { slug } of THEMES.filter((theme) => theme.slug !== 'base')) {
+  for (const { locale, dir } of DIRECTIONS) {
+    test.describe(`${slug}, ${dir}`, () => {
+      for (const key of ['index', 'collection', 'product'] as const) {
+        test(`template ${key}`, async ({ page }) => {
+          await open(page, playgroundUrl({ theme: slug, locale, view: `templates/${key}` }), dir);
+          await expect(page).toHaveScreenshot(`${slug}-template-${key}-${dir}.png`, {
+            fullPage: true,
+          });
+        });
+      }
+    });
+  }
 }

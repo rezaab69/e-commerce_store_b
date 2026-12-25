@@ -87,6 +87,8 @@ describe('setting descriptors and the contracts', () => {
       s.textarea({ label: 'a' }),
       s.richtext({ label: 'a', default: '<p>x</p>' }),
       s.html({ label: 'a' }),
+      s.css({ label: 'a' }),
+      s.dateTime({ label: 'a' }),
       s.number({ label: 'a', min: 0, max: 9, step: 1, default: 1 }),
       s.range({ label: 'a', min: 0, max: 9, unit: 'px', default: 1 }),
       s.checkbox({ label: 'a' }),

@@ -239,6 +239,41 @@
       "when": 1798124970448,
       "tag": "0033_preview_links",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798138125243,
+      "tag": "0034_content_and_forms",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798143942335,
+      "tag": "0035_custom_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798143947226,
+      "tag": "0036_custom_domain_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798143951885,
+      "tag": "0037_one_verified_store_per_hostname",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798143956348,
+      "tag": "0038_sample_records",
+      "breakpoints": true
     }
   ]
 }

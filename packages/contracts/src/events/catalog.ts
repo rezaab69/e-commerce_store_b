@@ -181,6 +181,94 @@ export const menuDeleted = defineEvent({
   data: menuData,
 });
 
+const pageData = z.object({ pageId: typeIdSchema('page'), handle: z.string() });
+
+/** A page was created (P5-WP6). */
+export const pageCreated = defineEvent({
+  type: 'page.created',
+  version: 1,
+  aggregate: 'page',
+  data: pageData,
+});
+
+/** A page's text, address or visibility changed (P5-WP6); consumers read it for the rest. */
+export const pageUpdated = defineEvent({
+  type: 'page.updated',
+  version: 1,
+  aggregate: 'page',
+  data: pageData,
+});
+
+/** A page was deleted (P5-WP6). */
+export const pageDeleted = defineEvent({
+  type: 'page.deleted',
+  version: 1,
+  aggregate: 'page',
+  data: pageData,
+});
+
+/** A blog was created, changed or deleted, its articles with it (P5-WP6). */
+export const blogChanged = defineEvent({
+  type: 'blog.changed',
+  version: 1,
+  aggregate: 'blog',
+  data: z.object({ blogId: typeIdSchema('blog'), handle: z.string() }),
+});
+
+/** An article was created, changed or deleted (P5-WP6). */
+export const articleChanged = defineEvent({
+  type: 'article.changed',
+  version: 1,
+  aggregate: 'article',
+  data: z.object({
+    articleId: typeIdSchema('article'),
+    blogId: typeIdSchema('blog'),
+    handle: z.string(),
+  }),
+});
+
+const domainData = z.object({ domainId: typeIdSchema('domain'), hostname: z.string() });
+
+/** A store's own domain was proven to be its merchant's (P5-WP7). */
+export const domainVerified = defineEvent({
+  type: 'domain.verified',
+  version: 1,
+  aggregate: 'domain',
+  data: domainData,
+});
+
+/** A verified domain serves the store no longer: removed, or its proof is gone (P5-WP7). */
+export const domainRemoved = defineEvent({
+  type: 'domain.removed',
+  version: 1,
+  aggregate: 'domain',
+  data: domainData,
+});
+
+/** The store is served at another of its hostnames from now on (P5-WP7). */
+export const domainPrimaryChanged = defineEvent({
+  type: 'domain.primary_changed',
+  version: 1,
+  aggregate: 'domain',
+  data: domainData,
+});
+
+/** Redirects of a store were added, changed or removed, one or many at once (P5-WP6). */
+export const redirectsChanged = defineEvent({
+  type: 'redirects.changed',
+  version: 1,
+  aggregate: 'store',
+  data: z.object({ storeId: typeIdSchema('store') }),
+});
+
+/** A shopper sent the store a message (P5-WP6); its text stays in the store's own data. */
+export const contactFormSubmitted = defineEvent({
+  type: 'contact_form.submitted',
+  version: 1,
+  aggregate: 'formSubmission',
+  data: z.object({ formSubmissionId: typeIdSchema('formSubmission') }),
+});
+
 const customerData = z.object({ customerId: typeIdSchema('customer') });
 
 /**
@@ -332,6 +420,16 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   menuCreated,
   menuUpdated,
   menuDeleted,
+  pageCreated,
+  pageUpdated,
+  pageDeleted,
+  blogChanged,
+  articleChanged,
+  redirectsChanged,
+  domainVerified,
+  domainRemoved,
+  domainPrimaryChanged,
+  contactFormSubmitted,
   policyUpdated,
   customerCreated,
   customerUpdated,

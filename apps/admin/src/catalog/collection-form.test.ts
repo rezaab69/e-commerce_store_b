@@ -75,6 +75,7 @@ const COLLECTION: Collection = {
   sortOrder: 'price_asc',
   image: null,
   seo: { title: 'Summer sale', description: null },
+  templateSuffix: null,
   published: true,
   publishedAt: null,
   productsCount: 3,
@@ -101,6 +102,7 @@ describe('a collection in the form and back', () => {
       imageId: null,
       seoTitle: 'Summer sale',
       seoDescription: '',
+      template: 'usual',
     });
   });
 
@@ -121,6 +123,7 @@ describe('a collection in the form and back', () => {
         ],
         imageId: null,
         seo: { title: 'Summer sale', description: null },
+        templateSuffix: null,
       },
     });
     const manual = requestOfCollection({ ...emptyCollectionValues(), title: ' Gifts ' }, USD);
@@ -133,6 +136,7 @@ describe('a collection in the form and back', () => {
         sortOrder: 'manual',
         imageId: null,
         seo: { title: null, description: null },
+        templateSuffix: null,
       },
     });
     expect(requestOfCollection(emptyCollectionValues(), USD)).toEqual({

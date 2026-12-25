@@ -8,6 +8,7 @@ export const SETTING_KINDS = [
   'textarea',
   'richtext',
   'html',
+  'css',
   'number',
   'range',
   'checkbox',
@@ -18,6 +19,7 @@ export const SETTING_KINDS = [
   'font',
   'alignment',
   'spacing',
+  'date_time',
   'image',
   'video_url',
   'link',
@@ -55,7 +57,7 @@ const base = {
 export const SettingDescriptor = z.discriminatedUnion('kind', [
   z.object({
     ...base,
-    kind: z.enum(['text', 'textarea', 'richtext', 'html']),
+    kind: z.enum(['text', 'textarea', 'richtext', 'html', 'css']),
     maxLength: z.int().positive(),
     default: z.string().optional(),
   }),
@@ -99,7 +101,17 @@ export const SettingDescriptor = z.discriminatedUnion('kind', [
   z.object({ ...base, kind: z.literal('spacing'), default: z.enum(SETTING_SPACINGS) }),
   z.object({
     ...base,
-    kind: z.enum(['image', 'video_url', 'link', 'product', 'collection', 'page', 'blog', 'menu']),
+    kind: z.enum([
+      'date_time',
+      'image',
+      'video_url',
+      'link',
+      'product',
+      'collection',
+      'page',
+      'blog',
+      'menu',
+    ]),
   }),
   z.object({
     ...base,
@@ -134,6 +146,8 @@ export const ManifestStructure = z.looseObject({
     z.string(),
     z.looseObject({
       name: z.string(),
+      /** Where the editor offers it; one it does not know counts as none. */
+      category: z.string().optional(),
       settings: SettingsSchemaOf,
       /** The block types it accepts. */
       blocks: z.array(z.string()),

@@ -155,7 +155,7 @@ function Wizard({ me }: { readonly me: Me }): JSX.Element {
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
       // The store is created: nothing is left unsaved.
       await navigate({
-        to: '/stores/$storeId',
+        to: '/stores/$storeId/welcome',
         params: { storeId: store.id },
         ignoreBlocker: true,
       });

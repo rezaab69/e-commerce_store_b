@@ -21,6 +21,7 @@ export const NOTIFICATION_TYPES = [
   'order_refunded',
   'sign_in_code',
   'staff_new_order',
+  'staff_contact_message',
 ] as const;
 
 export const NotificationType = z

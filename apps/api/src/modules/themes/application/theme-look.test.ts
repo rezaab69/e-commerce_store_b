@@ -5,7 +5,8 @@ import type { ShownTheme } from './shown-themes.ts';
 import { themeLook } from './theme-look.ts';
 
 const LOGO = '0193a9c4-1a2b-7c3d-8e4f-0000000000a1' as Uuid;
-const logo = encodeTypeId(ID_PREFIXES.media, LOGO);
+/** As image settings are stored (storefront §4). */
+const logo = { mediaId: encodeTypeId(ID_PREFIXES.media, LOGO), alt: 'Lamp Works' };
 
 function look(
   settings: Record<string, unknown>,
@@ -58,6 +59,16 @@ describe('what an email takes from the theme (NTF-001)', () => {
     );
 
     expect(logoId).toBeNull();
+  });
+
+  it('has the global logo when the header has none of its own (P5.5.1)', async () => {
+    const other = '0193a9c4-1a2b-7c3d-8e4f-0000000000a2' as Uuid;
+    const own = { mediaId: encodeTypeId(ID_PREFIXES.media, other) };
+
+    expect(await look({ logo }, null)).toMatchObject({ logoId: LOGO });
+    expect(await look({ logo }, header({ settings: { logo: own } }))).toMatchObject({
+      logoId: other,
+    });
   });
 
   it('is nothing before the store has a theme', async () => {

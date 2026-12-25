@@ -3,7 +3,13 @@
 // defaults (THM-004). The checks catch in the form what the API would refuse; the API checks
 // again, with the theme's own rules.
 import { SETTING_VIDEO_HOSTS, type SettingDescriptor, type SettingsSchemaOf } from '@sb/contracts';
-import { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from '@sb/theme-sdk/document';
+import {
+  contrastPartners,
+  contrastRatio,
+  type CssConstruct,
+  forbiddenCss,
+  MIN_TEXT_CONTRAST,
+} from '@sb/theme-sdk/document';
 
 export type SettingValues = Readonly<Record<string, unknown>>;
 
@@ -18,6 +24,7 @@ function emptyOf(descriptor: SettingDescriptor): unknown {
     case 'textarea':
     case 'richtext':
     case 'html':
+    case 'css':
     case 'color':
     case 'color_scheme':
     case 'font':
@@ -34,6 +41,7 @@ function emptyOf(descriptor: SettingDescriptor): unknown {
     case 'segmented':
     case 'alignment':
     case 'spacing':
+    case 'date_time':
     case 'image':
     case 'link':
     case 'product':
@@ -56,17 +64,13 @@ function isEmpty(value: unknown): boolean {
   return value === null || value === undefined || (Array.isArray(value) && value.length === 0);
 }
 
-/** Every setting's value: stored, else the preset's, else the default, else empty. */
+/** Every setting's value: stored, else the default, else empty. */
 export function effectiveValues(
   schema: SettingsSchemaOf,
   stored: SettingValues,
-  preset: SettingValues = {},
 ): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(schema).map(([key, descriptor]) => [
-      key,
-      stored[key] ?? preset[key] ?? baselineOf(descriptor),
-    ]),
+    Object.entries(schema).map(([key, descriptor]) => [key, stored[key] ?? baselineOf(descriptor)]),
   );
 }
 
@@ -131,6 +135,7 @@ export function visibleSettings(
 export type SettingProblem =
   | { readonly code: 'invalid_format' }
   | { readonly code: 'video_host' }
+  | { readonly code: 'css_not_allowed'; readonly construct: CssConstruct }
   | { readonly code: 'too_long'; readonly maximum: number }
   | { readonly code: 'too_small'; readonly minimum: number }
   | { readonly code: 'too_big'; readonly maximum: number }
@@ -166,6 +171,13 @@ function videoProblem(value: unknown): SettingProblem | null {
     : { code: 'video_host' };
 }
 
+function cssProblem(value: unknown, maximum: number): SettingProblem | null {
+  if (typeof value !== 'string') return null;
+  if (value.length > maximum) return { code: 'too_long', maximum };
+  const construct = forbiddenCss(value);
+  return construct === null ? null : { code: 'css_not_allowed', construct };
+}
+
 /** The problem of a value the form holds, or `null`; an empty value is never one. */
 export function settingProblem(
   descriptor: SettingDescriptor,
@@ -179,6 +191,8 @@ export function settingProblem(
       return typeof value === 'string' && value.length > descriptor.maxLength
         ? { code: 'too_long', maximum: descriptor.maxLength }
         : null;
+    case 'css':
+      return cssProblem(value, descriptor.maxLength);
     case 'number':
     case 'range':
       return numberProblem(value, descriptor);
@@ -203,6 +217,7 @@ export function settingProblem(
     case 'color_scheme':
     case 'alignment':
     case 'spacing':
+    case 'date_time':
     case 'image':
     case 'link':
     case 'product':

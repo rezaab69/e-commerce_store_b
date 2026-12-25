@@ -6,6 +6,7 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
+import { ContentModule, ContentWorkerModule, MovedAddresses } from '../content/index.ts';
 import {
   MediaAccess,
   MediaModule,
@@ -18,6 +19,7 @@ import { CollectionMembership } from './application/collection-membership.ts';
 import { CollectionStockRegistry } from './application/collection-stock.ts';
 import { type CollectionUseCases, createCollectionUseCases } from './application/collections.ts';
 import { type CatalogUseCases, createCatalogUseCases } from './application/products.ts';
+import { SampleData } from './application/sample-data.ts';
 import { VariantListenerRegistry } from './application/variant-listeners.ts';
 import { CATALOG_USE_CASES, COLLECTION_USE_CASES } from './catalog.tokens.ts';
 import {
@@ -30,11 +32,13 @@ import { CatalogProducts } from './infrastructure/catalog-products.ts';
 import { CatalogVariants } from './infrastructure/catalog-variants.ts';
 import { collectionRepositoryOf } from './infrastructure/postgres-collection-repository.ts';
 import { productRepositoryOf } from './infrastructure/postgres-product-repository.ts';
+import { sampleRecordsOf } from './infrastructure/postgres-sample-records.ts';
 import { StorefrontCatalog } from './infrastructure/storefront-catalog.ts';
 import { StockedVariantsRegistry } from './infrastructure/stocked-variants.ts';
 import { CollectionMembershipSubscriber } from './interface/collection-membership.subscriber.ts';
 import { CollectionsController } from './interface/collections.controller.ts';
 import { ProductsController } from './interface/products.controller.ts';
+import { SampleDataController } from './interface/sample-data.controller.ts';
 
 const useCasesProvider = {
   provide: CATALOG_USE_CASES,
@@ -47,6 +51,7 @@ const useCasesProvider = {
     MediaAccess,
     VariantListenerRegistry,
     StockedVariantsRegistry,
+    MovedAddresses,
   ],
   useFactory: (
     env: ApiEnv,
@@ -57,6 +62,7 @@ const useCasesProvider = {
     media: MediaAccess,
     variantListeners: VariantListenerRegistry,
     stocked: StockedVariantsRegistry,
+    addresses: MovedAddresses,
   ): CatalogUseCases =>
     createCatalogUseCases({
       clock,
@@ -66,6 +72,7 @@ const useCasesProvider = {
       richText: new DomPurifyRichTextSanitizer(),
       events: new OutboxProductEvents(units),
       limits: new EntitlementProductLimits(entitlements),
+      moved: (moves) => addresses.moved(moves),
       variantListeners,
       maxVariants: env.CATALOG_VARIANTS_MAX,
     }),
@@ -73,13 +80,14 @@ const useCasesProvider = {
 
 const collectionUseCasesProvider = {
   provide: COLLECTION_USE_CASES,
-  inject: [CLOCK, ID_GENERATOR, UnitOfWork, MediaAccess, CollectionStockRegistry],
+  inject: [CLOCK, ID_GENERATOR, UnitOfWork, MediaAccess, CollectionStockRegistry, MovedAddresses],
   useFactory: (
     clock: Clock,
     ids: IdGenerator,
     units: UnitOfWork,
     media: MediaAccess,
     stock: CollectionStockRegistry,
+    addresses: MovedAddresses,
   ): CollectionUseCases =>
     createCollectionUseCases({
       clock,
@@ -88,6 +96,7 @@ const collectionUseCasesProvider = {
       media: new MediaLibraryImages(media),
       richText: new DomPurifyRichTextSanitizer(),
       events: new OutboxCollectionEvents(units),
+      moved: (moves) => addresses.moved(moves),
       stock,
     }),
 };
@@ -130,12 +139,18 @@ class CatalogMediaRegistration implements OnModuleInit {
 
 /** The catalog module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [BillingModule, MediaModule, TenancyModule],
-  controllers: [ProductsController, CollectionsController],
+  imports: [BillingModule, ContentModule, MediaModule, TenancyModule],
+  controllers: [ProductsController, SampleDataController, CollectionsController],
   providers: [
     useCasesProvider,
     collectionUseCasesProvider,
     stockProvider,
+    {
+      provide: SampleData,
+      inject: [CATALOG_USE_CASES, COLLECTION_USE_CASES, UnitOfWork],
+      useFactory: (products: CatalogUseCases, collections: CollectionUseCases, units: UnitOfWork) =>
+        new SampleData({ products, collections, records: sampleRecordsOf(units) }),
+    },
     CatalogMediaRegistration,
     // Modules that keep something per variant register with it (`VariantListenerRegistry.register`).
     { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },
@@ -179,7 +194,7 @@ export class CatalogModule {
  * (`VariantListenerRegistry.register`).
  */
 @Module({
-  imports: [BillingModule, MediaWorkerModule],
+  imports: [BillingModule, ContentWorkerModule, MediaWorkerModule],
   providers: [
     useCasesProvider,
     { provide: VariantListenerRegistry, useFactory: () => new VariantListenerRegistry() },

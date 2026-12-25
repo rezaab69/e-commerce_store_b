@@ -83,13 +83,21 @@ export interface BlockProps {
   readonly as?: BlockElement;
   readonly className?: string;
   readonly children: ReactNode;
+  /** What the theme's styles read, such as `data-scheme`. JSX accepts these on any component. */
+  readonly [attribute: `data-${string}`]: string | undefined;
 }
 
-/** A block's element, carrying its editor attributes. */
-export function Block({ block, as = 'div', className, children }: BlockProps): JSX.Element {
+/** A block's element, carrying its editor attributes, which none of the theme's own replaces. */
+export function Block({
+  block,
+  as = 'div',
+  className,
+  children,
+  ...data
+}: BlockProps): JSX.Element {
   return createElement(
     as,
-    { ...block.attributes, ...(className === undefined ? {} : { className }) },
+    { ...data, ...block.attributes, ...(className === undefined ? {} : { className }) },
     children,
   );
 }

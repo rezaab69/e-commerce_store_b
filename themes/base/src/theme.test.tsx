@@ -1,6 +1,4 @@
-import { checkThemePackage, contrastRatio } from '@sb/theme-sdk/document';
 import {
-  catalogKeys,
   configureRenderContext,
   SAMPLE,
   sampleDocument,
@@ -13,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import en from '../locales/en.json' with { type: 'json' };
 import { BASE_THEME } from '../package.ts';
 import { configureEnglish, renderSection, route, routeWithQuery } from '../test/support.ts';
-import { COLOR_SCHEMES } from './settings.ts';
+import { describeTheme } from '../test/theme-checks.ts';
 import { theme } from './theme.tsx';
 
 beforeAll(() => {
@@ -26,36 +24,9 @@ afterAll(() => {
 const { manifest } = theme;
 const references = sampleReferences();
 
-/** Every translation key the manifest names for the editor: names, labels and option labels. */
-function editorKeys(): string[] {
-  const keys: string[] = [];
-  const settingsOf = (schema: (typeof manifest)['settings']) => {
-    for (const descriptor of Object.values(schema)) {
-      keys.push(descriptor.label);
-      if (descriptor.group !== undefined) keys.push(`groups.${descriptor.group}`);
-      if ('options' in descriptor) keys.push(...descriptor.options.map(({ label }) => label));
-    }
-  };
-  settingsOf(manifest.settings);
-  keys.push(...manifest.stylePresets.map(({ name }) => name));
-  keys.push(...(manifest.colorSchemes ?? []).map((scheme) => `colorSchemes.${scheme}`));
-  for (const section of Object.values(manifest.sections)) {
-    keys.push(section.name, ...section.presets.map(({ name }) => name));
-    settingsOf(section.settings);
-  }
-  for (const block of Object.values(manifest.blocks)) {
-    keys.push(block.name);
-    settingsOf(block.settings);
-  }
-  return keys;
-}
+describeTheme({ theme, package: BASE_THEME, messages: en });
 
 describe('the base theme', () => {
-  it('ships its current manifest and a valid default for every template', () => {
-    expect(BASE_THEME.manifest).toEqual(manifest);
-    expect(checkThemePackage(BASE_THEME)).toEqual({ ok: true, value: undefined });
-  });
-
   it('keeps every setting and section of 1.0.0 (storefront §13: additive within a major)', () => {
     expect(Object.keys(manifest.settings)).toEqual(
       expect.arrayContaining(['colorBackground', 'colorText', 'colorAccent', 'pageWidth']),
@@ -69,144 +40,15 @@ describe('the base theme', () => {
     );
   });
 
-  it('names everything the editor shows with a key of its English catalog', () => {
-    const known = new Set(catalogKeys(en));
-    // Numbers, such as a choice of columns, read the same in every language.
-    expect(editorKeys().filter((key) => !known.has(key) && !/^\d+$/.test(key))).toEqual([]);
-  });
-
-  it('has two style presets and a stylesheet in logical properties only', () => {
+  it('has five style presets', () => {
     expect(manifest.stylePresets.map(({ name }) => name)).toEqual([
       'stylePresets.classic',
       'stylePresets.midnight',
+      'stylePresets.sand',
+      'stylePresets.forest',
+      'stylePresets.studio',
     ]);
-    expect(theme.styles).toContain('[data-scheme=');
-    // NFR-I18N-02: no physical direction in the theme's CSS.
-    expect(theme.styles).not.toMatch(
-      /(?:margin|padding|border)-(?:left|right)|(?<![-\w])(?:left|right)\s*:|text-align:\s*(?:left|right)|float:/,
-    );
   });
-});
-
-// WCAG 2.2: text 4.5:1 against its background; controls' boundaries 3:1 (1.4.11).
-type Rgb = readonly [number, number, number];
-
-function rgb(hex: string): Rgb {
-  const value = Number.parseInt(hex.slice(1, 7), 16);
-  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
-}
-
-/** `color-mix(in srgb, a share, b)`, as the stylesheet mixes borders. */
-function mix(a: Rgb, b: Rgb, share: number): Rgb {
-  return [0, 1, 2].map((i) => Math.round((a[i] ?? 0) * share + (b[i] ?? 0) * (1 - share))) as never;
-}
-
-function hex(color: Rgb): string {
-  return `#${color.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
-}
-
-const contrast = (a: Rgb, b: Rgb): number => contrastRatio(hex(a), hex(b)) ?? 0;
-
-describe('style presets meet AA contrast in every color scheme (storefront §14)', () => {
-  const defaults = Object.fromEntries(
-    Object.entries(manifest.settings).map(([key, descriptor]) => [
-      key,
-      'default' in descriptor ? descriptor.default : undefined,
-    ]),
-  );
-  for (const preset of manifest.stylePresets) {
-    const colors = { ...defaults, ...preset.settings } as Record<string, string>;
-    const [background, surface, text, accent, onAccent] = [
-      'colorBackground',
-      'colorSurface',
-      'colorText',
-      'colorAccent',
-      'colorAccentText',
-    ].map((key) => rgb(colors[key] ?? '#000000')) as [Rgb, Rgb, Rgb, Rgb, Rgb];
-    // The roles of styles/base.ts: background, text, accent, text on accent.
-    const schemes: Record<(typeof COLOR_SCHEMES)[number], [Rgb, Rgb, Rgb, Rgb]> = {
-      default: [background, text, accent, onAccent],
-      surface: [surface, text, accent, onAccent],
-      inverse: [text, background, background, text],
-      accent: [accent, onAccent, onAccent, accent],
-    };
-    for (const scheme of COLOR_SCHEMES) {
-      it(`${preset.name}, ${scheme}`, () => {
-        const [bg, fg, buttonBg, buttonFg] = schemes[scheme];
-        expect(contrast(fg, bg), 'text').toBeGreaterThanOrEqual(4.5);
-        expect(contrast(buttonFg, buttonBg), 'button text').toBeGreaterThanOrEqual(4.5);
-        expect(contrast(buttonBg, bg), 'button against the page').toBeGreaterThanOrEqual(3);
-        expect(contrast(mix(fg, bg, 0.55), bg), 'field borders').toBeGreaterThanOrEqual(3);
-      });
-    }
-  }
-});
-
-describe('every section and preset (storefront §14 Resilience)', () => {
-  for (const [type, section] of Object.entries(manifest.sections)) {
-    const at = sampleRoute((section.templates?.[0] ?? 'index') as never);
-    section.presets.forEach((preset, index) => {
-      it(`${type}: ${preset.name} renders with sample data and with none`, async () => {
-        const filled = sampleDocument(manifest, type, index, { fill: true });
-        const empty = sampleDocument(manifest, type, index, { fill: false });
-        const withData = await renderSection(filled.sections[type] as never, {
-          at,
-          images: references.images,
-        });
-        expect(withData).not.toBe('');
-        await expect(
-          renderSection(empty.sections[type] as never, { at: route(), withData: false }),
-        ).resolves.toBeTypeOf('string');
-      });
-    });
-  }
-});
-
-describe('what the editor changes at once (storefront §12.3)', () => {
-  const INSTANT = new Set(['text', 'textarea', 'richtext']);
-  /** Each mark in the markup of a section, with the block it is in. */
-  const marksOf = (markup: string) => {
-    const page = new DOMParser().parseFromString(markup, 'text/html');
-    const blockOf = (element: Element) =>
-      element.closest('[data-sb-block-type]')?.getAttribute('data-sb-block-type') ?? null;
-    return {
-      contents: [...page.querySelectorAll('[data-sb-setting]')].map((element) => ({
-        block: blockOf(element),
-        setting: element.getAttribute('data-sb-setting') ?? '',
-      })),
-      attributes: [...page.querySelectorAll('[data-sb-setting-attributes]')].flatMap((element) =>
-        (element.getAttribute('data-sb-setting-attributes') ?? '').split(' ').map((pair) => {
-          const [attribute = '', setting = ''] = pair.split('=');
-          return { attribute, setting, shown: element.getAttribute(attribute) };
-        }),
-      ),
-    };
-  };
-
-  for (const [type, section] of Object.entries(manifest.sections)) {
-    it(`${type}: marks settings it has, and none on a live page`, async () => {
-      const at = sampleRoute((section.templates?.[0] ?? 'index') as never);
-      const sample = sampleDocument(manifest, type, 0, { fill: true }).sections[type] as never;
-      const render = () => renderSection(sample, { at, images: references.images });
-      expect(await render()).not.toMatch(/data-sb-setting/);
-      configureEnglish({ mode: 'draft' });
-      const { contents, attributes } = marksOf(await render());
-      configureEnglish();
-
-      for (const { block, setting } of contents) {
-        const schema = block === null ? section.settings : manifest.blocks[block]?.settings;
-        expect(INSTANT, `${String(block)}.${setting}`).toContain(schema?.[setting]?.kind);
-      }
-      for (const { attribute, setting, shown } of attributes) {
-        const descriptor = section.settings[setting];
-        expect(['color_scheme', 'alignment', 'spacing']).toContain(descriptor?.kind);
-        expect(shown, attribute).toBeTruthy();
-      }
-      // Every section with a color scheme changes it at once.
-      const marked = attributes.map(({ setting }) => setting);
-      expect(marked.includes('colorScheme')).toBe('colorScheme' in section.settings);
-    });
-  }
 });
 
 describe('what the sections show', () => {
@@ -237,6 +79,44 @@ describe('what the sections show', () => {
       /<a href="\/account"[^>]*>.*?<span class="visually-hidden">Account<\/span>/,
     );
     configureEnglish();
+  });
+
+  it('header: its own logo, else the theme’s', async () => {
+    const [logo, other] = [...sampleReferences().images.values()];
+    if (logo === undefined || other === undefined) throw new Error('Two sample images');
+    configureEnglish({ settings: { logo } });
+    expect(await renderSection({ type: 'header' })).toContain(logo.url);
+    const own = await renderSection(
+      { type: 'header', settings: { logo: { mediaId: other.id } } },
+      { images: sampleReferences().images },
+    );
+    expect(own).toContain(other.url);
+    expect(own).not.toContain(logo.url);
+    configureEnglish();
+  });
+
+  it('footer: links to the store’s pages on other networks, by name', async () => {
+    expect(await renderSection({ type: 'footer' })).not.toContain('Follow us');
+    configureEnglish({
+      settings: { socialInstagram: { href: 'https://instagram.example/lamps' }, socialX: null },
+    });
+    const footer = await renderSection({ type: 'footer' });
+    expect(footer).toContain('<nav aria-label="Follow us">');
+    expect(footer).toMatch(/href="https:\/\/instagram\.example\/lamps"[^>]*>Instagram<\/a>/);
+    configureEnglish();
+  });
+
+  it('custom HTML: in a sandboxed frame with an opaque origin, never in the page', async () => {
+    const html = '<p id="own">Book a visit</p><script>alert(1)</script>';
+    const markup = await renderSection({ type: 'custom-html', settings: { html } });
+    expect(markup).toContain('title="Embedded content"');
+    expect(markup).toContain(
+      'sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"',
+    );
+    expect(markup).not.toContain('allow-same-origin');
+    expect(markup).not.toContain('<script>');
+    expect(markup).toContain('&lt;p id=&quot;own&quot;&gt;Book a visit');
+    expect(await renderSection({ type: 'custom-html', settings: { html: '  ' } })).toBe('');
   });
 
   it('footer: the menu chosen, or the store’s `footer`', async () => {

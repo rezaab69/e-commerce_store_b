@@ -171,6 +171,35 @@ describe('the visual editor (P5-WP1)', () => {
     expect(await frame()).not.toBe(first);
   });
 
+  it('applies a style preset as one change, shown at once, that one undo takes back', async () => {
+    const patches: unknown[] = [];
+    const { user } = renderAdmin(
+      EDITOR,
+      fakeApi({
+        patchThemeSettings: ({ body }) => {
+          patches.push(body.patch);
+          return Promise.resolve({ settings: {}, version: 5 + patches.length });
+        },
+      }),
+    );
+    await frame();
+    fromPreview({ type: 'ready', path: '/', template: 'index' });
+    const presets = within(await screen.findByRole('group', { name: 'Style preset' }));
+    await user.click(presets.getByRole('button', { name: 'Midnight' }));
+
+    expect(sent.map(({ message }) => message)).toContainEqual(
+      expect.objectContaining({ type: 'set-theme-vars', settings: { colorAccent: '#fbbf24' } }),
+    );
+    await waitFor(() => {
+      expect(patches).toHaveLength(1);
+    });
+    // The store has the preset's corner radius already.
+    expect(patches[0]).toEqual([{ op: 'add', path: '/colorAccent', value: '#fbbf24' }]);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByLabelText<HTMLInputElement>('Accent').value).toBe('#1d4ed8');
+    expect(screen.getByRole('button', { name: 'Undo' }).getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('has the widths of a tablet and a phone, a zoom and a refresh', async () => {
     const { user } = renderAdmin(EDITOR);
     const preview = await frame();

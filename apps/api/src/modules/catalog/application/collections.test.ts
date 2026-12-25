@@ -71,6 +71,21 @@ describe('creating and changing collections (CAT-004)', () => {
     expect(taken).toMatchObject({ code: 'conflict', issues: [{ path: 'handle', code: 'taken' }] });
   });
 
+  it('tells of the address a published collection had, and keeps its template', async () => {
+    const bed = collectionsTestbed();
+    const sale = valueOf(
+      await bed.useCases.createCollection.execute({
+        title: 'Sale',
+        kind: 'manual',
+        published: true,
+        templateSuffix: 'wide',
+      }),
+    );
+    await bed.useCases.updateCollection.execute(sale.id, 1, { handle: 'summer-sale' });
+    expect(bed.moves).toEqual([{ from: '/collections/sale', to: '/collections/summer-sale' }]);
+    expect(valueOf(await bed.useCases.getCollection.execute(sale.id)).templateSuffix).toBe('wide');
+  });
+
   it('refuses rules on a manual collection, none on an automated one, and an unknown image', async () => {
     const bed = collectionsTestbed();
     const gone = bed.catalog.addImage();

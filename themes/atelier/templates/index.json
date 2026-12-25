@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "hero": {
+      "type": "split-hero"
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "columns": "3",
+        "count": 3
+      }
+    },
+    "collections": {
+      "type": "collection-list",
+      "settings": {
+        "columns": "2"
+      }
+    },
+    "intro": {
+      "type": "rich-text",
+      "settings": {
+        "alignment": "center"
+      }
+    }
+  },
+  "order": ["hero", "featured", "collections", "intro"]
+}

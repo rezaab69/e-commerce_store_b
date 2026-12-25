@@ -23,8 +23,12 @@ describe('visibleNavigation', () => {
       },
       { label: 'customers', locked: false, children: [] },
       { label: 'discounts', locked: false, children: [] },
-      { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
-      { label: 'onlineStore', locked: false, children: ['themes'] },
+      {
+        label: 'content',
+        locked: false,
+        children: ['pages', 'blogs', 'menus', 'mediaLibrary', 'redirects'],
+      },
+      { label: 'onlineStore', locked: false, children: ['themes', 'domains', 'preferences'] },
       {
         label: 'settings',
         locked: false,
@@ -53,13 +57,22 @@ describe('visibleNavigation', () => {
       permissions: ['store:read', 'media:read', 'content:read', 'themes:read'],
     });
     expect(labels(visibleNavigation(designer)).slice(1)).toEqual([
-      { label: 'content', locked: false, children: ['menus', 'mediaLibrary'] },
+      {
+        label: 'content',
+        locked: false,
+        children: ['pages', 'blogs', 'menus', 'mediaLibrary', 'redirects'],
+      },
       { label: 'onlineStore', locked: false, children: ['themes'] },
       // The policies are content, which this role writes (CNT-005).
       { label: 'settings', locked: false, children: ['settingsPolicies'] },
     ]);
     const settingsOnly = storeOfMe({ permissions: ['store:read', 'settings:read'] });
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({
+      label: 'onlineStore',
+      locked: false,
+      children: ['preferences'],
+    });
+    expect(labels(visibleNavigation(settingsOnly))[2]).toEqual({
       label: 'settings',
       locked: false,
       children: [
@@ -70,6 +83,14 @@ describe('visibleNavigation', () => {
         'settingsShipping',
         'settingsTaxes',
       ],
+    });
+  });
+
+  it('leads a group to the first screen the role allows', () => {
+    const photographer = storeOfMe({ permissions: ['store:read', 'media:read'] });
+    expect(visibleNavigation(photographer)[1]).toMatchObject({
+      label: 'content',
+      to: '/stores/$storeId/content/media',
     });
   });
 

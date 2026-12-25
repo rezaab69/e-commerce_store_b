@@ -68,6 +68,23 @@ const apiEnvSchema = z.object({
   CART_LIFETIME_DAYS: envInteger({ min: 1, max: 90 }).default(30),
   /** A separate registrable domain; each store's free address is `<handle>.<STORES_DOMAIN>`. */
   STORES_DOMAIN: z.string().regex(HOSTNAME, { error: 'must be a lowercase domain name' }),
+  /**
+   * What serves stores' own domains (P5-WP7): `edge`, the platform's own edge, which gets a
+   * certificate for a hostname on its first visit; `local`, a stand-in that connects names under
+   * `.localhost`, in development and test alone.
+   */
+  DOMAIN_PROVIDER: z.enum(['edge', 'local']).default('edge'),
+  /** Where merchants' DNS records lead: a hostname of the edge; `STORES_DOMAIN` when not set. */
+  DOMAINS_TARGET: z
+    .string()
+    .regex(HOSTNAME, { error: 'must be a lowercase domain name' })
+    .optional(),
+  /** Domains no merchant may connect, nor any name under them, separated by commas. */
+  DOMAINS_BLOCKED: z
+    .string()
+    .transform((list) => list.split(',').map((domain) => domain.trim().toLowerCase()))
+    .pipe(z.array(z.string().regex(HOSTNAME, { error: 'must be domain names' })))
+    .optional(),
   /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
   /** The SMTP relay of the worker's emails, with credentials if it needs them. */
@@ -149,8 +166,14 @@ const apiEnvSchema = z.object({
   ...TELEMETRY_ENV_SHAPE,
 });
 
-/** What only a developer's machine may set: a payment is never settled by a stand-in elsewhere. */
+/**
+ * What only a developer's machine may set: a payment is never settled, nor a domain verified, by a
+ * stand-in elsewhere.
+ */
 const deployedEnvSchema = apiEnvSchema.extend({
+  DOMAIN_PROVIDER: z
+    .literal('edge', { error: 'may be another than edge in development and test only' })
+    .default('edge'),
   ZARINPAL_SANDBOX_URL: z
     .undefined({ error: 'may be set in development and test only' })
     .optional(),
@@ -167,6 +190,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   VALKEY_URL: 'redis://127.0.0.1:6379',
   ADMIN_URL: 'http://localhost:5173',
   STORES_DOMAIN: 'stores.localhost',
+  DOMAIN_PROVIDER: 'local',
   // Mailpit catches every email; its inbox is http://localhost:8025.
   SMTP_URL: 'smtp://127.0.0.1:1025',
   EMAIL_FROM: 'StoreBuilder <no-reply@storebuilder.localhost>',

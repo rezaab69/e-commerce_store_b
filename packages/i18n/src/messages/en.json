@@ -75,7 +75,12 @@
       "settingsTaxes": "Taxes",
       "settingsCheckout": "Checkout",
       "settingsNotifications": "Notifications",
-      "settingsPolicies": "Policies"
+      "settingsPolicies": "Policies",
+      "pages": "Pages",
+      "blogs": "Blogs",
+      "redirects": "Redirects",
+      "domains": "Domains",
+      "preferences": "Preferences"
     },
     "home": {
       "title": "Home",
@@ -89,15 +94,64 @@
       },
       "address": "Store address:",
       "trialNote": "Your store is on a free trial. Plans and billing come later; nothing is charged.",
-      "nextStepsTitle": "Next steps",
-      "stepGeneralTitle": "Add your business details",
-      "stepGeneralDescription": "Contact email, legal name and address appear on invoices and in emails to customers.",
-      "stepGeneralAction": "Open general settings",
-      "stepStaffTitle": "Invite your team",
-      "stepStaffDescription": "Give each person a role with just the access they need.",
-      "stepStaffAction": "Invite staff",
-      "nothingYetTitle": "Nothing to do here yet",
-      "nothingYetDescription": "Your role gives you access to what the owner of this store shares with you. Ask them if you need more."
+      "guide": {
+        "loading": "Loading the setup guide",
+        "title": "Set up your store",
+        "progress": "{done} of {total} steps done",
+        "done": "Done",
+        "open": "Not done yet",
+        "optional": "Optional",
+        "steps": {
+          "products": {
+            "title": "Add a product",
+            "description": "Shoppers can buy it once it is active.",
+            "action": "Products"
+          },
+          "theme": {
+            "title": "Make it look like yours",
+            "description": "Pick colors, add your logo, arrange the home page and publish.",
+            "action": "Themes"
+          },
+          "payments": {
+            "title": "Take payments",
+            "description": "Turn on a payment method for your currency.",
+            "action": "Payments"
+          },
+          "shipping": {
+            "title": "Set up shipping",
+            "description": "Say what delivery in your own country costs.",
+            "action": "Shipping"
+          },
+          "policies": {
+            "title": "Write your policies",
+            "description": "Refunds, privacy, terms and shipping, each with a text to start from.",
+            "action": "Policies"
+          },
+          "domain": {
+            "title": "Connect a domain",
+            "description": "Use your own address instead of the free one.",
+            "action": "Domains"
+          }
+        },
+        "verifyEmailTitle": "Verify your email address first",
+        "verifyEmailDescription": "Open the link we sent you when you signed up. You can ask for another one on the sign-in page.",
+        "ready": "Everything is in place. Launching opens the store to everybody and turns its password off.",
+        "notReady": "The steps that are not optional come first.",
+        "launch": "Launch store",
+        "launched": "{store} is open",
+        "launchFailed": "The store was not launched"
+      },
+      "samples": {
+        "title": "Nothing to show yet?",
+        "description": "Add sample products and collections to try things out. You can remove them in one click.",
+        "add": "Add sample data",
+        "added": "Sample data added",
+        "hasTitle": "Your store has sample data",
+        "hasDescription": "{products, plural, one {# product} other {# products}} and {collections, plural, one {# collection} other {# collections}} are samples. Removing them leaves everything you made; changes you made to them go with them.",
+        "remove": "Remove sample data",
+        "removed": "Sample data removed",
+        "failed": "That did not work"
+      }
     },
     "devTools": {
       "language": "Language and direction"
@@ -905,7 +959,8 @@
           "orderCancelled": "Order cancelled",
           "orderRefunded": "Order refunded",
           "signInCode": "Sign-in code",
-          "staffNewOrder": "New order"
+          "staffNewOrder": "New order",
+          "staffContactMessage": "Contact form message"
         },
         "preview": "Preview",
         "previewOf": "Preview: {email}",
@@ -1509,7 +1564,8 @@
           "handle": {
             "taken": "Another product has this handle. Choose another."
           }
-        }
+        },
+        "template": "Template"
       }
     },
     "collections": {
@@ -1669,7 +1725,8 @@
           "moveLater": "Move {title} later",
           "remove": "Remove {title}",
           "pickerTitle": "Add products"
-        }
+        },
+        "template": "Template"
       },
       "picker": {
         "search": "Search collections",
@@ -2265,7 +2322,7 @@
       }
     },
     "links": {
-      "description": "Choose where it goes: a page of your store, a product, a collection or an address.",
+      "description": "Choose where it goes: a page of your store, a product, a collection, a blog or an address.",
       "title": "Title",
       "titleRequired": "Enter a title.",
       "goesTo": "Goes to",
@@ -2291,7 +2348,15 @@
         "collectionOther": "Choose another collection",
         "collectionNone": "No collection chosen.",
         "collectionRequired": "Choose a collection.",
-        "confirm": "Choose"
+        "confirm": "Choose",
+        "page": "Choose a page",
+        "pageOther": "Choose another page",
+        "pageNone": "No page chosen.",
+        "pageRequired": "Choose a page.",
+        "blog": "Choose a blog",
+        "blogOther": "Choose another blog",
+        "blogNone": "No blog chosen.",
+        "blogRequired": "Choose a blog."
       },
       "resource": "{kind} · {title}",
       "missing": "{kind} · no longer available",
@@ -2385,7 +2450,6 @@
       "settings": "Theme settings",
       "settingsDescription": "Colors, type and layout for every page. Saved changes wait until you publish them.",
       "stylePreset": "Style preset",
-      "choosePreset": "Apply a preset",
       "unreadable": "This theme's settings cannot be shown",
       "unreadableDescription": "The admin does not know a kind of setting this theme uses. Its settings are unchanged.",
       "readOnly": "You can view these settings but not change them.",
@@ -2445,7 +2509,6 @@
         "removeItem": "Remove {title}",
         "noMenu": "No menu",
         "missingMenu": "A deleted menu",
-        "notYet": "Pages and blogs arrive in a later release.",
         "problems": {
           "invalidFormat": "This value is not valid.",
           "videoHost": "Use a YouTube or Vimeo address.",
@@ -2453,12 +2516,15 @@
           "tooSmall": "At least {minimum}.",
           "tooBig": "At most {maximum}.",
           "notOnStep": "Use a multiple of {step}.",
-          "tooMany": "At most {maximum}."
+          "tooMany": "At most {maximum}.",
+          "cssNotAllowed": "Custom CSS may not contain {construct}.",
+          "cssAddress": "Custom CSS may only load files over https."
         },
         "colorPlaceholder": "#rrggbb",
         "systemSans": "The device’s sans-serif",
         "systemSerif": "The device’s serif",
-        "videoPlaceholder": "https://www.youtube.com/watch?v=…"
+        "videoPlaceholder": "https://www.youtube.com/watch?v=…",
+        "timeZone": "In the time zone {timeZone}."
       },
       "customize": "Customize",
       "published": "Changes published",
@@ -2480,15 +2546,11 @@
       "invalidDescription": "Put these right first. Shoppers keep seeing the store as it is.",
       "showProblem": "Show",
       "addTheme": "Add theme",
-      "addThemeTitle": "Add a theme",
       "addThemeDescription": "It joins your theme library as a draft. Shoppers see it once you publish it.",
-      "by": "By {author}",
       "add": "Add {name}",
       "added": "{name} is in your theme library",
       "addFailed": "The theme could not be added",
       "tooManyThemes": "Your plan has no room for another theme. Delete one, or change your plan.",
-      "catalogLoading": "Loading the themes you can add",
-      "catalogFailed": "The themes could not be loaded",
       "actionsFor": "Actions for {name}",
       "publishTheme": "Publish",
       "rename": "Rename",
@@ -2554,6 +2616,27 @@
         "revoke": "Revoke",
         "revokeOf": "Revoke the link created {when}",
         "revoked": "Link revoked"
+      },
+      "stylePresetHint": "Sets colors, fonts and layout in one step. Your logo, links and custom CSS stay.",
+      "catalog": {
+        "title": "Theme catalog",
+        "loading": "Loading themes",
+        "demo": "Preview",
+        "demoOf": "Preview {name}",
+        "demoDescription": "The theme with a sample store. Its links do nothing here.",
+        "demoFrame": "{name} with a sample store",
+        "look": "Look",
+        "page": "Page",
+        "device": "Screen",
+        "pages": {
+          "index": "Home page",
+          "collection": "Collection",
+          "product": "Product"
+        },
+        "devices": {
+          "wide": "Computer",
+          "phone": "Phone"
+        }
       }
     },
     "editor": {
@@ -2583,7 +2666,9 @@
       "noPageYet": "{template} (nothing to show yet)",
       "choose": {
         "product": "Choose the product to show",
-        "collection": "Choose the collection to show"
+        "collection": "Choose the collection to show",
+        "page": "Choose the page to show",
+        "blog": "Choose the blog to show"
       },
       "showInPreview": "Show in the preview",
       "openFailed": "The page could not be opened",
@@ -2684,7 +2769,372 @@
       "discardFailed": "The changes could not be discarded",
       "merged": "{part} was also changed by someone else",
       "mergedDescription": "Their changes and yours are both saved.",
-      "others": "{count, plural, one {{names} also has this theme open.} other {{names} also have this theme open.}} Changes to the same thing can get in each other’s way."
+      "others": "{count, plural, one {{names} also has this theme open.} other {{names} also have this theme open.}} Changes to the same thing can get in each other’s way.",
+      "categories": {
+        "banners": "Banners",
+        "products": "Products",
+        "content": "Text and images",
+        "proof": "Reviews and brands",
+        "contact": "Contact",
+        "advanced": "Advanced",
+        "other": "More"
+      },
+      "noArticles": "No blog has a visible article yet.",
+      "alternates": {
+        "add": "Add an alternate template",
+        "addTitle": "Add an alternate template",
+        "addDescription": "Another layout that begins as “{template}”. Then choose it for single products, collections, pages, blogs or articles.",
+        "name": "Name",
+        "nameHelp": "Only you see it, such as “wide”.",
+        "invalid": "Use letters from a to z, digits and hyphens, at most {maximum}.",
+        "taken": "There is a template of this name already, or there are too many.",
+        "create": "Add template",
+        "cancel": "Cancel",
+        "delete": "Delete this template",
+        "deleteTitle": "Delete “{template}”?",
+        "deleteDescription": "What uses it is shown with the usual template once you publish. This cannot be undone.",
+        "deleteConfirm": "Delete template",
+        "deleteFailed": "The template was not deleted"
+      }
+    },
+    "templateField": {
+      "label": "Shown with",
+      "usual": "The usual template",
+      "help": "Templates of your published theme.",
+      "noneHelp": "Make another layout in the theme editor, then choose it here.",
+      "missing": "{name} (not in the published theme)"
+    },
+    "contentPicker": {
+      "title": {
+        "page": "Choose a page",
+        "blog": "Choose a blog"
+      },
+      "search": "Search",
+      "confirm": "Choose",
+      "cancel": "Cancel",
+      "loading": "Loading",
+      "noMatch": "Nothing matches. Try other words.",
+      "empty": {
+        "page": "There are no pages yet. Add one under Content → Pages.",
+        "blog": "There are no blogs yet. Add one under Content → Blogs."
+      },
+      "visible": "Visible",
+      "hidden": "Hidden"
+    },
+    "pages": {
+      "title": "Pages",
+      "description": "Pages of your own text, such as “About us”.",
+      "add": "Add page",
+      "search": "Search pages",
+      "loading": "Loading pages",
+      "pagination": "Pages of the list",
+      "emptyTitle": "Tell shoppers about your store",
+      "emptyDescription": "Write a page, then link to it from a menu.",
+      "noMatchTitle": "No pages match",
+      "noMatchDescription": "Try other words.",
+      "columns": {
+        "page": "Page",
+        "address": "Address",
+        "visibility": "Visibility",
+        "updated": "Updated"
+      }
+    },
+    "documents": {
+      "loading": "Loading",
+      "text": "Text",
+      "fields": {
+        "title": "Title",
+        "body": "Text",
+        "excerpt": "Summary",
+        "seoTitle": "Page title",
+        "seoDescription": "Meta description",
+        "handle": "URL handle",
+        "visible": "Visible in the store",
+        "publishAt": "Visible from",
+        "authorName": "Author",
+        "tags": "Tags"
+      },
+      "excerptHelp": "A sentence or two for lists of articles.",
+      "tagsHelp": "Separate them with commas.",
+      "seoTitle": "Search engine listing",
+      "seoDescription": "How it can appear in search results.",
+      "handleHelp": "The last part of its address. When you change it, the old address leads to the new one.",
+      "handleHelpNew": "The last part of its address; made from the title when empty.",
+      "visibility": "Visibility",
+      "publishAtHelp": "In the time zone {timeZone}. Empty for right now.",
+      "organization": "Organization",
+      "template": "Template",
+      "conflictTitle": "Someone else changed this",
+      "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+      "conflictReload": "Reload theirs",
+      "conflictOverwrite": "Save mine over it",
+      "readOnly": "You can view this, but your role does not let you change it.",
+      "unsaved": "Unsaved changes",
+      "discard": "Discard",
+      "save": "Save",
+      "delete": "Delete",
+      "deleted": "“{title}” deleted",
+      "deleteTitle": "Delete “{title}”?",
+      "deleteDescription": "Links to it stop working. This cannot be undone.",
+      "cancel": "Cancel",
+      "page": {
+        "newTitle": "Add page",
+        "create": "Create page",
+        "created": "Page created",
+        "saved": "Page saved",
+        "saveFailed": "The page was not saved",
+        "unsavedNew": "New page, not saved",
+        "deleteConfirm": "Delete page",
+        "deleteFailed": "The page was not deleted"
+      },
+      "article": {
+        "newTitle": "Add article",
+        "create": "Create article",
+        "created": "Article created",
+        "saved": "Article saved",
+        "saveFailed": "The article was not saved",
+        "unsavedNew": "New article, not saved",
+        "deleteConfirm": "Delete article",
+        "deleteFailed": "The article was not deleted"
+      },
+      "visibilities": {
+        "visible": "Visible",
+        "hidden": "Hidden",
+        "scheduled": "From {date}"
+      },
+      "errors": {
+        "title": {
+          "required": "Give it a title."
+        },
+        "handle": {
+          "taken": "Something else has this handle. Choose another."
+        },
+        "publishAt": {
+          "invalidDate": "Enter a date and a time."
+        }
+      }
+    },
+    "blogs": {
+      "title": "Blogs",
+      "description": "News, recipes or stories, each blog with its own articles.",
+      "add": "Add blog",
+      "full": "A store has at most {maximum} blogs.",
+      "loading": "Loading",
+      "emptyTitle": "Start a blog",
+      "emptyDescription": "Share news and stories that bring shoppers back.",
+      "columns": {
+        "blog": "Blog",
+        "address": "Address",
+        "articles": "Articles",
+        "article": "Article",
+        "author": "Author",
+        "visibility": "Visibility"
+      },
+      "articles": "Articles",
+      "addArticle": "Add article",
+      "edit": "Edit blog",
+      "searchArticles": "Search articles",
+      "noArticlesTitle": "Write the first article",
+      "noArticlesDescription": "It appears in the blog once it is visible.",
+      "noMatchTitle": "No articles match",
+      "noMatchDescription": "Try other words.",
+      "pagination": "Pages of articles",
+      "delete": "Delete blog",
+      "deleted": "“{title}” deleted",
+      "deleteFailed": "The blog was not deleted",
+      "deleteTitle": "Delete “{title}”?",
+      "deleteDescription": "{count, plural, =0 {This cannot be undone.} one {Its article goes with it. This cannot be undone.} other {Its # articles go with it. This cannot be undone.}}",
+      "deleteConfirm": "Delete blog",
+      "dialog": {
+        "newTitle": "Add blog",
+        "editTitle": "Edit blog",
+        "description": "The title is shown above its articles.",
+        "fields": {
+          "title": "Title",
+          "handle": "URL handle",
+          "seoTitle": "Page title",
+          "seoDescription": "Meta description"
+        },
+        "handleHelp": "The last part of its address. When you change it, the old addresses lead to the new ones.",
+        "handleHelpNew": "The last part of its address; made from the title when empty.",
+        "create": "Create blog",
+        "save": "Save",
+        "cancel": "Cancel",
+        "created": "Blog created",
+        "saved": "Blog saved",
+        "saveFailed": "The blog was not saved"
+      }
+    },
+    "redirects": {
+      "title": "Redirects",
+      "description": "Where old addresses of your store lead. When you change the address of a product, collection, page or article, one is made for you.",
+      "addTitle": "Add a redirect",
+      "addDescription": "Only for an address that shows nothing any more.",
+      "fields": {
+        "from": "Old address",
+        "to": "New address"
+      },
+      "placeholders": {
+        "from": "/old-page",
+        "to": "/products/new-product"
+      },
+      "required": "Enter an address.",
+      "add": "Add redirect",
+      "added": "Redirect added",
+      "addFailed": "The redirect was not added",
+      "importTitle": "Import a file",
+      "importDescription": "A CSV file with two columns: the old address and the new one.",
+      "file": "CSV file",
+      "importFailed": "The file was not imported",
+      "imported": "{created, plural, =0 {No redirects added} one {# redirect added} other {# redirects added}}, {updated, plural, =0 {none changed} one {# changed} other {# changed}}",
+      "leftOut": "{count, plural, one {# row was left out.} other {# rows were left out.}}",
+      "problem": "Line {line}: {message}",
+      "search": "Search redirects",
+      "loading": "Loading redirects",
+      "emptyTitle": "No redirects yet",
+      "emptyDescription": "They appear here when you change an address, or when you add one.",
+      "noMatchTitle": "No redirects match",
+      "noMatchDescription": "Try another part of either address.",
+      "pagination": "Pages of redirects",
+      "columns": {
+        "from": "Old address",
+        "to": "Leads to",
+        "kind": "Made",
+        "actions": "Actions"
+      },
+      "kinds": {
+        "auto": "By itself",
+        "manual": "By you"
+      },
+      "deleteOf": "Delete the redirect from {from}",
+      "deleted": "Redirect deleted",
+      "deleteFailed": "The redirect was not deleted"
+    },
+    "domains": {
+      "title": "Domains",
+      "description": "The addresses shoppers reach your store at.",
+      "loading": "Loading domains",
+      "addTitle": "Connect a domain",
+      "addDescription": "Use a domain you own already. You create two DNS records where you manage it; we take care of the certificate.",
+      "hostname": "Domain",
+      "hostnameHelp": "Add www.brand.com and brand.com separately to use both.",
+      "add": "Add domain",
+      "notInPlanTitle": "Your plan does not include your own domain",
+      "notInPlanDescription": "Your store stays at its free address.",
+      "refusals": {
+        "invalidHostname": "Enter a domain name, such as www.brand.com.",
+        "hostnameNotAllowed": "This domain cannot be connected.",
+        "taken": "This domain is connected to another store. Remove it there, or delete its old TXT record: it is released after a few days.",
+        "exists": "This domain is in your list already."
+      },
+      "conditions": {
+        "primary": "Primary",
+        "ready": "Connected",
+        "attention": "Needs attention",
+        "waiting": "Waiting",
+        "stopped": "Not connected"
+      },
+      "free": "Free address",
+      "primaryNote": "Shoppers see this address. Your other addresses lead here.",
+      "makePrimary": "Make primary",
+      "check": "Look again now",
+      "remove": "Remove",
+      "removeOf": "Remove {hostname}",
+      "removeTitle": "Remove {hostname}?",
+      "removeDescription": "It no longer leads to your store. Also delete its DNS records.",
+      "removePrimaryDescription": "Your store goes back to its free address, and links to this domain stop working. Also delete its DNS records.",
+      "removeConfirm": "Remove domain",
+      "cancel": "Cancel",
+      "done": {
+        "primary": "Your store is now at {hostname}",
+        "check": "Looking at {hostname} again",
+        "remove": "{hostname} removed"
+      },
+      "failed": "That did not work",
+      "problems": {
+        "dnsUnavailable": {
+          "title": "The domain’s DNS does not answer",
+          "description": "We keep trying. If it stays like this, check that the domain is registered and has name servers."
+        },
+        "ownershipMissing": {
+          "title": "The TXT record was not found",
+          "description": "Create it exactly as shown. It can take some minutes, sometimes hours, until it is visible everywhere."
+        },
+        "ownershipMismatch": {
+          "title": "The TXT record holds something else",
+          "description": "Replace its value with the one shown here."
+        },
+        "taken": {
+          "title": "Connected to another store",
+          "description": "Another store has proven that it owns this domain. Remove it there first, then look again."
+        },
+        "notRouted": {
+          "title": "The domain does not lead here yet",
+          "description": "Create the CNAME record, or the A records, and delete other A, AAAA or CNAME records of the same name. If a proxy or CDN stands in front of the domain, turn it off."
+        },
+        "certificate": {
+          "title": "There is no certificate yet",
+          "description": "It usually takes a minute. If it stays like this, check that no CAA record of your domain forbids it."
+        }
+      },
+      "records": {
+        "introduction": "Create these records where you manage the domain:",
+        "ownership": "Prove that the domain is yours:",
+        "routing": "Lead shoppers here, for a name such as www:",
+        "routingApex": "Or, for a domain without a name before it, such as brand.com:",
+        "patience": "We look for them by ourselves. You can leave this page.",
+        "type": "Type",
+        "name": "Name",
+        "value": "Value",
+        "copyName": "Copy the name of the {type} record",
+        "copyValue": "Copy the value of the {type} record",
+        "copied": "Copied",
+        "notCopied": "It could not be copied"
+      }
+    },
+    "preferences": {
+      "title": "Preferences",
+      "description": "How search engines see your store, and who may see it.",
+      "loading": "Loading preferences",
+      "seo": "Search engines",
+      "seoDescription": "For the home page. Products, collections and pages have their own.",
+      "fields": {
+        "homeTitle": "Title of the home page",
+        "homeDescription": "Description of the home page",
+        "isPasswordEnabled": "Ask visitors for a password",
+        "password": "Password",
+        "newPassword": "New password"
+      },
+      "homeTitleHelp": "Empty for “{store}”.",
+      "socialImage": "The picture shown with shared links is a setting of your theme: <link>Themes</link>.",
+      "protection": "Password",
+      "protectionDescription": "Visitors without it see a page that says you are opening soon. Launching the store turns it off.",
+      "passwordHelp": "At least 4 characters. You share it with everyone you invite, so do not use one of yours.",
+      "newPasswordHelp": "Leave it empty to keep the one you set. A new one locks out everyone who had the old one.",
+      "errors": {
+        "password": {
+          "required": "Set a password.",
+          "tooSmall": "Use at least 4 characters."
+        }
+      },
+      "readOnly": "You can view these settings, but your role does not let you change them.",
+      "saved": "Preferences saved",
+      "saveFailed": "The preferences were not saved",
+      "conflictTitle": "Settings changed meanwhile",
+      "conflictDescription": "Somebody saved settings since you opened this page. Save again to apply yours.",
+      "unsaved": "Unsaved changes",
+      "discard": "Discard",
+      "save": "Save"
+    },
+    "welcome": {
+      "title": "{store} is ready",
+      "description": "Choose how it looks. You can change the theme at any time.",
+      "choose": "Choose {name}",
+      "samples": "Add sample products",
+      "samplesHelp": "Something to see while you set up. One click removes them.",
+      "continue": "Continue",
+      "skip": "Skip",
+      "failed": "Not everything worked"
     }
   },
   "email": {
@@ -2785,6 +3235,13 @@
     },
     "test": {
       "subject": "[Test] {subject}"
+    },
+    "staffContactMessage": {
+      "subject": "Message from {name} at {storeName}",
+      "title": "{name} sent you a message",
+      "body": "Answer this email to write to {email}.",
+      "message": "Message",
+      "footer": "You receive this email because {storeName} has a contact form. It goes to the store’s contact email, which you set under Settings → General."
     }
   },
   "policies": {
@@ -2982,7 +3439,8 @@
       "search": "Search",
       "searchFor": "Search results for “{query}”",
       "notFound": "Page not found",
-      "breadcrumbHome": "Home"
+      "breadcrumbHome": "Home",
+      "blog": "{blog}: articles of {store}."
     },
     "account": {
       "title": "Your account",
@@ -3159,6 +3617,16 @@
       "privacy": "Privacy policy",
       "terms": "Terms of service",
       "shipping": "Shipping policy"
+    },
+    "forms": {
+      "contactTitle": "Message to the store",
+      "newsletterTitle": "Newsletter",
+      "contactSent": "Thank you. Your message is on its way to the store.",
+      "newsletterSent": "Thank you for signing up.",
+      "invalid": "Something you entered is missing or not right. Go back and check it.",
+      "limited": "That is too many for the moment. Please try again later.",
+      "failed": "It could not be sent. Please go back and try again.",
+      "back": "Go back"
     }
   },
   "ui": {
@@ -3169,6 +3637,45 @@
       "close": "Dismiss notification",
       "label": "Notification",
       "region": "Notifications ({hotkey})"
+    }
+  },
+  "samples": {
+    "vendor": "Sample",
+    "products": {
+      "lamp": {
+        "title": "Oak desk lamp",
+        "description": "A sample product. Warm light on a turned oak base, with a dimmer in the cord."
+      },
+      "blanket": {
+        "title": "Wool blanket",
+        "description": "A sample product. Soft wool in a herringbone weave, large enough for two."
+      },
+      "vase": {
+        "title": "Stoneware vase",
+        "description": "A sample product. Thrown by hand, glazed inside, rough outside."
+      },
+      "mug": {
+        "title": "Ceramic mug",
+        "description": "A sample product. Holds a large coffee and stays warm in your hands."
+      },
+      "board": {
+        "title": "Bread board",
+        "description": "A sample product. Solid walnut with a groove for crumbs."
+      },
+      "jar": {
+        "title": "Storage jar",
+        "description": "A sample product. Glass with a lid of cork, for tea, flour or beans."
+      }
+    },
+    "collections": {
+      "home": {
+        "title": "For the home",
+        "description": "A sample collection of things to live with."
+      },
+      "kitchen": {
+        "title": "For the kitchen",
+        "description": "A sample collection of things to cook and eat with."
+      }
     }
   }
 }

@@ -30,7 +30,9 @@ One repository, pnpm workspaces, Turborepo.
 │  ├─ telemetry/         Server-side observability: OpenTelemetry, error tracking, safe error serialization
 │  └─ testing/           Factories, fixtures, container helpers, the isolation-test harness
 ├─ themes/
-│  └─ base/              Reference theme
+│  ├─ base/              Reference theme, with the kit the other first-party themes share
+│  ├─ atelier/           First-party theme for a few things with a story
+│  └─ bazaar/            First-party theme for many products
 ├─ e2e/                  Playwright journeys across apps
 ├─ infra/
 │  ├─ alerts/            Alert rules with their tests
@@ -45,7 +47,7 @@ Dependency rules, enforced by dependency-cruiser:
 
 - `apps/*` may depend on `packages/*`; packages never depend on apps.
 - `packages/core`, `packages/contracts` and `packages/pricing` depend on nothing in the workspace except each other in that order.
-- `themes/*` may import only `@sb/theme-sdk` (its main entry, and `/client` for client components; not `/document` or `/runtime`), React and their own files: `createThemeConfig` in `@sb/config/eslint` and dependency-cruiser enforce it.
+- `themes/*` may import only `@sb/theme-sdk` (its main entry, and `/client` for client components; not `/document` or `/runtime`), React and their own files; a first-party theme built on the base theme also `@sb/theme-base/kit` (`sharesBase`): `createThemeConfig` in `@sb/config/eslint` and dependency-cruiser enforce it.
 - Inside `apps/api`, a module imports another module only through its `index.ts` ([System architecture §6.3](../architecture/01-system-architecture.md#63-rules-between-modules)).
 - Only designated system code may import the system data source.
 

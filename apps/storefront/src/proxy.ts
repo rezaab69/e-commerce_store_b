@@ -3,7 +3,7 @@
 // redirects to the store's primary domain, or rewrites the request into the store's route tree:
 // `/live/<store>/…`, or `/draft/<store>/<preview token>/…` in draft mode. Every request passes
 // here, so no request reaches a store's pages but through its own host.
-import { ApiError } from '@sb/api-client';
+import { REDIRECT_PATH_MAX_LENGTH } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
 import { CART_PATHS, createStorefrontClient } from '@sb/theme-sdk/runtime';
@@ -15,37 +15,22 @@ import { env, PLAYGROUND_ENABLED } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
 import { lookUpResource } from './render/resources.ts';
-import type { NamedResource } from './render/routes.ts';
+import { type NamedResource, pathSegments } from './render/routes.ts';
 import { pageCacheHeaders } from './stores/cache-policy.ts';
-import { HostMap, normalizeHost, type StoreProfile } from './stores/host.ts';
+import { normalizeHost, type StoreProfile } from './stores/host.ts';
+import { hosts } from './stores/hosts.ts';
+import { accessOfCookies, opens } from './shopper/access.ts';
 import { resolveLivePage } from './stores/live-page.ts';
-import { decideRoute, isPlaygroundRequest, PLAYGROUND_CART_ROUTE } from './stores/routing.ts';
+import {
+  decideRoute,
+  isDemoRequest,
+  isPlaygroundRequest,
+  PLAYGROUND_CART_ROUTE,
+} from './stores/routing.ts';
 
 const keys = parseKeyRing(env.STOREFRONT_SERVICE_KEYS);
 const adminOrigin = new URL(env.ADMIN_URL).origin;
-
-/** How long the proxy waits for the API to say which store a host is. */
-const LOOKUP_TIMEOUT_MS = 2_000;
-
-const hosts = new HostMap({
-  now: () => performance.now(),
-  lookup: async (hostname) => {
-    const api = createStoreApi({
-      baseUrl: env.API_URL,
-      keys,
-      claims: { host: hostname },
-      clock: systemClock,
-    });
-    try {
-      return await api.getStorefrontStore(undefined, {
-        signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
-      });
-    } catch (error) {
-      if (error instanceof ApiError && error.status === 404) return null;
-      throw error;
-    }
-  },
-});
+const SECURE = env.STORES_SCHEME === 'https';
 
 /** How long the proxy waits to learn whether shoppers can see the resource a page names. */
 const PAGE_CHECK_TIMEOUT_MS = 2_000;
@@ -89,6 +74,44 @@ function visibleIn(storeId: string): (resource: NamedResource) => Promise<boolea
   };
 }
 
+/** Where an address of the store that shows nothing leads (CNT-004); `null` for its 404 page. */
+async function redirectOf(storeId: string, pathname: string): Promise<string | null> {
+  const segments = pathSegments(pathname);
+  if (segments === null) return null;
+  const path = `/${segments.join('/')}`;
+  if (path === '/' || path.length > REDIRECT_PATH_MAX_LENGTH) return null;
+  const api = createStoreApi({
+    baseUrl: env.API_URL,
+    keys,
+    claims: { storeId },
+    previewToken: null,
+    cache: answers,
+    clock: systemClock,
+  });
+  try {
+    const signal = AbortSignal.timeout(PAGE_CHECK_TIMEOUT_MS);
+    return (await api.resolveStorefrontRedirect({ query: { path } }, { signal })).to;
+  } catch (error) {
+    logEvent('warn', 'redirect.check_failed', { storeId }, error);
+    return null;
+  }
+}
+
+/** The whole address of a redirect: on the host the shopper came to, with the query they came with. */
+function targetOf(to: string, from: URL, hostname: string | null): URL {
+  const base = `${from.protocol}//${hostname ?? from.hostname}${from.port === '' ? '' : `:${from.port}`}`;
+  const target = new URL(to, base);
+  for (const [name, value] of from.searchParams) {
+    if (!target.searchParams.has(name)) target.searchParams.append(name, value);
+  }
+  return target;
+}
+
+/** The page that asks for the password, or the home page, on the host the visitor came to. */
+function doorAddress(path: string, { protocol, port }: URL, hostname: string | null): URL {
+  return new URL(path, `${protocol}//${hostname ?? 'localhost'}${port === '' ? '' : `:${port}`}`);
+}
+
 /** The store at the host; `undefined` when the API did not answer. */
 async function storeAt(hostname: string): Promise<StoreProfile | null | undefined> {
   // The stores domain itself is no store's address.
@@ -110,19 +133,28 @@ async function storeAt(hostname: string): Promise<StoreProfile | null | undefine
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const hostname = normalizeHost(request.headers.get('host'));
   const playground = { enabled: PLAYGROUND_ENABLED, storesDomain: env.STORES_DOMAIN };
-  if (isPlaygroundRequest(hostname, request.nextUrl.pathname, playground)) {
-    // Its pages ask for a cart as a store's do.
+  const isDemo = isDemoRequest(hostname, request.nextUrl.pathname, playground);
+  if (isDemo || isPlaygroundRequest(hostname, request.nextUrl.pathname, playground)) {
+    // Their pages ask for a cart as a store's do.
     const response =
       request.nextUrl.pathname === CART_PATHS.read
         ? NextResponse.rewrite(new URL(PLAYGROUND_CART_ROUTE, request.nextUrl))
         : NextResponse.next();
     response.headers.set('x-robots-tag', 'noindex, nofollow');
     response.headers.set('cache-control', 'no-store');
+    // A demo is framed by the admin's theme catalog, and by nobody else.
+    if (isDemo) response.headers.set('content-security-policy', `frame-ancestors ${adminOrigin}`);
     return response;
   }
   const store = hostname === null ? null : await storeAt(hostname);
   const { protocol, port, pathname, searchParams } = request.nextUrl;
-  const decision = decideRoute(hostname, store, { protocol, port, pathname, searchParams });
+  const decision = decideRoute(hostname, store, {
+    protocol,
+    port,
+    pathname,
+    searchParams,
+    opens: (accessKey) => opens(accessOfCookies(request.headers.get('cookie'), SECURE), accessKey),
+  });
 
   switch (decision.kind) {
     case 'platform': {
@@ -131,12 +163,31 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     }
     case 'redirect':
       return NextResponse.redirect(decision.location, 308);
+    case 'door':
+      return NextResponse.redirect(doorAddress(decision.location, request.nextUrl, hostname), {
+        // After a form's POST too, the page is asked for.
+        status: 303,
+        headers: { 'cache-control': 'private, no-store' },
+      });
     case 'live': {
       // A page that does not exist is rendered from the theme's 404 template, with its status.
       const answer =
         store === null || store === undefined
           ? { rewrite: decision.rewrite, status: 200 }
           : await resolveLivePage(decision.rewrite, decision.page, visibleIn(store.id));
+      if (answer.status === 404 && store !== null && store !== undefined) {
+        const to = await redirectOf(store.id, pathname);
+        if (to !== null) {
+          // Permanent (CNT-004), but asked again each time: a handle may be given back.
+          return NextResponse.redirect(targetOf(to, request.nextUrl, hostname), {
+            status: 308,
+            headers: pageCacheHeaders(
+              store.isPasswordProtected === true ? 'private' : 'public',
+              store.id,
+            ),
+          });
+        }
+      }
       // Live pages may not be framed (security §6). Their cache policy is the CDN's (storefront
       // §8); Next.js keeps a `Cache-Control` and a status it finds on a dynamic page's response.
       return NextResponse.rewrite(new URL(answer.rewrite, request.nextUrl), {
@@ -167,7 +218,10 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  // Everything except Next.js's own assets and endpoints, the health routes, and the curated fonts'
-  // files (P3.8.5), which are the same for every store.
-  matcher: ['/((?!_next/|__nextjs|fonts/|favicon\\.ico$|healthz$|healthz/api$).*)'],
+  // Everything except Next.js's own assets and endpoints, the health routes, what the edge asks
+  // about certificates (P5.7.1), and the curated fonts' files (P3.8.5), which are the same for
+  // every store.
+  matcher: [
+    '/((?!_next/|__nextjs|fonts/|favicon\\.ico$|healthz$|healthz/api$|healthz/certificate$).*)',
+  ],
 };

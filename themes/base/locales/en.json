@@ -16,7 +16,8 @@
   },
   "footer": {
     "navigation": "Footer",
-    "policies": "Policies"
+    "policies": "Policies",
+    "social": "Follow us"
   },
   "policies": {
     "refund": "Refund policy",
@@ -41,7 +42,8 @@
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "vendor": "Vendor",
-    "recommendations": "You may also like"
+    "recommendations": "You may also like",
+    "view": "View product"
   },
   "cart": {
     "title": "Your cart",
@@ -130,13 +132,40 @@
     "menu": "Menu",
     "showVendor": "Show vendor",
     "showFilters": "Show filters and sorting",
-    "productsPerPage": "Products per page"
+    "productsPerPage": "Products per page",
+    "logo": "Logo",
+    "logoInfo": "In the header, on the checkout and account pages, and in emails.",
+    "favicon": "Favicon",
+    "faviconInfo": "The small picture in the browser’s tab. A square one of at least 192 pixels works best.",
+    "socialImage": "Social image",
+    "socialImageInfo": "Shown when a page without a picture of its own is shared. 1200 by 630 pixels works best.",
+    "buttonRadius": "Button corner radius",
+    "buttonRadiusInfo": "Without a value, buttons take the corner radius of the layout.",
+    "buttonWeight": "Button text weight",
+    "buttonCase": "Button text",
+    "buttonCases": {
+      "none": "As written",
+      "uppercase": "Capitals"
+    },
+    "customCss": "Custom CSS",
+    "customCssInfo": "Added after the theme’s own styles, on every page but the checkout, order and account pages. It may not import other styles.",
+    "socialInstagram": "Instagram",
+    "socialFacebook": "Facebook",
+    "socialTiktok": "TikTok",
+    "socialYoutube": "YouTube",
+    "socialX": "X",
+    "socialTelegram": "Telegram",
+    "socialPinterest": "Pinterest",
+    "socialWhatsapp": "WhatsApp"
   },
   "groups": {
     "colors": "Colors",
     "typography": "Typography",
     "layout": "Layout",
-    "brand": "Brand"
+    "brand": "Brand",
+    "buttons": "Buttons",
+    "social": "Social links",
+    "advanced": "Custom code"
   },
   "colorSchemes": {
     "default": "Default",
@@ -146,7 +175,10 @@
   },
   "stylePresets": {
     "classic": "Classic",
-    "midnight": "Midnight"
+    "midnight": "Midnight",
+    "sand": "Sand",
+    "forest": "Forest",
+    "studio": "Studio"
   },
   "sections": {
     "announcementBar": {
@@ -161,7 +193,8 @@
         "showSearch": "Show search",
         "showCartDrawer": "Open the cart in a drawer",
         "showCartDrawerInfo": "Otherwise the cart opens on its own page.",
-        "menuInfo": "Without a choice, the store’s main menu."
+        "menuInfo": "Without a choice, the store’s main menu.",
+        "logoInfo": "Without one, the logo of the theme settings."
       }
     },
     "footer": {
@@ -254,6 +287,88 @@
     },
     "notFound": {
       "name": "Page not found"
+    },
+    "customHtml": {
+      "name": "Custom HTML",
+      "info": "It runs in a frame of its own, apart from the page: it cannot see the store, its cookies or its shoppers.",
+      "settings": {
+        "html": "HTML",
+        "description": "What it shows",
+        "descriptionInfo": "Read out by screen readers."
+      }
+    },
+    "mainBlog": {
+      "name": "Blog",
+      "settings": {
+        "perPage": "Articles per page"
+      }
+    },
+    "mainArticle": {
+      "name": "Article",
+      "settings": {
+        "showImage": "Show the picture",
+        "showTags": "Show the tags"
+      }
+    },
+    "blogPosts": {
+      "name": "Blog articles",
+      "settings": {
+        "blog": "Blog",
+        "count": "Articles to show"
+      }
+    },
+    "contactForm": {
+      "name": "Contact form"
+    },
+    "newsletter": {
+      "name": "Newsletter sign-up"
+    },
+    "testimonials": {
+      "name": "Testimonials"
+    },
+    "faq": {
+      "name": "Questions and answers"
+    },
+    "gallery": {
+      "name": "Picture gallery"
+    },
+    "logoList": {
+      "name": "Logos"
+    },
+    "video": {
+      "name": "Video",
+      "settings": {
+        "video": "Video address",
+        "description": "What it shows",
+        "descriptionInfo": "Read out by screen readers.",
+        "poster": "Picture before it plays"
+      }
+    },
+    "map": {
+      "name": "Location",
+      "settings": {
+        "text": "Address and opening hours",
+        "latitude": "Latitude",
+        "longitude": "Longitude",
+        "placeInfo": "Both make a map appear. Any online map shows them for a place."
+      }
+    },
+    "countdown": {
+      "name": "Countdown",
+      "settings": {
+        "endsAt": "Ends at",
+        "over": "Text once it is over"
+      }
+    },
+    "featuredProduct": {
+      "name": "Featured product",
+      "settings": {
+        "product": "Product",
+        "showDescription": "Show the description"
+      }
+    },
+    "mainPassword": {
+      "name": "Password"
     }
   },
   "blocks": {
@@ -290,6 +405,31 @@
     },
     "text": {
       "name": "Text"
+    },
+    "testimonial": {
+      "name": "Testimonial",
+      "settings": {
+        "quote": "Quote",
+        "author": "Name",
+        "role": "About the person"
+      }
+    },
+    "question": {
+      "name": "Question",
+      "settings": {
+        "question": "Question",
+        "answer": "Answer"
+      }
+    },
+    "picture": {
+      "name": "Picture",
+      "settings": {
+        "caption": "Caption"
+      }
+    },
+    "logo": {
+      "name": "Logo",
+      "info": "Give it a text alternative with the name of the brand."
     }
   },
   "listing": {
@@ -327,5 +467,111 @@
     "firstPage": "First page",
     "filtersUnavailable": "Filters are unavailable for a moment, so every product of the collection is shown.",
     "noMatch": "No products match these filters."
+  },
+  "presets": {
+    "heroLarge": "Large banner with a button",
+    "promo": "Promotion",
+    "introduction": "Centered introduction",
+    "story": "Our story",
+    "promises": "Store promises",
+    "steps": "How it works",
+    "newArrivals": "New arrivals"
+  },
+  "placeholders": {
+    "button": "Shop now",
+    "heroHeading": "Say what makes your store special",
+    "heroText": "One or two sentences that tell shoppers why they are in the right place.",
+    "promoHeading": "Announce an offer",
+    "promoText": "Say what it is, and until when it lasts.",
+    "aboutHeading": "Welcome to our store",
+    "aboutText": "Introduce your store in a few sentences: what you sell, and what you care about.",
+    "storyHeading": "Our story",
+    "storyText": "Tell shoppers how it began, who makes your products, and what you do differently.",
+    "promisesHeading": "Why shop with us",
+    "promiseShipping": "Shipping",
+    "promiseShippingText": "Say where you deliver, and how long it takes.",
+    "promiseReturns": "Returns",
+    "promiseReturnsText": "Say how shoppers can send something back.",
+    "promiseSupport": "Support",
+    "promiseSupportText": "Say when and where shoppers reach you.",
+    "stepsHeading": "How it works",
+    "stepOne": "First",
+    "stepTwo": "Then",
+    "stepThree": "Finally",
+    "stepText": "Describe this step in a sentence.",
+    "newArrivals": "New arrivals",
+    "contactHeading": "Write to us",
+    "contactText": "Say how soon you answer, and what else shoppers can do.",
+    "newsletterHeading": "Hear from us",
+    "newsletterText": "Say what you write about, and how often.",
+    "testimonialsHeading": "What our customers say",
+    "quote": "Put the words of a customer here.",
+    "author": "Their name",
+    "faqHeading": "Questions and answers",
+    "faqShipping": "How long does shipping take?",
+    "faqReturns": "Can I send something back?",
+    "faqPayment": "How can I pay?",
+    "faqAnswer": "Write the answer here.",
+    "logosHeading": "As seen in",
+    "visitHeading": "Visit us",
+    "visitText": "Write your address and your opening hours here.",
+    "countdownHeading": "Announce what is coming"
+  },
+  "customHtml": {
+    "title": "Embedded content"
+  },
+  "blog": {
+    "by": "by {author}",
+    "tags": "Tags",
+    "tagged": "Articles tagged “{tag}”",
+    "allArticles": "All articles",
+    "older": "Older articles",
+    "pages": "Pages",
+    "empty": "There are no articles yet.",
+    "backTo": "Back to {blog}"
+  },
+  "forms": {
+    "name": "Name",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send",
+    "subscribe": "Subscribe",
+    "sending": "Sending…",
+    "contactSent": "Thank you. Your message is on its way to us.",
+    "newsletterSent": "Thank you for signing up.",
+    "invalid": "Please check what you entered.",
+    "limited": "That is too many for the moment. Please try again later.",
+    "failed": "It could not be sent. Please try again.",
+    "newsletterNote": "You can unsubscribe at any time."
+  },
+  "video": {
+    "title": "Video",
+    "play": "Play video",
+    "note": "Loads the video from {host}.",
+    "watch": "Watch the video"
+  },
+  "map": {
+    "title": "Map",
+    "show": "Show map",
+    "note": "Loads the map from {host}.",
+    "open": "Open in a map"
+  },
+  "countdown": {
+    "days": "Days",
+    "hours": "Hours",
+    "minutes": "Minutes",
+    "seconds": "Seconds",
+    "until": "Until {date}",
+    "over": "This has ended."
+  },
+  "password": {
+    "heading": "Opening soon",
+    "text": "We are getting the store ready. Come back soon.",
+    "label": "Password",
+    "enter": "Enter the store",
+    "wrong": "That password is not right. Try again."
+  },
+  "theme": {
+    "description": "An all-rounder for any store: clear, quiet, and quick to make your own."
   }
 }

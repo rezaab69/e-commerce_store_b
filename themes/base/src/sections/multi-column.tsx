@@ -29,6 +29,7 @@ const column = defineBlock({
 export const multiColumn = defineSection({
   type: 'multi-column',
   name: 'sections.multiColumn.name',
+  category: 'content',
   blocks: [column],
   maxBlocks: 6,
   settings: {
@@ -41,6 +42,51 @@ export const multiColumn = defineSection({
     {
       name: 'sections.multiColumn.name',
       blocks: [{ type: 'column' }, { type: 'column' }, { type: 'column' }],
+    },
+    {
+      name: 'presets.promises',
+      settings: { heading: 'placeholders.promisesHeading', alignment: 'center' },
+      blocks: [
+        {
+          type: 'column',
+          settings: {
+            heading: 'placeholders.promiseShipping',
+            text: 'placeholders.promiseShippingText',
+          },
+        },
+        {
+          type: 'column',
+          settings: {
+            heading: 'placeholders.promiseReturns',
+            text: 'placeholders.promiseReturnsText',
+          },
+        },
+        {
+          type: 'column',
+          settings: {
+            heading: 'placeholders.promiseSupport',
+            text: 'placeholders.promiseSupportText',
+          },
+        },
+      ],
+    },
+    {
+      name: 'presets.steps',
+      settings: { heading: 'placeholders.stepsHeading', colorScheme: 'surface' },
+      blocks: [
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.stepOne', text: 'placeholders.stepText' },
+        },
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.stepTwo', text: 'placeholders.stepText' },
+        },
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.stepThree', text: 'placeholders.stepText' },
+        },
+      ],
     },
   ],
   Component: ({ settings, blocks }) =>

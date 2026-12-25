@@ -38,7 +38,7 @@ import { MediaAccess, MediaModule } from '../media/index.ts';
 import { ProductFiltering, SearchModule } from '../search/index.ts';
 import { StoreDirectory, TenancyModule } from '../tenancy/index.ts';
 import { PreviewLinks, ThemesModule } from '../themes/index.ts';
-import { ContentModule, ShownMenus } from '../content/index.ts';
+import { ContentModule, ShownContent, ShownMenus } from '../content/index.ts';
 import { StorefrontAdmission } from './application/admission.ts';
 import type { StoreLookup } from './application/ports.ts';
 import { PublishableKeys } from './application/publishable-keys.ts';
@@ -55,6 +55,8 @@ import { CacheInvalidationProcessor } from './interface/cache-invalidation.proce
 import { CacheInvalidationSubscriber } from './interface/cache-invalidation.subscriber.ts';
 import { PublishableKeysController } from './interface/publishable-keys.controller.ts';
 import { CredentialStorefrontAccess } from './interface/storefront-access.ts';
+import { StorefrontContentController } from './interface/storefront-content.controller.ts';
+import { StorefrontDoorController } from './interface/storefront-door.controller.ts';
 import { StorefrontController } from './interface/storefront.controller.ts';
 import { STOREFRONT_CACHE_QUEUE, STOREFRONT_KEYS } from './storefront.tokens.ts';
 
@@ -89,7 +91,12 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     ContentModule,
     SearchModule,
   ],
-  controllers: [StorefrontController, PublishableKeysController],
+  controllers: [
+    StorefrontController,
+    StorefrontContentController,
+    StorefrontDoorController,
+    PublishableKeysController,
+  ],
   providers: [
     {
       provide: CachedKeyLookup,
@@ -180,9 +187,19 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     },
     {
       provide: StorefrontMenus,
-      inject: [UnitOfWork, ShownMenus, StorefrontCatalog],
-      useFactory: (units: UnitOfWork, menus: ShownMenus, catalog: StorefrontCatalog) =>
-        new StorefrontMenus({ inStore: (context, fn) => units.run(context, fn), menus, catalog }),
+      inject: [UnitOfWork, ShownMenus, StorefrontCatalog, ShownContent],
+      useFactory: (
+        units: UnitOfWork,
+        menus: ShownMenus,
+        catalog: StorefrontCatalog,
+        content: ShownContent,
+      ) =>
+        new StorefrontMenus({
+          inStore: (context, fn) => units.run(context, fn),
+          menus,
+          catalog,
+          content,
+        }),
     },
   ],
   exports: [STOREFRONT_ACCESS],

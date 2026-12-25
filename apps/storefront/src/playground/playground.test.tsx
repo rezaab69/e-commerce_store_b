@@ -2,19 +2,14 @@
 // sample store. Outside Next.js, React's request cache keeps nothing, so the render context the
 // playground assigns is held here instead.
 import type { RenderContext } from '@sb/theme-sdk/runtime';
-import type { TemplateKey } from '@sb/theme-sdk/document';
+import { presetSlug, type TemplateKey } from '@sb/theme-sdk/document';
 import type { ReactNode } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import type * as RequestModule from '../render/request.ts';
 
-import {
-  loadPlayground,
-  PlaygroundSections,
-  PlaygroundTemplate,
-  presetSlug,
-} from './playground.tsx';
+import { loadPlayground, PlaygroundSections, PlaygroundTemplate } from './playground.tsx';
 
 vi.mock('../render/request.ts', async (importActual) => {
   const actual = await importActual<typeof RequestModule>();
@@ -37,6 +32,8 @@ async function html(node: ReactNode): Promise<{ html: string; errors: unknown[] 
   const errors: unknown[] = [];
   const stream = await renderToReadableStream(node, {
     onError: (error) => void errors.push(error),
+    // Every section in its own place, however much markup there is.
+    progressiveChunkSize: Number.POSITIVE_INFINITY,
   });
   await stream.allReady;
   return { html: await new Response(stream).text(), errors };
@@ -109,6 +106,8 @@ describe('PlaygroundSections', () => {
     expect(page.match(/data-sb-section-type="footer"/g)).toHaveLength(1);
     // Labels in the theme's text, and sample data in the sections.
     expect(page).toContain('Image banner · Image banner');
+    // A preset's own text too, never its key.
+    expect(page).not.toMatch(/placeholders\.[a-z]/i);
     expect(preset(page, 'hero/0')).toContain('<img');
     // Sections with loaders stream in after the rest, at the end of the page.
     expect(page).toContain('Paper lantern');
@@ -156,7 +155,7 @@ describe('PlaygroundTemplate', () => {
 
   it('renders a template that the package does not ship as nothing', async () => {
     const { html: page } = await html(
-      <PlaygroundTemplate playground={await playground()} templateKey="blog" empty />,
+      <PlaygroundTemplate playground={await playground()} templateKey="page.none" empty />,
     );
 
     expect(page).toContain('<main id="main-content"></main>');

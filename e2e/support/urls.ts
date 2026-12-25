@@ -21,14 +21,22 @@ export function storeUrl(handle: string, path = '/'): string {
  * `view` is empty for every section, or `templates/<key>` for one of the theme's templates.
  */
 export function playgroundUrl({
+  theme = 'base',
   locale = 'en',
   style = 'default',
   view = '',
   empty = false,
 } = {}): string {
-  const path = `/playground/base/${locale}/${style}${view === '' ? '' : `/${view}`}`;
+  const path = `/playground/${theme}/${locale}/${style}${view === '' ? '' : `/${view}`}`;
   return `http://stores.localhost:${STORES_PORT}${path}${empty ? '?data=empty' : ''}`;
 }
+
+/** The platform's own themes, each with its looks (THM-001; P5.8.2). */
+export const THEMES = [
+  { slug: 'base', styles: ['default', 'midnight', 'sand', 'forest', 'studio'] },
+  { slug: 'atelier', styles: ['default', 'ink', 'rose'] },
+  { slug: 'bazaar', styles: ['default', 'fresh', 'night'] },
+] as const;
 
 /** The templates of the reference theme a store's routes render (UX §8). */
 export const THEME_TEMPLATES = [

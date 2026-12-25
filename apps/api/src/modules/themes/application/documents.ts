@@ -112,6 +112,7 @@ const MESSAGES: Readonly<Record<TemplateIssue['code'], string>> = {
   not_on_step: 'Is not a multiple of the step.',
   not_an_option: 'Is not one of the options.',
   invalid_format: 'Has an invalid format.',
+  css_not_allowed: 'Holds something that custom CSS may not.',
   host_not_allowed: 'Comes from a host that is not allowed.',
   too_many: 'Has too many items.',
   duplicate: 'Is listed twice.',

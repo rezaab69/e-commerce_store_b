@@ -30,6 +30,13 @@ export function tagInvalidationKey(tag: CacheTag): string {
 }
 
 /**
+ * The channel the worker announces invalidated tags on, as a JSON array, once they are marked: for
+ * what an instance keeps in its own memory without asking Valkey, its host map (P5.7.5). A message
+ * can be lost, so nothing depends on it but how soon a change is seen.
+ */
+export const INVALIDATED_TAGS_CHANNEL = `${SHARED_CACHE_PREFIX}:invalidated`;
+
+/**
  * Marks the tags whose keys are `KEYS` invalidated now, by Valkey's clock, for `ARGV[1]` seconds;
  * answers the moment as a decimal number of microseconds. Effects replication (Valkey 7 and later)
  * lets a script write what `TIME` returned.

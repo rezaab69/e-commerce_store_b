@@ -76,15 +76,19 @@ describe('the tenancy and domains tables (data model §3, §7)', () => {
     expect([tokenHash?.isUnique, tokenHash?.notNull]).toEqual([true, false]);
   });
 
-  it('give every store one handle and every hostname one store, without case', () => {
+  it('give every store one handle and every proven hostname one store, without case', () => {
     const handle = getTableConfig(stores).columns.find(({ name }) => name === 'handle');
     const hostname = getTableConfig(domains).columns.find(({ name }) => name === 'hostname');
 
     expect([handle?.getSQLType(), handle?.isUnique]).toEqual(['citext', true]);
-    expect([hostname?.getSQLType(), hostname?.isUnique]).toEqual(['citext', true]);
-    expect(getTableConfig(domains).indexes.map(({ config }) => config.name)).toContain(
-      'domains_one_primary_per_store_idx',
-    );
+    expect(hostname?.getSQLType()).toBe('citext');
+    // Several stores may ask for a hostname; one of them can be verified there (DOM-004).
+    const unique = getTableConfig(domains).indexes.filter(({ config }) => config.unique);
+    expect(unique.map(({ config }) => [config.name, config.where !== undefined])).toEqual([
+      ['domains_store_id_hostname_key', false],
+      ['domains_one_verified_per_hostname_idx', true],
+      ['domains_one_primary_per_store_idx', true],
+    ]);
   });
 
   it('allow only the statuses of the lifecycle and the kinds of domain', () => {
@@ -92,6 +96,7 @@ describe('the tenancy and domains tables (data model §3, §7)', () => {
     expect(getTableConfig(domains).checks.map(({ name }) => name)).toEqual([
       'domains_kind_check',
       'domains_verification_status_check',
+      'domains_problem_check',
       'domains_tls_status_check',
     ]);
   });

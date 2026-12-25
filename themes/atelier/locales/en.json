@@ -1,0 +1,43 @@
+{
+  "stylePresets": {
+    "ivory": "Ivory",
+    "ink": "Ink",
+    "rose": "Rose"
+  },
+  "sections": {
+    "splitHero": {
+      "name": "Split banner",
+      "settings": {
+        "firstImage": "First image",
+        "secondImage": "Second image",
+        "kicker": "Line above the heading"
+      }
+    },
+    "lookbook": {
+      "name": "Lookbook",
+      "settings": {
+        "products": "Products in the picture",
+        "mirrored": "Picture on the other side"
+      }
+    },
+    "statement": {
+      "name": "Statement",
+      "settings": {
+        "source": "Who says it"
+      }
+    }
+  },
+  "presets": {
+    "season": "New season",
+    "lookbook": "Shop the picture"
+  },
+  "placeholders": {
+    "seasonKicker": "New season",
+    "lookbookHeading": "Shop the look",
+    "lookbookText": "Choose a picture, and the products shoppers see in it.",
+    "statement": "One sentence that says what you stand for."
+  },
+  "theme": {
+    "description": "For a few things with a story, such as fashion, ceramics or jewelry: serif headings, much space, tall pictures."
+  }
+}

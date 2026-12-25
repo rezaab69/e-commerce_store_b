@@ -22,10 +22,12 @@ import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/
 import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
 import { Route as AppStoresStoreIdIndexRouteImport } from './routes/_app/stores/$storeId/index';
 import { Route as AppStoresStoreIdBulkJobsRouteImport } from './routes/_app/stores/$storeId/bulk-jobs';
+import { Route as AppStoresStoreIdWelcomeRouteImport } from './routes/_app/stores/$storeId/welcome';
 import { Route as AppStoresStoreIdCollectionsIndexRouteImport } from './routes/_app/stores/$storeId/collections/index';
 import { Route as AppStoresStoreIdCollectionsCollectionIdRouteImport } from './routes/_app/stores/$storeId/collections/$collectionId';
 import { Route as AppStoresStoreIdCollectionsNewRouteImport } from './routes/_app/stores/$storeId/collections/new';
 import { Route as AppStoresStoreIdContentMediaRouteImport } from './routes/_app/stores/$storeId/content/media';
+import { Route as AppStoresStoreIdContentRedirectsRouteImport } from './routes/_app/stores/$storeId/content/redirects';
 import { Route as AppStoresStoreIdCustomersIndexRouteImport } from './routes/_app/stores/$storeId/customers/index';
 import { Route as AppStoresStoreIdCustomersCustomerIdRouteImport } from './routes/_app/stores/$storeId/customers/$customerId';
 import { Route as AppStoresStoreIdCustomersNewRouteImport } from './routes/_app/stores/$storeId/customers/new';
@@ -33,6 +35,9 @@ import { Route as AppStoresStoreIdDiscountsIndexRouteImport } from './routes/_ap
 import { Route as AppStoresStoreIdDiscountsDiscountIdRouteImport } from './routes/_app/stores/$storeId/discounts/$discountId';
 import { Route as AppStoresStoreIdDiscountsNewRouteImport } from './routes/_app/stores/$storeId/discounts/new';
 import { Route as AppStoresStoreIdInventoryIndexRouteImport } from './routes/_app/stores/$storeId/inventory/index';
+import { Route as AppStoresStoreIdOnlineStoreDomainsRouteImport } from './routes/_app/stores/$storeId/online-store/domains';
+import { Route as AppStoresStoreIdOnlineStorePreferencesRouteImport } from './routes/_app/stores/$storeId/online-store/preferences';
+import { Route as AppStoresStoreIdOnlineStoreThemeCatalogRouteImport } from './routes/_app/stores/$storeId/online-store/theme-catalog';
 import { Route as AppStoresStoreIdOnlineStoreThemesRouteImport } from './routes/_app/stores/$storeId/online-store/themes';
 import { Route as AppStoresStoreIdOrdersIndexRouteImport } from './routes/_app/stores/$storeId/orders/index';
 import { Route as AppStoresStoreIdOrdersOrderIdRouteImport } from './routes/_app/stores/$storeId/orders/$orderId';
@@ -50,11 +55,18 @@ import { Route as AppStoresStoreIdSettingsShippingRouteImport } from './routes/_
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
 import { Route as AppStoresStoreIdSettingsTaxesRouteImport } from './routes/_app/stores/$storeId/settings/taxes';
 import { Route as AppStoresStoreIdEditorThemeIdRouteImport } from './routes/_app/stores/$storeId_/editor/$themeId';
+import { Route as AppStoresStoreIdContentBlogsIndexRouteImport } from './routes/_app/stores/$storeId/content/blogs/index';
 import { Route as AppStoresStoreIdContentMenusIndexRouteImport } from './routes/_app/stores/$storeId/content/menus/index';
 import { Route as AppStoresStoreIdContentMenusMenuIdRouteImport } from './routes/_app/stores/$storeId/content/menus/$menuId';
 import { Route as AppStoresStoreIdContentMenusNewRouteImport } from './routes/_app/stores/$storeId/content/menus/new';
+import { Route as AppStoresStoreIdContentPagesIndexRouteImport } from './routes/_app/stores/$storeId/content/pages/index';
+import { Route as AppStoresStoreIdContentPagesPageIdRouteImport } from './routes/_app/stores/$storeId/content/pages/$pageId';
+import { Route as AppStoresStoreIdContentPagesNewRouteImport } from './routes/_app/stores/$storeId/content/pages/new';
 import { Route as AppStoresStoreIdSettingsPoliciesIndexRouteImport } from './routes/_app/stores/$storeId/settings/policies/index';
 import { Route as AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport } from './routes/_app/stores/$storeId/settings/policies/$policyType';
+import { Route as AppStoresStoreIdContentBlogsBlogIdIndexRouteImport } from './routes/_app/stores/$storeId/content/blogs/$blogId/index';
+import { Route as AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRouteImport } from './routes/_app/stores/$storeId/content/blogs/$blogId/articles/$articleId';
+import { Route as AppStoresStoreIdContentBlogsBlogIdArticlesNewRouteImport } from './routes/_app/stores/$storeId/content/blogs/$blogId/articles/new';
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -120,6 +132,11 @@ const AppStoresStoreIdBulkJobsRoute =
     path: '/bulk-jobs',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdWelcomeRoute = AppStoresStoreIdWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => AppStoresStoreIdRouteRoute,
+} as any);
 const AppStoresStoreIdCollectionsIndexRoute =
   AppStoresStoreIdCollectionsIndexRouteImport.update({
     id: '/collections/',
@@ -142,6 +159,12 @@ const AppStoresStoreIdContentMediaRoute =
   AppStoresStoreIdContentMediaRouteImport.update({
     id: '/content/media',
     path: '/content/media',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentRedirectsRoute =
+  AppStoresStoreIdContentRedirectsRouteImport.update({
+    id: '/content/redirects',
+    path: '/content/redirects',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdCustomersIndexRoute =
@@ -184,6 +207,24 @@ const AppStoresStoreIdInventoryIndexRoute =
   AppStoresStoreIdInventoryIndexRouteImport.update({
     id: '/inventory/',
     path: '/inventory/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdOnlineStoreDomainsRoute =
+  AppStoresStoreIdOnlineStoreDomainsRouteImport.update({
+    id: '/online-store/domains',
+    path: '/online-store/domains',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdOnlineStorePreferencesRoute =
+  AppStoresStoreIdOnlineStorePreferencesRouteImport.update({
+    id: '/online-store/preferences',
+    path: '/online-store/preferences',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdOnlineStoreThemeCatalogRoute =
+  AppStoresStoreIdOnlineStoreThemeCatalogRouteImport.update({
+    id: '/online-store/theme-catalog',
+    path: '/online-store/theme-catalog',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdOnlineStoreThemesRoute =
@@ -288,6 +329,12 @@ const AppStoresStoreIdEditorThemeIdRoute =
     path: '/stores/$storeId/editor/$themeId',
     getParentRoute: () => AppRoute,
   } as any);
+const AppStoresStoreIdContentBlogsIndexRoute =
+  AppStoresStoreIdContentBlogsIndexRouteImport.update({
+    id: '/content/blogs/',
+    path: '/content/blogs/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdContentMenusIndexRoute =
   AppStoresStoreIdContentMenusIndexRouteImport.update({
     id: '/content/menus/',
@@ -306,6 +353,24 @@ const AppStoresStoreIdContentMenusNewRoute =
     path: '/content/menus/new',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdContentPagesIndexRoute =
+  AppStoresStoreIdContentPagesIndexRouteImport.update({
+    id: '/content/pages/',
+    path: '/content/pages/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentPagesPageIdRoute =
+  AppStoresStoreIdContentPagesPageIdRouteImport.update({
+    id: '/content/pages/$pageId',
+    path: '/content/pages/$pageId',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentPagesNewRoute =
+  AppStoresStoreIdContentPagesNewRouteImport.update({
+    id: '/content/pages/new',
+    path: '/content/pages/new',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsPoliciesIndexRoute =
   AppStoresStoreIdSettingsPoliciesIndexRouteImport.update({
     id: '/settings/policies/',
@@ -316,6 +381,24 @@ const AppStoresStoreIdSettingsPoliciesPolicyTypeRoute =
   AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport.update({
     id: '/settings/policies/$policyType',
     path: '/settings/policies/$policyType',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentBlogsBlogIdIndexRoute =
+  AppStoresStoreIdContentBlogsBlogIdIndexRouteImport.update({
+    id: '/content/blogs/$blogId/',
+    path: '/content/blogs/$blogId/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute =
+  AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRouteImport.update({
+    id: '/content/blogs/$blogId/articles/$articleId',
+    path: '/content/blogs/$blogId/articles/$articleId',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute =
+  AppStoresStoreIdContentBlogsBlogIdArticlesNewRouteImport.update({
+    id: '/content/blogs/$blogId/articles/new',
+    path: '/content/blogs/$blogId/articles/new',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 
@@ -330,14 +413,19 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/stores/new': typeof AppStoresNewRoute;
   '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
+  '/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
   '/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
   '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
   '/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/stores/$storeId/content/redirects': typeof AppStoresStoreIdContentRedirectsRoute;
   '/stores/$storeId/customers/$customerId': typeof AppStoresStoreIdCustomersCustomerIdRoute;
   '/stores/$storeId/customers/new': typeof AppStoresStoreIdCustomersNewRoute;
   '/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
+  '/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
+  '/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
+  '/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
   '/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/stores/$storeId/orders/$orderId': typeof AppStoresStoreIdOrdersOrderIdRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
@@ -361,9 +449,16 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
   '/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/stores/$storeId/content/pages/$pageId': typeof AppStoresStoreIdContentPagesPageIdRoute;
+  '/stores/$storeId/content/pages/new': typeof AppStoresStoreIdContentPagesNewRoute;
   '/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
+  '/stores/$storeId/content/blogs/': typeof AppStoresStoreIdContentBlogsIndexRoute;
   '/stores/$storeId/content/menus/': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/stores/$storeId/content/pages/': typeof AppStoresStoreIdContentPagesIndexRoute;
   '/stores/$storeId/settings/policies/': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
+  '/stores/$storeId/content/blogs/$blogId/': typeof AppStoresStoreIdContentBlogsBlogIdIndexRoute;
+  '/stores/$storeId/content/blogs/$blogId/articles/$articleId': typeof AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute;
+  '/stores/$storeId/content/blogs/$blogId/articles/new': typeof AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute;
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute;
@@ -375,14 +470,19 @@ export interface FileRoutesByTo {
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/new': typeof AppStoresNewRoute;
   '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
+  '/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
   '/stores/$storeId': typeof AppStoresStoreIdIndexRoute;
   '/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
   '/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/stores/$storeId/content/redirects': typeof AppStoresStoreIdContentRedirectsRoute;
   '/stores/$storeId/customers/$customerId': typeof AppStoresStoreIdCustomersCustomerIdRoute;
   '/stores/$storeId/customers/new': typeof AppStoresStoreIdCustomersNewRoute;
   '/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
+  '/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
+  '/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
+  '/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
   '/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/stores/$storeId/orders/$orderId': typeof AppStoresStoreIdOrdersOrderIdRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
@@ -406,9 +506,16 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings': typeof AppStoresStoreIdSettingsIndexRoute;
   '/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/stores/$storeId/content/pages/$pageId': typeof AppStoresStoreIdContentPagesPageIdRoute;
+  '/stores/$storeId/content/pages/new': typeof AppStoresStoreIdContentPagesNewRoute;
   '/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
+  '/stores/$storeId/content/blogs': typeof AppStoresStoreIdContentBlogsIndexRoute;
   '/stores/$storeId/content/menus': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/stores/$storeId/content/pages': typeof AppStoresStoreIdContentPagesIndexRoute;
   '/stores/$storeId/settings/policies': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
+  '/stores/$storeId/content/blogs/$blogId': typeof AppStoresStoreIdContentBlogsBlogIdIndexRoute;
+  '/stores/$storeId/content/blogs/$blogId/articles/$articleId': typeof AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute;
+  '/stores/$storeId/content/blogs/$blogId/articles/new': typeof AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -424,14 +531,19 @@ export interface FileRoutesById {
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/_app/stores/new': typeof AppStoresNewRoute;
   '/_app/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
+  '/_app/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
   '/_app/stores/$storeId/': typeof AppStoresStoreIdIndexRoute;
   '/_app/stores/$storeId/collections/$collectionId': typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   '/_app/stores/$storeId/collections/new': typeof AppStoresStoreIdCollectionsNewRoute;
   '/_app/stores/$storeId/content/media': typeof AppStoresStoreIdContentMediaRoute;
+  '/_app/stores/$storeId/content/redirects': typeof AppStoresStoreIdContentRedirectsRoute;
   '/_app/stores/$storeId/customers/$customerId': typeof AppStoresStoreIdCustomersCustomerIdRoute;
   '/_app/stores/$storeId/customers/new': typeof AppStoresStoreIdCustomersNewRoute;
   '/_app/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/_app/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
+  '/_app/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
+  '/_app/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
+  '/_app/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
   '/_app/stores/$storeId/online-store/themes': typeof AppStoresStoreIdOnlineStoreThemesRoute;
   '/_app/stores/$storeId/orders/$orderId': typeof AppStoresStoreIdOrdersOrderIdRoute;
   '/_app/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
@@ -455,9 +567,16 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/': typeof AppStoresStoreIdSettingsIndexRoute;
   '/_app/stores/$storeId/content/menus/$menuId': typeof AppStoresStoreIdContentMenusMenuIdRoute;
   '/_app/stores/$storeId/content/menus/new': typeof AppStoresStoreIdContentMenusNewRoute;
+  '/_app/stores/$storeId/content/pages/$pageId': typeof AppStoresStoreIdContentPagesPageIdRoute;
+  '/_app/stores/$storeId/content/pages/new': typeof AppStoresStoreIdContentPagesNewRoute;
   '/_app/stores/$storeId/settings/policies/$policyType': typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
+  '/_app/stores/$storeId/content/blogs/': typeof AppStoresStoreIdContentBlogsIndexRoute;
   '/_app/stores/$storeId/content/menus/': typeof AppStoresStoreIdContentMenusIndexRoute;
+  '/_app/stores/$storeId/content/pages/': typeof AppStoresStoreIdContentPagesIndexRoute;
   '/_app/stores/$storeId/settings/policies/': typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
+  '/_app/stores/$storeId/content/blogs/$blogId/': typeof AppStoresStoreIdContentBlogsBlogIdIndexRoute;
+  '/_app/stores/$storeId/content/blogs/$blogId/articles/$articleId': typeof AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute;
+  '/_app/stores/$storeId/content/blogs/$blogId/articles/new': typeof AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -472,14 +591,19 @@ export interface FileRouteTypes {
     | '/stores/$storeId'
     | '/stores/new'
     | '/stores/$storeId/bulk-jobs'
+    | '/stores/$storeId/welcome'
     | '/stores/$storeId/'
     | '/stores/$storeId/collections/$collectionId'
     | '/stores/$storeId/collections/new'
     | '/stores/$storeId/content/media'
+    | '/stores/$storeId/content/redirects'
     | '/stores/$storeId/customers/$customerId'
     | '/stores/$storeId/customers/new'
     | '/stores/$storeId/discounts/$discountId'
     | '/stores/$storeId/discounts/new'
+    | '/stores/$storeId/online-store/domains'
+    | '/stores/$storeId/online-store/preferences'
+    | '/stores/$storeId/online-store/theme-catalog'
     | '/stores/$storeId/online-store/themes'
     | '/stores/$storeId/orders/$orderId'
     | '/stores/$storeId/products/$productId'
@@ -503,9 +627,16 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/'
     | '/stores/$storeId/content/menus/$menuId'
     | '/stores/$storeId/content/menus/new'
+    | '/stores/$storeId/content/pages/$pageId'
+    | '/stores/$storeId/content/pages/new'
     | '/stores/$storeId/settings/policies/$policyType'
+    | '/stores/$storeId/content/blogs/'
     | '/stores/$storeId/content/menus/'
-    | '/stores/$storeId/settings/policies/';
+    | '/stores/$storeId/content/pages/'
+    | '/stores/$storeId/settings/policies/'
+    | '/stores/$storeId/content/blogs/$blogId/'
+    | '/stores/$storeId/content/blogs/$blogId/articles/$articleId'
+    | '/stores/$storeId/content/blogs/$blogId/articles/new';
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
@@ -517,14 +648,19 @@ export interface FileRouteTypes {
     | '/verify-email'
     | '/stores/new'
     | '/stores/$storeId/bulk-jobs'
+    | '/stores/$storeId/welcome'
     | '/stores/$storeId'
     | '/stores/$storeId/collections/$collectionId'
     | '/stores/$storeId/collections/new'
     | '/stores/$storeId/content/media'
+    | '/stores/$storeId/content/redirects'
     | '/stores/$storeId/customers/$customerId'
     | '/stores/$storeId/customers/new'
     | '/stores/$storeId/discounts/$discountId'
     | '/stores/$storeId/discounts/new'
+    | '/stores/$storeId/online-store/domains'
+    | '/stores/$storeId/online-store/preferences'
+    | '/stores/$storeId/online-store/theme-catalog'
     | '/stores/$storeId/online-store/themes'
     | '/stores/$storeId/orders/$orderId'
     | '/stores/$storeId/products/$productId'
@@ -548,9 +684,16 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings'
     | '/stores/$storeId/content/menus/$menuId'
     | '/stores/$storeId/content/menus/new'
+    | '/stores/$storeId/content/pages/$pageId'
+    | '/stores/$storeId/content/pages/new'
     | '/stores/$storeId/settings/policies/$policyType'
+    | '/stores/$storeId/content/blogs'
     | '/stores/$storeId/content/menus'
-    | '/stores/$storeId/settings/policies';
+    | '/stores/$storeId/content/pages'
+    | '/stores/$storeId/settings/policies'
+    | '/stores/$storeId/content/blogs/$blogId'
+    | '/stores/$storeId/content/blogs/$blogId/articles/$articleId'
+    | '/stores/$storeId/content/blogs/$blogId/articles/new';
   id:
     | '__root__'
     | '/_app'
@@ -565,14 +708,19 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId'
     | '/_app/stores/new'
     | '/_app/stores/$storeId/bulk-jobs'
+    | '/_app/stores/$storeId/welcome'
     | '/_app/stores/$storeId/'
     | '/_app/stores/$storeId/collections/$collectionId'
     | '/_app/stores/$storeId/collections/new'
     | '/_app/stores/$storeId/content/media'
+    | '/_app/stores/$storeId/content/redirects'
     | '/_app/stores/$storeId/customers/$customerId'
     | '/_app/stores/$storeId/customers/new'
     | '/_app/stores/$storeId/discounts/$discountId'
     | '/_app/stores/$storeId/discounts/new'
+    | '/_app/stores/$storeId/online-store/domains'
+    | '/_app/stores/$storeId/online-store/preferences'
+    | '/_app/stores/$storeId/online-store/theme-catalog'
     | '/_app/stores/$storeId/online-store/themes'
     | '/_app/stores/$storeId/orders/$orderId'
     | '/_app/stores/$storeId/products/$productId'
@@ -596,9 +744,16 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/'
     | '/_app/stores/$storeId/content/menus/$menuId'
     | '/_app/stores/$storeId/content/menus/new'
+    | '/_app/stores/$storeId/content/pages/$pageId'
+    | '/_app/stores/$storeId/content/pages/new'
     | '/_app/stores/$storeId/settings/policies/$policyType'
+    | '/_app/stores/$storeId/content/blogs/'
     | '/_app/stores/$storeId/content/menus/'
-    | '/_app/stores/$storeId/settings/policies/';
+    | '/_app/stores/$storeId/content/pages/'
+    | '/_app/stores/$storeId/settings/policies/'
+    | '/_app/stores/$storeId/content/blogs/$blogId/'
+    | '/_app/stores/$storeId/content/blogs/$blogId/articles/$articleId'
+    | '/_app/stores/$storeId/content/blogs/$blogId/articles/new';
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -699,6 +854,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdBulkJobsRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/welcome': {
+      id: '/_app/stores/$storeId/welcome';
+      path: '/welcome';
+      fullPath: '/stores/$storeId/welcome';
+      preLoaderRoute: typeof AppStoresStoreIdWelcomeRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/collections/': {
       id: '/_app/stores/$storeId/collections/';
       path: '/collections';
@@ -725,6 +887,13 @@ declare module '@tanstack/react-router' {
       path: '/content/media';
       fullPath: '/stores/$storeId/content/media';
       preLoaderRoute: typeof AppStoresStoreIdContentMediaRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/redirects': {
+      id: '/_app/stores/$storeId/content/redirects';
+      path: '/content/redirects';
+      fullPath: '/stores/$storeId/content/redirects';
+      preLoaderRoute: typeof AppStoresStoreIdContentRedirectsRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
     '/_app/stores/$storeId/customers/': {
@@ -774,6 +943,27 @@ declare module '@tanstack/react-router' {
       path: '/inventory';
       fullPath: '/stores/$storeId/inventory/';
       preLoaderRoute: typeof AppStoresStoreIdInventoryIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/online-store/domains': {
+      id: '/_app/stores/$storeId/online-store/domains';
+      path: '/online-store/domains';
+      fullPath: '/stores/$storeId/online-store/domains';
+      preLoaderRoute: typeof AppStoresStoreIdOnlineStoreDomainsRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/online-store/preferences': {
+      id: '/_app/stores/$storeId/online-store/preferences';
+      path: '/online-store/preferences';
+      fullPath: '/stores/$storeId/online-store/preferences';
+      preLoaderRoute: typeof AppStoresStoreIdOnlineStorePreferencesRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/online-store/theme-catalog': {
+      id: '/_app/stores/$storeId/online-store/theme-catalog';
+      path: '/online-store/theme-catalog';
+      fullPath: '/stores/$storeId/online-store/theme-catalog';
+      preLoaderRoute: typeof AppStoresStoreIdOnlineStoreThemeCatalogRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
     '/_app/stores/$storeId/online-store/themes': {
@@ -895,6 +1085,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdEditorThemeIdRouteImport;
       parentRoute: typeof AppRoute;
     };
+    '/_app/stores/$storeId/content/blogs/': {
+      id: '/_app/stores/$storeId/content/blogs/';
+      path: '/content/blogs';
+      fullPath: '/stores/$storeId/content/blogs/';
+      preLoaderRoute: typeof AppStoresStoreIdContentBlogsIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/content/menus/': {
       id: '/_app/stores/$storeId/content/menus/';
       path: '/content/menus';
@@ -916,6 +1113,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdContentMenusNewRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/content/pages/': {
+      id: '/_app/stores/$storeId/content/pages/';
+      path: '/content/pages';
+      fullPath: '/stores/$storeId/content/pages/';
+      preLoaderRoute: typeof AppStoresStoreIdContentPagesIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/pages/$pageId': {
+      id: '/_app/stores/$storeId/content/pages/$pageId';
+      path: '/content/pages/$pageId';
+      fullPath: '/stores/$storeId/content/pages/$pageId';
+      preLoaderRoute: typeof AppStoresStoreIdContentPagesPageIdRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/pages/new': {
+      id: '/_app/stores/$storeId/content/pages/new';
+      path: '/content/pages/new';
+      fullPath: '/stores/$storeId/content/pages/new';
+      preLoaderRoute: typeof AppStoresStoreIdContentPagesNewRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/policies/': {
       id: '/_app/stores/$storeId/settings/policies/';
       path: '/settings/policies';
@@ -930,19 +1148,45 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/content/blogs/$blogId/': {
+      id: '/_app/stores/$storeId/content/blogs/$blogId/';
+      path: '/content/blogs/$blogId';
+      fullPath: '/stores/$storeId/content/blogs/$blogId/';
+      preLoaderRoute: typeof AppStoresStoreIdContentBlogsBlogIdIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/blogs/$blogId/articles/$articleId': {
+      id: '/_app/stores/$storeId/content/blogs/$blogId/articles/$articleId';
+      path: '/content/blogs/$blogId/articles/$articleId';
+      fullPath: '/stores/$storeId/content/blogs/$blogId/articles/$articleId';
+      preLoaderRoute: typeof AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/content/blogs/$blogId/articles/new': {
+      id: '/_app/stores/$storeId/content/blogs/$blogId/articles/new';
+      path: '/content/blogs/$blogId/articles/new';
+      fullPath: '/stores/$storeId/content/blogs/$blogId/articles/new';
+      preLoaderRoute: typeof AppStoresStoreIdContentBlogsBlogIdArticlesNewRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
   }
 }
 
 interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdBulkJobsRoute: typeof AppStoresStoreIdBulkJobsRoute;
+  AppStoresStoreIdWelcomeRoute: typeof AppStoresStoreIdWelcomeRoute;
   AppStoresStoreIdIndexRoute: typeof AppStoresStoreIdIndexRoute;
   AppStoresStoreIdCollectionsCollectionIdRoute: typeof AppStoresStoreIdCollectionsCollectionIdRoute;
   AppStoresStoreIdCollectionsNewRoute: typeof AppStoresStoreIdCollectionsNewRoute;
   AppStoresStoreIdContentMediaRoute: typeof AppStoresStoreIdContentMediaRoute;
+  AppStoresStoreIdContentRedirectsRoute: typeof AppStoresStoreIdContentRedirectsRoute;
   AppStoresStoreIdCustomersCustomerIdRoute: typeof AppStoresStoreIdCustomersCustomerIdRoute;
   AppStoresStoreIdCustomersNewRoute: typeof AppStoresStoreIdCustomersNewRoute;
   AppStoresStoreIdDiscountsDiscountIdRoute: typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   AppStoresStoreIdDiscountsNewRoute: typeof AppStoresStoreIdDiscountsNewRoute;
+  AppStoresStoreIdOnlineStoreDomainsRoute: typeof AppStoresStoreIdOnlineStoreDomainsRoute;
+  AppStoresStoreIdOnlineStorePreferencesRoute: typeof AppStoresStoreIdOnlineStorePreferencesRoute;
+  AppStoresStoreIdOnlineStoreThemeCatalogRoute: typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
   AppStoresStoreIdOnlineStoreThemesRoute: typeof AppStoresStoreIdOnlineStoreThemesRoute;
   AppStoresStoreIdOrdersOrderIdRoute: typeof AppStoresStoreIdOrdersOrderIdRoute;
   AppStoresStoreIdProductsProductIdRoute: typeof AppStoresStoreIdProductsProductIdRoute;
@@ -965,24 +1209,39 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdSettingsIndexRoute: typeof AppStoresStoreIdSettingsIndexRoute;
   AppStoresStoreIdContentMenusMenuIdRoute: typeof AppStoresStoreIdContentMenusMenuIdRoute;
   AppStoresStoreIdContentMenusNewRoute: typeof AppStoresStoreIdContentMenusNewRoute;
+  AppStoresStoreIdContentPagesPageIdRoute: typeof AppStoresStoreIdContentPagesPageIdRoute;
+  AppStoresStoreIdContentPagesNewRoute: typeof AppStoresStoreIdContentPagesNewRoute;
   AppStoresStoreIdSettingsPoliciesPolicyTypeRoute: typeof AppStoresStoreIdSettingsPoliciesPolicyTypeRoute;
+  AppStoresStoreIdContentBlogsIndexRoute: typeof AppStoresStoreIdContentBlogsIndexRoute;
   AppStoresStoreIdContentMenusIndexRoute: typeof AppStoresStoreIdContentMenusIndexRoute;
+  AppStoresStoreIdContentPagesIndexRoute: typeof AppStoresStoreIdContentPagesIndexRoute;
   AppStoresStoreIdSettingsPoliciesIndexRoute: typeof AppStoresStoreIdSettingsPoliciesIndexRoute;
+  AppStoresStoreIdContentBlogsBlogIdIndexRoute: typeof AppStoresStoreIdContentBlogsBlogIdIndexRoute;
+  AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute: typeof AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute;
+  AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute: typeof AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute;
 }
 
 const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdBulkJobsRoute: AppStoresStoreIdBulkJobsRoute,
+  AppStoresStoreIdWelcomeRoute: AppStoresStoreIdWelcomeRoute,
   AppStoresStoreIdIndexRoute: AppStoresStoreIdIndexRoute,
   AppStoresStoreIdCollectionsCollectionIdRoute:
     AppStoresStoreIdCollectionsCollectionIdRoute,
   AppStoresStoreIdCollectionsNewRoute: AppStoresStoreIdCollectionsNewRoute,
   AppStoresStoreIdContentMediaRoute: AppStoresStoreIdContentMediaRoute,
+  AppStoresStoreIdContentRedirectsRoute: AppStoresStoreIdContentRedirectsRoute,
   AppStoresStoreIdCustomersCustomerIdRoute:
     AppStoresStoreIdCustomersCustomerIdRoute,
   AppStoresStoreIdCustomersNewRoute: AppStoresStoreIdCustomersNewRoute,
   AppStoresStoreIdDiscountsDiscountIdRoute:
     AppStoresStoreIdDiscountsDiscountIdRoute,
   AppStoresStoreIdDiscountsNewRoute: AppStoresStoreIdDiscountsNewRoute,
+  AppStoresStoreIdOnlineStoreDomainsRoute:
+    AppStoresStoreIdOnlineStoreDomainsRoute,
+  AppStoresStoreIdOnlineStorePreferencesRoute:
+    AppStoresStoreIdOnlineStorePreferencesRoute,
+  AppStoresStoreIdOnlineStoreThemeCatalogRoute:
+    AppStoresStoreIdOnlineStoreThemeCatalogRoute,
   AppStoresStoreIdOnlineStoreThemesRoute:
     AppStoresStoreIdOnlineStoreThemesRoute,
   AppStoresStoreIdOrdersOrderIdRoute: AppStoresStoreIdOrdersOrderIdRoute,
@@ -1011,12 +1270,25 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdContentMenusMenuIdRoute:
     AppStoresStoreIdContentMenusMenuIdRoute,
   AppStoresStoreIdContentMenusNewRoute: AppStoresStoreIdContentMenusNewRoute,
+  AppStoresStoreIdContentPagesPageIdRoute:
+    AppStoresStoreIdContentPagesPageIdRoute,
+  AppStoresStoreIdContentPagesNewRoute: AppStoresStoreIdContentPagesNewRoute,
   AppStoresStoreIdSettingsPoliciesPolicyTypeRoute:
     AppStoresStoreIdSettingsPoliciesPolicyTypeRoute,
+  AppStoresStoreIdContentBlogsIndexRoute:
+    AppStoresStoreIdContentBlogsIndexRoute,
   AppStoresStoreIdContentMenusIndexRoute:
     AppStoresStoreIdContentMenusIndexRoute,
+  AppStoresStoreIdContentPagesIndexRoute:
+    AppStoresStoreIdContentPagesIndexRoute,
   AppStoresStoreIdSettingsPoliciesIndexRoute:
     AppStoresStoreIdSettingsPoliciesIndexRoute,
+  AppStoresStoreIdContentBlogsBlogIdIndexRoute:
+    AppStoresStoreIdContentBlogsBlogIdIndexRoute,
+  AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute:
+    AppStoresStoreIdContentBlogsBlogIdArticlesArticleIdRoute,
+  AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute:
+    AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute,
 };
 
 const AppStoresStoreIdRouteRouteWithChildren =

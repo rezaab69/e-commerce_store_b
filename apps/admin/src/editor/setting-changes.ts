@@ -14,6 +14,7 @@ const CONTINUOUS: ReadonlySet<Kind> = new Set<Kind>([
   'textarea',
   'richtext',
   'html',
+  'css',
   'number',
   'range',
   'color',

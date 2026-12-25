@@ -134,6 +134,23 @@ const NOTHING_TO_PUBLISH = appError(
   { meta: { reason: 'nothing_to_publish' } },
 );
 
+/** As the contracts' `ALTERNATE_TEMPLATES_MAX`, which a test compares. */
+export const ALTERNATE_TEMPLATES_MAX = 50;
+
+/** Of a type with a name of its own, such as `page.wide`; the section groups are none. */
+const isAlternate = (key: string): boolean => key.includes('.') && !key.startsWith('group.');
+
+const TEMPLATE_TAKEN = appError('conflict', 'The theme has a template of this name.', {
+  issues: [{ path: 'name', code: 'taken', message: 'The theme has a template of this name.' }],
+});
+
+const TOO_MANY_TEMPLATES = appError(
+  'conflict',
+  `A theme has at most ${String(ALTERNATE_TEMPLATES_MAX)} alternate templates. Delete one first.`,
+);
+
+const USUAL_TEMPLATE = appError('conflict', 'The usual templates of a theme cannot be deleted.');
+
 const PUBLISHED_CANNOT_BE_DELETED = appError(
   'conflict',
   'The published theme cannot be deleted. Publish another theme first.',
@@ -379,7 +396,7 @@ export class ThemeUseCases {
 
   /**
    * Replaces a template of the instance with a document valid against its theme's manifest. A key
-   * the instance lacks is not found: alternate templates are created with the editor (P5).
+   * the instance lacks is not found: `createTemplate` adds alternate ones.
    */
   async replaceTemplate(
     id: Uuid,
@@ -407,6 +424,67 @@ export class ThemeUseCases {
       return ok({ kind: 'conflict', current: current.value });
     }
     return ok({ kind: 'done', value: replaced });
+  }
+
+  /**
+   * Adds an alternate template (THM-010), such as `page.wide`, that begins as the usual one of its
+   * type or as `copyOf`. What names it as its `templateSuffix` is shown with it once published.
+   */
+  async createTemplate(
+    id: Uuid,
+    request: { readonly type: string; readonly name: string; readonly copyOf?: string | undefined },
+  ): Promise<Result<TemplateRecord, AppError>> {
+    const found = await this.#editable(id);
+    if (found === null) return err(notFoundError(THEME));
+    const repository = this.#deps.themes();
+    const { type, name, copyOf = type } = request;
+    if (copyOf !== type && !copyOf.startsWith(`${type}.`)) {
+      return err(
+        validationError([
+          { path: 'copyOf', code: 'invalid', message: 'Is not a template of the same type.' },
+        ]),
+      );
+    }
+    const templates = await repository.templates(found.target.id);
+    const source = templates.find(({ key }) => key === copyOf);
+    if (source === undefined) return err(notFoundError(TEMPLATE));
+    if (templates.filter(({ key }) => isAlternate(key)).length >= ALTERNATE_TEMPLATES_MAX) {
+      return err(TOO_MANY_TEMPLATES);
+    }
+    const target = await this.#writable(found.instance, found.target, source.version, source);
+    if (!target.ok) return target;
+    invariant(target.value !== null, 'The template was read at its version in this unit');
+    const key = `${type}.${name}`;
+    const added = await repository.insertTemplate(
+      target.value.id,
+      { key, document: source.document },
+      this.#deps.clock.now(),
+    );
+    return added ? this.template(id, key) : err(TEMPLATE_TAKEN);
+  }
+
+  /** Removes an alternate template at the version the client read. */
+  async deleteTemplate(
+    id: Uuid,
+    key: string,
+    expectedVersion: number,
+  ): Promise<Result<Versioned<void, TemplateRecord>, AppError>> {
+    const found = await this.#editable(id);
+    if (found === null) return err(notFoundError(THEME));
+    const repository = this.#deps.themes();
+    const existing = await repository.template(found.target.id, key);
+    if (existing === null) return err(notFoundError(TEMPLATE));
+    if (!isAlternate(key)) return err(USUAL_TEMPLATE);
+    const target = await this.#writable(found.instance, found.target, expectedVersion, existing);
+    if (!target.ok) return target;
+    if (
+      target.value !== null &&
+      (await repository.deleteTemplate(target.value.id, key, expectedVersion))
+    ) {
+      return ok({ kind: 'done', value: undefined });
+    }
+    const current = await this.template(id, key);
+    return current.ok ? ok({ kind: 'conflict', current: current.value }) : current;
   }
 
   /** Applies `patch` to the template's document of `expectedVersion` (P5.1.2). */

@@ -74,7 +74,7 @@ beforeEach(async () => {
 
 describe('the theme library', () => {
   it('is answered as its contract says, a page at a time', async () => {
-    const catalog = await routes.getThemeCatalog();
+    const catalog = await routes.getThemeCatalog(input({ query: {} }));
     expect(getThemeCatalog.responses[200].parse(catalog)).toEqual(catalog);
     bed.clock.advance(1_000);
     const installed = await routes.installTheme(

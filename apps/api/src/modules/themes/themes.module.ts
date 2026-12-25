@@ -13,7 +13,7 @@ import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { API_ENV, CLOCK, DATABASE, ID_GENERATOR, LOGGER, VALKEY } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { IdentityModule } from '../identity/index.ts';
-import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import { LaunchChecks, ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
 import { PreviewLinks } from './application/preview-links.ts';
 import { PreviewSessions } from './application/preview-sessions.ts';
 import { ShownThemes } from './application/shown-themes.ts';
@@ -32,18 +32,23 @@ class ThemeRegistrations implements OnModuleInit {
   readonly #useCases: ThemeUseCases;
   readonly #units: UnitOfWork;
   readonly #steps: ProvisioningSteps;
+  readonly #checks: LaunchChecks;
 
   constructor(
     @Inject(THEME_USE_CASES) useCases: ThemeUseCases,
     @Inject(UnitOfWork) units: UnitOfWork,
     @Inject(ProvisioningSteps) steps: ProvisioningSteps,
+    @Inject(LaunchChecks) checks: LaunchChecks,
   ) {
+    this.#checks = checks;
     this.#useCases = useCases;
     this.#units = units;
     this.#steps = steps;
   }
 
   onModuleInit(): void {
+    // The setup guide's "make it look like yours" (TEN-008).
+    this.#checks.suggest('theme', () => themeRepositoryOf(this.#units)().hasRevisions());
     this.#steps.register({
       key: 'default-theme',
       run: (store) =>

@@ -63,6 +63,7 @@ interface CollectionChanges {
   readonly imageMediaId?: Uuid | null;
   readonly seoTitle?: string | null;
   readonly seoDescription?: string | null;
+  readonly templateSuffix?: string | null;
   readonly published?: boolean;
 }
 
@@ -141,6 +142,7 @@ class CreateCollection extends CollectionUseCase {
       imageMediaId,
       seoTitle: emptyAsNull(changes.seoTitle),
       seoDescription: emptyAsNull(changes.seoDescription),
+      templateSuffix: changes.templateSuffix ?? null,
       publishedAt: changes.published === true ? now : null,
       // An automated collection is born unmatched: the worker matches revision 1.
       rulesRevision: changes.kind === 'automated' ? 1 : 0,
@@ -240,6 +242,8 @@ class UpdateCollection extends CollectionUseCase {
         changes.seoDescription === undefined
           ? current.seoDescription
           : emptyAsNull(changes.seoDescription),
+      templateSuffix:
+        changes.templateSuffix === undefined ? current.templateSuffix : changes.templateSuffix,
       publishedAt,
       rulesRevision: current.rulesRevision + (rulesChanged ? 1 : 0),
     };
@@ -247,6 +251,12 @@ class UpdateCollection extends CollectionUseCase {
     if (outcome === 'handle_taken') return { ok: false, error: handleTaken() };
     if (outcome === 'version_conflict') return this.conflict(id);
     await this.deps.events.record('updated', { id, handle, kind: current.kind }, now);
+    if (current.publishedAt !== null && handle !== current.handle) {
+      // The old address leads to the new one (CNT-004).
+      await this.deps.moved([
+        { from: `/collections/${current.handle}`, to: `/collections/${handle}` },
+      ]);
+    }
     const collection = await this.found(id);
     return collection.ok ? ok({ kind: 'changed', collection: collection.value }) : collection;
   }

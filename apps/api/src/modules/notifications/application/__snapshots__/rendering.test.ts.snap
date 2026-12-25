@@ -680,6 +680,92 @@ Lamps <& Co>: https://lamps.example.com
 }
 `;
 
+exports[`the emails of a store (NTF-001) > staff_contact_message reads from left to right 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ada Lovelace sent you a message</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="ltr" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Ada Lovelace sent you a message</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Answer this email to write to ada@example.com.</p>
+
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">Message</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Hello!</bdi><br><bdi>Do you ship the blue lamp to London?</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">You receive this email because Lamps &lt;&amp; Co&gt; has a contact form. It goes to the store’s contact email, which you set under Settings → General.</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "Message from Ada Lovelace at Lamps <& Co>",
+  "subject": "Message from Ada Lovelace at Lamps <& Co>",
+  "text": "Answer this email to write to ada@example.com.
+
+Message
+Hello!
+Do you ship the blue lamp to London?
+
+--
+Lamps <& Co>: https://lamps.example.com
+You receive this email because Lamps <& Co> has a contact form. It goes to the store’s contact email, which you set under Settings → General.
+",
+}
+`;
+
+exports[`the emails of a store (NTF-001) > staff_contact_message reads from right to left 1`] = `
+{
+  "html": "<!doctype html>
+<html lang="ar-XB" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ada Lovelace ‮sent‬ ‮you‬ ‮a‬ ‮message‬</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f7fa">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f7fa">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:8px">
+<tr><td dir="rtl" style="padding:32px;text-align:start">
+<p style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:26px;font-weight:700"><a href="https://lamps.example.com" style="color:#1f2933;text-decoration:none"><img src="https://media.example.com/logo.png" alt="Lamps &lt;&amp; Co&gt;" width="200" height="50" style="display:block;border:0;max-width:100%"></a></p>
+<h1 style="margin:0 0 24px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:30px;color:#1f2933">Ada Lovelace ‮sent‬ ‮you‬ ‮a‬ ‮message‬</h1>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Answer‬ ‮this‬ ‮email‬ ‮to‬ ‮write‬ ‮to‬ ada@example.com‮.‬</p>
+
+<h2 style="margin:24px 0 8px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933">‮Message‬</h2>
+<p style="margin:0 0 16px;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:24px;color:#1f2933"><bdi>Hello!</bdi><br><bdi>Do you ship the blue lamp to London?</bdi></p>
+<p style="margin:32px 0 0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;color:#7b8794">‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ Lamps &lt;&amp; Co&gt; ‮has‬ ‮a‬ ‮contact‬ ‮form.‬ ‮It‬ ‮goes‬ ‮to‬ ‮the‬ ‮store’s‬ ‮contact‬ ‮email,‬ ‮which‬ ‮you‬ ‮set‬ ‮under‬ ‮Settings‬ ‮→‬ ‮General.‬</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>
+",
+  "loggedSubject": "‮Message‬ ‮from‬ Ada Lovelace ‮at‬ Lamps <& Co>",
+  "subject": "‮Message‬ ‮from‬ Ada Lovelace ‮at‬ Lamps <& Co>",
+  "text": "‮Answer‬ ‮this‬ ‮email‬ ‮to‬ ‮write‬ ‮to‬ ada@example.com‮.‬
+
+‮Message‬
+Hello!
+Do you ship the blue lamp to London?
+
+--
+Lamps <& Co>: https://lamps.example.com
+‮You‬ ‮receive‬ ‮this‬ ‮email‬ ‮because‬ Lamps <& Co> ‮has‬ ‮a‬ ‮contact‬ ‮form.‬ ‮It‬ ‮goes‬ ‮to‬ ‮the‬ ‮store’s‬ ‮contact‬ ‮email,‬ ‮which‬ ‮you‬ ‮set‬ ‮under‬ ‮Settings‬ ‮→‬ ‮General.‬
+",
+}
+`;
+
 exports[`the emails of a store (NTF-001) > staff_new_order reads from left to right 1`] = `
 {
   "html": "<!doctype html>

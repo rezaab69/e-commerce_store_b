@@ -139,6 +139,10 @@ class UpdateProduct extends CatalogUseCase {
         : ok({ kind: 'conflict', current: await this.view(latest) });
     }
     await this.deps.events.record('updated', { id: productId, handle, status: state.status }, now);
+    if (current.publishedAt !== null && handle !== current.handle) {
+      // The old address leads to the new one (CNT-004).
+      await this.deps.moved([{ from: `/products/${current.handle}`, to: `/products/${handle}` }]);
+    }
     const product = await this.saved(productId);
     return product.ok ? ok({ kind: 'updated', product: product.value }) : product;
   }
@@ -202,6 +206,7 @@ class DuplicateProduct extends CatalogUseCase {
       tags: source.tags,
       seoTitle: source.seoTitle,
       seoDescription: source.seoDescription,
+      templateSuffix: source.templateSuffix,
       publishedAt: request.status === 'active' ? now : null,
       options: source.options,
       variants: source.variants.map((variant) => ({

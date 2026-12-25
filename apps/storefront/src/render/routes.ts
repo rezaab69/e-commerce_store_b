@@ -89,7 +89,8 @@ export function matchRoute(segments: readonly string[]): RouteMatch {
     case 'blogs':
       if (second === undefined) return NOT_FOUND;
       return third === undefined
-        ? template('blog', { type: 'blog', handle: second })
+        ? // Its pages of older articles, and those with one tag, are in the query.
+          template('blog', { type: 'blog', handle: second }, { readsQuery: true })
         : template('article', { type: 'article', handle: third, parent: second });
     case 'policies':
       return second !== undefined && third === undefined
@@ -98,7 +99,10 @@ export function matchRoute(segments: readonly string[]): RouteMatch {
     case 'cart':
       return second === undefined ? template('cart', null, { cacheClass: 'private' }) : NOT_FOUND;
     case 'password':
-      return second === undefined ? template('password') : NOT_FOUND;
+      // Its address says when the password given was wrong.
+      return second === undefined
+        ? template('password', null, { cacheClass: 'private', readsQuery: true })
+        : NOT_FOUND;
     default:
       return NOT_FOUND;
   }

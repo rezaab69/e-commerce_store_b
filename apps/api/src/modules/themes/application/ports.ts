@@ -115,6 +115,14 @@ export interface ThemeRepository {
     settings: JsonObject,
     now: Date,
   ): Promise<InstanceRecord | null>;
+  /** Adds a template; false when the instance has one of its key. */
+  insertTemplate(
+    instanceId: Uuid,
+    template: { readonly key: string; readonly document: JsonObject },
+    now: Date,
+  ): Promise<boolean>;
+  /** Removes a template that has `expectedVersion`; false when it has another. */
+  deleteTemplate(instanceId: Uuid, key: string, expectedVersion: number): Promise<boolean>;
   templates(instanceId: Uuid): Promise<TemplateRecord[]>;
   template(instanceId: Uuid, key: string): Promise<TemplateRecord | null>;
   /** Replaces a template's document while it has `expectedVersion`; null otherwise. */
@@ -146,6 +154,8 @@ export interface ThemeRepository {
   /** Makes `id` the published instance and the one published before, if any, a draft. */
   swapPublished(id: Uuid, previous: Uuid | null, now: Date): Promise<InstanceRecord>;
   deleteInstance(id: Uuid): Promise<void>;
+  /** Whether anything of the store's themes was ever published by somebody (P5-WP4). */
+  hasRevisions(): Promise<boolean>;
   addRevision(revision: {
     readonly id: Uuid;
     readonly instanceId: Uuid;

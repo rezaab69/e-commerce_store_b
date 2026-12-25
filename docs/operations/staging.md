@@ -41,7 +41,7 @@ Once per server, about half an hour of a person's time.
    ssh root@<server> "/root/infra/staging/provision.sh --deploy-key '$(cat staging-deploy.pub)'"
    ```
 
-5. **Fill in the settings** on the server: `nano /opt/storebuilder/config/site.env`. `PLATFORM_DOMAIN`, `STORES_DOMAIN`, `IMAGE` and `ACME_EMAIL` are needed; the rest is optional.
+5. **Fill in the settings** on the server: `nano /opt/storebuilder/config/site.env`. `PLATFORM_DOMAIN`, `STORES_DOMAIN`, `IMAGE` and `ACME_EMAIL` are needed; the rest is optional. Merchants' own domains lead to `STORES_DOMAIN` ([infrastructure §5](../architecture/08-infrastructure-and-operations.md#5-domains-dns-and-tls)); `DOMAINS_TARGET` and `DOMAINS_BLOCKED` are settings of the API for another target and for domains nobody may connect.
 6. **Tell GitHub**, in the repository's **Settings → Environments → New environment** `staging`, limited to the branch `main`:
 
    | Kind | Name | Value |

@@ -57,10 +57,6 @@ describe('theme settings values (P3.6.3)', () => {
     });
   });
 
-  it('applies a style preset over the defaults', () => {
-    expect(effectiveValues(SCHEMA, {}, { radius: 20 }).radius).toBe(20);
-  });
-
   it('stores only what differs from the defaults, and nothing for an empty value', () => {
     const values = {
       ...effectiveValues(SCHEMA, {}),

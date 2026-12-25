@@ -1,4 +1,4 @@
-import { LAUNCH_CHECKS } from '@sb/contracts';
+import { LAUNCH_CHECKS, SETUP_SUGGESTIONS } from '@sb/contracts';
 import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
@@ -33,5 +33,20 @@ describe('launch checks (TEN-008)', () => {
       checks.register('products', passes);
     }).toThrow('Two launch checks');
     await expect(checks.run(STORE)).rejects.toThrow('No module registered');
+  });
+
+  it('answer what the setup guide suggests, in one order, each registered once', async () => {
+    const checks = new LaunchChecks();
+    for (const name of SETUP_SUGGESTIONS.toReversed()) {
+      checks.suggest(name, () => Promise.resolve(name === 'theme'));
+    }
+    expect(await checks.suggestions(STORE)).toEqual([
+      { suggestion: 'theme', done: true },
+      { suggestion: 'domain', done: false },
+    ]);
+    expect(() => {
+      checks.suggest('theme', () => Promise.resolve(true));
+    }).toThrow('Two setup suggestions');
+    await expect(new LaunchChecks().suggestions(STORE)).rejects.toThrow('No module registered');
   });
 });

@@ -11,7 +11,9 @@ const config: NextConfig = {
     '@sb/core',
     '@sb/i18n',
     '@sb/telemetry',
+    '@sb/theme-atelier',
     '@sb/theme-base',
+    '@sb/theme-bazaar',
     '@sb/theme-sdk',
   ],
   // The Valkey client of the shared cache (P3-WP9) runs as Node.js loads it, not bundled.

@@ -9,7 +9,7 @@ import {
 
 describe('setting descriptors (P3.6.3)', () => {
   it('reads every kind a theme declares, with its constraints', () => {
-    expect(SETTING_KINDS).toHaveLength(24);
+    expect(SETTING_KINDS).toHaveLength(26);
     expect(
       SettingDescriptor.parse({
         kind: 'range',

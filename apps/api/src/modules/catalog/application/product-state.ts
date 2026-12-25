@@ -51,6 +51,7 @@ export interface ProductChanges {
   readonly tags?: readonly string[];
   readonly seoTitle?: string | null;
   readonly seoDescription?: string | null;
+  readonly templateSuffix?: string | null;
   readonly options?: readonly OptionSpec[];
   readonly variants?: readonly VariantChange[];
   readonly mediaIds?: readonly Uuid[];
@@ -206,6 +207,7 @@ export function nextState(
       tags: changes.tags === undefined ? (current?.tags ?? []) : normalizeTags(changes.tags),
       seoTitle: emptyAsNull(changes.seoTitle, current?.seoTitle),
       seoDescription: emptyAsNull(changes.seoDescription, current?.seoDescription),
+      templateSuffix: emptyAsNull(changes.templateSuffix, current?.templateSuffix),
       // First published when it first becomes active; kept when archived or made a draft again.
       publishedAt: current?.publishedAt ?? (status === 'active' ? now : null),
       options,

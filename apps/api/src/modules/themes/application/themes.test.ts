@@ -1,9 +1,10 @@
+import { ALTERNATE_TEMPLATES_MAX as CONTRACT_TEMPLATES_MAX } from '@sb/contracts';
 import type { Uuid } from '@sb/core';
 import { BASE_THEME } from '@sb/theme-base/package';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createThemesTestbed, type ThemesTestbed } from '../test-support/testbed.ts';
-import { editorLocale } from './themes.ts';
+import { ALTERNATE_TEMPLATES_MAX, editorLocale } from './themes.ts';
 
 let bed: ThemesTestbed;
 
@@ -40,6 +41,83 @@ describe('provisioning', () => {
     expect(value(await bed.useCases.templates(id)).map(({ key }) => key)).toHaveLength(14);
     expect(await bed.useCases.provisionDefault()).toBe(false);
     expect(bed.themes.instances.size).toBe(1);
+  });
+});
+
+describe('custom CSS (THM-012)', () => {
+  it('is a setting of the theme, refused with its reason when it may not be used', async () => {
+    const id = await provisioned();
+    const { version } = value(await bed.useCases.settings(id));
+    const customCss = '.hero { letter-spacing: 0.02em }';
+    const saved = value(await bed.useCases.replaceSettings(id, version, { customCss }));
+    expect(saved).toMatchObject({ kind: 'done', value: { settings: { customCss } } });
+
+    const refused = await bed.useCases.replaceSettings(id, version + 1, {
+      customCss: '@import url("https://evil.example/x.css");',
+    });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: 'validation_error',
+        issues: [{ path: 'settings.customCss', code: 'css_not_allowed' }],
+      },
+    });
+  });
+});
+
+describe('alternate templates (THM-010)', () => {
+  it('begin as the usual one, in the working copy, and are published with it', async () => {
+    const id = await provisioned();
+    const wide = value(await bed.useCases.createTemplate(id, { type: 'page', name: 'wide' }));
+    expect(wide).toMatchObject({ key: 'page.wide', version: 1 });
+    expect(wide.document).toEqual(value(await bed.useCases.template(id, 'page')).document);
+    const shown = await bed.shown.published();
+    if (shown === null) throw new Error('Published');
+    expect(await bed.shown.templateKeys(shown)).not.toContain('page.wide');
+    value(await bed.useCases.publish(id, { type: 'system' }));
+    const after = await bed.shown.published();
+    if (after === null) throw new Error('Published');
+    expect(await bed.shown.templateKeys(after)).toContain('page.wide');
+    // Another one may begin as an alternate of its type, not of another.
+    const copy = { type: 'page', name: 'wider', copyOf: 'page.wide' };
+    expect(await bed.useCases.createTemplate(id, copy)).toMatchObject({ ok: true });
+    expect(
+      await bed.useCases.createTemplate(id, { ...copy, name: 'x', copyOf: 'product' }),
+    ).toMatchObject({ error: { issues: [{ path: 'copyOf' }] } });
+    expect(
+      await bed.useCases.createTemplate(id, { ...copy, name: 'x', copyOf: 'page.none' }),
+    ).toMatchObject({ error: { code: 'not_found' } });
+    expect(await bed.useCases.createTemplate(id, copy)).toMatchObject({
+      error: { issues: [{ path: 'name', code: 'taken' }] },
+    });
+  });
+
+  it('are deleted at their version; the usual ones are not', async () => {
+    const id = await provisioned();
+    value(await bed.useCases.createTemplate(id, { type: 'product', name: 'gift' }));
+    expect(await bed.useCases.deleteTemplate(id, 'product.gift', 9)).toMatchObject({
+      value: { kind: 'conflict', current: { key: 'product.gift' } },
+    });
+    expect(await bed.useCases.deleteTemplate(id, 'product.gift', 1)).toMatchObject({
+      value: { kind: 'done' },
+    });
+    expect(await bed.useCases.deleteTemplate(id, 'product.gift', 1)).toMatchObject({
+      error: { code: 'not_found' },
+    });
+    expect(await bed.useCases.deleteTemplate(id, 'product', 1)).toMatchObject({
+      error: { code: 'conflict' },
+    });
+  });
+
+  it('are at most as many as the contract says', async () => {
+    expect(ALTERNATE_TEMPLATES_MAX).toBe(CONTRACT_TEMPLATES_MAX);
+    const id = await provisioned();
+    for (let n = 0; n < ALTERNATE_TEMPLATES_MAX; n += 1) {
+      value(await bed.useCases.createTemplate(id, { type: 'page', name: `p${String(n)}` }));
+    }
+    expect(await bed.useCases.createTemplate(id, { type: 'page', name: 'more' })).toMatchObject({
+      error: { code: 'conflict' },
+    });
   });
 });
 

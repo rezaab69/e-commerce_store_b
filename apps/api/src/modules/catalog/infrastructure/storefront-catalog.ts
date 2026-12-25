@@ -51,6 +51,7 @@ export interface ShownProductDetails extends ShownProduct {
   readonly tags: readonly string[];
   readonly seoTitle: string | null;
   readonly seoDescription: string | null;
+  readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
   readonly updatedAt: Date;
   readonly options: readonly { readonly name: string; readonly values: readonly string[] }[];
@@ -66,6 +67,7 @@ export interface ShownCollection {
   readonly mediaId: Uuid | null;
   readonly seoTitle: string | null;
   readonly seoDescription: string | null;
+  readonly templateSuffix: string | null;
   readonly sortOrder: CollectionProductsQuery['sortOrder'];
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -337,6 +339,7 @@ class ShownCatalogReader extends TenantRepository {
       tags: row.tags,
       seoTitle: row.seoTitle,
       seoDescription: row.seoDescription,
+      templateSuffix: row.templateSuffix,
       publishedAt: row.publishedAt,
       updatedAt: row.updatedAt,
       options,
@@ -389,6 +392,7 @@ class ShownCatalogReader extends TenantRepository {
         mediaId: collections.imageMediaId,
         seoTitle: collections.seoTitle,
         seoDescription: collections.seoDescription,
+        templateSuffix: collections.templateSuffix,
         sortOrder: collections.sortOrder,
         createdAt: collections.createdAt,
         updatedAt: collections.updatedAt,

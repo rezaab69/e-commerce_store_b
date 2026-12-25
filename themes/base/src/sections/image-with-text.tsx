@@ -15,6 +15,7 @@ import { colorScheme } from '../settings.ts';
 export const imageWithText = defineSection({
   type: 'image-with-text',
   name: 'sections.imageWithText.name',
+  category: 'content',
   settings: {
     image: s.image({ label: 'settings.image' }),
     heading: s.text({ label: 'settings.heading', maxLength: 120 }),
@@ -31,7 +32,18 @@ export const imageWithText = defineSection({
     }),
     colorScheme: colorScheme('surface'),
   },
-  presets: [{ name: 'sections.imageWithText.name' }],
+  presets: [
+    { name: 'sections.imageWithText.name' },
+    {
+      name: 'presets.story',
+      settings: {
+        heading: 'placeholders.storyHeading',
+        text: 'placeholders.storyText',
+        imagePosition: 'end',
+        colorScheme: 'default',
+      },
+    },
+  ],
   Component: ({ settings }) =>
     settings.image === null && settings.heading === null && settings.text === null ? null : (
       <section

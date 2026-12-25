@@ -28,6 +28,7 @@ import {
   RemoveMember,
 } from './staff.ts';
 import { ChangeStoreStatus } from './store-status.ts';
+import { GetStorefrontSettings, UpdateStorefrontSettings } from './storefront-settings.ts';
 import {
   CreateStore,
   GetStore,
@@ -56,6 +57,8 @@ export interface TenancyUseCases {
   readonly updateCustomerAccounts: UpdateCustomerAccounts;
   readonly getNotificationSettings: GetNotificationSettings;
   readonly updateNotificationSettings: UpdateNotificationSettings;
+  readonly getStorefrontSettings: GetStorefrontSettings;
+  readonly updateStorefrontSettings: UpdateStorefrontSettings;
   readonly getCheckoutSettings: GetCheckoutSettings;
   readonly updateCheckoutSettings: UpdateCheckoutSettings;
   readonly getTaxSettings: GetTaxSettings;
@@ -95,6 +98,8 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     updateCustomerAccounts: new UpdateCustomerAccounts(deps),
     getNotificationSettings: new GetNotificationSettings(deps),
     updateNotificationSettings: new UpdateNotificationSettings(deps),
+    getStorefrontSettings: new GetStorefrontSettings(deps),
+    updateStorefrontSettings: new UpdateStorefrontSettings(deps),
     getCheckoutSettings: new GetCheckoutSettings(deps),
     updateCheckoutSettings: new UpdateCheckoutSettings(deps),
     getTaxSettings: new GetTaxSettings(deps),

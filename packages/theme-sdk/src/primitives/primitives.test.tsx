@@ -48,6 +48,7 @@ function context(overrides: Partial<RenderContext> = {}): RenderContext {
     },
     text: (key) => key,
     store: { name: 'Lamp Works', customerAccounts: false, policies: [] },
+    settings: {},
     ...overrides,
   };
 }
@@ -306,6 +307,17 @@ describe('editor attributes', () => {
         '<li data-sb-block-id="b1" data-sb-block-type="heading" class="item">x</li>' +
         '<div data-sb-block-id="b1" data-sb-block-type="heading">y</div></div>',
     );
+  });
+
+  it('keeps the data attributes a theme gives a block, but none in place of the editor’s', () => {
+    const block = { attributes: blockAttributes({ id: 'b1', type: 'tile' }) };
+    expect(
+      renderToStaticMarkup(
+        <Block block={block} data-scheme="accent" data-wide={undefined} data-sb-block-id="other">
+          x
+        </Block>,
+      ),
+    ).toBe('<div data-scheme="accent" data-sb-block-id="b1" data-sb-block-type="tile">x</div>');
   });
 
   const marked = () =>

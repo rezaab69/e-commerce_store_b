@@ -429,7 +429,7 @@ describe('returned email (P4.10.4)', () => {
 describe('staff (P4.10.5)', () => {
   it('see what each email looks like, and send one to themselves', async () => {
     const templates = await admin('GET', '/notifications/templates');
-    expect(templates.body.data).toHaveLength(7);
+    expect(templates.body.data).toHaveLength(8);
     const preview = await admin('GET', '/notifications/templates/order_confirmation/preview');
     expect(preview.body).toMatchObject({
       from: store.storeName,
