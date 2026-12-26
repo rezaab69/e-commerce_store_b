@@ -3,7 +3,7 @@
 // caller's transaction.
 import type { Uuid } from '@sb/core';
 import { entitlementOverrides, plans, type RuntimeDatabase, subscriptions } from '@sb/db';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
 import type { StoredOverride } from '../application/store-entitlements.ts';
@@ -20,7 +20,8 @@ async function latestPlan(reader: Reader, code: string): Promise<StoredPlan | nu
   const [row] = await reader
     .select({ id: plans.id, entitlements: plans.entitlements })
     .from(plans)
-    .where(eq(plans.code, code))
+    // A legacy version is only kept by the stores that have it.
+    .where(and(eq(plans.code, code), ne(plans.visibility, 'legacy')))
     .orderBy(desc(plans.version))
     .limit(1);
   // Verified boundary: ids are the UUIDs the database generated.

@@ -5,10 +5,14 @@ import type { RuntimeDatabase } from '@sb/db';
 import type { CacheInvalidationBus } from '../../runtime/cache/cache-invalidation.ts';
 import { CACHE_INVALIDATION, CLOCK, DATABASE } from '../../runtime/tokens.ts';
 import { EntitlementsService } from './application/entitlements-service.ts';
+import { PlanCatalog } from './application/plan-catalog.ts';
 import { BillingSubscriptions } from './application/subscriptions.ts';
+import { UsageMeters } from './application/usage.ts';
 import { PostgresBillingRepository } from './infrastructure/postgres-billing-repository.ts';
+import { PostgresPlanCatalog } from './infrastructure/postgres-plan-catalog.ts';
+import { UsageController } from './interface/usage.controller.ts';
 
-/** The billing module of the HTTP process; its responsibility is its row in system architecture §6.1. */
+/** What the billing module offers other modules, in either process; its responsibility is its row in system architecture §6.1. */
 @Module({
   providers: [
     {
@@ -30,7 +34,23 @@ import { PostgresBillingRepository } from './infrastructure/postgres-billing-rep
       inject: [PostgresBillingRepository],
       useFactory: (repository: PostgresBillingRepository) => new BillingSubscriptions(repository),
     },
+    {
+      provide: PlanCatalog,
+      inject: [DATABASE, CLOCK, EntitlementsService],
+      useFactory: (db: RuntimeDatabase, clock: Clock, entitlements: EntitlementsService) =>
+        new PlanCatalog(new PostgresPlanCatalog(db), clock, entitlements),
+    },
+    {
+      // Each module that has what a plan limits registers its counter (`UsageMeters.register`).
+      provide: UsageMeters,
+      inject: [EntitlementsService],
+      useFactory: (entitlements: EntitlementsService) => new UsageMeters(entitlements),
+    },
   ],
-  exports: [EntitlementsService, BillingSubscriptions],
+  exports: [EntitlementsService, BillingSubscriptions, PlanCatalog, UsageMeters],
 })
 export class BillingModule {}
+
+/** The billing module's routes, in the HTTP process alone. */
+@Module({ imports: [BillingModule], controllers: [UsageController] })
+export class BillingApiModule {}

@@ -292,6 +292,47 @@ describe('invitations (P1.4.3)', () => {
     });
   });
 
+  it('holds a place in the plan for each open invitation (P7.1.2)', async () => {
+    const w = await world();
+    w.bed.plan.staffMax = 2;
+    const roleId = w.bed.store.role('marketer').id;
+    const first = await w.useCases.createInvitation.execute(w.owner, w.storeId, {
+      email: 'bob@example.com',
+      roleId,
+    });
+    if (!first.ok) throw new Error('not invited');
+    const second = { email: 'eve@example.com', roleId };
+
+    expect(await w.useCases.createInvitation.execute(w.owner, w.storeId, second)).toMatchObject({
+      ok: false,
+      error: { code: 'plan_limit_exceeded' },
+    });
+    await w.useCases.revokeInvitation.execute(w.storeId, first.value.id);
+    expect(await w.useCases.createInvitation.execute(w.owner, w.storeId, second)).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it('is not accepted when the plan allows fewer people by then, and removes nobody', async () => {
+    const w = await world();
+    const { token } = await invite(w, 'bob@example.com', 'marketer');
+    w.bed.plan.staffMax = 1;
+    const input = {
+      token,
+      signedIn: null,
+      account: { name: 'Bob', password: 'correct horse battery staple' },
+    };
+
+    expect(await w.useCases.acceptInvitation.execute(input)).toMatchObject({
+      ok: false,
+      error: { code: 'plan_limit_exceeded' },
+    });
+    expect(await w.bed.accounts.byEmail('bob@example.com')).toBeNull();
+    expect(w.bed.store.storeMembers).toHaveLength(1);
+    w.bed.plan.staffMax = 2;
+    expect(await w.useCases.acceptInvitation.execute(input)).toMatchObject({ ok: true });
+  });
+
   it('lets only owners invite an owner, and refuses an unknown role', async () => {
     const w = await world();
     const ownerRole = w.bed.store.role('owner').id;

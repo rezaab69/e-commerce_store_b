@@ -26,6 +26,7 @@ import {
   TAX_ROUTES,
   INVENTORY_ROUTES,
   LAUNCH_ROUTES,
+  USAGE_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
   PAGE_ROUTES,
@@ -87,6 +88,7 @@ const ADMIN_ROUTES = [
   ...DOMAIN_ROUTES,
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
+  ...USAGE_ROUTES,
   ...THEME_ROUTES,
 ] as const;
 
@@ -199,6 +201,18 @@ export function storefrontSettingsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'storefront'] as const,
     queryFn: ({ signal }) => api.getStorefrontSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+/** How much of its plan the store uses; every screen that adds something asks again. */
+export function usageQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getUsage'>, readonly ['stores', string, 'usage']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'usage'] as const,
+    queryFn: ({ signal }) => api.getUsage({ params: { storeId } }, { signal }),
+    staleTime: 0,
   });
 }
 

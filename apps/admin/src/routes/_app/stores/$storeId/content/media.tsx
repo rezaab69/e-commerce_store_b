@@ -46,6 +46,8 @@ import { useMediaUploads } from '../../../../../media/upload.ts';
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { useStoreFormatters } from '../../../../../stores/use-store-formatters.ts';
+import { fileSizeOf } from '../../../../../plan/file-size.ts';
+import { LimitNotice } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
 
 const mediaSearch = z.object({
@@ -119,6 +121,7 @@ function MediaLibrary(): JSX.Element {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} description={t('description')} actions={upload ?? null} />
+      <LimitNotice api={api} store={store} entitlement="storage.max_bytes" />
       <UploadList uploads={uploads.uploads} />
       <search className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
@@ -251,16 +254,6 @@ function MediaLibrary(): JSX.Element {
   );
 }
 
-function sizeOf(bytes: number, locale: string): string {
-  const [unit, value] =
-    bytes >= 1_000_000
-      ? (['megabyte', bytes / 1_000_000] as const)
-      : (['kilobyte', bytes / 1_000] as const);
-  return new Intl.NumberFormat(locale, { style: 'unit', unit, maximumFractionDigits: 1 }).format(
-    value,
-  );
-}
-
 /** One file: its details, its alternative text and its deletion (MED-003). */
 function MediaDetails({
   api,
@@ -377,7 +370,7 @@ function MediaDetails({
               <dt className="text-fg-muted">{t('type')}</dt>
               <dd>{media.mimeType}</dd>
               <dt className="text-fg-muted">{t('size')}</dt>
-              <dd>{sizeOf(media.byteSize, locale)}</dd>
+              <dd>{fileSizeOf(media.byteSize, locale)}</dd>
               {media.width === null || media.height === null ? null : (
                 <>
                   <dt className="text-fg-muted">{t('dimensions')}</dt>

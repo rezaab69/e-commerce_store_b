@@ -140,6 +140,12 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
         Promise.resolve([{ storeId, orderId: orgId, refundId: ada, since: AT }]),
       ),
     },
+    plans: {
+      list: vi.fn(() => Promise.resolve([])),
+      publish: vi.fn(() => Promise.reject(new Error('not used'))),
+      setVisibility: vi.fn(() => Promise.reject(new Error('not used'))),
+    },
+    readFile: () => Promise.reject(new Error('not used')),
     returned: { markReturned: vi.fn(() => Promise.resolve(ok(null))) },
     staff: {
       list: vi.fn(() =>

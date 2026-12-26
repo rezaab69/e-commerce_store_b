@@ -7,7 +7,12 @@ import { createSystemDatabase } from '@sb/db/system';
 import { Queue } from 'bullmq';
 
 import type { ApiEnv } from '../env.ts';
+// Not through the module's index.ts: Node.js runs this without a build, and cannot run decorators.
+import { ENTITLEMENTS_TOPIC } from '../modules/billing/application/entitlements-service.ts';
+import { PlanCatalog } from '../modules/billing/application/plan-catalog.ts';
+import { PostgresPlanCatalog } from '../modules/billing/infrastructure/postgres-plan-catalog.ts';
 import { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
+import { EVERY_KEY } from '../runtime/cache/cache-invalidation.ts';
 import { producerQueueOptions } from '../runtime/queue/job.ts';
 import { CollectionRebuilder } from './collection-rebuild.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
@@ -22,7 +27,7 @@ import { ThemeBackfill } from './theme-backfill.ts';
 const APPLICATION_NAME = 'sb-platform-command';
 
 export interface PlatformCli {
-  readonly dependencies: Omit<PlatformCommandDependencies, 'operator' | 'print'>;
+  readonly dependencies: Omit<PlatformCommandDependencies, 'operator' | 'print' | 'readFile'>;
   close(): Promise<void>;
 }
 
@@ -56,6 +61,9 @@ export function openPlatformCli(
       collections: new CollectionRebuilder(runtime.db, clock),
       search: new SearchReindexer(runtime.db, searchQueue, clock),
       themes: new ThemeBackfill(runtime.db, clock),
+      plans: new PlanCatalog(new PostgresPlanCatalog(runtime.db), clock, {
+        invalidate: (storeId) => publish(ENTITLEMENTS_TOPIC, storeId ?? EVERY_KEY),
+      }),
       stuck: system === undefined ? undefined : new StuckPayments(system.db, clock),
       returned: new ReturnedPayments(runtime.db, clock),
       staff:

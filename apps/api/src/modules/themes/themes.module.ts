@@ -11,7 +11,7 @@ import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { API_ENV, CLOCK, DATABASE, ID_GENERATOR, LOGGER, VALKEY } from '../../runtime/tokens.ts';
-import { BillingModule, EntitlementsService } from '../billing/index.ts';
+import { BillingModule, EntitlementsService, UsageMeters } from '../billing/index.ts';
 import { IdentityModule } from '../identity/index.ts';
 import { LaunchChecks, ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
 import { PreviewLinks } from './application/preview-links.ts';
@@ -151,7 +151,12 @@ const shownThemesProvider = {
   ],
   exports: [PreviewLinks, ShownThemes],
 })
-export class ThemesModule {}
+export class ThemesModule {
+  constructor(@Inject(UsageMeters) meters: UsageMeters, @Inject(UnitOfWork) units: UnitOfWork) {
+    const themes = themeRepositoryOf(units);
+    meters.register('themes.max_instances', () => themes().count());
+  }
+}
 
 /** The themes module of the worker: emails take the look of the published theme (P4-WP10). */
 @Module({

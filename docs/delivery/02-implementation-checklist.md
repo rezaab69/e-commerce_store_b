@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 0 | Not started |
+| P7 | Billing, platform operations and launch | 10 | 1 | In progress |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **51** | |
+| | **Total** | **82** | **52** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2346,11 +2346,25 @@ Goal: the platform charges for itself, is operated safely, and opens to the publ
 
 **Covers:** BIL-001, BIL-006, MED-004 · **Depends on:** P1-WP7 · **Needs decision:** D5 · **Spec:** [Product vision §9][vision]
 
-- [ ] P7.1.1 — Versioned plan catalog managed without a release
-- [ ] P7.1.2 — Enforcement audit: every limit and feature gate wired and tested
-- [ ] P7.1.3 — Usage metering and meters in the admin for storage, staff and products
-- [ ] P7.1.4 — Warnings at 80% and 100%; upgrade prompts at the point of need
-- [ ] Verify — in an upgrade and downgrade matrix, over-limit resources are never deleted
+- [x] P7.1.1 — Versioned plan catalog managed without a release
+- [x] P7.1.2 — Enforcement audit: every limit and feature gate wired and tested
+- [x] P7.1.3 — Usage metering and meters in the admin for storage, staff and products
+- [x] P7.1.4 — Warnings at 80% and 100%; upgrade prompts at the point of need
+- [x] Verify — in an upgrade and downgrade matrix, over-limit resources are never deleted
+
+Notes:
+
+- **The catalog** is `platform.plans`, versioned. `PlanCatalog` publishes a change as a new version, retires the ones before it and tells every process; stores keep the version they have. The database refuses the runtime role any change to a version's price or entitlements. Staff use `pnpm platform plans` until the console (P7-WP4).
+- **Decisions D5 and D6 (2026-12-26):** version 2 of the four plans is in rials, at placeholder prices. Every store was still trialing, so migration `0050` moved the trials to the new version.
+- **Enforcement audit.** Wired before: `stores.max`, `products.max`, `themes.max_instances`, `domains.custom`, `checkout.abandoned_recovery`, `analytics.reports`. Wired here:
+  - `staff.max`: an open invitation holds a place; accepting one is refused, before an account is made, if the plan has shrunk since.
+  - `storage.max_bytes`: uploads under way count from the moment they are announced; an import says that an image does not fit.
+  - `discounts.automatic`: automatic and "buy X, get Y" discounts cannot be created or turned on; those that are on stay, and can be edited and turned off.
+  - `branding.remove_badge`: the storefront, not the theme, shows "Powered by StoreBuilder" under the footer of every other store. It is text; the link comes with the marketing site (P7-WP9).
+  - Nothing to enforce yet: `api.access` (P8 builds what it gates). `support.level` and `transaction_fee_bps` are information.
+- **Meters** cover the five limits, not only storage, staff and products. Each module registers its counter with `UsageMeters`, as with `LaunchChecks`, and counts as its limit does. Limits are checked before the write without a lock, so requests at the same instant can pass one by the few that were under way.
+- **Tests and the demo.** The staff limit is five on the trial's plan. Suites that need more members give their store an override (`test/staff-limit.ts`), and the demo stores, with a member of every role, are seeded on `pro`.
+- **Warnings** show from 80% where something is added (products, media, themes, staff), and the meters are in Settings → Plan, which P7-WP2 extends with billing.
 
 ### P7-WP2 — Subscription billing
 

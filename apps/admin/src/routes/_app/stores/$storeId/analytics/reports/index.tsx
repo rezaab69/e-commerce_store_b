@@ -40,7 +40,7 @@ function ReportsPage(): JSX.Element {
             ))}
           </ul>
         ) : (
-          <ReportsNotIncluded />
+          <ReportsNotIncluded store={store} />
         )}
       </div>
     </RequirePermission>

@@ -7,6 +7,7 @@ import { type Entitlements, ROLE_DEFINITIONS, ROLE_KEYS } from '@sb/contracts';
 import {
   appError,
   createUuidV7Generator,
+  err,
   type IdGenerator,
   type ManualClock,
   manualClock,
@@ -232,6 +233,8 @@ class InMemoryTenancyStore implements TenancyStore {
           this.storeMembers.push({ storeId, userId, roleId, joinedAt: now });
           return Promise.resolve(true);
         },
+        count: (storeId) =>
+          Promise.resolve(this.storeMembers.filter((row) => row.storeId === storeId).length),
         find: (storeId, userId) => {
           const row = this.storeMembers.find(
             (member) => member.storeId === storeId && member.userId === userId,
@@ -299,6 +302,11 @@ class InMemoryTenancyStore implements TenancyStore {
               .toSorted(newestFirst)
               .filter((row) => after === null || newestFirst(row, after) > 0)
               .slice(0, limit),
+          ),
+        countOpen: (storeId) =>
+          Promise.resolve(
+            [...this.invitations.values()].filter((row) => row.storeId === storeId && isOpen(row))
+              .length,
           ),
         renew: (id, expiresAt) => this.#updateOpen(id, (row) => ({ ...row, expiresAt })),
         setToken: (id, tokenHash, sentAt) =>
@@ -707,7 +715,7 @@ export interface TenancyTestbed {
   /** Invitation emails sent. */
   readonly sent: InvitationEmail[];
   /** What the fake billing module answers: `stores.max` of every organization. */
-  readonly plan: { storesMax: number | null };
+  readonly plan: { storesMax: number | null; staffMax: number };
 }
 
 /** The entitlements the fake billing module gives every store. */
@@ -745,13 +753,22 @@ export function tenancyTestbed(start = '2026-11-22T10:00:00.000Z'): TenancyTestb
   const settings = new InMemoryStoreSettings();
   const requested: Uuid[] = [];
   const sent: InvitationEmail[] = [];
-  const plan: { storesMax: number | null } = { storesMax: 3 };
+  const plan: { storesMax: number | null; staffMax: number } = {
+    storesMax: 3,
+    staffMax: 5,
+  };
   return {
     deps: {
       store,
       settings: () => settings.repository(),
       entitlements: {
         organizationStoreLimit: () => Promise.resolve(plan.storesMax),
+        assertWithinLimit: (_storeId, _key, used, adding = 1) =>
+          Promise.resolve(
+            used + adding <= plan.staffMax
+              ? ok(undefined)
+              : err(appError('plan_limit_exceeded', 'The plan has no room for more staff.')),
+          ),
         forStores: (storeIds) =>
           Promise.resolve(new Map(storeIds.map((id) => [id, { values: TEST_ENTITLEMENTS }]))),
       },

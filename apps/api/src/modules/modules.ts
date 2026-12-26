@@ -25,7 +25,7 @@ import { InventoryModule } from './inventory/index.ts';
 import { CatalogModule } from './catalog/index.ts';
 import { MediaModule } from './media/index.ts';
 import { PlatformModule } from './platform/index.ts';
-import { BillingModule } from './billing/index.ts';
+import { BillingApiModule } from './billing/index.ts';
 import { DomainsModule } from './domains/index.ts';
 import { TenancyModule } from './tenancy/index.ts';
 import { IdentityModule } from './identity/index.ts';
@@ -53,7 +53,7 @@ export const BUSINESS_MODULES: readonly Type[] = [
   CatalogModule,
   MediaModule,
   PlatformModule,
-  BillingModule,
+  BillingApiModule,
   DomainsModule,
   TenancyModule,
   IdentityModule,

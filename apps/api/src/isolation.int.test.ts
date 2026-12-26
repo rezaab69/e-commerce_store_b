@@ -25,6 +25,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 
+import { liftStaffLimit } from '../test/staff-limit.ts';
 import { AppModule } from './app.module.ts';
 import { loadApiEnv } from './env.ts';
 import { KeyedMarketingTokens } from './modules/customers/infrastructure/marketing-tokens.ts';
@@ -194,6 +195,9 @@ beforeAll(async () => {
   await fillBuckets();
   victim = await merchantWithStore('victim');
   attacker = await merchantWithStore('attacker');
+  // Every route that changes staff gets members or invitations of its own.
+  await liftStaffLimit(api, database.system, victim.storeUuid);
+  await liftStaffLimit(api, database.system, attacker.storeUuid);
 });
 
 afterAll(async () => {

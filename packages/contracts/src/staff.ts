@@ -307,7 +307,7 @@ export const createInvitation = defineRoute({
   summary: 'Invite someone to the store',
   description:
     'Emails a link valid for 7 days, bound to the address. Inviting an owner needs ' +
-    '`store:transfer`. 409 with `meta.reason` `already_member` when the address can already ' +
+    '`store:transfer`. An open invitation counts towards `staff.max`. 409 with `meta.reason` `already_member` when the address can already ' +
     'open the store, `invitation_open` when it has an open invitation (resend it instead).',
   tags: invitationTags,
   permission: 'staff:manage',
@@ -375,7 +375,8 @@ export const acceptInvitation = defineRoute({
     'Makes the invited account a member of the store with the invitation’s role. 401 without ' +
     '`account` and without a session; 403 with `meta.reason` `email_mismatch` when the session ' +
     'is another account’s; 409 with `meta.reason` `account_exists` when `account` is given for ' +
-    'an address that has one, `expired` when the link is too old.',
+    'an address that has one, `expired` when the link is too old. `plan_limit_exceeded` when ' +
+    'the plan now allows fewer people than when the invitation was sent.',
   tags: invitationTags,
   body: AcceptInvitationRequest,
   responses: {

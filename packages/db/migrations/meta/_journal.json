@@ -351,6 +351,13 @@
       "when": 1798189702388,
       "tag": "0049_products_publish_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798288519283,
+      "tag": "0050_plan_catalog",
+      "breakpoints": true
     }
   ]
 }

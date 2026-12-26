@@ -408,7 +408,13 @@ export class ProductImportRunner implements JobRunner {
     );
     return imported.ok
       ? { ok: true, value: imported.value.id }
-      : { ok: false, error: `is not an image the library takes (${imported.error}).` };
+      : {
+          ok: false,
+          error:
+            imported.error === 'storage_full'
+              ? 'does not fit: the plan has no more room for media.'
+              : `is not an image the library takes (${imported.error}).`,
+        };
   }
 }
 

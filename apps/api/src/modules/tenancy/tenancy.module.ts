@@ -20,7 +20,12 @@ import {
   LOGGER,
   STORE_ACCESS,
 } from '../../runtime/tokens.ts';
-import { BillingModule, BillingSubscriptions, EntitlementsService } from '../billing/index.ts';
+import {
+  BillingModule,
+  BillingSubscriptions,
+  EntitlementsService,
+  UsageMeters,
+} from '../billing/index.ts';
 import { DomainsModule, PlatformDomains } from '../domains/index.ts';
 import {
   Argon2PasswordHasher,
@@ -60,6 +65,7 @@ import { storefrontAccessKey } from './infrastructure/access-key.ts';
 import { StoreSender } from './application/notification-settings.ts';
 import { StoreBusiness } from './application/settings.ts';
 import { StoreStaff } from './application/store-staff.ts';
+import { StoreUsageCounts } from './application/store-usage.ts';
 import { GetTaxSettings } from './application/tax-settings.ts';
 import { ProvisioningSteps } from './application/provisioning-steps.ts';
 import { AccountOrganizationHook } from './interface/account-organization.hook.ts';
@@ -128,6 +134,7 @@ const WORKER_PLANS: Plans = {
   subscriptions: { startTrial: notInThisProcess('Starting a trial') },
   entitlements: {
     organizationStoreLimit: notInThisProcess('Reading entitlements'),
+    assertWithinLimit: notInThisProcess('Reading entitlements'),
     forStores: notInThisProcess('Reading entitlements'),
   },
   flags: { evaluateAll: notInThisProcess('Evaluating flags') },
@@ -317,6 +324,16 @@ const notificationProviders = [
         ),
     },
     {
+      provide: StoreUsageCounts,
+      inject: [DATABASE, PlatformDomains, BillingSubscriptions, UnitOfWork],
+      useFactory: (
+        db: RuntimeDatabase,
+        domains: PlatformDomains,
+        subscriptions: BillingSubscriptions,
+        units: UnitOfWork,
+      ) => new StoreUsageCounts(new PostgresTenancyStore(db, domains, subscriptions, units)),
+    },
+    {
       // What the storefront asks at the door, in the open unit of work (P5-WP9).
       provide: StorefrontDoor,
       inject: [API_ENV, UnitOfWork],
@@ -391,7 +408,15 @@ const notificationProviders = [
     StoreStaff,
   ],
 })
-export class TenancyModule {}
+export class TenancyModule {
+  constructor(
+    @Inject(UsageMeters) meters: UsageMeters,
+    @Inject(StoreUsageCounts) counts: StoreUsageCounts,
+  ) {
+    meters.register('staff.max', (storeId) => counts.staff(storeId));
+    meters.register('stores.max', (storeId) => counts.stores(storeId));
+  }
+}
 
 /** The tenancy module of the worker process: it sends the invitation emails. */
 @Module({

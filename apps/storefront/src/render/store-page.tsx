@@ -28,6 +28,7 @@ import {
   storeRequest,
   storeSnapshot,
 } from './request.ts';
+import { PlatformBadge } from './platform-badge.tsx';
 import { policyTypeOf } from './resources.ts';
 import { matchRoute, type RouteMatch } from './routes.ts';
 import { askEarlyScript } from '../tracking/ask-early.ts';
@@ -467,6 +468,7 @@ async function renderPage(
       {footer === null ? null : (
         <TemplateSections template={footer} templateKey="group.footer" options={options} />
       )}
+      {snapshot.store.showsPlatformBadge ? <PlatformBadge t={t} /> : null}
     </>
   );
 }

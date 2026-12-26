@@ -40,6 +40,7 @@ import { SYSTEM_ROUTES } from './system.ts';
 import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
 import { THEME_ROUTES } from './themes.ts';
+import { USAGE_ROUTES } from './usage.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -64,6 +65,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...DOMAIN_ROUTES,
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
+  ...USAGE_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,

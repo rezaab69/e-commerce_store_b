@@ -1,6 +1,6 @@
 // The discount use cases over memory, for unit tests (testing strategy §7). The locks, the
 // constraints and the conditional update are proven against PostgreSQL by discounts.int.test.ts.
-import { createUuidV7Generator, manualClock, type Uuid } from '@sb/core';
+import { appError, createUuidV7Generator, err, manualClock, ok, type Uuid } from '@sb/core';
 
 import { DiscountUseCases } from '../application/discounts.ts';
 import type {
@@ -129,6 +129,8 @@ class MemoryDiscounts implements DiscountRepository {
 export interface DiscountTestbed {
   readonly clock: ReturnType<typeof manualClock>;
   readonly ids: DiscountDependencies['ids'];
+  /** What the store's plan includes. */
+  readonly plan: { advanced: boolean };
   readonly repository: MemoryDiscounts;
   readonly products: Map<Uuid, string>;
   readonly collections: Map<Uuid, string>;
@@ -155,7 +157,14 @@ export function discountTestbed(): DiscountTestbed {
   const inSegments = new Map<Uuid, ReadonlySet<Uuid>>();
   const among = (titles: ReadonlyMap<Uuid, string>, wanted: readonly Uuid[]) =>
     Promise.resolve(new Map([...titles].filter(([id]) => wanted.includes(id))));
+  const plan = { advanced: true };
   const deps: DiscountDependencies = {
+    advanced: () =>
+      Promise.resolve(
+        plan.advanced
+          ? ok(undefined)
+          : err(appError('plan_limit_exceeded', 'The plan does not include this.')),
+      ),
     clock,
     ids,
     discounts: () => repository,
@@ -175,6 +184,7 @@ export function discountTestbed(): DiscountTestbed {
     },
   };
   return {
+    plan,
     segments,
     customers,
     inSegments,

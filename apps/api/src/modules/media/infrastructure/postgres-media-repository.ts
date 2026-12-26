@@ -245,6 +245,18 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
     return rows.map(recordOf);
   }
 
+  async usedBytes(): Promise<number> {
+    const [ready] = await this.tx
+      .select({ bytes: mediaStorageUsage.byteSize })
+      .from(mediaStorageUsage)
+      .where(this.ofStore(mediaStorageUsage.storeId));
+    const [underWay] = await this.tx
+      .select({ bytes: sql<string>`coalesce(sum(${media.byteSize}), 0)` })
+      .from(media)
+      .where(this.#visible(inArray(media.status, ['pending', 'processing'])));
+    return (ready?.bytes ?? 0) + Number(underWay?.bytes ?? 0);
+  }
+
   async removeAll(ids: readonly Uuid[]): Promise<void> {
     if (ids.length === 0) return;
     await this.tx

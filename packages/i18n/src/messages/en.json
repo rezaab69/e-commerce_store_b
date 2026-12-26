@@ -54,6 +54,7 @@
       "orders": "Orders",
       "settings": "Settings",
       "settingsGeneral": "General",
+      "settingsPlan": "Plan",
       "settingsStaff": "Staff & permissions",
       "upgrade": "Upgrade",
       "products": "Products",
@@ -197,7 +198,8 @@
       "forbidden": "Your role does not allow this. Ask an owner or admin of the store.",
       "notFound": "This no longer exists. Reload the page to see what is there now.",
       "versionConflict": "Someone else changed this in the meantime. Reload the page and try again.",
-      "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}."
+      "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}.",
+      "planLimit": "Your plan does not allow this. See Settings → Plan for what it includes."
     },
     "fieldErrors": {
       "invalid": "Check this value.",
@@ -375,7 +377,7 @@
       },
       "limitNearTitle": "Your organization has {limit, plural, one {# store} other {# stores}}, the most its plan allows",
       "limitReachedTitle": "Your plan allows {limit, plural, one {# store} other {# stores}}",
-      "limitDescription": "A new store cannot be created now. Choosing a larger plan will be possible in Settings → Plan & billing.",
+      "limitDescription": "A new store cannot be created now. A larger plan allows more: see Settings → Plan of one of your stores.",
       "organization": "Organization",
       "name": "Store name",
       "nameHelp": "Shoppers see it in your storefront and emails.",
@@ -425,6 +427,7 @@
       "title": "Settings",
       "summaries": {
         "settingsGeneral": "Name, contact details, business address, units and order numbers.",
+        "settingsPlan": "What your plan includes, and how much of it you use.",
         "settingsStaff": "Who can open this store, and what each person may do.",
         "settingsLocations": "Where the store keeps its stock.",
         "settingsCustomerAccounts": "Whether customers can sign in to see their details.",
@@ -530,7 +533,7 @@
         "invite": "Invite staff",
         "limitReached": "Your plan includes {max, plural, one {# staff account} other {# staff accounts}}, and all are in use",
         "limitNear": "{used} of {max, plural, one {# staff account} other {# staff accounts}} in use",
-        "limitDescription": "Invitations count until they are accepted or revoked. Larger plans come with billing.",
+        "limitDescription": "Invitations count until they are accepted or revoked.",
         "membersTitle": "Members",
         "loadingMembers": "Loading members",
         "loadFailed": "This list could not be loaded",
@@ -4411,6 +4414,41 @@
       "failed": "That did not work",
       "deleteTitle": "Delete this review?",
       "deleteDescription": "It is gone for good. To take it out of the store only, choose not to show it."
+    },
+    "plan": {
+      "title": "Plan",
+      "description": "What your plan includes, and how much of it this store uses.",
+      "usage": {
+        "title": "Usage",
+        "description": "You are warned at 80% of a limit. Reaching or passing one deletes nothing: only adding more stops.",
+        "loading": "Loading usage",
+        "loadFailed": "The usage could not be loaded",
+        "ofLimit": "{used} of {limit}",
+        "unlimited": "{used}, no limit",
+        "seePlan": "See your plan",
+        "limits": {
+          "products": "Products",
+          "storage": "File storage",
+          "staff": "Staff accounts",
+          "themes": "Themes",
+          "stores": "Stores of your organization"
+        },
+        "levels": {
+          "near": "Almost full",
+          "reached": "Full",
+          "over": "Over the limit"
+        },
+        "notices": {
+          "near": "{limit}: almost at your plan’s limit",
+          "reached": "{limit}: your plan’s limit is reached",
+          "over": "{limit}: more than your plan allows"
+        },
+        "consequences": {
+          "near": "Once it is full, nothing more can be added.",
+          "reached": "Nothing more can be added until something is removed or the plan is changed.",
+          "over": "Everything stays as it is, but nothing can be added until there is room or the plan is changed."
+        }
+      }
     }
   },
   "email": {
@@ -5004,6 +5042,10 @@
       "tooMany": "You sent many reviews in a short time. Wait a few minutes, and send it again.",
       "backToOrder": "Back to your order",
       "heading": "Title (optional)"
+    },
+    "badge": {
+      "label": "About this store’s platform",
+      "text": "Powered by StoreBuilder"
     }
   },
   "ui": {

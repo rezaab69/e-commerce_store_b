@@ -123,12 +123,13 @@ export function useDescribeError(namespace: string): DescribeError {
 
 /** Failures with a sentence of their own; any other is unexpected, or a server problem. */
 const FAILURE_KEYS: Partial<
-  Record<ErrorCode, 'rateLimited' | 'forbidden' | 'notFound' | 'versionConflict'>
+  Record<ErrorCode, 'rateLimited' | 'forbidden' | 'notFound' | 'versionConflict' | 'planLimit'>
 > = {
   rate_limited: 'rateLimited',
   forbidden: 'forbidden',
   not_found: 'notFound',
   version_conflict: 'versionConflict',
+  plan_limit_exceeded: 'planLimit',
 };
 
 /** A sentence for a failure that is not about one field: what happened and what to do. */

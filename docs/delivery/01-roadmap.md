@@ -370,8 +370,8 @@ From [Product vision §11](../product/01-product-vision-and-scope.md#11-assumpti
 | D4 Brand and domains | P0-WP8, P3-WP9, P5-WP7, P7-WP9 | Decided for staging 2026-12-24: two registered domains, names open. Final before P5-WP7 |
 | D2 Launch payment gateway | P4-WP6 | Decided 2026-12-22: Zarinpal ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)); second gateway 2026-12-25: Zibal ([ADR-024](../adr/0024-zibal-second-gateway.md)) |
 | D8 Email provider | P4-WP10 | Decided 2026-12-23: any SMTP relay (ADR-022) |
-| D1 Launch market and languages | P7-WP9; legal review | Launch market decided 2026-12-25: Iran first. Languages of the admin: before P7-WP9 |
-| D5 Pricing and plans · D6 Commercial model | P7-WP1, P7-WP2 | Start of P7 |
+| D1 Launch market and languages | P7-WP9; legal review | Launch market decided 2026-12-25: Iran first. Languages decided 2026-12-26: English and Persian |
+| D5 Pricing and plans · D6 Commercial model | P7-WP1, P7-WP2 | Decided 2026-12-26: four plans at placeholder prices in rials, the final prices before M3; an invoice per period paid through the platform's own Zarinpal merchant |
 
 ## 8. Estimation assumptions
 

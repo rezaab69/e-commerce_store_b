@@ -7,6 +7,7 @@ import type { CollectionRebuilder } from './collection-rebuild.ts';
 import type { SearchReindexer } from './search-reindex.ts';
 import type { ThemeBackfill } from './theme-backfill.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
+import { plansCommand, type PlansCommandDependencies } from './plans-command.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { ReturnedPayments } from './returned-payments.ts';
 import type { StoreStatusChanger } from './store-status.ts';
@@ -30,13 +31,19 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
   payments mark-returned <store> <payment> --reason <text>
                                    records that the money of a payment without an order went
                                    back to the shopper outside the platform
+  plans list                       every version of every plan, with its price
+  plans show <code>                the newest version of a plan, as the JSON publish takes
+  plans publish <file>             publishes a plan, or a new version of one, from a JSON file;
+                                   stores keep the version they have
+  plans set-visibility <code> <version> <visibility>
+                                   public (offered), hidden (given by staff) or legacy
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
   staff revoke <email>             ends an account's staff access
 Every command is recorded in the platform audit log with your name.`;
 
-export interface PlatformCommandDependencies {
+export interface PlatformCommandDependencies extends PlansCommandDependencies {
   readonly directory: Pick<
     PlatformDirectory,
     'findOrganizations' | 'findStores' | 'resolveStore' | 'showStore'
@@ -50,9 +57,6 @@ export interface PlatformCommandDependencies {
   /** Absent without the system data source, which alone reads across stores. */
   readonly stuck: Pick<StuckPayments, 'payments' | 'refunds'> | undefined;
   readonly returned: Pick<ReturnedPayments, 'markReturned'>;
-  /** Who runs the command, for the audit log. */
-  readonly operator: string;
-  readonly print: (line: string) => void;
 }
 
 const STATUSES = Object.keys(STORE_TRANSITIONS) as StoreStatus[];
@@ -358,6 +362,8 @@ export async function runPlatformCommand(
     code = await themesCommand(rest, deps);
   } else if (group === 'payments') {
     code = await paymentsCommand(rest, deps);
+  } else if (group === 'plans') {
+    code = await plansCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }

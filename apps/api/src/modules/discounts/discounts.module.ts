@@ -3,6 +3,7 @@ import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
+import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { CatalogModule, CatalogProducts, CatalogWorkerModule } from '../catalog/index.ts';
 import {
   CustomerNames,
@@ -17,7 +18,15 @@ import { CartDiscounts, DiscountRedemptions } from './application/redeeming.ts';
 import { discountRepositoryOf } from './infrastructure/postgres-discount-repository.ts';
 import { DiscountsController } from './interface/discounts.controller.ts';
 
-const inject = [CLOCK, ID_GENERATOR, UnitOfWork, CatalogProducts, CustomerSegments, CustomerNames];
+const inject = [
+  CLOCK,
+  ID_GENERATOR,
+  UnitOfWork,
+  CatalogProducts,
+  CustomerSegments,
+  CustomerNames,
+  EntitlementsService,
+];
 
 function dependencies(
   clock: Clock,
@@ -26,8 +35,10 @@ function dependencies(
   catalog: CatalogProducts,
   segments: CustomerSegments,
   names: CustomerNames,
+  entitlements: EntitlementsService,
 ): DiscountDependencies {
   return {
+    advanced: () => entitlements.assertFeature(units.context.storeId, 'discounts.automatic'),
     clock,
     ids,
     discounts: discountRepositoryOf(units),
@@ -50,7 +61,7 @@ const redemptionsProvider = {
 
 /** The discounts module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, CustomersModule, TenancyModule],
+  imports: [BillingModule, CatalogModule, CustomersModule, TenancyModule],
   controllers: [DiscountsController],
   providers: [
     {
@@ -74,7 +85,7 @@ export class DiscountsModule {}
 
 /** The discounts module of the worker, where payments whose shopper never returned complete. */
 @Module({
-  imports: [CatalogWorkerModule, CustomersWorkerModule],
+  imports: [BillingModule, CatalogWorkerModule, CustomersWorkerModule],
   providers: [redemptionsProvider],
   exports: [DiscountRedemptions],
 })

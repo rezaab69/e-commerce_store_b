@@ -23,6 +23,7 @@ import { Section } from '../../../../../catalog/section.tsx';
 import { messageKeyOf, useDescribeFailure } from '../../../../../errors.ts';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
+import { PlanLink } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
 
 /** Online store → Domains (DOM-002 to DOM-004; P5.7.6; journey J8). */
@@ -53,7 +54,11 @@ function Domains(): JSX.Element {
       {store.entitlements['domains.custom'] ? (
         <AddDomain />
       ) : (
-        <Banner title={t('notInPlanTitle')} description={t('notInPlanDescription')} />
+        <Banner
+          title={t('notInPlanTitle')}
+          description={t('notInPlanDescription')}
+          action={<PlanLink store={store} />}
+        />
       )}
       {domains.isPending ? (
         <LoadingState label={t('loading')}>

@@ -64,6 +64,12 @@ export class CreateUpload extends MediaUseCase {
   async execute(storeId: Uuid, request: UploadRequest): Promise<Result<UploadSlot, AppError>> {
     const issues = uploadIssues(request);
     if (issues.length > 0) return { ok: false, error: validationError(issues) };
+    const allowed = await this.deps.limits.allowsMore(
+      storeId,
+      await this.deps.media().usedBytes(),
+      request.byteSize,
+    );
+    if (!allowed.ok) return allowed;
     const now = this.deps.clock.now();
     const id = this.deps.ids.next();
     const storageKey = storageKeyOf(storeId, id);

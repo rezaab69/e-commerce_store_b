@@ -36,6 +36,7 @@ import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/htt
 import { decodeCursor, encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
+import { EntitlementsService } from '../../billing/index.ts';
 import { ShownContent, ShownPolicies } from '../../content/index.ts';
 import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
 import { type ResolvedMenuItem, StorefrontMenus } from '../application/storefront-menus.ts';
@@ -99,6 +100,7 @@ export class StorefrontController {
   readonly #policies: ShownPolicies;
   readonly #content: ShownContent;
   readonly #door: StorefrontDoor;
+  readonly #entitlements: EntitlementsService;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
@@ -111,7 +113,9 @@ export class StorefrontController {
     @Inject(ShownPolicies) policies: ShownPolicies,
     @Inject(ShownContent) content: ShownContent,
     @Inject(StorefrontDoor) door: StorefrontDoor,
+    @Inject(EntitlementsService) entitlements: EntitlementsService,
   ) {
+    this.#entitlements = entitlements;
     this.#door = door;
     this.#content = content;
     this.#policies = policies;
@@ -149,6 +153,7 @@ export class StorefrontController {
         door: await this.#door.current(profile.id),
       }),
     );
+    const unbranded = await this.#entitlements.has(profile.id, 'branding.remove_badge');
     const reference =
       theme === null
         ? null
@@ -188,6 +193,7 @@ export class StorefrontController {
         policies: [...policies],
         home: { ...door.home },
         isPasswordProtected: door.accessKey !== null,
+        showsPlatformBadge: !unbranded,
         // A headless storefront has its own door.
         accessKey: isFirstParty(context) ? door.accessKey : null,
       },

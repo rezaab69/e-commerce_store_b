@@ -493,6 +493,13 @@ export class PostgresTenancyStore implements TenancyStore {
         },
         list: (storeId, limit) =>
           this.#storeMembersOf(tx, eq(storeMembers.storeId, storeId), limit),
+        count: async (storeId) => {
+          const [row] = await tx
+            .select({ total: count() })
+            .from(storeMembers)
+            .where(eq(storeMembers.storeId, storeId));
+          return row?.total ?? 0;
+        },
         lockOwners: async (storeId) => {
           // `FOR UPDATE OF` takes an unqualified name: the alias, not "platform"."store_members".
           // A concurrent change waits here, then counts the owners as they are after it.
@@ -565,6 +572,13 @@ export class PostgresTenancyStore implements TenancyStore {
             .orderBy(...keysetOrder(sort, 'desc'))
             .limit(limit);
           return rows.map(asInvitation);
+        },
+        countOpen: async (storeId) => {
+          const [row] = await tx
+            .select({ total: count() })
+            .from(invitations)
+            .where(and(eq(invitations.storeId, storeId), isOpen));
+          return row?.total ?? 0;
         },
         renew: (id, expiresAt, now) => this.#updateOpen(tx, id, { expiresAt, updatedAt: now }),
         setToken: (id, tokenHash, sentAt) =>

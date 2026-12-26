@@ -118,6 +118,19 @@ describe('images imported from bytes (P2.7.3)', () => {
     },
   );
 
+  it('refuses an image the plan has no more room for (MED-004)', async () => {
+    const { bed, imports } = world();
+    bed.plan.bytes = 1;
+    const result = await imports.importImage(
+      TEST_STORE,
+      { bytes: pngImage(2, 2), filename: 'a.png' },
+      bed.inStore,
+    );
+
+    expect(result).toEqual({ ok: false, error: 'storage_full' });
+    expect(bed.repository.rows.size).toBe(0);
+  });
+
   it('refuses a decompression bomb by its declared dimensions', async () => {
     const { bed, imports } = world();
     const bomb = pngImage(2, 2, { width: 100_000, height: 100_000 });

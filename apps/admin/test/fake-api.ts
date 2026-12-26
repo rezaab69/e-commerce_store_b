@@ -262,6 +262,17 @@ export const CATALOG: Answer<'getThemeCatalog'>['data'] = [
   },
 ];
 
+/** A store well within its plan. */
+export const USAGE: Answer<'getUsage'> = {
+  meters: [
+    { entitlement: 'products.max', used: 120, limit: 10_000, level: 'ok' },
+    { entitlement: 'storage.max_bytes', used: 1_200_000_000, limit: 10_737_418_240, level: 'ok' },
+    { entitlement: 'staff.max', used: 3, limit: 3, level: 'reached' },
+    { entitlement: 'themes.max_instances', used: 2, limit: 10, level: 'ok' },
+    { entitlement: 'stores.max', used: 2, limit: null, level: 'ok' },
+  ],
+};
+
 /** A store that has a product and a theme of its own, and lacks the rest. */
 export const READINESS: Answer<'getLaunchReadiness'> = {
   isReady: false,
@@ -1499,6 +1510,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
     getThemeChanges: () => Promise.resolve(NO_CHANGES),
     getThemeCatalog: () => Promise.resolve({ data: [...CATALOG] }),
+    getUsage: () => Promise.resolve(USAGE),
     getLaunchReadiness: () => Promise.resolve(READINESS),
     getSampleData: () => Promise.resolve({ products: 0, collections: 0 }),
     getStorefrontSettings: () => Promise.resolve(STOREFRONT_SETTINGS),

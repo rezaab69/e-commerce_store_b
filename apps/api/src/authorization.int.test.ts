@@ -18,6 +18,7 @@ import { createUuidV7Generator, encodeTypeId, type IdPrefix } from '@sb/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Harness, type Merchant, type Person, startHarness } from '../test/api-harness.ts';
+import { liftStaffLimit } from '../test/staff-limit.ts';
 
 let harness: Harness;
 let merchant: Merchant;
@@ -30,6 +31,7 @@ const STORE_ROUTES: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
 beforeAll(async () => {
   harness = await startHarness();
   merchant = await harness.merchantWithStore('matrix');
+  await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
   // Everyone below is a member of the store only, never an owner or admin of its organization,
   // so each holds exactly the role under test; the Owner too joins by invitation.
   for (const key of ROLE_KEYS) people.set(key, await harness.staff(merchant, key));

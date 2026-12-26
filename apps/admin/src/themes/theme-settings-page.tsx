@@ -35,6 +35,7 @@ import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { storefrontUrl } from '../env.ts';
 import { problemCodeOf, useDescribeFailure } from '../errors.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
+import { LimitNotice } from '../plan/usage.tsx';
 import { can } from '../shell/navigation.ts';
 import { useDescribeProblem } from './describe-problem.ts';
 import { PublishDialog } from './publish-dialog.tsx';
@@ -76,6 +77,7 @@ export function ThemesPage({
           )
         }
       />
+      <LimitNotice api={api} store={store} entitlement="themes.max_instances" />
       {themes.isPending ? (
         <LoadingState label={t('loading')}>
           <Skeleton className="h-24 w-full max-w-3xl" />

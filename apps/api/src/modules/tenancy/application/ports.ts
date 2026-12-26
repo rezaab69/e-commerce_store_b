@@ -210,6 +210,7 @@ export interface TenancyRepositories {
     find(storeId: Uuid, userId: Uuid): Promise<StoreMemberRecord | null>;
     /** The store's members, oldest first. */
     list(storeId: Uuid, limit: number): Promise<readonly StoreMemberRecord[]>;
+    count(storeId: Uuid): Promise<number>;
     /**
      * How many members hold the Owner role, their rows locked until the transaction ends, so
      * that concurrent changes cannot leave a store without an owner.
@@ -230,6 +231,8 @@ export interface TenancyRepositories {
     findByTokenHash(tokenHash: string): Promise<InvitationRecord | null>;
     /** Neither accepted nor revoked, newest first; `limit` of them after `page.after`. */
     listOpen(storeId: Uuid, page: InvitationPage): Promise<readonly InvitationRecord[]>;
+    /** How many invitations are neither accepted nor revoked; expired ones can be resent. */
+    countOpen(storeId: Uuid): Promise<number>;
     /** Sets a new expiry on an open invitation; false when it is not open. */
     renew(id: Uuid, expiresAt: Date, now: Date): Promise<boolean>;
     /** Replaces the link's token of an open invitation; false when it is not open. */
@@ -357,6 +360,13 @@ export interface InvitationLinks {
 export interface StoreEntitlementsReader {
   /** `stores.max` of an organization with these open stores. */
   organizationStoreLimit(openStoreIds: readonly Uuid[]): Promise<number | null>;
+  /** `plan_limit_exceeded` when `adding` more would pass what the store's plan allows. */
+  assertWithinLimit(
+    storeId: Uuid,
+    key: 'staff.max',
+    used: number,
+    adding?: number,
+  ): Promise<Result<void, AppError>>;
   forStores(
     storeIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, { readonly values: Entitlements }>>;

@@ -6,7 +6,7 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { everyStoreSchedule } from '../../runtime/queue/every-store-schedule.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
-import { BillingModule, EntitlementsService } from '../billing/index.ts';
+import { BillingModule, EntitlementsService, UsageMeters } from '../billing/index.ts';
 import { ContentModule, ContentWorkerModule, MovedAddresses } from '../content/index.ts';
 import {
   MediaAccess,
@@ -196,7 +196,9 @@ export class CatalogModule {
   constructor(
     @Inject(LaunchChecks) checks: LaunchChecks,
     @Inject(CatalogProducts) products: CatalogProducts,
+    @Inject(UsageMeters) meters: UsageMeters,
   ) {
+    meters.register('products.max', () => products.count());
     checks.register('products', () => products.hasActive());
   }
 }

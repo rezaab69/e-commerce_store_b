@@ -17,6 +17,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
+import { liftStaffLimit } from '../test/staff-limit.ts';
 
 type Reply = Awaited<ReturnType<Harness['call']>>;
 
@@ -28,6 +29,7 @@ const system = new pg.Pool({ connectionString: inject('testServices').database.s
 beforeAll(async () => {
   harness = await startHarness();
   merchant = await harness.merchantWithStore('audited');
+  await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
 });
 
 afterAll(async () => {

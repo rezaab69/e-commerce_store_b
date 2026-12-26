@@ -1175,3 +1175,14 @@ export {
   updateReviewSettings,
   writeReview,
 } from './reviews.ts';
+export {
+  getUsage,
+  METERED_LIMITS,
+  type MeteredLimit,
+  StoreUsage,
+  USAGE_LEVELS,
+  USAGE_ROUTES,
+  USAGE_WARNING_PERCENT,
+  type UsageLevel,
+  usageLevelOf,
+} from './usage.ts';

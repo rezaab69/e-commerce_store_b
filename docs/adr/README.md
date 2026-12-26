@@ -52,6 +52,7 @@ The decisions made at the inception of the project are recorded together in [000
 | [ADR-022](0022-email-over-any-smtp-relay.md) | Email goes out over any SMTP relay, and bounces come back by email | Accepted |
 | [ADR-023](0023-staging-on-one-linux-server.md) | Staging runs on one Linux server, deployed by the pipeline with Docker Compose | Accepted |
 | [ADR-024](0024-zibal-second-gateway.md) | Zibal is the second payment gateway, in the mode that returns money nobody took | Accepted |
+| [ADR-025](0025-platform-keeps-subscriptions.md) | The platform keeps its own subscriptions, and each period is an invoice paid at the bank | Accepted |
 
 Decisions already scheduled for the future:
 

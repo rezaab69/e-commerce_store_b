@@ -1,7 +1,7 @@
 // The ports of the media module (system architecture §13): its repository, object storage
 // (`ObjectStorage`), the image delivery service (`ImageTransformer`), and the probe and sanitizer
 // that inspect a file. Use cases see only these; the adapters live in infrastructure/.
-import type { Clock, IdGenerator, Uuid } from '@sb/core';
+import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { FailureReason, ProbeResult } from '../domain/upload-rules.ts';
 
@@ -110,6 +110,8 @@ export interface MediaRepository {
   softDelete(id: Uuid, expectedVersion: number, now: Date): Promise<boolean>;
   /** Records the cleanup may have to act on, deleted ones included, oldest change first. */
   cleanupCandidates(limit: number): Promise<readonly MediaRecord[]>;
+  /** Bytes of ready media, and of uploads under way, which count before they are ready. */
+  usedBytes(): Promise<number>;
   /** Deletes the rows for good, once their files are gone. */
   removeAll(ids: readonly Uuid[]): Promise<void>;
 }
@@ -185,7 +187,13 @@ export interface ImageColorSampler {
   averageColor(storageKey: string): Promise<string | null>;
 }
 
+/** The plan's room for media (`storage.max_bytes`; MED-004). */
+export interface StorageLimits {
+  allowsMore(storeId: Uuid, usedBytes: number, adding: number): Promise<Result<void, AppError>>;
+}
+
 export interface MediaDependencies {
+  readonly limits: StorageLimits;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   /** The repository of the open unit's store; outside a unit it throws. */

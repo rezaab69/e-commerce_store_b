@@ -54,6 +54,7 @@ import {
 } from '../../../../../errors.ts';
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
+import { PlanLink } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
 
 /** Settings → Staff & permissions (IDN-004, IDN-005; P1.8.5, J7). */
@@ -140,6 +141,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
               : t('limitNear', { used, max: staffMax })
           }
           description={t('limitDescription')}
+          action={<PlanLink store={store} />}
         />
       ) : null}
       <section aria-labelledby="staff-members" className="flex flex-col gap-3">

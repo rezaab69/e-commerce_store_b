@@ -23,6 +23,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
+import { EntitlementsService } from '../billing/index.ts';
 import { PREVIEW_TOKEN } from '../themes/index.ts';
 
 const { database } = inject('testServices');
@@ -194,6 +195,19 @@ beforeEach(async () => {
 });
 
 describe('the store of a request (P3.3.1, P3.3.4)', () => {
+  it('says which platform it runs on until its plan takes that away (P7.1.2)', async () => {
+    const plain = await harness.merchantWithStore('unbranded');
+    await system.query(
+      `insert into platform.entitlement_overrides (store_id, key, value, reason, created_at, updated_at)
+       values ($1, 'branding.remove_badge', 'true', 'test', now(), now())`,
+      [plain.storeUuid],
+    );
+    await harness.api.get(EntitlementsService, { strict: false }).invalidate(plain.storeUuid);
+
+    const reply = await asService({ storeId: plain.storeId });
+    expect(reply.body).toMatchObject({ showsPlatformBadge: false });
+  });
+
   it('is found by the host a service token names, or by its publishable key', async () => {
     const byHost = await asService({
       host: `${merchant.handle}.${harness.env.STORES_DOMAIN}:3000`,
@@ -215,6 +229,8 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
       policies: [],
       home: { title: null, description: null },
       isPasswordProtected: false,
+      // The trial's plan keeps it (BIL-006).
+      showsPlatformBadge: true,
       accessKey: null,
       customerAccounts: true,
       checkout: {
