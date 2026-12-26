@@ -52,6 +52,8 @@ export function styleValue(
     case 'textarea':
     case 'richtext':
     case 'html':
+    case 'css':
+    case 'date_time':
     case 'image':
     case 'video_url':
     case 'link':

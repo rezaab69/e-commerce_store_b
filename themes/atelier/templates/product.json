@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "product-main",
+      "settings": { "galleryLayout": "stacked" },
+      "blocks": {
+        "title": { "type": "title" },
+        "price": { "type": "price" },
+        "description": { "type": "description" },
+        "variants": { "type": "variant-picker" },
+        "quantity": { "type": "quantity" },
+        "buy": { "type": "buy-buttons" }
+      },
+      "blockOrder": ["title", "price", "description", "variants", "quantity", "buy"]
+    },
+    "recommendations": { "type": "product-recommendations" }
+  },
+  "order": ["main", "recommendations"]
+}

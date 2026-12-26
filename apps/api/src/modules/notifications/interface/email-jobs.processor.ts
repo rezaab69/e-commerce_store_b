@@ -14,6 +14,7 @@ import {
 } from '../../../runtime/queue/tenant-job.ts';
 import type { JobContext, JobProcessor } from '../../../runtime/queue/worker-host.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { ContactMessages } from '../../content/index.ts';
 import { signInCodeEmailJob } from '../../customers/index.ts';
 import type { StoreDirectory } from '../../tenancy/index.ts';
 import type { DeliverEmails, DeliveryOutcome } from '../application/delivering.ts';
@@ -159,16 +160,24 @@ export class EmailLogCleanupProcessor extends SteppedTenantJobProcessor<
 > {
   readonly job = emailLogCleanupJob;
   readonly #notifications: Pick<ManageNotifications, 'deleteOld'>;
+  readonly #messages: Pick<ContactMessages, 'deleteOld'>;
 
-  constructor(notifications: Pick<ManageNotifications, 'deleteOld'>, units: UnitOfWork) {
+  constructor(
+    notifications: Pick<ManageNotifications, 'deleteOld'>,
+    messages: Pick<ContactMessages, 'deleteOld'>,
+    units: UnitOfWork,
+  ) {
     super(units);
     this.#notifications = notifications;
+    this.#messages = messages;
   }
 
   protected async processSteps(
     _data: z.output<typeof emailLogCleanupJob.data>,
     { inStore }: Steps,
   ): Promise<{ readonly batches: number }> {
+    // The contact form's messages go with them: they are few, being limited by the hour.
+    await inStore(() => this.#messages.deleteOld());
     for (let batch = 1; batch <= MAX_BATCHES; batch += 1) {
       const deleted = await inStore(() => this.#notifications.deleteOld());
       if (deleted < RETENTION_BATCH) return { batches: batch };

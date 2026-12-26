@@ -464,7 +464,7 @@ describe('invitations (P1.4.3)', () => {
 
     expect(accepted).toMatchObject({ ok: true, value: { accountCreated: true } });
     const carol = await w.bed.deps.accounts.byEmail('carol@example.com');
-    expect(carol).toMatchObject({ name: 'Carol', verified: true });
+    expect(carol).toMatchObject({ name: 'Carol', emailVerified: true });
     await expect(
       w.useCases.resolveStoreAccess.execute(carol?.id ?? w.ada, w.storeId),
     ).resolves.not.toBeNull();

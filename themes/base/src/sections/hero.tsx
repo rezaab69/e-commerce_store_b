@@ -20,6 +20,7 @@ import { t } from '../text.ts';
 export const hero = defineSection({
   type: 'hero',
   name: 'sections.hero.name',
+  category: 'banners',
   settings: {
     image: s.image({ label: 'settings.image' }),
     heading: s.text({ label: 'settings.heading', maxLength: 120 }),
@@ -46,7 +47,31 @@ export const hero = defineSection({
     }),
     colorScheme: colorScheme('inverse'),
   },
-  presets: [{ name: 'sections.hero.name' }],
+  presets: [
+    { name: 'sections.hero.name' },
+    {
+      name: 'presets.heroLarge',
+      settings: {
+        heading: 'placeholders.heroHeading',
+        text: 'placeholders.heroText',
+        height: 'large',
+        alignment: 'start',
+        buttonLabel: 'placeholders.button',
+        buttonLink: { type: 'collections' },
+      },
+    },
+    {
+      name: 'presets.promo',
+      settings: {
+        heading: 'placeholders.promoHeading',
+        text: 'placeholders.promoText',
+        height: 'small',
+        colorScheme: 'accent',
+        buttonLabel: 'placeholders.button',
+        buttonLink: { type: 'collections' },
+      },
+    },
+  ],
   Component: ({ settings }) => (
     <section
       className="hero"

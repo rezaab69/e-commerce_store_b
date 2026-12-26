@@ -80,6 +80,7 @@ function fieldsOf(row: ProductRow) {
     tags: row.tags,
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
+    templateSuffix: row.templateSuffix,
     publishedAt: row.publishedAt,
     version: row.version,
     createdAt: row.createdAt,
@@ -120,6 +121,7 @@ function productColumns(state: ProductState) {
     tags: [...state.tags],
     seoTitle: state.seoTitle,
     seoDescription: state.seoDescription,
+    templateSuffix: state.templateSuffix,
     publishedAt: state.publishedAt,
   };
 }

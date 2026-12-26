@@ -6,11 +6,13 @@
 import { isPseudoLocale } from '@sb/i18n/pseudo';
 import type { ThemeDefinition } from '@sb/theme-sdk';
 import {
+  presetSlug,
   resolveTemplate,
   resolveThemeSettings,
   type TemplateDocument,
   type TemplateKey,
   templateDocumentSchema,
+  translatePresets,
 } from '@sb/theme-sdk/document';
 import {
   SAMPLE,
@@ -39,11 +41,6 @@ const LABEL_STYLE = {
 /** The store the playground pretends to be. */
 const STORE_NAME = 'Lamp Works';
 const TIME_ZONE = 'UTC';
-
-/** A style preset's segment of the address: the last word of its name, `default` for none. */
-export function presetSlug(name: string): string {
-  return (name.split('.').at(-1) ?? name).toLowerCase().replaceAll(/[^a-z0-9]+/g, '-');
-}
 
 export interface Playground {
   readonly theme: ThemeDefinition;
@@ -83,11 +80,12 @@ interface Prepared {
   readonly text: (key: string) => string;
 }
 
-function prepare({ theme, locale }: Playground, templateKey: TemplateKey): Prepared {
+function prepare({ theme, locale, settings }: Playground, templateKey: TemplateKey): Prepared {
   const context = renderContextFor(theme, {
     storeName: STORE_NAME,
     customerAccounts: false,
     policies: SAMPLE.policies,
+    settings,
     locale,
     timeZone: TIME_ZONE,
     // The sample store's prices are in dollars.
@@ -157,7 +155,9 @@ export function PlaygroundSections({
 }): JSX.Element {
   const { theme } = playground;
   const { options, text } = prepare(playground, 'index');
-  const sections = Object.entries(theme.manifest.sections).filter(([, section]) =>
+  // As the editor adds them: a preset's text in the language, not the keys of it.
+  const manifest = translatePresets(theme.manifest, text);
+  const sections = Object.entries(manifest.sections).filter(([, section]) =>
     inTemplates(section.templates),
   );
   return (
@@ -172,8 +172,8 @@ export function PlaygroundSections({
         {sections.flatMap(([type, section]) =>
           section.presets.map((preset, index) => {
             const templateKey = (section.templates?.[0] ?? 'index') as TemplateKey;
-            const document = sampleDocument(theme.manifest, type, index, { fill: !empty });
-            const template = resolveTemplate(document, theme.manifest, sampleReferences());
+            const document = sampleDocument(manifest, type, index, { fill: !empty });
+            const template = resolveTemplate(document, manifest, sampleReferences());
             return (
               <div key={`${type}/${String(index)}`} data-playground={`${type}/${String(index)}`}>
                 <p className="page-width" style={LABEL_STYLE}>

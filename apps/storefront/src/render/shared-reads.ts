@@ -36,7 +36,7 @@ function sharing<T extends { readonly id: string; readonly handle: string }>(
   };
 }
 
-/** `client`, reading each product and collection once. */
+/** `client`, reading each product, collection, page and blog once. */
 export function sharingReads(client: StorefrontClient): StorefrontClient {
   return Object.freeze({
     ...client,
@@ -47,6 +47,14 @@ export function sharingReads(client: StorefrontClient): StorefrontClient {
     collections: Object.freeze({
       ...client.collections,
       get: sharing((reference) => client.collections.get(reference)),
+    }),
+    pages: Object.freeze({
+      ...client.pages,
+      get: sharing((reference) => client.pages.get(reference)),
+    }),
+    blogs: Object.freeze({
+      ...client.blogs,
+      get: sharing((reference) => client.blogs.get(reference)),
     }),
   });
 }

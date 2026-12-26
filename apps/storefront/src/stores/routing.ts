@@ -2,9 +2,15 @@
 // P3.4.1, P3.4.5, P3.4.6): the platform's own page for a host without a store, a store out of
 // service or one without a theme; a redirect to the store's primary domain; or the store's pages,
 // live or as the draft a preview token names. Pure, so every case is tested here.
-import { CART_PATHS, PREVIEW_PARAMETER } from '@sb/theme-sdk/runtime';
+import {
+  CART_PATHS,
+  PREVIEW_PARAMETER,
+  SHOPPER_FORM_PATHS,
+  STORE_PASSWORD_FORM,
+} from '@sb/theme-sdk/runtime';
 
 import { matchRoute, type NamedResource, pathSegments } from '../render/routes.ts';
+import { feedAt } from '../render/feed.ts';
 import { sitemapFileAt } from '../render/sitemaps.ts';
 import { type PageCacheClass, pageCacheClassOf } from './cache-policy.ts';
 import type { StoreProfile } from './host.ts';
@@ -32,6 +38,8 @@ export type RoutingDecision =
       readonly locale: string | null;
     }
   | { readonly kind: 'redirect'; readonly location: string }
+  /** To or from the page that asks for the store's password (TEN-007): never remembered. */
+  | { readonly kind: 'door'; readonly location: string }
   | {
       readonly kind: 'live';
       readonly rewrite: string;
@@ -66,6 +74,8 @@ export interface RequestAddress {
   /** Normalized by Next.js, starting with `/`. */
   readonly pathname: string;
   readonly searchParams: URLSearchParams;
+  /** Whether the visitor holds the key of a store that asks for a password. */
+  readonly opens: (accessKey: string) => boolean;
 }
 
 /** The internal route trees of store pages (`src/app/live`, `src/app/draft`). */
@@ -78,7 +88,11 @@ const SEO_ROOT = '/seo';
  * or set a cookie. A preview uses the live store's: its token stays in their query, for links.
  */
 const SHOPPER_ROOT = '/shopper';
-const SHOPPER_PATHS: ReadonlySet<string> = new Set(Object.values(CART_PATHS));
+const SHOPPER_PATHS: ReadonlySet<string> = new Set([
+  ...Object.values(CART_PATHS),
+  ...Object.values(SHOPPER_FORM_PATHS),
+  STORE_PASSWORD_FORM.action,
+]);
 /**
  * The first-party pages of a shopper, with every address under them (storefront §10): the
  * checkout, an order by its token, and the account. A preview has the live store's.
@@ -103,10 +117,12 @@ function livePage(storeRoot: string, pathname: string): LivePage {
     : { kind: 'resource', resource: match.resource, missing };
 }
 
-/** The route of `robots.txt` or a sitemap at `pathname`, under the store's segment; else `null`. */
+/** The route of `robots.txt`, a sitemap or a blog's feed at `pathname`, under the store's segment; else `null`. */
 function crawlerRoute(pathname: string): string | null {
   if (pathname === '/robots.txt') return '/robots';
   if (pathname === '/sitemap.xml') return '/sitemap';
+  const blog = feedAt(pathname);
+  if (blog !== null) return `/feed/${encodeURIComponent(blog)}`;
   const file = sitemapFileAt(pathname);
   if (file === null) return null;
   return file.kind === 'pages'
@@ -117,6 +133,38 @@ function crawlerRoute(pathname: string): string | null {
 function queryOf(searchParams: URLSearchParams): string {
   const query = searchParams.toString();
   return query === '' ? '' : `?${query}`;
+}
+
+/**
+ * Where a visitor is led who may not see the page, or needs not be asked (TEN-007); `null` for
+ * everybody else. Without the password a store shows the page that asks for it, `robots.txt`, which
+ * then turns crawlers away, and an order to whoever holds its unguessable address. A preview is
+ * let through: the API checks its token, and only drafts and the cart's endpoints read it.
+ */
+function doorOf(
+  store: StoreProfile,
+  { pathname, searchParams, opens }: RequestAddress,
+): string | null {
+  const isPreview = (searchParams.get(PREVIEW_PARAMETER) ?? '') !== '';
+  const accessKey = store.accessKey ?? null;
+  if (accessKey === null || opens(accessKey)) {
+    // The page asks for nothing: the store is open to this visitor.
+    return pathname === STORE_PASSWORD_FORM.page && !isPreview ? '/' : null;
+  }
+  const isFree =
+    pathname === STORE_PASSWORD_FORM.page ||
+    pathname === STORE_PASSWORD_FORM.action ||
+    pathname === '/robots.txt' ||
+    ORDER_PATH.test(pathname) ||
+    (isPreview && !isFirstPartyPage(pathname));
+  return isFree ? null : STORE_PASSWORD_FORM.page;
+}
+
+/** Whether the path is of the checkout or an account, which a preview shows as the live store's. */
+function isFirstPartyPage(pathname: string): boolean {
+  return [CHECKOUT_PATH, ACCOUNT_PATH].some(
+    (root) => pathname === root || pathname.startsWith(`${root}/`),
+  );
 }
 
 /**
@@ -147,13 +195,19 @@ export function decideRoute(
   }
   if (store.theme === null) return { kind: 'platform', page: 'not-ready', locale };
 
+  const door = doorOf(store, address);
+  if (door !== null) return { kind: 'door', location: door };
+  // What a visitor sees with the password must not be kept for one without it.
+  const shared = (cacheClass: PageCacheClass): PageCacheClass =>
+    store.isPasswordProtected === true ? 'private' : cacheClass;
+
   const storeSegment = encodeURIComponent(store.id);
   const crawler = crawlerRoute(pathname);
   if (crawler !== null) {
     return {
       kind: 'live',
       rewrite: `${SEO_ROOT}/${storeSegment}${crawler}`,
-      cacheClass: 'public',
+      cacheClass: shared('public'),
       page: { kind: 'served' },
     };
   }
@@ -189,7 +243,7 @@ export function decideRoute(
     return {
       kind: 'live',
       rewrite: `${LIVE_ROOT}/${storeSegment}${rest}`,
-      cacheClass: pageCacheClassOf(pathname, query),
+      cacheClass: shared(pageCacheClassOf(pathname, query)),
       page: livePage(`${LIVE_ROOT}/${storeSegment}`, pathname),
     };
   }
@@ -217,8 +271,21 @@ export function isPlaygroundRequest(
   return (
     enabled &&
     hostname === storesDomain &&
-    (pathname === PLAYGROUND_ROOT ||
-      pathname.startsWith(`${PLAYGROUND_ROOT}/`) ||
-      pathname === CART_PATHS.read)
+    (pathname === PLAYGROUND_ROOT || pathname.startsWith(`${PLAYGROUND_ROOT}/`))
+  );
+}
+
+/** The demos of themes (`src/app/demo`, P5.8.4), in every environment. */
+const DEMO_ROOT = '/demo';
+
+/** Whether a request is for a theme's demo, or for the sample cart its pages ask for. */
+export function isDemoRequest(
+  hostname: string | null,
+  pathname: string,
+  { storesDomain }: { readonly storesDomain: string },
+): boolean {
+  return (
+    hostname === storesDomain &&
+    (pathname.startsWith(`${DEMO_ROOT}/`) || pathname === CART_PATHS.read)
   );
 }

@@ -1,11 +1,13 @@
 // What the admin reads of a theme's manifest: its sections, blocks and settings, with their text in
 // the admin's language.
 import { ManifestSettings, ManifestStructure } from '@sb/contracts';
+import { translatePresets } from '@sb/theme-sdk/document';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useLocale } from 'use-intl';
 
 import { type AdminApi, type ThemeManifestAnswer, themeManifestQuery } from '../api.ts';
+import { labelOf } from './settings-values.ts';
 
 export interface ThemeText {
   readonly manifest: ManifestStructure;
@@ -26,9 +28,17 @@ export function useThemeText(
     if (data === undefined) return undefined;
     const manifest = ManifestStructure.safeParse(data.manifest);
     const theme = ManifestSettings.safeParse(data.manifest);
-    return manifest.success && theme.success
-      ? { manifest: manifest.data, theme: theme.data, messages: data.messages }
-      : null;
+    if (!manifest.success || !theme.success) return null;
+    const { messages } = data;
+    return {
+      // What is added from a preset begins with text the merchant can read (THM-013).
+      manifest: translatePresets(manifest.data, (key) => {
+        const label = labelOf(messages, key);
+        return label === key ? null : label;
+      }),
+      theme: theme.data,
+      messages,
+    };
   }, [data]);
   return text === undefined ? { query } : { query, text };
 }

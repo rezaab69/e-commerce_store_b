@@ -4,21 +4,26 @@ import { Linter } from 'eslint';
 import tseslint from 'typescript-eslint';
 import { describe, expect, it } from 'vitest';
 
-import { createThemeConfig, THEME_IMPORT_RESTRICTIONS } from '../eslint/index.js';
+import {
+  createThemeConfig,
+  DERIVED_THEME_IMPORT_RESTRICTIONS,
+  THEME_IMPORT_RESTRICTIONS,
+} from '../eslint/index.js';
 
 const linter = new Linter({ configType: 'flat' });
-const config = [
-  {
-    files: ['**/*.tsx'],
-    languageOptions: { parser: tseslint.parser },
-    rules: { 'no-restricted-imports': ['error', THEME_IMPORT_RESTRICTIONS] },
-  },
-] satisfies Linter.Config[];
+const configWith = (restrictions: typeof THEME_IMPORT_RESTRICTIONS) =>
+  [
+    {
+      files: ['**/*.tsx'],
+      languageOptions: { parser: tseslint.parser },
+      rules: { 'no-restricted-imports': ['error', restrictions] },
+    },
+  ] satisfies Linter.Config[];
 
 /** The import sources of `code` that the rule refuses. */
-function refused(code: string): string[] {
+function refused(code: string, restrictions = THEME_IMPORT_RESTRICTIONS): string[] {
   return linter
-    .verify(code, config, 'themes/base/src/sections/hero.tsx')
+    .verify(code, configWith(restrictions), 'themes/base/src/sections/hero.tsx')
     .map(({ message }) => message);
 }
 
@@ -59,6 +64,18 @@ describe('the theme import rule', () => {
     expect(messages).toHaveLength(sources.length);
     expect(messages[0]).toContain('A theme imports only @sb/theme-sdk (and @sb/theme-sdk/client');
   });
+
+  it('lets a theme built on the base theme import its kit, and nothing else of it', () => {
+    const kit = "import { headerStyles } from '@sb/theme-base/kit';";
+    expect(refused(kit)).toHaveLength(1);
+    expect(refused(kit, DERIVED_THEME_IMPORT_RESTRICTIONS)).toEqual([]);
+    for (const source of ['@sb/theme-base', '@sb/theme-base/testing', '@sb/core', 'next/link']) {
+      expect(
+        refused(`import x from '${source}';`, DERIVED_THEME_IMPORT_RESTRICTIONS),
+        source,
+      ).toHaveLength(1);
+    }
+  });
 });
 
 describe('createThemeConfig', () => {
@@ -71,6 +88,11 @@ describe('createThemeConfig', () => {
         ignores: ['**/*.test.{ts,tsx}'],
         rules: { 'no-restricted-imports': ['error', THEME_IMPORT_RESTRICTIONS] },
       },
+    ]);
+    const shared = createThemeConfig({ tsconfigRootDir: import.meta.dirname, sharesBase: true });
+    expect(shared.map(({ rules }) => rules?.['no-restricted-imports'])).toContainEqual([
+      'error',
+      DERIVED_THEME_IMPORT_RESTRICTIONS,
     ]);
   });
 });

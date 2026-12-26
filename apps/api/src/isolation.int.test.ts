@@ -486,6 +486,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
   expect(policy.status, policy.text).toBe(200);
   const { shippingZoneId, shippingRateId } = await shippingOf(merchant);
   return {
+    ...(await contentOf(merchant)),
     shippingZoneId,
     shippingRateId,
     taxRateId: await taxRateOf(merchant),
@@ -522,6 +523,42 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     themeId: published?.id ?? '',
     ...(await themeHistoryOf(merchant, published?.id ?? '')),
     key: 'index',
+  };
+}
+
+/** A page, a blog with an article, and a redirect, published and named by the store. */
+async function contentOf(merchant: Merchant) {
+  const store = `/admin/v1/stores/${merchant.storeId}`;
+  const make = async (suffix: string, body: object): Promise<string> => {
+    const reply = await call('POST', `${store}${suffix}`, { cookie: merchant.cookie, body });
+    expect(reply.status, reply.text).toBe(201);
+    return String(reply.body.id);
+  };
+  const own = { title: `Of ${merchant.storeId}` };
+  const pageId = await make('/pages', { ...own, published: true });
+  // One of each will do where a store may have a few only; a route may have deleted it.
+  const kept = async (suffix: string, body: () => object): Promise<string> => {
+    const list = await call('GET', `${store}${suffix}`, { cookie: merchant.cookie });
+    expect(list.status, list.text).toBe(200);
+    const [, spare] = list.body.data as { id: string }[];
+    return spare?.id ?? make(suffix, body());
+  };
+  await kept('/blogs', () => own);
+  const blogId = await kept('/blogs', () => own);
+  const domainId = await kept('/domains', () => ({
+    hostname: `www.${randomUUID()}.localhost`,
+  }));
+  const articleId = await make(`/blogs/${blogId}/articles`, { ...own, published: true });
+  const from = `/old-${randomUUID()}`;
+  return {
+    pageId,
+    pageHandle: pageId,
+    blogId,
+    blogHandle: blogId,
+    domainId,
+    articleId,
+    articleHandle: articleId,
+    redirectId: await make('/redirects', { from, to: `/${merchant.storeId}` }),
   };
 }
 

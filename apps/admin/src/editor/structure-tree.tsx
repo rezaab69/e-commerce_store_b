@@ -15,7 +15,9 @@ import {
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   Input,
@@ -27,6 +29,8 @@ import {
   duplicateRefusal,
   INSTANCE_NAME_MAX,
   type Refusal,
+  SECTION_CATEGORIES,
+  type SectionCategory,
   sectionChoices,
 } from '@sb/theme-sdk/document';
 import {
@@ -191,6 +195,9 @@ function AddMenu({
   );
 }
 
+const categoryOf = (category: string | undefined): SectionCategory | null =>
+  SECTION_CATEGORIES.find((known) => known === category) ?? null;
+
 function AddSection({
   title,
   template,
@@ -212,30 +219,43 @@ function AddSection({
   // Every preset is a choice; a type without any is one, with its defaults.
   const choices = sectionChoices(structure, text.manifest, template).flatMap(
     ({ type, presets, refusal }) => {
+      const category = categoryOf(text.manifest.sections[type]?.category);
       const names =
         presets.length === 0
           ? [typeNameIn(text, 'sections', type)]
           : presets.map((name) => labelOf(text.messages, name));
-      return names.map((name, preset) => ({ type, preset, name, refusal }));
+      return names.map((name, preset) => ({ type, preset, name, refusal, category }));
     },
   );
   if (choices.length === 0) return null;
+  // A theme that sorts its sections into categories; another has one list.
+  const grouped = choices.some(({ category }) => category !== null);
   return (
     <AddMenu
       label={t('addSection', { place: title })}
       focusName={focusKey({ template })}
       menu={menu}
     >
-      {choices.map(({ type, preset, name, refusal }) => (
-        <ActionItem
-          key={`${type}-${String(preset)}`}
-          label={name}
-          refused={refusal === null ? null : refusalText(refusal)}
-          onSelect={() => {
-            actions.addSection(template, type, preset);
-          }}
-        />
-      ))}
+      {[...SECTION_CATEGORIES, null].map((category) => {
+        const offered = choices.filter((choice) => choice.category === category);
+        if (offered.length === 0) return null;
+        const heading = t(`categories.${category ?? 'other'}`);
+        return (
+          <DropdownMenuGroup key={heading} aria-label={heading}>
+            {grouped ? <DropdownMenuLabel>{heading}</DropdownMenuLabel> : null}
+            {offered.map(({ type, preset, name, refusal }) => (
+              <ActionItem
+                key={`${type}-${String(preset)}`}
+                label={name}
+                refused={refusal === null ? null : refusalText(refusal)}
+                onSelect={() => {
+                  actions.addSection(template, type, preset);
+                }}
+              />
+            ))}
+          </DropdownMenuGroup>
+        );
+      })}
     </AddMenu>
   );
 }

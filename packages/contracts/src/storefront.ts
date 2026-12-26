@@ -6,15 +6,20 @@
 import { parseOptionFilterValue } from '@sb/core';
 import { z } from 'zod';
 
+import { EmailAddress } from './auth.ts';
 import { AMOUNT_MAX, ProductId, VariantId } from './catalog.ts';
 import { CollectionId } from './collections.ts';
 import { listOf, pageQuery, rangeFilter, SEARCH_MAX_LENGTH, sortParam } from './list.ts';
 import { FocalPoint, MediaId } from './media.ts';
-import { MenuId } from './menus.ts';
+import { BlogId, MenuId, PageId } from './menus.ts';
+import { ArticleId } from './pages.ts';
 import { PolicyTypeName } from './policies.ts';
 import { Problem } from './problem.ts';
+import { REDIRECT_PATH_MAX_LENGTH } from './redirects.ts';
+import { STOREFRONT_PASSWORD_MAX_LENGTH } from './settings.ts';
 import { defineRoute } from './route.ts';
 import { StorefrontCheckoutSettings } from './settings.ts';
+import { TemplateSuffix } from './template-suffix.ts';
 import { STORE_STATUSES, StoreId } from './tenancy.ts';
 import { TemplateDocument, TemplateKey, ThemeInstanceId } from './themes.ts';
 
@@ -71,6 +76,10 @@ const Seo = z
   .object({ title: z.string().nullable(), description: z.string().nullable() })
   .meta({ id: 'StorefrontSeo', description: 'For search engines; `null` falls back.' });
 
+const templateSuffix = TemplateSuffix.nullable()
+  // For answers a storefront kept from before the field was there.
+  .default(null);
+
 const productSummaryFields = {
   id: ProductId,
   handle: z.string(),
@@ -112,6 +121,7 @@ export const StorefrontProduct = z
     options: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
     variants: z.array(StorefrontVariant).min(1),
     seo: Seo,
+    templateSuffix: templateSuffix,
     publishedAt: Timestamp.nullable(),
     updatedAt: Timestamp,
   })
@@ -133,9 +143,60 @@ export const StorefrontCollection = z
     descriptionHtml: z.string().meta({ description: 'Sanitized rich text (security §6.1).' }),
     image: StorefrontImage.nullable(),
     seo: Seo,
+    templateSuffix: templateSuffix,
     updatedAt: Timestamp,
   })
   .meta({ id: 'StorefrontCollection' });
+
+export const StorefrontPage = z
+  .object({
+    id: PageId,
+    handle: z.string(),
+    title: z.string(),
+    bodyHtml: z.string().meta({ description: 'Sanitized rich text (security §6.1).' }),
+    seo: Seo,
+    templateSuffix,
+    updatedAt: Timestamp,
+  })
+  .meta({ id: 'StorefrontPage', description: 'A page shoppers can see (CNT-002).' });
+
+const BlogReference = z.object({ id: BlogId, handle: z.string(), title: z.string() });
+
+export const StorefrontBlog = BlogReference.extend({
+  seo: Seo,
+  templateSuffix,
+  updatedAt: Timestamp,
+}).meta({ id: 'StorefrontBlog', description: 'A blog (CNT-003).' });
+
+const articleSummaryFields = {
+  id: ArticleId,
+  handle: z.string(),
+  blog: BlogReference.meta({ id: 'StorefrontBlogReference' }),
+  title: z.string(),
+  excerpt: z.string().nullable().meta({ description: 'Plain text; the merchant’s, if any.' }),
+  authorName: z.string().nullable(),
+  tags: z.array(z.string()),
+  image: StorefrontImage.nullable(),
+  publishedAt: Timestamp,
+};
+
+export const StorefrontArticleSummary = z
+  .object(articleSummaryFields)
+  .meta({ id: 'StorefrontArticleSummary' });
+
+export const StorefrontArticle = z
+  .object({
+    ...articleSummaryFields,
+    bodyHtml: z.string().meta({ description: 'Sanitized rich text (security §6.1).' }),
+    seo: Seo,
+    templateSuffix,
+    updatedAt: Timestamp,
+  })
+  .meta({ id: 'StorefrontArticle', description: 'An article that is published (CNT-003).' });
+
+const StorefrontArticleList = listOf(StorefrontArticleSummary).meta({
+  id: 'StorefrontArticleList',
+});
 
 export const StorefrontPolicy = z
   .object({
@@ -278,6 +339,22 @@ export const StorefrontStore = z
       .array(PolicyTypeName)
       .default([])
       .meta({ description: 'The policies that have text, in the order to link to them.' }),
+    home: z
+      .object({ title: z.string().nullable(), description: z.string().nullable() })
+      .default({ title: null, description: null })
+      .meta({ description: 'The home page for search engines (Online store → Preferences).' }),
+    isPasswordProtected: z.boolean().default(false).meta({
+      description: 'Whether visitors need a password to see the store’s pages (TEN-007).',
+    }),
+    accessKey: z
+      .string()
+      .nullable()
+      .default(null)
+      .meta({
+        description:
+          'For the platform’s storefront alone, `null` for anybody else: what a visitor who gave ' +
+          'the password holds. Another password makes another key.',
+      }),
   })
   .meta({ id: 'StorefrontStore' });
 
@@ -616,7 +693,7 @@ export const getStorefrontMenu = defineRoute({
 export const SITEMAP_PAGE_SIZE = 5_000;
 
 /** The resources a store's sitemaps list. */
-export const SITEMAP_RESOURCES = ['products', 'collections'] as const;
+export const SITEMAP_RESOURCES = ['products', 'collections', 'pages', 'blogs', 'articles'] as const;
 
 export const StorefrontSitemap = z
   .object({
@@ -625,6 +702,9 @@ export const StorefrontSitemap = z
       .int()
       .nonnegative()
       .meta({ description: 'How many published collections there are.' }),
+    pages: z.int().nonnegative().default(0),
+    blogs: z.int().nonnegative().default(0),
+    articles: z.int().nonnegative().default(0),
   })
   .meta({
     id: 'StorefrontSitemap',
@@ -635,7 +715,9 @@ export const StorefrontSitemapEntries = z
   .object({
     data: z.array(
       z.object({
-        handle: z.string(),
+        handle: z.string().meta({
+          description: 'For an article, its blog’s handle and its own: `news/opening-day`.',
+        }),
         updatedAt: Timestamp,
       }),
     ),
@@ -648,7 +730,8 @@ export const getStorefrontSitemap = defineRoute({
   method: 'GET',
   path: '/storefront/v1/sitemap',
   summary: 'Count what the sitemaps list',
-  description: 'How many active products and published collections the store has.',
+  description:
+    'How many active products, published collections, pages, blogs and articles the store has.',
   tags: catalogTags,
   cacheable: true,
   responses: { 200: StorefrontSitemap, ...refusals },
@@ -661,8 +744,8 @@ export const listStorefrontSitemapEntries = defineRoute({
   path: '/storefront/v1/sitemap/{resource}',
   summary: 'List a page of a sitemap',
   description:
-    `The handles of active products or published collections, ${String(SITEMAP_PAGE_SIZE)} a ` +
-    'page, in an order that stays put as they change; a page past the last is empty.',
+    `The handles of what shoppers can see of a kind, ${String(SITEMAP_PAGE_SIZE)} a page, in ` +
+    ' an order that stays put as they change; a page past the last is empty.',
   tags: catalogTags,
   cacheable: true,
   params: z.object({ resource: z.enum(SITEMAP_RESOURCES) }),
@@ -685,6 +768,165 @@ export const getStorefrontPolicy = defineRoute({
   responses: { 200: StorefrontPolicy, ...refusals },
 });
 
+const contentTags = ['Content'];
+
+export const listStorefrontPages = defineRoute({
+  operationId: 'listStorefrontPages',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/pages',
+  summary: 'Get pages by identifier',
+  description: 'Those of `ids` that shoppers can see, in its order; for links to them.',
+  tags: contentTags,
+  cacheable: true,
+  query: z.object({ ids: idsParam(PageId) }),
+  responses: {
+    200: z
+      .object({ data: z.array(z.object({ id: PageId, handle: z.string(), title: z.string() })) })
+      .meta({ id: 'StorefrontPageList' }),
+    ...refusals,
+    422: Problem,
+  },
+});
+
+export const getStorefrontPage = defineRoute({
+  operationId: 'getStorefrontPage',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/pages/{pageHandle}',
+  summary: 'Get a page',
+  description: 'A page that is hidden answers 404.',
+  tags: contentTags,
+  cacheable: true,
+  params: z.object({ pageHandle: Reference }),
+  responses: { 200: StorefrontPage, ...refusals },
+});
+
+export const listStorefrontBlogs = defineRoute({
+  operationId: 'listStorefrontBlogs',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/blogs',
+  summary: 'List blogs',
+  description: 'By title, at most 20.',
+  tags: contentTags,
+  cacheable: true,
+  responses: {
+    200: z.object({ data: z.array(StorefrontBlog) }).meta({ id: 'StorefrontBlogList' }),
+    ...refusals,
+  },
+});
+
+export const getStorefrontBlog = defineRoute({
+  operationId: 'getStorefrontBlog',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/blogs/{blogHandle}',
+  summary: 'Get a blog',
+  tags: contentTags,
+  cacheable: true,
+  params: z.object({ blogHandle: Reference }),
+  responses: { 200: StorefrontBlog, ...refusals },
+});
+
+export const listStorefrontArticles = defineRoute({
+  operationId: 'listStorefrontArticles',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/blogs/{blogHandle}/articles',
+  summary: 'List a blog’s articles',
+  description: 'Published ones, the newest first.',
+  tags: contentTags,
+  cacheable: true,
+  params: z.object({ blogHandle: Reference }),
+  query: z.object({
+    ...pageQuery,
+    tag: z.string().trim().min(1).max(60).optional().meta({ description: 'Case aside.' }),
+  }),
+  responses: { 200: StorefrontArticleList, ...refusals, 422: Problem },
+});
+
+export const getStorefrontArticle = defineRoute({
+  operationId: 'getStorefrontArticle',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/blogs/{blogHandle}/articles/{articleHandle}',
+  summary: 'Get an article',
+  description: 'One that is hidden, or published in the future, answers 404.',
+  tags: contentTags,
+  cacheable: true,
+  params: z.object({ blogHandle: Reference, articleHandle: Reference }),
+  responses: { 200: StorefrontArticle, ...refusals },
+});
+
+export const resolveStorefrontRedirect = defineRoute({
+  operationId: 'resolveStorefrontRedirect',
+  surface: 'storefront',
+  method: 'GET',
+  path: '/storefront/v1/redirects/resolve',
+  summary: 'Find where an old address leads',
+  description:
+    'For an address that shows nothing: the page of an address comes before any redirect.',
+  tags: contentTags,
+  cacheable: true,
+  query: z.object({
+    path: z.string().min(1).max(REDIRECT_PATH_MAX_LENGTH).meta({
+      description: 'The path as shoppers read it, decoded, without a query; case aside.',
+    }),
+  }),
+  responses: {
+    200: z
+      .object({
+        to: z.string().nullable().meta({
+          description: 'A path of the store or an `https` address, for a permanent redirect.',
+        }),
+      })
+      .meta({ id: 'StorefrontRedirect' }),
+    ...refusals,
+    422: Problem,
+  },
+});
+
+const formTags = ['Forms'];
+
+/** The longest message of the contact form. */
+export const CONTACT_MESSAGE_MAX_LENGTH = 5_000;
+
+export const submitContactForm = defineRoute({
+  operationId: 'submitContactForm',
+  surface: 'storefront',
+  method: 'POST',
+  path: '/storefront/v1/forms/contact',
+  summary: 'Send the store a message',
+  description:
+    'Emails it to the store’s contact address, and keeps it for 30 days. 429 after too many ' +
+    'messages from one address or to one store (CNT-006).',
+  tags: formTags,
+  body: z
+    .strictObject({
+      name: z.string().trim().min(1).max(120),
+      email: EmailAddress,
+      message: z.string().trim().min(1).max(CONTACT_MESSAGE_MAX_LENGTH),
+    })
+    .meta({ id: 'SubmitContactFormBody' }),
+  responses: { 202: null, ...refusals, 422: Problem, 429: Problem },
+});
+
+export const subscribeToNewsletter = defineRoute({
+  operationId: 'subscribeToNewsletter',
+  surface: 'storefront',
+  method: 'POST',
+  path: '/storefront/v1/forms/newsletter',
+  summary: 'Sign up for the newsletter',
+  description:
+    'Records the consent to marketing emails with its time and source, for a new customer or one ' +
+    'the store has (CNT-006, CUS-003). Always 202, which never tells whether the store knows the ' +
+    'email. 429 after too many from one address.',
+  tags: formTags,
+  body: z.strictObject({ email: EmailAddress }).meta({ id: 'SubscribeToNewsletterBody' }),
+  responses: { 202: null, ...refusals, 422: Problem, 429: Problem },
+});
+
 export const STOREFRONT_ROUTES = Object.freeze([
   getStorefrontStore,
   getStorefrontTheme,
@@ -701,4 +943,40 @@ export const STOREFRONT_ROUTES = Object.freeze([
   getStorefrontPolicy,
   getStorefrontSitemap,
   listStorefrontSitemapEntries,
+  listStorefrontPages,
+  getStorefrontPage,
+  listStorefrontBlogs,
+  getStorefrontBlog,
+  listStorefrontArticles,
+  getStorefrontArticle,
+  resolveStorefrontRedirect,
+] as const);
+
+export const openStorefront = defineRoute({
+  operationId: 'openStorefront',
+  surface: 'storefront',
+  method: 'POST',
+  path: '/storefront/v1/password',
+  summary: 'Give the password of a protected store',
+  description:
+    'For the platform’s storefront: the access key a visitor holds from then on (TEN-007). 403 ' +
+    'for a wrong password, and while the store asks for none. 429 after too many tries from one ' +
+    'address.',
+  tags: formTags,
+  body: z
+    .strictObject({ password: z.string().min(1).max(STOREFRONT_PASSWORD_MAX_LENGTH) })
+    .meta({ id: 'OpenStorefrontBody' }),
+  responses: {
+    200: z.object({ accessKey: z.string() }).meta({ id: 'StorefrontAccess' }),
+    ...refusals,
+    422: Problem,
+    429: Problem,
+  },
+});
+
+/** What a shopper sends with a store's forms: changes, so apart from the cacheable reads. */
+export const STOREFRONT_FORM_ROUTES = Object.freeze([
+  submitContactForm,
+  subscribeToNewsletter,
+  openStorefront,
 ] as const);

@@ -428,6 +428,7 @@ export function bulkTestbed(): BulkTestbed {
               tags: product.tags ?? [],
               seoTitle: product.seoTitle ?? null,
               seoDescription: product.seoDescription ?? null,
+              templateSuffix: null,
               publishedAt: null,
               version: 1,
               createdAt: product.createdAt,

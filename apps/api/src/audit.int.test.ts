@@ -167,6 +167,44 @@ function createAuditedMenu(): Promise<Reply> {
   });
 }
 
+const contentPath = (suffix: string) => `/admin/v1/stores/${merchant.storeId}${suffix}`;
+
+/** Something fresh of the store's content, by the path of its kind. */
+async function content(kind: '/pages' | '/blogs' | 'article' | '/redirects') {
+  const create = async (suffix: string, body: object) => {
+    const reply = await as(merchant.cookie)('POST', contentPath(suffix), body);
+    return { reply, path: contentPath(`${suffix}/${String(reply.body.id)}`) };
+  };
+  if (kind === '/redirects') return create(kind, { from: `/old-${randomUUID()}`, to: '/' });
+  if (kind !== 'article') return create(kind, { title: 'Audited' });
+  const { reply } = await create('/blogs', { title: 'Audited' });
+  return create(`/blogs/${String(reply.body.id)}/articles`, { title: 'Audited' });
+}
+
+/** Changes, or deletes, something fresh of the store's content at its version. */
+async function changeContent(method: 'PATCH' | 'DELETE', kind: '/pages' | '/blogs' | 'article') {
+  const { path } = await content(kind);
+  return harness.call(method, path, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': '"1"' },
+    ...(method === 'PATCH' ? { body: { title: 'Changed' } } : {}),
+  });
+}
+
+function auditedDomain(): Promise<Reply> {
+  return as(merchant.cookie)('POST', contentPath('/domains'), {
+    hostname: `${randomUUID()}.localhost`,
+  });
+}
+
+/** A fresh alternate template of the store's published theme. */
+async function alternateTemplate(): Promise<{ id: string; reply: Reply }> {
+  const { id } = await publishedTheme();
+  const name = `a${randomUUID().slice(0, 8)}`;
+  const body = { type: 'page', name };
+  return { id, reply: await as(merchant.cookie)('POST', themesPath(`/${id}/templates`), body) };
+}
+
 function createKey(): Promise<Reply> {
   return as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/publishable-keys`, {
     name: 'Audited',
@@ -388,6 +426,45 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const link = (reply.body.link as { id: string }).id;
     return as(merchant.cookie)('DELETE', themesPath(`/${id}/preview-links/${link}`));
   },
+  createThemeTemplate: async () => (await alternateTemplate()).reply,
+  deleteThemeTemplate: async () => {
+    const { id, reply } = await alternateTemplate();
+    return harness.call('DELETE', themesPath(`/${id}/templates/${String(reply.body.key)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': '"1"' },
+    });
+  },
+  createPage: async () => (await content('/pages')).reply,
+  updatePage: () => changeContent('PATCH', '/pages'),
+  deletePage: () => changeContent('DELETE', '/pages'),
+  createBlog: async () => (await content('/blogs')).reply,
+  updateBlog: () => changeContent('PATCH', '/blogs'),
+  deleteBlog: () => changeContent('DELETE', '/blogs'),
+  createArticle: async () => (await content('article')).reply,
+  updateArticle: () => changeContent('PATCH', 'article'),
+  deleteArticle: () => changeContent('DELETE', 'article'),
+  createRedirect: async () => (await content('/redirects')).reply,
+  deleteRedirect: async () => {
+    const { path } = await content('/redirects');
+    return as(merchant.cookie)('DELETE', path);
+  },
+  importRedirects: () =>
+    as(merchant.cookie)('POST', contentPath('/redirects/import'), { csv: '/a,/b' }),
+  createDomain: () => auditedDomain(),
+  deleteDomain: async () => {
+    const { body } = await auditedDomain();
+    return as(merchant.cookie)('DELETE', contentPath(`/domains/${String(body.id)}`));
+  },
+  verifyDomain: async () => {
+    const { body } = await auditedDomain();
+    return as(merchant.cookie)('POST', contentPath(`/domains/${String(body.id)}/verify`));
+  },
+  makeDomainPrimary: async () => {
+    // The free address, which is ready from the start.
+    const list = await as(merchant.cookie)('GET', contentPath('/domains'));
+    const [free] = list.body.data as { id: string }[];
+    return as(merchant.cookie)('POST', contentPath(`/domains/${String(free?.id)}/primary`));
+  },
   createMenu: () => createAuditedMenu(),
   replaceMenu: async () => {
     const { body } = await createAuditedMenu();
@@ -528,6 +605,19 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
   updateGeneralSettings: () => changeSettings('general', { legalName: 'Audited Lamps GmbH' }),
   updateCheckoutSettings: () => changeSettings('checkout', { termsRequired: true }),
+  updateStorefrontSettings: () => changeSettings('storefront', { homeTitle: 'Lamps' }),
+  launchStore: async () => {
+    // A store that was launched before answers as it is: getting one ready is another test's.
+    await system.query('update platform.stores set launched_at = now() where id = $1', [
+      merchant.storeUuid,
+    ]);
+    return as(merchant.cookie)('POST', storePath('/launch'));
+  },
+  addSampleData: async () => {
+    await as(merchant.cookie)('DELETE', storePath('/sample-data'));
+    return as(merchant.cookie)('POST', storePath('/sample-data'));
+  },
+  removeSampleData: () => as(merchant.cookie)('DELETE', storePath('/sample-data')),
   updateNotificationSettings: () => changeSettings('notifications', { senderName: 'The lamps' }),
   updateNotificationPreferences: () =>
     as(merchant.cookie)('PUT', storePath('/notifications/preferences'), { newOrder: false }),

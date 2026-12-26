@@ -16,6 +16,7 @@ function recordingRepository(): DomainRepository & { readonly rows: NewDomain[] 
       rows.push(domain);
       return Promise.resolve();
     },
+    hasOwnDomain: () => Promise.resolve(false),
     primaryHostnames: (_transaction, storeIds) =>
       Promise.resolve(
         new Map(

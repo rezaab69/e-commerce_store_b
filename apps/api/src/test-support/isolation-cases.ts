@@ -28,7 +28,8 @@ import { z } from 'zod';
  * cart with a line, a variant it can hold, and the token that proves the cart; and a customer with
  * an address and the token of a session; and a shipping zone with a rate, a tax rate, and a
  * discount with its code, which both stores write alike; a payment method; and an order
- * with the token of its page and a shipment; and a type of email, the same in every store.
+ * with the token of its page and a shipment; and a type of email, the same in every store; and a
+ * page, a blog with an article, a redirect, and a domain.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -47,6 +48,14 @@ const FIXTURE_IDENTIFIERS = [
   'collectionHandle',
   'menuId',
   'menuHandle',
+  'pageId',
+  'pageHandle',
+  'blogId',
+  'blogHandle',
+  'articleId',
+  'articleHandle',
+  'redirectId',
+  'domainId',
   'resource',
   'cartId',
   'lineId',
@@ -115,7 +124,7 @@ const VALID_BODIES: Readonly<
 export function namesStoreResource(route: RouteContract): boolean {
   return (
     storeScopeOf(route) === 'store-path' ||
-    /\{((product|collection|menu)Handle|cartId|orderToken)\}/.test(route.path)
+    /\{((product|collection|menu|page|blog)Handle|cartId|orderToken)\}/.test(route.path)
   );
 }
 

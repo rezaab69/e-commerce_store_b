@@ -7,5 +7,6 @@ export {
   ReturnedEmailProcessor,
   SignInCodeEmailProcessor,
 } from './interface/email-jobs.processor.ts';
+export { ContactMessagesSubscriber } from './interface/contact-messages.subscriber.ts';
 export { OrderEmailsSubscriber } from './interface/order-emails.subscriber.ts';
 export { NotificationsModule, NotificationsWorkerModule } from './notifications.module.ts';

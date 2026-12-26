@@ -262,6 +262,100 @@ export const NotificationSettings = z
   .object({ senderName, version: z.int().positive() })
   .meta({ id: 'NotificationSettings', description: 'How a store’s emails are sent (NTF-001).' });
 
+/** The longest home page title and description search engines show whole, with some room. */
+export const SEO_TITLE_MAX_LENGTH = 200;
+export const SEO_DESCRIPTION_MAX_LENGTH = 500;
+export const STOREFRONT_PASSWORD_MIN_LENGTH = 4;
+export const STOREFRONT_PASSWORD_MAX_LENGTH = 100;
+
+const plainText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .regex(/^[^\p{Cc}]*$/u);
+
+const storefrontSettings = {
+  homeTitle: plainText(SEO_TITLE_MAX_LENGTH).meta({
+    description:
+      'The title of the home page for search engines and shared links; the store’s name when empty.',
+  }),
+  homeDescription: plainText(SEO_DESCRIPTION_MAX_LENGTH).meta({
+    description: 'What search engines may show under it.',
+  }),
+  isPasswordEnabled: z.boolean().meta({
+    description:
+      'Whether visitors need the password to see the store (TEN-007). Launching the store turns it off.',
+  }),
+};
+
+export const StorefrontSettings = z
+  .object({
+    ...storefrontSettings,
+    hasPassword: z.boolean().meta({
+      description: 'Whether a password was set. It is kept as a hash and never shown.',
+    }),
+    version: z.int().positive(),
+  })
+  .meta({
+    id: 'StorefrontSettings',
+    description: 'Online store → Preferences (TEN-007, SFR-008).',
+  });
+
+const STOREFRONT_PATH = '/admin/v1/stores/{storeId}/settings/storefront';
+
+export const getStorefrontSettings = defineRoute({
+  operationId: 'getStorefrontSettings',
+  surface: 'admin',
+  method: 'GET',
+  path: STOREFRONT_PATH,
+  summary: 'Get the preferences of the online store',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: storeParams,
+  responses: { 200: StorefrontSettings, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const updateStorefrontSettings = defineRoute({
+  operationId: 'updateStorefrontSettings',
+  surface: 'admin',
+  method: 'PATCH',
+  path: STOREFRONT_PATH,
+  summary: 'Update the preferences of the online store',
+  description:
+    'Needs `If-Match` with the version read; 412 with the current settings when they changed ' +
+    'since. The settings groups of a store share one version. Turning the password on needs one, ' +
+    'now or from before. Another password locks out everybody who had the old one.',
+  tags,
+  permission: 'settings:write',
+  audit: 'settings.storefront_updated',
+  versioned: true,
+  params: storeParams,
+  body: z
+    .object({
+      ...storefrontSettings,
+      password: z
+        .string()
+        .min(STOREFRONT_PASSWORD_MIN_LENGTH)
+        .max(STOREFRONT_PASSWORD_MAX_LENGTH)
+        .meta({
+          description:
+            'What visitors are asked for. Shared with many, so not one you use elsewhere.',
+        }),
+    })
+    .partial()
+    .meta({ id: 'UpdateStorefrontSettingsRequest' }),
+  responses: {
+    200: StorefrontSettings,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    412: versionConflictOf(StorefrontSettings),
+    422: Problem,
+  },
+});
+
 const NOTIFICATIONS_PATH = '/admin/v1/stores/{storeId}/settings/notifications';
 
 export const getNotificationSettings = defineRoute({
@@ -362,6 +456,8 @@ export const SETTINGS_ROUTES = Object.freeze([
   updateCustomerAccountsSettings,
   getCheckoutSettings,
   updateCheckoutSettings,
+  getStorefrontSettings,
+  updateStorefrontSettings,
   getNotificationSettings,
   updateNotificationSettings,
   getTaxSettings,

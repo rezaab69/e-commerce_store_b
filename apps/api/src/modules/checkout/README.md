@@ -18,6 +18,6 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | What can be ordered | `application/draft.ts`      | Says everything that is missing at once, and refuses a total the shopper has not seen                                                                                        |
 | Starting            | `application/checkout.ts`   | One unit of work locks the cart with the order it becomes, holds stock and claims the discount; then the provider is asked. A payment that cannot start opens the cart again |
 | Completing          | `application/completing.ts` | `settle` may be called by anyone, any number of times, at the same time. It asks the provider outside a unit of work, and writes the order in one                            |
-| Triggers            | `interface/`                | The shopper's return, a payment's outcome event, the end of its time, and an hourly sweep, which also asks the providers what they still hold                                                                                    |
+| Triggers            | `interface/`                | The shopper's return, a payment's outcome event, the end of its time, and an hourly sweep, which also asks the providers what they still hold                                |
 
 Tests: `application/` on `test-support/testbed.ts`; `src/checkout.int.test.ts` races returns, checks and shoppers for the last unit against PostgreSQL; `e2e/tests/checkout.spec.ts` is journey J4.

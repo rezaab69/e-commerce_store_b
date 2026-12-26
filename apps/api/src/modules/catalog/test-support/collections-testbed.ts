@@ -398,6 +398,8 @@ export interface CollectionsTestbed {
   /** Available per tracked variant; a tracked variant not here has none. */
   readonly stock: Map<Uuid, number>;
   readonly events: RecordedCollectionEvent[];
+  /** The addresses that changed, as the content module hears of them. */
+  readonly moves: { readonly from: string; readonly to: string }[];
 }
 
 export function collectionsTestbed(): CollectionsTestbed {
@@ -418,7 +420,12 @@ export function collectionsTestbed(): CollectionsTestbed {
         return image === undefined ? [] : [[id, image] as const];
       }),
     );
+  const moves: { readonly from: string; readonly to: string }[] = [];
   const deps = {
+    moved: (moved: readonly { readonly from: string; readonly to: string }[]) => {
+      moves.push(...moved);
+      return Promise.resolve();
+    },
     clock: catalog.clock,
     ids: createUuidV7Generator(),
     collections: () => collections,
@@ -445,5 +452,6 @@ export function collectionsTestbed(): CollectionsTestbed {
     collections,
     stock,
     events,
+    moves,
   };
 }

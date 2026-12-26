@@ -47,7 +47,7 @@ function organizationBody(organization: OrganizationWithRole): OrganizationBody 
   };
 }
 
-function storeBody(store: StoreView): StoreBody {
+export function storeBody(store: StoreView): StoreBody {
   return {
     id: encodeTypeId(ID_PREFIXES.store, store.id),
     organizationId: encodeTypeId(ID_PREFIXES.organization, store.organizationId),

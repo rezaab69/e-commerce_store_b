@@ -2,6 +2,7 @@
 // validation, default resolution and migrations — for the API (P3-WP2), the editor and the
 // storefront runtime.
 export { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from './contrast.ts';
+export { type CssConstruct, forbiddenCss } from './custom-css.ts';
 export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
 export { checkThemePackage, type ThemePackage, type ThemePackageIssue } from './package.ts';
 export {
@@ -15,6 +16,14 @@ export {
   type ThemeManifest,
 } from './manifest.ts';
 export { type MigrateInstanceOptions, migrateInstance, type MigrationIssue } from './migrate.ts';
+export {
+  stylePresetPatch,
+  translatePresets,
+  withStylePreset,
+  presetSlug,
+  THEME_DEMO_TEMPLATES,
+  type ThemeDemoTemplate,
+} from './presets.ts';
 export {
   linkKey,
   NO_REFERENCES,
@@ -55,7 +64,9 @@ export {
   INSTANCE_KEY,
   INSTANCE_NAME_MAX,
   isTemplateKey,
+  SECTION_CATEGORIES,
   SECTION_GROUPS,
+  type SectionCategory,
   type SectionGroup,
   type SectionInstanceDocument,
   TEMPLATE_SCHEMA_VERSION,

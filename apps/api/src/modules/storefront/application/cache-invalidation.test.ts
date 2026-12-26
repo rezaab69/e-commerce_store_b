@@ -1,17 +1,26 @@
 import {
+  articleChanged,
+  blogChanged,
   collectionCreated,
   collectionDeleted,
   collectionUpdated,
+  domainPrimaryChanged,
+  domainRemoved,
+  domainVerified,
   type EventDefinition,
   type EventEnvelope,
   inventoryLevelChanged,
   menuCreated,
   menuDeleted,
   menuUpdated,
+  pageCreated,
+  pageDeleted,
+  pageUpdated,
   policyUpdated,
   productCreated,
   productDeleted,
   productUpdated,
+  redirectsChanged,
   storeCreated,
   storeStatusChanged,
   storeUpdated,
@@ -139,6 +148,37 @@ describe('what an event invalidates (storefront §8)', () => {
     ).resolves.toEqual([`theme:${theme}`]);
   });
 
+  it('drops a page, a blog with its lists, and what was said about redirects (P5-WP6)', async () => {
+    const id = '0190f8a4-3b2c-7d6e-8f00-00000000000b' as Uuid;
+    const page = encodeTypeId(ID_PREFIXES.page, id);
+    const blog = encodeTypeId(ID_PREFIXES.blog, id);
+    const article = encodeTypeId(ID_PREFIXES.article, id);
+    for (const definition of [pageCreated, pageUpdated, pageDeleted]) {
+      await expect(tagsOf(event(definition, { pageId: page, handle: 'about' }))).resolves.toEqual([
+        `page:${page}`,
+      ]);
+    }
+    await expect(tagsOf(event(blogChanged, { blogId: blog, handle: 'news' }))).resolves.toEqual([
+      `blog:${blog}`,
+    ]);
+    await expect(
+      tagsOf(event(articleChanged, { articleId: article, blogId: blog, handle: 'first' })),
+    ).resolves.toEqual([`article:${article}`, `blog:${blog}`]);
+    await expect(tagsOf(event(redirectsChanged, { storeId: store }))).resolves.toEqual([
+      `redirects:${store}`,
+    ]);
+    const domain = {
+      domainId: encodeTypeId(ID_PREFIXES.domain, '0190f8a4-3b2c-7d6e-8f00-00000000000b' as Uuid),
+      hostname: 'www.brand.com',
+    };
+    for (const definition of [domainVerified, domainRemoved, domainPrimaryChanged]) {
+      await expect(tagsOf(event(definition, domain))).resolves.toEqual([
+        `store:${store}`,
+        'host:www.brand.com',
+      ]);
+    }
+  });
+
   it('names the store, whose pages the CDN keeps under its tag', async () => {
     await expect(
       invalidationOf(event(menuUpdated, { menuId: menu, handle: 'main' }), {
@@ -164,6 +204,15 @@ describe('what an event invalidates (storefront §8)', () => {
       'menu.updated',
       'menu.deleted',
       'policy.updated',
+      'page.created',
+      'page.updated',
+      'page.deleted',
+      'blog.changed',
+      'article.changed',
+      'redirects.changed',
+      'domain.verified',
+      'domain.removed',
+      'domain.primary_changed',
     ]);
   });
 

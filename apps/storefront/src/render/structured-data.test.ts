@@ -1,3 +1,4 @@
+import { SAMPLE } from '@sb/theme-sdk/runtime';
 import { describe, expect, it } from 'vitest';
 
 import type { PageSubject } from './metadata.ts';
@@ -53,6 +54,39 @@ describe('the structured data of a store’s pages (P3.8.2)', () => {
           'query-input': 'required name=search_term_string',
         },
       },
+    ]);
+  });
+
+  it('describes an article, its author and where it sits (CNT-003)', () => {
+    const [article] = SAMPLE.articles;
+    const [page] = SAMPLE.pages;
+    if (article === undefined || page === undefined) throw new Error('Samples');
+    const url = `https://lamps.example/blogs/journal/${article.handle}`;
+    const [data, trail] = dataOf(['blogs', 'journal', article.handle], {
+      kind: 'article',
+      article,
+    });
+    expect(data).toMatchObject({
+      '@type': 'BlogPosting',
+      headline: article.title,
+      url,
+      datePublished: article.publishedAt,
+      author: { '@type': 'Person', name: 'Ada Lovelace' },
+      publisher: { '@type': 'Organization', name: 'Lamp Works' },
+      keywords: 'Workshop',
+    });
+    expect(trail).toMatchObject({
+      itemListElement: [{ name: 'Home' }, { name: 'Journal' }, { name: article.title, item: url }],
+    });
+    const [anonymous] = dataOf(['blogs', 'journal', article.handle], {
+      kind: 'article',
+      article: { ...article, authorName: null, image: null, excerpt: null, tags: [] },
+    });
+    expect(anonymous).toMatchObject({ author: { '@type': 'Organization' } });
+    expect(anonymous).not.toHaveProperty('keywords');
+    expect(dataOf(['blogs', 'journal'], { kind: 'blog', blog: SAMPLE.blog })).toHaveLength(1);
+    expect(dataOf(['pages', 'about'], { kind: 'page', page })).toMatchObject([
+      { itemListElement: [{ name: 'Home' }, { name: 'About us' }] },
     ]);
   });
 

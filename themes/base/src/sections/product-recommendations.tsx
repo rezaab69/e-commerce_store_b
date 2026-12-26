@@ -8,6 +8,7 @@ import { t } from '../text.ts';
 export const productRecommendations = defineSection({
   type: 'product-recommendations',
   name: 'sections.productRecommendations.name',
+  category: 'products',
   templates: ['product'],
   maxPerTemplate: 1,
   settings: {

@@ -9,6 +9,15 @@ const DRAFT = '0193b6d4-0000-7000-8000-000000000002' as Uuid;
 const LIGHTING = '0193b6d4-0000-7000-8000-000000000003' as Uuid;
 const HIDDEN = '0193b6d4-0000-7000-8000-000000000004' as Uuid;
 const PAGE = '0193b6d4-0000-7000-8000-000000000005' as Uuid;
+const HIDDEN_PAGE = '0193b6d4-0000-7000-8000-000000000006' as Uuid;
+const NEWS = '0193b6d4-0000-7000-8000-000000000007' as Uuid;
+
+/** One page and one blog that shoppers see. */
+const CONTENT = {
+  pages: (ids: readonly Uuid[]) =>
+    Promise.resolve(ids.includes(PAGE) ? [{ id: PAGE, handle: 'about-us' } as never] : []),
+  blogs: () => Promise.resolve([{ id: NEWS, handle: 'news' } as never]),
+};
 
 let next = 100;
 function node(
@@ -39,6 +48,8 @@ const MENU: ShownMenu = {
       ]),
     ]),
     node('About', { type: 'page', id: PAGE }),
+    node('Unwritten', { type: 'page', id: HIDDEN_PAGE }),
+    node('News', { type: 'blog', id: NEWS }),
     node('Blog', { type: 'url', url: 'https://blog.example.com' }),
     node('Search', { type: 'search' }),
   ],
@@ -54,6 +65,7 @@ function reads(menu: ShownMenu | null = MENU) {
         return Promise.resolve(menu);
       },
     },
+    content: CONTENT,
     catalog: {
       productsByIds: (ids) =>
         Promise.resolve(ids.includes(LAMP) ? [{ id: LAMP, handle: 'oak-lamp' }] : []),
@@ -84,16 +96,20 @@ describe('a menu as shoppers see it', () => {
           },
         ],
       },
+      { title: 'About', href: '/pages/about-us', items: [] },
+      { title: 'News', href: '/blogs/news', items: [] },
       { title: 'Blog', href: 'https://blog.example.com', items: [] },
       { title: 'Search', href: '/search', items: [] },
     ]);
   });
 
-  it('names every product and collection it links to in its tags, shown or not', async () => {
+  it('names everything it links to in its tags, shown or not', async () => {
     const shown = await reads().menus.menu(CONTEXT, { handle: 'main-menu' });
 
     expect(shown?.products.toSorted()).toEqual([LAMP, DRAFT].toSorted());
     expect(shown?.collections.toSorted()).toEqual([LIGHTING, HIDDEN].toSorted());
+    expect(shown?.pages).toEqual([PAGE, HIDDEN_PAGE]);
+    expect(shown?.blogs).toEqual([NEWS]);
   });
 
   it('encodes handles in the paths', async () => {
@@ -101,6 +117,7 @@ describe('a menu as shoppers see it', () => {
     const shown = await new StorefrontMenus({
       inStore: (_context, fn) => fn(),
       menus: { menu: () => Promise.resolve(menu) },
+      content: CONTENT,
       catalog: {
         productsByIds: () => Promise.resolve([{ id: LAMP, handle: 'lampe-größe' }]),
         collectionsByIds: () => Promise.resolve([]),

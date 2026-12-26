@@ -14,7 +14,7 @@ import type { ShownReference } from '../../catalog/index.ts';
 import type { ProductFilter } from '../../search/index.ts';
 import type { CollectionOrder, CollectionPosition } from '../application/storefront-reads.ts';
 
-type Entity = 'product' | 'collection' | 'menu';
+type Entity = 'product' | 'collection' | 'menu' | 'page' | 'blog' | 'article';
 
 const LIST_POSITIONS = {
   createdAt: z.tuple([z.iso.datetime(), z.uuid()]),

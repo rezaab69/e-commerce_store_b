@@ -59,6 +59,8 @@ export class HostMap {
   readonly #maxEntries: number;
   /** In order of last use, the oldest first. */
   readonly #entries = new Map<string, Entry>();
+  /** Raised whenever something is forgotten: an answer asked for before that is not kept. */
+  #generation = 0;
   /** One lookup at a time per hostname, shared by the requests that wait for it. */
   readonly #pending = new Map<string, Promise<StoreProfile | null>>();
 
@@ -96,8 +98,32 @@ export class HostMap {
     return lookup;
   }
 
+  /**
+   * Forgets what the invalidated `tags` name (P5.7.5): `store:<id>`, whatever its hostnames, and
+   * `host:<hostname>`, also that no store was there.
+   */
+  forget(tags: readonly string[]): void {
+    this.#generation += 1;
+    const gone = new Set(tags);
+    for (const [hostname, { store }] of this.#entries) {
+      if (gone.has(`host:${hostname}`) || (store !== null && gone.has(`store:${store.id}`))) {
+        this.#entries.delete(hostname);
+      }
+    }
+  }
+
+  /** Asks the API again about every hostname; what is kept serves only while it does not answer. */
+  expireAll(): void {
+    this.#generation += 1;
+    const now = this.#now();
+    for (const [hostname, entry] of this.#entries) {
+      this.#entries.set(hostname, { ...entry, expiresAt: Math.min(entry.expiresAt, now) });
+    }
+  }
+
   async #refresh(hostname: string, previous: Entry | undefined): Promise<StoreProfile | null> {
     let store: StoreProfile | null;
+    const generation = this.#generation;
     try {
       store = await this.#lookup(hostname);
     } catch (error) {
@@ -110,6 +136,7 @@ export class HostMap {
       }
       throw error;
     }
+    if (generation !== this.#generation) return store;
     const ttl = store === null ? this.#negativeTtlMs : this.#ttlMs;
     this.#touch(hostname, { store, expiresAt: this.#now() + ttl });
     return store;

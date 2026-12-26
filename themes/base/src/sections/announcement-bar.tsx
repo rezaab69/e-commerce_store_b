@@ -6,6 +6,7 @@ import { colorScheme } from '../settings.ts';
 export const announcementBar = defineSection({
   type: 'announcement-bar',
   name: 'sections.announcementBar.name',
+  category: 'banners',
   templates: ['group.header'],
   maxPerTemplate: 1,
   settings: {

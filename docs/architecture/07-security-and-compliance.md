@@ -42,7 +42,7 @@ The baseline is OWASP ASVS Level 2 (NFR-SEC-01). This document names the control
 | T2 | **Merchant account takeover** — credential stuffing, phishing | Argon2id hashing; breached-password check; rate limits and bot challenge; MFA; new-device alerts; session revocation; re-authentication for sensitive actions |
 | T3 | **Session theft or fixation** | `HttpOnly`, `Secure`, `__Host-` cookies; opaque tokens stored hashed; rotation at sign-in and privilege change; idle and absolute timeouts; strict content-security policy |
 | T4 | **Stored cross-site scripting** through product descriptions, pages, reviews | Server-side sanitization on write against an allow-list; framework escaping on output; a single audited component renders rich text; content-security policy |
-| T5 | **Malicious custom code** in a theme stealing shopper data | Custom HTML only in sandboxed frames with an opaque origin; custom CSS sanitized; no custom code on checkout, order-status or account pages |
+| T5 | **Malicious custom code** in a theme stealing shopper data | Custom HTML only in sandboxed frames with an opaque origin; custom CSS checked and refused when it can load or run code (storefront §15); no custom code on checkout, order-status or account pages |
 | T6 | **Cross-store cookie attacks** | Stores live on a separate registrable domain from the platform; that domain is registered on the Public Suffix List; cookies are host-only |
 | T7 | **Cross-site request forgery** against the admin | `SameSite` cookies; strict `Origin` allow-list; mandatory custom header on state-changing requests; no state change on `GET` |
 | T8 | **Checkout tampering** — altered prices or totals | Server-authoritative totals; the paid amount is verified with the provider before an order is created |
@@ -50,9 +50,9 @@ The baseline is OWASP ASVS Level 2 (NFR-SEC-01). This document names the control
 | T10 | **Server-side request forgery** through image-import URLs or webhook destinations | One hardened outbound fetcher (§6.5) for every user-supplied URL |
 | T11 | **Malicious uploads** — scripted SVG, disguised files, decompression bombs | Content sniffing; size and dimension limits; SVG sanitization; private originals; served from a separate domain with `nosniff` |
 | T12 | **Injection** | Parameterized queries only; validated, allow-listed sort and filter fields; no dynamic SQL from input |
-| T13 | **Domain takeover** — claiming someone else's domain, or dangling DNS after removal | Ownership proof by TXT record; one store per hostname; release on removal; periodic re-verification |
+| T13 | **Domain takeover** — claiming someone else's domain, or dangling DNS after removal | Ownership proof by a TXT record with the store's own secret; one verified store per hostname, held by a unique index; the platform's, private and blocked names (`DOMAINS_BLOCKED`) refused; release on removal, when the store closes, and three days after the proof is gone (P5-WP7; infrastructure §5). The edge gets certificates only for hostnames with a store |
 | T14 | **Resource exhaustion** by one tenant or an attacker | Edge WAF and rate limits; per-store API limits and job concurrency caps; query timeouts; bounded lists; CDN caching |
-| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch; abuse signals and takedown workflow; per-store outbound email limits (since P4-WP10 a test email goes only to whoever asks for it, 20 per store and hour); spam protection on forms |
+| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch (the launch refuses otherwise, P5-WP9); abuse signals and takedown workflow; per-store outbound email limits (since P4-WP10 a test email goes only to whoever asks for it, 20 per store and hour); spam protection on forms (P5-WP6: limits per address and store, and a hidden field) |
 | T16 | **Insider misuse** | Least-privilege staff roles; single sign-on with MFA; impersonation with reason, time limit and audit; alerts on unusual access |
 | T17 | **Secret leakage** in code, logs or responses | Secret manager; envelope encryption; log redaction with tests; secret scanning; write-only credential fields |
 | T18 | **Supply-chain compromise** | Lockfile and pinned versions; dependency scanning; restricted install scripts; software bill of materials; minimal, non-root container images |
@@ -152,6 +152,8 @@ The fetcher is `apps/api/src/runtime/security/outbound-fetcher.ts` (P2-WP7). It 
 ### 6.6 Rate limiting and bots
 
 Edge rules protect against volumetric attacks; application limits are per store and per client ([API design §8](04-api-design.md#8-rate-limiting)). Sign-up, sign-in, password reset, one-time codes, contact forms and newsletter sign-up are bot-protected.
+
+The contact form and the newsletter (P5-WP6) take a burst of 5 and then 10 an hour from one address, and in all a burst of 30 and 60 an hour (contact) or 100 and 600 (newsletter) per store, so that a flood stops whatever addresses it comes from. The password of a store that is not open yet takes the same per address, and in all a burst of 100 and 600 an hour. A field no person sees, filled in, makes the storefront drop the message without a word. Both answer the same whatever is known about the email address.
 
 ### 6.7 Errors and logs
 

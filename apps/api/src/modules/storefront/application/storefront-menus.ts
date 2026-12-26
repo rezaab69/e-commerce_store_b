@@ -1,11 +1,10 @@
 // Menus for a storefront (P3-WP6; API design §10.3): a menu of the content module with every link
-// resolved to where it goes. The catalog decides what shoppers may see: an item that links to a
-// product or collection they cannot see is left out with its children, and so is a link to a page
-// or blog until content has them (P5).
+// resolved to where it goes. The catalog and the content decide what shoppers may see: an
+// item that links to something they cannot see is left out with its children.
 import type { Uuid } from '@sb/core';
 
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
-import type { ShownMenuItem, ShownMenus } from '../../content/index.ts';
+import type { ShownContent, ShownMenuItem, ShownMenus } from '../../content/index.ts';
 
 type InStore = <T>(context: StoreContext, fn: () => Promise<T>) => Promise<T>;
 
@@ -19,6 +18,7 @@ interface Handled {
 export interface StorefrontMenuDependencies {
   readonly inStore: InStore;
   readonly menus: Pick<ShownMenus, 'menu'>;
+  readonly content: Pick<ShownContent, 'pages' | 'blogs'>;
   /** What shoppers may see, as `StorefrontCatalog` decides it. */
   readonly catalog: {
     productsByIds(ids: readonly Uuid[]): Promise<readonly Handled[]>;
@@ -40,11 +40,16 @@ export interface ResolvedMenu {
   /** Every product and collection the menu links to, shown or not: their changes change it. */
   readonly products: readonly Uuid[];
   readonly collections: readonly Uuid[];
+  readonly pages: readonly Uuid[];
+  readonly blogs: readonly Uuid[];
 }
 
 const FIXED_PATHS = { home: '/', search: '/search', collections: '/collections' } as const;
 
-function linked(items: readonly ShownMenuItem[], type: 'product' | 'collection'): Uuid[] {
+function linked(
+  items: readonly ShownMenuItem[],
+  type: 'product' | 'collection' | 'page' | 'blog',
+): Uuid[] {
   return items.flatMap((item) => [
     ...(item.link.type === type ? [item.link.id] : []),
     ...linked(item.items, type),
@@ -65,9 +70,13 @@ export class StorefrontMenus {
       if (menu === null) return null;
       const products = [...new Set(linked(menu.items, 'product'))];
       const collections = [...new Set(linked(menu.items, 'collection'))];
-      const [shownProducts, shownCollections] = await Promise.all([
+      const pages = [...new Set(linked(menu.items, 'page'))];
+      const blogs = [...new Set(linked(menu.items, 'blog'))];
+      const [shownProducts, shownCollections, shownPages, shownBlogs] = await Promise.all([
         products.length === 0 ? [] : this.#deps.catalog.productsByIds(products),
         collections.length === 0 ? [] : this.#deps.catalog.collectionsByIds(collections),
+        this.#deps.content.pages(pages),
+        blogs.length === 0 ? [] : this.#deps.content.blogs(),
       ]);
       const paths = new Map<Uuid, string>([
         ...shownProducts.map(
@@ -75,6 +84,12 @@ export class StorefrontMenus {
         ),
         ...shownCollections.map(
           ({ id, handle }) => [id, `/collections/${encodeURIComponent(handle)}`] as const,
+        ),
+        ...shownPages.map(
+          ({ id, handle }) => [id, `/pages/${encodeURIComponent(handle)}`] as const,
+        ),
+        ...shownBlogs.map(
+          ({ id, handle }) => [id, `/blogs/${encodeURIComponent(handle)}`] as const,
         ),
       ]);
       const resolve = (items: readonly ShownMenuItem[]): ResolvedMenuItem[] =>
@@ -92,12 +107,9 @@ export class StorefrontMenus {
               break;
             case 'product':
             case 'collection':
-              href = paths.get(link.id);
-              break;
             case 'page':
             case 'blog':
-              // Pages and blogs come with content (P5).
-              href = undefined;
+              href = paths.get(link.id);
               break;
           }
           return href === undefined
@@ -111,6 +123,8 @@ export class StorefrontMenus {
         items: resolve(menu.items),
         products,
         collections,
+        pages,
+        blogs,
       };
     });
   }

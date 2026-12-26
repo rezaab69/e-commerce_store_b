@@ -1,8 +1,12 @@
+import { LAUNCH_CHECKS } from '@sb/contracts';
 import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
+import { LaunchStore } from './launch.ts';
+import { LaunchChecks } from './launch-checks.ts';
 import { StoreSender } from './notification-settings.ts';
+import { StorefrontDoor } from './storefront-settings.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
 import { inertTransaction } from '../../../../test/inert-transaction.ts';
 
@@ -296,5 +300,109 @@ describe('the tax settings (TAX-001, TAX-002)', () => {
       address: { line1: '', line2: '', city: '', region: 'Bavaria', postalCode: '' },
     });
     await expect(useCases.getTaxSettings.storeRegion()).resolves.toBe('Bavaria');
+  });
+});
+
+describe('the preferences of the online store (TEN-007)', () => {
+  it('describe the home page and ask for a password once there is one', async () => {
+    const { bed, useCases, storeId } = await world();
+    const update = (version: number, changes: object) =>
+      useCases.updateStorefrontSettings.execute(storeId, version, changes);
+
+    await expect(update(1, { isPasswordEnabled: true })).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'validation_error', issues: [{ path: 'password', code: 'required' }] },
+    });
+    await expect(
+      update(1, { isPasswordEnabled: true, password: 'open up', homeTitle: 'Lamps' }),
+    ).resolves.toMatchObject({
+      value: { kind: 'updated', settings: { homeTitle: 'Lamps', passwordHash: 'hash of open up' } },
+    });
+    expect(bed.store.events.map(({ type }) => type)).toContain('store.updated');
+    // Turned off, the password is kept for the next time.
+    await update(2, { isPasswordEnabled: false });
+    await expect(update(3, { isPasswordEnabled: true })).resolves.toMatchObject({
+      value: { kind: 'updated', settings: { isPasswordEnabled: true } },
+    });
+    await expect(update(1, { homeTitle: 'Late' })).resolves.toMatchObject({
+      value: { kind: 'conflict', current: { version: 4 } },
+    });
+    await expect(useCases.updateStorefrontSettings.execute(nowhere, 1, {})).resolves.toMatchObject({
+      error: { code: 'not_found' },
+    });
+    await expect(useCases.getStorefrontSettings.execute()).resolves.toMatchObject({ version: 4 });
+  });
+
+  it('give a visitor with the password a key that another password makes void', async () => {
+    const { bed, useCases, storeId } = await world();
+    const door = new StorefrontDoor({
+      settings: bed.deps.settings,
+      passwords: bed.deps.passwords,
+      accessKeyOf: (id, hash) => `${id} ${hash}`,
+    });
+    await expect(door.current(storeId)).resolves.toEqual({
+      home: { title: null, description: null },
+      accessKey: null,
+    });
+    await expect(door.open(storeId, 'anything')).resolves.toBeNull();
+
+    await useCases.updateStorefrontSettings.execute(storeId, 1, {
+      isPasswordEnabled: true,
+      password: 'open up',
+      homeDescription: 'Handmade lamps.',
+    });
+    const key = await door.open(storeId, 'open up');
+    await expect(door.current(storeId)).resolves.toEqual({
+      home: { title: null, description: 'Handmade lamps.' },
+      accessKey: key,
+    });
+    await expect(door.open(storeId, 'wrong')).resolves.toBeNull();
+    await useCases.updateStorefrontSettings.execute(storeId, 2, { password: 'another' });
+    expect((await door.current(storeId)).accessKey).not.toBe(key);
+  });
+});
+
+describe('the launch (TEN-007, TEN-008)', () => {
+  it('needs every check and a verified email, then opens the store once', async () => {
+    const { bed, useCases, storeId } = await world();
+    const account = { id: ada, email: 'ada@example.com', name: 'Ada', locale: 'en', active: true };
+    bed.accounts.accounts.set(ada, { ...account, emailVerified: false });
+    const passed = new Set(['products', 'payments', 'shipping']);
+    const checks = new LaunchChecks();
+    for (const check of LAUNCH_CHECKS) {
+      checks.register(check, () => Promise.resolve(passed.has(check)));
+    }
+    const launch = new LaunchStore(bed.deps, checks);
+    await useCases.updateStorefrontSettings.execute(storeId, 1, {
+      isPasswordEnabled: true,
+      password: 'open up',
+    });
+
+    await expect(launch.execute(storeId, ada)).resolves.toMatchObject({
+      ok: false,
+      error: {
+        code: 'conflict',
+        issues: [
+          { path: 'policies', code: 'not_ready' },
+          { path: 'email', code: 'not_verified' },
+        ],
+      },
+    });
+    passed.add('policies');
+    bed.accounts.accounts.set(ada, { ...account, emailVerified: true });
+    const launched = await launch.execute(storeId, ada);
+    expect(launched).toMatchObject({ ok: true, value: { id: storeId } });
+    expect(launched.ok && launched.value.launchedAt).toBeInstanceOf(Date);
+    await expect(useCases.getStorefrontSettings.execute()).resolves.toMatchObject({
+      isPasswordEnabled: false,
+    });
+    // Again, whatever the checks say by now, nothing changes.
+    passed.clear();
+    const updates = bed.store.events.length;
+    await expect(launch.execute(storeId, ada)).resolves.toEqual(launched);
+    expect(bed.store.events).toHaveLength(updates);
+    await expect(launch.execute(nowhere, ada)).resolves.toMatchObject({
+      error: { code: 'not_found' },
+    });
   });
 });

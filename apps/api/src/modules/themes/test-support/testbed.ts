@@ -170,6 +170,23 @@ class InMemoryThemes implements ThemeRepository {
     return Promise.resolve(this.#change(id, expectedVersion, { settings }, now));
   }
 
+  insertTemplate(
+    instanceId: Uuid,
+    { key, document }: { readonly key: string; readonly document: JsonObject },
+    now: Date,
+  ): Promise<boolean> {
+    const templates = this.documents.get(instanceId);
+    if (templates === undefined || templates.has(key)) return Promise.resolve(false);
+    templates.set(key, { key, document, version: 1, updatedAt: now });
+    return Promise.resolve(true);
+  }
+
+  deleteTemplate(instanceId: Uuid, key: string, expectedVersion: number): Promise<boolean> {
+    const templates = this.documents.get(instanceId);
+    if (templates?.get(key)?.version !== expectedVersion) return Promise.resolve(false);
+    return Promise.resolve(templates.delete(key));
+  }
+
   templates(instanceId: Uuid): Promise<TemplateRecord[]> {
     return Promise.resolve(
       [...(this.documents.get(instanceId)?.values() ?? [])].sort((a, b) =>
@@ -257,6 +274,10 @@ class InMemoryThemes implements ThemeRepository {
   deleteInstance(id: Uuid): Promise<void> {
     this.#delete(id);
     return Promise.resolve();
+  }
+
+  hasRevisions() {
+    return Promise.resolve(this.kept.length > 0);
   }
 
   addRevision({

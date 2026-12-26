@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 
 import type { StorefrontClient } from './data/client.ts';
-import type { TemplateKey } from './document/template.ts';
+import type { SectionCategory, TemplateKey } from './document/template.ts';
 import type { ResolvedSettings, SettingsSchema, StoredSettings } from './settings.ts';
 import type { MessageTree } from './text.ts';
 
@@ -47,7 +47,10 @@ export type PresetBlock<B> =
     ? { readonly type: T; readonly settings?: StoredSettings<S> }
     : never;
 
-/** A starting configuration the editor offers when a section is added. */
+/**
+ * A starting configuration the editor offers when a section is added. Its text may be keys of the
+ * theme's text, which the editor writes out in the merchant's language (`translatePresets`).
+ */
 export interface SectionPreset<S extends SettingsSchema, B> {
   readonly name: string;
   readonly settings?: StoredSettings<S>;
@@ -59,6 +62,8 @@ export interface RouteResource {
   readonly type: 'product' | 'collection' | 'page' | 'blog' | 'article' | 'policy';
   readonly id: string;
   readonly handle: string;
+  /** Of an article: its blog. */
+  readonly blog?: { readonly id: string; readonly handle: string };
 }
 
 /**
@@ -113,6 +118,7 @@ export interface AnySectionDefinition {
   readonly kind: 'section';
   readonly type: string;
   readonly name: string;
+  readonly category?: SectionCategory;
   readonly settings: SettingsSchema;
   readonly blocks: readonly BlockDefinition[];
   readonly maxBlocks?: number;
@@ -149,6 +155,8 @@ export interface SectionInput<
   readonly type: T;
   /** A translation key of the theme's editor catalog, or text. */
   readonly name: string;
+  /** Where the editor's catalog of sections offers it. */
+  readonly category?: SectionCategory;
   readonly settings?: S;
   /** The blocks the section accepts. */
   readonly blocks?: B;

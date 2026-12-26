@@ -128,7 +128,9 @@ describe('the app shell', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' });
     expect(within(navigation).queryByRole('link', { name: 'Settings' })).toBeNull();
     expect(within(navigation).queryByRole('link', { name: 'General' })).toBeNull();
-    expect(screen.getByText('Nothing to do here yet')).toBeTruthy();
+    // The setup guide, but nothing in it they could do.
+    const guide = await screen.findByRole('region', { name: 'Set up your store' });
+    expect(within(guide).queryAllByRole('link')).toEqual([]);
 
     await router.navigate({
       to: '/stores/$storeId/settings/general',
@@ -155,9 +157,10 @@ describe('the app shell', () => {
     const navigation = screen.getByRole('navigation', { name: 'Main' });
     expect(within(navigation).getByRole('link', { name: 'General' })).toBeTruthy();
     expect(within(navigation).queryByRole('link', { name: 'Staff & permissions' })).toBeNull();
-    // Next steps are changes; reading the settings is not one.
-    expect(screen.queryByText('Add your business details')).toBeNull();
-    expect(screen.getByText('Nothing to do here yet')).toBeTruthy();
+    // The guide says how far the store is; its steps are changes, and so is the launch.
+    const guide = await screen.findByRole('region', { name: 'Set up your store' });
+    expect(within(guide).queryAllByRole('link')).toEqual([]);
+    expect(within(guide).queryByRole('button', { name: 'Launch store' })).toBeNull();
 
     await router.navigate({
       to: '/stores/$storeId/settings/staff',

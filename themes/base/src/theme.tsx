@@ -8,116 +8,23 @@
 // the prices include tax (1.7.0). A product form sent before the page's script runs names
 // what was picked (1.7.1). The cart takes a discount code (1.8.0)
 // and leads to the checkout (1.9.0). Sections mark where their settings show for the editor, and
-// colors name those they are read on (1.11.0).
-import { defineTheme, s } from '@sb/theme-sdk';
+// colors name those they are read on (1.11.0). The logo, favicon, social image and links, buttons
+// and custom CSS are global settings, and sections come with more presets (1.12.0). Blogs and articles have their pages, and
+// there are sections for testimonials, questions, video, pictures, logos, a countdown, one product,
+// articles, a contact form, the newsletter and a map (1.12.0).
+import { defineTheme } from '@sb/theme-sdk';
 
-import { announcementBar } from './sections/announcement-bar.tsx';
-import { collectionBanner } from './sections/collection-banner.tsx';
-import { collectionGrid } from './sections/collection-grid.tsx';
-import { collectionList } from './sections/collection-list.tsx';
-import { collectionProducts } from './sections/collection-products.tsx';
-import { featuredCollection } from './sections/featured-collection.tsx';
-import { footer } from './sections/footer.tsx';
+import { settings } from './global-settings.ts';
 import { header } from './sections/header.tsx';
-import { hero } from './sections/hero.tsx';
-import { imageWithText } from './sections/image-with-text.tsx';
-import { mainCart } from './sections/main-cart.tsx';
-import { mainPage } from './sections/main-page.tsx';
-import { mainSearch } from './sections/main-search.tsx';
-import { multiColumn } from './sections/multi-column.tsx';
-import { notFound } from './sections/not-found.tsx';
-import { productMain } from './sections/product-main.tsx';
-import { productRecommendations } from './sections/product-recommendations.tsx';
-import { richText } from './sections/rich-text.tsx';
 import { COLOR_SCHEMES } from './settings.ts';
+import { sharedSections } from './shared-sections.ts';
 import { baseStyles } from './styles/base.ts';
 import { LOCALES } from './text.ts';
 
 export const theme = defineTheme({
   name: 'base',
-  version: '1.11.0',
-  settings: {
-    colorBackground: s.color({
-      label: 'settings.colorBackground',
-      group: 'colors',
-      default: '#ffffff',
-    }),
-    colorSurface: s.color({ label: 'settings.colorSurface', group: 'colors', default: '#f3f4f6' }),
-    colorText: s.color({
-      label: 'settings.colorText',
-      group: 'colors',
-      default: '#111827',
-      contrastWith: ['colorBackground', 'colorSurface'],
-    }),
-    colorAccent: s.color({ label: 'settings.colorAccent', group: 'colors', default: '#1d4ed8' }),
-    colorAccentText: s.color({
-      label: 'settings.colorAccentText',
-      group: 'colors',
-      default: '#ffffff',
-      contrastWith: ['colorAccent'],
-    }),
-    // From the curated catalog (1.4.0); the system's own fonts download nothing.
-    fontBody: s.font({ label: 'settings.fontBody', group: 'typography', default: 'system-sans' }),
-    fontHeading: s.font({
-      label: 'settings.fontHeading',
-      group: 'typography',
-      default: 'system-sans',
-    }),
-    fontScale: s.range({
-      label: 'settings.fontScale',
-      group: 'typography',
-      min: 90,
-      max: 125,
-      step: 5,
-      unit: '%',
-      default: 100,
-    }),
-    headingScale: s.range({
-      label: 'settings.headingScale',
-      group: 'typography',
-      min: 1.1,
-      max: 1.4,
-      step: 0.05,
-      default: 1.25,
-    }),
-    headingWeight: s.select({
-      label: 'settings.headingWeight',
-      group: 'typography',
-      options: [
-        { value: '400', label: 'settings.headingWeights.regular' },
-        { value: '600', label: 'settings.headingWeights.semibold' },
-        { value: '700', label: 'settings.headingWeights.bold' },
-      ],
-      default: '700',
-    }),
-    pageWidth: s.range({
-      label: 'settings.pageWidth',
-      group: 'layout',
-      min: 60,
-      max: 120,
-      step: 10,
-      unit: 'rem',
-      default: 80,
-    }),
-    sectionSpacing: s.range({
-      label: 'settings.sectionSpacing',
-      group: 'layout',
-      min: 16,
-      max: 96,
-      step: 8,
-      unit: 'px',
-      default: 56,
-    }),
-    radius: s.range({
-      label: 'settings.radius',
-      group: 'layout',
-      min: 0,
-      max: 24,
-      step: 2,
-      unit: 'px',
-      default: 6,
-    }),
-  },
+  version: '1.12.0',
+  settings,
   // Each meets WCAG AA contrast in every color scheme (src/theme.test.tsx).
   stylePresets: [
     { name: 'stylePresets.classic', settings: {} },
@@ -135,28 +42,53 @@ export const theme = defineTheme({
         fontHeading: 'fraunces',
       },
     },
+    {
+      name: 'stylePresets.sand',
+      settings: {
+        colorBackground: '#fffbf5',
+        colorSurface: '#f3e9dc',
+        colorText: '#3b2f2a',
+        colorAccent: '#9a3412',
+        colorAccentText: '#ffffff',
+        headingWeight: '400',
+        radius: 0,
+        buttonCase: 'uppercase',
+        fontHeading: 'playfair-display',
+        fontBody: 'source-serif-4',
+      },
+    },
+    {
+      name: 'stylePresets.forest',
+      settings: {
+        colorBackground: '#f7faf5',
+        colorSurface: '#e3ecdc',
+        colorText: '#1c2b1f',
+        colorAccent: '#256d3f',
+        colorAccentText: '#ffffff',
+        radius: 16,
+        buttonRadius: 40,
+        fontBody: 'inter',
+        fontHeading: 'inter',
+      },
+    },
+    {
+      name: 'stylePresets.studio',
+      settings: {
+        colorBackground: '#ffffff',
+        colorSurface: '#f4f4f5',
+        colorText: '#09090b',
+        colorAccent: '#18181b',
+        colorAccentText: '#ffffff',
+        headingScale: 1.35,
+        radius: 2,
+        sectionSpacing: 72,
+        fontBody: 'inter',
+        fontHeading: 'inter',
+      },
+    },
   ],
   colorSchemes: COLOR_SCHEMES,
   locales: LOCALES,
   styles: baseStyles,
-  sections: [
-    announcementBar,
-    header,
-    footer,
-    hero,
-    featuredCollection,
-    collectionList,
-    imageWithText,
-    richText,
-    multiColumn,
-    productMain,
-    productRecommendations,
-    collectionBanner,
-    collectionProducts,
-    collectionGrid,
-    mainSearch,
-    mainPage,
-    mainCart,
-    notFound,
-  ],
+  sections: [header, ...sharedSections],
 });

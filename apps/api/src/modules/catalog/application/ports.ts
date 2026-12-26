@@ -43,6 +43,8 @@ interface ProductFields {
   readonly tags: readonly string[];
   readonly seoTitle: string | null;
   readonly seoDescription: string | null;
+  /** The alternate template it is shown with (THM-010); null for the usual one. */
+  readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
 }
 
@@ -176,6 +178,11 @@ export interface ProductLimits {
   allowsMore(storeId: Uuid, products: number, adding: number): Promise<Result<void, AppError>>;
 }
 
+/** Paths before and after a handle changed, such as `/products/lamp`. */
+export type MovedListener = (
+  moves: readonly { readonly from: string; readonly to: string }[],
+) => Promise<void>;
+
 export interface CatalogDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -185,6 +192,8 @@ export interface CatalogDependencies {
   readonly richText: RichTextSanitizer;
   readonly events: ProductEvents;
   readonly limits: ProductLimits;
+  /** Hears of addresses that changed, in the unit of the change (CNT-004). */
+  readonly moved: MovedListener;
   /** Other modules that keep something per variant (`VariantListenerRegistry`). */
   readonly variantListeners: VariantListener;
   /** The most variants a product may have (CAT-002): 100 unless configured. */

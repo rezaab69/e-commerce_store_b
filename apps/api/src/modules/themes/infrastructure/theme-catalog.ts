@@ -10,14 +10,20 @@ import { isDeepStrictEqual } from 'node:util';
 
 import { type Clock, invariant, type Uuid } from '@sb/core';
 import { type RuntimeDatabase, themes, themeVersions } from '@sb/db';
+import { ATELIER_THEME } from '@sb/theme-atelier/package';
 import { BASE_THEME } from '@sb/theme-base/package';
+import { BAZAAR_THEME } from '@sb/theme-bazaar/package';
 import { checkThemePackage, type ThemePackage } from '@sb/theme-sdk/document';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import type { CatalogEntry, ThemeCatalog } from '../application/ports.ts';
 
 /** The first-party themes this build of the platform ships (THM-001). */
-const FIRST_PARTY_THEMES: readonly ThemePackage[] = Object.freeze([BASE_THEME]);
+const FIRST_PARTY_THEMES: readonly ThemePackage[] = Object.freeze([
+  BASE_THEME,
+  ATELIER_THEME,
+  BAZAAR_THEME,
+]);
 
 export interface ThemeCatalogOptions {
   readonly packages?: readonly ThemePackage[];

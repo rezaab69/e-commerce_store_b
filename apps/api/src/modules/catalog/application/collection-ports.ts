@@ -9,7 +9,7 @@ import type {
   CollectionSortOrder,
   RulesMatch,
 } from '../domain/collection-rules.ts';
-import type { CatalogMedia, ProductStatus } from './ports.ts';
+import type { CatalogMedia, MovedListener, ProductStatus } from './ports.ts';
 
 /** A collection's own fields, as the use cases store them. */
 export interface CollectionState {
@@ -23,6 +23,8 @@ export interface CollectionState {
   readonly imageMediaId: Uuid | null;
   readonly seoTitle: string | null;
   readonly seoDescription: string | null;
+  /** The alternate template it is shown with (THM-010); null for the usual one. */
+  readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
   /** Moves when the rules or how they combine change. */
   readonly rulesRevision: number;
@@ -182,5 +184,7 @@ export interface CollectionDependencies {
   readonly media: CatalogMedia;
   readonly richText: { sanitize(html: string): string };
   readonly events: CollectionEvents;
+  /** Hears of addresses that changed, in the unit of the change (CNT-004). */
+  readonly moved: MovedListener;
   readonly stock: CollectionStock;
 }

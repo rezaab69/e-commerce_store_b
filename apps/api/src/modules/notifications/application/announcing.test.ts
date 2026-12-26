@@ -2,7 +2,7 @@ import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { notificationTestbed, ORDER, person, SHIPMENT, STORE } from '../test-support/testbed.ts';
-import { AnnounceOrders, type OrderNews } from './announcing.ts';
+import { AnnounceContact, AnnounceOrders, type OrderNews } from './announcing.ts';
 
 const EVENT = '0193a9c4-1a2b-7c3d-8e4f-0000000000e1' as Uuid;
 const placed: OrderNews = {
@@ -75,5 +75,26 @@ describe('the emails about an event (NTF-001)', () => {
         detailId: SHIPMENT,
       },
     ]);
+  });
+});
+
+describe('a message of the contact form (CNT-006)', () => {
+  const MESSAGE = '0193a9c4-1a2b-7c3d-8e4f-0000000000c1' as Uuid;
+
+  it('goes to the store’s contact address, once', async () => {
+    const { deps, asked, requested } = announcing();
+    const contact = new AnnounceContact(deps);
+    expect(await contact.execute(STORE, MESSAGE)).toBe(1);
+    expect(await contact.execute(STORE, MESSAGE)).toBe(0);
+    expect(asked()).toEqual([['staff_contact_message', 'hello@lamps.example.com']]);
+    expect(requested).toHaveLength(1);
+  });
+
+  it('goes to the owners of a store without one', async () => {
+    const { deps, store, asked } = announcing();
+    store.contactEmail = '';
+    store.staff = [person('owner@example.com', true), person('bob@example.com')];
+    await new AnnounceContact(deps).execute(STORE, MESSAGE);
+    expect(asked()).toEqual([['staff_contact_message', 'owner@example.com']]);
   });
 });

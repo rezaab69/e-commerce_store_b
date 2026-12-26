@@ -13,6 +13,7 @@ import {
 } from '@sb/theme-sdk';
 
 import { textBlock } from '../blocks/text.ts';
+import { SocialLinks, socialLinksStyles } from '../components/social-links.tsx';
 import { POLICY_TITLES } from '../policies.ts';
 import { colorScheme } from '../settings.ts';
 import { t } from '../text.ts';
@@ -82,6 +83,7 @@ export const footer = defineSection({
         ))}
       </div>
       <div className="page-width footer__bottom">
+        <SocialLinks />
         <Policies linked={data?.items.map(({ href }) => href) ?? []} />
         <p>{t('general.copyright', { store: currentStore().name })}</p>
         {settings.text === null ? null : <p {...editable('text')}>{settings.text}</p>}
@@ -89,6 +91,7 @@ export const footer = defineSection({
     </footer>
   ),
   styles: css`
+    ${socialLinksStyles}
     .footer__inner {
       display: grid;
       gap: 2rem;

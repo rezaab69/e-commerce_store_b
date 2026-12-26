@@ -11,6 +11,7 @@ import {
   loadStore,
   loadTemplate,
   NOT_FOUND_ROUTE,
+  templateKeyOf,
   type StoreSnapshot,
 } from './page-data.ts';
 import { matchRoute } from './routes.ts';
@@ -352,6 +353,47 @@ describe('loadPage', () => {
     }
   });
 
+  it('shows a resource with the alternate template it names, if the theme has it (THM-010)', async () => {
+    const gift = { schemaVersion: 1, sections: { note: { type: 'rich-text' } }, order: ['note'] };
+    const pageWith = async (templates: readonly string[], suffix: string) => {
+      const routes = {
+        ...BASE_ROUTES,
+        '/theme': ok({ ...THEME, templates }),
+        '/theme/templates/product.gift': ok(template('product.gift', gift)),
+        '/products/desk-lamp': ok({ ...PRODUCT, templateSuffix: suffix }),
+      };
+      const snapshot = await snapshotOf(routes);
+      const { api, storefront } = apiWith(routes);
+      return loadPage(
+        api,
+        storefront,
+        snapshot,
+        { match: matchRoute(['products', 'desk-lamp']), path: '/products/desk-lamp', query: {} },
+        () => undefined,
+      );
+    };
+    expect(await pageWith([...THEME.templates, 'product.gift'], 'gift')).toMatchObject({
+      route: { templateKey: 'product.gift' },
+      template: { sections: [{ type: 'rich-text' }] },
+    });
+    expect(await pageWith([...THEME.templates, 'product.gift'], 'gone')).toMatchObject({
+      route: { templateKey: 'product' },
+    });
+    expect(await pageWith(THEME.templates, 'gift')).toMatchObject({
+      route: { templateKey: 'product' },
+    });
+  });
+
+  it('lets the editor ask for a template of the same type, and for no other', () => {
+    const templates = ['product', 'product.gift', 'page', 'page.wide'];
+    const keyFor = (suffix: string | null, asked: string | null) =>
+      templateKeyOf('page', templates, { suffix, asked });
+    expect(keyFor(null, 'page.wide')).toBe('page.wide');
+    expect(keyFor('wide', null)).toBe('page.wide');
+    expect(keyFor(null, 'product.gift')).toBe('page');
+    expect(keyFor(null, 'page.gone')).toBe('page');
+  });
+
   it('renders the theme’s 404 template for a page not found', async () => {
     const snapshot = await snapshotOf();
     const { api, storefront } = apiWith(BASE_ROUTES);
@@ -366,7 +408,7 @@ describe('loadPage', () => {
     expect(page).toMatchObject({ kind: 'page', route: { templateKey: '404', path: '/nothing' } });
   });
 
-  it('resolves links to products and collections shoppers can see', async () => {
+  it('resolves links to what shoppers can see', async () => {
     const snapshot = await snapshotOf();
     const linking = {
       schemaVersion: 1,
@@ -381,9 +423,17 @@ describe('loadPage', () => {
           type: 'button',
           settings: { button: { type: 'page', id: 'page_01jxq6fd1ve7t9w5a8m2b3c4dd' } },
         },
+        hidden: {
+          type: 'button',
+          settings: { button: { type: 'page', id: 'page_01jxq6fd1ve7t9w5a8m2b3c4de' } },
+        },
+        blog: {
+          type: 'button',
+          settings: { button: { type: 'blog', id: 'blog_01jxq6fd1ve7t9w5a8m2b3c4df' } },
+        },
         fixed: { type: 'button', settings: { button: { type: 'search' } } },
       },
-      order: ['intro', 'more', 'gone', 'page', 'fixed'],
+      order: ['intro', 'more', 'gone', 'page', 'hidden', 'blog', 'fixed'],
     };
     const buttonTheme = defineTheme({
       name: 'buttons',
@@ -406,6 +456,21 @@ describe('loadPage', () => {
           page: { nextCursor: null, hasMore: false },
         }),
       '/collections': ok({ data: [COLLECTION], page: { nextCursor: null, hasMore: false } }),
+      '/pages': ok({
+        data: [{ id: 'page_01jxq6fd1ve7t9w5a8m2b3c4dd', handle: 'about', title: 'About' }],
+      }),
+      '/blogs': ok({
+        data: [
+          {
+            id: 'blog_01jxq6fd1ve7t9w5a8m2b3c4df',
+            handle: 'news',
+            title: 'News',
+            seo: SEO,
+            templateSuffix: null,
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          },
+        ],
+      }),
     });
 
     const page = await loadPage(
@@ -421,7 +486,9 @@ describe('loadPage', () => {
       { href: '/products/desk-lamp' },
       { href: '/collections/lamps' },
       null,
+      { href: '/pages/about' },
       null,
+      { href: '/blogs/news' },
       { href: '/search' },
     ]);
   });

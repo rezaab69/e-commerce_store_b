@@ -10,6 +10,7 @@ export const NOTIFICATIONS = Object.freeze({
   order_refunded: 'shopper',
   sign_in_code: 'shopper',
   staff_new_order: 'staff',
+  staff_contact_message: 'staff',
 } as const);
 
 export type NotificationType = keyof typeof NOTIFICATIONS;

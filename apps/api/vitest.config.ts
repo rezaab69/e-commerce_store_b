@@ -65,6 +65,11 @@ export default defineConfig({
         'src/modules/discounts/infrastructure/postgres-discount-repository.ts',
         // The payments module's database and wiring to the queue (payments.int.test.ts).
         'src/modules/payments/infrastructure/postgres-payment-repositories.ts',
+        // The content module's documents and redirects (pages.int.test.ts, isolation.int.test.ts).
+        'src/modules/content/infrastructure/postgres-pages.ts',
+        'src/modules/content/infrastructure/postgres-redirects.ts',
+        // The domains module's database (domains.int.test.ts).
+        'src/modules/domains/infrastructure/postgres-custom-domains.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

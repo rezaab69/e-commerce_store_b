@@ -244,10 +244,12 @@ export default {
     },
     {
       name: 'themes-use-only-the-theme-sdk',
-      comment: 'From the workspace, a theme imports only @sb/theme-sdk and its own files.',
+      comment:
+        'From the workspace, a theme imports only @sb/theme-sdk, its own files and, as the other ' +
+        'first-party themes do, the base theme whose sections they share (storefront §3).',
       severity: 'error',
       from: { path: '^themes/([^/]+)/src/' },
-      to: { path: WORKSPACE, pathNot: ['^packages/theme-sdk/', '^themes/$1/'] },
+      to: { path: WORKSPACE, pathNot: ['^packages/theme-sdk/', '^themes/$1/', '^themes/base/'] },
     },
     {
       name: 'themes-use-only-react',

@@ -27,6 +27,7 @@ import type {
   Store,
   StoreMembership,
   StoreSettingsRepository,
+  StorefrontSettingsRecord,
   TaxSettingsRecord,
   TenancyDependencies,
   TenancyAuditEntry,
@@ -340,6 +341,12 @@ class InMemoryTenancyStore implements TenancyStore {
           if (row !== undefined) stores.set(id, { ...row, ...change });
           return Promise.resolve();
         },
+        markLaunched: (id, now) => {
+          const row = stores.get(id);
+          if (row?.launchedAt !== null) return Promise.resolve(false);
+          stores.set(id, { ...row, launchedAt: now });
+          return Promise.resolve(true);
+        },
         markProvisioned: (id, now) => {
           const row = stores.get(id);
           if (row?.provisionedAt !== null) return Promise.resolve(false);
@@ -440,6 +447,19 @@ class InMemoryStoreSettings {
   /** The repository of the open store, as `UnitOfWork.scope` gives it. */
   readonly taxes = new Map<Uuid, Omit<TaxSettingsRecord, 'version'>>();
 
+  readonly storefronts = new Map<Uuid, Omit<StorefrontSettingsRecord, 'version'>>();
+
+  #storefrontOf(storeId: Uuid): Omit<StorefrontSettingsRecord, 'version'> {
+    return (
+      this.storefronts.get(storeId) ?? {
+        homeTitle: '',
+        homeDescription: '',
+        isPasswordEnabled: false,
+        passwordHash: null,
+      }
+    );
+  }
+
   #taxesOf(storeId: Uuid): Omit<TaxSettingsRecord, 'version'> {
     return this.taxes.get(storeId) ?? { pricesIncludeTax: false, taxShipping: false };
   }
@@ -488,6 +508,25 @@ class InMemoryStoreSettings {
         this.senders.set(storeId, senderName);
         return Promise.resolve({ senderName, version });
       },
+      readStorefront: () => {
+        const row = rows.get(storeId);
+        return Promise.resolve(
+          row === undefined ? null : { ...this.#storefrontOf(storeId), version: row.version },
+        );
+      },
+      writeStorefront: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.storefronts.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
+      },
+      openStorefront: () => {
+        const settings = this.#storefrontOf(storeId);
+        this.storefronts.set(storeId, { ...settings, isPasswordEnabled: false });
+        return Promise.resolve();
+      },
       readCheckout: () => {
         const row = rows.get(storeId);
         if (row === undefined) return Promise.resolve(null);
@@ -526,7 +565,7 @@ class InMemoryStoreSettings {
 
 /** The identity module's accounts, in memory: tests add accounts with `add`. */
 class InMemoryAccounts implements Accounts {
-  readonly accounts = new Map<Uuid, AccountProfile & { readonly verified: boolean }>();
+  readonly accounts = new Map<Uuid, AccountProfile>();
   readonly #ids: IdGenerator;
 
   constructor(ids: IdGenerator) {
@@ -535,7 +574,7 @@ class InMemoryAccounts implements Accounts {
 
   add(email: string, name = email.split('@')[0] ?? email, locale = 'en'): Uuid {
     const id = this.#ids.next();
-    this.accounts.set(id, { id, email, name, locale, active: true, verified: false });
+    this.accounts.set(id, { id, email, name, locale, active: true, emailVerified: false });
     return id;
   }
 
@@ -577,7 +616,7 @@ class InMemoryAccounts implements Accounts {
       name: input.name,
       locale: 'en',
       active: true,
-      verified: true,
+      emailVerified: true,
     });
     return ok({ userId: id });
   }
@@ -667,6 +706,10 @@ export function tenancyTestbed(start = '2026-11-22T10:00:00.000Z'): TenancyTestb
       provisioning: steps,
       cellId: 'cell-test',
       accounts,
+      passwords: {
+        hash: (password) => Promise.resolve(`hash of ${password}`),
+        verify: (stored, password) => Promise.resolve(stored === `hash of ${password}`),
+      },
       tokens: new CountingTokens(),
       invitationEmails: {
         request: (invitationId) => {

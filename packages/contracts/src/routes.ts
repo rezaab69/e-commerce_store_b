@@ -12,14 +12,18 @@ import { MEDIA_ROUTES } from './media.ts';
 import { MENU_ROUTES } from './menus.ts';
 import { NOTIFICATION_ROUTES } from './notifications.ts';
 import { ORDER_ROUTES, SHOPPER_ORDER_ROUTES } from './orders.ts';
+import { PAGE_ROUTES } from './pages.ts';
 import { PAYMENT_ROUTES } from './payments.ts';
 import { POLICY_ROUTES } from './policies.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
+import { DOMAIN_ROUTES } from './domains.ts';
+import { REDIRECT_ROUTES } from './redirects.ts';
+import { SAMPLE_DATA_ROUTES } from './sample-data.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
 import { SHIPPING_ROUTES } from './shipping.ts';
 import { STAFF_ROUTES } from './staff.ts';
-import { STOREFRONT_ROUTES } from './storefront.ts';
+import { STOREFRONT_FORM_ROUTES, STOREFRONT_ROUTES } from './storefront.ts';
 import { SYSTEM_ROUTES } from './system.ts';
 import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
@@ -43,9 +47,14 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...THEME_ROUTES,
   ...MENU_ROUTES,
   ...POLICY_ROUTES,
+  ...PAGE_ROUTES,
+  ...REDIRECT_ROUTES,
+  ...DOMAIN_ROUTES,
+  ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
+  ...STOREFRONT_FORM_ROUTES,
   ...CART_ROUTES,
   ...CART_SHIPPING_ROUTES,
   ...CHECKOUT_ROUTES,

@@ -3,13 +3,13 @@
 // resource, and the products and the collections in maps of `SITEMAP_PAGE_SIZE` addresses each, as
 // the Storefront API pages them. A store that is suspended, closed or not ready answers neither:
 // the proxy answers every address of such a store with its platform page.
-import { type PolicyType, SITEMAP_PAGE_SIZE, type SITEMAP_RESOURCES } from '@sb/contracts';
+import { type PolicyType, SITEMAP_PAGE_SIZE, SITEMAP_RESOURCES } from '@sb/contracts';
 
 import { policyPath } from './policies.ts';
 
 type SitemapResource = (typeof SITEMAP_RESOURCES)[number];
 
-/** A map the index lists: the pages without a resource, or a page of products or collections. */
+/** A map the index lists: the pages without a resource, or a page of one kind of resource. */
 export type SitemapFile =
   | { readonly kind: 'pages' }
   | { readonly kind: 'resource'; readonly resource: SitemapResource; readonly page: number };
@@ -21,7 +21,8 @@ export function sitemapPath(file: SitemapFile): string {
     : `/sitemap/${file.resource}-${String(file.page)}.xml`;
 }
 
-const MAP_ADDRESS = /^\/sitemap\/(?:(pages)|(products|collections)-([1-9]\d{0,4}))\.xml$/u;
+const MAP_ADDRESS =
+  /^\/sitemap\/(?:(pages)|(products|collections|pages|blogs|articles)-([1-9]\d{0,4}))\.xml$/u;
 
 /** The map at `pathname`; `null` for any other address. */
 export function sitemapFileAt(pathname: string): SitemapFile | null {
@@ -36,7 +37,12 @@ export function sitemapFileAt(pathname: string): SitemapFile | null {
 const PRIVATE_PATHS = ['/search', '/cart', '/checkout', '/account', '/orders'];
 
 /** The store's `robots.txt` at `origin`. */
-export function robotsTxt(origin: string): string {
+export function robotsTxt(
+  origin: string,
+  { isOpen = true }: { readonly isOpen?: boolean } = {},
+): string {
+  // A store behind a password has nothing for crawlers yet (TEN-007).
+  if (!isOpen) return ['User-agent: *', 'Disallow: /', ''].join('\n');
   return [
     'User-agent: *',
     ...PRIVATE_PATHS.map((path) => `Disallow: ${path}`),
@@ -57,7 +63,7 @@ const XML_ESCAPES: Readonly<Record<string, string>> = {
   "'": '&apos;',
 };
 
-function xmlText(text: string): string {
+export function xmlText(text: string): string {
   return text.replaceAll(/[&<>"']/gu, (character) => XML_ESCAPES[character] ?? character);
 }
 
@@ -67,7 +73,7 @@ export function sitemapIndex(
   counts: Readonly<Record<SitemapResource, number>>,
 ): string {
   const files: SitemapFile[] = [{ kind: 'pages' }];
-  for (const resource of ['products', 'collections'] as const) {
+  for (const resource of SITEMAP_RESOURCES) {
     const pages = Math.ceil(counts[resource] / SITEMAP_PAGE_SIZE);
     for (let page = 1; page <= pages; page += 1) files.push({ kind: 'resource', resource, page });
   }
@@ -101,7 +107,8 @@ export function sitemapPages(policies: readonly PolicyType[]): readonly SitemapU
   }));
 }
 
-/** The path of a product's or a collection's page. */
+/** The path of a resource's page; an article's handle follows that of its blog. */
 export function resourcePath(resource: SitemapResource, handle: string): string {
-  return `/${resource}/${encodeURIComponent(handle)}`;
+  const root = resource === 'articles' ? 'blogs' : resource;
+  return `/${root}/${handle.split('/').map(encodeURIComponent).join('/')}`;
 }

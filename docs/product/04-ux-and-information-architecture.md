@@ -53,7 +53,7 @@ Content
 Online store
   ├─ Themes → Customize (editor)      [P3 settings form, P5 visual editor]
   ├─ Domains                          [P5]
-  └─ Preferences                      [P5]  SEO defaults, social image, password protection
+  └─ Preferences                      [P5]  SEO defaults, password protection
 Analytics
   ├─ Dashboard                        [P6]
   └─ Reports                          [P6]
@@ -83,7 +83,7 @@ Settings
 | Area | Screens | Phase |
 | --- | --- | --- |
 | **Authentication** | Sign up · verify email · sign in · forgot / reset password · accept invitation · MFA challenge (P7) | P1 |
-| **Onboarding** | Create-store wizard (name → handle → country, currency, language) · setup guide on Home (P5) · theme picker (P5) | P1 |
+| **Onboarding** | Create-store wizard (name → handle → country, currency, language) → welcome page with the theme picker and sample data (P5) · setup guide with the launch on Home (P5) | P1 |
 | **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard · export dialog · bulk-job list | P2 |
 | **Media** | Media library · media picker (dialog used by every image field) | P2 |
 | **Online store** | Theme library · theme settings form · menu editor · visual editor (P5) · domains (P5) · preferences (P5) | P3 |

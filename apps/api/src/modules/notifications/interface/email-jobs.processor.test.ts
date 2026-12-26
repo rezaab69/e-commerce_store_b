@@ -134,14 +134,18 @@ describe('returned email (P4.10.4)', () => {
 describe('the nightly deletion', () => {
   it('deletes in batches until one is not full', async () => {
     const batches = [RETENTION_BATCH, 3];
+    let messagesDeleted = 0;
     const processor = new EmailLogCleanupProcessor(
       { deleteOld: () => Promise.resolve(batches.shift() ?? 0) },
+      // The contact form's, once.
+      { deleteOld: () => Promise.resolve((messagesDeleted += 1)) },
       units,
     );
 
     expect(await processor.process({ storeId: STORE, data: {} }, jobContext())).toEqual({
       batches: 2,
     });
+    expect(messagesDeleted).toBe(1);
   });
 
   it('starts one job for each store and day', async () => {

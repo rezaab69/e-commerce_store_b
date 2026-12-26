@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   'order_refunded',
   'sign_in_code',
   'staff_new_order',
+  'staff_contact_message',
 ] as const;
 
 export const EMAIL_STATUSES = [
@@ -47,7 +48,7 @@ export const emailMessages = tenantTable(
     providerMessageId: text(),
     /** What the mail server said, when it was refused or came back. */
     error: text(),
-    relatedType: text({ enum: ['order', 'sign_in_code'] }),
+    relatedType: text({ enum: ['order', 'sign_in_code', 'form_submission'] }),
     relatedId: uuid(),
     /** The shipment or the refund of the order it is about. */
     detailId: uuid(),
@@ -62,7 +63,7 @@ export const emailMessages = tenantTable(
     index('email_messages_store_id_created_at_idx').on(table.storeId, table.createdAt, table.id),
     check(
       'email_messages_type_check',
-      sql`type in ('order_confirmation', 'shipping_confirmation', 'shipping_update', 'order_cancelled', 'order_refunded', 'sign_in_code', 'staff_new_order')`,
+      sql`type in ('order_confirmation', 'shipping_confirmation', 'shipping_update', 'order_cancelled', 'order_refunded', 'sign_in_code', 'staff_new_order', 'staff_contact_message')`,
     ),
     check(
       'email_messages_status_check',

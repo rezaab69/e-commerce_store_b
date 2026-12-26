@@ -28,6 +28,17 @@ export type TemplateType = (typeof TEMPLATE_TYPES)[number];
 export const SECTION_GROUPS = ['group.header', 'group.footer'] as const;
 export type SectionGroup = (typeof SECTION_GROUPS)[number];
 
+/** The groups of the editor's catalog of sections, in its order. */
+export const SECTION_CATEGORIES = [
+  'banners',
+  'products',
+  'content',
+  'proof',
+  'contact',
+  'advanced',
+] as const;
+export type SectionCategory = (typeof SECTION_CATEGORIES)[number];
+
 /** A template's key: its type with an optional alternate name, or a section group. */
 export type TemplateKey = TemplateType | `${TemplateType}.${string}` | SectionGroup;
 

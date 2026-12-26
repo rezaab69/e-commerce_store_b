@@ -8,7 +8,8 @@ import { emailedLink } from './mail.ts';
 import { RATE_LIMIT_PATIENCE, waitForRateLimit } from './rate-limit.ts';
 import { ADMIN_URL, API_URL } from './urls.ts';
 
-const PASSWORD = 'lamps and candles 2026';
+/** The password of every account these tests make. */
+export const PASSWORD = 'lamps and candles 2026';
 
 interface Reply {
   readonly status: number;
@@ -75,6 +76,22 @@ export async function signedUpMerchant(email: string): Promise<Merchant> {
   return { cookie, organizationId: organization.id };
 }
 
+/** A call of the Admin API as the merchant; `version` for a change of something versioned. */
+export async function merchantCall(
+  merchant: Merchant,
+  method: string,
+  path: string,
+  body?: object,
+  version?: number,
+): Promise<Record<string, unknown>> {
+  const reply = await call(method, path, {
+    cookie: merchant.cookie,
+    ...(body === undefined ? {} : { body }),
+    ...(version === undefined ? {} : { headers: { 'if-match': `"${String(version)}"` } }),
+  });
+  return reply.body;
+}
+
 export interface CreatedStore {
   readonly id: string;
   readonly handle: string;
@@ -132,6 +149,22 @@ export async function publishTemplate(
     cookie: merchant.cookie,
     headers: { 'if-match': current.headers.get('etag') ?? '' },
     body: { document },
+  });
+  await publish(merchant, theme);
+}
+
+/** Replaces the settings of the store's published theme and publishes them. */
+export async function publishThemeSettings(
+  merchant: Merchant,
+  storeId: string,
+  settings: Readonly<Record<string, unknown>>,
+): Promise<void> {
+  const theme = await publishedTheme(merchant, storeId);
+  const current = await call('GET', `${theme}/settings`, { cookie: merchant.cookie });
+  await call('PUT', `${theme}/settings`, {
+    cookie: merchant.cookie,
+    headers: { 'if-match': current.headers.get('etag') ?? '' },
+    body: { settings },
   });
   await publish(merchant, theme);
 }

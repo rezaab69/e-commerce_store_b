@@ -27,6 +27,7 @@ function delivering() {
     provider: bed.provider,
     orders: { find: () => Promise.resolve(bed.store.notice) },
     codes: { issue: (id) => Promise.resolve(codes.get(id) ?? null) },
+    messages: { find: () => Promise.resolve(bed.store.message) },
     adminUrl: 'https://admin.example.com',
   });
   const store = { storeId: STORE, inStore: bed.inStore };
@@ -41,7 +42,10 @@ function delivering() {
           type,
           isTest: false,
           toEmail,
-          related: { type: 'order', id: ORDER },
+          related: {
+            type: type === 'staff_contact_message' ? 'form_submission' : 'order',
+            id: ORDER,
+          },
           detailId,
           dedupeKey: 'key',
         },
@@ -173,6 +177,31 @@ describe('sending an email of the log (P4.10.1, P4.10.3)', () => {
     expect(await send()).toEqual({ kind: 'skipped' });
     expect(sent).toEqual([]);
     expect(log.rows).toMatchObject([{ status: 'failed', error: null }]);
+  });
+});
+
+describe('the email with a shopper’s message (CNT-006)', () => {
+  it('is answered to the shopper, and its text is escaped', async () => {
+    const { add, send, sent, store } = delivering();
+    store.message = {
+      name: '<b>Eve</b>',
+      email: 'eve@example.com',
+      message: 'Hi <script>alert(1)</script>\nBye',
+    };
+    await add('staff_contact_message', null, 'hello@lamps.example.com');
+
+    expect(await send()).toEqual({ kind: 'sent' });
+    expect(sent[0]).toMatchObject({ to: 'hello@lamps.example.com', replyTo: 'eve@example.com' });
+    expect(sent[0]?.html).not.toContain('<script>');
+    expect(sent[0]?.html).toContain('Hi &lt;script&gt;');
+  });
+
+  it('is given up once the message was deleted', async () => {
+    const { add, send, sent, store } = delivering();
+    store.message = null;
+    await add('staff_contact_message');
+    expect(await send()).toEqual({ kind: 'skipped' });
+    expect(sent).toEqual([]);
   });
 });
 

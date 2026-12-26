@@ -1,0 +1,43 @@
+{
+  "stylePresets": {
+    "market": "Market",
+    "fresh": "Fresh",
+    "night": "Night"
+  },
+  "header": {
+    "categories": "Categories"
+  },
+  "sections": {
+    "categoryStrip": {
+      "name": "Category links"
+    },
+    "promoGrid": {
+      "name": "Offers"
+    },
+    "serviceBar": {
+      "name": "Services"
+    }
+  },
+  "blocks": {
+    "tile": {
+      "name": "Offer",
+      "settings": {
+        "wide": "Twice as wide"
+      }
+    },
+    "service": {
+      "name": "Service"
+    }
+  },
+  "placeholders": {
+    "offerHeading": "An offer",
+    "offerText": "Say what it is."
+  },
+  "presets": {
+    "offers": "Three offers",
+    "services": "Shipping, returns, support"
+  },
+  "theme": {
+    "description": "For stores with many products, such as groceries, electronics or tools: search first, dense lists, offers up front."
+  }
+}

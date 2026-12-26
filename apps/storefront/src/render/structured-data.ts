@@ -1,10 +1,11 @@
 // The structured data of a store's pages (storefront §6 step 8; P3.8.2): JSON-LD in the
 // vocabulary of schema.org, as Google's rich results read it, made by the platform from the page's
 // data. The home page describes the store and its search; a product its offers, one per variant;
-// a collection and the list of collections where they sit. Articles come with blogs (P5).
+// a collection, a page and the list of collections where they sit; an article what it is (CNT-003).
 import { decimalAmount, isCurrencyCode, money } from '@sb/core';
-import type { StorefrontProduct } from '@sb/theme-sdk';
+import type { StorefrontArticle, StorefrontProduct } from '@sb/theme-sdk';
 import type {
+  BlogPosting,
   BreadcrumbList,
   ListItem,
   Offer,
@@ -17,6 +18,7 @@ import type {
 
 import type { Translator } from '../i18n.ts';
 import type { StoreProfile } from '../stores/host.ts';
+import { articleAddress } from './feed.ts';
 import type { PageSubject } from './metadata.ts';
 import { plainText } from './plain-text.ts';
 import { POLICY_TITLES, policyPath } from './policies.ts';
@@ -136,6 +138,47 @@ function productData(product: StorefrontProduct, { origin, t }: Place): JsonLd[]
   ];
 }
 
+const blogCrumb = ({ title, handle }: { title: string; handle: string }, origin: string) => ({
+  name: title,
+  url: `${origin}/blogs/${encodeURIComponent(handle)}`,
+});
+
+/** An article as Google's rich results read it (CNT-003), and where it sits. */
+function articleData(
+  article: StorefrontArticle,
+  homeCrumb: { name: string; url: string },
+  { origin, store }: Place,
+): JsonLd[] {
+  const url = `${origin}${articleAddress(article)}`;
+  const publisher: Organization = {
+    '@type': 'Organization',
+    '@id': `${origin}/#organization`,
+    name: store.name,
+    url: `${origin}/`,
+  };
+  const { image, authorName, excerpt } = article;
+  const data: WithContext<BlogPosting> = {
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    '@id': `${url}#article`,
+    headline: article.title,
+    url,
+    mainEntityOfPage: url,
+    datePublished: article.publishedAt,
+    dateModified: article.updatedAt,
+    inLanguage: store.defaultLocale,
+    author: authorName === null ? publisher : { '@type': 'Person', name: authorName },
+    publisher,
+    ...(excerpt === null ? {} : { description: excerpt }),
+    ...(image === null ? {} : { image: image.sizes.at(-1)?.url ?? image.url }),
+    ...(article.tags.length === 0 ? {} : { keywords: article.tags.join(', ') }),
+  };
+  return [
+    data,
+    breadcrumbs([homeCrumb, blogCrumb(article.blog, origin), { name: article.title, url }]),
+  ];
+}
+
 /**
  * The JSON-LD documents of a store's page at `match`, showing `subject`; none for a page that is
  * not there, nor for search results.
@@ -162,6 +205,15 @@ export function structuredData(match: RouteMatch, subject: PageSubject, place: P
         ]),
       ];
     }
+    case 'page': {
+      const { page } = subject;
+      const url = `${origin}/pages/${encodeURIComponent(page.handle)}`;
+      return [breadcrumbs([homeCrumb, { name: page.title, url }])];
+    }
+    case 'blog':
+      return [breadcrumbs([homeCrumb, blogCrumb(subject.blog, origin)])];
+    case 'article':
+      return articleData(subject.article, homeCrumb, place);
     case 'policy': {
       const { type } = subject.policy;
       return [

@@ -1,5 +1,9 @@
 {
   "schemaVersion": 1,
-  "sections": {},
-  "order": []
+  "sections": {
+    "blog": {
+      "type": "main-blog"
+    }
+  },
+  "order": ["blog"]
 }

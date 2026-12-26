@@ -10,6 +10,7 @@ import { idsFilter, listOf, pageQuery, searchParam, sortParam } from './list.ts'
 import { MediaId, MediaImage } from './media.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
+import { TemplateSuffix } from './template-suffix.ts';
 import { StoreId } from './tenancy.ts';
 
 const tags = ['Collections'];
@@ -125,6 +126,7 @@ export const Collection = z
     sortOrder: z.enum(COLLECTION_SORT_ORDERS),
     image: CollectionImage.nullable().meta({ description: '`null` also once it was deleted.' }),
     seo: Seo,
+    templateSuffix: TemplateSuffix.nullable(),
     published: z.boolean(),
     publishedAt: Timestamp.nullable().meta({ description: 'When it was last published.' }),
     productsCount: z.int().nonnegative(),
@@ -184,6 +186,7 @@ const writableFields = {
         .optional(),
     })
     .meta({ id: 'CollectionSeoInput' }),
+  templateSuffix: TemplateSuffix.nullable(),
   published: z.boolean(),
 };
 
@@ -205,6 +208,7 @@ export const CreateCollectionRequest = z
     }),
     imageId: writableFields.imageId.optional(),
     seo: writableFields.seo.optional(),
+    templateSuffix: writableFields.templateSuffix.optional(),
     published: writableFields.published.default(false),
   })
   .meta({ id: 'CreateCollectionRequest' });
@@ -221,6 +225,7 @@ export const UpdateCollectionRequest = z
     sortOrder: writableFields.sortOrder.optional(),
     imageId: writableFields.imageId.optional(),
     seo: writableFields.seo.optional(),
+    templateSuffix: writableFields.templateSuffix.optional(),
     published: writableFields.published.optional(),
   })
   .meta({

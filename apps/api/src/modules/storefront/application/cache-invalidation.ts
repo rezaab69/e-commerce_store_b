@@ -2,21 +2,30 @@
 // names the tags of what it changed; the storefront's shared cache drops every answer that carries
 // one of them, and the CDN, which keeps a store's pages under the store's tag only, purges that.
 import {
+  articleChanged,
+  blogChanged,
   type CacheTag,
   cacheTags,
   collectionCreated,
   collectionDeleted,
   collectionUpdated,
+  domainPrimaryChanged,
+  domainRemoved,
+  domainVerified,
   type EventDefinition,
   type EventEnvelope,
   inventoryLevelChanged,
   menuCreated,
   menuDeleted,
   menuUpdated,
+  pageCreated,
+  pageDeleted,
+  pageUpdated,
   policyUpdated,
   productCreated,
   productDeleted,
   productUpdated,
+  redirectsChanged,
   storeStatusChanged,
   storeUpdated,
   themePublished,
@@ -25,7 +34,7 @@ import { decodeTypeId, encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 
 /**
  * The events that change what shoppers see. `store.created` is not among them: nothing of a store
- * is cached before it exists. Pages and articles join with their events in P5.
+ * is cached before it exists.
  */
 export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   storeUpdated,
@@ -42,6 +51,15 @@ export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   menuUpdated,
   menuDeleted,
   policyUpdated,
+  pageCreated,
+  pageUpdated,
+  pageDeleted,
+  blogChanged,
+  articleChanged,
+  redirectsChanged,
+  domainVerified,
+  domainRemoved,
+  domainPrimaryChanged,
 ]);
 
 export interface Invalidation {
@@ -120,6 +138,24 @@ async function tagsOf(
       const { menuId } = menuUpdated.data.parse(event.data);
       return [cacheTags.menu(menuId)];
     }
+    case pageCreated.type:
+    case pageUpdated.type:
+    case pageDeleted.type:
+      return [cacheTags.page(pageUpdated.data.parse(event.data).pageId)];
+    case blogChanged.type:
+      return [cacheTags.blog(blogChanged.data.parse(event.data).blogId)];
+    case articleChanged.type: {
+      const { articleId, blogId } = articleChanged.data.parse(event.data);
+      // The blog's lists too: one that is published joins them.
+      return [cacheTags.article(articleId), cacheTags.blog(blogId)];
+    }
+    case redirectsChanged.type:
+      return [cacheTags.redirects(redirectsChanged.data.parse(event.data).storeId)];
+    case domainVerified.type:
+    case domainRemoved.type:
+    case domainPrimaryChanged.type:
+      // Every page names the primary domain in its canonical address.
+      return [storeTag, cacheTags.host(domainVerified.data.parse(event.data).hostname)];
     default:
       throw new InvalidationRefused(`${event.type} does not invalidate the storefront's cache`);
   }

@@ -6,7 +6,8 @@
 # one proxy the API and the storefront trust (TRUST_PROXY_HOPS=1).
 {
 	import options
-	# A certificate for a store's address is made on its first visit, for stores that exist.
+	# A certificate for a store's address, or for a domain of its own, is made on its first visit, for
+	# stores that exist.
 	on_demand_tls {
 		ask http://127.0.0.1:5591/check
 	}
@@ -45,6 +46,8 @@ api.{$PLATFORM_DOMAIN} {
 # Pre-signed uploads from the admin and downloads of exports, straight from the storage. What
 # merchants upload is never on the admin's site.
 media.{$STORES_DOMAIN} {
+	# A certificate of its own, at once: Caddy would wait for one of the wildcard address below.
+	tls force_automate
 	header ?Strict-Transport-Security "max-age=63072000"
 	header X-Content-Type-Options nosniff
 	header Content-Security-Policy "default-src 'none'; sandbox"
@@ -55,6 +58,7 @@ media.{$STORES_DOMAIN} {
 }
 
 cdn.{$STORES_DOMAIN} {
+	tls force_automate
 	import common
 	reverse_proxy imgproxy:8080
 }
@@ -65,6 +69,21 @@ cdn.{$STORES_DOMAIN} {
 	}
 	import common
 	import live_storefront
+}
+
+# The domains merchants connect (P5-WP7): any other name that leads here. It gets a certificate, and
+# an answer, only once a store has proven to own it.
+https:// {
+	tls {
+		on_demand
+	}
+	import common
+	import live_storefront
+}
+
+# HTTPS is the only way in; the certificate authority's own questions are answered before this.
+http:// {
+	redir https://{host}{uri} permanent
 }
 
 # Whether a certificate may be made: only the storefront knows which stores there are.
@@ -78,15 +97,13 @@ http://127.0.0.1:5591 {
 	handle @platform {
 		respond 200
 	}
-	@store {
+	@named {
 		path /check
-		expression {query.domain}.endsWith('.{$STORES_DOMAIN}')
+		query domain=*
 	}
-	handle @store {
-		rewrite * /
-		reverse_proxy 127.0.0.1:5592 {
-			header_up Host {query.domain}
-		}
+	handle @named {
+		rewrite * /healthz/certificate?domain={query.domain}
+		reverse_proxy 127.0.0.1:5592
 	}
 	handle {
 		respond 403

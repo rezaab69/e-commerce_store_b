@@ -41,7 +41,11 @@ export function emailLanguage(locale: string): EmailLanguage {
   return { locale: known, messages: MESSAGES[known] };
 }
 
-type OrderNotification = Exclude<Notification, { readonly type: 'sign_in_code' }>;
+type OrderNotification = Exclude<
+  Notification,
+  { readonly type: 'sign_in_code' | 'staff_contact_message' }
+>;
+type ContactNotification = Extract<Notification, { readonly type: 'staff_contact_message' }>;
 type Order = OrderNotification['order'];
 
 class Writer {
@@ -291,6 +295,34 @@ function signInCode(writer: Writer, code: string): Written {
   };
 }
 
+/** What a shopper wrote with the contact form (CNT-006). An answer goes to the shopper. */
+function contactMessage(writer: Writer, { name, email, message }: ContactNotification): Written {
+  const words = writer.t.staffContactMessage;
+  return {
+    subject: writer.text(words.subject, { name }),
+    title: writer.text(words.title, { name }),
+    paragraphs: [writer.text(words.body, { email })],
+    sections: [{ kind: 'lines', title: writer.text(words.message), lines: message.split('\n') }],
+    footer: writer.text(words.footer),
+  };
+}
+
+function writtenOf(writer: Writer, notification: Notification): Written {
+  switch (notification.type) {
+    case 'sign_in_code':
+      return signInCode(writer, notification.code);
+    case 'staff_contact_message':
+      return contactMessage(writer, notification);
+    case 'order_confirmation':
+    case 'order_cancelled':
+    case 'order_refunded':
+    case 'shipping_confirmation':
+    case 'shipping_update':
+    case 'staff_new_order':
+      return aboutOrder(writer, notification);
+  }
+}
+
 export function audienceOf(type: NotificationType): 'shopper' | 'staff' {
   return NOTIFICATIONS[type];
 }
@@ -302,10 +334,7 @@ export function writeEmail(
   { test = false }: { readonly test?: boolean } = {},
 ): WrittenEmail {
   const writer = new Writer(look, language);
-  const { subject, loggedSubject, ...body } =
-    notification.type === 'sign_in_code'
-      ? signInCode(writer, notification.code)
-      : aboutOrder(writer, notification);
+  const { subject, loggedSubject, ...body } = writtenOf(writer, notification);
   const { html, text } = renderEmailLayout({
     ...body,
     locale: language.locale,

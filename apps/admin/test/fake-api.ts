@@ -38,8 +38,15 @@ export const IDS = {
   otherMenuItem: `mi_${SUFFIX}3q`,
   childMenuItem: `mi_${SUFFIX}4q`,
   theme: `theme_${SUFFIX}2q`,
+  otherTheme: `theme_${SUFFIX}3q`,
   themeInstance: `thi_${SUFFIX}2q`,
   draftThemeInstance: `thi_${SUFFIX}3q`,
+  page: `page_${SUFFIX}2q`,
+  blog: `blog_${SUFFIX}2q`,
+  article: `art_${SUFFIX}2q`,
+  redirect: `rdr_${SUFFIX}2q`,
+  domain: `dom_${SUFFIX}2q`,
+  otherDomain: `dom_${SUFFIX}3q`,
 } as const;
 
 const OWNER = { id: IDS.ownerRole, key: 'owner', name: 'Owner' };
@@ -51,6 +58,7 @@ const ANALYST_PERMISSIONS = ROLE_DEFINITIONS.analyst.permissions;
 const OWNER_PERMISSIONS = [
   'store:read',
   'store:manage',
+  'domains:manage',
   'store:transfer',
   'settings:read',
   'settings:write',
@@ -87,7 +95,7 @@ export const ENTITLEMENTS: MeStore['entitlements'] = {
   'products.max': 100,
   'storage.max_bytes': 1_000_000,
   'themes.max_instances': 2,
-  'domains.custom': false,
+  'domains.custom': true,
   'discounts.automatic': false,
   'checkout.abandoned_recovery': false,
   'analytics.reports': false,
@@ -187,6 +195,140 @@ export const MENU: Answer<'getMenu'> = {
   version: 3,
   createdAt: '2026-12-01T09:00:00.000Z',
   updatedAt: '2026-12-02T09:00:00.000Z',
+};
+
+const VERSIONED = {
+  version: 2,
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-02T09:00:00.000Z',
+};
+
+export const PAGE: Answer<'getPage'> = {
+  id: IDS.page,
+  title: 'About us',
+  handle: 'about-us',
+  bodyHtml: '<p>We make lamps.</p>',
+  templateSuffix: null,
+  seo: { title: null, description: null },
+  publishedAt: '2026-12-01T09:00:00.000Z',
+  ...VERSIONED,
+};
+
+export const BLOG: Answer<'getBlog'> = {
+  id: IDS.blog,
+  title: 'News',
+  handle: 'news',
+  templateSuffix: null,
+  seo: { title: null, description: null },
+  articlesCount: 1,
+  ...VERSIONED,
+};
+
+export const ARTICLE: Answer<'getArticle'> = {
+  ...PAGE,
+  id: IDS.article,
+  blogId: IDS.blog,
+  title: 'Opening day',
+  handle: 'opening-day',
+  excerpt: null,
+  authorName: 'Ada',
+  tags: ['Shop'],
+  image: null,
+};
+
+export const CATALOG: Answer<'getThemeCatalog'>['data'] = [
+  {
+    id: IDS.theme,
+    slug: 'base',
+    name: 'Base',
+    author: 'StoreBuilder',
+    versions: [{ major: 1, version: '1.2.0' }],
+    description: 'An all-rounder.',
+    styles: [
+      { slug: 'classic', name: 'Classic', colors: ['#ffffff', '#111827'] },
+      { slug: 'midnight', name: 'Midnight', colors: ['#0f172a', '#f1f5f9'] },
+    ],
+  },
+  {
+    id: IDS.otherTheme,
+    slug: 'bazaar',
+    name: 'Bazaar',
+    author: 'StoreBuilder',
+    versions: [{ major: 1, version: '1.0.0' }],
+    description: 'For many products.',
+    styles: [{ slug: 'market', name: 'Market', colors: ['#ffffff', '#9a3412'] }],
+  },
+];
+
+/** A store that has a product and a theme of its own, and lacks the rest. */
+export const READINESS: Answer<'getLaunchReadiness'> = {
+  isReady: false,
+  checks: [
+    { check: 'products', passed: true },
+    { check: 'payments', passed: false },
+    { check: 'shipping', passed: false },
+    { check: 'policies', passed: false },
+  ],
+  suggestions: [
+    { suggestion: 'theme', done: true },
+    { suggestion: 'domain', done: false },
+  ],
+  isEmailVerified: true,
+  launchedAt: null,
+};
+
+export const STOREFRONT_SETTINGS: Answer<'getStorefrontSettings'> = {
+  homeTitle: '',
+  homeDescription: '',
+  isPasswordEnabled: false,
+  hasPassword: false,
+  version: 1,
+};
+
+export const FREE_DOMAIN: Answer<'getDomain'> = {
+  id: IDS.otherDomain,
+  hostname: 'northwind.stores.localhost',
+  kind: 'platform',
+  isPrimary: true,
+  status: 'verified',
+  certificate: 'active',
+  problem: null,
+  records: [],
+  verifiedAt: '2026-12-01T09:00:00.000Z',
+  lastCheckedAt: null,
+  createdAt: '2026-12-01T09:00:00.000Z',
+};
+
+/** A domain whose records are not there yet. */
+export const DOMAIN: Answer<'getDomain'> = {
+  ...FREE_DOMAIN,
+  id: IDS.domain,
+  hostname: 'www.brand.com',
+  kind: 'custom',
+  isPrimary: false,
+  status: 'pending',
+  certificate: 'pending',
+  problem: 'ownership_missing',
+  records: [
+    {
+      purpose: 'ownership',
+      type: 'TXT',
+      name: '_storebuilder.www.brand.com',
+      value: 'storebuilder-verification=secret',
+    },
+    { purpose: 'routing', type: 'CNAME', name: 'www.brand.com', value: 'shops.net' },
+    { purpose: 'routing', type: 'A', name: 'www.brand.com', value: '203.0.113.7' },
+  ],
+  verifiedAt: null,
+  lastCheckedAt: '2026-12-02T09:00:00.000Z',
+};
+
+const REDIRECT: Answer<'listRedirects'>['data'][number] = {
+  id: IDS.redirect,
+  from: '/products/old-lamp',
+  to: '/products/lamp',
+  kind: 'auto',
+  createdAt: '2026-12-01T09:00:00.000Z',
 };
 
 const FOOTER_MENU = {
@@ -768,6 +910,7 @@ export const PRODUCT: Answer<'getProduct'> = {
   vendor: 'Northwind',
   productType: 'Lamp',
   tags: ['brass'],
+  templateSuffix: null,
   seo: { title: null, description: null },
   publishedAt: '2026-12-01T10:00:00.000Z',
   options: [],
@@ -811,6 +954,7 @@ export const COLLECTION: Answer<'getCollection'> = {
   rulesMatch: 'all',
   sortOrder: 'manual',
   image: null,
+  templateSuffix: null,
   seo: { title: null, description: null },
   published: true,
   publishedAt: '2026-12-01T10:00:00.000Z',
@@ -1039,23 +1183,22 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
         ]),
       ),
     getMenu: () => Promise.resolve(MENU),
+    listPages: () => Promise.resolve(page([PAGE])),
+    getPage: () => Promise.resolve(PAGE),
+    listBlogs: () => Promise.resolve({ data: [BLOG] }),
+    getBlog: () => Promise.resolve(BLOG),
+    listArticles: () => Promise.resolve(page([ARTICLE])),
+    getArticle: () => Promise.resolve(ARTICLE),
+    listRedirects: () => Promise.resolve(page([REDIRECT])),
     listThemes: () => Promise.resolve(page([THEME_INSTANCE, DRAFT_THEME_INSTANCE])),
     getTheme: () => Promise.resolve(THEME_INSTANCE),
     getThemeSettings: () => Promise.resolve(themeSettings),
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
     getThemeChanges: () => Promise.resolve(NO_CHANGES),
-    getThemeCatalog: () =>
-      Promise.resolve({
-        data: [
-          {
-            id: IDS.theme,
-            slug: 'base',
-            name: 'Base',
-            author: 'StoreBuilder',
-            versions: [{ major: 1, version: '1.2.0' }],
-          },
-        ],
-      }),
+    getThemeCatalog: () => Promise.resolve({ data: [...CATALOG] }),
+    getLaunchReadiness: () => Promise.resolve(READINESS),
+    getSampleData: () => Promise.resolve({ products: 0, collections: 0 }),
+    getStorefrontSettings: () => Promise.resolve(STOREFRONT_SETTINGS),
     listThemeRevisions: () => Promise.resolve(page([...THEME_REVISIONS])),
     listPreviewLinks: () => Promise.resolve({ data: [PREVIEW_LINK] }),
     announceThemePresence: () => Promise.resolve({ others: [] }),

@@ -17,6 +17,8 @@ import type {
   RichTextHtml,
   StorefrontCollection,
   StorefrontFacets,
+  StorefrontArticle,
+  StorefrontBlog,
   StorefrontImage,
   StorefrontMenu,
   StorefrontPage,
@@ -68,6 +70,8 @@ const ids = {
   menu: 'menu_01jcz7m3k8e4rt5v6w7x8y9za1',
   footerMenu: 'menu_01jcz7m3k8e4rt5v6w7x8y9za2',
   page: 'page_01jcz7m3k8e4rt5v6w7x8y9za1',
+  blog: 'blog_01jcz7m3k8e4rt5v6w7x8y9za1',
+  article: 'art_01jcz7m3k8e4rt5v6w7x8y9za1',
 } as const;
 
 const square = (base: string, shape: string) => ({ width: 800, height: 800, base, shape });
@@ -210,6 +214,7 @@ function simpleProduct(
       },
     ],
     seo: SEO,
+    templateSuffix: null,
     publishedAt: UPDATED_AT,
     updatedAt: UPDATED_AT,
   };
@@ -239,6 +244,7 @@ const lantern: StorefrontProduct = {
   ],
   variants: lanternVariants,
   seo: SEO,
+  templateSuffix: null,
   publishedAt: UPDATED_AT,
   updatedAt: UPDATED_AT,
 };
@@ -284,6 +290,7 @@ function collection(
     descriptionHtml: html(`<p>Everything in ${title.toLowerCase()}, chosen with care.</p>`),
     image,
     seo: SEO,
+    templateSuffix: null,
     updatedAt: UPDATED_AT,
   };
 }
@@ -332,9 +339,44 @@ const pages: readonly StorefrontPage[] = [
     id: ids.page,
     handle: 'about',
     title: 'About us',
-    body: html('<p>We have made lamps in a small workshop since 1999.</p>'),
+    bodyHtml: html('<p>We have made lamps in a small workshop since 1999.</p>'),
+    seo: SEO,
+    templateSuffix: null,
+    updatedAt: UPDATED_AT,
   },
 ];
+
+const blog: StorefrontBlog = {
+  id: ids.blog,
+  handle: 'journal',
+  title: 'Journal',
+  seo: SEO,
+  templateSuffix: null,
+  updatedAt: UPDATED_AT,
+};
+
+const ARTICLES = [
+  ['How a paper lantern is made', images.red],
+  ['Three ways to light a small room', images.wide],
+  ['Caring for stoneware', images.mug],
+] as const;
+
+/** Newest first. */
+const articles: readonly StorefrontArticle[] = ARTICLES.map(([title, image], index) => ({
+  id: index === 0 ? ids.article : ids.article.replace(/1$/, String(index + 1)),
+  handle: title.toLowerCase().replaceAll(' ', '-'),
+  blog: { id: blog.id, handle: blog.handle, title: blog.title },
+  title,
+  excerpt: 'Each one takes an afternoon, and a pair of steady hands.',
+  authorName: 'Ada Lovelace',
+  tags: ['Workshop'],
+  image,
+  publishedAt: `2026-11-${String(28 - index)}T09:00:00.000Z`,
+  bodyHtml: html('<h2>In the workshop</h2><p>It begins with a <strong>single</strong> sheet.</p>'),
+  seo: SEO,
+  templateSuffix: null,
+  updatedAt: UPDATED_AT,
+}));
 
 function samplePolicy(type: PolicyType): StorefrontPolicy {
   return {
@@ -352,6 +394,8 @@ export const SAMPLE = Object.freeze({
   collections,
   menus,
   pages,
+  blog,
+  articles,
   policies: POLICY_TYPES,
   /** The product with options and variants. */
   product: lantern,
@@ -516,6 +560,19 @@ export function sampleStorefront(): StorefrontClient {
     }),
     pages: Object.freeze({
       get: (reference: Reference) => Promise.resolve(find(pages, reference)),
+      list: (wanted: readonly string[]) => Promise.resolve(byIds(pages, wanted)),
+    }),
+    blogs: Object.freeze({
+      get: (reference: Reference) => Promise.resolve(find([blog], reference)),
+      all: () => Promise.resolve([blog]),
+      articles: (reference: Reference, { limit = articles.length } = {}) =>
+        Promise.resolve(
+          find([blog], reference) === null
+            ? null
+            : { articles: articles.slice(0, limit), nextCursor: null },
+        ),
+      article: (_blog: Reference, reference: Reference) =>
+        Promise.resolve(find(articles, reference)),
     }),
     policies: Object.freeze({
       get: (type: PolicyType) => Promise.resolve(samplePolicy(type)),
@@ -564,13 +621,22 @@ function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean
       return ids.menu;
     case 'page':
       return ids.page;
+    case 'blog':
+      return ids.blog;
     case 'link':
       return { type: 'collection', id: ids.lighting };
     case 'text':
     case 'textarea':
     case 'richtext':
       return descriptor.default === undefined ? sampleText(key, descriptor.kind) : undefined;
+    case 'video_url':
+      return 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
     case 'html':
+      return '<p>A booking form of another service.</p>';
+    case 'date_time':
+      // Far ahead, so that a countdown counts whenever the page is looked at.
+      return '2099-12-31T23:00:00.000Z';
+    case 'css':
     case 'number':
     case 'range':
     case 'checkbox':
@@ -581,10 +647,8 @@ function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean
     case 'font':
     case 'alignment':
     case 'spacing':
-    case 'video_url':
-    case 'blog':
     case 'collection_list':
-      // Their defaults show them; a blog and a list of collections the sections fall back from.
+      // Their defaults show them; a list of collections the sections fall back from.
       return undefined;
   }
 }
@@ -680,13 +744,24 @@ export function sampleRoute(templateKey: TemplateKey): RouteContext {
           ? { type: 'page', id: ids.page, handle: 'about' }
           : type === 'policy'
             ? { type: 'policy', id: 'refund', handle: 'refund' }
-            : null;
+            : type === 'blog'
+              ? { type: 'blog', id: ids.blog, handle: blog.handle }
+              : type === 'article'
+                ? {
+                    type: 'article',
+                    id: ids.article,
+                    handle: articles[0]?.handle ?? '',
+                    blog: { id: ids.blog, handle: blog.handle },
+                  }
+                : null;
   const path =
     resource === null
       ? type === 'index'
         ? '/'
         : `/${String(type)}`
-      : `/${resource.type === 'policy' ? 'policies' : `${resource.type}s`}/${resource.handle}`;
+      : resource.type === 'article'
+        ? `/blogs/${blog.handle}/${resource.handle}`
+        : `/${resource.type === 'policy' ? 'policies' : `${resource.type}s`}/${resource.handle}`;
   return {
     templateKey,
     path,

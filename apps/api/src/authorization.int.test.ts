@@ -66,6 +66,11 @@ function requestFor(route: RouteContract): { url: string; body: unknown } {
     if (name === 'linkId') return encodeTypeId('pvl', ids.next());
     if (name === 'publishableKeyId') return encodeTypeId('pkey', ids.next());
     if (name === 'menuId') return encodeTypeId('menu', ids.next());
+    if (name === 'pageId') return encodeTypeId('page', ids.next());
+    if (name === 'blogId') return encodeTypeId('blog', ids.next());
+    if (name === 'articleId') return encodeTypeId('art', ids.next());
+    if (name === 'domainId') return encodeTypeId('dom', ids.next());
+    if (name === 'redirectId') return encodeTypeId('rdr', ids.next());
     if (name === 'orderId') return encodeTypeId('ord', ids.next());
     if (name === 'fulfillmentId') return encodeTypeId('ful', ids.next());
     if (name === 'customerId') return encodeTypeId('cus', ids.next());
@@ -120,7 +125,7 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
     if (allowed) {
       expect([401, 403], `${operationId} as ${key} is allowed`).not.toContain(reply.status);
       if (
-        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId|menuId|customerId|orderId|shippingZoneId|shippingRateId|taxRateId|discountId|paymentProviderId|fulfillmentId)\}/.test(
+        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId|menuId|pageId|blogId|redirectId|domainId|customerId|orderId|shippingZoneId|shippingRateId|taxRateId|discountId|paymentProviderId|fulfillmentId)\}/.test(
           route.path,
         )
       ) {

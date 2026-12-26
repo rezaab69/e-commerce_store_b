@@ -18,8 +18,12 @@ import {
   LAUNCH_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
+  PAGE_ROUTES,
   POLICY_ROUTES,
   type PolicyType,
+  DOMAIN_ROUTES,
+  REDIRECT_ROUTES,
+  SAMPLE_DATA_ROUTES,
   SETTINGS_ROUTES,
   STAFF_ROUTES,
   SYSTEM_ROUTES,
@@ -56,6 +60,10 @@ const ADMIN_ROUTES = [
   ...BULK_ROUTES,
   ...MENU_ROUTES,
   ...POLICY_ROUTES,
+  ...PAGE_ROUTES,
+  ...REDIRECT_ROUTES,
+  ...DOMAIN_ROUTES,
+  ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
   ...THEME_ROUTES,
 ] as const;
@@ -144,6 +152,42 @@ export function checkoutSettingsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'checkout'] as const,
     queryFn: ({ signal }) => api.getCheckoutSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function storefrontSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'getStorefrontSettings'>,
+  readonly ['stores', string, 'settings', 'storefront']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'storefront'] as const,
+    queryFn: ({ signal }) => api.getStorefrontSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+/** What the store still needs: asked again on every visit of Home. */
+export function launchReadinessQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getLaunchReadiness'>, readonly ['stores', string, 'launch-readiness']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'launch-readiness'] as const,
+    queryFn: ({ signal }) => api.getLaunchReadiness({ params: { storeId } }, { signal }),
+    staleTime: 0,
+  });
+}
+
+export function sampleDataQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getSampleData'>, readonly ['stores', string, 'sample-data']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'sample-data'] as const,
+    queryFn: ({ signal }) => api.getSampleData({ params: { storeId } }, { signal }),
+    staleTime: 0,
   });
 }
 
@@ -648,6 +692,123 @@ export function menuQuery(
   });
 }
 
+/** A page of the store's own text (CNT-002). */
+export type Page = Answer<'getPage'>;
+export type Blog = Answer<'getBlog'>;
+export type Article = Answer<'getArticle'>;
+
+export function pagesQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listPages'>,
+): AdminQuery<
+  Answer<'listPages'>,
+  readonly ['stores', string, 'pages', 'list', ListQuery<'listPages'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'pages', 'list', query] as const,
+    queryFn: ({ signal }) => api.listPages({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function pageQuery(
+  api: AdminApi,
+  storeId: string,
+  pageId: string,
+): AdminQuery<Page, readonly ['stores', string, 'pages', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'pages', pageId] as const,
+    queryFn: ({ signal }) => api.getPage({ params: { storeId, pageId } }, { signal }),
+  });
+}
+
+/** Every blog of the store: there are few. */
+export function blogsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listBlogs'>, readonly ['stores', string, 'blogs', 'list']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'blogs', 'list'] as const,
+    queryFn: ({ signal }) => api.listBlogs({ params: { storeId } }, { signal }),
+  });
+}
+
+export function blogQuery(
+  api: AdminApi,
+  storeId: string,
+  blogId: string,
+): AdminQuery<Blog, readonly ['stores', string, 'blogs', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'blogs', blogId] as const,
+    queryFn: ({ signal }) => api.getBlog({ params: { storeId, blogId } }, { signal }),
+  });
+}
+
+export function articlesQuery(
+  api: AdminApi,
+  storeId: string,
+  blogId: string,
+  query: ListQuery<'listArticles'>,
+): AdminQuery<
+  Answer<'listArticles'>,
+  readonly ['stores', string, 'blogs', string, 'articles', 'list', ListQuery<'listArticles'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'blogs', blogId, 'articles', 'list', query] as const,
+    queryFn: ({ signal }) => api.listArticles({ params: { storeId, blogId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function articleQuery(
+  api: AdminApi,
+  storeId: string,
+  { blogId, articleId }: { readonly blogId: string; readonly articleId: string },
+): AdminQuery<Article, readonly ['stores', string, 'blogs', string, 'articles', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'blogs', blogId, 'articles', articleId] as const,
+    queryFn: ({ signal }) => api.getArticle({ params: { storeId, blogId, articleId } }, { signal }),
+  });
+}
+
+export type Domain = Answer<'getDomain'>;
+
+/** While a domain waits for its records or its certificate, the worker looks every minute. */
+const DOMAINS_AGAIN_MS = 5_000;
+
+export function domainsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listDomains'>, readonly ['stores', string, 'domains']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'domains'] as const,
+    queryFn: ({ signal }) => api.listDomains({ params: { storeId } }, { signal }),
+    refetchInterval: ({ state }) =>
+      (state.data?.data.some(
+        ({ status, certificate }) =>
+          status === 'pending' || (status === 'verified' && certificate !== 'active'),
+      ) ?? false)
+        ? DOMAINS_AGAIN_MS
+        : false,
+  });
+}
+
+export function redirectsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listRedirects'>,
+): AdminQuery<
+  Answer<'listRedirects'>,
+  readonly ['stores', string, 'redirects', ListQuery<'listRedirects'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'redirects', query] as const,
+    queryFn: ({ signal }) => api.listRedirects({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
 /** The store's theme library (THM-009): a handful of themes, so one page holds them. */
 export function themesQuery(
   api: AdminApi,
@@ -721,10 +882,12 @@ export function themeTemplateQuery(
 export function themeCatalogQuery(
   api: AdminApi,
   storeId: string,
-): AdminQuery<Answer<'getThemeCatalog'>, readonly ['stores', string, 'theme-catalog']> {
+  locale: string,
+): AdminQuery<Answer<'getThemeCatalog'>, readonly ['stores', string, 'theme-catalog', string]> {
   return queryOptions({
-    queryKey: ['stores', storeId, 'theme-catalog'] as const,
-    queryFn: ({ signal }) => api.getThemeCatalog({ params: { storeId } }, { signal }),
+    queryKey: ['stores', storeId, 'theme-catalog', locale] as const,
+    queryFn: ({ signal }) =>
+      api.getThemeCatalog({ params: { storeId }, query: { locale } }, { signal }),
   });
 }
 

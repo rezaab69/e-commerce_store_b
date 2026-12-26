@@ -76,6 +76,7 @@ function collectionBody(collection: CollectionView): CollectionBody {
                   },
           },
     seo: { title: collection.seoTitle, description: collection.seoDescription },
+    templateSuffix: collection.templateSuffix,
     published: collection.publishedAt !== null,
     publishedAt: collection.publishedAt?.toISOString() ?? null,
     productsCount: collection.productsCount,
@@ -101,6 +102,7 @@ function collectionChanges(body: z.output<typeof UpdateCollectionRequest>) {
       : { imageMediaId: body.imageId === null ? null : uuidOf('media', body.imageId) }),
     ...(body.seo?.title === undefined ? {} : { seoTitle: body.seo.title }),
     ...(body.seo?.description === undefined ? {} : { seoDescription: body.seo.description }),
+    ...(body.templateSuffix === undefined ? {} : { templateSuffix: body.templateSuffix }),
     ...(body.published === undefined ? {} : { published: body.published }),
   };
 }

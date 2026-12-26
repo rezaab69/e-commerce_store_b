@@ -1,0 +1,70 @@
+// Every section of the theme but the header, for the other first-party themes too: they share these
+// and add their own (P5.8.2).
+import { announcementBar } from './sections/announcement-bar.tsx';
+import { blogPosts } from './sections/blog-posts.tsx';
+import { collectionBanner } from './sections/collection-banner.tsx';
+import { collectionGrid } from './sections/collection-grid.tsx';
+import { collectionList } from './sections/collection-list.tsx';
+import { collectionProducts } from './sections/collection-products.tsx';
+import { contactForm } from './sections/contact-form.tsx';
+import { countdown } from './sections/countdown.tsx';
+import { customHtml } from './sections/custom-html.tsx';
+import { faq } from './sections/faq.tsx';
+import { featuredCollection } from './sections/featured-collection.tsx';
+import { featuredProduct } from './sections/featured-product.tsx';
+import { footer } from './sections/footer.tsx';
+import { gallery } from './sections/gallery.tsx';
+import { hero } from './sections/hero.tsx';
+import { imageWithText } from './sections/image-with-text.tsx';
+import { logoList } from './sections/logo-list.tsx';
+import { mainArticle } from './sections/main-article.tsx';
+import { mainBlog } from './sections/main-blog.tsx';
+import { mainCart } from './sections/main-cart.tsx';
+import { mainPassword } from './sections/main-password.tsx';
+import { mainPage } from './sections/main-page.tsx';
+import { mainSearch } from './sections/main-search.tsx';
+import { map } from './sections/map.tsx';
+import { multiColumn } from './sections/multi-column.tsx';
+import { newsletter } from './sections/newsletter.tsx';
+import { notFound } from './sections/not-found.tsx';
+import { productMain } from './sections/product-main.tsx';
+import { productRecommendations } from './sections/product-recommendations.tsx';
+import { richText } from './sections/rich-text.tsx';
+import { testimonials } from './sections/testimonials.tsx';
+import { video } from './sections/video.tsx';
+
+/** In the order the editor offers them. */
+export const sharedSections = [
+  announcementBar,
+  footer,
+  hero,
+  featuredCollection,
+  collectionList,
+  imageWithText,
+  richText,
+  multiColumn,
+  blogPosts,
+  featuredProduct,
+  testimonials,
+  logoList,
+  faq,
+  gallery,
+  video,
+  countdown,
+  map,
+  contactForm,
+  newsletter,
+  customHtml,
+  productMain,
+  productRecommendations,
+  collectionBanner,
+  collectionProducts,
+  collectionGrid,
+  mainSearch,
+  mainPage,
+  mainBlog,
+  mainArticle,
+  mainCart,
+  notFound,
+  mainPassword,
+] as const;

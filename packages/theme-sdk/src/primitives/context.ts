@@ -6,6 +6,8 @@ import type { PolicyType } from '@sb/contracts';
 import { type CurrencyCode, type Money, money } from '@sb/core';
 import type { Formatters, TextDirection } from '@sb/i18n';
 
+import type { ResolvedSettings, SettingsSchema } from '../settings.ts';
+
 /** Text the primitives need, in the store's language, from the storefront's message catalog. */
 export interface PrimitiveLabels {
   readonly regularPrice: string;
@@ -28,6 +30,8 @@ export interface RenderContext {
   text(key: string, values?: Readonly<Record<string, string | number>>): string;
   /** What themes may show of the store. */
   readonly store: StoreInfo;
+  /** The theme's global settings, resolved. */
+  readonly settings: Readonly<Record<string, unknown>>;
 }
 
 /** The store a page belongs to, as a theme may show it (a header without a logo shows its name). */
@@ -62,6 +66,17 @@ export function renderContext(): RenderContext {
 /** The store of the page being rendered: its name, for a header without a logo. */
 export function currentStore(): StoreInfo {
   return renderContext().store;
+}
+
+/**
+ * The theme's global settings, for a section that shows one of them, such as the logo:
+ * `themeSettings<typeof settings>().logo`, with the settings the theme is defined with. Colors,
+ * fonts and sizes are CSS variables already. A setting is missing from a page rendered with an
+ * older version of the theme, so each may be `undefined`.
+ */
+export function themeSettings<S extends SettingsSchema>(): Partial<ResolvedSettings<S>> {
+  // Verified boundary: the runtime resolved them by the schema of the theme being rendered.
+  return renderContext().settings as Partial<ResolvedSettings<S>>;
 }
 
 /** An amount in minor units of the store's currency, as a filter's price bounds are. */

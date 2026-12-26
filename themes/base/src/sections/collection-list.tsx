@@ -8,6 +8,7 @@ import { t } from '../text.ts';
 export const collectionList = defineSection({
   type: 'collection-list',
   name: 'sections.collectionList.name',
+  category: 'products',
   settings: {
     heading: s.text({ label: 'settings.heading', maxLength: 120 }),
     collections: s.collectionList({ label: 'settings.collections', max: 12 }),

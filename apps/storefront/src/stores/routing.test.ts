@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StoreProfile } from './host.ts';
-import { decideRoute, isPlaygroundRequest, type RequestAddress } from './routing.ts';
+import { decideRoute, isDemoRequest, isPlaygroundRequest, type RequestAddress } from './routing.ts';
 
 const STORE: StoreProfile = {
   id: 'store_01jxq6fd1ve7t9w5a8m2b3c4d5',
@@ -17,9 +17,15 @@ const STORE: StoreProfile = {
   customerAccounts: true,
 };
 
-function address(path: string, port = '3000'): RequestAddress {
+function address(path: string, port = '3000', held: string | null = null): RequestAddress {
   const url = new URL(path, 'http://ignored');
-  return { protocol: 'http:', port, pathname: url.pathname, searchParams: url.searchParams };
+  return {
+    protocol: 'http:',
+    port,
+    pathname: url.pathname,
+    searchParams: url.searchParams,
+    opens: (accessKey) => accessKey === held,
+  };
 }
 
 describe('decideRoute', () => {
@@ -160,6 +166,8 @@ describe('decideRoute', () => {
       ['/sitemap/pages.xml', `/seo/${STORE.id}/sitemap/pages`],
       ['/sitemap/products-2.xml?x=1', `/seo/${STORE.id}/sitemap/products/2`],
       ['/sitemap/collections-1.xml', `/seo/${STORE.id}/sitemap/collections/1`],
+      ['/sitemap/articles-1.xml', `/seo/${STORE.id}/sitemap/articles/1`],
+      ['/blogs/news/feed.xml', `/seo/${STORE.id}/feed/news`],
     ] as const) {
       expect(decideRoute(STORE.primaryDomain, STORE, address(path)), path).toEqual({
         kind: 'live',
@@ -196,7 +204,7 @@ describe('decideRoute', () => {
     };
 
     it('serves a route that names no resource as it is', () => {
-      for (const path of ['/', '/search', '/search?q=x', '/collections', '/cart', '/password']) {
+      for (const path of ['/', '/search', '/search?q=x', '/collections', '/cart']) {
         expect(pageOf(path), path).toEqual({ kind: 'served' });
       }
     });
@@ -271,9 +279,6 @@ describe('isPlaygroundRequest', () => {
   it('serves the playground on the stores domain itself, where it is enabled', () => {
     expect(isPlaygroundRequest('stores.localhost', '/playground', on)).toBe(true);
     expect(isPlaygroundRequest('stores.localhost', '/playground/base/en/default', on)).toBe(true);
-    // Its pages ask for a cart as a store's do.
-    expect(isPlaygroundRequest('stores.localhost', '/cart/data', on)).toBe(true);
-    expect(isPlaygroundRequest('lamps.stores.localhost', '/cart/data', on)).toBe(false);
   });
 
   it('never on a store’s host, at another path, or where it is disabled', () => {
@@ -286,5 +291,69 @@ describe('isPlaygroundRequest', () => {
     expect(isPlaygroundRequest('stores.localhost', '/playground', { ...on, enabled: false })).toBe(
       false,
     );
+  });
+});
+
+describe('isDemoRequest', () => {
+  it('is a theme’s demo, or its cart, on the stores domain itself', () => {
+    const at = (hostname: string | null, path: string) =>
+      isDemoRequest(hostname, path, { storesDomain: 'stores.localhost' });
+    expect(at('stores.localhost', '/demo/base/en/default/index')).toBe(true);
+    // Their pages, and the playground's, ask for a cart as a store's do.
+    expect(at('stores.localhost', '/cart/data')).toBe(true);
+    expect(at('lamps.stores.localhost', '/cart/data')).toBe(false);
+    expect(at('lamps.stores.localhost', '/demo/base/en/default/index')).toBe(false);
+    expect(at('stores.localhost', '/demo')).toBe(false);
+    expect(at(null, '/demo/base')).toBe(false);
+  });
+});
+
+describe('a store that asks for a password (TEN-007)', () => {
+  const CLOSED: StoreProfile = { ...STORE, isPasswordProtected: true, accessKey: 'key' };
+  const decide = (path: string, held: string | null = null, store = CLOSED) =>
+    decideRoute(STORE.primaryDomain, store, address(path, '3000', held));
+
+  it('leads visitors without it to the page that asks', () => {
+    for (const path of [
+      '/',
+      '/products/desk',
+      '/cart/data',
+      '/checkout',
+      '/checkout?preview=t',
+      '/account',
+      '/sitemap.xml',
+      '/search/suggest?q=a',
+      '/no/such/page',
+    ]) {
+      expect(decide(path), path).toEqual({ kind: 'door', location: '/password' });
+      expect(decide(path, 'an old key').kind, path).toBe('door');
+    }
+  });
+
+  it('shows that page, takes the password, and lets through what has a proof of its own', () => {
+    expect(decide('/password')).toMatchObject({ kind: 'live', cacheClass: 'private' });
+    expect(decide('/password?wrong=1')).toMatchObject({
+      rewrite: `/live/${STORE.id}/password?wrong=1`,
+    });
+    expect(decide('/password/open')).toMatchObject({
+      rewrite: `/shopper/${STORE.id}/password/open`,
+    });
+    expect(decide('/robots.txt').kind).toBe('live');
+    expect(decide('/orders/token').kind).toBe('shopper-page');
+    expect(decide('/?preview=token')).toMatchObject({ kind: 'draft' });
+    expect(decide('/cart/data?preview=token').kind).toBe('live');
+  });
+
+  it('is open to those who gave it, and keeps none of its pages for others', () => {
+    for (const path of ['/', '/search', '/collections/all?sort=title', '/sitemap.xml']) {
+      expect(decide(path, 'key'), path).toMatchObject({ kind: 'live', cacheClass: 'private' });
+    }
+    expect(decide('/password', 'key')).toEqual({ kind: 'door', location: '/' });
+  });
+
+  it('has no such page while it is open to everybody, but in a preview', () => {
+    expect(decide('/password', null, STORE)).toEqual({ kind: 'door', location: '/' });
+    expect(decide('/password?preview=token', null, STORE)).toMatchObject({ kind: 'draft' });
+    expect(decide('/', null, STORE)).toMatchObject({ cacheClass: 'public' });
   });
 });

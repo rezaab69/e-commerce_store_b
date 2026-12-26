@@ -5,6 +5,8 @@ import { type ApiClient, ApiError } from '@sb/api-client';
 import type { PolicyType, STOREFRONT_ROUTES } from '@sb/contracts';
 
 import type {
+  ArticleOptions,
+  ArticlePage,
   CollectionListing,
   ListingOptions,
   Reference,
@@ -125,6 +127,29 @@ async function searchResults(
   }
 }
 
+/** A blog's articles; a cursor the API refuses, as of an old address, starts from the first page. */
+async function articlePage(
+  api: StorefrontApi,
+  blog: Reference,
+  { cursor, ...options }: ArticleOptions,
+): Promise<ArticlePage | null> {
+  const ask = async (from: string | undefined) => {
+    const answer = await orNull(
+      api.listStorefrontArticles({
+        params: { blogHandle: keyOf(blog) },
+        query: { ...options, ...(from === undefined ? {} : { cursor: from }) },
+      }),
+    );
+    return answer === null ? null : { articles: answer.data, nextCursor: answer.page.nextCursor };
+  };
+  try {
+    return await ask(cursor);
+  } catch (error) {
+    if (cursor === undefined || !failedWith(error, 422)) throw error;
+    return ask(undefined);
+  }
+}
+
 /** Every call rejects with the API client's `ApiError` when the API cannot answer it. */
 export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
   return Object.freeze({
@@ -174,9 +199,26 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
       get: (reference: Reference) =>
         orNull(api.getStorefrontMenu({ params: { menuHandle: keyOf(reference) } })),
     }),
-    // The Storefront API has no pages yet (P5): a section that asks for one renders its empty
-    // state, as it does for one that was deleted.
-    pages: Object.freeze({ get: () => Promise.resolve(null) }),
+    pages: Object.freeze({
+      get: (reference: Reference) =>
+        orNull(api.getStorefrontPage({ params: { pageHandle: keyOf(reference) } })),
+      list: async (ids: readonly string[]) =>
+        ids.length === 0
+          ? []
+          : (await api.listStorefrontPages({ query: { ids: ids.join(',') } })).data,
+    }),
+    blogs: Object.freeze({
+      get: (reference: Reference) =>
+        orNull(api.getStorefrontBlog({ params: { blogHandle: keyOf(reference) } })),
+      all: async () => shown((await api.listStorefrontBlogs()).data),
+      articles: (blog: Reference, options: ArticleOptions = {}) => articlePage(api, blog, options),
+      article: (blog: Reference, reference: Reference) =>
+        orNull(
+          api.getStorefrontArticle({
+            params: { blogHandle: keyOf(blog), articleHandle: keyOf(reference) },
+          }),
+        ),
+    }),
     policies: Object.freeze({
       get: (type: PolicyType) => orNull(api.getStorefrontPolicy({ params: { policyType: type } })),
     }),

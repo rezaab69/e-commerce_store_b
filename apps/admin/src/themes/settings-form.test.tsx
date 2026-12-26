@@ -1,6 +1,6 @@
 import type { SettingsSchemaOf } from '@sb/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type JSX, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { COLLECTION, fakeApi, IDS, MEDIA, PRODUCT } from '../../test/fake-api.ts';
 import { LocaleProvider } from '../i18n/locale-provider.tsx';
 import { SettingsForm } from './settings-form.tsx';
-import { effectiveValues, type SettingValues } from './settings-values.ts';
+import { effectiveValues, settingProblem, type SettingValues } from './settings-values.ts';
 
 /** One setting of every kind P3 edits (P3.6.3). */
 const SCHEMA: SettingsSchemaOf = {
@@ -16,6 +16,7 @@ const SCHEMA: SettingsSchemaOf = {
   intro: { kind: 'textarea', label: 'Intro', maxLength: 400 },
   body: { kind: 'richtext', label: 'Body', maxLength: 2000 },
   embed: { kind: 'html', label: 'Embed', maxLength: 2000 },
+  css: { kind: 'css', label: 'Own CSS', maxLength: 2000 },
   columns: { kind: 'number', label: 'Columns', min: 1, max: 4, step: 1 },
   gap: { kind: 'range', label: 'Gap', min: 0, max: 40, step: 4, unit: 'px', default: 8 },
   sticky: { kind: 'checkbox', label: 'Sticky', default: false },
@@ -31,6 +32,7 @@ const SCHEMA: SettingsSchemaOf = {
   scheme: { kind: 'color_scheme', label: 'Scheme', default: 'default' },
   font: { kind: 'font', label: 'Font', default: 'inter' },
   spacing: { kind: 'spacing', label: 'Spacing', default: 'md' },
+  endsAt: { kind: 'date_time', label: 'Ends at' },
   image: { kind: 'image', label: 'Image' },
   video: { kind: 'video_url', label: 'Video' },
   link: { kind: 'link', label: 'Button link' },
@@ -132,7 +134,29 @@ describe('the settings form (P3.6.3)', () => {
     expect(last()).toMatchObject({ columns: null });
     expect(screen.getByRole('slider', { name: 'Gap' }).getAttribute('aria-valuetext')).toBe('8px');
     expect(screen.getByRole('combobox', { name: 'Scheme' }).textContent).toBe('default');
-    expect(screen.getByText('Pages and blogs arrive in a later release.')).toBeTruthy();
+  });
+
+  it('chooses a page, and keeps a time in the store’s time zone (P5-WP6)', async () => {
+    const { user, last } = renderForm();
+    await user.click(screen.getByRole('button', { name: 'Choose a page' }));
+    const picker = await screen.findByRole('dialog', { name: 'Choose a page' });
+    await user.click(await within(picker).findByText('About us'));
+    await user.click(within(picker).getByRole('button', { name: 'Choose' }));
+    expect(last()).toMatchObject({ page: IDS.page });
+    expect(await screen.findByText('In the time zone Europe/Berlin.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Ends at'), { target: { value: '2026-12-31T18:00' } });
+    expect(last()).toMatchObject({ endsAt: '2026-12-31T17:00:00.000Z' });
+    fireEvent.change(screen.getByLabelText('Ends at'), { target: { value: '' } });
+    expect(last()).toMatchObject({ endsAt: null });
+  });
+
+  it('refuses CSS that may not be used, with its reason', () => {
+    const problem = settingProblem(SCHEMA.css!, '@import "x.css";');
+    expect(problem).toEqual({ code: 'css_not_allowed', construct: '@import' });
+    expect(settingProblem(SCHEMA.css!, '.a { color: red }')).toBeNull();
+    expect(settingProblem(SCHEMA.css!, 'a'.repeat(3_000))).toMatchObject({
+      code: 'too_long',
+    });
   });
 
   it('takes a color scheme as text when the theme names none', () => {

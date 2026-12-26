@@ -22,6 +22,8 @@ export interface DomainRepository {
     transaction: ControlTransaction,
     storeIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, string>>;
+  /** Whether the store has a domain of its own that is verified. */
+  hasOwnDomain(transaction: ControlTransaction, storeId: Uuid): Promise<boolean>;
 }
 
 export class PlatformDomains {
@@ -50,6 +52,11 @@ export class PlatformDomains {
       now: store.now,
     });
     return hostname;
+  }
+
+  /** Whether the merchant connected a domain of their own (the setup guide, TEN-008). */
+  hasOwnDomain(transaction: ControlTransaction, storeId: Uuid): Promise<boolean> {
+    return this.#repository.hasOwnDomain(transaction, storeId);
   }
 
   /** The hostname each store is served at. */

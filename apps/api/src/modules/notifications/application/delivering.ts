@@ -7,6 +7,7 @@ import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 
 import { EmailRefusedError, type EmailProvider } from '../../../runtime/email/email.ts';
 import type { StoreStep } from '../../../runtime/queue/tenant-job.ts';
+import type { ContactMessage } from '../../content/index.ts';
 import type { IssuedCode } from '../../customers/index.ts';
 import type { OrderNotice } from '../../orders/index.ts';
 import { referenceOf } from '../domain/mail-report.ts';
@@ -23,6 +24,8 @@ export interface DeliveryDependencies extends Omit<
   readonly provider: Pick<EmailProvider, 'name' | 'send'>;
   readonly orders: { find(orderId: Uuid): Promise<OrderNotice | null> };
   readonly codes: { issue(codeId: Uuid): Promise<IssuedCode | null> };
+  /** The contact form's messages. */
+  readonly messages: { find(id: Uuid): Promise<ContactMessage | null> };
   /** Where staff see an order. */
   readonly adminUrl: string;
 }
@@ -130,6 +133,12 @@ export class DeliverEmails {
     if (email.isTest) {
       return this.#ready(email, sampleNotification(email.type, look), look, look.locale);
     }
+    if (email.related?.type === 'form_submission') {
+      const message = await this.#deps.messages.find(email.related.id);
+      if (message === null) return null;
+      const notification = { type: 'staff_contact_message' as const, ...message };
+      return this.#ready(email, notification, look, look.locale);
+    }
     if (email.related?.type !== 'order') return null;
     const notice = await this.#deps.orders.find(email.related.id);
     if (notice === null) return null;
@@ -176,12 +185,13 @@ export class DeliverEmails {
       }
       case 'sign_in_code':
       case 'staff_new_order':
+      case 'staff_contact_message':
         return null;
     }
   }
 
   async #ready(
-    { id, type, toEmail, isTest }: EmailRecord,
+    { id, toEmail, isTest }: EmailRecord,
     notification: Notification,
     look: StoreLook,
     locale: string,
@@ -193,7 +203,7 @@ export class DeliverEmails {
       to: toEmail,
       written: writeEmail(notification, look, emailLanguage(locale), { test: isTest }),
       fromName: senderName === '' ? look.storeName : senderName,
-      replyTo: audienceOf(type) === 'shopper' && contactEmail !== '' ? contactEmail : undefined,
+      replyTo: replyToOf(notification, contactEmail),
     };
   }
 
@@ -236,6 +246,14 @@ export class DeliverEmails {
     );
     return { kind: 'sent' };
   }
+}
+
+/** Whom an answer reaches: the store for a shopper, and the shopper who wrote for the store. */
+function replyToOf(notification: Notification, contactEmail: string): string | undefined {
+  if (notification.type === 'staff_contact_message') return notification.email;
+  return audienceOf(notification.type) === 'shopper' && contactEmail !== ''
+    ? contactEmail
+    : undefined;
 }
 
 function outcomeOf(claim: Exclude<Claim, { readonly kind: 'claimed' }>): DeliveryOutcome {

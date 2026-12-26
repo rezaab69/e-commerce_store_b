@@ -60,6 +60,7 @@ import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { MediaPicker } from '../media/media-picker.tsx';
 import { can } from '../shell/navigation.ts';
+import { TemplateField } from '../themes/template-field.tsx';
 import {
   type Conventions,
   emptyProductValues,
@@ -374,6 +375,15 @@ export function ProductEditor({
                   label: tAll(`admin.products.statuses.${value}`),
                 }))}
                 description={t(`statusHelp.${status}`)}
+              />
+            </Section>
+            <Section title={t('template')}>
+              <TemplateField
+                api={api}
+                store={store}
+                type="product"
+                name="template"
+                current={product?.templateSuffix ?? null}
               />
             </Section>
             <Section title={t('organization')}>

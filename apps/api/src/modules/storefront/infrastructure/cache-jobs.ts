@@ -2,14 +2,16 @@
 // tags of one event invalidated in the shared cache, then asks the CDN to purge the store's pages.
 // Both are network calls, so they run here, after the event's unit of work committed, and are
 // retried on their own; both are idempotent.
+import { cacheTags } from '@sb/contracts';
 import { z } from 'zod';
 
 import { defineJob } from '../../../runtime/queue/job.ts';
 
-/** `<kind>:<identifier>` (storefront §8). */
+/** `<kind>:<identifier>` (storefront §8), of every kind there is; a host's is its hostname. */
 const CACHE_TAG = z
   .string()
-  .regex(/^(?:store|theme|product|collection|menu|page|article):[a-z0-9_]{1,80}$/u);
+  .max(300)
+  .regex(new RegExp(`^(?:${Object.keys(cacheTags).join('|')}):[a-z0-9_.-]+$`, 'u'));
 
 export const invalidateCacheJob = defineJob({
   queue: 'storefront-cache',

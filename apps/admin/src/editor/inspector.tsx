@@ -4,7 +4,12 @@
 // invalid one stays in its field with the reason, and is never saved.
 import type { SettingsSchemaOf } from '@sb/contracts';
 import type { EditorMessage, PreviewTarget } from '@sb/contracts/editor-bridge';
-import { changeSetting, settingPatch } from '@sb/theme-sdk/document';
+import {
+  changeSetting,
+  settingPatch,
+  stylePresetPatch,
+  withStylePreset,
+} from '@sb/theme-sdk/document';
 import { Badge, Banner, Skeleton } from '@sb/ui';
 import { type JSX, memo, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -14,6 +19,7 @@ import type { AdminApi } from '../api.ts';
 import { useDescribeProblem } from '../themes/describe-problem.ts';
 import { SettingsForm } from '../themes/settings-form.tsx';
 import { effectiveValues, settingProblem, type SettingValues } from '../themes/settings-values.ts';
+import { StylePresets } from '../themes/style-presets.tsx';
 import { type EditorStore, THEME_SETTINGS } from './document-store.ts';
 import {
   effectiveOf,
@@ -50,7 +56,7 @@ function isValues(value: unknown): value is SettingValues {
 
 /** It alone follows the document as its settings change, not the editor around it. */
 export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Element {
-  const { editor, selection, text } = props;
+  const { editor, selection, text, editable } = props;
   const t = useTranslations('admin.editor');
   const part = selection?.template ?? THEME_SETTINGS;
   const document = useStore(editor, ({ parts }) => parts[part]?.document);
@@ -70,6 +76,15 @@ export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Ele
           <p className="text-sm text-fg-muted">{t('themeSettingsHint')}</p>
         </div>
         <ReadOnly {...props} />
+        {editable ? (
+          <StylePresets
+            theme={text.theme}
+            messages={text.messages}
+            onApply={(preset) => {
+              applyStylePreset(props, preset);
+            }}
+          />
+        ) : null}
         <Settings
           {...props}
           schema={text.theme.settings}
@@ -81,6 +96,20 @@ export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Ele
   }
   return <ElementInspector {...props} document={document} selection={selection} />;
 });
+
+/** A whole look as one change, so that one undo takes it back; shown at once but for its fonts. */
+function applyStylePreset({ editor, text, send }: InspectorProps, preset: SettingValues): void {
+  const schema = text.theme.settings;
+  const document = editor.getState().parts[THEME_SETTINGS]?.document;
+  const stored = isValues(document) ? document : {};
+  const patch = stylePresetPatch(schema, stored, preset);
+  if (patch === null || !editor.getState().change(THEME_SETTINGS, patch)) return;
+  const look = effectiveValues(schema, withStylePreset(schema, stored, preset));
+  for (const [key, descriptor] of Object.entries(schema)) {
+    const message = previewMessage(null, key, descriptor, look[key]);
+    if (message !== null) send(message);
+  }
+}
 
 function ReadOnly({ editable }: Pick<InspectorProps, 'editable'>): JSX.Element | null {
   const t = useTranslations('admin.themes');

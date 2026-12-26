@@ -3,6 +3,7 @@
 // documents against without loading theme code; the value a component receives is carried as a
 // type only (`~resolved`), so settings infer their TypeScript types from the declaration.
 import type { RichTextHtml, StorefrontImage } from './data/types.ts';
+import { CUSTOM_CSS_MAX_LENGTH } from './document/custom-css.ts';
 
 /** Where a setting is offered: text alignment along the inline axis. */
 export const ALIGNMENTS = ['start', 'center', 'end'] as const;
@@ -66,7 +67,7 @@ interface BaseDescriptor {
   readonly visibleIf?: VisibleIf;
 }
 
-export type TextKind = 'text' | 'textarea' | 'richtext' | 'html';
+export type TextKind = 'text' | 'textarea' | 'richtext' | 'html' | 'css';
 
 export interface TextDescriptor extends BaseDescriptor {
   readonly kind: TextKind;
@@ -119,6 +120,11 @@ export interface TokenDescriptor extends BaseDescriptor {
   readonly contrastWith?: readonly string[];
 }
 
+/** A date and time as an instant, `2026-12-31T23:00:00.000Z`: the end of a countdown, say. */
+export interface DateTimeDescriptor extends BaseDescriptor {
+  readonly kind: 'date_time';
+}
+
 export interface AlignmentDescriptor extends BaseDescriptor {
   readonly kind: 'alignment';
   readonly default: Alignment;
@@ -159,6 +165,7 @@ export type SettingDescriptor =
   | CheckboxDescriptor
   | ChoiceDescriptor
   | TokenDescriptor
+  | DateTimeDescriptor
   | AlignmentDescriptor
   | SpacingDescriptor
   | ImageDescriptor
@@ -190,7 +197,8 @@ export type ResolvedSettings<S extends SettingsSchema> = {
 
 /** What a template document may store for one setting. */
 export type StoredSetting<S> = S extends { readonly kind: infer K }
-  ? K extends TextKind | 'color' | 'color_scheme' | 'font' | 'video_url' | ResourceKind
+  ? K extends
+      TextKind | 'date_time' | 'color' | 'color_scheme' | 'font' | 'video_url' | ResourceKind
     ? string
     : K extends 'number' | 'range'
       ? number
@@ -218,6 +226,7 @@ export const TEXT_MAX_LENGTHS: Readonly<Record<TextKind, number>> = {
   textarea: 5_000,
   richtext: 20_000,
   html: 50_000,
+  css: CUSTOM_CSS_MAX_LENGTH,
 };
 
 /** The most identifiers a list setting may hold unless it declares fewer. */
@@ -338,6 +347,11 @@ export const s = Object.freeze({
   richtext,
   /** Markup the runtime renders in a sandboxed frame (storefront §15); never in the page. */
   html: textBuilder('html'),
+  /**
+   * The store's own CSS (storefront §15), as the theme's global setting `customCss`: the runtime puts
+   * it after the theme's styles; first-party pages never have it.
+   */
+  css: textBuilder('css'),
   number,
   range: (
     options: Base & {
@@ -369,6 +383,9 @@ export const s = Object.freeze({
     Object.freeze({ kind: 'image' as const, ...options }),
   videoUrl: (options: Base): Setting<VideoDescriptor, string | null> =>
     Object.freeze({ kind: 'video_url' as const, ...options }),
+  /** An instant, as ISO 8601 text; `null` until the merchant sets one. */
+  dateTime: (options: Base): Setting<DateTimeDescriptor, string | null> =>
+    Object.freeze({ kind: 'date_time' as const, ...options }),
   /** A link the merchant picks; the component receives where it goes, or `null`. */
   link,
   product: resourceBuilder('product'),

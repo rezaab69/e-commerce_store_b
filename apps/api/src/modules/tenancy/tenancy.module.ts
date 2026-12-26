@@ -1,5 +1,5 @@
 import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
-import { type Clock, type IdGenerator, InvariantError } from '@sb/core';
+import { type Clock, type IdGenerator, invariant, InvariantError } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 import type { ErrorReporter } from '@sb/telemetry';
 import { Queue } from 'bullmq';
@@ -22,7 +22,12 @@ import {
 } from '../../runtime/tokens.ts';
 import { BillingModule, BillingSubscriptions, EntitlementsService } from '../billing/index.ts';
 import { DomainsModule, PlatformDomains } from '../domains/index.ts';
-import { IdentityAccounts, IdentityModule, IdentityWorkerModule } from '../identity/index.ts';
+import {
+  Argon2PasswordHasher,
+  IdentityAccounts,
+  IdentityModule,
+  IdentityWorkerModule,
+} from '../identity/index.ts';
 import { FEATURE_FLAGS, type FeatureFlags, PlatformModule } from '../platform/index.ts';
 import type {
   FlagsReader,
@@ -45,7 +50,10 @@ import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
 import { GetCheckoutSettings } from './application/checkout-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
+import { LaunchStore } from './application/launch.ts';
 import { LaunchChecks } from './application/launch-checks.ts';
+import { StorefrontDoor } from './application/storefront-settings.ts';
+import { storefrontAccessKey } from './infrastructure/access-key.ts';
 import { StoreSender } from './application/notification-settings.ts';
 import { StoreBusiness } from './application/settings.ts';
 import { StoreStaff } from './application/store-staff.ts';
@@ -99,6 +107,7 @@ function dependencies(
     provisioning,
     cellId: CELL_ID,
     accounts,
+    passwords: new Argon2PasswordHasher(),
     tokens: new RandomSecretTokens(),
     invitationEmails: email.requests,
     invitationSender: email.sender,
@@ -246,7 +255,60 @@ const notificationProviders = [
       useFactory: (units: UnitOfWork, clock: Clock): ProvisioningSteps =>
         new ProvisioningSteps([settingsStep(units, clock), countersStep(units)]),
     },
-    { provide: LaunchChecks, useFactory: () => new LaunchChecks() },
+    {
+      provide: LaunchChecks,
+      inject: [PlatformDomains, UnitOfWork],
+      useFactory: (domains: PlatformDomains, units: UnitOfWork): LaunchChecks => {
+        const checks = new LaunchChecks();
+        checks.suggest('domain', async ({ id }) => {
+          const transaction = units.controlTransaction();
+          invariant(transaction !== undefined, 'The setup guide reads in a unit of work');
+          return domains.hasOwnDomain(transaction, id);
+        });
+        return checks;
+      },
+    },
+    {
+      provide: LaunchStore,
+      inject: [
+        DATABASE,
+        CLOCK,
+        PlatformDomains,
+        UnitOfWork,
+        IdentityAccounts,
+        BillingSubscriptions,
+        LaunchChecks,
+      ],
+      useFactory: (
+        db: RuntimeDatabase,
+        clock: Clock,
+        domains: PlatformDomains,
+        units: UnitOfWork,
+        accounts: IdentityAccounts,
+        subscriptions: BillingSubscriptions,
+        checks: LaunchChecks,
+      ) =>
+        new LaunchStore(
+          {
+            clock,
+            settings: storeSettingsOf(units),
+            store: new PostgresTenancyStore(db, domains, subscriptions, units),
+            accounts,
+          },
+          checks,
+        ),
+    },
+    {
+      // What the storefront asks at the door, in the open unit of work (P5-WP9).
+      provide: StorefrontDoor,
+      inject: [API_ENV, UnitOfWork],
+      useFactory: (env: ApiEnv, units: UnitOfWork) =>
+        new StorefrontDoor({
+          settings: storeSettingsOf(units),
+          passwords: new Argon2PasswordHasher(),
+          accessKeyOf: storefrontAccessKey(env.PREVIEW_TOKEN_KEYS),
+        }),
+    },
     {
       // Who the business behind the store is, in the open unit of work (P4-WP11).
       provide: StoreBusiness,
@@ -288,6 +350,7 @@ const notificationProviders = [
     STORE_ACCESS,
     LaunchChecks,
     ProvisioningSteps,
+    StorefrontDoor,
     StoreBusiness,
     StoreDirectory,
     GetCheckoutSettings,

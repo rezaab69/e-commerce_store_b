@@ -45,6 +45,10 @@ export const ID_PREFIXES = Object.freeze({
   page: 'page',
   blog: 'blog',
   article: 'art',
+  /** Where an old address leads (`tenant.redirects`). */
+  redirect: 'rdr',
+  /** What a shopper sent with a form (`tenant.form_submissions`). */
+  formSubmission: 'fsub',
   menu: 'menu',
   menuItem: 'mi',
   policy: 'pol',

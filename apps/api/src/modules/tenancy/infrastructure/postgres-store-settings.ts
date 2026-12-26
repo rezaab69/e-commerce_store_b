@@ -11,6 +11,7 @@ import type {
   CustomerAccountsRecord,
   GeneralSettingsRecord,
   NotificationSettingsRecord,
+  StorefrontSettingsRecord,
   StoreSettingsRepository,
   TaxSettingsRecord,
 } from '../application/ports.ts';
@@ -63,6 +64,28 @@ const taxColumns = {
   taxShipping: storeSettings.taxShipping,
   version: storeSettings.version,
 };
+
+const storefrontColumns = {
+  document: storeSettings.seo,
+  isPasswordEnabled: storeSettings.storefrontPasswordEnabled,
+  passwordHash: storeSettings.storefrontPasswordHash,
+  version: storeSettings.version,
+};
+
+function storefrontOf({
+  document,
+  ...row
+}: {
+  readonly document: unknown;
+  readonly isPasswordEnabled: boolean;
+  readonly passwordHash: string | null;
+  readonly version: number;
+}): StorefrontSettingsRecord {
+  const seo: Record<string, unknown> =
+    typeof document === 'object' && document !== null ? { ...document } : {};
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  return { ...row, homeTitle: text(seo.homeTitle), homeDescription: text(seo.homeDescription) };
+}
 
 /** Accounts are on until the merchant turns them off. */
 function customerAccountsOf(row: {
@@ -176,6 +199,50 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
       .returning(notificationColumns);
     return row === undefined ? null : notificationsOf(row);
+  }
+
+  async readStorefront(): Promise<StorefrontSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(storefrontColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined ? null : storefrontOf(row);
+  }
+
+  async writeStorefront(
+    {
+      homeTitle,
+      homeDescription,
+      isPasswordEnabled,
+      passwordHash,
+    }: Omit<StorefrontSettingsRecord, 'version'>,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<StorefrontSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        seo: sql`${storeSettings.seo} || ${JSON.stringify({ homeTitle, homeDescription })}::jsonb`,
+        storefrontPasswordEnabled: isPasswordEnabled,
+        storefrontPasswordHash: passwordHash,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(storefrontColumns);
+    return row === undefined ? null : storefrontOf(row);
+  }
+
+  async openStorefront(now: Date): Promise<void> {
+    await this.tx
+      .update(storeSettings)
+      .set({
+        storefrontPasswordEnabled: false,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(this.ofStore(storeSettings.storeId));
   }
 
   async readCheckout(): Promise<CheckoutSettingsRecord | null> {

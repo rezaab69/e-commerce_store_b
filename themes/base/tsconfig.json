@@ -3,5 +3,5 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["src", "test", "templates", "locales", "package.ts", "vitest.config.ts"]
+  "include": ["src", "test", "templates", "locales", "locales.ts", "package.ts", "vitest.config.ts"]
 }

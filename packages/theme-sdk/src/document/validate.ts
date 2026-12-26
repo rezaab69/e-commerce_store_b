@@ -43,6 +43,7 @@ export type TemplateIssueCode =
   | 'not_an_option'
   | 'invalid_format'
   | 'host_not_allowed'
+  | 'css_not_allowed'
   | 'too_many'
   | 'duplicate';
 

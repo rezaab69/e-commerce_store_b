@@ -155,4 +155,52 @@ describe('HostMap', () => {
     await map.resolve('b.example');
     expect(lookup).toHaveBeenCalledTimes(4);
   });
+
+  it('forgets a store, and a hostname without one, once they changed (P5.7.5)', async () => {
+    const lookup = vi.fn((hostname: string) =>
+      Promise.resolve(hostname === 'free.test' ? null : profile(`store_${hostname}`)),
+    );
+    const hosts = new HostMap({ lookup, now: () => 0 });
+    const all = () => Promise.all(['a.test', 'b.test', 'free.test'].map((h) => hosts.resolve(h)));
+    await all();
+    hosts.forget(['store:store_a.test', 'host:free.test', 'product:x']);
+    await all();
+    expect(lookup.mock.calls.map(([hostname]) => hostname)).toEqual([
+      'a.test',
+      'b.test',
+      'free.test',
+      'a.test',
+      'free.test',
+    ]);
+  });
+
+  it('keeps no answer that was asked for before a change', async () => {
+    let answer: (store: null) => void = () => undefined;
+    const lookup = vi.fn(
+      () =>
+        new Promise<null>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const hosts = new HostMap({ lookup, now: () => 0 });
+    const first = hosts.resolve('new.test');
+    hosts.forget(['host:new.test']);
+    answer(null);
+    expect(await first).toBeNull();
+    const second = hosts.resolve('new.test');
+    answer(null);
+    await second;
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again about every hostname after an outage, but serves while the API is away', async () => {
+    const lookup = vi.fn(() => Promise.resolve(profile('a')));
+    const hosts = new HostMap({ lookup, now: () => 0 });
+    await hosts.resolve('a.test');
+    hosts.expireAll();
+    lookup.mockRejectedValueOnce(new Error('away'));
+    expect(await hosts.resolve('a.test')).toEqual(profile('a'));
+    await hosts.resolve('a.test');
+    expect(lookup).toHaveBeenCalledTimes(3);
+  });
 });

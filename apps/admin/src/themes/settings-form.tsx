@@ -24,6 +24,7 @@ import {
   SelectValue,
   Textarea,
 } from '@sb/ui';
+import { dateTimeInputOf, parseDateTimeInput } from '@sb/i18n';
 import { RichTextEditor } from '@sb/ui/rich-text';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowDownIcon, ArrowUpIcon, RotateCcwIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
@@ -34,8 +35,10 @@ import { type AdminApi, type Media, menusQuery } from '../api.ts';
 import { CollectionPicker } from '../catalog/collection-picker.tsx';
 import { ProductPicker } from '../catalog/product-picker.tsx';
 import { useRichTextLabels } from '../catalog/rich-text-labels.ts';
+import { ContentPicker } from '../content/content-picker.tsx';
 import { LinkDialog, linkKey, useDescribeLink, useLinkTitles } from '../content/links.tsx';
 import { MediaPicker } from '../media/media-picker.tsx';
+import { useFormattersOf } from '../stores/use-store-formatters.ts';
 import {
   baselineOf,
   contrastProblems,
@@ -88,6 +91,8 @@ export function SettingsForm({
     switch (descriptor.kind) {
       case 'product':
       case 'collection':
+      case 'page':
+      case 'blog':
         return typeof value === 'string' && value !== ''
           ? [{ type: descriptor.kind, id: value }]
           : [];
@@ -102,6 +107,7 @@ export function SettingsForm({
       case 'textarea':
       case 'richtext':
       case 'html':
+      case 'css':
       case 'number':
       case 'range':
       case 'checkbox':
@@ -115,8 +121,7 @@ export function SettingsForm({
       case 'image':
       case 'video_url':
       case 'link':
-      case 'page':
-      case 'blog':
+      case 'date_time':
       case 'menu':
         return [];
     }
@@ -354,18 +359,23 @@ function SettingControl(props: FieldProps): JSX.Element {
       );
     case 'textarea':
     case 'html':
+    case 'css': {
+      const code = descriptor.kind !== 'textarea';
       return field(
         <Textarea
           {...aria}
           value={text}
-          rows={descriptor.kind === 'html' ? 8 : 4}
+          rows={code ? 8 : 4}
           maxLength={descriptor.maxLength}
-          {...(descriptor.kind === 'html' ? { dir: 'ltr', className: 'font-mono text-sm' } : {})}
+          {...(code
+            ? { dir: 'ltr', className: 'font-mono text-sm', spellCheck: false, wrap: 'off' }
+            : {})}
           onChange={(event) => {
             onChange(event.target.value);
           }}
         />,
       );
+    }
     case 'richtext':
       return (
         <div className="flex flex-col gap-1.5">
@@ -573,6 +583,8 @@ function SettingControl(props: FieldProps): JSX.Element {
       return field(<LinkSetting {...props} label={label} />, 'legend');
     case 'product':
     case 'collection':
+    case 'page':
+    case 'blog':
       return field(<ResourceSetting {...props} kind={descriptor.kind} label={label} />, 'legend');
     case 'product_list':
     case 'collection_list':
@@ -587,9 +599,8 @@ function SettingControl(props: FieldProps): JSX.Element {
       );
     case 'menu':
       return field(<MenuSetting {...props} aria={aria} />);
-    case 'page':
-    case 'blog':
-      return field(<p className="text-sm text-fg-muted">{t('notYet')}</p>, 'legend');
+    case 'date_time':
+      return field(<DateTimeSetting {...props} aria={aria} />);
   }
 }
 
@@ -840,6 +851,31 @@ function LinkSetting({
   );
 }
 
+/** An instant, written in the store's time zone (NFR-I18N-03) and stored in UTC. */
+function DateTimeSetting({
+  value,
+  onChange,
+  context,
+  aria,
+}: FieldProps & { readonly aria: Aria }): JSX.Element {
+  const t = useTranslations('admin.themes.settingsForm');
+  const { timeZone } = useFormattersOf(context.api, context.storeId);
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Input
+        {...aria}
+        type="datetime-local"
+        className="max-w-64"
+        value={typeof value === 'string' ? dateTimeInputOf(new Date(value), timeZone) : ''}
+        onChange={(event) => {
+          onChange(parseDateTimeInput(event.target.value, timeZone)?.toISOString() ?? null);
+        }}
+      />
+      <p className="text-sm text-fg-muted">{t('timeZone', { timeZone })}</p>
+    </div>
+  );
+}
+
 function ResourceSetting({
   value,
   onChange,
@@ -848,7 +884,10 @@ function ResourceSetting({
   titles,
   kind,
   label,
-}: FieldProps & { readonly kind: 'product' | 'collection'; readonly label: string }): JSX.Element {
+}: FieldProps & {
+  readonly kind: 'product' | 'collection' | 'page' | 'blog';
+  readonly label: string;
+}): JSX.Element {
   const t = useTranslations('admin.themes.settingsForm');
   const tLinks = useTranslations('admin.links');
   const [picking, setPicking] = useState(false);
@@ -900,6 +939,18 @@ function ResourceSetting({
           onConfirm={([product]) => {
             setPicking(false);
             if (product !== undefined) onChange(product.id);
+          }}
+        />
+      ) : kind === 'page' || kind === 'blog' ? (
+        <ContentPicker
+          api={context.api}
+          storeId={context.storeId}
+          kind={kind}
+          open={picking}
+          onOpenChange={setPicking}
+          onConfirm={(chosen) => {
+            setPicking(false);
+            onChange(chosen.id);
           }}
         />
       ) : (

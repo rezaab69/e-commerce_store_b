@@ -2,7 +2,13 @@
 // English catalog and real formatters, and a section rendered as the runtime renders it — its
 // stored settings resolved against the manifest, its loader run against the sample store.
 import { createFormatters } from '@sb/i18n';
-import { blockAttributes, type RouteContext, type StorefrontClient } from '@sb/theme-sdk';
+import {
+  blockAttributes,
+  type MessageTree,
+  type RouteContext,
+  type StorefrontClient,
+  type ThemeDefinition,
+} from '@sb/theme-sdk';
 import { resolveTemplate, type SectionInstanceDocument } from '@sb/theme-sdk/document';
 import {
   configureRenderContext,
@@ -15,10 +21,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createTranslator } from 'use-intl/core';
 
 import en from '../locales/en.json' with { type: 'json' };
-import { theme } from '../src/theme.tsx';
+import { theme as baseTheme } from '../src/theme.tsx';
 
-export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
-  const translate = createTranslator({ locale: 'en', messages: en, timeZone: 'UTC' });
+export function configureEnglish(
+  overrides: Partial<RenderContext> = {},
+  messages: MessageTree = en,
+): void {
+  const translate = createTranslator({ locale: 'en', messages, timeZone: 'UTC' });
   const context: RenderContext = {
     locale: 'en-US',
     direction: 'ltr',
@@ -34,6 +43,7 @@ export function configureEnglish(overrides: Partial<RenderContext> = {}): void {
     },
     text: (key, values) => (translate as (k: string, v?: object) => string)(key, values),
     store: { name: 'Lamp Works', customerAccounts: false, policies: [] },
+    settings: {},
     ...overrides,
   };
   configureRenderContext(() => context);
@@ -83,12 +93,14 @@ export async function renderSection(
     storefront = sampleStorefront(),
     images = new Map(),
     withData = true,
+    theme = baseTheme,
   }: {
     readonly at?: RouteContext;
     readonly storefront?: StorefrontClient;
     readonly images?: ReadonlyMap<string, never> | ReadonlyMap<string, unknown>;
     /** `false` renders the section as when its loader failed. */
     readonly withData?: boolean;
+    readonly theme?: ThemeDefinition;
   } = {},
 ): Promise<string> {
   const resolved = resolveTemplate(

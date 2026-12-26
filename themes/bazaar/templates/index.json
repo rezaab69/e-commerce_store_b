@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "categories": {
+      "type": "category-strip"
+    },
+    "offers": {
+      "type": "promo-grid",
+      "blocks": {
+        "main": {
+          "type": "tile",
+          "settings": {
+            "wide": true
+          }
+        },
+        "second": {
+          "type": "tile",
+          "settings": {
+            "colorScheme": "inverse"
+          }
+        },
+        "third": {
+          "type": "tile",
+          "settings": {
+            "colorScheme": "surface"
+          }
+        }
+      },
+      "blockOrder": ["main", "second", "third"]
+    },
+    "featured": {
+      "type": "featured-collection",
+      "settings": {
+        "count": 8,
+        "showVendor": true
+      }
+    },
+    "services": {
+      "type": "service-bar"
+    }
+  },
+  "order": ["categories", "offers", "featured", "services"]
+}

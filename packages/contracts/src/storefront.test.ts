@@ -242,7 +242,7 @@ describe('the sitemap pages (P3.8.3)', () => {
   });
 
   it.each([
-    ['a resource without a sitemap', 'pages', {}],
+    ['a resource without a sitemap', 'menus', {}],
     ['a page before the first', 'products', { page: '0' }],
     ['a page that is no number', 'products', { page: 'two' }],
   ])('refuse %s', (_what, resource, query) => {

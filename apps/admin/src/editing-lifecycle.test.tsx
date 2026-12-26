@@ -387,14 +387,15 @@ describe('the theme library (P5.4.4)', () => {
     const { user, api } = await openLibrary({
       installTheme: () => Promise.resolve(DRAFT_THEME_INSTANCE),
     });
-    await user.click(button('Add theme'));
+    await user.click(screen.getByRole('link', { name: 'Add theme' }));
     await user.click(await screen.findByRole('button', { name: 'Add Base' }));
     expect(await screen.findByText('Base (winter) is in your theme library')).toBeTruthy();
     expect(api.installTheme).toHaveBeenCalledWith({
       params: { storeId: IDS.store },
       body: { themeId: IDS.theme },
     });
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // Back in the library.
+    expect(await screen.findByRole('heading', { name: 'Theme library' })).toBeTruthy();
   });
 
   it('publishes another theme, naming the one it replaces', async () => {
@@ -456,7 +457,8 @@ describe('the theme library (P5.4.4)', () => {
   it('is only a list to who may only read', async () => {
     const reader = me({ stores: [storeOfMe({ permissions: ['store:read', 'themes:read'] })] });
     await openLibrary({ getMe: () => Promise.resolve(reader) });
-    expect(screen.queryByRole('button', { name: /^(Actions for|Add theme)/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Add theme' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Customize Base (winter)' })).toBeTruthy();
   });
 });

@@ -9,6 +9,7 @@ import { t } from '../text.ts';
 export const featuredCollection = defineSection({
   type: 'featured-collection',
   name: 'sections.featuredCollection.name',
+  category: 'products',
   maxPerTemplate: 5,
   settings: {
     heading: s.text({ label: 'settings.heading', maxLength: 120 }),
@@ -22,7 +23,13 @@ export const featuredCollection = defineSection({
     }),
     colorScheme: colorScheme(),
   },
-  presets: [{ name: 'sections.featuredCollection.name' }],
+  presets: [
+    { name: 'sections.featuredCollection.name' },
+    {
+      name: 'presets.newArrivals',
+      settings: { heading: 'placeholders.newArrivals', count: 8, columns: '4', showVendor: true },
+    },
+  ],
   async loader({ settings, storefront }) {
     if (settings.collection === null) return null;
     const [collection, products] = await Promise.all([

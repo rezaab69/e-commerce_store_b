@@ -6,6 +6,9 @@ import { type CacheTag, cacheTags, type PolicyType } from '@sb/contracts';
 
 import type {
   ProductListing,
+  StorefrontArticle,
+  StorefrontArticleSummary,
+  StorefrontBlog,
   StorefrontCollection,
   StorefrontFacets,
   StorefrontMenu,
@@ -54,6 +57,25 @@ export type SearchResults =
   /** Search is unavailable for a moment: the page says so, and offers to try again. */
   | { readonly status: 'unavailable' };
 
+interface PageReference {
+  readonly id: string;
+  readonly handle: string;
+  readonly title: string;
+}
+
+export interface ArticleOptions extends ListOptions {
+  /** Only articles with this tag, case aside. */
+  readonly tag?: string;
+  /** Where the page starts, as `nextCursor` answered it. */
+  readonly cursor?: string;
+}
+
+export interface ArticlePage {
+  readonly articles: readonly StorefrontArticleSummary[];
+  /** The cursor of the next page; `null` on the last. */
+  readonly nextCursor: string | null;
+}
+
 /** What loaders read, typed; every call is cached and tagged by the runtime. */
 export interface StorefrontClient {
   readonly products: {
@@ -94,6 +116,16 @@ export interface StorefrontClient {
   };
   readonly pages: {
     get(reference: Reference): Promise<StorefrontPage | null>;
+    /** Those of `ids` that shoppers can see, for links to them. */
+    list(ids: readonly string[]): Promise<readonly PageReference[]>;
+  };
+  readonly blogs: {
+    get(reference: Reference): Promise<StorefrontBlog | null>;
+    /** Every blog of the store, by title. */
+    all(): Promise<readonly StorefrontBlog[]>;
+    /** A page of a blog's published articles, the newest first; `null` for no such blog. */
+    articles(blog: Reference, options?: ArticleOptions): Promise<ArticlePage | null>;
+    article(blog: Reference, reference: Reference): Promise<StorefrontArticle | null>;
   };
   readonly policies: {
     /** `null` while the store has not written it (`currentStore().policies` lists those it has). */
@@ -186,6 +218,33 @@ export function tagStorefrontClient(
     pages: Object.freeze({
       get: async (reference: Reference) =>
         found(await client.pages.get(reference), reference, cacheTags.page),
+      list: async (ids: readonly string[]) => {
+        const items = await client.pages.list(ids);
+        record(ids.map((id) => cacheTags.page(id)));
+        return items;
+      },
+    }),
+    blogs: Object.freeze({
+      get: async (reference: Reference) =>
+        found(await client.blogs.get(reference), reference, cacheTags.blog),
+      all: async () => {
+        const items = await client.blogs.all();
+        record(items.map(({ id }) => cacheTags.blog(id)));
+        return items;
+      },
+      articles: async (blog: Reference, options?: ArticleOptions) => {
+        const page = await client.blogs.articles(blog, options);
+        const ids = [byId(blog), ...(page?.articles ?? []).map((article) => article.blog.id)];
+        record([...new Set(ids)].flatMap((id) => (id === null ? [] : [cacheTags.blog(id)])));
+        return page;
+      },
+      article: async (blog: Reference, reference: Reference) => {
+        const article = await client.blogs.article(blog, reference);
+        if (article !== null) {
+          record([cacheTags.article(article.id), cacheTags.blog(article.blog.id)]);
+        }
+        return article;
+      },
     }),
     // A policy changes rarely, and then with the store's tag, which every page carries.
     policies: client.policies,

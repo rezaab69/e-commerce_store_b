@@ -32,4 +32,19 @@ export class PostgresDomainRepository implements DomainRepository {
     // Verified boundary: store_id holds the UUIDs this module was given.
     return new Map(rows.map((row) => [row.storeId as Uuid, row.hostname]));
   }
+
+  async hasOwnDomain(transaction: ControlTransaction, storeId: Uuid): Promise<boolean> {
+    const rows = await transaction
+      .select({ id: domains.id })
+      .from(domains)
+      .where(
+        and(
+          eq(domains.storeId, storeId),
+          eq(domains.kind, 'custom'),
+          eq(domains.verificationStatus, 'verified'),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
+  }
 }

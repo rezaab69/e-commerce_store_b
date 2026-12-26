@@ -3,6 +3,7 @@
 import { isFontId } from '@sb/contracts';
 import { ID_PREFIXES } from '@sb/core';
 
+import { forbiddenCss } from './document/custom-css.ts';
 import {
   ALIGNMENTS,
   FIXED_LINKS,
@@ -24,6 +25,7 @@ export interface ValueProblem {
     | 'not_an_option'
     | 'invalid_format'
     | 'host_not_allowed'
+    | 'css_not_allowed'
     | 'too_many'
     | 'duplicate'
     | 'unknown_key';
@@ -59,6 +61,8 @@ const ID_PATTERNS = Object.fromEntries(
 
 const HEX_COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const TOKEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** An instant in UTC, to the second or the millisecond. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 const URL_MAX_LENGTH = 2_048;
 const ALT_MAX_LENGTH = 512;
 /** Steps are compared with this tolerance, so that 0.1 + 0.2 is on a step of 0.1. */
@@ -194,6 +198,14 @@ export function checkValue(
       return value.length > descriptor.maxLength
         ? { code: 'too_long', params: { maximum: descriptor.maxLength } }
         : null;
+    case 'css': {
+      if (typeof value !== 'string') return { code: 'invalid_type' };
+      if (value.length > descriptor.maxLength) {
+        return { code: 'too_long', params: { maximum: descriptor.maxLength } };
+      }
+      const construct = forbiddenCss(value);
+      return construct === null ? null : { code: 'css_not_allowed', params: { construct } };
+    }
     case 'number':
     case 'range':
       return checkNumber(value, descriptor);
@@ -224,6 +236,11 @@ export function checkValue(
       if (typeof value !== 'string') return { code: 'invalid_type' };
       if (!TOKEN.test(value)) return { code: 'invalid_format' };
       return isFontId(value) ? null : { code: 'not_an_option' };
+    case 'date_time':
+      if (typeof value !== 'string') return { code: 'invalid_type' };
+      return INSTANT.test(value) && !Number.isNaN(Date.parse(value))
+        ? null
+        : { code: 'invalid_format' };
     case 'image':
       return checkImage(value);
     case 'video_url':

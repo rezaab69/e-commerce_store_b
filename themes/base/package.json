@@ -7,7 +7,10 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/theme.tsx",
-    "./package": "./package.ts"
+    "./kit": "./src/kit.ts",
+    "./locales": "./locales.ts",
+    "./package": "./package.ts",
+    "./testing": "./test/theme-checks.ts"
   },
   "scripts": {
     "lint": "eslint . && sb-theme-manifest src/theme.tsx manifest.json --check",

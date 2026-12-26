@@ -101,6 +101,7 @@ function productChanges(body: z.output<typeof UpdateProductRequest>): ProductCha
     tags: body.tags,
     seoTitle: body.seo?.title,
     seoDescription: body.seo?.description,
+    templateSuffix: body.templateSuffix,
     options: body.options,
     variants: body.variants?.map(variantChange),
     mediaIds: body.media?.map((id) => uuidOf('media', id)),
@@ -160,6 +161,7 @@ function fieldsBody(product: ProductView | ProductSummaryView) {
     productType: product.productType,
     tags: [...product.tags],
     seo: { title: product.seoTitle, description: product.seoDescription },
+    templateSuffix: product.templateSuffix,
     publishedAt: product.publishedAt?.toISOString() ?? null,
     options: product.options.map((option, index) => ({
       name: option.name,

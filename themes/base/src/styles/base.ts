@@ -17,6 +17,8 @@ export const baseStyles = css`
     --gutter: clamp(1rem, 4vw, 2rem);
     --space: var(--sb-section-spacing, 56px);
     --radius: var(--sb-radius, 6px);
+    /* A number without a unit, or none: then as round as everything else. */
+    --button-radius: calc(var(--sb-button-radius) * 1px);
     --scale: var(--sb-heading-scale, 1.25);
     --heading-weight: var(--sb-heading-weight, 700);
     --font-body: var(
@@ -100,6 +102,8 @@ export const baseStyles = css`
     font-family: var(--font-heading);
     font-weight: var(--heading-weight);
     line-height: 1.2;
+    /* A long word breaks before it makes its column, and the page, wider than a phone. */
+    overflow-wrap: anywhere;
   }
   h4,
   .h4 {
@@ -202,12 +206,13 @@ export const baseStyles = css`
     padding-block: 0.5rem;
     padding-inline: 1.5rem;
     border: 2px solid var(--c-accent);
-    border-radius: var(--radius);
+    border-radius: var(--button-radius, var(--radius));
     background-color: var(--c-accent);
     color: var(--c-on-accent);
     font: inherit;
-    font-weight: 600;
+    font-weight: var(--sb-button-weight, 600);
     text-align: center;
+    text-transform: var(--sb-button-case, none);
     text-decoration: none;
     cursor: pointer;
   }

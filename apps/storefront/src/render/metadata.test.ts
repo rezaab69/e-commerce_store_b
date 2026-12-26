@@ -1,7 +1,8 @@
 import type { RichTextHtml } from '@sb/theme-sdk';
+import { SAMPLE } from '@sb/theme-sdk/runtime';
 import { describe, expect, it } from 'vitest';
 
-import { pageMetadata, type PageSubject } from './metadata.ts';
+import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
 import { charactersOf } from './plain-text.ts';
 import { matchRoute } from './routes.ts';
 import { COLLECTION, image, ORIGIN, PRODUCT, productWith, STORE, t } from './seo-fixtures.ts';
@@ -161,11 +162,66 @@ describe('the metadata of a store’s pages (P3.8.1)', () => {
     });
   });
 
+  it('describes a page, a blog and an article, with the blog’s feed (P5-WP6)', () => {
+    const [article] = SAMPLE.articles;
+    const [page] = SAMPLE.pages;
+    if (article === undefined || page === undefined) throw new Error('Samples');
+    expect(metadataOf(['pages', 'about'], { kind: 'page', page })).toMatchObject({
+      title: { absolute: 'About us – Lamp Works' },
+      description: 'We have made lamps in a small workshop since 1999.',
+      alternates: { canonical: 'https://lamps.example/pages/about' },
+    });
+    const blog = { kind: 'blog', blog: SAMPLE.blog } as const;
+    const feed = { 'application/rss+xml': 'https://lamps.example/blogs/journal/feed.xml' };
+    expect(metadataOf(['blogs', 'journal'], blog)).toMatchObject({
+      description: 'Journal: articles of Lamp Works.',
+      alternates: { canonical: 'https://lamps.example/blogs/journal', types: feed },
+    });
+    // The articles with a tag are a view of the blog.
+    expect(metadataOf(['blogs', 'journal'], blog, { tag: ['x'] }).robots).toEqual({
+      index: false,
+      follow: true,
+    });
+    const shown = metadataOf(['blogs', 'journal', article.handle], { kind: 'article', article });
+    expect(shown).toMatchObject({
+      title: { absolute: 'How a paper lantern is made – Lamp Works' },
+      description: article.excerpt,
+      openGraph: { type: 'article', publishedTime: article.publishedAt },
+      alternates: { types: feed },
+    });
+  });
+
   it('describes the list of collections', () => {
     const metadata = metadataOf(['collections']);
     expect(metadata.title).toEqual({ absolute: 'Collections – Lamp Works' });
     expect(metadata.description).toBe('Every collection of Lamp Works.');
     expect(metadata.alternates).toEqual({ canonical: 'https://lamps.example/collections' });
+  });
+
+  it('has the theme’s favicon, and its social image where the page has none (THM-004)', () => {
+    const ICON = 'med_01jxq6fd1ve7t9w5a8m2b3c4d7';
+    const SHARED = 'med_01jxq6fd1ve7t9w5a8m2b3c4d8';
+    const brand = brandImages({
+      favicon: image(ICON, 512, 512),
+      socialImage: image(SHARED),
+    });
+    const about = { query: {}, store: STORE, origin: ORIGIN, t, brand };
+    const home = pageMetadata(matchRoute([]), ROUTE, about);
+    expect(home.icons).toEqual({ icon: `https://cdn.example/${ICON}/320.webp` });
+    expect(home.openGraph?.images).toEqual([
+      expect.objectContaining({ url: `https://cdn.example/${SHARED}/960.webp` }),
+    ]);
+    const product = pageMetadata(
+      matchRoute(['products', 'brass-lamp']),
+      { kind: 'product', product: PRODUCT },
+      about,
+    );
+    expect(product.openGraph?.images).toEqual([
+      expect.objectContaining({ url: expect.stringContaining('med_01') as string }),
+    ]);
+    // A theme without these settings, or with what is no image, has neither.
+    expect(brandImages({ favicon: 'x' })).toEqual({ favicon: null, socialImage: null });
+    expect(metadataOf([])).not.toHaveProperty('icons');
   });
 
   it('never indexes search results, and names what was searched for', () => {

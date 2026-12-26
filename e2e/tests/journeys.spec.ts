@@ -171,6 +171,14 @@ test.describe.serial('journeys', () => {
     await expectAccessible(page);
     await page.getByRole('button', { name: 'Create store' }).click();
 
+    // Its look: the catalog of themes, each to be seen with a sample store (P5.9.2).
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Northwind ${info.project.name} is ready` }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Choose / })).toHaveCount(3);
+    await expectAccessible(page);
+    await page.getByRole('link', { name: 'Skip', exact: true }).click();
+
     // The admin home of the new store.
     await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     await expect(page.getByText('Welcome, Ada Lovelace.')).toBeVisible();
@@ -501,7 +509,11 @@ test.describe.serial('journeys', () => {
     // The store opens with only what the Analyst role permits.
     await expect(invitee.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();
     expect(new URL(invitee.url()).pathname).toBe(storeUrl);
-    await expect(invitee.getByText('Nothing to do here yet')).toBeVisible();
+    // The Analyst sees how far the setup is, and nothing to change it with.
+    const guide = invitee.getByRole('region', { name: 'Set up your store' });
+    await expect(guide.getByText('Take payments')).toBeVisible();
+    await expect(guide.getByRole('link')).toHaveCount(0);
+    await expect(guide.getByRole('button')).toHaveCount(0);
     const restricted = await openNavigation(invitee, isMobile);
     // The Analyst reads everything (API design §5): the general settings, but not the staff.
     await expect(restricted.getByRole('link', { name: 'Home' })).toBeVisible();

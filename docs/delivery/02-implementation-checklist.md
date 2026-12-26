@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 9 | 4 | In progress |
+| P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 0 | Not started |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **39** | |
+| | **Total** | **82** | **42** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2100,57 +2100,103 @@ Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/editor-lifecycle.spec.ts`
 
 **Covers:** THM-004, THM-012, THM-013 · **Depends on:** P5-WP3 · **Spec:** [Storefront §15][theme]
 
-- [ ] P5.5.1 — Theme settings panel: color schemes, typography, layout, buttons, logo, favicon, social image
-- [ ] P5.5.2 — Style presets; section-preset library in the add-section catalog
-- [ ] P5.5.3 — Settings to CSS variables with instant preview
-- [ ] P5.5.4 — Custom CSS: size limit, sanitization, excluded from first-party pages
-- [ ] P5.5.5 — Custom HTML block in a sandboxed frame
-- [ ] Verify — inaccessible color pairs raise a warning; a test proves custom HTML cannot read cookies or the parent page
+- [x] P5.5.1 — Theme settings panel: color schemes, typography, layout, buttons, logo, favicon, social image
+- [x] P5.5.2 — Style presets; section-preset library in the add-section catalog
+- [x] P5.5.3 — Settings to CSS variables with instant preview
+- [x] P5.5.4 — Custom CSS: size limit, sanitization, excluded from first-party pages
+- [x] P5.5.5 — Custom HTML block in a sandboxed frame
+- [x] Verify — inaccessible color pairs raise a warning; a test proves custom HTML cannot read cookies or the parent page
+
+Notes: Completed on 2026-12-24. **Verify:** the form's contrast warning is in `settings-form.test.tsx` (since P5-WP3, now for every pair of the panel), and `describeTheme` refuses a style preset below AA in any color scheme. `e2e/tests/custom-code.spec.ts`, desktop and mobile, puts a script into the custom HTML of a real store's home page: cookies, the page around it, its address, both storages and the store's own cart endpoint all refuse it, and custom CSS is on theme pages and not in the checkout.
+
+- **Color schemes** derive from the theme's five colors, as before; a merchant changes the colors, not each scheme.
+- **Custom CSS is a setting** (`customCss`), not the column `theme_instances.custom_css`: undo, preview, publishing, revisions and the check of every write then work without a second path. The column is unused; a later release drops it.
+- **What custom CSS may not hold is refused, not removed.** A merchant who pastes an `@import` is told so, instead of wondering why it does nothing.
+- **A bug found on the way:** emails took the theme's logo for an address, while images are stored as `{ mediaId }`, so no email ever showed a logo. They do now, and use the theme's own logo when the header has none.
+- **Logo, favicon and social image** are settings the platform reads by name in every theme (storefront §4).
 
 ### P5-WP6 — Content management
 
 **Covers:** CNT-002, CNT-003, CNT-004, CNT-006, THM-010 · **Depends on:** P5-WP1 · **Spec:** [Data model §8][data] · [UX §8][ux]
 
-- [ ] P5.6.1 — Pages: schema, API, editor, storefront route
-- [ ] P5.6.2 — Blog: blogs and articles, admin screens, storefront templates and sections, article structured data, RSS
-- [ ] P5.6.3 — Alternate templates: create, and assign to products, collections and pages
-- [ ] P5.6.4 — Redirects: automatic on handle change; manual management with CSV import; cached runtime lookup
-- [ ] P5.6.5 — Contact-form section (emails the merchant) and newsletter sign-up (creates a customer with consent), both protected against spam
-- [ ] Verify — changing a product's handle permanently redirects the old address
+- [x] P5.6.1 — Pages: schema, API, editor, storefront route
+- [x] P5.6.2 — Blog: blogs and articles, admin screens, storefront templates and sections, article structured data, RSS
+- [x] P5.6.3 — Alternate templates: create, and assign to products, collections and pages
+- [x] P5.6.4 — Redirects: automatic on handle change; manual management with CSV import; cached runtime lookup
+- [x] P5.6.5 — Contact-form section (emails the merchant) and newsletter sign-up (creates a customer with consent), both protected against spam
+- [x] Verify — changing a product's handle permanently redirects the old address
+
+Notes: Completed on 2026-12-24. **Verify:** `e2e/tests/content.spec.ts`, desktop and mobile: after a product's handle changes, its old address answers 308 to the new one with the query kept, and the browser ends on the product. `pages.int.test.ts` holds the rest: a chain of renames leads to the last address in one step, a handle given back is a page again, and collections, pages, blogs and articles do the same.
+
+- **`published_at` alone** says whether a page or article is visible; the `status` column of the data model is gone. A later moment schedules it.
+- **Redirects are looked up only where nothing is shown**, so a page always wins over a redirect, and pages that exist cost no lookup.
+- **The newsletter has no double opt-in.** The consent is recorded with its time and source, as at the checkout. Where a market asks for a confirming email, it joins with campaigns (P6).
+- **The contact form** keeps messages for 30 days and tells senders apart by a keyed hash. The first version hashed the address without a key, which could have been reversed by trying every IPv4 address; it never left this branch.
+- **A bug found by the new tests:** the worker's cache job accepted only some kinds of tag, so a change of a blog or a redirect would not have reached the storefront's cache. It takes every kind now, and a test goes through all of them.
+- **Alternate templates** are made in the editor's template switcher, which shows them with any resource of the kind.
 
 ### P5-WP7 — Custom domains
 
 **Covers:** DOM-002, DOM-003, DOM-004 · **Depends on:** P3-WP9 · **Needs decision:** D4 · **Spec:** [Infrastructure §5][infra] · [Security §4][sec]
 
-- [ ] P5.7.1 — `DomainProvider` port: production adapter and local fake
-- [ ] P5.7.2 — Connect flow: ownership record, routing record, background verification, certificate status
-- [ ] P5.7.3 — Primary domain; permanent redirects from other hostnames; HSTS; canonical addresses
-- [ ] P5.7.4 — Safeguards: blocklist, one store per hostname, release on removal, periodic re-verification
-- [ ] P5.7.5 — Host-map invalidation on domain changes
-- [ ] P5.7.6 — Admin: Online store → Domains, with status and troubleshooting
+- [x] P5.7.1 — `DomainProvider` port: production adapter and local fake
+- [x] P5.7.2 — Connect flow: ownership record, routing record, background verification, certificate status
+- [x] P5.7.3 — Primary domain; permanent redirects from other hostnames; HSTS; canonical addresses
+- [x] P5.7.4 — Safeguards: blocklist, one store per hostname, release on removal, periodic re-verification
+- [x] P5.7.5 — Host-map invalidation on domain changes
+- [x] P5.7.6 — Admin: Online store → Domains, with status and troubleshooting
 - [ ] P5.7.7 — Submit `STORES_DOMAIN` to the Public Suffix List (moved from P3.9.6; start as soon as D4 names the domain, since inclusion takes time)
 - [ ] Verify — on staging, a real test domain is connected, receives a certificate and serves the store (J8); a hostname verified by another store is refused
+
+Notes: Built on 2026-12-24, except for P5.7.7 and the Verify, which need the server and the domains of P0-WP8 and decision D4. **Not run:** nothing was connected to a real domain, and no real certificate was asked for.
+
+Checked instead: `domains.int.test.ts` against PostgreSQL and the worker (a second store is refused while a hostname is verified, by the code and by the database; the domain is released on removal and when the store closes); `edge-domains.test.ts` with the answers DNS can give; `e2e/tests/open-store.spec.ts` with the local stand-in, from the form to the redirect of the free address. The staging edge's configuration ran in a real Caddy 2.11.9 with its own authority: a proven domain got a certificate and HSTS, an unknown name got none, and HTTP led to HTTPS.
+
+- **The production adapter is the platform's own edge** (ADR-023), since no hosted service may be used: nothing is registered anywhere. DNS is read, and the edge is asked over TLS at its own address, never at the merchant's.
+- **That run found a mistake** in the first configuration: with a block for any hostname, Caddy no longer made certificates for `cdn.` and `media.`, which it took for covered by the stores' wildcard. Both ask for their own now (`tls force_automate`).
+- **Unique among verified rows.** The old constraint gave a hostname to whoever asked first, so one store could have kept another from its own domain. Migrations 0035 to 0037.
+- **Carts stay on the host they were made on** when the primary domain changes: cookies are host-only.
+- **Nobody is emailed** when a domain is released; the admin shows it. A notification can join in P7.
 
 ### P5-WP8 — Theme and section library
 
 **Covers:** THM-001, THM-013 · **Depends on:** P5-WP5 · **Spec:** [Storefront §14][theme] · [Testing §5.7][test]
 
-- [ ] P5.8.1 — Further sections: testimonials, FAQ, video, gallery, logo list, countdown, featured product, blog posts, contact form, map, custom HTML
-- [ ] P5.8.2 — Two further first-party themes with their own presets
-- [ ] P5.8.3 — Theme quality matrix in CI for every theme: visual, accessibility, right-to-left, budgets
-- [ ] P5.8.4 — Theme catalog screen with live demos
-- [ ] Verify — all three themes pass the quality matrix
+- [x] P5.8.1 — Further sections: testimonials, FAQ, video, gallery, logo list, countdown, featured product, blog posts, contact form, map, custom HTML
+- [x] P5.8.2 — Two further first-party themes with their own presets
+- [x] P5.8.3 — Theme quality matrix in CI for every theme: visual, accessibility, right-to-left, budgets
+- [x] P5.8.4 — Theme catalog screen with live demos
+- [x] Verify — all three themes pass the quality matrix
+
+Notes: Completed on 2026-12-24. **Verify:** `pnpm test:quality` on the production build, for Base, Atelier and Bazaar: all 15 checks passed: every template and every section with each preset, in each look (11 in all), left to right and right to left, without a violation of WCAG 2.2 AA, no page wider than a phone's or a 320 px screen, and 153.8 KB of JavaScript (gzip) of the 170 KB allowed. Lighthouse and the other budgets passed too. The visual baselines are described below.
+
+- **Atelier and Bazaar share the base theme's sections** through `@sb/theme-base/kit`, so a fix reaches all three. The rule that a theme imports only the SDK now lets a first-party theme that asks for it (`sharesBase`) import that kit; partner themes (P8) are not affected.
+- **The matrix** runs in the Storefront quality budgets job on every pull request, and the visual baselines on `main`, as for the base theme. There are 24 new ones: the home, collection and product pages of Atelier and Bazaar, on a desktop and a phone, in both directions. Of the base theme's, only the eight that show every section changed, for the new sections. The clock stands still in them, for the countdown. It caught two accent colors of Bazaar whose field borders were too faint.
+- **Its first runs found four more mistakes**, all fixed: the countdown's `role="timer"` stood on its list, which was then no list to a screen reader; headings with a word longer than the screen made the page scroll sideways (they break now); the frame of custom HTML was told the page's text color but not its background, and neither again when a look changed in the editor; and the playground showed the keys of presets' text instead of the text.
+- **`Block` of the SDK keeps `data-*` attributes.** It used to drop them without a word, as JSX accepts them on any component: Bazaar's offers had neither their colors nor their width until its own tests looked.
+- **Demos** answer in production too, with the sample store of the SDK, and only the admin may frame them.
+- **Adding a theme** moved from a dialog to a screen of its own.
 
 ### P5-WP9 — Onboarding and launch
 
 **Covers:** TEN-007, TEN-008 · **Depends on:** P5-WP4, P4-WP11 · **Spec:** [UX §7][ux]
 
-- [ ] P5.9.1 — Setup guide on the admin home, driven by launch readiness
-- [ ] P5.9.2 — Theme picker in onboarding; optional sample data with one-click removal
-- [ ] P5.9.3 — Storefront password and coming-soon page; Online store → Preferences
-- [ ] P5.9.4 — Launch action gated by readiness and a verified email
+- [x] P5.9.1 — Setup guide on the admin home, driven by launch readiness
+- [x] P5.9.2 — Theme picker in onboarding; optional sample data with one-click removal
+- [x] P5.9.3 — Storefront password and coming-soon page; Online store → Preferences
+- [x] P5.9.4 — Launch action gated by readiness and a verified email
 - [ ] P5.9.5 — Usability sessions with at least five first-time merchants; findings fixed or scheduled
 - [ ] Verify — the median time to a published store is 30 minutes or less (NFR-USAB-01)
+
+Notes: Built on 2026-12-24, except for P5.9.5 and the Verify: usability sessions need five merchants who have not seen the product, and the median time comes from them. **Not run.**
+
+Checked instead: `launch.int.test.ts` (sample data in and out, the password, a launch refused for each missing check and for an unverified email) and `e2e/tests/open-store.spec.ts`, desktop and mobile, from a protected store to a launched one.
+
+- **A new store is open from the start**, as TEN-002 and SFR-001 ask; the password is a choice. Launching records the moment and turns the password off.
+- **The social image is not in Preferences.** It is a setting of the theme since P5-WP5, and Preferences links there, so that there is one place for it.
+- **Sample products have no pictures.** They would have to be uploaded and inspected for each store first.
+- **Samples are recorded** in `sample_records`, not marked with a tag, so removing them never takes a product of the merchant's.
+- **The home page's next steps** (business details, staff) gave way to the setup guide of TEN-008.
 
 ---
 

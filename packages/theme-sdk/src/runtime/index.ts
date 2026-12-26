@@ -11,7 +11,7 @@ export {
 export { catalogKeys, type MessageTree } from '../text.ts';
 export { EDITOR_ATTRIBUTES, SectionFrame, type SectionFrameProps } from '../primitives/editor.tsx';
 export { linkHref } from '../primitives/link.tsx';
-export { PREVIEW_PARAMETER } from '../preview.ts';
+export { PREVIEW_PARAMETER, TEMPLATE_PARAMETER } from '../preview.ts';
 export {
   SUGGEST_PATH,
   type SuggestedCollection,
@@ -29,6 +29,13 @@ export {
   type ShownCartDiscountCode,
   type ShownCartLine,
 } from '../client/cart.ts';
+export {
+  HONEYPOT_FIELD,
+  SHOPPER_FORM_PATHS,
+  type ShopperFormName,
+  type ShopperFormOutcome,
+  STORE_PASSWORD_FORM,
+} from '../client/shopper-form.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';
 export { loadSection, type SectionLoadInput, trustedHtml } from './sections.ts';
 export {

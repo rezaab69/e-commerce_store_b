@@ -94,8 +94,8 @@ describe('Online store → Themes (P3.6.4)', () => {
     });
     const { user } = renderAdmin(THEMES, api);
 
-    await user.click(await screen.findByRole('combobox', { name: 'Style preset' }));
-    await user.click(await screen.findByRole('option', { name: 'Midnight' }));
+    const presets = within(await screen.findByRole('group', { name: 'Style preset' }));
+    await user.click(presets.getByRole('button', { name: 'Midnight' }));
     expect(screen.getByLabelText<HTMLInputElement>('Accent').value).toBe('#fbbf24');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
