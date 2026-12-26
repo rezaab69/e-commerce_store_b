@@ -1,5 +1,6 @@
 // Every use case of the module, built once from its dependencies.
 import {
+  AdmitToOrganization,
   CreateAccountOrganization,
   GetOrganization,
   ListOrganizations,
@@ -73,6 +74,7 @@ export interface TenancyUseCases {
   readonly getTaxSettings: GetTaxSettings;
   readonly updateTaxSettings: UpdateTaxSettings;
   readonly getMe: GetMe;
+  readonly admitToOrganization: AdmitToOrganization;
   readonly listOrganizationMembers: ListOrganizationMembers;
   readonly listRoles: ListRoles;
   readonly listMembers: ListMembers;
@@ -120,6 +122,7 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     getTaxSettings: new GetTaxSettings(deps),
     updateTaxSettings: new UpdateTaxSettings(deps),
     getMe: new GetMe(deps),
+    admitToOrganization: new AdmitToOrganization(deps),
     listOrganizationMembers: new ListOrganizationMembers(deps),
     listRoles: new ListRoles(deps),
     listMembers: new ListMembers(deps),

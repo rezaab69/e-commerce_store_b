@@ -12,8 +12,17 @@ export const accountEmailJob = defineJob({
   queue: 'email',
   name: 'email.account',
   payload: z.object({
-    kind: z.enum(['verify_email', 'account_exists', 'password_reset']),
+    kind: z.enum([
+      'verify_email',
+      'account_exists',
+      'password_reset',
+      'new_device',
+      'mfa_enabled',
+      'mfa_disabled',
+      'recovery_code_used',
+    ]),
     userId: z.uuid(),
+    signInId: z.uuid().optional(),
   }),
 });
 
@@ -34,7 +43,7 @@ export class QueuedAccountEmailRequests implements AccountEmailRequests {
     this.#timeoutMs = timeoutMs;
   }
 
-  async request(kind: AccountEmailKind, userId: Uuid): Promise<void> {
+  async request(kind: AccountEmailKind, userId: Uuid, signInId?: Uuid): Promise<void> {
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<never>((_resolve, reject) => {
       timer = setTimeout(() => {
@@ -42,7 +51,8 @@ export class QueuedAccountEmailRequests implements AccountEmailRequests {
       }, this.#timeoutMs);
     });
     try {
-      await Promise.race([enqueueJob(this.#queue, accountEmailJob, { kind, userId }), timeout]);
+      const payload = { kind, userId, ...(signInId === undefined ? {} : { signInId }) };
+      await Promise.race([enqueueJob(this.#queue, accountEmailJob, payload), timeout]);
     } catch (error) {
       this.#onFailure(error);
     } finally {

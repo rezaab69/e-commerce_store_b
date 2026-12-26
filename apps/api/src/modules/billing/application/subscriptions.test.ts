@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { BillingRepository, NewSubscription } from './ports.ts';
 import { BillingSubscriptions } from './subscriptions.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const storeA = '0193c0a0-0000-7000-8000-00000000000a' as Uuid;
 const growth = '0193c0a0-0000-7000-8000-0000000000aa' as Uuid;

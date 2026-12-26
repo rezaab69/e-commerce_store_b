@@ -8,6 +8,7 @@
 // which is also needed to see such an export.
 import { z } from 'zod';
 
+import { auditFilterShape } from './audit.ts';
 import { PRODUCT_STATUSES } from './catalog.ts';
 import { CUSTOMER_LISTED_STATES, CUSTOMER_TAG_MAX_LENGTH } from './customer-fields.ts';
 import { CustomerId } from './customers.ts';
@@ -38,6 +39,7 @@ export const BULK_JOB_KINDS = [
   'customer_import',
   'customer_export',
   'order_export',
+  'audit_export',
 ] as const;
 
 export const BULK_JOB_STATUSES = [
@@ -239,6 +241,11 @@ const OrderExportFilters = z
     description: 'The order list’s filters (`listOrders`); none exports every order.',
   });
 
+const AuditExportFilters = z.object(auditFilterShape).meta({
+  id: 'AuditExportFilters',
+  description: 'The audit log’s filters (`listAuditLog`); none exports all of it.',
+});
+
 const ImportFile = z.object({
   filename: z.string().trim().min(1).max(BULK_FILENAME_MAX_LENGTH),
   byteSize: z
@@ -334,6 +341,12 @@ export const CreateBulkJobRequest = z
         filters: OrderExportFilters.default({}),
       })
       .meta({ id: 'CreateOrderExportRequest' }),
+    z
+      .object({
+        kind: z.literal('audit_export'),
+        filters: AuditExportFilters.default({}),
+      })
+      .meta({ id: 'CreateAuditExportRequest' }),
   ])
   .meta({ id: 'CreateBulkJobRequest' });
 

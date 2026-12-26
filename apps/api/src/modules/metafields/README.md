@@ -13,12 +13,12 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 
 ## How it works
 
-| Concern | Where | Rule |
-| --- | --- | --- |
-| Types and rules | `domain/metafields.ts` | A value is checked against its field on every write: its type, then the field's bounds or list of choices. A field keeps its kind of record, key and type for life; at most 50 fields for each kind of record |
-| Values | `application/metafields.ts` | Written several at once, all or none, by key; `null` clears one. Rich text is sanitized as a description is, and an image is a ready one of the library, which then counts as used |
-| Who may | `interface/metafields.controller.ts` | The fields belong to the store's settings; a value to its record: whoever may change products changes theirs |
-| Shoppers | `Metafields.shown` | Only of products, variants and collections, and only fields marked as visible. A check in the database refuses a visible field of customers or orders |
-| Events | `infrastructure/metafield-events.ts` | `metafields.changed` and `metafield_definition.changed`, for the storefront's cache |
+| Concern         | Where                                | Rule                                                                                                                                                                                                          |
+| --------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Types and rules | `domain/metafields.ts`               | A value is checked against its field on every write: its type, then the field's bounds or list of choices. A field keeps its kind of record, key and type for life; at most 50 fields for each kind of record |
+| Values          | `application/metafields.ts`          | Written several at once, all or none, by key; `null` clears one. Rich text is sanitized as a description is, and an image is a ready one of the library, which then counts as used                            |
+| Who may         | `interface/metafields.controller.ts` | The fields belong to the store's settings; a value to its record: whoever may change products changes theirs                                                                                                  |
+| Shoppers        | `Metafields.shown`                   | Only of products, variants and collections, and only fields marked as visible. A check in the database refuses a visible field of customers or orders                                                         |
+| Events          | `infrastructure/metafield-events.ts` | `metafields.changed` and `metafield_definition.changed`, for the storefront's cache                                                                                                                           |
 
 Tests: `domain/metafields.test.ts` holds the validation of every type (P6-WP8 Verify); `application/metafields.test.ts` runs the use cases in memory; `src/catalog-enrichment.int.test.ts` runs the API against PostgreSQL.

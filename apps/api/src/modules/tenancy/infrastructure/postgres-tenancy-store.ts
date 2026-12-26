@@ -41,6 +41,7 @@ const organizationColumns = {
   id: organizations.id,
   name: organizations.name,
   billingEmail: organizations.billingEmail,
+  mfaRequired: organizations.mfaRequired,
   countryCode: organizations.countryCode,
   status: organizations.status,
   createdAt: organizations.createdAt,
@@ -312,6 +313,7 @@ export class PostgresTenancyStore implements TenancyStore {
             name: organization.name,
             ownerUserId: organization.ownerUserId,
             billingEmail: organization.billingEmail,
+            mfaRequired: organization.mfaRequired,
             countryCode: organization.countryCode,
             status: organization.status,
             createdAt: organization.now,
@@ -342,6 +344,7 @@ export class PostgresTenancyStore implements TenancyStore {
             .set({
               ...(changes.name === undefined ? {} : { name: changes.name }),
               ...(changes.billingEmail === undefined ? {} : { billingEmail: changes.billingEmail }),
+              ...(changes.mfaRequired === undefined ? {} : { mfaRequired: changes.mfaRequired }),
               ...(changes.countryCode === undefined ? {} : { countryCode: changes.countryCode }),
               updatedAt: now,
             })
@@ -419,9 +422,11 @@ export class PostgresTenancyStore implements TenancyStore {
               organizationId: stores.organizationId,
               storeStatus: stores.status,
               organizationRole: organizationMembers.role,
+              mfaRequired: organizations.mfaRequired,
               ...roleColumns,
             })
             .from(stores)
+            .innerJoin(organizations, eq(organizations.id, stores.organizationId))
             .leftJoin(
               organizationMembers,
               and(
@@ -442,6 +447,7 @@ export class PostgresTenancyStore implements TenancyStore {
             storeStatus: row.storeStatus,
             organizationId: row.organizationId as Uuid,
             organizationRole: row.organizationRole,
+            mfaRequired: row.mfaRequired,
             storeRole: asOptionalRole(row),
           };
         },
@@ -625,8 +631,14 @@ export class PostgresTenancyStore implements TenancyStore {
         listForUser: async (userId, limit) => {
           // `entersStore` of the domain: owners and admins of the organization, and members.
           const rows = await tx
-            .select({ ...storeColumns, organizationRole: organizationMembers.role, ...roleColumns })
+            .select({
+              ...storeColumns,
+              organizationRole: organizationMembers.role,
+              mfaRequired: organizations.mfaRequired,
+              ...roleColumns,
+            })
             .from(stores)
+            .innerJoin(organizations, eq(organizations.id, stores.organizationId))
             .leftJoin(
               organizationMembers,
               and(
@@ -657,6 +669,7 @@ export class PostgresTenancyStore implements TenancyStore {
               storeId: store.id,
               organizationId: store.organizationId,
               organizationRole: row.organizationRole,
+              mfaRequired: row.mfaRequired,
               storeRole: asOptionalRole(row),
               storeStatus: store.status,
             };

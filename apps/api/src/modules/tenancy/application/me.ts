@@ -14,6 +14,8 @@ export interface MeView {
   readonly organizations: readonly OrganizationWithRole[];
   readonly stores: readonly (EffectiveAccess & {
     readonly store: Store;
+    /** Its organization requires a second factor of everybody. */
+    readonly mfaRequired: boolean;
     readonly entitlements: Entitlements;
     readonly flags: Flags;
   })[];
@@ -37,7 +39,9 @@ export class GetMe {
         organizations: await organizations.listForUser(userId, LIST_LIMIT),
         stores: accessible.flatMap((row) => {
           const access = effectiveAccess(row.organizationRole, row.storeRole, shared);
-          return access === null ? [] : [{ ...access, store: row.store }];
+          return access === null
+            ? []
+            : [{ ...access, store: row.store, mfaRequired: row.mfaRequired }];
         }),
       };
     });

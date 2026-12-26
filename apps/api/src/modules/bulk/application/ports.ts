@@ -6,6 +6,7 @@ import type { ImportMapping, ImportSource } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { CustomerTransfer } from '../../customers/index.ts';
+import type { AuditTrail } from '../../audit/index.ts';
 import type { OrderTransfer } from '../../orders/index.ts';
 import type {
   ExportedProduct,
@@ -22,7 +23,8 @@ export type BulkJobKind =
   | 'inventory_export'
   | 'customer_import'
   | 'customer_export'
-  | 'order_export';
+  | 'order_export'
+  | 'audit_export';
 
 export type BulkJobStatus =
   'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -294,5 +296,6 @@ export interface BulkDependencies {
   /** Customers, through their public interface; in the open unit. */
   readonly customers: Pick<CustomerTransfer, 'importCustomer' | 'exportPage'>;
   readonly orders: Pick<OrderTransfer, 'exportPage'>;
+  readonly audit: Pick<AuditTrail, 'page'>;
   readonly currency: StoreCurrency;
 }

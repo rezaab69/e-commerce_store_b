@@ -125,7 +125,14 @@ export function useDescribeError(namespace: string): DescribeError {
 const FAILURE_KEYS: Partial<
   Record<
     ErrorCode,
-    'rateLimited' | 'forbidden' | 'notFound' | 'versionConflict' | 'planLimit' | 'outOfService'
+    | 'rateLimited'
+    | 'forbidden'
+    | 'notFound'
+    | 'versionConflict'
+    | 'planLimit'
+    | 'outOfService'
+    | 'notConfirmed'
+    | 'mfaEnrollment'
   >
 > = {
   rate_limited: 'rateLimited',
@@ -134,6 +141,8 @@ const FAILURE_KEYS: Partial<
   version_conflict: 'versionConflict',
   plan_limit_exceeded: 'planLimit',
   store_out_of_service: 'outOfService',
+  reauthentication_required: 'notConfirmed',
+  mfa_enrollment_required: 'mfaEnrollment',
 };
 
 /** A sentence for a failure that is not about one field: what happened and what to do. */

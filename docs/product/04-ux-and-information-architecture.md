@@ -76,7 +76,6 @@ Settings
   ├─ Reviews                          [P6]
   ├─ Custom data                      [P6]
   ├─ Plan & billing                   [P7]
-  ├─ Security                         [P7]  MFA, sessions, sign-in history
   ├─ Audit log                        [P7]
   └─ API & webhooks                   [P8]
 ```
@@ -86,6 +85,7 @@ Settings
 | Area | Screens | Phase |
 | --- | --- | --- |
 | **Authentication** | Sign up · verify email · sign in · forgot / reset password · accept invitation · MFA challenge (P7) | P1 |
+| **Account** (user menu, outside every store) | Account security: two-step sign-in and recovery codes, linked accounts, sessions, sign-in history (P7) | P7 |
 | **Onboarding** | Create-store wizard (name → handle → country, currency, language) → welcome page with the theme picker and sample data (P5) · setup guide with the launch on Home (P5) | P1 |
 | **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard, with a step that maps the columns of another platform's file and a checklist of what to do after it (P6-WP10) · export dialog · bulk-job list | P2 |
 | **Media** | Media library · media picker (dialog used by every image field) | P2 |

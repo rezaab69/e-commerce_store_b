@@ -73,8 +73,11 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Email verification | Single-use token, valid 24 hours; required before a store can launch |
 | Password reset | Single-use token, valid 60 minutes; response never reveals whether the email exists |
 | Invitations | Single-use token, valid 7 days; bound to the invited email; only its SHA-256 stored; it travels in the link's fragment and the request body, never in a URL the server sees; resending replaces it |
-| MFA (P7) | Authenticator-app codes plus single-use recovery codes stored hashed; can be required per organization; passkeys in P8 |
-| Step-up | Payment settings, ownership transfer, store closure, API tokens and MFA changes require authentication within the last 15 minutes |
+| MFA (P7-WP5) | Codes of an authenticator app (RFC 6238; one step of clock drift either way), its secret sealed like payment credentials (§11), and ten recovery codes, stored as an HMAC under that secret. Every code works once. After the right password the session waits ten minutes for the code and opens nothing before it. 5 codes a minute and 20 an hour per account. A password reset keeps the second factor; whoever lost both the app and the codes is helped by an operator ([platform CLI](../operations/platform-cli.md)). Passkeys in P8 |
+| MFA per organization | Its owners and admins, who need a second factor themselves, can require one: the organization's stores then answer `mfa_enrollment_required` to anyone without, and show nothing. The account itself still opens, so that one can be set up |
+| External sign-in (P7-WP5) | One OpenID Connect provider of the platform's choice (`OIDC_*`): authorization code with PKCE, `state` and `nonce`, tied to the browser by a cookie of ten minutes. Accounts are linked by the provider's `sub`, the first time by an address the provider has verified. When the account's own address was never verified, linking replaces its password, ends its sessions and removes its second factor, since a stranger may have made it. A second factor set up here is asked for as well |
+| Sign-in history and new browsers | Every attempt on an account is kept for 90 days for its owner. A browser is known by a random cookie of 180 days (stored hashed); signing in from an unknown one, and changes to the second factor, are told by email |
+| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, API tokens (P8) and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found |
 | Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
 
 ### 5.2 Shoppers
@@ -205,6 +208,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Carts without an email | 30 days after last activity | Deleted |
 | Carts with an email (abandoned checkouts) | 90 days | Deleted |
 | Merchant sessions | 30 days after they end (revoked, idle or expired) | Deleted nightly (`scheduled.identity_cleanup`) |
+| Sign-ins of an account · browsers it was used from | 90 days · 180 days after their last use | Deleted nightly (`scheduled.identity_cleanup`) |
 | Emailed account tokens (email verification, password reset) | 1 day after they were used or expired | Deleted nightly (`scheduled.identity_cleanup`) |
 | Shopper sign-in codes and sessions | 1 day after they end | Deleted nightly (`scheduled.customer_sign_in_cleanup`) |
 | Idempotency keys | 24 hours | Deleted |
@@ -257,7 +261,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 
 Failed sign-ins that the attempt limits refuse are not recorded, so an attack cannot flood the log; the limits themselves are logged.
 
-**Integrity:** the runtime role can insert and read audit rows but not update or delete them, and has no privilege on the partitions themselves. Entries are retained per §9 and exposed to merchants in the admin (IDN-008).
+**Integrity:** the runtime role can insert and read audit rows but not update or delete them, and has no privilege on the partitions themselves. Entries are retained per §9 and exposed to merchants under Settings → Audit log (IDN-008, P7-WP5): the store's own entries and those of the platform's log about the store or its organization, filtered and exported as CSV. What the platform's staff did is shown as the platform's, without their names, addresses or notes.
 
 ## 13. Platform staff access
 

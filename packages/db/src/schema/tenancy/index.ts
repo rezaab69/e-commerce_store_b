@@ -49,6 +49,8 @@ export const organizations = platformSchema.table(
     billingEmail: citext().notNull(),
     countryCode: text(),
     status: text({ enum: ORGANIZATION_STATUSES }).notNull(),
+    /** Whoever works in its stores has to sign in with a second factor (IDN-009). */
+    mfaRequired: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },

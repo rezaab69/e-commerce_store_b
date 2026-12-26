@@ -59,6 +59,7 @@
     "import-in-the-middle": "catalog:",
     "intl-messageformat": "catalog:",
     "ioredis": "catalog:",
+    "jose": "catalog:",
     "jsdom": "catalog:",
     "meilisearch": "catalog:",
     "nodemailer": "catalog:",

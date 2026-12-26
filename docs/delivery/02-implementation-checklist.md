@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 3 | In progress |
+| P7 | Billing, platform operations and launch | 10 | 4 | In progress |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **54** | |
+| | **Total** | **82** | **55** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2425,12 +2425,25 @@ Notes:
 
 **Covers:** IDN-008, IDN-009, IDN-010 · **Depends on:** P1-WP1 · **Spec:** [Security §5][sec]
 
-- [ ] P7.5.1 — Authenticator-app MFA with recovery codes; step-up authentication for sensitive actions
-- [ ] P7.5.2 — Organization-wide MFA requirement
-- [ ] P7.5.3 — Sign-in with an external identity provider
-- [ ] P7.5.4 — Settings → Security: sessions, sign-in history, new-device alerts
-- [ ] P7.5.5 — Settings → Audit log, with filters and export
-- [ ] Verify — MFA bypass attempts fail; the recovery flow is tested
+- [x] P7.5.1 — Authenticator-app MFA with recovery codes; step-up authentication for sensitive actions
+- [x] P7.5.2 — Organization-wide MFA requirement
+- [x] P7.5.3 — Sign-in with an external identity provider
+- [x] P7.5.4 — Settings → Security: sessions, sign-in history, new-device alerts
+- [x] P7.5.5 — Settings → Audit log, with filters and export
+- [x] Verify — MFA bypass attempts fail; the recovery flow is tested
+
+**Notes:**
+
+- **Account security is a page of its own**, opened from the user menu, and not Settings → Security: it belongs to a person, who may work in several stores or in none that is open to them (UX §4). What belongs to the organization, requiring a second factor of everyone, is on Settings → Staff & permissions.
+- **Step-up** is `stepUp` on a route contract. The admin asks for the password or the code once and sends the refused request again (`step-up.ts`), so no screen knows which of its actions these are.
+- **An organization's requirement** closes its stores to whoever has no second factor; it does not sign them out, so that they can set one up.
+- **A password reset keeps the second factor.** Whoever lost the app and the recovery codes is helped by `pnpm platform accounts reset-mfa`, after somebody has checked who they are.
+- **One external provider** for the whole platform, any that speaks OpenID Connect, set with `OIDC_*`; none is set anywhere yet. It was tested against a stand-in that signs its own tokens, not against a real provider. Organizations with providers of their own, and SAML, are not planned before P8.
+- **The bot challenge and the breached-password check** are still the offline ones of P1-WP1.
+- **The first browser** an account is used from after this release is remembered without an email, or everybody would get one.
+- **The audit log** shows the store's own entries and the platform's about the store or its organization. That the platform's staff did something is shown; who of them, from where and their notes are not. Sign-ins are in the account's own history and not in a store's log.
+- **From P7-WP3:** the integration test of the demo seed had not been run with it, and expected trials where the demo stores are now paid for; corrected here with the runbook. Its test helper also broke `pnpm build` of the API; moved to `src/test-support`.
+- **Verify, run on 2026-12-26:** API unit 2,664 and integration 2,648 tests, `packages/db` 214 and 58, admin 568, all passed; the bypass attempts, the simultaneous use of one code and the recovery are in `identity.int.test.ts`. `e2e/tests/account-security.spec.ts` passed on both viewports with axe, and `journeys.spec.ts` on desktop (with a longer time limit on this machine). The other browser specs, `pnpm test:quality` and the storefront were not run.
 
 ### P7-WP6 — Privacy and compliance
 

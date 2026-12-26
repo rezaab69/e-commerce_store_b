@@ -3,6 +3,7 @@
 // the store, so that switching stores never shows another store's data.
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
+  AUDIT_ROUTES,
   BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
   ANALYTICS_ROUTES,
@@ -53,7 +54,7 @@ import {
 } from '@tanstack/react-query';
 
 /** The routes the admin calls; later work packages add theirs. */
-const ADMIN_ROUTES = [
+export const ADMIN_ROUTES = [
   ...SYSTEM_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
@@ -90,6 +91,7 @@ const ADMIN_ROUTES = [
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
   ...USAGE_ROUTES,
+  ...AUDIT_ROUTES,
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
 ] as const;
@@ -137,6 +139,59 @@ export function meQuery(api: AdminApi): AdminQuery<Me, typeof ME_QUERY_KEY> {
     queryKey: ME_QUERY_KEY,
     queryFn: ({ signal }) => api.getMe(undefined, { signal }),
     staleTime: 30_000,
+  });
+}
+
+/** The external identity provider that the platform offers, if it offers one. */
+export function externalSignInQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getExternalSignIn'>, readonly ['external-sign-in']> {
+  return queryOptions({
+    queryKey: ['external-sign-in'] as const,
+    queryFn: ({ signal }) => api.getExternalSignIn(undefined, { signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function accountSecurityQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getAccountSecurity'>, readonly ['account', 'security']> {
+  return queryOptions({
+    queryKey: ['account', 'security'] as const,
+    queryFn: ({ signal }) => api.getAccountSecurity(undefined, { signal }),
+  });
+}
+
+export function sessionsQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'listSessions'>, readonly ['account', 'sessions']> {
+  return queryOptions({
+    queryKey: ['account', 'sessions'] as const,
+    queryFn: ({ signal }) => api.listSessions(undefined, { signal }),
+  });
+}
+
+export function signInsQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'listSignIns'>, readonly ['account', 'sign-ins']> {
+  return queryOptions({
+    queryKey: ['account', 'sign-ins'] as const,
+    queryFn: ({ signal }) => api.listSignIns(undefined, { signal }),
+  });
+}
+
+type AuditLogRequest = NonNullable<Parameters<AdminApi['listAuditLog']>[0]['query']>;
+
+export type AuditLogEntry = Answer<'listAuditLog'>['data'][number];
+
+export function auditLogQuery(
+  api: AdminApi,
+  storeId: string,
+  query: AuditLogRequest,
+): AdminQuery<Answer<'listAuditLog'>, readonly ['stores', string, 'audit-log', AuditLogRequest]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'audit-log', query] as const,
+    queryFn: ({ signal }) => api.listAuditLog({ params: { storeId }, query }, { signal }),
   });
 }
 

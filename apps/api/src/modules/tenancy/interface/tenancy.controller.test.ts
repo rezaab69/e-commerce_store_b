@@ -44,7 +44,7 @@ import { SettingsController } from './settings.controller.ts';
 import { TenancyController } from './tenancy.controller.ts';
 
 import { BROWSER_HEADERS } from '../../../../test/browser.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const env = loadApiEnv({ overrides: { APP_ENV: 'test' } });
 const logger = createLogger({
@@ -69,10 +69,12 @@ const sessions = {
     return Promise.resolve(
       userId === undefined
         ? err(appError('unauthenticated', 'Sign in to continue.'))
-        : ok({ userId, sessionId: userId, email: 'x@example.com', name: 'X' }),
+        : ok({ userId, sessionId: userId, email: 'x@example.com', name: 'X', ...proof }),
     );
   },
 };
+
+const proof = { hasSecondFactor: false, recentlyProven: true };
 
 const running: NestFastifyApplication[] = [];
 

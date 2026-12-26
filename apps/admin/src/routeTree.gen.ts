@@ -18,8 +18,10 @@ import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-pass
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in';
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up';
 import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email';
+import { Route as AppAccountSecurityRouteImport } from './routes/_app/account/security';
 import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
 import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
+import { Route as AuthSignInExternalRouteImport } from './routes/_auth/sign-in_.external';
 import { Route as AppStoresStoreIdIndexRouteImport } from './routes/_app/stores/$storeId/index';
 import { Route as AppStoresStoreIdBulkJobsRouteImport } from './routes/_app/stores/$storeId/bulk-jobs';
 import { Route as AppStoresStoreIdReviewsRouteImport } from './routes/_app/stores/$storeId/reviews';
@@ -53,6 +55,7 @@ import { Route as AppStoresStoreIdSegmentsIndexRouteImport } from './routes/_app
 import { Route as AppStoresStoreIdSegmentsSegmentIdRouteImport } from './routes/_app/stores/$storeId/segments/$segmentId';
 import { Route as AppStoresStoreIdSegmentsNewRouteImport } from './routes/_app/stores/$storeId/segments/new';
 import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app/stores/$storeId/settings/index';
+import { Route as AppStoresStoreIdSettingsAuditLogRouteImport } from './routes/_app/stores/$storeId/settings/audit-log';
 import { Route as AppStoresStoreIdSettingsCheckoutRouteImport } from './routes/_app/stores/$storeId/settings/checkout';
 import { Route as AppStoresStoreIdSettingsCustomDataRouteImport } from './routes/_app/stores/$storeId/settings/custom-data';
 import { Route as AppStoresStoreIdSettingsCustomerAccountsRouteImport } from './routes/_app/stores/$storeId/settings/customer-accounts';
@@ -130,6 +133,11 @@ const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   path: '/verify-email',
   getParentRoute: () => AuthRoute,
 } as any);
+const AppAccountSecurityRoute = AppAccountSecurityRouteImport.update({
+  id: '/account/security',
+  path: '/account/security',
+  getParentRoute: () => AppRoute,
+} as any);
 const AppStoresStoreIdRouteRoute = AppStoresStoreIdRouteRouteImport.update({
   id: '/stores/$storeId',
   path: '/stores/$storeId',
@@ -139,6 +147,11 @@ const AppStoresNewRoute = AppStoresNewRouteImport.update({
   id: '/stores/new',
   path: '/stores/new',
   getParentRoute: () => AppRoute,
+} as any);
+const AuthSignInExternalRoute = AuthSignInExternalRouteImport.update({
+  id: '/sign-in_/external',
+  path: '/sign-in/external',
+  getParentRoute: () => AuthRoute,
 } as any);
 const AppStoresStoreIdIndexRoute = AppStoresStoreIdIndexRouteImport.update({
   id: '/',
@@ -333,6 +346,12 @@ const AppStoresStoreIdSettingsIndexRoute =
   AppStoresStoreIdSettingsIndexRouteImport.update({
     id: '/settings/',
     path: '/settings/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdSettingsAuditLogRoute =
+  AppStoresStoreIdSettingsAuditLogRouteImport.update({
+    id: '/settings/audit-log',
+    path: '/settings/audit-log',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdSettingsCheckoutRoute =
@@ -543,7 +562,9 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof AuthSignUpRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
+  '/account/security': typeof AppAccountSecurityRoute;
   '/stores/new': typeof AppStoresNewRoute;
+  '/sign-in/external': typeof AuthSignInExternalRoute;
   '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/stores/$storeId/reviews': typeof AppStoresStoreIdReviewsRoute;
   '/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
@@ -568,6 +589,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
@@ -619,7 +641,9 @@ export interface FileRoutesByTo {
   '/sign-in': typeof AuthSignInRoute;
   '/sign-up': typeof AuthSignUpRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
+  '/account/security': typeof AppAccountSecurityRoute;
   '/stores/new': typeof AppStoresNewRoute;
+  '/sign-in/external': typeof AuthSignInExternalRoute;
   '/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/stores/$storeId/reviews': typeof AppStoresStoreIdReviewsRoute;
   '/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
@@ -644,6 +668,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
   '/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
@@ -699,7 +724,9 @@ export interface FileRoutesById {
   '/_auth/verify-email': typeof AuthVerifyEmailRoute;
   '/_app/': typeof AppIndexRoute;
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
+  '/_app/account/security': typeof AppAccountSecurityRoute;
   '/_app/stores/new': typeof AppStoresNewRoute;
+  '/_auth/sign-in_/external': typeof AuthSignInExternalRoute;
   '/_app/stores/$storeId/bulk-jobs': typeof AppStoresStoreIdBulkJobsRoute;
   '/_app/stores/$storeId/reviews': typeof AppStoresStoreIdReviewsRoute;
   '/_app/stores/$storeId/welcome': typeof AppStoresStoreIdWelcomeRoute;
@@ -724,6 +751,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/_app/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/_app/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/_app/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/_app/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/_app/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
   '/_app/stores/$storeId/settings/customer-accounts': typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
@@ -778,7 +806,9 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/verify-email'
     | '/stores/$storeId'
+    | '/account/security'
     | '/stores/new'
+    | '/sign-in/external'
     | '/stores/$storeId/bulk-jobs'
     | '/stores/$storeId/reviews'
     | '/stores/$storeId/welcome'
@@ -803,6 +833,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/products/new'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
+    | '/stores/$storeId/settings/audit-log'
     | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/custom-data'
     | '/stores/$storeId/settings/customer-accounts'
@@ -854,7 +885,9 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/verify-email'
+    | '/account/security'
     | '/stores/new'
+    | '/sign-in/external'
     | '/stores/$storeId/bulk-jobs'
     | '/stores/$storeId/reviews'
     | '/stores/$storeId/welcome'
@@ -879,6 +912,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/products/new'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
+    | '/stores/$storeId/settings/audit-log'
     | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/custom-data'
     | '/stores/$storeId/settings/customer-accounts'
@@ -933,7 +967,9 @@ export interface FileRouteTypes {
     | '/_auth/verify-email'
     | '/_app/'
     | '/_app/stores/$storeId'
+    | '/_app/account/security'
     | '/_app/stores/new'
+    | '/_auth/sign-in_/external'
     | '/_app/stores/$storeId/bulk-jobs'
     | '/_app/stores/$storeId/reviews'
     | '/_app/stores/$storeId/welcome'
@@ -958,6 +994,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/products/new'
     | '/_app/stores/$storeId/segments/$segmentId'
     | '/_app/stores/$storeId/segments/new'
+    | '/_app/stores/$storeId/settings/audit-log'
     | '/_app/stores/$storeId/settings/checkout'
     | '/_app/stores/$storeId/settings/custom-data'
     | '/_app/stores/$storeId/settings/customer-accounts'
@@ -1072,6 +1109,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyEmailRouteImport;
       parentRoute: typeof AuthRoute;
     };
+    '/_app/account/security': {
+      id: '/_app/account/security';
+      path: '/account/security';
+      fullPath: '/account/security';
+      preLoaderRoute: typeof AppAccountSecurityRouteImport;
+      parentRoute: typeof AppRoute;
+    };
     '/_app/stores/$storeId': {
       id: '/_app/stores/$storeId';
       path: '/stores/$storeId';
@@ -1085,6 +1129,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/stores/new';
       preLoaderRoute: typeof AppStoresNewRouteImport;
       parentRoute: typeof AppRoute;
+    };
+    '/_auth/sign-in_/external': {
+      id: '/_auth/sign-in_/external';
+      path: '/sign-in/external';
+      fullPath: '/sign-in/external';
+      preLoaderRoute: typeof AuthSignInExternalRouteImport;
+      parentRoute: typeof AuthRoute;
     };
     '/_app/stores/$storeId/': {
       id: '/_app/stores/$storeId/';
@@ -1315,6 +1366,13 @@ declare module '@tanstack/react-router' {
       path: '/settings';
       fullPath: '/stores/$storeId/settings/';
       preLoaderRoute: typeof AppStoresStoreIdSettingsIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/settings/audit-log': {
+      id: '/_app/stores/$storeId/settings/audit-log';
+      path: '/settings/audit-log';
+      fullPath: '/stores/$storeId/settings/audit-log';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsAuditLogRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
     '/_app/stores/$storeId/settings/checkout': {
@@ -1576,6 +1634,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdProductsNewRoute: typeof AppStoresStoreIdProductsNewRoute;
   AppStoresStoreIdSegmentsSegmentIdRoute: typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   AppStoresStoreIdSegmentsNewRoute: typeof AppStoresStoreIdSegmentsNewRoute;
+  AppStoresStoreIdSettingsAuditLogRoute: typeof AppStoresStoreIdSettingsAuditLogRoute;
   AppStoresStoreIdSettingsCheckoutRoute: typeof AppStoresStoreIdSettingsCheckoutRoute;
   AppStoresStoreIdSettingsCustomDataRoute: typeof AppStoresStoreIdSettingsCustomDataRoute;
   AppStoresStoreIdSettingsCustomerAccountsRoute: typeof AppStoresStoreIdSettingsCustomerAccountsRoute;
@@ -1654,6 +1713,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdSegmentsSegmentIdRoute:
     AppStoresStoreIdSegmentsSegmentIdRoute,
   AppStoresStoreIdSegmentsNewRoute: AppStoresStoreIdSegmentsNewRoute,
+  AppStoresStoreIdSettingsAuditLogRoute: AppStoresStoreIdSettingsAuditLogRoute,
   AppStoresStoreIdSettingsCheckoutRoute: AppStoresStoreIdSettingsCheckoutRoute,
   AppStoresStoreIdSettingsCustomDataRoute:
     AppStoresStoreIdSettingsCustomDataRoute,
@@ -1724,6 +1784,7 @@ const AppStoresStoreIdRouteRouteWithChildren =
 interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute;
   AppStoresStoreIdRouteRoute: typeof AppStoresStoreIdRouteRouteWithChildren;
+  AppAccountSecurityRoute: typeof AppAccountSecurityRoute;
   AppStoresNewRoute: typeof AppStoresNewRoute;
   AppStoresStoreIdEditorThemeIdRoute: typeof AppStoresStoreIdEditorThemeIdRoute;
 }
@@ -1731,6 +1792,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppStoresStoreIdRouteRoute: AppStoresStoreIdRouteRouteWithChildren,
+  AppAccountSecurityRoute: AppAccountSecurityRoute,
   AppStoresNewRoute: AppStoresNewRoute,
   AppStoresStoreIdEditorThemeIdRoute: AppStoresStoreIdEditorThemeIdRoute,
 };
@@ -1744,6 +1806,7 @@ interface AuthRouteChildren {
   AuthSignInRoute: typeof AuthSignInRoute;
   AuthSignUpRoute: typeof AuthSignUpRoute;
   AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute;
+  AuthSignInExternalRoute: typeof AuthSignInExternalRoute;
 }
 
 const AuthRouteChildren: AuthRouteChildren = {
@@ -1753,6 +1816,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthSignInRoute: AuthSignInRoute,
   AuthSignUpRoute: AuthSignUpRoute,
   AuthVerifyEmailRoute: AuthVerifyEmailRoute,
+  AuthSignInExternalRoute: AuthSignInExternalRoute,
 };
 
 const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);

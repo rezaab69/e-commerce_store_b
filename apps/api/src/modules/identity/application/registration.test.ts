@@ -117,6 +117,7 @@ describe('IssueAccountEmail (worker)', () => {
         name: 'Ada Lovelace',
         locale: 'en',
         link: `https://admin.test/verify-email#token=${token}`,
+        signIn: null,
       },
     ]);
     expect([...bed.store.tokens.values()]).toMatchObject([

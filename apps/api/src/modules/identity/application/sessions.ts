@@ -3,7 +3,7 @@ import { type AppError, notFoundError, ok, type Result, type Uuid } from '@sb/co
 
 import { challengeRequired, FAILURE_MEMORY_SECONDS, signInDelayMs } from '../domain/abuse.ts';
 import { normalizeEmail } from '../domain/account.ts';
-import { isSessionActive, needsTouch, newSessionTimes } from '../domain/sessions.ts';
+import { isSessionActive, needsTouch } from '../domain/sessions.ts';
 import {
   admitAttempt,
   CHALLENGE_REQUIRED,
@@ -11,24 +11,15 @@ import {
   NOT_SIGNED_IN,
 } from './outcomes.ts';
 import type { AttemptSubject, IdentityDependencies, StoredSession, User } from './ports.ts';
+import { type SignedIn, type SignInRequest, startSession } from './session-start.ts';
 
 /** The most sessions listed; far more than one person keeps open within the idle timeout. */
 const SESSION_LIST_LIMIT = 100;
 
-export interface SignInInput {
+export interface SignInInput extends SignInRequest {
   readonly email: string;
   readonly password: string;
   readonly challengeToken?: string | undefined;
-  readonly ip: string;
-  readonly userAgent: string | null;
-  /** The session token the request carried, which sign-in replaces. */
-  readonly presentedToken?: string | undefined;
-}
-
-export interface SignedIn {
-  readonly user: User;
-  /** `token` goes into the cookie and nowhere else. */
-  readonly session: { readonly id: Uuid; readonly token: string; readonly expiresAt: Date };
 }
 
 /** A request's signed-in user and session. */
@@ -68,58 +59,43 @@ export class SignIn {
         limiter.recordFailure(account, FAILURE_MEMORY_SECONDS),
         limiter.recordFailure(fromIp, FAILURE_MEMORY_SECONDS),
         // Attempts the limiter refused above are not recorded: an attack cannot flood the log.
-        store.transaction(({ audit }) =>
-          audit.record({
+        store.transaction(async ({ audit, signIns }) => {
+          if (user !== null && !matches) {
+            await signIns.record({
+              id: this.#deps.ids.next(),
+              userId: user.id,
+              outcome: 'wrong_password',
+              method: 'password',
+              ip: input.ip,
+              userAgent: input.userAgent,
+              occurredAt: this.#deps.clock.now(),
+            });
+          }
+          await audit.record({
             action: 'user.sign_in_failed',
             actorId: null,
             resourceType: 'user',
             resourceId: user?.id ?? null,
             summary: { reason },
             occurredAt: this.#deps.clock.now(),
-          }),
-        ),
+          });
+        }),
       ]);
       return { ok: false, error: INVALID_CREDENTIALS };
     }
     await limiter.clearFailures(account);
-    return ok(await this.#startSession(user, input));
-  }
-
-  async #startSession(user: User, input: SignInInput): Promise<SignedIn> {
-    const { hasher, clock, ids, tokens, store } = this.#deps;
     const upgraded = hasher.needsRehash(user.passwordHash)
       ? await hasher.hash(input.password)
       : null;
-    const now = clock.now();
-    const secret = tokens.create();
-    const times = newSessionTimes(now);
-    const id = ids.next();
-    await store.transaction(async ({ sessions, users, audit }) => {
-      // A new session at sign-in: whatever session the request carried ends (threat T3).
-      if (input.presentedToken !== undefined) {
-        const presented = await sessions.findByTokenHash(tokens.hash(input.presentedToken));
-        if (presented !== null) await sessions.revoke(presented.userId, presented.id, now);
-      }
-      await sessions.insert({
-        id,
-        userId: user.id,
-        tokenHash: secret.hash,
-        ip: input.ip,
-        userAgent: input.userAgent,
-        ...times,
-        revokedAt: null,
-      });
-      await users.recordSignIn(user.id, now);
-      if (upgraded !== null) await users.setPasswordHash(user.id, upgraded, now);
-      await audit.record({
-        action: 'user.signed_in',
-        actorId: user.id,
-        resourceType: 'session',
-        resourceId: id,
-        occurredAt: now,
-      });
-    });
-    return { user, session: { id, token: secret.token, expiresAt: times.expiresAt } };
+    return ok(
+      await startSession(this.#deps, user, input, {
+        method: 'password',
+        secondFactor: false,
+        alongside: async ({ users }, now) => {
+          if (upgraded !== null) await users.setPasswordHash(user.id, upgraded, now);
+        },
+      }),
+    );
   }
 }
 
@@ -165,6 +141,8 @@ export class AuthenticateSession {
     const found = await store.transaction(async ({ sessions, users }) => {
       const session = await sessions.findByTokenHash(tokenHash);
       if (session === null || !isSessionActive(session, now)) return null;
+      // The password alone opens nothing where a code is needed as well.
+      if (session.pendingUntil !== null) return null;
       const user = await users.findById(session.userId);
       if (user?.status !== 'active') return null;
       if (!needsTouch(session, now)) return { user, session };

@@ -94,6 +94,7 @@ export const closeStore = defineRoute({
   tags: ['Stores'],
   permission: 'store:close',
   audit: 'store.closed',
+  stepUp: true,
   worksWhile: 'suspended',
   params: z.object({ storeId: StoreId }),
   body: CloseStoreRequest,

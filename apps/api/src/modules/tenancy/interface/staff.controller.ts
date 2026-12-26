@@ -110,13 +110,15 @@ export class StaffController {
         name: user.name,
         locale: user.locale,
         emailVerified: user.emailVerified,
+        hasMfa: user.hasSecondFactor,
       },
       organizations: me.organizations.map((organization) => ({
         id: encodeTypeId(ID_PREFIXES.organization, organization.id),
         name: organization.name,
         role: organization.role,
+        mfaRequired: organization.mfaRequired,
       })),
-      stores: me.stores.map(({ store, role, permissions, entitlements, flags }) => ({
+      stores: me.stores.map(({ store, role, permissions, entitlements, flags, mfaRequired }) => ({
         id: encodeTypeId(ID_PREFIXES.store, store.id),
         organizationId: encodeTypeId(ID_PREFIXES.organization, store.organizationId),
         name: store.name,
@@ -124,6 +126,7 @@ export class StaffController {
         status: store.status,
         suspendedBy: store.suspendedBy,
         deletesAt: deletesAt(store),
+        needsMfa: mfaRequired && !user.hasSecondFactor,
         role: roleSummaryBody(role),
         permissions: [...permissions],
         entitlements,
@@ -140,6 +143,7 @@ export class StaffController {
   ): Promise<RouteReplyBody<typeof listOrganizationMembers, 200>> {
     const user = orProblem(await this.#sessions.authenticate(request.headers.cookie));
     const organizationId = uuidOf(ID_PREFIXES.organization, params.orgId, 'Organization');
+    orProblem(await this.#useCases.admitToOrganization.execute(user, organizationId));
     const members = orProblem(
       await this.#useCases.listOrganizationMembers.execute(user.userId, organizationId),
     );

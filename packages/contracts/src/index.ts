@@ -1,5 +1,7 @@
 export {
   AUTH_ROUTES,
+  CodeRequest,
+  ReauthenticateRequest,
   AuthUser,
   EmailAddress,
   EmailRequest,
@@ -12,6 +14,18 @@ export {
   ResetPasswordRequest,
   resetPassword,
   revokeOtherSessions,
+  completeSignIn,
+  reauthenticate,
+  getAccountSecurity,
+  enrollMfa,
+  confirmMfa,
+  disableMfa,
+  replaceRecoveryCodes,
+  listSignIns,
+  getExternalSignIn,
+  startExternalSignIn,
+  completeExternalSignIn,
+  removeExternalAccount,
   revokeSession,
   Session,
   SESSION_COOKIE,
@@ -1217,3 +1231,4 @@ export {
   type SubscriptionStatus,
   updateBillingDetails,
 } from './billing.ts';
+export { AUDIT_ROUTES, AuditLogEntry, listAuditLog } from './audit.ts';

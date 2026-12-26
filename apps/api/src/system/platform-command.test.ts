@@ -147,6 +147,15 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
       setVisibility: vi.fn(() => Promise.reject(new Error('not used'))),
     },
     readFile: () => Promise.reject(new Error('not used')),
+    accounts: {
+      reset: vi.fn(({ email }: { email: string }) =>
+        Promise.resolve(
+          email === 'ada@example.com'
+            ? ok(null)
+            : { ok: false as const, error: notFoundError('Account') },
+        ),
+      ),
+    },
     returned: { markReturned: vi.fn(() => Promise.resolve(ok(null))) },
     staff: {
       list: vi.fn(() =>
@@ -489,5 +498,25 @@ describe('runPlatformCommand', () => {
     expect(await runPlatformCommand(['staff', 'grant', 'ada@example.com'], deps)).toBe(2);
 
     expect(lines).toEqual([PLATFORM_USAGE, PLATFORM_USAGE, PLATFORM_USAGE]);
+  });
+});
+
+describe('accounts reset-mfa (P7.5.1)', () => {
+  it('takes the second factor off, with a reason', async () => {
+    const { deps, lines } = setup();
+    const args = ['accounts', 'reset-mfa', 'ada@example.com'];
+
+    expect(await runPlatformCommand(args, deps)).toBe(2);
+    expect(await runPlatformCommand([...args, '--reason', 'Called back, ID seen'], deps)).toBe(0);
+    expect(
+      await runPlatformCommand(['accounts', 'reset-mfa', 'x@example.com', '--reason', 'r'], deps),
+    ).toBe(1);
+
+    expect(deps.accounts.reset).toHaveBeenCalledWith({
+      email: 'ada@example.com',
+      reason: 'Called back, ID seen',
+      operator: 'ops',
+    });
+    expect(lines.at(-1)).toContain('not found');
   });
 });

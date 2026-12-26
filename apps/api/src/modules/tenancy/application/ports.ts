@@ -20,6 +20,8 @@ export interface Organization {
   readonly billingEmail: string;
   readonly countryCode: string | null;
   readonly status: 'active' | 'suspended' | 'closed';
+  /** Whoever works in its stores signs in with a second factor (IDN-009). */
+  readonly mfaRequired: boolean;
   readonly createdAt: Date;
 }
 
@@ -27,6 +29,7 @@ export interface OrganizationChanges {
   readonly name?: string | undefined;
   readonly billingEmail?: string | undefined;
   readonly countryCode?: string | null | undefined;
+  readonly mfaRequired?: boolean | undefined;
 }
 
 export interface Store {
@@ -74,6 +77,7 @@ export interface StoreMembership {
   readonly organizationRole: OrganizationRole | null;
   readonly storeRole: RoleRecord | null;
   readonly storeStatus: StoreStatus;
+  readonly mfaRequired: boolean;
 }
 
 /** A member of a store (`store_members`). */

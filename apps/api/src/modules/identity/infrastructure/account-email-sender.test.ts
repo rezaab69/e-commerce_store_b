@@ -1,3 +1,4 @@
+import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import type { EmailMessage, EmailProvider } from '../../../runtime/email/email.ts';
@@ -28,6 +29,7 @@ describe('LocalizedAccountEmailSender (P1.1.6)', () => {
       name: 'Ada <script>',
       locale: 'en',
       link,
+      signIn: null,
     });
 
     const [message] = provider.sent;
@@ -43,7 +45,7 @@ describe('LocalizedAccountEmailSender (P1.1.6)', () => {
   it('writes the reset and account-exists emails', async () => {
     const provider = recordingProvider();
     const sender = new LocalizedAccountEmailSender(provider);
-    const base = { to: 'ada@example.com', name: 'Ada', locale: 'en', link };
+    const base = { to: 'ada@example.com', name: 'Ada', locale: 'en', link, signIn: null };
 
     await sender.send({ ...base, kind: 'password_reset' });
     await sender.send({ ...base, kind: 'account_exists' });
@@ -52,6 +54,33 @@ describe('LocalizedAccountEmailSender (P1.1.6)', () => {
       'Reset your password',
       'You already have an account',
     ]);
+  });
+
+  it('says where and when somebody signed in', async () => {
+    const provider = recordingProvider();
+    const sender = new LocalizedAccountEmailSender(provider);
+    const base = { to: 'ada@example.com', name: 'Ada', locale: 'en', link };
+    const signIn = {
+      id: '019ab000-0000-7000-8000-000000000001' as Uuid,
+      userId: '019ab000-0000-7000-8000-000000000002' as Uuid,
+      outcome: 'succeeded',
+      method: 'password',
+      ip: '203.0.113.7',
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64; rv:145.0) Gecko/20100101 Firefox/145.0',
+      occurredAt: new Date('2026-12-26T10:00:00.000Z'),
+    } as const;
+
+    await sender.send({ ...base, kind: 'new_device', signIn });
+    await sender.send({
+      ...base,
+      kind: 'new_device',
+      signIn: { ...signIn, ip: null, userAgent: null },
+    });
+
+    expect(provider.sent[0]?.text).toMatch(
+      /Firefox, Linux, address 203\.0\.113\.7, on December 26, 2026.+10:00.AM UTC/,
+    );
+    expect(provider.sent[1]?.text).toContain('used in before: –, address –');
   });
 
   it('writes in the source language when the account’s language has no catalog', async () => {
@@ -63,6 +92,7 @@ describe('LocalizedAccountEmailSender (P1.1.6)', () => {
       name: 'Ada',
       locale: 'fa',
       link,
+      signIn: null,
     });
 
     expect(provider.sent[0]?.subject).toBe('Reset your password');

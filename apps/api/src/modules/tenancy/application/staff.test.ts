@@ -6,7 +6,7 @@ import { TEST_ENTITLEMENTS, tenancyTestbed, type TenancyTestbed } from '../test-
 import type { StaffActor } from './staff.ts';
 import { StoreStaff } from './store-staff.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 

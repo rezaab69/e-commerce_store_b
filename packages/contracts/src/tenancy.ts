@@ -35,6 +35,9 @@ export const Organization = z
     billingEmail: z.string(),
     countryCode: z.string().nullable(),
     status: z.enum(['active', 'suspended', 'closed']),
+    mfaRequired: z.boolean().meta({
+      description: 'Whoever works in its stores has to sign in with a second factor.',
+    }),
     role: z
       .enum(ORGANIZATION_ROLES)
       .meta({ description: 'The caller’s role in the organization.' }),
@@ -52,6 +55,7 @@ export const UpdateOrganizationRequest = z
     name: z.string().min(1).max(100).optional(),
     billingEmail: EmailAddress.optional(),
     countryCode: CountryCode.nullable().optional(),
+    mfaRequired: z.boolean().optional(),
   })
   .meta({ id: 'UpdateOrganizationRequest', description: 'Omitted fields stay as they are.' });
 
@@ -167,7 +171,9 @@ export const updateOrganization = defineRoute({
   method: 'PATCH',
   path: '/admin/v1/organizations/{orgId}',
   summary: 'Update an organization',
-  description: 'Owners and admins of the organization only.',
+  description:
+    'Owners and admins of the organization only. Changing `mfaRequired` needs a recent sign-in ' +
+    '(`403 reauthentication_required`), and turning it on a second factor of one’s own.',
   tags: organizationTags,
   params: organizationParams,
   body: UpdateOrganizationRequest,

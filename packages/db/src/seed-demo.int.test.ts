@@ -62,7 +62,8 @@ describe('the demo seed', () => {
         .map((handle) => ({
           handle,
           hostname: `${handle}.stores.example.test`,
-          subscription: 'trialing',
+          // Paid for, so that the demo is never stopped (P7-WP3).
+          subscription: 'active',
           // The staff work in the first store.
           members: handle === DEMO_STORES[0].handle ? String(DEMO_USERS.length) : '1',
           settings: '1',

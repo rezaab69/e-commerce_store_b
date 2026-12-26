@@ -26,9 +26,13 @@ const EXPORT_SUMMARIES = {
   product_export: 'productExportSummary',
   customer_export: 'customerExportSummary',
   order_export: 'orderExportSummary',
+  audit_export: 'auditExportSummary',
 } as const as Readonly<
   Partial<
-    Record<BulkJob['kind'], 'productExportSummary' | 'customerExportSummary' | 'orderExportSummary'>
+    Record<
+      BulkJob['kind'],
+      'productExportSummary' | 'customerExportSummary' | 'orderExportSummary' | 'auditExportSummary'
+    >
   >
 >;
 

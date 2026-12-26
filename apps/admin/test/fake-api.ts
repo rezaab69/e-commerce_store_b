@@ -91,6 +91,7 @@ const OWNER_PERMISSIONS = [
   'themes:write',
   'themes:publish',
   'billing:manage',
+  'audit:read',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {
@@ -118,6 +119,7 @@ export function storeOfMe(overrides: Partial<MeStore> = {}): MeStore {
     status: 'trial',
     suspendedBy: null,
     deletesAt: null,
+    needsMfa: false,
     role: OWNER,
     permissions: [...OWNER_PERMISSIONS],
     entitlements: ENTITLEMENTS,
@@ -134,8 +136,9 @@ export function me(overrides: Partial<Me> = {}): Me {
       name: 'Ada Lovelace',
       locale: 'en',
       emailVerified: true,
+      hasMfa: false,
     },
-    organizations: [{ id: IDS.organization, name: 'Northwind', role: 'owner' }],
+    organizations: [{ id: IDS.organization, name: 'Northwind', role: 'owner', mfaRequired: false }],
     stores: [storeOfMe()],
     flags: {},
     ...overrides,
@@ -1678,6 +1681,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       themeSettings = { settings, version: themeSettings.version + 1 };
       return Promise.resolve(themeSettings);
     },
+    getExternalSignIn: () => Promise.resolve({ provider: null }),
     createThemePreviewSession: () =>
       Promise.resolve({ token: 'v1.test.token.mac', expiresAt: '2026-12-01T10:00:00.000Z' }),
   };

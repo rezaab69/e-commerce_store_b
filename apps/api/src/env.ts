@@ -185,6 +185,16 @@ const apiEnvSchema = z.object({
     .string()
     .regex(/^\d{1,2}(\.\d{1,4})?$/, { error: 'must be a percentage such as 10 or 9.5' })
     .optional(),
+  /**
+   * An external identity provider merchants may sign in at (P7-WP5, IDN-010), any that speaks OpenID
+   * Connect; off unless the first three are set. Its redirect address is
+   * `<ADMIN_URL>/sign-in/external`.
+   */
+  OIDC_ISSUER: envUrl({ protocols: ['http', 'https'] }).optional(),
+  OIDC_CLIENT_ID: z.string().min(1).max(200).optional(),
+  OIDC_CLIENT_SECRET: envSecret({ minLength: 8 }).optional(),
+  /** On the button: "Continue with …". */
+  OIDC_NAME: z.string().min(1).max(50).default('single sign-on'),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });

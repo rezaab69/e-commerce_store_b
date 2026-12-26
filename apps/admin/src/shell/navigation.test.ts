@@ -61,6 +61,7 @@ describe('visibleNavigation', () => {
           'settingsReviews',
           'settingsCustomData',
           'settingsPolicies',
+          'settingsAuditLog',
         ],
       },
     ]);

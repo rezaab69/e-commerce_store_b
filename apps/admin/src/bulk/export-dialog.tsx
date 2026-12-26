@@ -31,12 +31,14 @@ type CreateBody = Parameters<AdminApi['createBulkJob']>[0]['body'];
 type ProductFilters = Extract<CreateBody, { kind: 'product_export' }>['filters'];
 type CustomerFilters = Extract<CreateBody, { kind: 'customer_export' }>['filters'];
 type OrderFilters = Extract<CreateBody, { kind: 'order_export' }>['filters'];
+type AuditFilters = Extract<CreateBody, { kind: 'audit_export' }>['filters'];
 
 const TITLES = {
   product_export: 'productsTitle',
   inventory_export: 'inventoryTitle',
   customer_export: 'customersTitle',
   order_export: 'ordersTitle',
+  audit_export: 'auditTitle',
 } as const satisfies Record<ExportKind, string>;
 
 /** The words of the choice between the list's current view and everything. */
@@ -44,6 +46,7 @@ const SCOPES = {
   product_export: { legend: 'scope', view: 'currentView', all: 'allProducts' },
   customer_export: { legend: 'customersScope', view: 'currentCustomers', all: 'allCustomers' },
   order_export: { legend: 'ordersScope', view: 'currentOrders', all: 'allOrders' },
+  audit_export: { legend: 'auditScope', view: 'currentAudit', all: 'allAudit' },
 } as const satisfies Partial<Record<ExportKind, Record<'legend' | 'view' | 'all', string>>>;
 
 const ALL = 'all';
@@ -60,6 +63,7 @@ export type ExportDialogProps = {
     }
   | { readonly kind: 'customer_export'; readonly filters?: CustomerFilters }
   | { readonly kind: 'order_export'; readonly filters?: OrderFilters }
+  | { readonly kind: 'audit_export'; readonly filters?: AuditFilters }
   | { readonly kind: 'inventory_export'; readonly filters?: undefined }
 );
 

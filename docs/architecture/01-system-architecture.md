@@ -109,12 +109,12 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 
 | Module | Plane | Responsibility | Publishes |
 | --- | --- | --- | --- |
-| `identity` | Control | Users, credentials, sessions, MFA; shopper sign-in primitives | `user.registered` |
+| `identity` | Control | Users, credentials, sessions, MFA, external sign-in, sign-in history; shopper sign-in primitives | `user.registered` |
 | `tenancy` | Control | Organizations, memberships, roles, invitations, store registry, lifecycle, provisioning, launch readiness | `store.created`, `store.status_changed` |
 | `domains` | Control | Hostnames, verification, TLS state, host-to-store map | `domain.verified`, `domain.removed` |
 | `billing` | Control | Plans, entitlements, subscriptions, dunning | `subscription.changed` |
 | `platform` | Control | Feature flags, platform staff, impersonation, console operations | — |
-| `audit` | Both | Append-only audit log | — |
+| `audit` | Both | Reading the append-only audit log, which `runtime/audit` writes | — |
 | `themes` | Both | Theme catalog and versions (control); theme instances, templates, revisions (data) | `theme.published` |
 | `media` | Data | Uploads, media records, image URLs | — |
 | `catalog` | Data | Products, options, variants, collections | `product.*`, `collection.*` |
@@ -134,7 +134,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports, records of cookie consent | — |
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
-| `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
+| `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces, and the audit log through the audit module's | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
@@ -417,8 +417,9 @@ Every external capability is an interface owned by a module, with one or more ad
 | `ImageTransformer` | `media` | imgproxy | CDN image services |
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
 | `CdnProvider` | `storefront` (its invalidation worker, P3-WP9) | None: purges nothing until a CDN is chosen (D3, D4) | Edge purge API, others |
-| `KeyManagement` | Runtime (`apps/api/src/runtime/security/key-management.ts`), used by `payments` and later `identity` | A key ring in the process's settings (`CREDENTIAL_KEYS`, P4-WP6); a cloud key service with P0-WP8 | Others |
+| `KeyManagement` | Runtime (`apps/api/src/runtime/security/key-management.ts`), used by `payments` and `identity` | A key ring in the process's settings (`CREDENTIAL_KEYS`, P4-WP6); a cloud key service with P0-WP8 | Others |
 | `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
+| `ExternalIdentityProvider` | `identity` | Any OpenID Connect provider, by its discovery document (`OIDC_*`); off unless set (P7-WP5) | Several at once, SAML |
 | `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
 | `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |

@@ -4,7 +4,7 @@ import { AUTH_ROUTES, NewPassword, SESSION_COOKIE, SignInRequest, SignUpRequest 
 import { ROUTE_CONTRACTS } from './routes.ts';
 
 describe('the Auth API', () => {
-  it('has the P1 routes of API design §10.1, all registered', () => {
+  it('has the routes of API design §10.1, all registered', () => {
     expect(AUTH_ROUTES.map(({ method, path }) => `${method} ${path}`)).toEqual([
       'POST /auth/v1/signup',
       'POST /auth/v1/verify-email',
@@ -16,6 +16,18 @@ describe('the Auth API', () => {
       'GET /auth/v1/sessions',
       'DELETE /auth/v1/sessions/{sessionId}',
       'DELETE /auth/v1/sessions',
+      'POST /auth/v1/mfa/challenge',
+      'POST /auth/v1/reauthenticate',
+      'GET /auth/v1/security',
+      'POST /auth/v1/mfa/enroll',
+      'POST /auth/v1/mfa/verify',
+      'DELETE /auth/v1/mfa',
+      'POST /auth/v1/mfa/recovery-codes',
+      'GET /auth/v1/sign-ins',
+      'GET /auth/v1/external',
+      'POST /auth/v1/external/start',
+      'POST /auth/v1/external/complete',
+      'DELETE /auth/v1/external-accounts/{externalAccountId}',
     ]);
     expect(ROUTE_CONTRACTS).toEqual(expect.arrayContaining([...AUTH_ROUTES]));
   });

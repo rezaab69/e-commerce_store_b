@@ -2,7 +2,7 @@
 // Messages never say whether an account exists (threat T20).
 import { type AppError, appError, err, ok, type Result, validationError } from '@sb/core';
 
-import { AUTH_ATTEMPT_RULE } from '../domain/abuse.ts';
+import { AUTH_ATTEMPT_RULE, CODE_ATTEMPT_RULE } from '../domain/abuse.ts';
 import type { AttemptLimiter, AttemptSubject } from './ports.ts';
 
 function rateLimited(retryAfterSeconds: number): AppError {
@@ -18,6 +18,31 @@ export const INVALID_CREDENTIALS = appError(
 );
 
 export const NOT_SIGNED_IN = appError('unauthenticated', 'Sign in to continue.');
+
+/** The password was right; the browser has a cookie that waits for the code. */
+export const MFA_REQUIRED = appError(
+  'mfa_required',
+  'Enter the code of your authenticator app to finish signing in.',
+);
+
+/** Sensitive actions; `method` is what the person has to enter. */
+export function reauthenticationRequired(user: { readonly hasSecondFactor: boolean }): AppError {
+  return appError('reauthentication_required', 'Confirm that it is you to do this.', {
+    meta: { method: user.hasSecondFactor ? 'code' : 'password' },
+  });
+}
+
+export const INCORRECT_CODE = validationError([
+  {
+    path: 'code',
+    code: 'incorrect',
+    message: 'This code is wrong, has expired or was already used.',
+  },
+]);
+
+export const INCORRECT_PASSWORD = validationError([
+  { path: 'password', code: 'incorrect', message: 'This password is incorrect.' },
+]);
 
 export const INVALID_LINK = validationError([
   {
@@ -49,4 +74,20 @@ export async function admitAttempt(
   const blocked = verdicts.filter((verdict) => !verdict.allowed);
   if (blocked.length === 0) return ok(undefined);
   return err(rateLimited(Math.max(...blocked.map((verdict) => verdict.retryAfterSeconds))));
+}
+
+/** Counts one attempt at an account's second factor, by the minute and by the hour. */
+export async function admitCode(
+  limiter: AttemptLimiter,
+  userId: string,
+): Promise<Result<void, AppError>> {
+  const minute = await admitAttempt(limiter, [
+    { action: 'second_factor', scope: 'account', value: userId },
+  ]);
+  if (!minute.ok) return minute;
+  const hour = await limiter.hit(
+    { action: 'second_factor_hourly', scope: 'account', value: userId },
+    CODE_ATTEMPT_RULE,
+  );
+  return hour.allowed ? ok(undefined) : err(rateLimited(hour.retryAfterSeconds));
 }

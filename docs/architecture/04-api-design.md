@@ -177,6 +177,9 @@ New codes are additive (§9). A client handles a `code` it does not know by the 
 | 403 | `forbidden` | Authenticated but not permitted |
 | 403 | `plan_limit_exceeded` | The store's plan does not allow this; `meta` names the `entitlement` and, for a limit, the `limit` |
 | 403 | `store_out_of_service` | The store is suspended or closed (`meta.status`): it can be read, exported and paid for, not changed (system architecture §7.7) |
+| 401 | `mfa_required` | The password was right; the session waits for the second factor (`POST /auth/v1/mfa/challenge`) |
+| 403 | `mfa_enrollment_required` | The store's organization requires a second factor, and this account has none |
+| 403 | `reauthentication_required` | The action needs a proof of who is there from the last 15 minutes: `POST /auth/v1/reauthenticate` with what `meta.method` names (`password` or `code`), then the same request again |
 | 404 | `not_found` | Resource does not exist **or belongs to another store** — indistinguishable by design. Also an unknown route, and a path parameter no resource can have (a malformed identifier) |
 | 409 | `conflict` | Uniqueness or state conflict (for example a duplicate handle) |
 | 409 | `idempotency_conflict` | Idempotency key reused with a different payload |
@@ -228,7 +231,10 @@ Paths are relative to the surface's base path. The phase is where each group fir
 | `POST /password/forgot` · `POST /password/reset` | Password reset | P1 |
 | `GET /sessions` · `DELETE /sessions/{id}` · `DELETE /sessions` | List and revoke sessions | P1 |
 | `POST /invitations/preview` · `POST /invitations/accept` | Staff invitation acceptance; the token travels in the body, never in a URL, so it reaches no access log. Accepting needs a session for the invited address, or `account` (name and password) to create a verified account for it | P1 |
-| `POST /mfa/enroll` · `POST /mfa/verify` · `POST /mfa/challenge` · `POST /mfa/recovery-codes` | Multi-factor authentication | P7 |
+| `POST /mfa/enroll` · `POST /mfa/verify` · `POST /mfa/challenge` · `POST /mfa/recovery-codes` · `DELETE /mfa` | Multi-factor authentication (P7-WP5): the secret for the app, its first code (which gives the recovery codes), the code at sign-in, new recovery codes, and turning it off | P7 |
+| `POST /reauthenticate` | Proves who is there, for the actions that answer `reauthentication_required` | P7 |
+| `GET /security` · `GET /sign-ins` · `DELETE /external-accounts/{id}` | How the account is protected, the last 100 sign-ins of 90 days, unlinking an external account | P7 |
+| `GET /external` · `POST /external/start` · `POST /external/complete` | Sign-in at the external identity provider, where the platform has one | P7 |
 
 ### 10.2 Admin API — `/admin/v1`
 
@@ -300,7 +306,8 @@ Store level — all under `/stores/{storeId}`:
 | `POST /orders/{id}/documents/{invoice\|packing_slip}` · `GET, PATCH /settings/invoices` | The PDF of an order, in base64 (`orders:read`; ORD-006, P6-WP7), and how invoices are numbered and what is printed on them (`settings:read`, `settings:write`) | P6 |
 | `GET, POST /shipping/delivery-options` · `PATCH, DELETE /shipping/delivery-options/{id}` | Places of pickup and areas of local delivery (`settings:read`, `settings:write`; FUL-004, P6-WP7), at most 50 per store | P6 |
 | `GET /billing/subscription` · `POST /billing/subscription` · `GET /billing/invoices` · `POST /billing/portal-session` | Plan and billing | P7 |
-| `GET /audit-logs` · `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
+| `GET /audit-log?actorId=&area=&occurredFrom=&occurredBefore=` | The audit log of the store and its organization, newest first (`audit:read`; IDN-008, P7-WP5). `area` is the part of `action` before the dot. A bulk job `audit_export` takes the same filters | P7 |
+| `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
 | `/api-tokens` · `/webhooks` · `/apps` | Extensibility | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`

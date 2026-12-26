@@ -386,6 +386,20 @@
       "when": 1798299597037,
       "tag": "0054_subscriptions_next_look_index",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798304779266,
+      "tag": "0055_account_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798306611321,
+      "tag": "0056_audit_export",
+      "breakpoints": true
     }
   ]
 }

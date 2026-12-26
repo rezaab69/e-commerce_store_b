@@ -75,3 +75,4 @@ export {
   type TypeIdError,
 } from './type-id.ts';
 export { isUuid, parseUuid, type Uuid, uuidFromBytes, uuidToBytes } from './uuid.ts';
+export { type BrowserDescription, describeUserAgent } from './user-agent.ts';

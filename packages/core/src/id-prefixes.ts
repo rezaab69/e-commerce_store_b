@@ -7,6 +7,12 @@ export const ID_PREFIXES = Object.freeze({
   user: 'usr',
   /** A merchant's or staff member's signed-in session (`platform.sessions`). */
   session: 'ses',
+  /** An entry of the audit log (`audit_logs` of either schema). */
+  auditEntry: 'aud',
+  /** A sign-in to an account (`platform.sign_ins`). */
+  signIn: 'sin',
+  /** An account at an external identity provider (`platform.user_identities`). */
+  externalAccount: 'xac',
   organization: 'org',
   store: 'store',
   domain: 'dom',

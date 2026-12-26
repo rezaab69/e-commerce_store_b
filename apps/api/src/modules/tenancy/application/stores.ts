@@ -203,6 +203,8 @@ export interface StoreAccessGrant {
   readonly organizationRole: OrganizationRole | null;
   readonly storeRoleId: Uuid | null;
   readonly status: StoreStatus;
+  /** Its organization requires a second factor of everybody. */
+  readonly mfaRequired: boolean;
   readonly permissions: ReadonlySet<Permission>;
 }
 
@@ -229,6 +231,7 @@ export class ResolveStoreAccess {
         organizationRole,
         storeRoleId: storeRole?.id ?? null,
         status: membership.storeStatus,
+        mfaRequired: membership.mfaRequired,
         permissions: new Set(access.permissions),
       };
     });

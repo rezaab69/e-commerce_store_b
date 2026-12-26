@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const ada = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
 const bob = '0190f8a4-3b2c-7d6e-8f00-00000000000b' as Uuid;
@@ -432,6 +432,7 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       organizationRole: 'owner',
       storeRoleId: bed.store.role('owner').id,
       status: 'trial',
+      mfaRequired: false,
       permissions: new Set(PERMISSIONS),
     });
     // An admin of the organization who is also an analyst of the store: the union is the Admin's.
@@ -440,6 +441,7 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       organizationRole: 'admin',
       storeRoleId: analyst.id,
       status: 'trial',
+      mfaRequired: false,
       permissions: new Set(ROLE_DEFINITIONS.admin.permissions),
     });
     await expect(useCases.resolveStoreAccess.execute(carol, storeId)).resolves.toEqual({
@@ -447,6 +449,7 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       organizationRole: null,
       storeRoleId: analyst.id,
       status: 'trial',
+      mfaRequired: false,
       permissions: new Set(ROLE_DEFINITIONS.analyst.permissions),
     });
   });

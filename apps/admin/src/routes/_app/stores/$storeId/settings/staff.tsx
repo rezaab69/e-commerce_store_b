@@ -52,6 +52,7 @@ import {
   useDescribeError,
   useDescribeFailure,
 } from '../../../../../errors.ts';
+import { OrganizationMfa } from '../../../../../settings/organization-mfa.tsx';
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { PlanLink } from '../../../../../plan/usage.tsx';
@@ -186,6 +187,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
           <InvitationsTable store={store} invitations={invitations.data.data} />
         )}
       </section>
+      <OrganizationMfa api={api} store={store} />
       {roles.data === undefined ? null : (
         <InviteDialog
           open={inviting}

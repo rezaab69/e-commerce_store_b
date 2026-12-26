@@ -47,7 +47,8 @@
       "paymentMode": {
         "test": "Test payments",
         "live": "Live payments"
-      }
+      },
+      "accountSecurity": "Account security"
     },
     "navigation": {
       "home": "Home",
@@ -95,7 +96,8 @@
       "settingsInvoices": "Invoices",
       "reviews": "Reviews",
       "settingsReviews": "Reviews",
-      "settingsCustomData": "Custom data"
+      "settingsCustomData": "Custom data",
+      "settingsAuditLog": "Audit log"
     },
     "home": {
       "title": "Home",
@@ -200,7 +202,9 @@
       "versionConflict": "Someone else changed this in the meantime. Reload the page and try again.",
       "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}.",
       "planLimit": "Your plan does not allow this. See Settings → Plan for what it includes.",
-      "outOfService": "The store is out of service: it can be read and exported, not changed."
+      "outOfService": "The store is out of service: it can be read and exported, not changed.",
+      "notConfirmed": "You did not confirm that it is you, so nothing was changed.",
+      "mfaEnrollment": "Set up two-step sign-in in Account security first."
     },
     "fieldErrors": {
       "invalid": "Check this value.",
@@ -238,7 +242,8 @@
         "verified": "Your email address is verified. Sign in to continue.",
         "passwordReset": "Your password has been changed. Sign in with the new one.",
         "accountCreated": "Your account is ready. Sign in to open the store.",
-        "signedOut": "You have signed out."
+        "signedOut": "You have signed out.",
+        "codeExpired": "The time to enter the code is over. Sign in again."
       },
       "failedTitle": "You could not be signed in",
       "email": "Email",
@@ -254,7 +259,10 @@
         "password": {
           "tooSmall": "Enter your password."
         }
-      }
+      },
+      "codeExpired": "The time to enter the code is over. Sign in again.",
+      "withProvider": "Continue with {name}",
+      "providerUnreachable": "{name} does not answer. Try again in a moment, or sign in with your password."
     },
     "signUp": {
       "title": "Create your account",
@@ -440,7 +448,8 @@
         "settingsPolicies": "Refund, privacy, terms of service and shipping.",
         "settingsInvoices": "How invoices are numbered and what is printed on them.",
         "settingsReviews": "Whether shoppers are asked for reviews, and which wait for you.",
-        "settingsCustomData": "Fields of your own for products, collections, customers and orders."
+        "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
+        "settingsAuditLog": "Who did what in this store, when and from where."
       },
       "general": {
         "title": "General",
@@ -598,7 +607,19 @@
           }
         },
         "removeWho": "{name} from the store",
-        "invitationTo": "invitation to {email}"
+        "invitationTo": "invitation to {email}",
+        "mfa": {
+          "title": "Two-step sign-in for everyone",
+          "description": "Applies to all stores of {organization}.",
+          "on": "Everyone who works in these stores needs two-step sign-in. Whoever has not set it up is asked to before a store opens.",
+          "off": "Each person decides for themselves whether to use two-step sign-in.",
+          "turnOn": "Require it from everyone",
+          "turnOff": "Stop requiring it",
+          "turnedOn": "Two-step sign-in is now required",
+          "turnedOff": "Two-step sign-in is no longer required",
+          "failed": "The setting was not changed",
+          "ownFirst": "To require it from others, <link>set it up for yourself</link> first."
+        }
       },
       "locations": {
         "title": "Locations",
@@ -2782,7 +2803,8 @@
         "inventoryExport": "Stock export",
         "customerImport": "Customer import",
         "customerExport": "Customer export",
-        "orderExport": "Order export"
+        "orderExport": "Order export",
+        "auditExport": "Audit log export"
       },
       "dryRun": "Check only",
       "statuses": {
@@ -2872,7 +2894,11 @@
         "ordersTitle": "Export orders",
         "ordersScope": "Orders",
         "currentOrders": "The orders in the current view",
-        "allOrders": "All orders"
+        "allOrders": "All orders",
+        "auditTitle": "Export the audit log",
+        "auditScope": "Entries",
+        "currentAudit": "The entries in the current view",
+        "allAudit": "All entries"
       },
       "importCustomers": "Import",
       "exportCustomers": "Export",
@@ -3010,7 +3036,8 @@
         "addresses": "Addresses in notes",
         "addressesHelp": "An address without a street or with a region we do not know is in the customer’s note. Complete it when they order.",
         "addressesAction": "Go to customers"
-      }
+      },
+      "auditExportSummary": "{created, plural, one {# entry} other {# entries}}"
     },
     "links": {
       "description": "Choose where it goes: a page of your store, a product, a collection, a blog or an address.",
@@ -4605,6 +4632,297 @@
         "cancel": "Keep it open",
         "close": "Close this dialog"
       }
+    },
+    "secondStep": {
+      "title": "Enter your code",
+      "description": "Your account has two-step sign-in.",
+      "code": "Code",
+      "codeHelp": "The 6 digits in your authenticator app. Without your phone, enter one of your recovery codes.",
+      "submit": "Continue",
+      "startAgain": "Sign in with another account",
+      "failedTitle": "You could not be signed in",
+      "errors": {
+        "code": {
+          "tooSmall": "Enter the 6 digits, or a recovery code.",
+          "incorrect": "This code is wrong or was already used. Enter the newest one."
+        }
+      }
+    },
+    "externalSignIn": {
+      "title": "Sign in",
+      "loading": "Signing you in",
+      "failedTitle": "You could not be signed in",
+      "refused": "The sign-in was stopped before it was finished.",
+      "emailNotVerified": "Your email address is not verified there. Verify it with the provider, or sign in with your password.",
+      "expired": "This sign-in has expired or was already used. Start again.",
+      "unreachable": "The provider does not answer. Try again in a moment, or sign in with your password.",
+      "back": "Back to sign in"
+    },
+    "stepUp": {
+      "title": "Confirm it is you",
+      "withPassword": "This action is protected. Enter your password to go on; you are not asked again for 15 minutes.",
+      "withCode": "This action is protected. Enter a code from your authenticator app to go on; you are not asked again for 15 minutes.",
+      "password": "Password",
+      "code": "Code",
+      "codeHelp": "The 6 digits in your authenticator app, or a recovery code.",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "errors": {
+        "password": {
+          "tooSmall": "Enter your password.",
+          "incorrect": "This password is incorrect."
+        },
+        "code": {
+          "tooSmall": "Enter the 6 digits, or a recovery code.",
+          "incorrect": "This code is wrong or was already used. Enter the newest one."
+        }
+      }
+    },
+    "browser": {
+      "both": "{browser} on {system}",
+      "unknown": "Unknown browser"
+    },
+    "needsMfa": {
+      "title": "Two-step sign-in is required",
+      "what": "{store} can be opened only with two-step sign-in",
+      "how": "The organization asks this of everyone who works in its stores. Set it up once, with an authenticator app on your phone.",
+      "action": "Set it up"
+    },
+    "accountSecurity": {
+      "title": "Account security",
+      "authenticator": {
+        "title": "Two-step sign-in",
+        "description": "After your password, you enter a code from an app on your phone. Whoever learns your password still cannot sign in.",
+        "on": "On",
+        "off": "Off",
+        "loading": "Loading two-step sign-in",
+        "setUp": "Set up",
+        "since": "On since {date}.",
+        "codesLeft": "{count, plural, one {# recovery code} other {# recovery codes}} left.",
+        "fewCodes": "{count, plural, =0 {No recovery codes left} one {# recovery code left} other {# recovery codes left}}",
+        "fewCodesDescription": "Without your phone and without a recovery code you cannot sign in. Make new ones.",
+        "newCodes": "Make new recovery codes",
+        "remove": "Turn off",
+        "removed": "Two-step sign-in is off",
+        "removeTitle": "Turn off two-step sign-in?",
+        "removeDescription": "Your password alone will open your account, and your recovery codes stop working. Stores that require two-step sign-in will not open.",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "That did not work"
+      },
+      "enroll": {
+        "title": "Set up two-step sign-in",
+        "description": "Scan this with an authenticator app, then enter the code that it shows. You are signed out everywhere else.",
+        "qrCode": "QR code for your authenticator app",
+        "byHand": "Or type this key into the app:",
+        "code": "Code from the app",
+        "confirm": "Turn on",
+        "cancel": "Cancel",
+        "errors": {
+          "code": {
+            "tooSmall": "Enter the 6 digits that the app shows.",
+            "incorrect": "This code is wrong. Enter the newest one, and check that your phone’s clock is right."
+          }
+        }
+      },
+      "codes": {
+        "title": "Keep these recovery codes",
+        "description": "Each one signs you in once when you do not have your phone. They are shown only now, so store them somewhere safe.",
+        "copy": "Copy",
+        "copied": "Recovery codes copied",
+        "notCopied": "The codes could not be copied. Select them and copy them yourself.",
+        "saved": "I have stored them"
+      },
+      "external": {
+        "title": "Other ways to sign in",
+        "unnamed": "an external provider",
+        "none": "You can also sign in with {name}, if your account there has the same email address.",
+        "linked": "Linked with {name} as {email} since {date}.",
+        "unlink": "Unlink",
+        "unlinked": "The account was unlinked",
+        "failed": "The account was not unlinked"
+      },
+      "sessions": {
+        "title": "Where you are signed in",
+        "description": "End a session that you do not recognize, then change your password.",
+        "loading": "Loading sessions",
+        "current": "This browser",
+        "lastSeen": "Last used {date} from {ip}",
+        "end": "Sign out",
+        "endOthers": "Sign out everywhere else",
+        "ended": "Signed out",
+        "failed": "The session was not ended"
+      },
+      "signIns": {
+        "title": "Recent sign-ins",
+        "description": "The last 90 days, also attempts that failed.",
+        "loading": "Loading sign-ins",
+        "none": "No sign-ins yet.",
+        "columns": {
+          "when": "When",
+          "outcome": "Result",
+          "browser": "Browser",
+          "ip": "IP address"
+        },
+        "methods": {
+          "password": "With password",
+          "appCode": "With app code",
+          "recoveryCode": "With recovery code",
+          "external": "With external account"
+        },
+        "outcomes": {
+          "wrongPassword": "Wrong password",
+          "wrongCode": "Wrong code"
+        }
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Who did what in this store and its organization, when and from where.",
+      "export": "Export",
+      "person": "Person",
+      "anyone": "Everyone",
+      "onePerson": "One person",
+      "area": "What",
+      "everything": "Everything",
+      "from": "From",
+      "to": "To",
+      "loading": "Loading the audit log",
+      "emptyTitle": "Nothing recorded yet",
+      "emptyDescription": "Every change that you and your staff make is recorded here.",
+      "noMatchTitle": "No entries match",
+      "noMatchDescription": "Change or clear the filters to see more.",
+      "pages": "Pages of the audit log",
+      "details": "Details",
+      "columns": {
+        "when": "When",
+        "who": "Who",
+        "what": "What",
+        "where": "From"
+      },
+      "action": "{area}: {verb}",
+      "actors": {
+        "platform": "StoreBuilder",
+        "anonymous": "Not signed in",
+        "gone": "Deleted account"
+      },
+      "areas": {
+        "article": "Article",
+        "billingDetails": "Billing details",
+        "billingInvoice": "Subscription invoice",
+        "blog": "Blog",
+        "bulkJob": "Import or export",
+        "collection": "Collection",
+        "collectionMetafields": "Custom data of a collection",
+        "customer": "Customer",
+        "customerMetafields": "Custom data of a customer",
+        "deliveryOption": "Delivery option",
+        "discount": "Discount",
+        "domain": "Domain",
+        "draftOrder": "Draft order",
+        "inventory": "Inventory",
+        "invitation": "Invitation",
+        "media": "File",
+        "member": "Staff member",
+        "menu": "Menu",
+        "metafieldDefinition": "Custom field",
+        "notification": "Notification",
+        "notificationPreferences": "Notification choices",
+        "notificationTemplate": "Email template",
+        "order": "Order",
+        "orderMetafields": "Custom data of an order",
+        "organization": "Organization",
+        "page": "Page",
+        "payment": "Payment",
+        "paymentProvider": "Payment method",
+        "policy": "Policy",
+        "product": "Product",
+        "productMetafields": "Custom data of a product",
+        "publishableKey": "Storefront key",
+        "redirect": "Redirect",
+        "review": "Review",
+        "sampleData": "Sample data",
+        "segment": "Segment",
+        "settings": "Settings",
+        "shippingRate": "Shipping rate",
+        "shippingZone": "Shipping zone",
+        "store": "Store",
+        "subscription": "Subscription",
+        "taxRate": "Tax rate",
+        "theme": "Theme",
+        "variantMetafields": "Custom data of a variant"
+      },
+      "verbs": {
+        "accepted": "accepted",
+        "added": "added",
+        "addressAdded": "address added",
+        "addressDeleted": "address deleted",
+        "addressUpdated": "address changed",
+        "adjusted": "adjusted",
+        "archived": "archived",
+        "cancellationRequested": "cancellation requested",
+        "cancelled": "cancelled",
+        "captureRequested": "payment capture requested",
+        "changesDiscarded": "changes discarded",
+        "checkRequested": "check requested",
+        "checkoutUpdated": "checkout changed",
+        "closed": "closed",
+        "commented": "commented on",
+        "completed": "completed",
+        "created": "created",
+        "customerAccountsUpdated": "customer accounts changed",
+        "dataDeleted": "data deleted",
+        "deleted": "deleted",
+        "documentMade": "document made",
+        "duplicated": "duplicated",
+        "fulfilled": "fulfilled",
+        "fulfillmentUpdated": "fulfillment changed",
+        "imported": "imported",
+        "installed": "installed",
+        "invoicesUpdated": "invoices changed",
+        "launched": "launched",
+        "markedPaid": "marked as paid",
+        "markedReturned": "marked as paid back",
+        "moderated": "approved or rejected",
+        "notificationsUpdated": "notifications changed",
+        "paid": "paid",
+        "planChosen": "plan chosen",
+        "previewLinkCreated": "preview link made",
+        "previewLinkRevoked": "preview link revoked",
+        "primaryChanged": "main domain changed",
+        "productFeedUpdated": "product feed changed",
+        "productsSet": "products changed",
+        "published": "published",
+        "refundRequested": "refund requested",
+        "removed": "removed",
+        "renamed": "renamed",
+        "reopened": "reopened",
+        "resent": "sent again",
+        "restored": "restored",
+        "resumed": "resumed",
+        "reviewsUpdated": "reviews changed",
+        "revisionRestored": "earlier version restored",
+        "revoked": "revoked",
+        "roleChanged": "role changed",
+        "sent": "sent",
+        "settingsChanged": "settings changed",
+        "settingsUpdated": "settings changed",
+        "started": "started",
+        "statusChanged": "status changed",
+        "storefrontUpdated": "online store preferences changed",
+        "taxesUpdated": "taxes changed",
+        "templateChanged": "template changed",
+        "templateCreated": "template created",
+        "templateDeleted": "template deleted",
+        "templateUpdated": "template changed",
+        "testSent": "test sent",
+        "trackingUpdated": "tracking and consent changed",
+        "unarchived": "taken out of the archive",
+        "updated": "changed",
+        "uploaded": "uploaded",
+        "viewed": "viewed",
+        "voidRequested": "payment release requested"
+      }
     }
   },
   "email": {
@@ -4632,6 +4950,34 @@
       "body": "Choose a new password for your {productName} account. The link works once, for 60 minutes. Resetting signs you out everywhere.",
       "action": "Choose a new password",
       "ignore": "If you did not ask for this, ignore this email: your password stays as it is."
+    },
+    "newDevice": {
+      "subject": "New sign-in to your account",
+      "greeting": "Hello {name},",
+      "body": "Somebody signed in to your {productName} account from a browser it was not used in before: {device}, address {ip}, on {time}.",
+      "action": "Look at my account",
+      "ignore": "If that was you, there is nothing to do. If not, change your password at once and sign out the other sessions."
+    },
+    "mfaEnabled": {
+      "subject": "Two-step sign-in is on",
+      "greeting": "Hello {name},",
+      "body": "From now on, signing in to your {productName} account needs a code of your authenticator app as well. Keep the recovery codes in a safe place: they let you in without the app.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, reset your password at once and write to support."
+    },
+    "mfaDisabled": {
+      "subject": "Two-step sign-in is off",
+      "greeting": "Hello {name},",
+      "body": "The authenticator app was removed from your {productName} account. Your password alone now opens it.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, reset your password at once and set up two-step sign-in again."
+    },
+    "recoveryCodeUsed": {
+      "subject": "A recovery code was used",
+      "greeting": "Hello {name},",
+      "body": "A recovery code was used to sign in to your {productName} account. It does not work again. If few are left, make new ones.",
+      "action": "Look at my account",
+      "ignore": "If that was not you, reset your password at once and make new recovery codes."
     },
     "invitation": {
       "subject": "{hasInviter, select, yes {{inviterName} invited you to {storeName}} other {You are invited to {storeName}}}",

@@ -12,6 +12,8 @@ import { decodeTypeId, type IdPrefix, ID_PREFIXES, type Uuid } from '@sb/core';
 import type { ExportedProduct, ExportFilters } from '../../catalog/index.ts';
 import type { CustomerExportFilter, ExportedCustomer } from '../../customers/index.ts';
 import type { ExportedOrder, OrderExportFilter } from '../../orders/index.ts';
+import type { AuditFilter, AuditView } from '../../audit/index.ts';
+import { AUDIT_COLUMNS, auditRecord } from './formats/audit-csv.ts';
 import { CUSTOMER_COLUMNS, customerRecord } from './formats/customer-csv.ts';
 import { INVENTORY_COLUMNS, inventoryRecord } from '../domain/inventory-csv.ts';
 import { ORDER_COLUMNS, orderRecords } from './formats/order-csv.ts';
@@ -222,6 +224,40 @@ export class OrderExportRunner implements JobRunner {
         const last = page.at(-1)?.order;
         if (last === undefined || page.length < PAGE) return;
         after = { value: last.placedAt, id: last.id };
+      }
+    });
+  }
+}
+
+/** The audit log's filters from the job's parameters, as the contract checked them. */
+function auditFiltersOf(filters: Readonly<Record<string, string>> = {}): AuditFilter {
+  const { actorId, area, occurredBefore, occurredFrom } = filters;
+  return {
+    actorId: uuidOf(ID_PREFIXES.user, actorId) ?? undefined,
+    area,
+    occurredFrom: occurredFrom === undefined ? undefined : new Date(occurredFrom),
+    occurredBefore: occurredBefore === undefined ? undefined : new Date(occurredBefore),
+  };
+}
+
+/** The audit log, a row for each entry (IDN-008). */
+export class AuditExportRunner implements JobRunner {
+  async run(running: RunningJob): Promise<void> {
+    const { deps } = running;
+    const filters = auditFiltersOf(running.job.params.filters);
+    await writeExport(running, async (file, written) => {
+      await file.write(AUDIT_COLUMNS);
+      let after: { readonly at: Date; readonly id: Uuid } | null = null;
+      for (;;) {
+        const position: { readonly at: Date; readonly id: Uuid } | null = after;
+        const page: readonly AuditView[] = await running.inStore(() =>
+          deps.audit.page(filters, position, PAGE),
+        );
+        for (const entry of page) await file.write(auditRecord(entry));
+        if (page.length > 0) await written(page.length);
+        const last = page.at(-1);
+        if (last === undefined || page.length < PAGE) return;
+        after = { at: last.occurredAt, id: last.id };
       }
     });
   }

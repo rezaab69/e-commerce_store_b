@@ -98,7 +98,8 @@ function createRequestOf(body: RouteInput<typeof createBulkJob>['body']): Create
       };
     case 'product_export':
     case 'customer_export':
-    case 'order_export': {
+    case 'order_export':
+    case 'audit_export': {
       const filters: Record<string, string> = {};
       for (const [key, value] of Object.entries(body.filters)) {
         if (typeof value === 'string') filters[key] = value;

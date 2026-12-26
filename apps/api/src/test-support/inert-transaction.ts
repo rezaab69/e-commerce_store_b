@@ -1,4 +1,4 @@
-import type { ControlTransaction } from '../src/runtime/database/control-transaction.ts';
+import type { ControlTransaction } from '../runtime/database/control-transaction.ts';
 
 /**
  * A transaction for unit tests whose fakes receive one but never use it. It has no prototype and

@@ -10,6 +10,12 @@ export interface AttemptRule {
 /** API design §8: 5 attempts per minute per IP and per account. */
 export const AUTH_ATTEMPT_RULE: AttemptRule = Object.freeze({ limit: 5, windowSeconds: 60 });
 
+/**
+ * Codes of a second factor in an hour, beside the limit per minute: at most three codes out of a
+ * million are right at any time, so guessing one would take years.
+ */
+export const CODE_ATTEMPT_RULE: AttemptRule = Object.freeze({ limit: 20, windowSeconds: 3_600 });
+
 /** Failed sign-ins are remembered this long; a success forgets the account's. */
 export const FAILURE_MEMORY_SECONDS = 15 * 60;
 

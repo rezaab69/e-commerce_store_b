@@ -28,21 +28,25 @@ export class IssueAccountEmail {
   async execute(job: {
     readonly kind: AccountEmailKind;
     readonly userId: Uuid;
+    readonly signInId?: Uuid | undefined;
   }): Promise<'sent' | 'skipped'> {
     const prepared = await this.#deps.store.transaction(async (repositories) => {
       const user = await repositories.users.findById(job.userId);
       if (user?.status !== 'active') return null;
       if (job.kind === 'verify_email' && user.emailVerifiedAt !== null) return null;
-      return { user, link: await this.#link(repositories, user, job.kind) };
+      const signIn =
+        job.signInId === undefined ? null : await repositories.signIns.find(job.signInId);
+      return { user, signIn, link: await this.#link(repositories, user, job.kind) };
     });
     if (prepared === null) return 'skipped';
-    const { user, link } = prepared;
+    const { user, link, signIn } = prepared;
     await this.#deps.emailSender.send({
       kind: job.kind,
       to: user.email,
       name: user.name,
       locale: user.locale,
       link,
+      signIn,
     });
     return 'sent';
   }
@@ -54,7 +58,9 @@ export class IssueAccountEmail {
   ): Promise<string> {
     const { clock, ids, tokens, links } = this.#deps;
     const tokenKind = TOKEN_KIND[kind];
-    if (tokenKind === undefined) return links.signIn();
+    if (tokenKind === undefined) {
+      return kind === 'account_exists' ? links.signIn() : links.security();
+    }
     const now = clock.now();
     const secret = tokens.create();
     await repositories.tokens.retireUnused(user.id, tokenKind, now);

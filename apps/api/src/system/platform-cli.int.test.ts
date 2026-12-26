@@ -412,6 +412,27 @@ describe('platform staff (P1.9.1)', () => {
   });
 });
 
+describe('resetting a lost second factor (P7.5.1)', () => {
+  it('ends the sessions and leaves the password alone', SPAWNING, async () => {
+    const person = await harness.merchantWithStore('lost-phone');
+    const userId = uuidOf('usr', person.userId);
+    const reset = ['accounts', 'reset-mfa', person.email, '--reason', 'Called back'];
+    expect(await platform(reset)).toMatchObject({ code: 1 });
+    await system.query(
+      `insert into platform.user_mfa (user_id, secret_encrypted, secret_key_id, created_at, confirmed_at)
+       values ($1, 'x', 'local', now(), now())`,
+      [userId],
+    );
+
+    expect(await platform(reset)).toMatchObject({ code: 0 });
+
+    expect((await harness.call('GET', '/admin/v1/me', { cookie: person.cookie })).status).toBe(401);
+    expect(await audit('user.mfa_reset', userId)).toMatchObject([
+      { actor_type: 'system', summary: { reason: 'Called back', operator: OPERATOR } },
+    ]);
+  });
+});
+
 describe('the demo seed (P1.9.2)', () => {
   it('signs each demo user in with their role in Demo Lamps', SPAWNING, async () => {
     const env = {

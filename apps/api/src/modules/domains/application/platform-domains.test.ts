@@ -2,7 +2,7 @@ import type { Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
 import { type DomainRepository, type NewDomain, PlatformDomains } from './platform-domains.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const storeId = '0190f8a4-3b2c-7d6e-8f00-123456789abc' as Uuid;
 const transaction = inertTransaction();

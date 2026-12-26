@@ -176,9 +176,15 @@ export const Me = z
       name: z.string(),
       locale: z.string(),
       emailVerified: z.boolean(),
+      hasMfa: z.boolean().meta({ description: 'Whether a second factor is set up.' }),
     }),
     organizations: z.array(
-      z.object({ id: OrganizationId, name: z.string(), role: z.enum(ORGANIZATION_ROLES) }),
+      z.object({
+        id: OrganizationId,
+        name: z.string(),
+        role: z.enum(ORGANIZATION_ROLES),
+        mfaRequired: z.boolean(),
+      }),
     ),
     stores: z.array(
       z.object({
@@ -189,6 +195,11 @@ export const Me = z
         status: z.enum(STORE_STATUSES),
         suspendedBy: StoreSuspendedBy,
         deletesAt: StoreDeletesAt,
+        needsMfa: z.boolean().meta({
+          description:
+            'Its organization requires a second factor that this account lacks: everything of the ' +
+            'store answers `403 mfa_enrollment_required` until one is set up.',
+        }),
         role: RoleSummary.meta({
           description: 'The highest of the caller’s roles in the store.',
         }),
@@ -274,6 +285,7 @@ export const updateMember = defineRoute({
   tags: staffTags,
   permission: 'staff:manage',
   audit: 'member.role_changed',
+  stepUp: true,
   params: memberParams,
   body: UpdateMemberRequest,
   responses: { 200: Member, 401: Problem, 403: Problem, 404: Problem, 409: Problem, 422: Problem },

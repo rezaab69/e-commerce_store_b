@@ -55,6 +55,11 @@ export interface RouteDefinition {
    */
   readonly changesNothing?: true;
   /**
+   * The person must have proved who they are in the last 15 minutes (security §5.1); otherwise the
+   * answer is `reauthentication_required`, with what is asked for in `meta.method`.
+   */
+  readonly stepUp?: true;
+  /**
    * An Admin API route of a store that changes something and still works while the store is out of
    * service (TEN-006): `suspended`, such as paying the platform, or `closed`, which means both. Any
    * other change is then refused with `store_out_of_service`; what changes nothing always works.

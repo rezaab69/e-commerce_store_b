@@ -24,6 +24,7 @@ import {
   LogOutIcon,
   MenuIcon,
   PlusIcon,
+  ShieldCheckIcon,
   StoreIcon,
   UserIcon,
 } from 'lucide-react';
@@ -271,6 +272,12 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          <DropdownMenuItem asChild>
+            <Link to="/account/security">
+              <ShieldCheckIcon aria-hidden />
+              {t('accountSecurity')}
+            </Link>
+          </DropdownMenuItem>
           <DropdownMenuItem
             disabled={signOut.isPending}
             onSelect={() => {

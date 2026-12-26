@@ -6,4 +6,5 @@ export { AccountCreationHooks } from './infrastructure/account-creation-hooks.ts
 export { AccountEmailProcessor } from './interface/account-email.processor.ts';
 export { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 export { IdentityAccounts } from './interface/accounts.ts';
-export { SessionAuthenticator } from './interface/session-authenticator.ts';
+export { reauthenticationRequired } from './application/outcomes.ts';
+export { SessionAuthenticator, type SignedInUser } from './interface/session-authenticator.ts';

@@ -1,13 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { SignInRequest } from '@sb/contracts';
 import { Banner, Button, Form, TextField } from '@sb/ui';
-import { useMutation } from '@tanstack/react-query';
-import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
-import type { JSX } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { type JSX, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { z } from 'zod';
 
+import { SecondStep } from '../../account/second-step.tsx';
+import { useEnterAdmin } from '../../account/use-enter-admin.ts';
+import { externalSignInQuery } from '../../api.ts';
 import { AuthCard } from '../../components/auth-layout.tsx';
 import {
   applyFieldIssues,
@@ -16,7 +19,7 @@ import {
   useDescribeError,
   useDescribeFailure,
 } from '../../errors.ts';
-import { safeRedirect, signInSearch } from '../../session.ts';
+import { keepExternalReturn, safeRedirect, signInSearch } from '../../session.ts';
 
 export const Route = createFileRoute('/_auth/sign-in')({
   validateSearch: signInSearch,
@@ -29,28 +32,29 @@ type Values = z.input<typeof schema>;
 
 function SignInPage(): JSX.Element {
   const t = useTranslations('admin.signIn');
-  const { api, queryClient } = Route.useRouteContext();
+  const { api } = Route.useRouteContext();
   const search = Route.useSearch();
-  const router = useRouter();
   const describeError = useDescribeError('admin.signIn.errors');
   const describeFailure = useDescribeFailure();
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { email: search.email ?? '', password: '' },
   });
+  const [secondStep, setSecondStep] = useState(false);
+  const provider = useQuery(externalSignInQuery(api)).data?.provider ?? null;
   const rootError = form.formState.errors.root?.message;
 
+  const enter = useEnterAdmin();
+  const goOn = () => enter(search.redirect);
   const signIn = useMutation({
     mutationFn: (body: z.output<typeof schema>) => api.signIn({ body }),
     meta: { session: 'optional', failures: 'local' },
-    onSuccess: async () => {
-      // Nothing cached for an earlier session survives into this one.
-      queryClient.clear();
-      await router.navigate({ href: safeRedirect(search.redirect) ?? '/', replace: true });
-    },
+    onSuccess: goOn,
     onError: (error) => {
       const code = problemCodeOf(error);
-      if (statusOf(error) === 401) {
+      if (code === 'mfa_required') {
+        setSecondStep(true);
+      } else if (statusOf(error) === 401) {
         form.setError('root', { message: t('invalidCredentials') });
         form.setFocus('password');
       } else if (code === 'validation_error') {
@@ -64,6 +68,36 @@ function SignInPage(): JSX.Element {
     },
   });
 
+  const leave = useMutation({
+    mutationFn: () => api.startExternalSignIn(),
+    meta: { session: 'optional', failures: 'local' },
+    onSuccess: ({ redirectUrl }) => {
+      keepExternalReturn(safeRedirect(search.redirect));
+      window.location.assign(redirectUrl);
+    },
+    onError: (error) => {
+      form.setError('root', {
+        message:
+          problemCodeOf(error) === 'provider_unavailable'
+            ? t('providerUnreachable', { name: provider?.name ?? '' })
+            : describeFailure(error),
+      });
+    },
+  });
+
+  if (secondStep) {
+    return (
+      <SecondStep
+        api={api}
+        onSignedIn={goOn}
+        onStartAgain={(expired) => {
+          form.reset({ email: form.getValues('email'), password: '' });
+          if (expired) form.setError('root', { message: t('codeExpired') });
+          setSecondStep(false);
+        }}
+      />
+    );
+  }
   return (
     <AuthCard
       title={t('title')}
@@ -112,6 +146,17 @@ function SignInPage(): JSX.Element {
           </Button>
         </div>
       </Form>
+      {provider === null ? null : (
+        <Button
+          variant="secondary"
+          disabled={leave.isPending}
+          onClick={() => {
+            leave.mutate();
+          }}
+        >
+          {t('withProvider', { name: provider.name })}
+        </Button>
+      )}
     </AuthCard>
   );
 }

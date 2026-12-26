@@ -11,6 +11,7 @@ import type { ApiErrorHandlers } from '../query-client.ts';
 /** The pages that need no session: an ended session sends the user to one of them. */
 const PUBLIC_PATHS: readonly string[] = [
   '/sign-in',
+  '/sign-in/external',
   '/sign-up',
   '/verify-email',
   '/forgot-password',

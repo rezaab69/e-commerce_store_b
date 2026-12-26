@@ -17,6 +17,7 @@ import {
 
 import type { ExportedProduct, ImportOutcome, ProductImport } from '../../catalog/index.ts';
 import type { CustomerImport, ExportedCustomer } from '../../customers/index.ts';
+import type { AuditView } from '../../audit/index.ts';
 import type { ExportedOrder } from '../../orders/index.ts';
 import type {
   BulkDependencies,
@@ -334,6 +335,7 @@ export interface BulkTestbed {
   readonly fetched: string[];
   /** The newest first. */
   readonly orders: ExportedOrder[];
+  readonly audit: AuditView[];
   readonly locations: BulkLocation[];
   readonly variants: Variant[];
   /** Of images that were imported with one. */
@@ -367,6 +369,7 @@ export function bulkTestbed(): BulkTestbed {
     web,
     fetched,
     orders: [],
+    audit: [],
     locations,
     variants,
     altTexts: new Map(),
@@ -408,6 +411,12 @@ export function bulkTestbed(): BulkTestbed {
           const answer = web.get(url);
           if (answer === undefined) return Promise.resolve(err('status'));
           return Promise.resolve(typeof answer === 'string' ? err(answer) : ok(answer));
+        },
+      },
+      audit: {
+        page: (_filter, after, limit) => {
+          const start = after === null ? 0 : bed.audit.findIndex(({ id }) => id === after.id) + 1;
+          return Promise.resolve(bed.audit.slice(start, start + limit));
         },
       },
       orders: {

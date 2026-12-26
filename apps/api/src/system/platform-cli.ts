@@ -18,6 +18,7 @@ import { CollectionRebuilder } from './collection-rebuild.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
 import { PlatformDirectory } from './platform-directory.ts';
 import { SearchReindexer } from './search-reindex.ts';
+import { SecondFactorReset } from './second-factor-reset.ts';
 import { ReturnedPayments } from './returned-payments.ts';
 import { SystemStaffRepository } from './staff-repository.ts';
 import { StoreStatusChanger } from './store-status.ts';
@@ -54,6 +55,7 @@ export function openPlatformCli(
         });
   // Reindexes are queued for the worker (P2.5.4).
   const searchQueue = new Queue('search-index', producerQueueOptions(env, APPLICATION_NAME));
+  const emailQueue = new Queue('email', producerQueueOptions(env, APPLICATION_NAME));
   return {
     dependencies: {
       directory: new PlatformDirectory(runtime.db, clock),
@@ -65,6 +67,7 @@ export function openPlatformCli(
         invalidate: (storeId) => publish(ENTITLEMENTS_TOPIC, storeId ?? EVERY_KEY),
       }),
       stuck: system === undefined ? undefined : new StuckPayments(system.db, clock),
+      accounts: new SecondFactorReset(runtime.db, emailQueue, clock),
       returned: new ReturnedPayments(runtime.db, clock),
       staff:
         system === undefined
@@ -72,7 +75,12 @@ export function openPlatformCli(
           : new StaffAdmin(new SystemStaffRepository(system.db), clock, publish),
     },
     async close() {
-      await Promise.all([runtime.close(), system?.close(), searchQueue.close()]);
+      await Promise.all([
+        runtime.close(),
+        system?.close(),
+        searchQueue.close(),
+        emailQueue.close(),
+      ]);
     },
   };
 }

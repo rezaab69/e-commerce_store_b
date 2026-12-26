@@ -1,6 +1,7 @@
 import { CleanUpBulkJobs } from './cleanup.ts';
 import { CustomerImportRunner } from './customer-import.ts';
 import {
+  AuditExportRunner,
   CustomerExportRunner,
   InventoryExportRunner,
   OrderExportRunner,
@@ -31,6 +32,7 @@ export function createBulkUseCases(
       customer_import: new CustomerImportRunner(options),
       customer_export: new CustomerExportRunner(),
       order_export: new OrderExportRunner(),
+      audit_export: new AuditExportRunner(),
     }),
     cleanUpBulkJobs: new CleanUpBulkJobs(deps),
   };

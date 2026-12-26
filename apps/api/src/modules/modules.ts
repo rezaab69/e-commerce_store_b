@@ -27,6 +27,7 @@ import { MediaModule } from './media/index.ts';
 import { PlatformModule } from './platform/index.ts';
 import { BillingApiModule } from './billing/index.ts';
 import { DomainsModule } from './domains/index.ts';
+import { AuditModule } from './audit/index.ts';
 import { TenancyModule } from './tenancy/index.ts';
 import { IdentityModule } from './identity/index.ts';
 
@@ -55,6 +56,7 @@ export const BUSINESS_MODULES: readonly Type[] = [
   PlatformModule,
   BillingApiModule,
   DomainsModule,
+  AuditModule,
   TenancyModule,
   IdentityModule,
 ];

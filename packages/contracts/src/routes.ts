@@ -41,6 +41,7 @@ import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
 import { THEME_ROUTES } from './themes.ts';
 import { USAGE_ROUTES } from './usage.ts';
+import { AUDIT_ROUTES } from './audit.ts';
 import { BILLING_ROUTES } from './billing.ts';
 
 /**
@@ -68,6 +69,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...LAUNCH_ROUTES,
   ...USAGE_ROUTES,
   ...BILLING_ROUTES,
+  ...AUDIT_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,

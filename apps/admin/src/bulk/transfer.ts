@@ -28,6 +28,7 @@ export const PERMISSION_OF: Readonly<Record<BulkKind, Permission>> = {
   customer_import: 'customers:write',
   customer_export: 'customers:export',
   order_export: 'orders:read',
+  audit_export: 'audit:read',
 };
 
 export type ImportRefusal = 'not_csv' | 'empty' | 'too_large';

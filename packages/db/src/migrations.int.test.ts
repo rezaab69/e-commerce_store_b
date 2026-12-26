@@ -131,6 +131,9 @@ describe('the migrations of this package', () => {
     // The identity cleanup (security §9).
     ["delete from platform.sessions where expires_at < now() - interval '30 days'"],
     ['delete from platform.auth_tokens where used_at < now()'],
+    // Account security (P7-WP5).
+    ['delete from platform.sign_ins where occurred_at < now()'],
+    ['delete from platform.user_mfa where false'],
     // Entitlements and flags (P1-WP7).
     ["select entitlements from platform.plans where code = 'growth'"],
     ["update platform.subscriptions set status = 'trialing'"],
@@ -154,6 +157,8 @@ describe('the migrations of this package', () => {
     ['delete from platform.audit_logs'],
     ["update tenant.audit_logs set action = 'nothing.happened'"],
     ['delete from tenant.audit_logs'],
+    ["update platform.sign_ins set outcome = 'succeeded'"],
+    ["update platform.user_identities set subject = 'another'"],
     ['truncate tenant.audit_logs'],
     // The plan catalog is managed by platform staff (P7-WP1), platform staff through the system
     // data source (P1-WP9).

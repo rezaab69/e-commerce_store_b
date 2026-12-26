@@ -9,11 +9,14 @@ import { App } from './app.tsx';
 import { env } from './env.ts';
 import { createAdminQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.ts';
+import { createStepUp } from './step-up.ts';
 
 const { queryClient, setHandlers } = createAdminQueryClient();
+const stepUp = createStepUp();
 const router = createAppRouter({
   queryClient,
-  api: createAdminApi(env.VITE_API_BASE_URL),
+  api: stepUp.wrap(createAdminApi(env.VITE_API_BASE_URL)),
+  stepUp,
   setApiErrorHandlers: setHandlers,
   ids: createUuidV7Generator(),
 });

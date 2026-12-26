@@ -32,6 +32,7 @@ const PERMISSION_TO_CREATE: Readonly<Record<BulkJobKind, string>> = Object.freez
   customer_import: 'customers:write',
   customer_export: 'customers:export',
   order_export: 'orders:read',
+  audit_export: 'audit:read',
 });
 
 /**
@@ -46,6 +47,7 @@ const PERMISSION_TO_SEE: Readonly<Record<BulkJobKind, string>> = Object.freeze({
   customer_import: 'customers:write',
   customer_export: 'customers:export',
   order_export: 'orders:read',
+  audit_export: 'audit:read',
 });
 
 const KINDS: readonly BulkJobKind[] = [
@@ -56,6 +58,7 @@ const KINDS: readonly BulkJobKind[] = [
   'customer_import',
   'customer_export',
   'order_export',
+  'audit_export',
 ];
 
 /** Upload slots and download links are valid this long. */
@@ -98,7 +101,7 @@ export type CreateRequest =
       readonly amountsIn?: 'currency' | 'toman';
     }
   | {
-      readonly kind: 'product_export' | 'customer_export' | 'order_export';
+      readonly kind: 'product_export' | 'customer_export' | 'order_export' | 'audit_export';
       readonly filters: Readonly<Record<string, string>>;
     }
   | { readonly kind: 'inventory_export'; readonly locationId: Uuid | null };
@@ -120,6 +123,7 @@ const EXPORTED: Readonly<Record<BulkJobKind, string>> = Object.freeze({
   customer_import: 'customers',
   customer_export: 'customers',
   order_export: 'orders',
+  audit_export: 'audit-log',
 });
 
 /** The name a file is downloaded as. */
@@ -206,6 +210,7 @@ class CreateBulkJob extends BulkUseCase {
       case 'product_export':
       case 'customer_export':
       case 'order_export':
+      case 'audit_export':
         params = { filters: request.filters };
         break;
       case 'inventory_export':

@@ -13,6 +13,7 @@ import { CatalogTransfer, CatalogWorkerModule } from '../catalog/index.ts';
 import { CustomersWorkerModule, CustomerTransfer } from '../customers/index.ts';
 import { InventoryTransfer, InventoryWorkerModule } from '../inventory/index.ts';
 import { MediaAccess, MediaImports, MediaWorkerModule } from '../media/index.ts';
+import { AuditTrail, AuditWorkerModule } from '../audit/index.ts';
 import { OrdersWorkerModule, OrderTransfer } from '../orders/index.ts';
 import { StoreDirectory, TenancyWorkerModule } from '../tenancy/index.ts';
 import {
@@ -126,6 +127,7 @@ export class BulkModule {}
     InventoryWorkerModule,
     CustomersWorkerModule,
     OrdersWorkerModule,
+    AuditWorkerModule,
   ],
   providers: [
     queueProvider('sb-worker-bulk'),
@@ -141,6 +143,7 @@ export class BulkModule {}
         InventoryTransfer,
         CustomerTransfer,
         OrderTransfer,
+        AuditTrail,
         StoreDirectory,
       ],
       useFactory: (
@@ -151,6 +154,7 @@ export class BulkModule {}
         inventory: InventoryTransfer,
         customers: CustomerTransfer,
         orders: OrderTransfer,
+        audit: AuditTrail,
         stores: StoreDirectory,
       ): BulkUseCases =>
         createBulkUseCases({
@@ -161,6 +165,7 @@ export class BulkModule {}
           inventory,
           customers,
           orders,
+          audit,
           currency: new RegistryStoreCurrency(stores),
         }),
     },

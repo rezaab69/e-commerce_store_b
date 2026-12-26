@@ -2,6 +2,7 @@
 // (`email.*` in @sb/i18n), the base layout of the runtime, and the runtime's EmailProvider. Links
 // carry the token in the fragment, so it reaches neither the admin's server nor its logs.
 import { MESSAGES, SOURCE_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@sb/i18n';
+import { describeUserAgent } from '@sb/core';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 import type { EmailProvider } from '../../../runtime/email/email.ts';
@@ -11,16 +12,40 @@ import type {
   AccountEmailKind,
   AccountEmailSender,
   AccountLinks,
+  SignInRecord,
 } from '../application/ports.ts';
 
 const SECTIONS = {
   verify_email: 'verifyEmail',
   account_exists: 'accountExists',
   password_reset: 'passwordReset',
+  new_device: 'newDevice',
+  mfa_enabled: 'mfaEnabled',
+  mfa_disabled: 'mfaDisabled',
+  recovery_code_used: 'recoveryCodeUsed',
 } as const satisfies Record<AccountEmailKind, string>;
 
 function supported(locale: string): SupportedLocale {
   return SUPPORTED_LOCALES.find((candidate) => candidate === locale) ?? SOURCE_LOCALE;
+}
+
+/** Where and when somebody signed in; the time in UTC, since an account has no time zone. */
+function signInValues(
+  signIn: SignInRecord | null,
+  locale: string,
+): { readonly device: string; readonly ip: string; readonly time: string } {
+  if (signIn === null) return { device: '', ip: '', time: '' };
+  const { browser, system } = describeUserAgent(signIn.userAgent);
+  const time = new Intl.DateTimeFormat(locale, {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'UTC',
+  }).format(signIn.occurredAt);
+  return {
+    device: [browser, system].filter((part) => part !== null).join(', ') || '–',
+    ip: signIn.ip ?? '–',
+    time: `${time} UTC`,
+  };
 }
 
 export class LocalizedAccountEmailSender implements AccountEmailSender {
@@ -34,7 +59,11 @@ export class LocalizedAccountEmailSender implements AccountEmailSender {
     const locale = supported(email.locale);
     const messages = MESSAGES[locale];
     const section = messages.email[SECTIONS[email.kind]];
-    const values = { name: email.name, productName: messages.admin.shell.productName };
+    const values = {
+      name: email.name,
+      productName: messages.admin.shell.productName,
+      ...signInValues(email.signIn, locale),
+    };
     const format = (message: string): string =>
       String(new IntlMessageFormat(message, locale).format(values));
     const subject = format(section.subject);
@@ -57,5 +86,6 @@ export function adminAccountLinks(adminUrl: string): AccountLinks {
     verifyEmail: (token) => `${base}/verify-email#token=${encodeURIComponent(token)}`,
     resetPassword: (token) => `${base}/reset-password#token=${encodeURIComponent(token)}`,
     signIn: () => `${base}/sign-in`,
+    security: () => `${base}/account/security`,
   };
 }

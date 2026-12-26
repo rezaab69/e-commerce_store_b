@@ -109,6 +109,7 @@ class InMemoryTenancyStore implements TenancyStore {
       storeId,
       organizationId: store.organizationId,
       organizationRole: this.#roleOf(store.organizationId, userId),
+      mfaRequired: this.organizations.get(store.organizationId)?.mfaRequired ?? false,
       storeRole: this.roles.find((role) => role.id === roleId) ?? null,
       storeStatus: store.status,
     };
@@ -178,6 +179,7 @@ class InMemoryTenancyStore implements TenancyStore {
               ...row,
               ...(changes.name === undefined ? {} : { name: changes.name }),
               ...(changes.billingEmail === undefined ? {} : { billingEmail: changes.billingEmail }),
+              ...(changes.mfaRequired === undefined ? {} : { mfaRequired: changes.mfaRequired }),
               ...(changes.countryCode === undefined ? {} : { countryCode: changes.countryCode }),
             });
           }

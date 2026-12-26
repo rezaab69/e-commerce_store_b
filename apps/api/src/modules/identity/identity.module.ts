@@ -3,13 +3,14 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { type Clock, type IdGenerator, InvariantError } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
-import { SUPPORTED_LOCALES } from '@sb/i18n';
+import { MESSAGES, SOURCE_LOCALE, SUPPORTED_LOCALES } from '@sb/i18n';
 import type { ErrorReporter } from '@sb/telemetry';
 import { Queue } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
+import { SecretBox } from '../../runtime/security/key-management.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { EmailProvider } from '../../runtime/email/email.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
@@ -21,9 +22,10 @@ import {
   ERROR_REPORTER,
   ID_GENERATOR,
   LOGGER,
+  SECRET_BOX,
   VALKEY,
 } from '../../runtime/tokens.ts';
-import type { IdentityDependencies } from './application/ports.ts';
+import type { ExternalIdentityProvider, IdentityDependencies } from './application/ports.ts';
 import { createIdentityUseCases, type IdentityUseCases } from './application/use-cases.ts';
 import { IDENTITY_USE_CASES } from './identity.tokens.ts';
 import { AccountCreationHooks } from './infrastructure/account-creation-hooks.ts';
@@ -35,6 +37,7 @@ import {
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.ts';
 import { InProcessAttemptLimiter } from './infrastructure/in-process-attempt-limiter.ts';
 import { NoopBotChallenge, OfflineBreachedPasswordChecker } from './infrastructure/local-guards.ts';
+import { OidcProvider } from './infrastructure/oidc-provider.ts';
 import { PostgresIdentityStore } from './infrastructure/postgres-identity-store.ts';
 import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
@@ -47,7 +50,10 @@ import { SessionAuthenticator } from './interface/session-authenticator.ts';
 
 const EMAIL_QUEUE = Symbol('EMAIL_QUEUE');
 
-type SharedDependencies = Omit<IdentityDependencies, 'limiter' | 'emailRequests' | 'emailSender'>;
+type SharedDependencies = Omit<
+  IdentityDependencies,
+  'limiter' | 'emailRequests' | 'emailSender' | 'external'
+>;
 
 function sharedDependencies(
   env: ApiEnv,
@@ -56,6 +62,7 @@ function sharedDependencies(
   ids: IdGenerator,
   hooks: AccountCreationHooks,
   units: UnitOfWork,
+  vault: SecretBox,
 ): SharedDependencies {
   return {
     store: new PostgresIdentityStore(db, hooks, () => units.controlTransaction()),
@@ -65,12 +72,34 @@ function sharedDependencies(
     breached: new OfflineBreachedPasswordChecker(),
     bot: new NoopBotChallenge(),
     tokens: new RandomSecretTokens(),
+    vault,
+    productName: MESSAGES[SOURCE_LOCALE].admin.shell.productName,
     links: adminAccountLinks(env.ADMIN_URL),
     sleep: async (milliseconds) => {
       if (milliseconds > 0) await sleep(milliseconds);
     },
     locales: SUPPORTED_LOCALES,
   };
+}
+
+/** The provider of the configuration; it is off unless all of it is there. */
+function externalProvider(
+  env: ApiEnv,
+  clock: Clock,
+  report: (error: unknown) => void,
+): ExternalIdentityProvider | null {
+  const { OIDC_ISSUER: issuer, OIDC_CLIENT_ID: clientId, OIDC_CLIENT_SECRET: secret } = env;
+  if (issuer === undefined || clientId === undefined || secret === undefined) return null;
+  return new OidcProvider(
+    {
+      name: env.OIDC_NAME,
+      issuer,
+      clientId,
+      clientSecret: secret,
+      redirectUri: `${env.ADMIN_URL.replace(/\/+$/, '')}/sign-in/external`,
+    },
+    { now: () => clock.now(), report },
+  );
 }
 
 /** A port this process never uses: the API does not send email, the worker does not enqueue it. */
@@ -119,6 +148,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
         EMAIL_QUEUE,
         AccountCreationHooks,
         UnitOfWork,
+        SECRET_BOX,
       ],
       useFactory: (
         env: ApiEnv,
@@ -131,9 +161,16 @@ class EmailQueueCloser implements OnApplicationShutdown {
         queue: Queue,
         hooks: AccountCreationHooks,
         units: UnitOfWork,
+        vault: SecretBox,
       ): IdentityUseCases =>
         createIdentityUseCases({
-          ...sharedDependencies(env, db, clock, ids, hooks, units),
+          ...sharedDependencies(env, db, clock, ids, hooks, units, vault),
+          external: externalProvider(env, clock, (error) => {
+            logger.warn(
+              { event: 'identity.external_sign_in_failed', err: error },
+              'A sign-in at the external identity provider failed',
+            );
+          }),
           limiter: new ValkeyAttemptLimiter(
             valkey,
             new InProcessAttemptLimiter(clock),
@@ -167,7 +204,7 @@ export class IdentityModule {}
   providers: [
     {
       provide: IDENTITY_USE_CASES,
-      inject: [API_ENV, DATABASE, CLOCK, ID_GENERATOR, EMAIL_PROVIDER, UnitOfWork],
+      inject: [API_ENV, DATABASE, CLOCK, ID_GENERATOR, EMAIL_PROVIDER, UnitOfWork, SECRET_BOX],
       useFactory: (
         env: ApiEnv,
         db: RuntimeDatabase,
@@ -175,10 +212,12 @@ export class IdentityModule {}
         ids: IdGenerator,
         email: EmailProvider,
         units: UnitOfWork,
+        vault: SecretBox,
       ): IdentityUseCases =>
         createIdentityUseCases({
           // Nobody signs up in the worker, so no hook is registered.
-          ...sharedDependencies(env, db, clock, ids, new AccountCreationHooks(), units),
+          ...sharedDependencies(env, db, clock, ids, new AccountCreationHooks(), units, vault),
+          external: null,
           limiter: new InProcessAttemptLimiter(clock),
           emailRequests: { request: notInThisProcess('Queueing email') },
           emailSender: new LocalizedAccountEmailSender(email),

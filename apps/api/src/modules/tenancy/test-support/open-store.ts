@@ -1,6 +1,6 @@
 import type { Uuid } from '@sb/core';
 
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 import { createTenancyUseCases } from '../application/use-cases.ts';
 import { tenancyTestbed, type TenancyTestbed } from './testbed.ts';
 

@@ -5,6 +5,7 @@ import { decodeTypeId, encodeTypeId, ID_PREFIXES } from '@sb/core';
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import type { CollectionRebuilder } from './collection-rebuild.ts';
 import type { SearchReindexer } from './search-reindex.ts';
+import type { SecondFactorReset } from './second-factor-reset.ts';
 import type { ThemeBackfill } from './theme-backfill.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
 import { plansCommand, type PlansCommandDependencies } from './plans-command.ts';
@@ -37,6 +38,9 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
                                    stores keep the version they have
   plans set-visibility <code> <version> <visibility>
                                    public (offered), hidden (given by staff) or legacy
+  accounts reset-mfa <email> --reason <text>
+                                   takes the second factor off an account whose owner lost
+                                   it, and ends its sessions
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
@@ -56,6 +60,7 @@ export interface PlatformCommandDependencies extends PlansCommandDependencies {
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
   /** Absent without the system data source, which alone reads across stores. */
   readonly stuck: Pick<StuckPayments, 'payments' | 'refunds'> | undefined;
+  readonly accounts: Pick<SecondFactorReset, 'reset'>;
   readonly returned: Pick<ReturnedPayments, 'markReturned'>;
 }
 
@@ -288,6 +293,21 @@ async function paymentsCommand(
   return marked.ok ? 0 : 1;
 }
 
+async function accountsCommand(
+  [action, email, ...options]: readonly string[],
+  { accounts, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'reset-mfa' || email === undefined) return undefined;
+  const reason = reasonOf(options);
+  if (reason === undefined) {
+    print('reset-mfa needs --reason <text>: how you made sure of the person, for the audit log.');
+    return 2;
+  }
+  const result = await accounts.reset({ email, reason, operator });
+  print(result.ok ? `${email} signs in with the password alone now.` : result.error.message);
+  return result.ok ? 0 : 1;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -364,6 +384,8 @@ export async function runPlatformCommand(
     code = await paymentsCommand(rest, deps);
   } else if (group === 'plans') {
     code = await plansCommand(rest, deps);
+  } else if (group === 'accounts') {
+    code = await accountsCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }
