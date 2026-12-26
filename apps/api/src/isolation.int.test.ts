@@ -85,11 +85,33 @@ let units: UnitOfWork;
 let victim: Merchant;
 let attacker: Merchant;
 
+/** Requests that `call` makes before the buckets are filled again: fewer than a session's burst. */
+const CALLS_PER_FILL = 30;
+let callsSinceFill = 0;
+
+/**
+ * Fills the rate limits' buckets. Every request comes from 127.0.0.1, and the fixture alone makes
+ * more requests in one session than its burst holds (API design §8), which a fast runner spends
+ * within a second. The limits have their own tests (platform-concerns.int.test.ts).
+ */
+async function fillBuckets(): Promise<void> {
+  callsSinceFill = 0;
+  const keys = [
+    ...(await valkey.keys('ratelimit:auth:*')),
+    ...(await valkey.keys('ratelimit:admin:*')),
+    ...(await valkey.keys('ratelimit:storefront:*')),
+    ...(await valkey.keys('ratelimit:customer-sign-in:*')),
+  ];
+  if (keys.length > 0) await valkey.del(...keys);
+}
+
 async function call(
   method: string,
   path: string,
   options: { body?: unknown; cookie?: string; headers?: Record<string, string> } = {},
 ): Promise<{ status: number; text: string; body: Record<string, unknown> }> {
+  callsSinceFill += 1;
+  if (callsSinceFill > CALLS_PER_FILL) await fillBuckets();
   const response = await apiFetch(`${url}${path}`, {
     method,
     headers: {
@@ -169,8 +191,7 @@ beforeAll(async () => {
   system = new Pool({ connectionString: database.system });
   valkey = new Redis(valkeyUrl);
   // Earlier test files signed up from the same address: start with fresh attempt counters.
-  const keys = await valkey.keys('ratelimit:auth:*');
-  if (keys.length > 0) await valkey.del(...keys);
+  await fillBuckets();
   victim = await merchantWithStore('victim');
   attacker = await merchantWithStore('attacker');
 });
@@ -181,18 +202,7 @@ afterAll(async () => {
   valkey.disconnect();
 });
 
-beforeEach(async () => {
-  // Every request comes from 127.0.0.1: each test starts with fresh attempt counters, and with
-  // full Admin API buckets, since each case makes the fixture's requests in both stores and a fast
-  // runner would otherwise spend the burst (API design §8) within a few cases.
-  const keys = [
-    ...(await valkey.keys('ratelimit:auth:*')),
-    ...(await valkey.keys('ratelimit:admin:*')),
-    ...(await valkey.keys('ratelimit:storefront:*')),
-    ...(await valkey.keys('ratelimit:customer-sign-in:*')),
-  ];
-  if (keys.length > 0) await valkey.del(...keys);
-});
+beforeEach(fillBuckets);
 
 /** A session of the customer, written to the table: this suite runs no worker to email a code. */
 async function sessionOf(merchant: Merchant, customerId: string): Promise<string> {
