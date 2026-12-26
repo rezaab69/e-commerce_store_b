@@ -26,5 +26,17 @@
   "note": "Note from the customer",
   "sent": "Sent before: {quantity, number}",
   "test": "Test order: no money moved",
-  "page": "Page {page, number} of {pages, number}"
+  "page": "Page {page, number} of {pages, number}",
+  "receipt": "Receipt",
+  "dueDate": "Due",
+  "paidDate": "Paid",
+  "planMonth": "{plan} plan, one month",
+  "planYear": "{plan} plan, one year",
+  "planUpgrade": "Change to the {plan} plan for the rest of the period",
+  "period": "{start} to {end}",
+  "taxRate": "Tax ({percent}%)",
+  "credit": "Credit used",
+  "due": "To pay",
+  "paid": "Paid",
+  "void": "WITHDRAWN: NOT TO BE PAID"
 }

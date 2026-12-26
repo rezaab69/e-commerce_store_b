@@ -14,6 +14,8 @@ export const ID_PREFIXES = Object.freeze({
   invitation: 'inv',
   plan: 'plan',
   subscription: 'sub',
+  /** What the platform asks a store to pay (`platform.billing_invoices`). */
+  billingInvoice: 'binv',
   product: 'prod',
   variant: 'var',
   collection: 'col',

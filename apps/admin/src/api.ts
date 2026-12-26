@@ -3,6 +3,7 @@
 // the store, so that switching stores never shows another store's data.
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
+  BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
   ANALYTICS_ROUTES,
   PRODUCT_FEED_ROUTES,
@@ -89,6 +90,7 @@ const ADMIN_ROUTES = [
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
   ...USAGE_ROUTES,
+  ...BILLING_ROUTES,
   ...THEME_ROUTES,
 ] as const;
 
@@ -201,6 +203,29 @@ export function storefrontSettingsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'storefront'] as const,
     queryFn: ({ signal }) => api.getStorefrontSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+/** The store's subscription and the plans it can have. */
+export function billingQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getBilling'>, readonly ['stores', string, 'billing']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'billing'] as const,
+    queryFn: ({ signal }) => api.getBilling({ params: { storeId } }, { signal }),
+    staleTime: 0,
+  });
+}
+
+/** Whom the invoices of the store's organization are made out to. */
+export function billingDetailsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getBillingDetails'>, readonly ['stores', string, 'billing-details']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'billing-details'] as const,
+    queryFn: ({ signal }) => api.getBillingDetails({ params: { storeId } }, { signal }),
   });
 }
 

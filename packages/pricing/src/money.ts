@@ -30,6 +30,11 @@ export function subtractMoney(left: Money, right: Money): Money {
   return moneyOf(BigInt(left.amount) - BigInt(right.amount), left.currency);
 }
 
+/** The same amount the other way: credit that is used, or a deduction as an invoice prints it. */
+export function negateMoney(value: Money): Money {
+  return subtractMoney(money(0, value.currency), value);
+}
+
 /** The sum of amounts in `currency`; zero for none. */
 export function sumMoney(currency: CurrencyCode, amounts: readonly Money[]): Money {
   let total = 0n;

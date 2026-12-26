@@ -358,6 +358,20 @@
       "when": 1798288519283,
       "tag": "0050_plan_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798293152626,
+      "tag": "0051_subscription_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798293366537,
+      "tag": "0052_subscriptions_indexes",
+      "breakpoints": true
     }
   ]
 }

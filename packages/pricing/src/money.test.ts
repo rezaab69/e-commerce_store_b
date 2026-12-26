@@ -6,6 +6,7 @@ import {
   addMoney,
   allocateMoney,
   multiplyMoney,
+  negateMoney,
   subtractMoney,
   sumMoney,
   wholeUnitsOf,
@@ -15,6 +16,11 @@ describe('addMoney, subtractMoney, sumMoney', () => {
   it('adds and subtracts amounts of one currency', () => {
     expect(addMoney(money(1999, 'USD'), money(1, 'USD'))).toEqual(money(2000, 'USD'));
     expect(subtractMoney(money(500, 'JPY'), money(800, 'JPY'))).toEqual(money(-300, 'JPY'));
+  });
+
+  it('turns an amount the other way, and leaves nothing as nothing', () => {
+    expect(negateMoney(money(500, 'IRR'))).toEqual(money(-500, 'IRR'));
+    expect(Object.is(negateMoney(money(0, 'IRR')).amount, 0)).toBe(true);
   });
 
   it('sums a list, and gives zero for none', () => {

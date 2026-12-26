@@ -37,7 +37,13 @@ export default defineConfig({
     },
     {
       command: 'pnpm --filter @sb/api dev',
-      env: { ZARINPAL_SANDBOX_URL: TEST_BANK_URL, ZIBAL_TEST_URL: TEST_BANK_URL },
+      env: {
+        ZARINPAL_SANDBOX_URL: TEST_BANK_URL,
+        ZIBAL_TEST_URL: TEST_BANK_URL,
+        // The platform's own account, for what merchants pay it (P7-WP2).
+        BILLING_ZARINPAL_MERCHANT_ID: '1344b5d4-0048-11e8-94db-005056a205be',
+        BILLING_ZARINPAL_MODE: 'test',
+      },
       url: `${API_URL}/healthz`,
       reuseExistingServer: !CI,
       timeout: 120_000,

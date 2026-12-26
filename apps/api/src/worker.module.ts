@@ -12,6 +12,11 @@ import {
   PurchasesSubscriber,
 } from './modules/analytics/index.ts';
 import {
+  BillingCycleProcessor,
+  BillingPaymentsProcessor,
+  BillingWorkerModule,
+} from './modules/billing/index.ts';
+import {
   BulkCleanupProcessor,
   BulkCleanupScheduleProcessor,
   BulkRunProcessor,
@@ -156,6 +161,7 @@ export class WorkerModule {
         TenancyWorkerModule,
         // The DNS records and certificates of stores' own domains (P5-WP7).
         DomainsWorkerModule,
+        BillingWorkerModule,
         MediaWorkerModule,
         CatalogWorkerModule,
         InventoryWorkerModule,
@@ -216,6 +222,8 @@ export class WorkerModule {
             CredentialCleanupProcessor,
             IdempotencyCleanupProcessor,
             DomainChecksProcessor,
+            BillingCycleProcessor,
+            BillingPaymentsProcessor,
             InvitationEmailProcessor,
             MediaInspectionProcessor,
             MediaCleanupProcessor,

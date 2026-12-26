@@ -245,6 +245,18 @@ async function customerAddress(): Promise<{ reply: Reply; path: string }> {
   return { reply, path: `${addresses}/${String(reply.body.id)}` };
 }
 
+/** The store on a plan it paid for, which a test cannot do at a bank. */
+async function onPaidPlan(cancelAtPeriodEnd = false): Promise<void> {
+  await system.query(
+    `update platform.subscriptions
+        set status = 'active', billing_interval = 'month', anchor_day = 1,
+            current_period_start = now(), current_period_end = now() + interval '1 month',
+            cancel_at_period_end = $2
+      where store_id = $1`,
+    [merchant.storeUuid, cancelAtPeriodEnd],
+  );
+}
+
 /** Settings of the merchant's store below `/settings` are changed at the version read. */
 async function changeSettings(group: string, body: Record<string, unknown>): Promise<Reply> {
   const path = `/admin/v1/stores/${merchant.storeId}/settings/${group}`;
@@ -606,6 +618,27 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateTaxRate: async () =>
     as(merchant.cookie)('PATCH', (await createTax('BE')).path, { rate: '0.21' }),
   deleteTaxRate: async () => as(merchant.cookie)('DELETE', (await createTax('CZ')).path),
+  changePlan: async () => {
+    const { body } = await as(merchant.cookie)('GET', storePath('/billing'));
+    const planId = (body.plans as { id: string }[]).at(-1)?.id;
+    return as(merchant.cookie)('POST', storePath('/billing/plan'), { planId, interval: 'month' });
+  },
+  cancelSubscription: async () => {
+    await onPaidPlan();
+    return as(merchant.cookie)('POST', storePath('/billing/cancel'));
+  },
+  resumeSubscription: async () => {
+    await onPaidPlan(true);
+    return as(merchant.cookie)('POST', storePath('/billing/resume'));
+  },
+  updateBillingDetails: async () => {
+    const { body } = await as(merchant.cookie)('GET', storePath('/billing/details'));
+    return harness.call('PATCH', storePath('/billing/details'), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { legalName: 'Audited Lamps GmbH' },
+    });
+  },
   updateTaxSettings: () => changeSettings('taxes', { taxShipping: true }),
   updateInvoiceSettings: () => changeSettings('invoices', { prefix: 'A-' }),
   updateReviewSettings: () => changeSettings('reviews', { requestAfterDays: 10 }),

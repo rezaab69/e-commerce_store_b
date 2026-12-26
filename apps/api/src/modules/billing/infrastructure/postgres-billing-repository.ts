@@ -2,7 +2,13 @@
 // the entitlements cache run on their own, outside any transaction; starting a trial joins the
 // caller's transaction.
 import type { Uuid } from '@sb/core';
-import { entitlementOverrides, plans, type RuntimeDatabase, subscriptions } from '@sb/db';
+import {
+  billingDetails,
+  entitlementOverrides,
+  plans,
+  type RuntimeDatabase,
+  subscriptions,
+} from '@sb/db';
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
@@ -81,10 +87,26 @@ export class PostgresBillingRepository implements BillingRepository {
     transaction: ControlTransaction,
     subscription: NewSubscription,
   ): Promise<boolean> {
+    const { organization } = subscription;
+    await transaction
+      .insert(billingDetails)
+      .values({
+        organizationId: organization.id,
+        legalName: organization.name,
+        email: organization.email,
+        taxId: '',
+        address: '',
+        countryCode: organization.countryCode,
+        version: 1,
+        createdAt: subscription.now,
+        updatedAt: subscription.now,
+      })
+      .onConflictDoNothing();
     const inserted = await transaction
       .insert(subscriptions)
       .values({
         storeId: subscription.storeId,
+        organizationId: organization.id,
         planId: subscription.planId,
         status: 'trialing',
         trialEndsAt: subscription.trialEndsAt,

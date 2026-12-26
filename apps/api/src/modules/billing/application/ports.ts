@@ -15,8 +15,17 @@ export interface StoredPlan {
   readonly entitlements: unknown;
 }
 
+/** Who will pay for the store. */
+export interface PayingOrganization {
+  readonly id: Uuid;
+  readonly name: string;
+  readonly email: string;
+  readonly countryCode: string;
+}
+
 export interface NewSubscription {
   readonly storeId: Uuid;
+  readonly organization: PayingOrganization;
   readonly planId: Uuid;
   readonly trialEndsAt: Date;
   readonly now: Date;
@@ -28,6 +37,9 @@ export interface BillingRepository {
   /** The latest version of the plan, if the catalog has it. */
   latestPlan(code: string): Promise<StoredPlan | null>;
   latestPlanIn(transaction: ControlTransaction, code: string): Promise<StoredPlan | null>;
-  /** Adds the store's subscription unless it has one; whether it was added. */
+  /**
+   * Adds the store's subscription unless it has one, and its organization's billing details unless
+   * it has them; whether the subscription was added.
+   */
   insertTrial(transaction: ControlTransaction, subscription: NewSubscription): Promise<boolean>;
 }

@@ -1,7 +1,13 @@
 // How much of its plan a store uses (P7.1.3; BIL-006). What is counted belongs to modules above
 // billing: each registers its counter when the application starts, as with `LaunchChecks`. A counter
 // runs in the store's open unit of work.
-import { METERED_LIMITS, type MeteredLimit, type UsageLevel, usageLevelOf } from '@sb/contracts';
+import {
+  type Entitlements,
+  METERED_LIMITS,
+  type MeteredLimit,
+  type UsageLevel,
+  usageLevelOf,
+} from '@sb/contracts';
 import { invariant, type Uuid } from '@sb/core';
 
 import type { EntitlementsService } from './entitlements-service.ts';
@@ -26,6 +32,17 @@ export class UsageMeters {
   register(entitlement: MeteredLimit, count: Counter): void {
     invariant(!this.#counters.has(entitlement), `Two counters measure ${entitlement}`);
     this.#counters.set(entitlement, count);
+  }
+
+  /** The limits of `plan` that the store is over; overrides of the store aside. */
+  async over(storeId: Uuid, plan: Entitlements): Promise<readonly MeteredLimit[]> {
+    const meters = await this.read(storeId);
+    return meters
+      .filter(({ entitlement, used }) => {
+        const limit = plan[entitlement];
+        return limit !== null && used > limit;
+      })
+      .map(({ entitlement }) => entitlement);
   }
 
   /** Every meter, in the contract's order. */

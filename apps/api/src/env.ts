@@ -164,6 +164,27 @@ const apiEnvSchema = z.object({
   ZARINPAL_SANDBOX_URL: envUrl({ protocols: ['http'] }).optional(),
   /** The same for the payments of Zibal's test account. */
   ZIBAL_TEST_URL: envUrl({ protocols: ['http'] }).optional(),
+  /**
+   * The platform's own merchant ID at Zarinpal, to which stores pay their plans (P7-WP2; ADR-025).
+   * Without it nobody can pay, and no store is asked to.
+   */
+  BILLING_ZARINPAL_MERCHANT_ID: z.uuid().optional(),
+  /** `test`: Zarinpal's sandbox, where no money moves. */
+  BILLING_ZARINPAL_MODE: z.enum(['live', 'test']).default('live'),
+  /** Who sells the plans, as invoices print it; the address with `|` between its lines. */
+  BILLING_SELLER_NAME: z.string().min(1).max(200).default('StoreBuilder'),
+  BILLING_SELLER_EMAIL: z.email().optional(),
+  BILLING_SELLER_TAX_ID: z.string().max(100).default(''),
+  BILLING_SELLER_ADDRESS: z.string().max(500).default(''),
+  BILLING_SELLER_COUNTRY: z
+    .string()
+    .regex(/^[A-Z]{2}$/, { error: 'must be a country code such as IR' })
+    .default('IR'),
+  /** The tax on plans for buyers in the seller's country, in percent, such as `10`. */
+  BILLING_TAX_PERCENT: z
+    .string()
+    .regex(/^\d{1,2}(\.\d{1,4})?$/, { error: 'must be a percentage such as 10 or 9.5' })
+    .optional(),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });

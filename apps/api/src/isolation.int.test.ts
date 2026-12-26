@@ -262,6 +262,23 @@ async function taxRateOf(merchant: Merchant): Promise<string> {
   return String(created.body.id);
 }
 
+/** An invoice of the platform that waits to be paid; made again once a route has withdrawn it. */
+async function billingInvoiceOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/billing`;
+  const { cookie } = merchant;
+  const read = await call('GET', path, { cookie });
+  expect(read.status, read.text).toBe(200);
+  const billing = read.body as {
+    openInvoice: { id: string } | null;
+    plans: { id: string }[];
+  };
+  if (billing.openInvoice !== null) return billing.openInvoice.id;
+  const body = { planId: billing.plans.at(-1)?.id, interval: 'month' };
+  const chosen = await call('POST', `${path}/plan`, { cookie, body });
+  expect(chosen.status, chosen.text).toBe(200);
+  return (chosen.body.openInvoice as { id: string }).id;
+}
+
 /** A draft order with an item of its own (P6-WP7). */
 async function draftOrderOf(merchant: Merchant): Promise<string> {
   const created = await call('POST', `/admin/v1/stores/${merchant.storeId}/draft-orders`, {
@@ -605,6 +622,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     shippingRateId,
     taxRateId: await taxRateOf(merchant),
     draftOrderId: await draftOrderOf(merchant),
+    invoiceId: await billingInvoiceOf(merchant),
     deliveryOptionId: await deliveryOptionOf(merchant),
     documentType: 'packing_slip',
     discountId: await discountOf(merchant),

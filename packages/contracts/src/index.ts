@@ -801,6 +801,7 @@ export {
   storeCreated,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
   themePublished,
 } from './events/index.ts';
 export {
@@ -1186,3 +1187,29 @@ export {
   type UsageLevel,
   usageLevelOf,
 } from './usage.ts';
+export {
+  Billing,
+  BILLING_INTERVALS,
+  BILLING_INVOICE_KINDS,
+  BILLING_INVOICE_STATUSES,
+  BILLING_ROUTES,
+  BillingDetails,
+  type BillingInterval,
+  BillingInvoice,
+  BillingInvoiceId,
+  cancelSubscription,
+  changePlan,
+  confirmBillingPayment,
+  getBilling,
+  getBillingDetails,
+  getBillingInvoiceDocument,
+  listBillingInvoices,
+  payBillingInvoice,
+  PlanChangePreview,
+  PlanId,
+  previewPlanChange,
+  resumeSubscription,
+  SUBSCRIPTION_STATUSES,
+  type SubscriptionStatus,
+  updateBillingDetails,
+} from './billing.ts';

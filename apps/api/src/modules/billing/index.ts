@@ -3,6 +3,15 @@
 export { EntitlementsService } from './application/entitlements-service.ts';
 export { type NewPlanVersion, PlanCatalog, type PlanRecord } from './application/plan-catalog.ts';
 export { BillingSubscriptions } from './application/subscriptions.ts';
+export {
+  type BillingProvider,
+  type BillingProviderFailure,
+  BillingProviderSlot,
+} from './application/billing-ports.ts';
+export {
+  BillingCycleProcessor,
+  BillingPaymentsProcessor,
+} from './interface/billing-jobs.processors.ts';
 export { UsageMeters } from './application/usage.ts';
-export { BillingApiModule, BillingModule } from './billing.module.ts';
-export { featureNotIncluded, planLimitExceeded } from './application/store-entitlements.ts';
+export { BillingApiModule, BillingModule, BillingWorkerModule } from './billing.module.ts';
+export { planLimitExceeded } from './application/store-entitlements.ts';

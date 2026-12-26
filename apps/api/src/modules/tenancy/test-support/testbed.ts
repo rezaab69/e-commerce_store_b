@@ -376,8 +376,8 @@ class InMemoryTenancyStore implements TenancyStore {
           ),
       },
       billing: {
-        startTrial: (storeId) => {
-          if (!trials.includes(storeId)) trials.push(storeId);
+        startTrial: ({ id }) => {
+          if (!trials.includes(id)) trials.push(id);
           return Promise.resolve();
         },
       },

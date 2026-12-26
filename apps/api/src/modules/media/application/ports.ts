@@ -188,7 +188,7 @@ export interface ImageColorSampler {
 }
 
 /** The plan's room for media (`storage.max_bytes`; MED-004). */
-export interface StorageLimits {
+interface StorageLimits {
   allowsMore(storeId: Uuid, usedBytes: number, adding: number): Promise<Result<void, AppError>>;
 }
 

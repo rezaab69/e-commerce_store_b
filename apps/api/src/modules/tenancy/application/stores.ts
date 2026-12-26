@@ -147,7 +147,7 @@ export class CreateStore {
         }
         await domains.registerPlatform(id, handle, now);
         // Every store starts trialing (BIL-002), in the transaction that creates it.
-        await billing.startTrial(id, now);
+        await billing.startTrial(record, now);
         // The creator is the store's first owner (P1-WP4), whatever their organization role.
         const owner = (await roles.listShared()).find((role) => role.key === OWNER);
         invariant(owner !== undefined, 'The Owner role is not seeded');

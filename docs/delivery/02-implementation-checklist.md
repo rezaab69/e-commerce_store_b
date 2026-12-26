@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 1 | In progress |
+| P7 | Billing, platform operations and launch | 10 | 2 | In progress |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **52** | |
+| | **Total** | **82** | **53** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2370,13 +2370,23 @@ Notes:
 
 **Covers:** BIL-002, BIL-003, BIL-004 · **Depends on:** P7-WP1 · **Needs decision:** D6 · **Spec:** [Architecture §13][arch]
 
-- [ ] P7.2.1 — `BillingProvider` port and reference adapter; plan catalog synchronized to the provider
-- [ ] P7.2.2 — Trial to paid: plan choice and hosted capture of the payment method
-- [ ] P7.2.3 — Upgrade, downgrade with proration, interval change, cancel at period end, reactivate
-- [ ] P7.2.4 — Invoices, receipts, billing details and tax ID; tax on subscription invoices
-- [ ] P7.2.5 — Subscription state from provider notifications (idempotent), with reconciliation
-- [ ] P7.2.6 — Settings → Plan & billing
-- [ ] Verify — journey J9 passes end to end in the provider's test environment
+- [x] P7.2.1 — `BillingProvider` port and reference adapter; plan catalog synchronized to the provider
+- [x] P7.2.2 — Trial to paid: plan choice and hosted capture of the payment method
+- [x] P7.2.3 — Upgrade, downgrade with proration, interval change, cancel at period end, reactivate
+- [x] P7.2.4 — Invoices, receipts, billing details and tax ID; tax on subscription invoices
+- [x] P7.2.5 — Subscription state from provider notifications (idempotent), with reconciliation
+- [x] P7.2.6 — Settings → Plan & billing
+- [x] Verify — journey J9 passes end to end in the provider's test environment
+
+Notes:
+
+- **Decision D6 (2026-12-26, ADR-025):** the platform keeps subscriptions and invoices itself. A renewal is an invoice, made seven days before the period ends and paid by hand on the bank's page through the platform's own Zarinpal merchant ID. No card is stored and nothing is charged by itself.
+- **What the decision changes in the tasks.** P7.2.1: there is no catalog at the provider to synchronize. P7.2.2: the merchant pays the first invoice instead of leaving a payment method. P7.2.5: Zarinpal sends no notifications, so the API asks it when the merchant returns and the worker asks about every payment still open.
+- **Without `BILLING_ZARINPAL_MERCHANT_ID`** the admin shows plans and invoices and says that payments are not possible; nothing changes for the store.
+- **Paid once.** Two requests that settle the same payment are serialized by the subscription's lock, and a payment that is `paid` never changes. A payment for an invoice withdrawn meanwhile is not taken, so the gateway returns it; if it was taken already, it becomes credit.
+- **Tax** is one rate, a setting, for merchants in the platform's own country. **Billing details** belong to the organization; an invoice keeps both sides as they were when it was made. Invoices and receipts are PDFs in English or Persian.
+- **The Verify** ran `e2e/tests/billing.spec.ts` on desktop and mobile against the stand-in for Zarinpal's sandbox (`pnpm --filter @sb/api test-bank`), not Zarinpal's own sandbox.
+- **What follows an unpaid period** is P7-WP3: here a subscription only becomes `past_due`, and the store goes on working.
 
 ### P7-WP3 — Dunning and store lifecycle
 

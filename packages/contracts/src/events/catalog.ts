@@ -44,6 +44,21 @@ export const storeUpdated = defineEvent({
   data: z.object({ storeId: typeIdSchema('store') }),
 });
 
+/**
+ * A store has another plan, or its subscription another state (P7-WP2): what it may do, and whether
+ * its storefront shows the platform's badge, follow from it.
+ */
+export const subscriptionChanged = defineEvent({
+  type: 'subscription.changed',
+  version: 1,
+  aggregate: 'subscription',
+  data: z.object({
+    storeId: typeIdSchema('store'),
+    plan: z.string(),
+    status: z.enum(['trialing', 'active', 'past_due', 'canceled']),
+  }),
+});
+
 const PRODUCT_STATUS = z.enum(PRODUCT_STATUSES);
 
 /** A product was created, also as a duplicate (P2-WP2). */
@@ -494,6 +509,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
   productCreated,
   productUpdated,
   productDeleted,

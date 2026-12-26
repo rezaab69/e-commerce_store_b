@@ -10,7 +10,7 @@ pnpm --filter @sb/e2e install-browsers       # once: downloads Chromium for Play
 pnpm test:e2e
 ```
 
-The checkout's tests pay at a stand-in for Zarinpal's sandbox (`pnpm --filter @sb/api test-bank`, on port 4010), which Playwright starts too. An API that already runs must have been started with `ZARINPAL_SANDBOX_URL=http://127.0.0.1:4010`.
+The checkout's tests pay at a stand-in for Zarinpal's sandbox (`pnpm --filter @sb/api test-bank`, on port 4010), which Playwright starts too. An API that already runs must have been started with `ZARINPAL_SANDBOX_URL=http://127.0.0.1:4010`, and for the platform's own billing (`billing.spec.ts`) with `BILLING_ZARINPAL_MERCHANT_ID=1344b5d4-0048-11e8-94db-005056a205be` and `BILLING_ZARINPAL_MODE=test`.
 
 Playwright starts the API, the admin and the storefront in development mode, or reuses them when `pnpm dev` already runs them (not in CI). On Linux, Chromium needs its system libraries once: `pnpm --filter @sb/e2e exec playwright install-deps chromium` (it installs packages with the system's package manager). The journeys read the account emails from Mailpit (`support/mail.ts`). Failures keep a trace and a screenshot in `e2e/test-results/`; the right-to-left test also saves a full-page screenshot there for review.
 

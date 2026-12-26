@@ -31,6 +31,7 @@ import {
   reviewChanged,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
   themePublished,
 } from '@sb/contracts';
 import { decodeTypeId, encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
@@ -41,6 +42,7 @@ import { decodeTypeId, encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
  */
 export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   storeUpdated,
+  subscriptionChanged,
   storeStatusChanged,
   productCreated,
   productUpdated,
@@ -118,10 +120,11 @@ async function tagsOf(
 ): Promise<CacheTag[]> {
   switch (event.type) {
     case storeUpdated.type:
+    case subscriptionChanged.type:
     case storeStatusChanged.type:
     case policyUpdated.type:
     case metafieldDefinitionChanged.type:
-      // A policy too: every page and the checkout link to those that are written. A field of the
+      // The plan decides whether the platform's badge is shown. A policy too: every page and the checkout link to those that are written. A field of the
       // merchant's own can be of any product.
       return [storeTag];
     case productCreated.type:

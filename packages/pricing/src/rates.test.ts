@@ -1,7 +1,7 @@
 import { err } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
-import { parseTaxRate, taxRateDecimal } from './rates.ts';
+import { parseTaxPercent, parseTaxRate, taxRateDecimal } from './rates.ts';
 import { roundHalfUp } from './units.ts';
 
 describe('parseTaxRate', () => {
@@ -49,5 +49,20 @@ describe('roundHalfUp', () => {
   it('refuses a negative numerator or a denominator that is not positive', () => {
     expect(() => roundHalfUp(-1n, 2n)).toThrow(RangeError);
     expect(() => roundHalfUp(1n, 0n)).toThrow(RangeError);
+  });
+});
+
+describe('parseTaxPercent', () => {
+  it.each([
+    ['10', 100_000],
+    ['9.5', 95_000],
+    ['0.0001', 1],
+    ['100', 1_000_000],
+  ])('reads %s', (percent, millionths) => {
+    expect(parseTaxPercent(percent)).toEqual({ ok: true, value: { millionths } });
+  });
+
+  it.each(['', '-1', '100.1', '101', '1.23456', '10%', '1e1'])('refuses %j', (percent) => {
+    expect(parseTaxPercent(percent)).toEqual({ ok: false, error: 'invalid_rate' });
   });
 });

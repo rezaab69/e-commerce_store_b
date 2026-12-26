@@ -266,8 +266,11 @@ export interface TenancyRepositories {
   };
   /** The billing module, through its public interface (system architecture §6.3). */
   readonly billing: {
-    /** Starts the new store's trial (BIL-002). */
-    startTrial(storeId: Uuid, now: Date): Promise<void>;
+    /** Starts the new store's trial (BIL-002); its organization will pay. */
+    startTrial(
+      store: Pick<Store, 'id' | 'organizationId' | 'countryCode'>,
+      now: Date,
+    ): Promise<void>;
   };
   /** The domains module, through its public interface (system architecture §6.3). */
   readonly domains: {

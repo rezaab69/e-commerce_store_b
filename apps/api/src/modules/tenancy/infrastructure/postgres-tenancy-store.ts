@@ -1,7 +1,7 @@
 // The tenancy tables of the control plane (data model §3), through the runtime role. Domains are
 // written by the domains module and events by the outbox, both in the same transaction.
 import { storeCreated, storeStatusChanged, storeUpdated } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import {
   invitations,
   organizationMembers,
@@ -700,7 +700,26 @@ export class PostgresTenancyStore implements TenancyStore {
         },
       },
       billing: {
-        startTrial: (storeId, now) => this.#subscriptions.startTrial(tx, { storeId, now }),
+        startTrial: async ({ id, organizationId, countryCode }, now) => {
+          const [organization] = await tx
+            .select({
+              name: organizations.name,
+              email: organizations.billingEmail,
+              countryCode: organizations.countryCode,
+            })
+            .from(organizations)
+            .where(eq(organizations.id, organizationId));
+          invariant(organization !== undefined, 'A store has its organization');
+          await this.#subscriptions.startTrial(tx, {
+            storeId: id,
+            organization: {
+              ...organization,
+              id: organizationId,
+              countryCode: organization.countryCode ?? countryCode,
+            },
+            now,
+          });
+        },
       },
       domains: {
         registerPlatform: (storeId, handle, now) => domains.register(tx, { storeId, handle, now }),

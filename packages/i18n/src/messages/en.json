@@ -4416,8 +4416,8 @@
       "deleteDescription": "It is gone for good. To take it out of the store only, choose not to show it."
     },
     "plan": {
-      "title": "Plan",
-      "description": "What your plan includes, and how much of it this store uses.",
+      "title": "Plan & billing",
+      "description": "Your plan, what it includes, and what you pay for it.",
       "usage": {
         "title": "Usage",
         "description": "You are warned at 80% of a limit. Reaching or passing one deletes nothing: only adding more stops.",
@@ -4448,6 +4448,125 @@
           "reached": "Nothing more can be added until something is removed or the plan is changed.",
           "over": "Everything stays as it is, but nothing can be added until there is room or the plan is changed."
         }
+      }
+    },
+    "billing": {
+      "loading": "Loading the subscription",
+      "loadFailed": "The subscription could not be loaded",
+      "changeFailed": "The plan was not changed",
+      "statuses": {
+        "trialing": "Trial",
+        "active": "Active",
+        "pastDue": "Payment overdue",
+        "canceled": "Ended"
+      },
+      "prices": {
+        "month": "{amount} per month",
+        "year": "{amount} per year"
+      },
+      "pay": {
+        "action": "Pay now",
+        "failed": "The bank’s page could not be opened"
+      },
+      "open": {
+        "title": "Invoice {number}: {amount} to pay",
+        "cannotPay": "Payments are not possible at the moment. Your store stays as it is.",
+        "kinds": {
+          "start": "The {plan} plan starts once this is paid. The offer holds until {date}.",
+          "upgrade": "Your store changes to the {plan} plan once this is paid. The offer holds until {date}.",
+          "interval": "Your year on the {plan} plan starts once this is paid. The offer holds until {date}.",
+          "renewal": "For the next period of the {plan} plan. Pay by {date} to keep your store running."
+        }
+      },
+      "returned": {
+        "asking": "Checking your payment with the bank",
+        "askingHelp": "This takes a few seconds.",
+        "paid": "Your payment has arrived",
+        "paidHelp": "The receipt is under Invoices.",
+        "pending": "The bank has not confirmed your payment yet",
+        "pendingHelp": "You can close this page: we keep asking, and your plan changes as soon as the bank answers.",
+        "failed": "Nothing was paid",
+        "failedHelp": "If money left your account, your bank gives it back by itself, usually within a day. You can try again.",
+        "unknown": "We could not check your payment",
+        "askAgain": "Check again",
+        "close": "Close"
+      },
+      "current": {
+        "title": "Your plan",
+        "trialEnds": "Your trial ends on {date}.",
+        "renews": "Renews on {date}. You get an invoice a week before.",
+        "ends": "Ends on {date} and will not renew.",
+        "changes": "Changes to the {plan} plan on {date}.",
+        "pastDue": "Paid until {date}.",
+        "ended": "Ended on {date}.",
+        "credit": "Credit for your next invoices: {amount}"
+      },
+      "cancel": {
+        "action": "Cancel subscription",
+        "title": "Cancel the {plan} plan?",
+        "description": "Your store keeps everything until {date}, and closes to shoppers after that. Nothing more is charged, and you can change your mind until then.",
+        "confirm": "Cancel subscription",
+        "keep": "Keep the plan"
+      },
+      "resume": {
+        "action": "Keep the subscription"
+      },
+      "plans": {
+        "title": "Plans",
+        "description": "A year costs as much as ten months.",
+        "interval": "How often you pay",
+        "intervals": {
+          "month": "Monthly",
+          "year": "Yearly"
+        },
+        "current": "Your plan",
+        "limit": "{name}: {limit}",
+        "unlimited": "no limit",
+        "choose": "Choose",
+        "chooseNamed": "Choose the {plan} plan"
+      },
+      "choose": {
+        "title": "Choose the {plan} plan?",
+        "loading": "Working out what it costs",
+        "onPayment": "It starts on {date}, once it is paid. You pay on the bank’s page.",
+        "atPeriodEnd": "It starts on {date}, when the period you paid for is over. Until then nothing changes.",
+        "amounts": "{subtotal}{hasTax, select, yes { and {tax} tax} other {}}{hasCredit, select, yes {, less {credit} of credit} other {}}.",
+        "due": "To pay now: {amount}",
+        "exceeded": "Your store has more than this plan allows of: {limits}. Nothing is deleted, but nothing can be added there.",
+        "pay": "Continue to payment",
+        "confirm": "Change plan",
+        "done": "Your plan is changed",
+        "paymentUnderWay": "The bank is still taking a payment for your last choice. Try again in a few minutes."
+      },
+      "details": {
+        "title": "Billing details",
+        "description": "Whom invoices are made out to, for every store of your organization. Invoices made before stay as they are.",
+        "loadFailed": "The billing details could not be loaded",
+        "legalName": "Name of the business or person",
+        "email": "Email for invoices",
+        "emailHelp": "Invoices and reminders go here.",
+        "country": "Country",
+        "address": "Address",
+        "taxId": "Tax or economic number",
+        "errors": {
+          "required": "This is needed on the invoice.",
+          "invalidFormat": "Enter an email address like name@example.com."
+        }
+      },
+      "invoices": {
+        "title": "Invoices",
+        "description": "Each one is a receipt once it is paid.",
+        "loading": "Loading invoices",
+        "none": "There are no invoices yet.",
+        "line": "{date} · {plan} · {amount}",
+        "statuses": {
+          "open": "To pay",
+          "paid": "Paid",
+          "void": "Withdrawn"
+        },
+        "download": "Download",
+        "downloadNamed": "Download invoice {number}",
+        "downloadFailed": "The invoice could not be made"
       }
     }
   },

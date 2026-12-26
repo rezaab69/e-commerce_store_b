@@ -34,15 +34,24 @@ const BAR_COLORS: Readonly<Record<UsageLevel, string>> = {
   over: 'bg-danger',
 };
 
+/** The message key of a limit's name; `null` for one this page does not know. */
+export function limitOf(key: string): (typeof LIMIT_KEYS)[MeteredLimit] | null {
+  return Object.hasOwn(LIMIT_KEYS, key) ? LIMIT_KEYS[key as MeteredLimit] : null;
+}
+
+/** An amount of a limit as people read it: `10,000`, or `10 GB`. */
+export function limitText(key: MeteredLimit, value: number, locale: string): string {
+  return key === 'storage.max_bytes'
+    ? fileSizeOf(value, locale)
+    : new Intl.NumberFormat(locale).format(value);
+}
+
 /** `37 of 50`, or `1.2 GB of 10 GB`; without the limit when there is none. */
 function useAmounts(): (meter: Meter) => string {
   const t = useTranslations('admin.plan.usage');
   const locale = useLocale();
   return ({ entitlement, used, limit }) => {
-    const format = (value: number): string =>
-      entitlement === 'storage.max_bytes'
-        ? fileSizeOf(value, locale)
-        : new Intl.NumberFormat(locale).format(value);
+    const format = (value: number): string => limitText(entitlement, value, locale);
     return limit === null
       ? t('unlimited', { used: format(used) })
       : t('ofLimit', { used: format(used), limit: format(limit) });

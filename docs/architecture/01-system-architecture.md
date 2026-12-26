@@ -398,7 +398,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | Port | Owner | First adapter | Later adapters |
 | --- | --- | --- | --- |
 | `PaymentProvider` | `payments` | Zarinpal (reference, [ADR-021](../adr/0021-zarinpal-reference-gateway.md)) and Zibal ([ADR-024](../adr/0024-zibal-second-gateway.md)); a fake one in tests. Manual methods need no adapter | Further gateways, with hosted fields or a redirect |
-| `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
+| `BillingProvider` | `billing` | Zarinpal with the platform's own merchant ID, one payment per invoice ([ADR-025](../adr/0025-platform-keeps-subscriptions.md)); a fake one in tests | Direct debit; a hosted subscription service where one may be used |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
 | `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates, the delivery log and the reading of returned email (P4-WP10) | SMTP: Mailpit locally, any relay elsewhere (ADR-022) | A hosted provider |

@@ -24,15 +24,32 @@ function repository(plans: Record<string, Uuid>) {
   return { repo, inserted };
 }
 
+const organization = {
+  id: storeA,
+  name: 'Northwind',
+  email: 'ada@example.com',
+  countryCode: 'IR',
+};
+
 describe('BillingSubscriptions', () => {
   it('starts a 14-day trial on the latest growth plan (BIL-002)', async () => {
     const { repo, inserted } = repository({ growth });
     const now = new Date('2026-12-08T10:00:00Z');
 
-    await new BillingSubscriptions(repo).startTrial(transaction, { storeId: storeA, now });
+    await new BillingSubscriptions(repo).startTrial(transaction, {
+      storeId: storeA,
+      organization,
+      now,
+    });
 
     expect(inserted).toEqual([
-      { storeId: storeA, planId: growth, trialEndsAt: new Date('2026-12-22T10:00:00Z'), now },
+      {
+        storeId: storeA,
+        organization,
+        planId: growth,
+        trialEndsAt: new Date('2026-12-22T10:00:00Z'),
+        now,
+      },
     ]);
   });
 
@@ -42,6 +59,7 @@ describe('BillingSubscriptions', () => {
     await expect(
       new BillingSubscriptions(repo).startTrial(transaction, {
         storeId: storeA,
+        organization,
         now: new Date('2026-12-08T10:00:00Z'),
       }),
     ).rejects.toThrow(/no growth plan/);

@@ -26,5 +26,17 @@
   "note": "یادداشت مشتری",
   "sent": "ارسال‌شده: {quantity, number}",
   "test": "سفارش آزمایشی: پولی جابه‌جا نشده است",
-  "page": "صفحهٔ {page, number} از {pages, number}"
+  "page": "صفحهٔ {page, number} از {pages, number}",
+  "receipt": "رسید",
+  "dueDate": "مهلت پرداخت",
+  "paidDate": "تاریخ پرداخت",
+  "planMonth": "طرح {plan}، یک‌ماهه",
+  "planYear": "طرح {plan}، یک‌ساله",
+  "planUpgrade": "تغییر به طرح {plan} برای باقی دوره",
+  "period": "از {start} تا {end}",
+  "taxRate": "مالیات ({percent}٪)",
+  "credit": "اعتبار استفاده‌شده",
+  "due": "قابل پرداخت",
+  "paid": "پرداخت‌شده",
+  "void": "باطل‌شده: پرداخت نشود"
 }

@@ -89,6 +89,7 @@ const OWNER_PERMISSIONS = [
   'themes:read',
   'themes:write',
   'themes:publish',
+  'billing:manage',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {
@@ -271,6 +272,88 @@ export const USAGE: Answer<'getUsage'> = {
     { entitlement: 'themes.max_instances', used: 2, limit: 10, level: 'ok' },
     { entitlement: 'stores.max', used: 2, limit: null, level: 'ok' },
   ],
+};
+
+const planOf = (
+  suffix: string,
+  code: string,
+  priceMonthly: number,
+): Answer<'getBilling'>['plans'][number] => ({
+  id: `plan_01h455vb4pex5vsknk084sn0${suffix}`,
+  code: code.toLowerCase(),
+  name: code,
+  currency: 'IRR',
+  priceMonthly,
+  priceAnnual: priceMonthly * 10,
+  entitlements: {
+    'stores.max': 1,
+    'staff.max': 5,
+    'products.max': 1_000,
+    'storage.max_bytes': 10_000_000_000,
+    'themes.max_instances': 5,
+    'domains.custom': true,
+    'discounts.automatic': true,
+    'checkout.abandoned_recovery': true,
+    'analytics.reports': true,
+    'api.access': false,
+    'branding.remove_badge': false,
+    transaction_fee_bps: 0,
+    'support.level': 'standard',
+  },
+});
+
+const PLANS = [
+  planOf('1q', 'Starter', 490_000_000),
+  planOf('2q', 'Growth', 1_290_000_000),
+  planOf('3q', 'Pro', 3_900_000_000),
+] as const;
+
+/** A store in its trial that has not chosen a plan. */
+export const BILLING: Answer<'getBilling'> = {
+  subscription: {
+    status: 'trialing',
+    plan: PLANS[1],
+    interval: null,
+    trialEndsAt: '2027-01-15T09:00:00.000Z',
+    currentPeriodStart: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    next: null,
+  },
+  plans: [...PLANS],
+  openInvoice: null,
+  credit: null,
+  canPay: true,
+};
+
+export const BILLING_INVOICE: Answer<'listBillingInvoices'>['data'][number] = {
+  id: 'binv_01h455vb4pex5vsknk084sn02q',
+  number: 'SB-2027-000001',
+  kind: 'start',
+  status: 'open',
+  planName: 'Pro',
+  interval: 'month',
+  periodStart: '2027-01-15T09:00:00.000Z',
+  periodEnd: '2027-02-15T09:00:00.000Z',
+  currency: 'IRR',
+  subtotal: 3_900_000_000,
+  taxPercent: null,
+  tax: 0,
+  total: 3_900_000_000,
+  credit: 0,
+  due: 3_900_000_000,
+  issuedAt: '2027-01-01T09:00:00.000Z',
+  dueAt: '2027-01-15T09:00:00.000Z',
+  paidAt: null,
+};
+
+const BILLING_DETAILS: Answer<'getBillingDetails'> = {
+  legalName: 'Northwind',
+  email: 'ada@example.com',
+  taxId: '',
+  address: '',
+  countryCode: 'IR',
+  version: 1,
 };
 
 /** A store that has a product and a theme of its own, and lacks the rest. */
@@ -1511,6 +1594,40 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getThemeChanges: () => Promise.resolve(NO_CHANGES),
     getThemeCatalog: () => Promise.resolve({ data: [...CATALOG] }),
     getUsage: () => Promise.resolve(USAGE),
+    getBilling: () => Promise.resolve(BILLING),
+    previewPlanChange: () =>
+      Promise.resolve({
+        effect: 'on_payment',
+        startsAt: '2027-01-15T09:00:00.000Z',
+        currency: 'IRR',
+        subtotal: 3_900_000_000,
+        tax: 0,
+        credit: 0,
+        due: 3_900_000_000,
+        exceeded: [],
+      }),
+    changePlan: () => Promise.resolve(BILLING),
+    cancelSubscription: () => Promise.resolve(BILLING),
+    resumeSubscription: () => Promise.resolve(BILLING),
+    getBillingDetails: () => Promise.resolve(BILLING_DETAILS),
+    updateBillingDetails: ({ body }) =>
+      Promise.resolve({
+        legalName: body.legalName ?? BILLING_DETAILS.legalName,
+        email: body.email ?? BILLING_DETAILS.email,
+        taxId: body.taxId ?? BILLING_DETAILS.taxId,
+        address: body.address ?? BILLING_DETAILS.address,
+        countryCode: body.countryCode ?? BILLING_DETAILS.countryCode,
+        version: 2,
+      }),
+    listBillingInvoices: () => Promise.resolve(page([BILLING_INVOICE])),
+    getBillingInvoiceDocument: () =>
+      Promise.resolve({
+        filename: 'SB-2027-000001.pdf',
+        contentType: 'application/pdf',
+        content: 'JVBERi0=',
+      }),
+    payBillingInvoice: () => Promise.resolve({ redirectUrl: 'https://bank.test/pay' }),
+    confirmBillingPayment: () => Promise.resolve({ outcome: 'paid', billing: BILLING }),
     getLaunchReadiness: () => Promise.resolve(READINESS),
     getSampleData: () => Promise.resolve({ products: 0, collections: 0 }),
     getStorefrontSettings: () => Promise.resolve(STOREFRONT_SETTINGS),

@@ -82,6 +82,7 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   deliveryOptionId: 'dopt',
   metafieldDefinitionId: 'mfd',
   reviewId: 'rev',
+  invoiceId: 'binv',
 };
 
 /** Parameters that every store has the same values of. */

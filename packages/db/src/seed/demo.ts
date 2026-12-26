@@ -306,6 +306,7 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
             .insert(subscriptions)
             .values({
               storeId,
+              organizationId,
               planId: plan.id,
               status: 'trialing',
               trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
