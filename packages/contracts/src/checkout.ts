@@ -5,6 +5,8 @@
 import { z } from 'zod';
 
 import { Cart, CartId, CartProperty } from './carts.ts';
+import { VariantId } from './catalog.ts';
+import { DELIVERY_METHODS } from './delivery-methods.ts';
 import { typeIdSchema } from './ids.ts';
 import { PaymentProviderId } from './payments.ts';
 import { Problem } from './problem.ts';
@@ -32,6 +34,10 @@ export const ShippingRateOffer = z
     amount: Money.meta({ description: 'Before discounts and tax.' }),
     deliveryEstimate: z.string().meta({ description: 'In the merchant’s words; may be empty.' }),
     selected: z.boolean(),
+    method: z.enum(DELIVERY_METHODS).default('shipping'),
+    instructions: z.string().default('').meta({
+      description: 'Where and when to collect it, or when it is brought (FUL-004).',
+    }),
   })
   .meta({ id: 'ShippingRateOffer' });
 
@@ -265,6 +271,9 @@ export const CHECKOUT_ROUTES = Object.freeze([
 
 const OrderLineView = z
   .object({
+    variantId: VariantId.nullable()
+      .default(null)
+      .meta({ description: 'What was bought; it may be for sale no more.' }),
     title: z.string(),
     variantTitle: z.string(),
     quantity: z.int().positive(),
@@ -298,7 +307,12 @@ export const StorefrontOrder = z
     lines: z.array(OrderLineView),
     discounts: z.array(z.object({ code: z.string().nullable(), title: z.string(), amount: Money })),
     shipping: z
-      .object({ title: z.string(), amount: Money })
+      .object({
+        title: z.string(),
+        amount: Money,
+        method: z.enum(DELIVERY_METHODS).default('shipping'),
+        instructions: z.string().default(''),
+      })
       .nullable()
       .meta({ description: '`null` when nothing ships.' }),
     taxes: z

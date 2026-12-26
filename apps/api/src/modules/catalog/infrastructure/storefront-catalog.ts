@@ -12,14 +12,26 @@ import {
   products,
   productVariants,
 } from '@sb/db';
-import { and, asc, count, eq, ilike, inArray, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
+import { containing } from '../../../runtime/database/like.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { CollectionProductsQuery } from '../application/collection-ports.ts';
 import { collectionRepositoryOf } from './postgres-collection-repository.ts';
-import { containing } from './sql-helpers.ts';
 
 interface ShownVariant {
   readonly id: Uuid;
@@ -84,6 +96,21 @@ export interface ShownCartVariant extends ShownVariant {
   readonly weightGrams: number | null;
   /** The variant's own image, else its product's first. */
   readonly imageId: Uuid | null;
+}
+
+/** An active product as a feed for shopping catalogs lists it (P6.5.4). */
+export interface ShownFeedProduct {
+  readonly id: Uuid;
+  readonly handle: string;
+  readonly title: string;
+  readonly descriptionHtml: string;
+  readonly vendor: string | null;
+  readonly productType: string | null;
+  readonly mediaIds: readonly Uuid[];
+  readonly variants: readonly (ShownVariant & {
+    readonly barcode: string | null;
+    readonly weightGrams: number | null;
+  })[];
 }
 
 /** A resource by its identifier, or by its handle. */
@@ -273,6 +300,66 @@ class ShownCatalogReader extends TenantRepository {
         },
       ]),
     );
+  }
+
+  async feedProducts(after: Uuid | null, limit: number): Promise<readonly ShownFeedProduct[]> {
+    const rows = await this.tx
+      .select({
+        id: products.id,
+        handle: products.handle,
+        title: products.title,
+        descriptionHtml: products.descriptionHtml,
+        vendor: products.vendor,
+        productType: products.productType,
+      })
+      .from(products)
+      .where(this.#shownProducts(after === null ? undefined : gt(products.id, after)))
+      .orderBy(asc(products.id))
+      .limit(limit);
+    if (rows.length === 0) return [];
+    const ids = rows.map(({ id }) => id);
+    const variants = grouped(
+      await this.tx
+        .select({
+          productId: productVariants.productId,
+          id: productVariants.id,
+          title: productVariants.title,
+          sku: productVariants.sku,
+          barcode: productVariants.barcode,
+          weightGrams: productVariants.weightGrams,
+          optionValues: productVariants.optionValues,
+          priceAmount: productVariants.priceAmount,
+          compareAtAmount: productVariants.compareAtAmount,
+          mediaId: productVariants.mediaId,
+        })
+        .from(productVariants)
+        .where(
+          and(
+            this.ofStore(productVariants.storeId),
+            inArray(productVariants.productId, ids),
+            isNull(productVariants.deletedAt),
+          ),
+        )
+        .orderBy(asc(productVariants.position)),
+    );
+    const media = grouped(
+      await this.tx
+        .select({ productId: productMedia.productId, mediaId: productMedia.mediaId })
+        .from(productMedia)
+        .where(and(this.ofStore(productMedia.storeId), inArray(productMedia.productId, ids)))
+        .orderBy(asc(productMedia.position)),
+    );
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    return rows.map((row) => ({
+      ...row,
+      id: row.id as Uuid,
+      mediaIds: (media.get(row.id) ?? []).map(({ mediaId }) => mediaId as Uuid),
+      variants: (variants.get(row.id) ?? []).map((variant) => ({
+        ...variant,
+        id: variant.id as Uuid,
+        mediaId: variant.mediaId as Uuid | null,
+      })),
+    }));
   }
 
   async productsByIds(ids: readonly Uuid[]): Promise<readonly ShownProduct[]> {
@@ -591,6 +678,11 @@ export class StorefrontCatalog {
   ): Promise<readonly SitemapEntry[]> {
     const reader = this.#reader();
     return resource === 'products' ? reader.productEntries(page) : reader.collectionEntries(page);
+  }
+
+  /** Active products with all a shopping catalog wants to know, by identifier. */
+  feedProducts(after: Uuid | null, limit: number): Promise<readonly ShownFeedProduct[]> {
+    return this.#reader().feedProducts(after, limit);
   }
 
   /** A page of `ids` in the merchant's order of a manual collection; others are left out. */

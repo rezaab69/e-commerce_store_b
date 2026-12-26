@@ -45,6 +45,11 @@
     "recommendations": "You may also like",
     "view": "View product"
   },
+  "reviews": {
+    "title": "Reviews",
+    "ofFive": "{rating, number} out of 5 stars",
+    "count": "{count, plural, one {# review} other {# reviews}}"
+  },
   "cart": {
     "title": "Your cart",
     "close": "Close the cart",
@@ -254,6 +259,12 @@
           "thumbnails": "Thumbnails",
           "stacked": "Stacked"
         }
+      }
+    },
+    "productReviews": {
+      "name": "Product reviews",
+      "settings": {
+        "count": "Reviews to show"
       }
     },
     "productRecommendations": {

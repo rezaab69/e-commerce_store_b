@@ -1,11 +1,34 @@
-import type { ComponentProps, JSX } from 'react';
+import { type ComponentProps, type JSX, useEffect, useRef, useState } from 'react';
 
 import { cn } from '../cn.ts';
 
-/** A semantic data table; wide tables scroll inside their container, not the page. */
+/**
+ * A semantic data table; wide tables scroll inside their container, not the page. While one is wider
+ * than its container, the container can be focused, so that the arrow keys scroll it.
+ */
 export function Table({ className, ...props }: ComponentProps<'table'>): JSX.Element {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const element = containerRef.current;
+    if (element === null) return;
+    const observer = new ResizeObserver(() => {
+      setScrolls(element.scrollWidth > element.clientWidth);
+    });
+    observer.observe(element);
+    // The table grows with its rows while the container keeps its width.
+    if (element.firstElementChild !== null) observer.observe(element.firstElementChild);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    <div
+      ref={containerRef}
+      data-slot="table-container"
+      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent"
+      {...(scrolls ? { tabIndex: 0 } : {})}
+    >
       <table
         data-slot="table"
         className={cn('w-full caption-bottom text-sm', className)}

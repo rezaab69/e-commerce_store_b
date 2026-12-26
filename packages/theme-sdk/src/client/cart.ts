@@ -64,6 +64,13 @@ export interface ShownCartDiscountCode {
   readonly problem: string | null;
 }
 
+/** A discount that applies without a code (DSC-003). */
+export interface ShownAutomaticDiscount {
+  readonly title: string;
+  /** What it does, as "$5.00 off". */
+  readonly effect: string;
+}
+
 export interface ShownCart {
   readonly lines: readonly ShownCartLine[];
   readonly itemCount: number;
@@ -72,9 +79,12 @@ export interface ShownCart {
   readonly discount: string | null;
   /** The codes the shopper entered, applying or not; a cart takes one at a time. */
   readonly discountCodes: readonly ShownCartDiscountCode[];
+  readonly automaticDiscounts: readonly ShownAutomaticDiscount[];
   readonly total: string;
   /** Whether the prices include their tax (TAX-001): the cart then does not promise to add it. */
   readonly taxesIncluded: boolean;
+  /** Put together by the store for this shopper (ORD-008): what is in it cannot change. */
+  readonly isPrepared: boolean;
   readonly note: string;
   /** Whether every line can be bought as it is. */
   readonly checkoutReady: boolean;
@@ -138,6 +148,7 @@ const isCart = shaped({
   discountCodes: listOf(
     shaped({ code: isText, title: isTextOrNull, effect: isTextOrNull, problem: isTextOrNull }),
   ),
+  automaticDiscounts: listOf(shaped({ title: isText, effect: isText })),
   total: isText,
   note: isText,
   checkoutReady: isFlag,

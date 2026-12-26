@@ -3,8 +3,10 @@
 import { createUuidV7Generator, manualClock, type IdGenerator, type Uuid } from '@sb/core';
 
 import type { ShippingRepository, ZoneFields } from '../application/ports.ts';
+import { type DeliveryOptionRepository, DeliveryOptions } from '../application/delivery-options.ts';
 import { ShippingQuotes, ZoneRates } from '../application/quotes.ts';
 import { ShippingUseCases } from '../application/shipping.ts';
+import type { DeliveryOption } from '../domain/delivery.ts';
 import { byPrice, type ShippingRate, type ShippingZone } from '../domain/shipping.ts';
 
 class MemoryShipping implements ShippingRepository {
@@ -63,17 +65,34 @@ class MemoryShipping implements ShippingRepository {
   deleteRate = (id: Uuid) => Promise.resolve(this.#rates.delete(id));
 }
 
+class MemoryOptions implements DeliveryOptionRepository {
+  readonly #options = new Map<Uuid, DeliveryOption>();
+
+  lock = () => Promise.resolve();
+  all = () => Promise.resolve([...this.#options.values()]);
+  find = (id: Uuid) => Promise.resolve(this.#options.get(id) ?? null);
+  insert = (option: DeliveryOption) => {
+    this.#options.set(option.id, option);
+    return Promise.resolve();
+  };
+  update = (option: DeliveryOption) => this.insert(option);
+  delete = (id: Uuid) => Promise.resolve(this.#options.delete(id));
+}
+
 export function shippingTestbed(): {
+  readonly delivery: DeliveryOptions;
   readonly ids: IdGenerator;
   readonly useCases: ShippingUseCases;
   readonly quotes: ShippingQuotes;
 } {
   const clock = manualClock(new Date('2026-12-22T10:00:00.000Z'));
   const repository = new MemoryShipping();
+  const options = new MemoryOptions();
   const ids = createUuidV7Generator({ clock });
   return {
     ids,
+    delivery: new DeliveryOptions({ clock, ids, options: () => options }),
     useCases: new ShippingUseCases({ clock, ids, shipping: () => repository }),
-    quotes: new ShippingQuotes(new ZoneRates(() => repository)),
+    quotes: new ShippingQuotes(new ZoneRates(() => repository), () => options),
   };
 }

@@ -21,6 +21,10 @@ export const ID_PREFIXES = Object.freeze({
   location: 'loc',
   customer: 'cus',
   customerAddress: 'addr',
+  /** An entry of a customer's timeline (`tenant.customer_events`). */
+  customerEvent: 'cev',
+  /** A saved filter over customers (`tenant.customer_segments`). */
+  segment: 'seg',
   cart: 'cart',
   cartLine: 'cl',
   /** A payment method a store has set up (`tenant.payment_provider_configs`). */
@@ -33,6 +37,14 @@ export const ID_PREFIXES = Object.freeze({
   fulfillment: 'ful',
   refund: 'rfnd',
   discount: 'disc',
+  /** An order staff prepare (`tenant.draft_orders`). */
+  draftOrder: 'dord',
+  /** A place to collect orders from, or an area they are brought to (`tenant.delivery_options`). */
+  deliveryOption: 'dopt',
+  /** A field a merchant defines (`tenant.metafield_definitions`). */
+  metafieldDefinition: 'mfd',
+  /** A shopper's review of a product (`tenant.reviews`). */
+  review: 'rev',
   /** An email in a store's log (`tenant.email_messages`). */
   emailMessage: 'msg',
   theme: 'theme',

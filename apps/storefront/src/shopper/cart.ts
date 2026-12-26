@@ -55,6 +55,8 @@ export interface CartRequestScope {
   readonly clock: Clock;
   /** Whether shoppers reach stores over HTTPS. */
   readonly secure: boolean;
+  /** Something was put into a cart (ANL-003). */
+  readonly onAdded?: (cartId: string) => void;
   readonly onFailure: (error: unknown) => void;
 }
 
@@ -121,7 +123,7 @@ const hasStatus = (error: unknown, ...statuses: number[]): boolean =>
   error instanceof ApiError && error.status !== null && statuses.includes(error.status);
 
 /** Refused for a reason the shopper is told; anything else is a fault. */
-const isRefusal = (error: unknown): error is ApiError =>
+export const isRefusal = (error: unknown): error is ApiError =>
   error instanceof ApiError && hasStatus(error, 400, 404, 409, 422, 429);
 
 /** Whether the cart was bought: the shopper starts another. */
@@ -129,7 +131,7 @@ const isCompleted = (error: unknown) =>
   error instanceof ApiError && error.status === 409 && error.problem?.code === 'conflict';
 
 /** Whether the cart the cookie names can no longer be used: another takes its place. */
-const isGone = (error: unknown) => hasStatus(error, 404) || isCompleted(error);
+export const isGone = (error: unknown): boolean => hasStatus(error, 404) || isCompleted(error);
 
 /**
  * The cart of a signed-in shopper, whatever device it was filled on, merged with `held` when this
@@ -295,7 +297,9 @@ async function respond(scope: CartRequestScope, action: CartAction, body: unknow
     const change = changeOf(scope, action, body);
     if (change === null) return plain(400);
     try {
-      return answered(scope, await change(shopper), null);
+      const found = await change(shopper);
+      if (action === 'add' && found.cart !== null) scope.onAdded?.(found.cart.id);
+      return answered(scope, found, null);
     } catch (error) {
       if (!isRefusal(error)) throw error;
       const now = await read(scope, shopper);

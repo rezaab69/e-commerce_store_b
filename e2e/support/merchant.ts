@@ -360,7 +360,7 @@ export async function changePrice(
 }
 
 /** A request to the store's Admin API, with what the answer to it says. */
-async function admin(
+export async function admin(
   { cookie }: Merchant,
   storeId: string,
   method: string,

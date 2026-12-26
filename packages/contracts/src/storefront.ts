@@ -12,6 +12,7 @@ import { CollectionId } from './collections.ts';
 import { listOf, pageQuery, rangeFilter, SEARCH_MAX_LENGTH, sortParam } from './list.ts';
 import { FocalPoint, MediaId } from './media.ts';
 import { BlogId, MenuId, PageId } from './menus.ts';
+import { METAFIELD_TYPES, MetafieldKey, MetafieldValue } from './metafields.ts';
 import { ArticleId } from './pages.ts';
 import { PolicyTypeName } from './policies.ts';
 import { Problem } from './problem.ts';
@@ -19,6 +20,7 @@ import { REDIRECT_PATH_MAX_LENGTH } from './redirects.ts';
 import { STOREFRONT_PASSWORD_MAX_LENGTH } from './settings.ts';
 import { defineRoute } from './route.ts';
 import { StorefrontCheckoutSettings } from './settings.ts';
+import { StorefrontTracking } from './tracking-settings.ts';
 import { TemplateSuffix } from './template-suffix.ts';
 import { STORE_STATUSES, StoreId } from './tenancy.ts';
 import { TemplateDocument, TemplateKey, ThemeInstanceId } from './themes.ts';
@@ -80,6 +82,29 @@ const templateSuffix = TemplateSuffix.nullable()
   // For answers a storefront kept from before the field was there.
   .default(null);
 
+export const Rating = z
+  .object({
+    average: z.number().min(1).max(5).meta({ description: 'To one decimal place.' }),
+    count: z.int().positive(),
+  })
+  .meta({ id: 'Rating', description: 'What a product’s published reviews add up to (CAT-011).' });
+
+const StorefrontMetafield = z
+  .object({
+    key: MetafieldKey,
+    name: z.string(),
+    type: z.enum(METAFIELD_TYPES),
+    value: MetafieldValue,
+    image: StorefrontImage.nullable().default(null).meta({ description: 'Of the type `image`.' }),
+  })
+  .meta({
+    id: 'StorefrontMetafield',
+    description: 'A field of the merchant’s own that shoppers can be shown (CAT-010).',
+  });
+
+/** Custom data comes with the resource itself, not with lists. */
+const metafields = z.array(StorefrontMetafield).default([]);
+
 const productSummaryFields = {
   id: ProductId,
   handle: z.string(),
@@ -92,6 +117,7 @@ const productSummaryFields = {
   }),
   priceVaries: z.boolean().meta({ description: 'Whether the variants’ prices differ.' }),
   available: z.boolean().meta({ description: 'Whether some variant can be bought.' }),
+  rating: Rating.nullable().default(null).meta({ description: '`null` without a review.' }),
 };
 
 export const StorefrontProductSummary = z
@@ -108,6 +134,7 @@ export const StorefrontVariant = z
     compareAtPrice: Money.nullable(),
     available: z.boolean(),
     imageId: MediaId.nullable().meta({ description: 'One of the product’s `images`.' }),
+    metafields,
   })
   .meta({ id: 'StorefrontVariant' });
 
@@ -124,6 +151,7 @@ export const StorefrontProduct = z
     templateSuffix: templateSuffix,
     publishedAt: Timestamp.nullable(),
     updatedAt: Timestamp,
+    metafields,
   })
   .meta({ id: 'StorefrontProduct' });
 
@@ -145,6 +173,7 @@ export const StorefrontCollection = z
     seo: Seo,
     templateSuffix: templateSuffix,
     updatedAt: Timestamp,
+    metafields,
   })
   .meta({ id: 'StorefrontCollection' });
 
@@ -335,6 +364,12 @@ export const StorefrontStore = z
       marketingOptIn: false,
       termsRequired: false,
     }).meta({ description: 'What the checkout asks for (Settings → Checkout).' }),
+    tracking: StorefrontTracking.default({
+      consent: 'where_required',
+      googleAnalyticsId: '',
+      metaPixelId: '',
+      tagManagerId: '',
+    }).meta({ description: 'Settings → Tracking & consent.' }),
     policies: z
       .array(PolicyTypeName)
       .default([])

@@ -16,6 +16,8 @@ import {
 } from '@sb/core';
 
 import type { ExportedProduct, ImportOutcome, ProductImport } from '../../catalog/index.ts';
+import type { CustomerImport, ExportedCustomer } from '../../customers/index.ts';
+import type { ExportedOrder } from '../../orders/index.ts';
 import type {
   BulkDependencies,
   BulkJobChanges,
@@ -241,6 +243,8 @@ interface State {
   products: Map<string, FakeProduct>;
   images: Map<string, Uuid>;
   levels: Map<string, number>;
+  /** By email. */
+  customers: Map<string, ExportedCustomer>;
 }
 
 function copy(state: State): State {
@@ -248,6 +252,7 @@ function copy(state: State): State {
     products: new Map(state.products),
     images: new Map(state.images),
     levels: new Map(state.levels),
+    customers: new Map(state.customers),
   };
 }
 
@@ -282,6 +287,30 @@ function normal(product: ProductImport) {
   };
 }
 
+function storedCustomer(row: CustomerImport, id: Uuid, now: Date): ExportedCustomer {
+  return {
+    customer: {
+      id,
+      email: row.email,
+      phone: '',
+      firstName: row.firstName ?? '',
+      lastName: '',
+      locale: null,
+      state: 'guest',
+      consent: row.consent ?? { accepted: false, changedAt: null, source: null },
+      tags: [],
+      note: '',
+      ordersCount: 0,
+      totalSpentAmount: 0,
+      lastOrderAt: null,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    },
+    address: null,
+  };
+}
+
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 
 interface Variant {
@@ -303,8 +332,12 @@ export interface BulkTestbed {
   /** What each address answers: an image's bytes, or why it is refused. */
   readonly web: Map<string, Uint8Array | string>;
   readonly fetched: string[];
+  /** The newest first. */
+  readonly orders: ExportedOrder[];
   readonly locations: BulkLocation[];
   readonly variants: Variant[];
+  /** Of images that were imported with one. */
+  readonly altTexts: Map<Uuid, string>;
   readonly inStore: InStore;
   /** A ready image of the library. */
   addImage(bytes: Uint8Array): Uuid;
@@ -328,13 +361,15 @@ export function bulkTestbed(): BulkTestbed {
     clock,
     jobs,
     files,
-    state: { products: new Map(), images: new Map(), levels: new Map() },
+    state: { products: new Map(), images: new Map(), levels: new Map(), customers: new Map() },
     ran,
     deferred,
     web,
     fetched,
+    orders: [],
     locations,
     variants,
+    altTexts: new Map(),
     inStore: async (fn) => {
       const saved = copy(bed.state);
       const savedJobs = new Map(jobs.rows);
@@ -375,6 +410,42 @@ export function bulkTestbed(): BulkTestbed {
           return Promise.resolve(typeof answer === 'string' ? err(answer) : ok(answer));
         },
       },
+      orders: {
+        exportPage: (_filters, after, limit) => {
+          const start =
+            after === null ? 0 : bed.orders.findIndex(({ order }) => order.id === after.id) + 1;
+          return Promise.resolve(bed.orders.slice(start, start + limit));
+        },
+      },
+      customers: {
+        importCustomer: (row) => {
+          if (row.address?.city === '') {
+            return Promise.resolve({
+              ok: false,
+              error: validationError([
+                { path: 'city', code: 'required', message: 'The city is required.' },
+              ]),
+            });
+          }
+          if (row.firstName === 'Broken') {
+            return Promise.resolve({ ok: false, error: appError('conflict', 'Not now.') });
+          }
+          const known = bed.state.customers.get(row.email);
+          const next = storedCustomer(row, known?.customer.id ?? ids.next(), clock.now());
+          bed.state.customers.set(row.email, next);
+          if (known === undefined) return Promise.resolve(ok('created' as const));
+          const isSame = known.customer.firstName === next.customer.firstName;
+          return Promise.resolve(ok(isSame ? ('unchanged' as const) : ('updated' as const)));
+        },
+        exportPage: ({ marketing }, after, limit) => {
+          const all = [...bed.state.customers.values()]
+            .filter(({ customer }) => marketing === null || customer.consent.accepted)
+            .sort((a, b) => a.customer.id.localeCompare(b.customer.id));
+          const start =
+            after === null ? 0 : all.findIndex(({ customer }) => customer.id === after.id) + 1;
+          return Promise.resolve(all.slice(start, start + limit));
+        },
+      },
       catalog: {
         importProduct: (
           _storeId,
@@ -409,7 +480,17 @@ export function bulkTestbed(): BulkTestbed {
                 : 'updated';
           }
           bed.state.products.set(product.handle, next);
-          return Promise.resolve(ok({ kind, productId: next.id }));
+          const listed = normal(next).variants.map((variant) => ({
+            id: ids.next(),
+            sku: variant.sku,
+            title: variant.optionValues.join(' / '),
+            productTitle: next.title ?? '',
+            tracked: variant.inventoryTracked,
+          }));
+          variants.push(...listed);
+          return Promise.resolve(
+            ok({ kind, productId: next.id, variantIds: listed.map(({ id }) => id) }),
+          );
         },
         exportPage: (_filters, after, limit) => {
           const all = [...bed.state.products.values()].sort(
@@ -430,6 +511,7 @@ export function bulkTestbed(): BulkTestbed {
               seoDescription: product.seoDescription ?? null,
               templateSuffix: null,
               publishedAt: null,
+              publishAt: null,
               version: 1,
               createdAt: product.createdAt,
               updatedAt: product.createdAt,
@@ -476,6 +558,7 @@ export function bulkTestbed(): BulkTestbed {
           if (existing !== undefined) return ok({ id: existing, reused: true });
           const id = ids.next();
           await inStore(() => {
+            if (typeof file.alt === 'string') bed.altTexts.set(id, file.alt);
             bed.state.images.set(key, id);
             return Promise.resolve();
           });

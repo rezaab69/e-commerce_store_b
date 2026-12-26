@@ -26,10 +26,10 @@ This is the working document of the project: every work package of phases P0–P
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
-| P6 | Customers, marketing and analytics | 10 | 0 | Not started |
+| P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 0 | Not started |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **42** | |
+| | **Total** | **82** | **51** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2208,101 +2208,133 @@ Goal: merchants grow their business and see how it is doing. Gate: **M2 Private 
 
 **Covers:** CUS-004, CUS-005, MKT-003 · **Depends on:** P4 · **Spec:** [Data model §5][data]
 
-- [ ] P6.1.1 — Customer notes, tags and timeline; search by name, email and phone
-- [ ] P6.1.2 — Segments: filter model, saved segments, cached counts
-- [ ] P6.1.3 — Customer CSV import and export, preserving consent
-- [ ] P6.1.4 — Subscriber view, unsubscribe link and preference page, export
-- [ ] Verify — segment results match fixtures; unsubscribed customers are excluded from marketing sends
+- [x] P6.1.1 — Customer notes, tags and timeline; search by name, email and phone
+- [x] P6.1.2 — Segments: filter model, saved segments, cached counts
+- [x] P6.1.3 — Customer CSV import and export, preserving consent
+- [x] P6.1.4 — Subscriber view, unsubscribe link and preference page, export
+- [x] Verify — segment results match fixtures; unsubscribed customers are excluded from marketing sends
+
+Notes: Conditions of a segment are evaluated by the database when they are asked for; only the count of a saved segment is cached, for an hour. Consent that a file imports never undoes a later withdrawal. The delivery half of the Verify is `apps/api/src/abandoned-checkouts.int.test.ts` of P6-WP3, the first marketing email there is: whoever follows its unsubscribe link gets no later one.
 
 ### P6-WP2 — Discounts, second iteration
 
 **Covers:** DSC-003, DSC-004, DSC-005, DSC-006 · **Depends on:** P4-WP5 · **Spec:** [Commerce flows §2, §9][flows]
 
-- [ ] P6.2.1 — Automatic discounts with priority
-- [ ] P6.2.2 — "Buy X, get Y"
-- [ ] P6.2.3 — Combination rules; eligibility by segment or by customer
-- [ ] P6.2.4 — Usage report
-- [ ] Verify — golden vectors are extended; the totals engine remains deterministic and at its coverage floor
+- [x] P6.2.1 — Automatic discounts with priority
+- [x] P6.2.2 — "Buy X, get Y"
+- [x] P6.2.3 — Combination rules; eligibility by segment or by customer
+- [x] P6.2.4 — Usage report
+- [x] Verify — golden vectors are extended; the totals engine remains deterministic and at its coverage floor
+
+Notes: A cart still takes one code; combination is between that code and the automatic discounts, and among those. Discounts for segments or customers need the shopper to sign in, since an answer that depended on a typed email would tell whose it is. `CALCULATION_VERSION` stays 1: "buy X, get Y" is new input and changes no earlier result. In the API the offer is a field of its own beside a percentage, because a new variant of `value` would have been a breaking change (`pnpm api:diff`). The usage report is made by the `orders` module from the orders.
 
 ### P6-WP3 — Abandoned checkout recovery
 
 **Covers:** CHK-010 · **Depends on:** P4-WP10 · **Spec:** [Commerce flows §3, §13][flows]
 
-- [ ] P6.3.1 — Detection job and `checkout.abandoned`
-- [ ] P6.3.2 — Recovery emails with configurable delay, optional discount, and a signed restore link
-- [ ] P6.3.3 — Admin: abandoned checkouts with recovery status and attribution
+- [x] P6.3.1 — Detection job and `checkout.abandoned`
+- [x] P6.3.2 — Recovery emails with configurable delay, optional discount, and a signed restore link
+- [x] P6.3.3 — Admin: abandoned checkouts with recovery status and attribution
 - [ ] P6.3.4 — Consent and legal classification of recovery emails confirmed for the launch market
-- [ ] Verify — the restore link reproduces the cart; recovered orders are attributed
+- [x] Verify — the restore link reproduces the cart; recovered orders are attributed
+
+Notes: P6.3.4 is open: whether a reminder is marketing under the law of the launch market (Iran first, decision D1) needs somebody who may give legal advice. Until then every store treats it as marketing, the stricter of the two: only shoppers who agreed get one, and no setting widens that. The delay is how long a checkout is left before it counts as abandoned; the email follows at once. An order counts as recovered when the checkout page was opened with the link's token, not when the link was followed, because mail scanners follow links.
 
 ### P6-WP4 — Analytics
 
 **Covers:** ANL-001, ANL-002, ANL-003 · **Depends on:** P4 · **Spec:** [Data model §9][data] · [Security §10][sec]
 
-- [ ] P6.4.1 — First-party event collection: consent-aware, bot-filtered, pseudonymous
-- [ ] P6.4.2 — `AnalyticsStore` port on PostgreSQL: partitioned events, sessions, daily rollups in the store's time zone
-- [ ] P6.4.3 — Dashboard: sales, orders, average order value, sessions, funnel, top products and referrers, period comparison
-- [ ] P6.4.4 — Reports with CSV export
-- [ ] P6.4.5 — Reconciliation test against the order ledger
-- [ ] Verify — figures equal the order ledger for any range; dashboard queries stay under 500 ms p95 on a seeded year
+- [x] P6.4.1 — First-party event collection: consent-aware, bot-filtered, pseudonymous
+- [x] P6.4.2 — `AnalyticsStore` port on PostgreSQL: partitioned events, sessions, daily rollups in the store's time zone
+- [x] P6.4.3 — Dashboard: sales, orders, average order value, sessions, funnel, top products and referrers, period comparison
+- [x] P6.4.4 — Reports with CSV export
+- [x] P6.4.5 — Reconciliation test against the order ledger
+- [x] Verify — figures equal the order ledger for any range; dashboard queries stay under 500 ms p95 on a seeded year
+
+Notes: Sales are not rolled up: every figure of money is read from the orders when it is asked for, so it cannot drift from the ledger, and a year of 20,000 orders stays within the time (`analytics.int.test.ts` prints the measurement). Only visits are counted into `daily_metrics`. An order counts on the day it was placed, less its refunds, whenever those were made; by product and collection the lines count after discounts, before refunds and without shipping, since a refund is of an order. Counting uses no cookie; `country_code` was left out of the events, as nothing looks up where an address is. Sessions of the last hour appear with the next count. Old partitions are dropped by the retention jobs (P7.6.3).
 
 ### P6-WP5 — Tracking, consent and channels
 
 **Covers:** SFR-011, SFR-012, MKT-001, MKT-002 · **Depends on:** P6-WP4 · **Spec:** [Security §10][sec] · [Storefront §15][theme]
 
-- [ ] P6.5.1 — Consent manager: region-aware banner, categories, consent records
-- [ ] P6.5.2 — Pixels configured without code, with standard commerce events, gated by consent
-- [ ] P6.5.3 — Attribution: referrer and campaign parameters carried from session to order
-- [ ] P6.5.4 — Product feeds for shopping and social catalogs, regenerated on a schedule
-- [ ] P6.5.5 — Settings → Tracking & consent
-- [ ] Verify — in an opt-in region, no non-essential request fires before consent (automated test)
+- [x] P6.5.1 — Consent manager: region-aware banner, categories, consent records
+- [x] P6.5.2 — Pixels configured without code, with standard commerce events, gated by consent
+- [x] P6.5.3 — Attribution: referrer and campaign parameters carried from session to order
+- [x] P6.5.4 — Product feeds for shopping and social catalogs, regenerated on a schedule
+- [x] P6.5.5 — Settings → Tracking & consent
+- [x] Verify — in an opt-in region, no non-essential request fires before consent (automated test)
+
+Notes: The region comes from the browser's time zone, not from an address lookup: the platform depends on no service for it, and pages stay the same for everyone. Whether the list of regions is right is a legal question to confirm with P6.3.4. The pixels were tested against their documented calls with the services' scripts blocked, not with real accounts. Feeds are for Google Merchant Center and Meta; local catalogs of the launch market such as Torob take their own API and are not covered. A campaign's link begins a new visit even within half an hour of the last one, so that the order after it is the campaign's. The consent question is painted with the page rather than after its scripts, which had put LCP over its budget. Lighthouse on this development server (2026-12-25, two runs of three): LCP (medians 0.9 to 2.1 s) and CLS (medians 0) pass; total blocking time does not: medians of 660 and 609 ms on the home page, 505 and 560 ms on the product page, 359 and 957 ms on the collection page, against 600. Nine runs each in turn on the product page gave 492 ms for Phase 5 and 586 ms for this phase, with ranges that overlap (200–786 and 306–718), so a small cost is not excluded; the pull request's run decides.
 
 ### P6-WP6 — Notification customization
 
 **Covers:** NTF-002, NTF-004 · **Depends on:** P4-WP10 · **Spec:** [Security §6.1][sec]
 
-- [ ] P6.6.1 — Template editor per type and language: variables only, preview, test send, restore default
-- [ ] P6.6.2 — Email branding settings
-- [ ] P6.6.3 — Staff notification preferences
-- [ ] Verify — template-injection attempts cannot execute code or alter headers
+- [x] P6.6.1 — Template editor per type and language: variables only, preview, test send, restore default
+- [x] P6.6.2 — Email branding settings
+- [x] P6.6.3 — Staff notification preferences
+- [x] Verify — template-injection attempts cannot execute code or alter headers
+
+Notes: What a merchant writes is the subject, the title and the text of an email; the items, totals and buttons around them stay the platform's, and are in English for a language the platform has no catalog for. The Verify is `templates.test.ts` (expressions, nested variables, markup, line breaks in a subject, a sign-in code in the log) and the same through the API and a sent email in `notifications.int.test.ts`.
 
 ### P6-WP7 — Order operations
 
 **Covers:** ORD-006, ORD-007, ORD-008, FUL-004, PAY-009 · **Depends on:** P4-WP9 · **Spec:** [Commerce flows §5.4, §8][flows]
 
-- [ ] P6.7.1 — Invoices and packing slips: `PdfRenderer` port, localized templates, separate invoice numbering where required
-- [ ] P6.7.2 — Order export as a background job
-- [ ] P6.7.3 — Draft orders with custom items and a payment link
-- [ ] P6.7.4 — Local pickup and local delivery methods
-- [ ] P6.7.5 — Manual capture: authorize, then capture or void; expiry reminders
-- [ ] Verify — end to end: draft order → payment link → paid order
+- [x] P6.7.1 — Invoices and packing slips: `PdfRenderer` port, localized templates, separate invoice numbering where required
+- [x] P6.7.2 — Order export as a background job
+- [x] P6.7.3 — Draft orders with custom items and a payment link
+- [x] P6.7.4 — Local pickup and local delivery methods
+- [x] P6.7.5 — Manual capture: authorize, then capture or void; expiry reminders
+- [x] Verify — end to end: draft order → payment link → paid order
+
+Notes: The PDF renderer is pdfkit inside the API rather than a rendering service, which nothing else needs; its fonts are OFL-1.1, for which `tools/ci/src/policy.ts` gains an exception for `@fontsource/*`. Its words are in English and Persian, and its fonts have Latin, Greek, Cyrillic, Arabic, Persian and Hebrew letters: characters outside them, such as Chinese or emoji, print as empty boxes, and there is no logo on the documents yet. The checkout asks for an address for a pickup too, since the address decides the taxes. Neither gateway of this phase can hold a payment, so manual capture is tested with the fake provider only and takes effect with an adapter that declares `holdHours`. A draft's link does not lead to the order once it is paid: the customer has the order's own page and email.
 
 ### P6-WP8 — Catalog enrichment
 
 **Covers:** CAT-010, CAT-011, CAT-012, INV-005 · **Depends on:** P2, P5 · **Spec:** [Data model §9][data]
 
-- [ ] P6.8.1 — Metafields: definitions, typed values, Storefront API exposure, use as dynamic sources in theme settings; Settings → Custom data
-- [ ] P6.8.2 — Reviews: post-purchase request, verified submission, moderation, storefront section, rating structured data
-- [ ] P6.8.3 — Low-stock thresholds and a digest notification
-- [ ] P6.8.4 — Scheduled publishing
-- [ ] Verify — metafield type-validation tests pass; review spam controls are tested
+- [x] P6.8.1 — Metafields: definitions, typed values, Storefront API exposure, use as dynamic sources in theme settings; Settings → Custom data
+- [x] P6.8.2 — Reviews: post-purchase request, verified submission, moderation, storefront section, rating structured data
+- [x] P6.8.3 — Low-stock thresholds and a digest notification
+- [x] P6.8.4 — Scheduled publishing
+- [x] Verify — metafield type-validation tests pass; review spam controls are tested
+
+Notes:
+
+- **Custom data in themes.** A setting of a product or collection template can show a field instead of a value of its own (`{ "metafield": "<key>" }`, storefront §5 rule 12). Other pages have no resource with custom data, so the API refuses it there. Variants' custom data is in the Storefront API, but no theme section shows it yet.
+- **Custom data is not in the product and customer CSV files.** It is changed in the admin and through the API.
+- **Reviews** need the address of an order, so a store without orders has none; there is no import of reviews from elsewhere, and no pictures in them. What looks like spam is judged by rules, not by a service.
+- **Themes.** The reviews section is in the default product template (themes 1.13.0 and 1.1.0). Stores that already have a theme add it in the editor; stars beside titles and on cards appear by themselves.
+- **Low stock** is counted over all of a variant's locations, and told once a day at eight in the store's time.
+- **Scheduled publishing** happens at most ten minutes after the time that was set.
 
 ### P6-WP9 — Second payment provider and adapter kit
 
 **Covers:** PAY-008, CHK-009 · **Depends on:** P4-WP6 · **Needs decision:** D1, D2 · **Spec:** [Commerce flows §5][flows]
 
-- [ ] P6.9.1 — Provider chosen for the launch market and recorded as an ADR
-- [ ] P6.9.2 — Redirect-based payment flow supported in checkout
-- [ ] P6.9.3 — Adapter implemented behind the port
-- [ ] P6.9.4 — Adapter guide and conformance kit documented for further providers
-- [ ] Verify — both providers pass the conformance suite and are offered at checkout
+- [x] P6.9.1 — Provider chosen for the launch market and recorded as an ADR
+- [x] P6.9.2 — Redirect-based payment flow supported in checkout
+- [x] P6.9.3 — Adapter implemented behind the port
+- [x] P6.9.4 — Adapter guide and conformance kit documented for further providers
+- [x] Verify — both providers pass the conformance suite and are offered at checkout
+
+Notes:
+
+- **The provider** is Zibal, and the launch market is Iran first (decisions D1 and D2, 2026-12-25; ADR-024). The redirect flow was already the checkout's, since Zarinpal has it too (P4-WP7). New is that the page on the way out names the store's origin, which Zibal requires.
+- **CHK-009 (wallets)** still has no provider: neither gateway offers one. The port's `wallets` capability is there for the first that does.
+- **Refunds of Zibal payments are recorded by hand.** Its refund service needs a contract and a token that no test account has, so it was not built untested.
+- **Seen on 2026-12-25:** both adapters pass the suite against the providers' real test systems. Skipped as impossible there: other merchants' payments and the list of held payments in Zarinpal's sandbox, and secrecy of the merchant ID in Zibal's, which is public. A live payment was not made: it needs a merchant's account.
 
 ### P6-WP10 — Migration tooling
 
 **Covers:** DAT-001 · **Depends on:** P2-WP7, P6-WP1 · **Spec:** [API design §6.2][api] · [UX §5][ux]
 
-- [ ] P6.10.1 — Mapping layers for the product and customer exports of two common platforms
-- [ ] P6.10.2 — Import wizard with column mapping, dry-run report and a post-import checklist (redirects for old addresses)
-- [ ] Verify — sample exports import with at least 95% field coverage; the gaps are documented
+- [x] P6.10.1 — Mapping layers for the product and customer exports of two common platforms
+- [x] P6.10.2 — Import wizard with column mapping, dry-run report and a post-import checklist (redirects for old addresses)
+- [x] Verify — sample exports import with at least 95% field coverage; the gaps are documented
+
+Notes: The platforms are Shopify and WooCommerce, whose column names are read in English and Persian. Coverage is counted over the cells that say something; the definition, the figures and the gaps are in the [bulk module's README](../../apps/api/src/modules/bulk/README.md#files-of-other-platforms). The exports held to 95% are the repository's own, made after the platforms' documentation and exporters; of the platforms' samples, a Shopify store's export reads at 100%, WooCommerce's at 96.4% and Shopify's customer template at 94.7%. Shopify's newer product template, which fills in every column there is, reads at 75.5%: Google Shopping's feed and parcel measures have no place here. No export of a merchant's real shop was at hand. Stock comes with a product only when the import creates it. A product's old address in WooCommerce is not in its export and is taken from its name, under `/product/`.
 
 ---
 

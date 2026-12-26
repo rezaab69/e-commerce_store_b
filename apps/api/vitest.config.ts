@@ -18,8 +18,9 @@ export default defineConfig({
       include: ['src'],
       exclude: [
         'src/**/*.test.ts',
-        // The modules' READMEs are not code.
+        // The modules' READMEs and sample files are not code.
         'src/**/*.md',
+        'src/**/*.csv',
         // Entry points: they wire real connections and signals; the integration tests and
         // `pnpm dev` run them.
         'src/main.ts',
@@ -70,6 +71,24 @@ export default defineConfig({
         'src/modules/content/infrastructure/postgres-redirects.ts',
         // The domains module's database (domains.int.test.ts).
         'src/modules/domains/infrastructure/postgres-custom-domains.ts',
+        // The databases of Phase 6: segments (segments.int.test.ts), custom data, reviews and
+        // delivery options (catalog-enrichment.int.test.ts, order-operations.int.test.ts), visits and
+        // consent (analytics.int.test.ts, tracking.int.test.ts), abandoned carts, draft orders,
+        // invoices, order reports and product feeds.
+        'src/modules/customers/infrastructure/postgres-segment-repository.ts',
+        'src/modules/customers/infrastructure/segment-conditions.ts',
+        'src/modules/metafields/infrastructure/postgres-metafields.ts',
+        'src/modules/reviews/infrastructure/postgres-reviews.ts',
+        'src/modules/shipping/infrastructure/postgres-delivery-options.ts',
+        'src/modules/analytics/infrastructure/postgres-analytics-store.ts',
+        'src/modules/analytics/infrastructure/postgres-consent-records.ts',
+        'src/modules/analytics/infrastructure/valkey-visit-sessions.ts',
+        'src/modules/cart/infrastructure/postgres-abandoned-carts.ts',
+        'src/modules/checkout/infrastructure/postgres-draft-orders.ts',
+        'src/modules/orders/infrastructure/order-lookups.ts',
+        'src/modules/orders/infrastructure/postgres-invoices.ts',
+        'src/modules/orders/infrastructure/postgres-order-reports.ts',
+        'src/modules/storefront/infrastructure/postgres-product-feeds.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

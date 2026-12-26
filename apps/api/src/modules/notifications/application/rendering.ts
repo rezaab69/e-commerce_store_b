@@ -22,6 +22,7 @@ import {
 } from '../../../runtime/email/layout.ts';
 import type { Notification, Shipment } from './notification.ts';
 import { NOTIFICATIONS, type NotificationType, type StoreLook } from '../domain/notification.ts';
+import { fillTemplate, type TemplateText, type TemplateValues } from '../domain/template.ts';
 
 export interface WrittenEmail extends RenderedEmail {
   readonly subject: string;
@@ -43,8 +44,20 @@ export function emailLanguage(locale: string): EmailLanguage {
 
 type OrderNotification = Exclude<
   Notification,
-  { readonly type: 'sign_in_code' | 'staff_contact_message' }
+  {
+    readonly type:
+      | 'sign_in_code'
+      | 'staff_contact_message'
+      | 'abandoned_checkout'
+      | 'order_invoice'
+      | 'staff_low_stock'
+      | 'review_request';
+  }
 >;
+type InvoiceNotification = Extract<Notification, { readonly type: 'order_invoice' }>;
+type StockNotification = Extract<Notification, { readonly type: 'staff_low_stock' }>;
+type ReviewNotification = Extract<Notification, { readonly type: 'review_request' }>;
+type RecoveryNotification = Extract<Notification, { readonly type: 'abandoned_checkout' }>;
 type ContactNotification = Extract<Notification, { readonly type: 'staff_contact_message' }>;
 type Order = OrderNotification['order'];
 
@@ -125,6 +138,32 @@ class Writer {
     return [{ kind: 'lines', title: this.text(this.t.order.shippingAddress), lines }];
   }
 
+  /** Where and when to collect the order, or how it is brought (FUL-004). */
+  delivery({ shipping }: Order): EmailSection[] {
+    if (shipping === null || shipping.instructions.trim() === '') return [];
+    return [
+      {
+        kind: 'lines',
+        title: shipping.title,
+        lines: shipping.instructions.split('\n').filter((line) => line.trim() !== ''),
+      },
+    ];
+  }
+
+  priced(lines: RecoveryNotification['lines'], title: string): EmailSection {
+    return {
+      kind: 'items',
+      title,
+      items: lines.map(({ title: name, variantTitle, quantity, total }) => ({
+        title: name,
+        details: [variantTitle, this.text(this.t.order.quantity, { quantity })].filter(
+          (detail) => detail !== '',
+        ),
+        amount: this.money(total),
+      })),
+    };
+  }
+
   /** How to pay an order that is not paid yet, such as the account of a bank transfer. */
   payment({ payment, financialStatus }: Order): EmailSection[] {
     if (payment === null || financialStatus !== 'pending') return [];
@@ -157,8 +196,16 @@ class Writer {
   }
 }
 
-type Body = Pick<EmailContent, 'title' | 'paragraphs' | 'action' | 'code' | 'sections' | 'footer'>;
-type Written = Body & { readonly subject: string; readonly loggedSubject?: string };
+type Body = Pick<
+  EmailContent,
+  'title' | 'paragraphs' | 'action' | 'code' | 'sections' | 'footer' | 'unsubscribe'
+>;
+type Written = Body & {
+  readonly subject: string;
+  readonly loggedSubject?: string;
+  /** Said only when it is so, whoever wrote the words above it. */
+  readonly notes?: readonly string[];
+};
 
 /** Only a web address becomes a link, whatever staff wrote. */
 function trackingUrlOf({ trackingUrl }: Shipment): string | null {
@@ -195,9 +242,10 @@ function aboutOrder(writer: Writer, notification: OrderNotification): Written {
         action,
         sections: [
           ...writer.payment(order),
+          ...writer.delivery(order),
           writer.lines(order),
           writer.totals(order),
-          ...writer.address(order),
+          ...(order.shipping?.method === 'pickup' ? [] : writer.address(order)),
         ],
         footer,
       };
@@ -218,15 +266,36 @@ function aboutOrder(writer: Writer, notification: OrderNotification): Written {
         footer,
       };
     }
+    case 'ready_for_pickup': {
+      const words = t.readyForPickup;
+      return {
+        subject: writer.text(words.subject, { name }),
+        title: writer.text(words.title),
+        paragraphs: [writer.text(words.body, { name })],
+        action,
+        sections: [...writer.delivery(order), ...writer.shipment(notification.shipment)],
+        footer,
+      };
+    }
+    case 'staff_capture_reminder': {
+      const words = t.staffCaptureReminder;
+      const values = { name, total: writer.money(order.totals.total) };
+      return {
+        subject: writer.text(words.subject, values),
+        title: writer.text(words.title, values),
+        paragraphs: [writer.text(words.body, values)],
+        action: { label: writer.text(t.staffNewOrder.view), url },
+        sections: [writer.totals(order)],
+        footer: writer.text(t.staffNewOrder.footer),
+      };
+    }
     case 'order_cancelled': {
       const words = t.orderCancelled;
       return {
         subject: writer.text(words.subject, { name }),
         title: writer.text(words.title),
-        paragraphs: [
-          writer.text(words.body, { name, reason: notification.reason }),
-          ...(holdsMoney(order) ? [writer.text(words.refund)] : []),
-        ],
+        paragraphs: [writer.text(words.body, { name, reason: notification.reason })],
+        notes: holdsMoney(order) ? [writer.text(words.refund)] : [],
         action,
         sections: [writer.lines(order), writer.totals(order)],
         footer,
@@ -238,10 +307,8 @@ function aboutOrder(writer: Writer, notification: OrderNotification): Written {
       return {
         subject: writer.text(words.subject, { name }),
         title: writer.text(words.title, { amount }),
-        paragraphs: [
-          writer.text(words.body, { name, amount }),
-          ...(notification.refund.method === 'provider' ? [writer.text(words.provider)] : []),
-        ],
+        paragraphs: [writer.text(words.body, { name, amount })],
+        notes: notification.refund.method === 'provider' ? [writer.text(words.provider)] : [],
         action,
         sections: [writer.totals(order)],
         footer,
@@ -257,10 +324,8 @@ function aboutOrder(writer: Writer, notification: OrderNotification): Written {
       return {
         subject: writer.text(words.subject, values),
         title: writer.text(words.title, values),
-        paragraphs: [
-          writer.text(words.body, values),
-          ...(order.financialStatus === 'pending' ? [writer.text(words.unpaid)] : []),
-        ],
+        paragraphs: [writer.text(words.body, values)],
+        notes: order.financialStatus === 'pending' ? [writer.text(words.unpaid)] : [],
         action: { label: writer.text(words.view), url },
         sections: [
           writer.lines(order),
@@ -307,8 +372,106 @@ function contactMessage(writer: Writer, { name, email, message }: ContactNotific
   };
 }
 
+/** What a shopper left at the checkout (CHK-010). */
+function abandonedCheckout(writer: Writer, notification: RecoveryNotification): Written {
+  const words = writer.t.abandonedCheckout;
+  const { lines, value, discountCode, url, unsubscribeUrl } = notification;
+  return {
+    subject: writer.text(words.subject),
+    title: writer.text(words.title),
+    paragraphs: [
+      writer.text(words.body),
+      ...(discountCode === null ? [] : [writer.text(words.discount, { code: discountCode })]),
+    ],
+    action: { label: writer.text(words.action), url },
+    sections: [
+      writer.priced(lines, writer.text(words.items)),
+      {
+        kind: 'totals',
+        rows: [{ label: writer.text(writer.t.order.subtotal), amount: writer.money(value) }],
+      },
+    ],
+    footer: writer.text(words.footer),
+    unsubscribe: { label: writer.text(words.unsubscribe), url: unsubscribeUrl },
+  };
+}
+
+/** What staff prepared, and where its customer pays it (ORD-008). */
+function orderInvoice(writer: Writer, notification: InvoiceNotification): Written {
+  const words = writer.t.orderInvoice;
+  const { name, lines, total, message, url } = notification;
+  return {
+    subject: writer.text(words.subject, { name }),
+    title: writer.text(words.title),
+    paragraphs: [writer.text(words.body)],
+    // Staff's own words to this customer, whatever the store says to all.
+    notes: message.split(/\n\s*\n/).filter((paragraph) => paragraph.trim() !== ''),
+    action: { label: writer.text(words.action), url },
+    sections: [
+      writer.priced(lines, writer.text(writer.t.order.items)),
+      {
+        kind: 'totals',
+        rows: [
+          { label: writer.text(writer.t.order.total), amount: writer.money(total), strong: true },
+        ],
+      },
+    ],
+    footer: writer.text(words.footer),
+  };
+}
+
+/** What is running out (INV-005). */
+function lowStock(writer: Writer, { items, count, url }: StockNotification): Written {
+  const words = writer.t.staffLowStock;
+  return {
+    subject: writer.text(words.subject),
+    title: writer.text(words.title),
+    paragraphs: [writer.text(words.body)],
+    notes: count > items.length ? [writer.text(words.more, { count: count - items.length })] : [],
+    action: { label: writer.text(words.action), url },
+    sections: [
+      {
+        kind: 'items',
+        title: writer.text(words.items),
+        items: items.map(({ title, variantTitle, available }) => ({
+          title,
+          details: variantTitle === '' ? [] : [variantTitle],
+          amount: writer.text(words.left, { available }),
+        })),
+      },
+    ],
+    footer: writer.text(writer.t.staffNewOrder.footer),
+  };
+}
+
+/** What they think of what they bought (CAT-011). */
+function reviewRequest(writer: Writer, notification: ReviewNotification): Written {
+  const words = writer.t.reviewRequest;
+  const { orderName: name, products, url, unsubscribeUrl } = notification;
+  return {
+    subject: writer.text(words.subject),
+    title: writer.text(words.title),
+    paragraphs: [writer.text(words.body, { name })],
+    action: { label: writer.text(words.action), url },
+    sections: [{ kind: 'lines', title: writer.text(words.items), lines: products }],
+    footer: writer.text(writer.t.abandonedCheckout.footer),
+    unsubscribe: {
+      label: writer.text(writer.t.abandonedCheckout.unsubscribe),
+      url: unsubscribeUrl,
+    },
+  };
+}
+
 function writtenOf(writer: Writer, notification: Notification): Written {
   switch (notification.type) {
+    case 'order_invoice':
+      return orderInvoice(writer, notification);
+    case 'staff_low_stock':
+      return lowStock(writer, notification);
+    case 'review_request':
+      return reviewRequest(writer, notification);
+    case 'abandoned_checkout':
+      return abandonedCheckout(writer, notification);
     case 'sign_in_code':
       return signInCode(writer, notification.code);
     case 'staff_contact_message':
@@ -319,7 +482,66 @@ function writtenOf(writer: Writer, notification: Notification): Written {
     case 'shipping_confirmation':
     case 'shipping_update':
     case 'staff_new_order':
+    case 'staff_capture_reminder':
+    case 'ready_for_pickup':
       return aboutOrder(writer, notification);
+  }
+}
+
+/** What the variables of a template stand for in this email (`TEMPLATE_VARIABLES`). */
+function valuesOf(writer: Writer, look: StoreLook, notification: Notification): TemplateValues {
+  const store_name = look.storeName;
+  switch (notification.type) {
+    case 'sign_in_code':
+      return { store_name, code: notification.code };
+    case 'staff_contact_message':
+      return { store_name, sender_name: notification.name, sender_email: notification.email };
+    case 'abandoned_checkout':
+      return {
+        store_name,
+        cart_total: writer.money(notification.value),
+        discount_code: notification.discountCode ?? '',
+      };
+    case 'order_invoice':
+      return {
+        store_name,
+        order_name: notification.name,
+        order_total: writer.money(notification.total),
+      };
+    case 'staff_low_stock':
+      return { store_name, product_count: String(notification.count) };
+    case 'review_request':
+      return {
+        store_name,
+        order_name: notification.orderName,
+        customer_name: notification.customerName,
+      };
+    case 'ready_for_pickup':
+    case 'staff_capture_reminder':
+    case 'order_confirmation':
+    case 'order_cancelled':
+    case 'order_refunded':
+    case 'shipping_confirmation':
+    case 'shipping_update':
+    case 'staff_new_order': {
+      const { order } = notification;
+      return {
+        store_name,
+        order_name: order.name,
+        order_total: writer.money(order.totals.total),
+        customer_name: customerOf(order),
+        pickup_instructions: order.shipping?.instructions ?? '',
+        ...('shipment' in notification
+          ? {
+              tracking_company: notification.shipment.trackingCompany,
+              tracking_number: notification.shipment.trackingNumber,
+            }
+          : {}),
+        ...('refund' in notification
+          ? { refund_amount: writer.money(notification.refund.amount) }
+          : {}),
+      };
+    }
   }
 }
 
@@ -327,16 +549,45 @@ export function audienceOf(type: NotificationType): 'shopper' | 'staff' {
   return NOTIFICATIONS[type];
 }
 
+/** The store's words in the place of the platform's; the log never keeps a sign-in code. */
+function inWordsOf(
+  template: TemplateText | null,
+  written: Written,
+  values: TemplateValues,
+): Written {
+  if (template === null) return written;
+  const { subject: loggedSubject } = fillTemplate(template, { ...values, code: '' });
+  return { ...written, ...fillTemplate(template, values), loggedSubject };
+}
+
 export function writeEmail(
   notification: Notification,
   look: StoreLook,
   language: EmailLanguage,
-  { test = false }: { readonly test?: boolean } = {},
+  {
+    test = false,
+    template = null,
+  }: {
+    readonly test?: boolean;
+    /** The store's own words. */
+    readonly template?: TemplateText | null;
+  } = {},
 ): WrittenEmail {
   const writer = new Writer(look, language);
-  const { subject, loggedSubject, ...body } = writtenOf(writer, notification);
+  const {
+    subject,
+    loggedSubject,
+    notes = [],
+    ...body
+  } = inWordsOf(
+    template,
+    writtenOf(writer, notification),
+    template === null ? {} : valuesOf(writer, look, notification),
+  );
   const { html, text } = renderEmailLayout({
     ...body,
+    paragraphs: [...body.paragraphs, ...notes],
+    signature: look.footer,
     locale: language.locale,
     linkHint: writer.text(writer.t.layout.linkHint),
     brand: {

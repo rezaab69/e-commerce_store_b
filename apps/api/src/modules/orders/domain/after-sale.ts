@@ -16,6 +16,8 @@ interface AfterSale {
   readonly order: OrderState;
   readonly lines: readonly LineUnits[];
   readonly refunds: readonly { readonly status: 'pending' | 'succeeded' | 'failed' }[];
+  /** What was asked of a held payment, until its provider has answered. */
+  readonly paymentAction: 'capture' | 'void' | null;
 }
 
 export type AfterSaleAction = OrderAction | 'fulfill' | 'refund';
@@ -48,7 +50,7 @@ export function refundedUnits(
 const isRefundPending = ({ refunds }: Pick<AfterSale, 'refunds'>): boolean =>
   refunds.some(({ status }) => status === 'pending');
 
-export const canFulfill = ({ order, lines }: Omit<AfterSale, 'refunds'>): boolean =>
+export const canFulfill = ({ order, lines }: Pick<AfterSale, 'order' | 'lines'>): boolean =>
   order.status === 'open' && lines.some((line) => fulfillableOf(line) > 0);
 
 /** Also of a cancelled order: its money was the shopper's. */
@@ -65,7 +67,9 @@ export function afterSaleActionsOf(
 ): readonly AfterSaleAction[] {
   const isPending = isRefundPending(whole);
   return [
-    ...actionsOf(whole.order),
+    ...actionsOf(whole.order).filter(
+      (action) => whole.paymentAction === null || (action !== 'capture' && action !== 'void'),
+    ),
     ...(!isPending && canFulfill(whole) ? (['fulfill'] as const) : []),
     ...(!isPending && canRefund(whole.order, money) ? (['refund'] as const) : []),
   ];

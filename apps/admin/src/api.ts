@@ -3,13 +3,23 @@
 // the store, so that switching stores never shows another store's data.
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
+  ABANDONED_CHECKOUT_ROUTES,
+  ANALYTICS_ROUTES,
+  PRODUCT_FEED_ROUTES,
+  TRACKING_SETTINGS_ROUTES,
   AUTH_ROUTES,
   BULK_ROUTES,
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
   DISCOUNT_ROUTES,
+  DRAFT_ORDER_ROUTES,
+  INVOICE_SETTINGS_ROUTES,
+  METAFIELD_ROUTES,
+  REVIEW_ROUTES,
+  REVIEW_SETTINGS_ROUTES,
   NOTIFICATION_ROUTES,
+  ORDER_DOCUMENT_ROUTES,
   ORDER_ROUTES,
   PAYMENT_ROUTES,
   SHIPPING_ROUTES,
@@ -24,6 +34,7 @@ import {
   DOMAIN_ROUTES,
   REDIRECT_ROUTES,
   SAMPLE_DATA_ROUTES,
+  SEGMENT_ROUTES,
   SETTINGS_ROUTES,
   STAFF_ROUTES,
   SYSTEM_ROUTES,
@@ -50,7 +61,18 @@ const ADMIN_ROUTES = [
   ...COLLECTION_ROUTES,
   ...NOTIFICATION_ROUTES,
   ...ORDER_ROUTES,
+  ...ORDER_DOCUMENT_ROUTES,
+  ...DRAFT_ORDER_ROUTES,
+  ...INVOICE_SETTINGS_ROUTES,
+  ...METAFIELD_ROUTES,
+  ...REVIEW_ROUTES,
+  ...REVIEW_SETTINGS_ROUTES,
+  ...ABANDONED_CHECKOUT_ROUTES,
+  ...ANALYTICS_ROUTES,
+  ...TRACKING_SETTINGS_ROUTES,
+  ...PRODUCT_FEED_ROUTES,
   ...CUSTOMER_ROUTES,
+  ...SEGMENT_ROUTES,
   ...DISCOUNT_ROUTES,
   ...PAYMENT_ROUTES,
   ...SHIPPING_ROUTES,
@@ -81,6 +103,8 @@ export type MeStore = Me['stores'][number];
 
 /** What an operation of the API answers. */
 export type Answer<K extends keyof AdminApi> = Awaited<ReturnType<AdminApi[K]>>;
+
+export type DraftOrder = Answer<'getDraftOrder'>;
 
 /** The options of one admin query, as `queryOptions` gives them: the data type is on the key. */
 export type AdminQuery<TData, TKey extends QueryKey> = UnusedSkipTokenOptions<
@@ -142,6 +166,16 @@ export function customerAccountsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'customer-accounts'] as const,
     queryFn: ({ signal }) => api.getCustomerAccountsSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export function trackingSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getTrackingSettings'>, readonly ['stores', string, 'settings', 'tracking']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'tracking'] as const,
+    queryFn: ({ signal }) => api.getTrackingSettings({ params: { storeId } }, { signal }),
   });
 }
 
@@ -232,6 +266,22 @@ export function notificationTemplatesQuery(
 
 export type NotificationType = Answer<'previewNotification'>['type'];
 
+export function emailTemplateQuery(
+  api: AdminApi,
+  storeId: string,
+  type: NotificationType,
+  locale: string,
+): AdminQuery<
+  Answer<'getEmailTemplate'>,
+  readonly ['stores', string, 'notifications', 'template', NotificationType, string]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'notifications', 'template', type, locale] as const,
+    queryFn: ({ signal }) =>
+      api.getEmailTemplate({ params: { storeId, type, locale } }, { signal }),
+  });
+}
+
 export function notificationPreviewQuery(
   api: AdminApi,
   storeId: string,
@@ -319,6 +369,54 @@ export function shippingZonesQuery(
     queryKey: ['stores', storeId, 'shipping-zones'] as const,
     queryFn: ({ signal }) =>
       api.listShippingZones({ params: { storeId }, query: { limit: 100 } }, { signal }),
+  });
+}
+
+export function deliveryOptionsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listDeliveryOptions'>, readonly ['stores', string, 'delivery-options']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'delivery-options'] as const,
+    queryFn: ({ signal }) => api.listDeliveryOptions({ params: { storeId } }, { signal }),
+  });
+}
+
+export function invoiceSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getInvoiceSettings'>, readonly ['stores', string, 'settings', 'invoices']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'invoices'] as const,
+    queryFn: ({ signal }) => api.getInvoiceSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+export type MetafieldDefinition = Answer<'listMetafieldDefinitions'>['data'][number];
+export type Review = Answer<'listReviews'>['data'][number];
+
+/** The fields of the store's own (CAT-010), of every kind of record. */
+export function metafieldDefinitionsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<
+  Answer<'listMetafieldDefinitions'>,
+  readonly ['stores', string, 'metafields', 'definitions']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'metafields', 'definitions'] as const,
+    queryFn: ({ signal }) =>
+      api.listMetafieldDefinitions({ params: { storeId }, query: {} }, { signal }),
+  });
+}
+
+export function reviewSettingsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getReviewSettings'>, readonly ['stores', string, 'settings', 'reviews']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'settings', 'reviews'] as const,
+    queryFn: ({ signal }) => api.getReviewSettings({ params: { storeId } }, { signal }),
   });
 }
 
@@ -516,9 +614,24 @@ export function orderQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'orders', orderId] as const,
     queryFn: ({ signal }) => api.getOrder({ params: { storeId, orderId } }, { signal }),
-    // A refund the provider has not answered yet is watched until it has (P4-WP9).
+    // What the provider has not answered yet, a refund or a held payment, is watched until it has.
     refetchInterval: ({ state }) =>
-      state.data?.refunds.some(({ status }) => status === 'pending') === true ? 2_000 : false,
+      state.data?.refunds.some(({ status }) => status === 'pending') === true ||
+      (state.data?.paymentAction ?? null) !== null
+        ? 2_000
+        : false,
+  });
+}
+
+/** A draft order (ORD-008). */
+export function draftOrderQuery(
+  api: AdminApi,
+  storeId: string,
+  draftOrderId: string,
+): AdminQuery<DraftOrder, readonly ['stores', string, 'draft-orders', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'draft-orders', draftOrderId] as const,
+    queryFn: ({ signal }) => api.getDraftOrder({ params: { storeId, draftOrderId } }, { signal }),
   });
 }
 
@@ -546,6 +659,37 @@ export function customerQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'customers', customerId] as const,
     queryFn: ({ signal }) => api.getCustomer({ params: { storeId, customerId } }, { signal }),
+  });
+}
+
+export type CustomerEvent = Answer<'listCustomerEvents'>['data'][number];
+
+export type Segment = Answer<'getSegment'>;
+
+/** A page of the store's customer segments (CUS-004). */
+export function segmentsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listSegments'>,
+): AdminQuery<
+  Answer<'listSegments'>,
+  readonly ['stores', string, 'segments', 'list', ListQuery<'listSegments'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'segments', 'list', query] as const,
+    queryFn: ({ signal }) => api.listSegments({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function segmentQuery(
+  api: AdminApi,
+  storeId: string,
+  segmentId: string,
+): AdminQuery<Segment, readonly ['stores', string, 'segments', string]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'segments', segmentId] as const,
+    queryFn: ({ signal }) => api.getSegment({ params: { storeId, segmentId } }, { signal }),
   });
 }
 

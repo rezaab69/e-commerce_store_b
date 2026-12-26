@@ -18,6 +18,7 @@ import {
   listStorefrontCollections,
   listStorefrontProducts,
   listStorefrontRecommendations,
+  listStorefrontReviews,
   listStorefrontSitemapEntries,
   type RouteInput,
   type RouteReplyBody,
@@ -26,12 +27,13 @@ import {
   SITEMAP_PAGE_SIZE,
   suggestStorefrontSearch,
 } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, notFoundError, type Uuid } from '@sb/core';
+import { z } from 'zod';
 
 import { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { type Cacheable, cacheable } from '../../../runtime/http/cacheable.ts';
 import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/http/endpoint.ts';
-import { encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
+import { decodeCursor, encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
 import { ShownContent, ShownPolicies } from '../../content/index.ts';
@@ -44,9 +46,16 @@ import {
   imagesBody,
   productBody,
   productTags,
+  ratingBody,
+  reviewBody,
   summaryBody,
 } from './storefront-bodies.ts';
-import { GetCheckoutSettings, GetCustomerAccounts, StorefrontDoor } from '../../tenancy/index.ts';
+import {
+  GetCheckoutSettings,
+  GetCustomerAccounts,
+  GetTrackingSettings,
+  StorefrontDoor,
+} from '../../tenancy/index.ts';
 import {
   cursorKeyOf,
   cursorValuesOf,
@@ -60,6 +69,8 @@ import {
 
 type Answer<T extends Parameters<typeof Endpoint>[0]> = Promise<Cacheable<RouteReplyBody<T, 200>>>;
 
+const REVIEW_SORT = 'createdAt:desc';
+const REVIEW_POSITION = z.tuple([z.coerce.date(), z.uuid()]);
 const LAST_PAGE = { nextCursor: null, hasMore: false };
 
 function found<T>(value: T | null, what: string): T {
@@ -84,6 +95,7 @@ export class StorefrontController {
   readonly #menus: StorefrontMenus;
   readonly #accounts: GetCustomerAccounts;
   readonly #checkout: GetCheckoutSettings;
+  readonly #tracking: GetTrackingSettings;
   readonly #policies: ShownPolicies;
   readonly #content: ShownContent;
   readonly #door: StorefrontDoor;
@@ -95,6 +107,7 @@ export class StorefrontController {
     @Inject(StorefrontMenus) menus: StorefrontMenus,
     @Inject(GetCustomerAccounts) accounts: GetCustomerAccounts,
     @Inject(GetCheckoutSettings) checkout: GetCheckoutSettings,
+    @Inject(GetTrackingSettings) tracking: GetTrackingSettings,
     @Inject(ShownPolicies) policies: ShownPolicies,
     @Inject(ShownContent) content: ShownContent,
     @Inject(StorefrontDoor) door: StorefrontDoor,
@@ -104,6 +117,7 @@ export class StorefrontController {
     this.#policies = policies;
     this.#accounts = accounts;
     this.#checkout = checkout;
+    this.#tracking = tracking;
     this.#reads = reads;
     this.#themes = themes;
     this.#units = units;
@@ -124,12 +138,13 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const { theme, accounts, checkout, policies, door } = await this.#units.run(
+    const { theme, accounts, checkout, tracking, policies, door } = await this.#units.run(
       context,
       async () => ({
         theme: await this.#themes.published(),
         accounts: await this.#accounts.execute(),
         checkout: await this.#checkout.execute(),
+        tracking: await this.#tracking.execute(),
         policies: await this.#policies.types(),
         door: await this.#door.current(profile.id),
       }),
@@ -163,6 +178,12 @@ export class StorefrontController {
           orderNotes: checkout.orderNotes,
           marketingOptIn: checkout.marketingOptIn,
           termsRequired: checkout.termsRequired,
+        },
+        tracking: {
+          consent: tracking.consent,
+          googleAnalyticsId: tracking.googleAnalyticsId,
+          metaPixelId: tracking.metaPixelId,
+          tagManagerId: tracking.tagManagerId,
         },
         policies: [...policies],
         home: { ...door.home },
@@ -274,6 +295,31 @@ export class StorefrontController {
     const page = found(await this.#reads.product(caller.context, reference), 'Product');
     const body = productBody(page, caller.profile.currencyCode);
     return this.#answer(caller, body, productTags([body]));
+  }
+
+  @Endpoint(listStorefrontReviews)
+  async reviews(
+    @CurrentStorefront() caller: StorefrontCaller,
+    @ContractInput() { params, query }: RouteInput<typeof listStorefrontReviews>,
+  ): Answer<typeof listStorefrontReviews> {
+    const position = orProblem(decodeCursor(query.cursor, REVIEW_SORT, REVIEW_POSITION));
+    const { productId, reviews, rating } = found(
+      await this.#reads.reviews(caller.context, referenceOf('product', params.productHandle), {
+        // Verified boundary: the cursor's schema checked that the identifier is a UUID.
+        after: position === null ? null : { at: position[0], id: position[1] as Uuid },
+        limit: query.limit + 1,
+      }),
+      'Product',
+    );
+    const { data, page } = pageOf(reviews, query.limit, REVIEW_SORT, ({ createdAt, id }) => [
+      createdAt.toISOString(),
+      id,
+    ]);
+    return this.#answer(
+      caller,
+      { data: data.map(reviewBody), page, rating: ratingBody(rating) },
+      productTags([{ id: encodeTypeId(ID_PREFIXES.product, productId) }]),
+    );
   }
 
   @Endpoint(listStorefrontRecommendations)

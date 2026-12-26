@@ -5,6 +5,8 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { z } from 'zod';
 
+import { contractProse } from './contract-prose.ts';
+
 /** Settings of the development server, not of the app: see .env.example. */
 const devServerEnv = z.object({
   API_PROXY_TARGET: envUrl({ protocols: ['http', 'https'] }).default('http://127.0.0.1:4000'),
@@ -33,6 +35,7 @@ export default defineConfig(({ mode }) => {
       }),
       react(),
       tailwindcss(),
+      contractProse(),
     ],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },

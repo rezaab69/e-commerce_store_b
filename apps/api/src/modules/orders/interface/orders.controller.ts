@@ -7,6 +7,8 @@ import {
   archiveOrder,
   calculateOrderRefund,
   cancelOrder,
+  captureOrderPayment,
+  createOrderDocument,
   createOrderComment,
   fulfillOrder,
   getOrder,
@@ -20,6 +22,7 @@ import {
   unarchiveOrder,
   updateFulfillment,
   updateOrder,
+  voidOrderPayment,
 } from '@sb/contracts';
 import {
   type AppError,
@@ -42,6 +45,7 @@ import { IdentityAccounts } from '../../identity/index.ts';
 import { MediaAccess } from '../../media/index.ts';
 import type { OrderView } from '../application/changes.ts';
 import { FulfillOrders } from '../application/fulfilling.ts';
+import { OrderDocuments } from '../application/documents.ts';
 import { ManageOrders } from '../application/managing.ts';
 import type { OrderActor, TimelineEntry } from '../application/ports.ts';
 import { RefundOrders } from '../application/refunding.ts';
@@ -91,6 +95,7 @@ export class OrdersController {
   readonly #refunds: RefundOrders;
   readonly #media: MediaAccess;
   readonly #accounts: IdentityAccounts;
+  readonly #documents: OrderDocuments;
 
   constructor(
     @Inject(ManageOrders) orders: ManageOrders,
@@ -98,12 +103,14 @@ export class OrdersController {
     @Inject(RefundOrders) refunds: RefundOrders,
     @Inject(MediaAccess) media: MediaAccess,
     @Inject(IdentityAccounts) accounts: IdentityAccounts,
+    @Inject(OrderDocuments) documents: OrderDocuments,
   ) {
     this.#orders = orders;
     this.#sending = sending;
     this.#refunds = refunds;
     this.#media = media;
     this.#accounts = accounts;
+    this.#documents = documents;
   }
 
   async #body(view: OrderView): Promise<OrderBody> {
@@ -119,6 +126,23 @@ export class OrdersController {
     const staff = entries.flatMap(({ actor }) => (actor.type === 'user' ? [actor.id] : []));
     const names = staff.length === 0 ? new Map() : await this.#accounts.byIds([...new Set(staff)]);
     return entries.map((entry) => orderEventBody(entry, names));
+  }
+
+  @Endpoint(createOrderDocument)
+  async document(
+    @CurrentStore() { storeId }: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof createOrderDocument>,
+  ): Promise<RouteReplyBody<typeof createOrderDocument, 200>> {
+    const { documentType } = params;
+    const { filename, content } = orProblem(
+      await this.#documents.make(storeId, orderUuid(params.orderId), documentType),
+    );
+    noteAudit({ document: documentType });
+    return {
+      filename,
+      contentType: 'application/pdf',
+      content: Buffer.from(content).toString('base64'),
+    };
   }
 
   @Endpoint(listOrders)
@@ -196,6 +220,24 @@ export class OrdersController {
     @ContractInput() { params }: RouteInput<typeof markOrderPaid>,
   ): Promise<OrderBody> {
     return this.#acted(await this.#orders.markPaid(orderUuid(params.orderId), actorOf(store)));
+  }
+
+  @Endpoint(captureOrderPayment)
+  async capture(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof captureOrderPayment>,
+  ): Promise<OrderBody> {
+    const id = orderUuid(params.orderId);
+    return this.#acted(await this.#orders.askOfPayment(id, 'capture', actorOf(store)));
+  }
+
+  @Endpoint(voidOrderPayment)
+  async giveUp(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof voidOrderPayment>,
+  ): Promise<OrderBody> {
+    const id = orderUuid(params.orderId);
+    return this.#acted(await this.#orders.askOfPayment(id, 'void', actorOf(store)));
   }
 
   @Endpoint(fulfillOrder)

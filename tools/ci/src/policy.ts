@@ -56,6 +56,14 @@ export const LICENSE_POLICY: LicensePolicy = {
         'version after the original, neither of which the platform does. Each package keeps ' +
         'its license file.',
     },
+    {
+      package: '@fontsource/*',
+      license: 'OFL-1.1',
+      reason:
+        'The fonts of invoices and packing slips (P6.7.1), of which the PDF files hold the ' +
+        'letters they use. The SIL Open Font License says that documents made with the fonts ' +
+        'are free of its terms; the packages are bundled unmodified, with their license files.',
+    },
   ],
 };
 

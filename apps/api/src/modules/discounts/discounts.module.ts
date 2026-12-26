@@ -4,6 +4,12 @@ import type { Clock, IdGenerator } from '@sb/core';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, CatalogProducts, CatalogWorkerModule } from '../catalog/index.ts';
+import {
+  CustomerNames,
+  CustomerSegments,
+  CustomersModule,
+  CustomersWorkerModule,
+} from '../customers/index.ts';
 import { TenancyModule } from '../tenancy/index.ts';
 import { DiscountUseCases } from './application/discounts.ts';
 import type { DiscountDependencies } from './application/ports.ts';
@@ -11,15 +17,27 @@ import { CartDiscounts, DiscountRedemptions } from './application/redeeming.ts';
 import { discountRepositoryOf } from './infrastructure/postgres-discount-repository.ts';
 import { DiscountsController } from './interface/discounts.controller.ts';
 
-const inject = [CLOCK, ID_GENERATOR, UnitOfWork, CatalogProducts];
+const inject = [CLOCK, ID_GENERATOR, UnitOfWork, CatalogProducts, CustomerSegments, CustomerNames];
 
 function dependencies(
   clock: Clock,
   ids: IdGenerator,
   units: UnitOfWork,
   catalog: CatalogProducts,
+  segments: CustomerSegments,
+  names: CustomerNames,
 ): DiscountDependencies {
-  return { clock, ids, discounts: discountRepositoryOf(units), catalog };
+  return {
+    clock,
+    ids,
+    discounts: discountRepositoryOf(units),
+    catalog,
+    audience: {
+      segmentNames: (wanted) => segments.names(wanted),
+      customerNames: (wanted) => names.of(wanted),
+      segmentsOf: (customerId, among) => segments.of(customerId, among),
+    },
+  };
 }
 
 /** Uses claimed, kept and released, in the open unit of work: for the checkout (P4-WP7). */
@@ -32,7 +50,7 @@ const redemptionsProvider = {
 
 /** The discounts module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, TenancyModule],
+  imports: [CatalogModule, CustomersModule, TenancyModule],
   controllers: [DiscountsController],
   providers: [
     {
@@ -56,7 +74,7 @@ export class DiscountsModule {}
 
 /** The discounts module of the worker, where payments whose shopper never returned complete. */
 @Module({
-  imports: [CatalogWorkerModule],
+  imports: [CatalogWorkerModule, CustomersWorkerModule],
   providers: [redemptionsProvider],
   exports: [DiscountRedemptions],
 })

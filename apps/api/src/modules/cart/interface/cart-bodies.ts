@@ -45,7 +45,7 @@ function discountBody({
   amount,
 }: CartDiscountView): CartBody['discounts'][number] {
   return {
-    code,
+    code: code ?? '',
     title,
     kind,
     applicable: refusal === null,
@@ -66,18 +66,23 @@ export function imageIdsOf(view: CartView): readonly Uuid[] {
 export function shippingOfferBody({
   cart,
   shipping,
+  shippingRate,
 }: CartView): RouteReplyBody<typeof listCartShippingRates, 200> {
   if (shipping.kind === 'rates') {
     const { currencyCode: currency, shippingRateCode } = cart;
     return {
       status: 'available',
-      rates: shipping.rates.map(({ code, name, amount, deliveryEstimate }) => ({
-        code,
-        name,
-        amount: { amount, currency },
-        deliveryEstimate,
-        selected: code === shippingRateCode,
-      })),
+      rates: shipping.rates.map(
+        ({ code, name, amount, deliveryEstimate, method, instructions }) => ({
+          code,
+          name,
+          amount: { amount, currency },
+          deliveryEstimate,
+          selected: code === (shippingRate?.code ?? shippingRateCode),
+          method,
+          instructions,
+        }),
+      ),
     };
   }
   return { status: shipping.kind === 'unavailable' ? shipping.reason : shipping.kind, rates: [] };
@@ -94,7 +99,7 @@ export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): 
       quantity: line.quantity,
       properties: line.properties.map(({ name, value }) => ({ name, value })),
       variantId: encodeTypeId(ID_PREFIXES.variant, line.variantId),
-      productHandle: variant?.productHandle ?? null,
+      productHandle: line.custom === null ? (variant?.productHandle ?? null) : null,
       productTitle: variant?.productTitle ?? line.productTitle,
       variantTitle: variant?.title ?? line.variantTitle,
       sku: variant?.sku ?? null,
@@ -107,11 +112,13 @@ export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): 
       discount: moneyBody(amounts.discount),
       total: moneyBody(amounts.total),
       availability: availabilityBody(availability),
+      isCustom: line.custom !== null,
     };
   });
   return {
     id: encodeTypeId(ID_PREFIXES.cart, cart.id),
     status: cart.status === 'expired' ? 'active' : cart.status,
+    isPrepared: cart.isPrepared,
     currency,
     note: cart.note,
     attributes: cart.attributes.map(({ name, value }) => ({ name, value })),
@@ -131,8 +138,12 @@ export function cartBody(view: CartView, images: ReadonlyMap<Uuid, MediaView>): 
             name: view.shippingRate.name,
             amount: { amount: view.shippingRate.amount, currency },
             deliveryEstimate: view.shippingRate.deliveryEstimate,
+            method: view.shippingRate.method,
           },
-    discounts: view.discounts.map(discountBody),
+    discounts: view.discounts.filter(({ code }) => code !== null).map(discountBody),
+    automaticDiscounts: view.discounts.flatMap(({ code, title, kind, amount }) =>
+      code === null && kind !== null ? [{ title, kind, amount: moneyBody(amount) }] : [],
+    ),
     totals: {
       subtotal: moneyBody(totals.subtotal),
       discountTotal: moneyBody(totals.discountTotal),

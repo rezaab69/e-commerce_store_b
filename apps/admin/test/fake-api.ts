@@ -6,7 +6,7 @@ import { type Problem, ROLE_DEFINITIONS } from '@sb/contracts';
 import { applyPatch } from '@sb/core';
 import { vi } from 'vitest';
 
-import type { AdminApi, Answer, Me, MeStore } from '../src/api.ts';
+import type { AdminApi, Answer, DraftOrder, Me, MeStore } from '../src/api.ts';
 
 const SUFFIX = '01h455vb4pex5vsknk084sn0';
 
@@ -68,6 +68,8 @@ const OWNER_PERMISSIONS = [
   'orders:refund',
   'customers:read',
   'customers:write',
+  'customers:export',
+  'analytics:read',
   'discounts:read',
   'discounts:write',
   'payments:manage',
@@ -607,6 +609,7 @@ export const PAYMENT_METHODS = {
     enabled: true,
     instructions: '',
     credentialsHint: '05be',
+    canHoldPayments: false,
     ...TIMES,
   },
   cash: {
@@ -617,6 +620,7 @@ export const PAYMENT_METHODS = {
     enabled: false,
     instructions: 'Have the exact amount ready.',
     credentialsHint: null,
+    canHoldPayments: false,
     ...TIMES,
   },
 } satisfies Record<string, Answer<'getPaymentProvider'>>;
@@ -673,6 +677,20 @@ export const SHIPPING_ZONE: Answer<'getShippingZone'> = {
   ],
 };
 
+export const PICKUP: Answer<'createDeliveryOption'> = {
+  id: 'dopt_01h455vb4pex5vsknk084sn02q',
+  kind: 'pickup',
+  name: 'Collect in store',
+  price: { amount: 0 },
+  instructions: 'Marktplatz 1, every day until 18:00',
+  countryCode: '',
+  regionCode: '',
+  cities: [],
+  postalPrefixes: [],
+  minOrderAmount: 0,
+  isActive: true,
+};
+
 export const CUSTOMER_ADDRESS: Answer<'createCustomerAddress'> = {
   id: 'addr_01h455vb4pex5vsknk084sn02q',
   firstName: 'Ada',
@@ -706,6 +724,48 @@ export const CUSTOMER: Answer<'getCustomer'> = {
   note: 'Prefers brass.',
   addresses: [CUSTOMER_ADDRESS],
 };
+
+export const SEGMENT: Answer<'getSegment'> = {
+  id: 'seg_01h455vb4pex5vsknk084sn02q',
+  name: 'Big spenders',
+  match: 'all',
+  conditions: [
+    { field: 'totalSpent', relation: 'at_least', value: 50_000 },
+    { field: 'location', relation: 'is', value: 'US-CA' },
+  ],
+  customersCount: 12,
+  countedAt: '2026-12-25T09:25:00.000Z',
+  createdAt: '2026-12-01T09:00:00.000Z',
+  updatedAt: '2026-12-01T09:00:00.000Z',
+  version: 2,
+};
+
+export const CUSTOMER_EVENTS: Answer<'listCustomerEvents'>['data'] = [
+  {
+    id: 'cev_01h455vb4pex5vsknk084sn02t',
+    type: 'order_placed',
+    message: null,
+    data: { orderId: 'ord_01h455vb4pex5vsknk084sn02q', orderName: '#1001' },
+    actor: { type: 'shopper', name: null },
+    createdAt: '2026-12-20T09:30:00.000Z',
+  },
+  {
+    id: 'cev_01h455vb4pex5vsknk084sn02s',
+    type: 'comment',
+    message: 'Wants an invoice',
+    data: {},
+    actor: { type: 'user', name: 'Grace' },
+    createdAt: '2026-11-03T09:00:00.000Z',
+  },
+  {
+    id: 'cev_01h455vb4pex5vsknk084sn02r',
+    type: 'subscribed',
+    message: null,
+    data: { source: 'account' },
+    actor: { type: 'shopper', name: null },
+    createdAt: '2026-11-02T09:00:00.000Z',
+  },
+];
 
 const EUR = (amount: number) => ({ amount, currency: 'EUR' });
 
@@ -750,10 +810,18 @@ export const ORDER: Answer<'getOrder'> = {
       tax: EUR(760),
       total: EUR(4_760),
       taxes: [{ title: 'MwSt', rate: '19', amount: EUR(760) }],
+      isCustom: false,
     },
   ],
   discounts: [{ code: 'TEN', title: 'Ten off', amount: EUR(500) }],
-  shipping: { title: 'Standard', amount: EUR(490), discount: EUR(0), tax: EUR(0) },
+  shipping: {
+    title: 'Standard',
+    amount: EUR(490),
+    discount: EUR(0),
+    tax: EUR(0),
+    method: 'shipping',
+    instructions: '',
+  },
   taxes: [{ title: 'MwSt', rate: '19', amount: EUR(760) }],
   totals: {
     subtotal: EUR(4_500),
@@ -777,6 +845,8 @@ export const ORDER: Answer<'getOrder'> = {
   },
   billingAddress: null,
   payment: { provider: 'cash_on_delivery', name: 'Cash on delivery' },
+  paymentAction: null,
+  captureBefore: null,
   transactions: [],
   fulfillments: [],
   refunds: [],
@@ -784,6 +854,72 @@ export const ORDER: Answer<'getOrder'> = {
   cancelReason: null,
   actions: ['cancel', 'archive', 'mark_paid', 'fulfill'],
   updatedAt: '2026-12-20T09:30:00.000Z',
+};
+
+/** A draft order with a product at the catalog's price and an item of the merchant's own. */
+export const DRAFT_ORDER: DraftOrder = {
+  id: 'dord_01h455vb4pex5vsknk084sn02q',
+  name: '#D7',
+  status: 'open',
+  email: 'ada@example.com',
+  customerName: 'Ada Byron',
+  itemCount: 3,
+  total: EUR(5_750),
+  order: null,
+  version: 2,
+  createdAt: '2026-12-21T09:30:00.000Z',
+  updatedAt: '2026-12-21T09:40:00.000Z',
+  customerId: null,
+  phone: '',
+  shippingAddress: null,
+  billingAddress: null,
+  note: '',
+  lines: [
+    {
+      id: 'cl_01h455vb4pex5vsknk084sn02q',
+      variantId: 'var_01h455vb4pex5vsknk084sn02q',
+      title: 'Desk lamp',
+      variantTitle: 'Brass',
+      sku: 'LAMP-1',
+      image: null,
+      quantity: 2,
+      price: EUR(2_250),
+      hasOwnPrice: false,
+      taxable: true,
+      requiresShipping: true,
+      total: EUR(4_500),
+      isAvailable: true,
+    },
+    {
+      id: 'cl_01h455vb4pex5vsknk084sn03q',
+      variantId: null,
+      title: 'Gift wrapping',
+      variantTitle: '',
+      sku: null,
+      image: null,
+      quantity: 1,
+      price: EUR(350),
+      hasOwnPrice: true,
+      taxable: true,
+      requiresShipping: false,
+      total: EUR(350),
+      isAvailable: true,
+    },
+  ],
+  shipping: { name: 'Courier', price: EUR(900) },
+  totals: {
+    subtotal: EUR(4_850),
+    discountTotal: EUR(0),
+    shippingTotal: EUR(900),
+    taxTotal: EUR(0),
+    total: EUR(5_750),
+    taxesIncluded: false,
+    calculationVersion: 1,
+  },
+  message: '',
+  sentAt: null,
+  openedAt: null,
+  paymentUrl: `https://northwind.example.com/cart/cart_01h455vb4pex5vsknk084sn02q#${'a'.repeat(43)}`,
 };
 
 export const ORDER_PLACED: Answer<'createOrderComment'> = {
@@ -795,9 +931,92 @@ export const ORDER_PLACED: Answer<'createOrderComment'> = {
   createdAt: '2026-12-20T09:30:00.000Z',
 };
 
+/** Two days with their two days before; what is asked for a day is answered for these. */
+export const OVERVIEW: Answer<'getAnalyticsOverview'> = {
+  from: '2026-12-24',
+  to: '2026-12-25',
+  previousFrom: '2026-12-22',
+  previousTo: '2026-12-23',
+  currency: 'USD',
+  sales: {
+    current: { amount: 150_000, currency: 'USD' },
+    previous: { amount: 100_000, currency: 'USD' },
+  },
+  orders: { current: 12, previous: 16 },
+  averageOrderValue: {
+    current: { amount: 12_500, currency: 'USD' },
+    previous: { amount: 6_250, currency: 'USD' },
+  },
+  sessions: { current: 400, previous: 0 },
+  conversionBps: { current: 300, previous: null },
+  days: [
+    { date: '2026-12-24', sales: { amount: 60_000, currency: 'USD' }, orders: 5, sessions: 150 },
+    { date: '2026-12-25', sales: { amount: 90_000, currency: 'USD' }, orders: 7, sessions: 250 },
+  ],
+  previousDays: [
+    { date: '2026-12-22', sales: { amount: 40_000, currency: 'USD' }, orders: 6, sessions: 0 },
+    { date: '2026-12-23', sales: { amount: 60_000, currency: 'USD' }, orders: 10, sessions: 0 },
+  ],
+  funnel: {
+    sessions: 400,
+    viewedProduct: 200,
+    addedToCart: 50,
+    startedCheckout: 20,
+    purchased: 12,
+  },
+  topProducts: [
+    {
+      productId: 'prod_01h455vb4pex5vsknk084sn02q',
+      title: 'Paper lantern',
+      quantity: 9,
+      sales: { amount: 90_000, currency: 'USD' },
+    },
+  ],
+  topSources: [
+    { source: 'instagram', sessions: 260 },
+    { source: 'direct', sessions: 100 },
+    { source: 'blog.example.org', sessions: 40 },
+  ],
+};
+
+const ABANDONED_CHECKOUTS: Answer<'listAbandonedCheckouts'>['data'] = [
+  {
+    id: 'cart_01jcz7m3k8e4rt5v6w7x8y9zab',
+    email: 'grace@example.com',
+    customerName: '',
+    status: 'open',
+    lines: [
+      { title: 'Paper lantern', variantTitle: 'Large', quantity: 2 },
+      { title: 'Candle', variantTitle: '', quantity: 1 },
+    ],
+    value: { amount: 5_300, currency: 'USD' },
+    recoveryEmail: 'no_consent',
+    openedAt: null,
+    abandonedAt: '2026-12-24T10:00:00.000Z',
+    order: null,
+  },
+  {
+    id: 'cart_01jcz7m3k8e4rt5v6w7x8y9zac',
+    email: 'ada@example.com',
+    customerName: 'Ada Lovelace',
+    status: 'recovered',
+    lines: [{ title: 'Candle', variantTitle: '', quantity: 3 }],
+    value: { amount: 1_500, currency: 'USD' },
+    recoveryEmail: 'sent',
+    openedAt: '2026-12-24T12:00:00.000Z',
+    abandonedAt: '2026-12-24T09:00:00.000Z',
+    order: { id: ORDER.id, name: ORDER.name, total: ORDER.total },
+  },
+];
+
 export const DISCOUNT: Answer<'getDiscount'> = {
   id: 'disc_01h455vb4pex5vsknk084sn02q',
   code: 'LAMPS15',
+  automatic: false,
+  buyXGetY: null,
+  eligibility: { type: 'everyone' },
+  priority: 0,
+  combinesWith: [],
   title: 'Winter lamps',
   value: { kind: 'percentage', percentageBps: 1_250 },
   target: { type: 'products', items: [{ id: IDS.product, title: 'Desk lamp' }] },
@@ -913,12 +1132,40 @@ export const PRODUCT: Answer<'getProduct'> = {
   templateSuffix: null,
   seo: { title: null, description: null },
   publishedAt: '2026-12-01T10:00:00.000Z',
+  publishAt: null,
   options: [],
   variants: [VARIANT],
   media: [{ id: IDS.media, position: 1, alt: null, width: 1200, height: 1200, image: IMAGE }],
   createdAt: '2026-12-01T10:00:00.000Z',
   updatedAt: '2026-12-02T10:00:00.000Z',
   version: 4,
+};
+
+/** A field the store added to its products (CAT-010). */
+export const CARE_FIELD: Answer<'listMetafieldDefinitions'>['data'][number] = {
+  id: 'mfd_01h455vb4pex5vsknk084sn02q',
+  ownerType: 'product',
+  key: 'care',
+  type: 'text',
+  name: 'Care',
+  description: 'How to keep it well',
+  rules: { min: null, max: null, choices: [] },
+  isVisible: true,
+  version: 3,
+};
+
+export const REVIEW: Answer<'listReviews'>['data'][number] = {
+  id: 'rev_01h455vb4pex5vsknk084sn02q',
+  status: 'pending',
+  rating: 4,
+  title: 'Bright',
+  body: 'A lovely lamp.\nSee https://lamps.example',
+  authorName: 'Ada',
+  suspicions: ['link'],
+  product: { id: IDS.product, title: 'Brass desk lamp' },
+  order: { id: 'ord_01h455vb4pex5vsknk084sn02q', name: '#1001' },
+  createdAt: '2026-12-20T10:00:00.000Z',
+  updatedAt: '2026-12-20T10:00:00.000Z',
 };
 
 /** A product as lists show it. */
@@ -990,6 +1237,7 @@ export const IMPORT_JOB: Answer<'getBulkJob'> = {
   kind: 'product_import',
   status: 'succeeded',
   dryRun: false,
+  source: 'storebuilder',
   filename: 'lamps.csv',
   filters: {},
   progress: { current: 40, total: 40 },
@@ -1014,6 +1262,7 @@ export const EXPORT_JOB: Answer<'getBulkJob'> = {
   kind: 'product_export',
   status: 'running',
   dryRun: false,
+  source: null,
   filename: null,
   filters: { vendor: 'Lumen' },
   progress: { current: 100, total: null },
@@ -1088,6 +1337,14 @@ export const networkError = (): ApiError =>
 type Operations = { -readonly [K in keyof AdminApi]: ReturnType<typeof vi.fn<AdminApi[K]>> };
 
 /** The confirmation of the order, sent. */
+export const NOTIFICATION_SETTINGS = {
+  senderName: '',
+  logoId: null,
+  color: '',
+  footer: '',
+  version: 1,
+};
+
 export const EMAIL_MESSAGE: Answer<'listEmailMessages'>['data'][number] = {
   id: 'msg_01h455vb4pex5vsknk084sn02q',
   type: 'order_confirmation',
@@ -1115,14 +1372,34 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getMe: () => Promise.resolve(me()),
     getStore: () => Promise.resolve(STORE),
     getGeneralSettings: () => Promise.resolve(GENERAL),
+    getTrackingSettings: () =>
+      Promise.resolve({
+        consent: 'where_required',
+        googleAnalyticsId: '',
+        metaPixelId: '',
+        tagManagerId: '',
+        version: 1,
+      }),
+    listProductFeeds: () =>
+      Promise.resolve({
+        data: (['google', 'meta'] as const).map((channel) => ({
+          channel,
+          enabled: false,
+          url: `https://northwind.example.com/feeds/${channel}.xml`,
+          generatedAt: null,
+          items: 0,
+          skipped: 0,
+          failedAt: null,
+        })),
+      }),
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
-    getNotificationSettings: () => Promise.resolve({ senderName: '', version: 1 }),
-    getNotificationPreferences: () => Promise.resolve({ newOrder: true }),
+    getNotificationSettings: () => Promise.resolve(NOTIFICATION_SETTINGS),
+    getNotificationPreferences: () => Promise.resolve({ newOrder: true, lowStock: true }),
     listNotificationTemplates: () =>
       Promise.resolve({
         data: [
-          { type: 'order_confirmation', audience: 'shopper' },
-          { type: 'staff_new_order', audience: 'staff' },
+          { type: 'order_confirmation', audience: 'shopper', customizedLocales: ['fa'] },
+          { type: 'staff_new_order', audience: 'staff', customizedLocales: [] },
         ],
       }),
     listEmailMessages: () => Promise.resolve(page([EMAIL_MESSAGE])),
@@ -1132,12 +1409,38 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       Promise.resolve({ data: [PAYMENT_METHODS.zarinpal, PAYMENT_METHODS.cash] }),
     listTaxRates: () =>
       Promise.resolve({ data: [...TAX_RATES], page: { nextCursor: null, hasMore: false } }),
+    listDeliveryOptions: () => Promise.resolve({ data: [PICKUP] }),
+    getReviewSettings: () =>
+      Promise.resolve({
+        requestEmails: false,
+        requestAfterDays: 14,
+        moderation: 'all',
+        version: 1,
+      }),
+    listReviews: () => Promise.resolve(page([REVIEW])),
+    listMetafieldDefinitions: () => Promise.resolve({ data: [CARE_FIELD] }),
+    getProductMetafields: () =>
+      Promise.resolve({ data: [{ definition: CARE_FIELD, value: 'Dust it' }] }),
+    getVariantMetafields: () => Promise.resolve({ data: [] }),
+    getCollectionMetafields: () => Promise.resolve({ data: [] }),
+    getCustomerMetafields: () => Promise.resolve({ data: [] }),
+    getOrderMetafields: () => Promise.resolve({ data: [] }),
+    getInvoiceSettings: () =>
+      Promise.resolve({ numbering: 'order', prefix: '', taxId: '', footer: '', version: 1 }),
+    listDraftOrders: () => Promise.resolve(page([DRAFT_ORDER])),
+    getDraftOrder: () => Promise.resolve(DRAFT_ORDER),
     listShippingZones: () =>
       Promise.resolve({ data: [SHIPPING_ZONE], page: { nextCursor: null, hasMore: false } }),
     listCustomers: () =>
       Promise.resolve({ data: [CUSTOMER], page: { nextCursor: null, hasMore: false } }),
     getCustomer: () => Promise.resolve(CUSTOMER),
+    listCustomerEvents: () => Promise.resolve(page(CUSTOMER_EVENTS)),
+    listSegments: () => Promise.resolve(page([SEGMENT])),
+    getSegment: () => Promise.resolve(SEGMENT),
+    countSegmentMatches: () => Promise.resolve({ count: 12 }),
     listOrders: () => Promise.resolve(page([ORDER])),
+    getAnalyticsOverview: () => Promise.resolve(OVERVIEW),
+    listAbandonedCheckouts: () => Promise.resolve(page(ABANDONED_CHECKOUTS)),
     getOrder: () => Promise.resolve(ORDER),
     listOrderEvents: () => Promise.resolve(page([ORDER_PLACED])),
     listDiscounts: () => Promise.resolve(page([DISCOUNT])),

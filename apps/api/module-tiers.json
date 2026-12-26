@@ -17,6 +17,7 @@
     ["cart"],
     ["orders"],
     ["checkout"],
+    ["metafields", "reviews"],
     ["notifications", "search", "analytics", "webhooks", "bulk", "storefront"]
   ]
 }

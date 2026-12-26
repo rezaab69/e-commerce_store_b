@@ -18,6 +18,8 @@ import {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  metafieldDefinitionChanged,
+  metafieldsChanged,
   pageCreated,
   pageDeleted,
   pageUpdated,
@@ -26,6 +28,7 @@ import {
   productDeleted,
   productUpdated,
   redirectsChanged,
+  reviewChanged,
   storeStatusChanged,
   storeUpdated,
   themePublished,
@@ -60,6 +63,9 @@ export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   domainVerified,
   domainRemoved,
   domainPrimaryChanged,
+  metafieldsChanged,
+  metafieldDefinitionChanged,
+  reviewChanged,
 ]);
 
 export interface Invalidation {
@@ -92,6 +98,19 @@ export async function invalidationOf(
   return tags.length === 0 ? null : { tags, storeTag };
 }
 
+/** A variant is shown with its product. One that is gone left it, and that announced itself. */
+async function tagsOfVariant(
+  variantId: string,
+  productsOfVariants: InvalidationDependencies['productsOfVariants'],
+): Promise<CacheTag[]> {
+  const decoded = decodeTypeId(ID_PREFIXES.variant, variantId);
+  if (!decoded.ok) throw new InvalidationRefused(`${variantId} is not a variant identifier`);
+  const product = (await productsOfVariants([decoded.value])).get(decoded.value);
+  return product === undefined
+    ? []
+    : [cacheTags.product(encodeTypeId(ID_PREFIXES.product, product))];
+}
+
 async function tagsOf(
   event: EventEnvelope,
   storeTag: CacheTag,
@@ -101,7 +120,9 @@ async function tagsOf(
     case storeUpdated.type:
     case storeStatusChanged.type:
     case policyUpdated.type:
-      // A policy too: every page and the checkout link to those that are written.
+    case metafieldDefinitionChanged.type:
+      // A policy too: every page and the checkout link to those that are written. A field of the
+      // merchant's own can be of any product.
       return [storeTag];
     case productCreated.type:
     case productUpdated.type:
@@ -109,16 +130,19 @@ async function tagsOf(
       const { productId } = productDeleted.data.pick({ productId: true }).parse(event.data);
       return [cacheTags.product(productId)];
     }
-    case inventoryLevelChanged.type: {
-      const { variantId } = inventoryLevelChanged.data.parse(event.data);
-      const decoded = decodeTypeId(ID_PREFIXES.variant, variantId);
-      if (!decoded.ok) throw new InvalidationRefused(`${variantId} is not a variant identifier`);
-      const product = (await productsOfVariants([decoded.value])).get(decoded.value);
-      // A variant that is gone left its product, which announced that change itself.
-      return product === undefined
-        ? []
-        : [cacheTags.product(encodeTypeId(ID_PREFIXES.product, product))];
+    case reviewChanged.type:
+      return [cacheTags.product(reviewChanged.data.parse(event.data).productId)];
+    case metafieldsChanged.type: {
+      const { ownerType, ownerId } = metafieldsChanged.data.parse(event.data);
+      if (ownerType === 'product') return [cacheTags.product(ownerId)];
+      if (ownerType === 'collection') return [cacheTags.collection(ownerId)];
+      return tagsOfVariant(ownerId, productsOfVariants);
     }
+    case inventoryLevelChanged.type:
+      return tagsOfVariant(
+        inventoryLevelChanged.data.parse(event.data).variantId,
+        productsOfVariants,
+      );
     case collectionCreated.type:
     case collectionUpdated.type:
     case collectionDeleted.type: {

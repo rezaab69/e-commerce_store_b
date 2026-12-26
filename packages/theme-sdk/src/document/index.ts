@@ -37,6 +37,7 @@ export {
   resolveTemplate,
   resolveThemeSettings,
   type SkippedInstance,
+  usesSources,
 } from './resolve.ts';
 export {
   addBlock,
@@ -100,4 +101,12 @@ export type {
   TextDescriptor,
   VisibleIf,
 } from '../settings.ts';
+export {
+  hasSources,
+  isSourceValue,
+  SOURCE_TYPES,
+  type SourceData,
+  sourceKeyOf,
+  type SourceValue,
+} from '../sources.ts';
 export { checkValue, isResourceId, type ValueContext, type ValueProblem } from '../values.ts';

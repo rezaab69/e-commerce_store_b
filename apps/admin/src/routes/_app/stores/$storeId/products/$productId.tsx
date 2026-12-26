@@ -8,6 +8,10 @@ import { inventoryLevelsQuery, productQuery } from '../../../../../api.ts';
 import { ProductEditor } from '../../../../../catalog/product-editor.tsx';
 import { useCatalogConventions } from '../../../../../catalog/use-conventions.ts';
 import { RouteError } from '../../../../../components/route-states.tsx';
+import {
+  MetafieldsSection,
+  VariantMetafields,
+} from '../../../../../metafields/metafields-section.tsx';
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { useStoreDetails } from '../../../../../stores/use-store-formatters.ts';
@@ -58,16 +62,27 @@ function ProductLoader(): JSX.Element {
       </LoadingState>
     );
   }
+  const { id, variants } = product.data;
   return (
-    <ProductEditor
-      // Another product starts a new form; refetches never replace what is being edited.
-      key={product.data.id}
-      api={api}
-      store={store}
-      product={product.data}
-      onHand={onHand}
-      conventions={conventions}
-      domain={details.data?.primaryDomain ?? null}
-    />
+    <div className="flex flex-col gap-6 pb-24">
+      <ProductEditor
+        // Another product starts a new form; refetches never replace what is being edited.
+        key={id}
+        api={api}
+        store={store}
+        product={product.data}
+        onHand={onHand}
+        conventions={conventions}
+        domain={details.data?.primaryDomain ?? null}
+      />
+      <MetafieldsSection
+        key={`fields of ${id}`}
+        api={api}
+        store={store}
+        ownerType="product"
+        ownerId={id}
+      />
+      <VariantMetafields key={`variants of ${id}`} api={api} store={store} variants={variants} />
+    </div>
   );
 }

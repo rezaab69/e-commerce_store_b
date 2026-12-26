@@ -3,7 +3,13 @@
 // security apply. A level is changed only while it is locked (`lockLevels`, `FOR UPDATE`), and its
 // ledger row is written in the same transaction; the runtime role cannot change a ledger row.
 import type { Uuid } from '@sb/core';
-import { inventoryLevels, inventoryMovements, inventoryReservations, locations } from '@sb/db';
+import {
+  inventoryLevels,
+  inventoryMovements,
+  inventoryReservations,
+  locations,
+  lowStockNotices,
+} from '@sb/db';
 import { and, eq, gt, inArray, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
@@ -86,6 +92,9 @@ function movementOf(row: MovementRow): MovementRecord {
 
 const LOCATION_ORDER = [locations.createdAt, locations.id];
 const MOVEMENT_ORDER = [inventoryMovements.createdAt, inventoryMovements.id];
+
+/** Rows per statement: PostgreSQL takes 65,535 parameters. */
+const NOTICES_CHUNK = 5_000;
 
 class PostgresInventoryRepository extends TenantRepository implements InventoryRepository {
   async defaultLocation(): Promise<LocationRecord | null> {
@@ -257,6 +266,45 @@ class PostgresInventoryRepository extends TenantRepository implements InventoryR
       )
       .groupBy(inventoryLevels.variantId);
     return new Map(rows.map(({ variantId, available }) => [variantId as Uuid, available]));
+  }
+
+  async lowStockNotices(digestId: Uuid | null): Promise<readonly { readonly variantId: Uuid }[]> {
+    const rows = await this.tx
+      .select({ variantId: lowStockNotices.variantId })
+      .from(lowStockNotices)
+      .where(
+        and(
+          this.ofStore(lowStockNotices.storeId),
+          digestId === null ? undefined : eq(lowStockNotices.digestId, digestId),
+        ),
+      );
+    return rows.map(({ variantId }) => ({ variantId: variantId as Uuid }));
+  }
+
+  async noteLowStock(digestId: Uuid, variantIds: readonly Uuid[], now: Date): Promise<void> {
+    for (let start = 0; start < variantIds.length; start += NOTICES_CHUNK) {
+      await this.tx
+        .insert(lowStockNotices)
+        .values(
+          variantIds
+            .slice(start, start + NOTICES_CHUNK)
+            .map((variantId) => ({ storeId: this.storeId, variantId, digestId, noticedAt: now })),
+        )
+        .onConflictDoNothing({ target: [lowStockNotices.storeId, lowStockNotices.variantId] });
+    }
+  }
+
+  async forgetLowStock(variantIds: readonly Uuid[]): Promise<void> {
+    for (let start = 0; start < variantIds.length; start += NOTICES_CHUNK) {
+      await this.tx
+        .delete(lowStockNotices)
+        .where(
+          and(
+            this.ofStore(lowStockNotices.storeId),
+            inArray(lowStockNotices.variantId, variantIds.slice(start, start + NOTICES_CHUNK)),
+          ),
+        );
+    }
   }
 
   async recordMovement(movement: MovementRecord): Promise<void> {

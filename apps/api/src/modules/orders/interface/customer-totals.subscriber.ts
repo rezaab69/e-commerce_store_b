@@ -8,22 +8,36 @@ import {
   orderPlaced,
   orderRefunded,
 } from '@sb/contracts';
-import { decodeTypeId, ID_PREFIXES } from '@sb/core';
+import { decodeTypeId, ID_PREFIXES, parseTypeId } from '@sb/core';
 import { UnrecoverableError } from 'bullmq';
 
 import type { EventSubscriber } from '../../../runtime/events/subscriber.ts';
 import type { OrderCustomers } from '../../customers/index.ts';
 import type { OrderRepository } from '../application/ports.ts';
 
+/** What the customer's timeline tells of an order (CUS-004); that it was paid is in the order's. */
+const NEWS: Readonly<
+  Record<string, 'order_placed' | 'order_cancelled' | 'order_refunded' | undefined>
+> = {
+  [orderPlaced.type]: 'order_placed',
+  [orderCancelled.type]: 'order_cancelled',
+  [orderRefunded.type]: 'order_refunded',
+};
+
+function actorOf({ actor }: EventEnvelope): Parameters<OrderCustomers['tell']>[1]['actor'] {
+  const id = actor.id === null ? null : parseTypeId(actor.id);
+  return { type: actor.type, id: id?.ok === true ? id.value.uuid : null };
+}
+
 export class CustomerTotalsSubscriber implements EventSubscriber {
   readonly name = 'orders.customer_totals';
   readonly events = [orderPlaced, orderPaid, orderCancelled, orderRefunded];
   readonly #orders: () => Pick<OrderRepository, 'find' | 'totalsOf'>;
-  readonly #customers: Pick<OrderCustomers, 'recount'>;
+  readonly #customers: Pick<OrderCustomers, 'recount' | 'tell'>;
 
   constructor(
     orders: () => Pick<OrderRepository, 'find' | 'totalsOf'>,
-    customers: Pick<OrderCustomers, 'recount'>,
+    customers: Pick<OrderCustomers, 'recount' | 'tell'>,
   ) {
     this.#orders = orders;
     this.#customers = customers;
@@ -38,5 +52,15 @@ export class CustomerTotalsSubscriber implements EventSubscriber {
     const customerId = found?.order.customerId ?? null;
     if (customerId === null) return;
     await this.#customers.recount(customerId, () => this.#orders().totalsOf(customerId));
+    const news = NEWS[event.type];
+    if (news === undefined || found === null) return;
+    await this.#customers.tell(customerId, {
+      type: news,
+      orderId: id.value,
+      orderName: found.order.name,
+      key: event.id,
+      at: new Date(event.occurredAt),
+      actor: actorOf(event),
+    });
   }
 }

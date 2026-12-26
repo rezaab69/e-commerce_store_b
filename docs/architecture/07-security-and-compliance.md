@@ -52,7 +52,7 @@ The baseline is OWASP ASVS Level 2 (NFR-SEC-01). This document names the control
 | T12 | **Injection** | Parameterized queries only; validated, allow-listed sort and filter fields; no dynamic SQL from input |
 | T13 | **Domain takeover** — claiming someone else's domain, or dangling DNS after removal | Ownership proof by a TXT record with the store's own secret; one verified store per hostname, held by a unique index; the platform's, private and blocked names (`DOMAINS_BLOCKED`) refused; release on removal, when the store closes, and three days after the proof is gone (P5-WP7; infrastructure §5). The edge gets certificates only for hostnames with a store |
 | T14 | **Resource exhaustion** by one tenant or an attacker | Edge WAF and rate limits; per-store API limits and job concurrency caps; query timeouts; bounded lists; CDN caching |
-| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch (the launch refuses otherwise, P5-WP9); abuse signals and takedown workflow; per-store outbound email limits (since P4-WP10 a test email goes only to whoever asks for it, 20 per store and hour); spam protection on forms (P5-WP6: limits per address and store, and a hidden field) |
+| T15 | **Platform abuse** — phishing or fraudulent stores, spam through forms and email | Bot-protected sign-up; verified email before launch (the launch refuses otherwise, P5-WP9); abuse signals and takedown workflow; per-store outbound email limits (since P4-WP10 a test email goes only to whoever asks for it, 20 per store and hour); reviews only by whoever holds the address of a delivered order, one for each product, held back for staff or when they look like spam, and shown as plain text without links (P6-WP8); spam protection on forms (P5-WP6: limits per address and store, and a hidden field) |
 | T16 | **Insider misuse** | Least-privilege staff roles; single sign-on with MFA; impersonation with reason, time limit and audit; alerts on unusual access |
 | T17 | **Secret leakage** in code, logs or responses | Secret manager; envelope encryption; log redaction with tests; secret scanning; write-only credential fields |
 | T18 | **Supply-chain compromise** | Lockfile and pinned versions; dependency scanning; restricted install scripts; software bill of materials; minimal, non-root container images |
@@ -104,7 +104,8 @@ The threat model is reviewed at the start of every phase that adds a new surface
 - The admin, a high-privilege surface, never renders merchant-authored HTML unsanitized.
 - Redirect targets are validated against an allow-list to prevent open redirects.
 - **Emails of a store** (P4-WP10): every value is escaped by the layout, and a tracking address becomes a link only when it is `http(s)`. The admin shows a preview in a frame with an empty `sandbox`: no scripts, no origin. Reports in the bounce mailbox come from anyone, so they are only looked up by the `Message-ID` they quote and change nothing but the status of that email.
-- Merchant-editable email templates use logic-less templating: variables only, no code execution; header values are validated.
+- **Merchant-editable email templates** (P6-WP6) have variables and nothing else: a `{{name}}` of a fixed list per email is replaced by its value in one pass, so a value that looks like a variable stays text. There is no expression, no loop and no access to an object. The result goes through the layout, which escapes it; markup a merchant writes is shown as it is written. A subject with a line break or a control character is refused when it is saved, and line breaks in values are flattened when it is sent, so no header can be added.
+- **Links to a draft order** (P6-WP7) carry an HMAC of the cart under a key of their own. Whoever has one can see and pay the order, as with an order's page, and can change nothing the store agreed to.
 
 ### 6.2 Browser protections
 
@@ -211,6 +212,8 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Outbox events | 30 days after publication | Partition dropped |
 | Provider notification payloads · email log · form submissions | 90 days | Deleted; the email log nightly (`scheduled.email_log_cleanup`) |
 | Analytics events (raw) | 14 months; aggregates are kept | Partition dropped |
+| Records of cookie consent | 2 years | Deleted nightly (`scheduled.consent_cleanup`) |
+| Visits under way (Valkey) · the daily salt of visitor pseudonyms | 30 minutes after the last page · 2 days | Expired; nobody can then tell whose a pseudonym was |
 | Import and export files | 7 days | Deleted |
 | Application logs · traces | 30 days · 14 days | Expired |
 | Database backups | 35 days | Expired |
@@ -224,8 +227,9 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | **Agreements** | Terms of service, privacy policy, data-processing agreement, acceptable-use policy and cookie policy, with versioned acceptance records (DAT-003) |
 | **Sub-processors** | A published list (hosting, email, payments, error tracking), updated before a new one is used |
 | **Data-subject rights** | Merchants fulfil shopper requests with built-in export and erasure tools (CUS-006). Erasure anonymizes order records that must legally be kept, and propagates to the search index and analytics |
-| **Consent** | Marketing consent is stored with time and source; every marketing email has one-click unsubscribe. Cookie consent is recorded per visitor by category (SFR-011) |
-| **Analytics** | First-party and pseudonymous: no raw IP addresses stored, no cross-site identifiers, no third-party cookies set by the platform |
+| **Consent** | Marketing consent is stored with time and source; every marketing email has one-click unsubscribe (RFC 8058) through a link whose token is an HMAC over the store and the customer: opening it changes nothing, and a request from elsewhere can only withdraw (P6-WP1). Cookie consent has two categories, statistics and marketing, and is recorded per visitor (SFR-011; P6-WP5). Where the law asks for consent first, nothing that is not necessary leaves a page before a yes, the platform's own counting included; elsewhere visitors can refuse at any time, and a browser with Global Privacy Control has refused. The region is read from the browser's time zone, so that every visitor gets the same cached page and no address is looked up; a zone that is not known to be elsewhere counts as one where consent comes first. Refusing is as easy as accepting, and “Privacy choices” is at the foot of every page |
+| **Analytics** | First-party and pseudonymous: no raw IP addresses stored, no cross-site identifiers, no third-party cookies set by the platform, and no cookie at all for counting (P6-WP4). A visitor is an HMAC of the store, their address and their browser under a salt that is made anew each day and gone after two; a visit lives in Valkey for half an hour. Crawlers are not counted |
+| **Pixels of merchants** (SFR-012) | Chosen by identifier, never as code; loaded in the browser only with the consent of their category (Tag Manager, whose tags can be anything, needs both). Never on the checkout or an account page. An order's page, whose address is a secret, frames a page of the store with an address that says nothing, sends no referrer, and tells it once what was bought, without the shopper's details |
 | **Minimization** | Collect only what a feature needs; personal-data columns are tagged, which drives export, erasure and redaction |
 | **Location** | Data is stored in the region chosen in decision D3. Regional cells are the path to data-residency requirements |
 

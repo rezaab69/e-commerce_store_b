@@ -48,6 +48,10 @@ export interface EmailContent {
   readonly linkHint: string;
   readonly sections?: readonly EmailSection[] | undefined;
   readonly footer: string;
+  /** Of the store's business, in lines under the footer; empty for none. */
+  readonly signature?: string | undefined;
+  /** How to get no more of these: in every marketing email. */
+  readonly unsubscribe?: { readonly label: string; readonly url: string } | undefined;
   /** Without one the email is the platform's own, and carries no name above the title. */
   readonly brand?: EmailBrand | undefined;
 }
@@ -108,6 +112,11 @@ function actionHtml(content: EmailContent): string {
   ].join('');
 }
 
+function unsubscribeHtml({ unsubscribe }: EmailContent): string {
+  if (unsubscribe === undefined) return '';
+  return `<br><a href="${escape(unsubscribe.url)}" style="color:#52606d">${escape(unsubscribe.label)}</a>`;
+}
+
 function brandHtml({ brand }: EmailContent): string {
   if (brand === undefined) return '';
   const { name, url, logo } = brand;
@@ -116,6 +125,12 @@ function brandHtml({ brand }: EmailContent): string {
       ? escape(name)
       : `<img src="${escape(logo.url)}" alt="${escape(name)}" width="${String(logo.width)}" height="${String(logo.height)}" style="display:block;border:0;max-width:100%">`;
   return `<p style="${STYLE.brand}"><a href="${escape(url)}" style="color:#1f2933;text-decoration:none">${shown}</a></p>\n`;
+}
+
+function signatureHtml({ signature = '' }: EmailContent): string {
+  if (signature === '') return '';
+  const lines = signature.split('\n').map(escape).join('<br>');
+  return `\n<p style="${STYLE.footer}">${lines}</p>`;
 }
 
 /** Names and addresses may be in another direction than the email: each is laid out by its own. */
@@ -206,7 +221,7 @@ export function renderEmailLayout(content: EmailContent): RenderedEmail {
 ${brandHtml(content)}<h1 style="${STYLE.title}">${escape(content.title)}</h1>
 ${paragraphs}
 ${codeHtml(content)}${actionHtml(content)}${sections.map((section) => `\n${sectionHtml(section)}`).join('')}
-<p style="${STYLE.footer}">${escape(content.footer)}</p>
+<p style="${STYLE.footer}">${escape(content.footer)}${unsubscribeHtml(content)}</p>${signatureHtml(content)}
 </td></tr>
 </table>
 </td></tr>
@@ -221,6 +236,13 @@ ${codeHtml(content)}${actionHtml(content)}${sections.map((section) => `\n${secti
   }
   lines.push(...sections.flatMap(sectionText), '--');
   if (content.brand !== undefined) lines.push(`${content.brand.name}: ${content.brand.url}`);
-  lines.push(content.footer, '');
+  lines.push(content.footer);
+  if (content.unsubscribe !== undefined) {
+    lines.push(`${content.unsubscribe.label}: ${content.unsubscribe.url}`);
+  }
+  if (content.signature !== undefined && content.signature !== '') {
+    lines.push('', content.signature);
+  }
+  lines.push('');
   return { html, text: lines.join('\n') };
 }

@@ -26,6 +26,7 @@ export {
   type CartNoticeText,
   parseCartAnswer,
   type ShownCart,
+  type ShownAutomaticDiscount,
   type ShownCartDiscountCode,
   type ShownCartLine,
 } from '../client/cart.ts';

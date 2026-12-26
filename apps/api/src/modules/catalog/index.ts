@@ -23,3 +23,5 @@ export type {
   ImportOutcome,
   ProductImport,
 } from './application/product-transfer.ts';
+export { PublishProductsProcessor } from './interface/publish-products.processor.ts';
+export { PUBLISH_PRODUCTS_SCHEDULE } from './catalog.tokens.ts';

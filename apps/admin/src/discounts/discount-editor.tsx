@@ -1,7 +1,8 @@
-// A discount's page (DSC-001, DSC-002; P4.5.5): the code, what it takes off and off what, its
-// conditions, limits and dates, and how often it was used. A new discount has the same form.
+// A discount's page (DSC-001 to DSC-005; P4.5.5, P6-WP2): its code or that it applies by itself, what it
+// takes off and off what, whom it is for, its conditions, limits and dates, what it combines with, and
+// how often it was used. A new discount has the same form.
 import { ApiError } from '@sb/api-client';
-import { Discount as DiscountSchema } from '@sb/contracts';
+import { Discount as DiscountSchema, DISCOUNT_CLASSES } from '@sb/contracts';
 import {
   Badge,
   Banner,
@@ -26,11 +27,14 @@ import { type AdminApi, type Discount, discountQuery, type MeStore } from '../ap
 import { CollectionPicker } from '../catalog/collection-picker.tsx';
 import { ProductPicker } from '../catalog/product-picker.tsx';
 import { Section } from '../catalog/section.tsx';
+import { type PickedRecord, RecordPicker } from '../components/record-picker.tsx';
 import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { messageKeyOf, problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
+import { customerName } from '../customers/customer-form.ts';
 import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
 import {
+  COMBINES,
   discountBody,
   type DiscountConventions,
   discountFieldOf,
@@ -38,10 +42,12 @@ import {
   type DiscountValues,
   discountValues,
 } from './discount-form.ts';
-import { DISCOUNT_TONES } from './discount-text.ts';
+import { DISCOUNT_TONES, nameOf } from './discount-text.ts';
 
 const FORM_ID = 'discount-editor';
-const KINDS = ['percentage', 'fixed_amount', 'free_shipping'] as const;
+const METHODS = ['code', 'automatic'] as const;
+const KINDS = ['percentage', 'fixed_amount', 'buy_x_get_y', 'free_shipping'] as const;
+const AUDIENCES = ['everyone', 'segments', 'customers'] as const;
 const SCOPES = ['order', 'products', 'collections'] as const;
 
 /** The queries that show discounts: their lists, and the one that was saved. */
@@ -78,7 +84,11 @@ export function DiscountEditor({
   const form = useForm<DiscountValues>({ defaultValues: discountValues(discount, conventions) });
   const { isDirty } = form.formState;
   const kind = useWatch({ control: form.control, name: 'kind' });
-  const scope = useWatch({ control: form.control, name: 'scope' });
+  const [scope, getScope, method, audience] = useWatch({
+    control: form.control,
+    name: ['scope', 'getScope', 'method', 'audience'],
+  });
+  const isOffer = kind === 'buy_x_get_y';
 
   const save = useMutation({
     mutationFn: ({
@@ -154,11 +164,12 @@ export function DiscountEditor({
     });
 
   const currency = { currency: conventions.currency };
+  const targets = { api, storeId: store.id, editable: editable && !save.isPending };
   return (
     <div className="flex flex-col gap-6 pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
-        title={discount === null ? t('newTitle') : discount.code}
+        title={discount === null ? t('newTitle') : nameOf(discount)}
         back={
           <Link
             to="/stores/$storeId/discounts"
@@ -211,21 +222,42 @@ export function DiscountEditor({
           onSubmit={(event) => void submit(version)(event)}
         >
           <fieldset disabled={!editable || save.isPending} className="contents">
-            <Section title={t('code')} description={t('codeDescription')}>
-              <TextField
-                name="code"
-                label={t('fields.code')}
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
+            <Section
+              title={t('method')}
+              description={method === 'code' ? t('codeDescription') : t('automaticDescription')}
+            >
+              <SelectField
+                name="method"
+                label={t('fields.method')}
+                options={METHODS.map((value) => ({ value, label: t(`methods.${value}`) }))}
               />
+              {method === 'code' ? (
+                <TextField
+                  name="code"
+                  label={t('fields.code')}
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                />
+              ) : null}
               <TextField
                 name="title"
                 label={t('fields.title')}
-                description={t('titleHelp')}
+                description={method === 'code' ? t('titleHelp') : t('automaticTitleHelp')}
                 autoComplete="off"
               />
-              <CheckboxField name="enabled" label={t('fields.enabled')} />
+              {method === 'automatic' ? (
+                <TextField
+                  name="priority"
+                  inputMode="numeric"
+                  label={t('fields.priority')}
+                  description={t('priorityHelp')}
+                />
+              ) : null}
+              <CheckboxField
+                name="enabled"
+                label={method === 'code' ? t('fields.enabled') : t('fields.enabledAutomatic')}
+              />
             </Section>
             <Section title={t('value')}>
               <div className="grid gap-4 sm:grid-cols-2">
@@ -249,24 +281,76 @@ export function DiscountEditor({
                     description={t('amountHelp')}
                   />
                 ) : null}
+                {isOffer ? (
+                  <TextField
+                    name="buyQuantity"
+                    inputMode="numeric"
+                    label={t('fields.buyQuantity')}
+                  />
+                ) : null}
               </div>
               {kind === 'free_shipping' ? null : (
                 <>
                   <SelectField
                     name="scope"
-                    label={t('fields.scope')}
-                    options={SCOPES.map((value) => ({ value, label: t(`scopes.${value}`) }))}
+                    label={isOffer ? t('fields.buyScope') : t('fields.scope')}
+                    options={SCOPES.map((value) => ({
+                      value,
+                      label: isOffer && value === 'order' ? t('scopes.any') : t(`scopes.${value}`),
+                    }))}
                   />
-                  {scope === 'order' ? null : (
+                  {scope === 'order' ? null : <Targets key={scope} {...targets} name={scope} />}
+                </>
+              )}
+              {isOffer ? (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <TextField
+                      name="getQuantity"
+                      inputMode="numeric"
+                      label={t('fields.getQuantity')}
+                    />
+                    <TextField
+                      name="percent"
+                      inputMode="decimal"
+                      label={t('fields.getPercent')}
+                      description={t('getPercentHelp')}
+                    />
+                  </div>
+                  <SelectField
+                    name="getScope"
+                    label={t('fields.getScope')}
+                    description={t('getScopeHelp')}
+                    options={SCOPES.map((value) => ({
+                      value,
+                      label: value === 'order' ? t('scopes.any') : t(`scopes.${value}`),
+                    }))}
+                  />
+                  {getScope === 'order' ? null : (
                     <Targets
-                      key={scope}
-                      api={api}
-                      storeId={store.id}
-                      scope={scope}
-                      editable={editable && !save.isPending}
+                      key={`get-${getScope}`}
+                      {...targets}
+                      name={getScope === 'products' ? 'getProducts' : 'getCollections'}
                     />
                   )}
+                  <TextField
+                    name="maxUsesPerOrder"
+                    inputMode="numeric"
+                    label={t('fields.maxUsesPerOrder')}
+                    description={t('maxUsesHelp')}
+                  />
                 </>
+              ) : null}
+            </Section>
+            <Section title={t('audience')}>
+              <SelectField
+                name="audience"
+                label={t('fields.audience')}
+                options={AUDIENCES.map((value) => ({ value, label: t(`audiences.${value}`) }))}
+                {...(audience === 'everyone' ? {} : { description: t('audienceHelp') })}
+              />
+              {audience === 'everyone' ? null : (
+                <Targets key={audience} {...targets} name={audience} />
               )}
             </Section>
             <Section title={t('conditions')} description={t('conditionsDescription')}>
@@ -289,6 +373,11 @@ export function DiscountEditor({
                   description={t('customerHelp')}
                 />
               </div>
+            </Section>
+            <Section title={t('combinations')} description={t('combinationsDescription')}>
+              {DISCOUNT_CLASSES.map((value) => (
+                <CheckboxField key={value} name={COMBINES[value]} label={t(`combines.${value}`)} />
+              ))}
             </Section>
             <Section
               title={t('dates')}
@@ -339,44 +428,54 @@ export function DiscountEditor({
   );
 }
 
-/** The products or collections the discount applies to, chosen by searching the catalog. */
+type TargetList =
+  'collections' | 'customers' | 'getCollections' | 'getProducts' | 'products' | 'segments';
+
+/** The kind of what a list holds, which its words and its picker follow. */
+const KIND_OF = {
+  products: 'products',
+  getProducts: 'products',
+  collections: 'collections',
+  getCollections: 'collections',
+  segments: 'segments',
+  customers: 'customers',
+} as const satisfies Record<TargetList, string>;
+
+/** What the discount names, chosen by searching: products, collections, segments, customers. */
 function Targets({
   api,
   storeId,
-  scope,
+  name,
   editable,
 }: {
   readonly api: AdminApi;
   readonly storeId: string;
-  readonly scope: 'products' | 'collections';
+  readonly name: TargetList;
   readonly editable: boolean;
 }): JSX.Element {
   const t = useTranslations('admin.discounts.editor');
   const describeError = useDescribeError('admin.discounts.editor.errors');
   const [picking, setPicking] = useState(false);
-  const { field, fieldState } = useController<DiscountValues, typeof scope>({ name: scope });
+  const { field, fieldState } = useController<DiscountValues, typeof name>({ name });
   const items: readonly DiscountTargetItem[] = field.value;
-  const chosen = new Set(items.map(({ id }) => id));
-  const products = scope === 'products';
-  const title = products ? t('targets.addProducts') : t('targets.addCollections');
+  const kind = KIND_OF[name];
+  const title = t(`targets.add.${kind}`);
   const picker = {
     api,
     storeId,
     open: picking,
     onOpenChange: setPicking,
     title,
-    chosen,
+    chosen: new Set(items.map(({ id }) => id)),
     confirmLabel: title,
-    onConfirm: (added: readonly { readonly id: string; readonly title: string }[]) => {
+    onConfirm: (added: readonly PickedRecord[]) => {
       field.onChange([...items, ...added.map((item) => ({ id: item.id, title: item.title }))]);
     },
   };
   return (
-    <div role="group" aria-label={t(`targets.${scope}`)} className="flex flex-col gap-3">
+    <div role="group" aria-label={t(`targets.${name}`)} className="flex flex-col gap-3">
       {items.length === 0 ? (
-        <p className="text-sm text-fg-muted">
-          {products ? t('targets.emptyProducts') : t('targets.emptyCollections')}
-        </p>
+        <p className="text-sm text-fg-muted">{t(`targets.empty.${kind}`)}</p>
       ) : (
         <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
           {items.map((item) => {
@@ -412,7 +511,7 @@ function Targets({
       )}
       {fieldState.error === undefined ? null : (
         <p role="alert" className="text-sm font-medium text-danger">
-          {describeError(scope, fieldState.error)}
+          {describeError(kind, fieldState.error)}
         </p>
       )}
       {editable ? (
@@ -430,7 +529,38 @@ function Targets({
           </Button>
         </div>
       ) : null}
-      {products ? <ProductPicker {...picker} /> : <CollectionPicker {...picker} multiple />}
+      {kind === 'products' ? <ProductPicker {...picker} /> : null}
+      {kind === 'collections' ? <CollectionPicker {...picker} multiple /> : null}
+      {kind === 'segments' ? (
+        <RecordPicker
+          {...picker}
+          queryKey={['stores', storeId, 'segments', 'picker']}
+          load={async (query, signal) => {
+            const answer = await api.listSegments({ params: { storeId }, query }, { signal });
+            const data = answer.data.map(({ id, name: called, customersCount }) => ({
+              id,
+              title: called,
+              description: t('targets.members', { count: customersCount }),
+            }));
+            return { data, page: answer.page };
+          }}
+        />
+      ) : null}
+      {kind === 'customers' ? (
+        <RecordPicker
+          {...picker}
+          queryKey={['stores', storeId, 'customers', 'picker']}
+          load={async (query, signal) => {
+            const answer = await api.listCustomers({ params: { storeId }, query }, { signal });
+            const data = answer.data.map((customer) => ({
+              id: customer.id,
+              title: customerName(customer),
+              description: customer.email,
+            }));
+            return { data, page: answer.page };
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -456,7 +586,8 @@ function Usage({
   const queryClient = useQueryClient();
   const describeFailure = useDescribeFailure();
   const [asking, setAsking] = useState(false);
-  const { state, usedCount, usageLimit, startsAt, endsAt, code } = discount;
+  const { state, usedCount, usageLimit, startsAt, endsAt } = discount;
+  const code = nameOf(discount);
   const remove = useMutation({
     mutationFn: () =>
       api.deleteDiscount({

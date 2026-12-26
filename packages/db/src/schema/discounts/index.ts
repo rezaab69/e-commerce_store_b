@@ -1,5 +1,5 @@
-// Tables of the discounts module (data model §7; commerce flows §9): a store's discount codes, the
-// products or collections a targeted one applies to, and who has used one. A target names its
+// Tables of the discounts module (data model §7; commerce flows §9): a store's discounts, by code
+// and automatic, the products or collections one applies to, whom it is for, and who has used one. A target names its
 // product or collection without a foreign key: those belong to the catalog, and one that is gone
 // matches nothing. A redemption is written when a payment is about to be made and deleted when
 // that payment comes to nothing; `used_count` always equals the discount's redemptions, and is
@@ -19,10 +19,18 @@ import {
 
 import { citext } from '../columns.ts';
 import { tenantTable } from '../../tenant-table.ts';
+import { customers, customerSegments } from '../customers/index.ts';
 import { orders } from '../orders/index.ts';
 
-/** `buy_x_get_y` joins with DSC-004 (P6). */
-export const DISCOUNT_KINDS = ['percentage', 'fixed_amount', 'free_shipping'] as const;
+export const DISCOUNT_KINDS = [
+  'percentage',
+  'fixed_amount',
+  'free_shipping',
+  'buy_x_get_y',
+] as const;
+/** What a discount can combine with, by where it applies (DSC-005). */
+export const DISCOUNT_CLASSES = ['product', 'order', 'shipping'] as const;
+export const DISCOUNT_ELIGIBILITIES = ['everyone', 'segments', 'customers'] as const;
 export const DISCOUNT_SCOPES = ['order', 'products', 'collections'] as const;
 export const DISCOUNT_STATUSES = ['active', 'disabled'] as const;
 export const DISCOUNT_TARGET_TYPES = ['product', 'collection'] as const;
@@ -30,16 +38,27 @@ export const DISCOUNT_TARGET_TYPES = ['product', 'collection'] as const;
 export const discounts = tenantTable(
   'discounts',
   {
-    /** What the shopper enters, in any case; null on an automatic discount (DSC-003, P6). */
+    /** What the shopper enters, in any case; null on an automatic discount (DSC-003). */
     code: citext(),
     /** What shoppers and orders read beside the code; empty when the code says it all. */
     title: text().notNull(),
     kind: text({ enum: DISCOUNT_KINDS }).notNull(),
-    /** Of a percentage: 1,000 is 10%. */
+    /** Of a percentage, or of the units got: 1,000 is 10%. */
     percentageBps: integer(),
     /** Of a fixed amount: minor units of the store's currency. */
     amount: bigint({ mode: 'number' }),
+    /** What it reduces; what counts as bought, for "buy X, get Y" (DSC-004). */
     appliesTo: text({ enum: DISCOUNT_SCOPES }).notNull(),
+    buyQuantity: integer(),
+    getQuantity: integer(),
+    /** What the units got are among. */
+    getAppliesTo: text({ enum: DISCOUNT_SCOPES }),
+    maxUsesPerOrder: integer(),
+    /** Automatic discounts are tried from the lowest number on. */
+    priority: integer().notNull().default(0),
+    /** The classes it lets apply beside it; two discounts combine when each allows the other. */
+    combinesWith: text({ enum: DISCOUNT_CLASSES }).array().notNull().default([]),
+    eligibility: text({ enum: DISCOUNT_ELIGIBILITIES }).notNull().default('everyone'),
     minSubtotalAmount: bigint({ mode: 'number' }),
     minQuantity: integer(),
     /** How often it may be used in all; null without a limit. */
@@ -58,14 +77,36 @@ export const discounts = tenantTable(
   (table) => [
     unique('discounts_store_id_code_key').on(table.storeId, table.code),
     index('discounts_store_id_created_at_id_idx').on(table.storeId, table.createdAt, table.id),
-    check('discounts_kind_check', sql`kind IN ('percentage', 'fixed_amount', 'free_shipping')`),
+    check(
+      'discounts_kind_check',
+      sql`kind IN ('percentage', 'fixed_amount', 'free_shipping', 'buy_x_get_y')`,
+    ),
     check(
       'discounts_value_check',
       sql`CASE kind
           WHEN 'percentage' THEN percentage_bps IS NOT NULL AND percentage_bps BETWEEN 1 AND 10000 AND amount IS NULL
+          WHEN 'buy_x_get_y' THEN percentage_bps IS NOT NULL AND percentage_bps BETWEEN 1 AND 10000 AND amount IS NULL
           WHEN 'fixed_amount' THEN amount IS NOT NULL AND amount > 0 AND percentage_bps IS NULL
           ELSE percentage_bps IS NULL AND amount IS NULL AND applies_to = 'order' END`,
     ),
+    check(
+      'discounts_buy_x_get_y_check',
+      sql`CASE kind
+          WHEN 'buy_x_get_y' THEN buy_quantity IS NOT NULL AND get_quantity IS NOT NULL AND get_applies_to IS NOT NULL
+            AND buy_quantity > 0 AND get_quantity > 0 AND (max_uses_per_order IS NULL OR max_uses_per_order > 0)
+          ELSE num_nonnulls(buy_quantity, get_quantity, get_applies_to, max_uses_per_order) = 0 END`,
+    ),
+    check(
+      'discounts_get_applies_to_check',
+      sql`get_applies_to IN ('order', 'products', 'collections')`,
+    ),
+    check('discounts_automatic_title_check', sql`code IS NOT NULL OR title <> ''`),
+    check('discounts_priority_check', sql`priority BETWEEN 0 AND 1000`),
+    check(
+      'discounts_combines_with_check',
+      sql`combines_with <@ ARRAY['product', 'order', 'shipping']`,
+    ),
+    check('discounts_eligibility_check', sql`eligibility IN ('everyone', 'segments', 'customers')`),
     check('discounts_applies_to_check', sql`applies_to IN ('order', 'products', 'collections')`),
     check('discounts_status_check', sql`status IN ('active', 'disabled')`),
     check('discounts_minimums_check', sql`min_subtotal_amount > 0 AND min_quantity > 0`),
@@ -95,6 +136,77 @@ export const discountTargets = tenantTable(
       table.targetId,
     ),
     check('discount_targets_target_type_check', sql`target_type IN ('product', 'collection')`),
+  ],
+);
+
+/** What the units got are among, for "buy X, get Y"; `discount_targets` says what is bought. */
+export const discountGetTargets = tenantTable(
+  'discount_get_targets',
+  {
+    discountId: uuid().notNull(),
+    targetType: text({ enum: DISCOUNT_TARGET_TYPES }).notNull(),
+    targetId: uuid().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'discount_get_targets_discount_fk',
+      columns: [table.storeId, table.discountId],
+      foreignColumns: [discounts.storeId, discounts.id],
+    }).onDelete('cascade'),
+    unique('discount_get_targets_store_id_discount_id_target_id_key').on(
+      table.storeId,
+      table.discountId,
+      table.targetId,
+    ),
+    check('discount_get_targets_target_type_check', sql`target_type IN ('product', 'collection')`),
+  ],
+);
+
+/** The segments a discount is for. A segment that a discount names cannot be deleted. */
+export const discountSegments = tenantTable(
+  'discount_segments',
+  { discountId: uuid().notNull(), segmentId: uuid().notNull() },
+  (table) => [
+    foreignKey({
+      name: 'discount_segments_discount_fk',
+      columns: [table.storeId, table.discountId],
+      foreignColumns: [discounts.storeId, discounts.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'discount_segments_segment_fk',
+      columns: [table.storeId, table.segmentId],
+      foreignColumns: [customerSegments.storeId, customerSegments.id],
+    }),
+    unique('discount_segments_store_id_discount_id_segment_id_key').on(
+      table.storeId,
+      table.discountId,
+      table.segmentId,
+    ),
+    index('discount_segments_store_id_segment_id_idx').on(table.storeId, table.segmentId),
+  ],
+);
+
+/** The customers a discount is for. */
+export const discountCustomers = tenantTable(
+  'discount_customers',
+  { discountId: uuid().notNull(), customerId: uuid().notNull() },
+  (table) => [
+    foreignKey({
+      name: 'discount_customers_discount_fk',
+      columns: [table.storeId, table.discountId],
+      foreignColumns: [discounts.storeId, discounts.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'discount_customers_customer_fk',
+      columns: [table.storeId, table.customerId],
+      foreignColumns: [customers.storeId, customers.id],
+    }).onDelete('cascade'),
+    unique('discount_customers_store_id_discount_id_customer_id_key').on(
+      table.storeId,
+      table.discountId,
+      table.customerId,
+    ),
+    index('discount_customers_store_id_customer_id_idx').on(table.storeId, table.customerId),
   ],
 );
 

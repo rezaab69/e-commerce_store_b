@@ -224,6 +224,12 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
         marketingOptIn: true,
         termsRequired: false,
       },
+      tracking: {
+        googleAnalyticsId: '',
+        metaPixelId: '',
+        tagManagerId: '',
+        consent: 'where_required',
+      },
       theme: expect.objectContaining({ slug: 'base' }) as unknown,
     });
     expect(byId.body).toEqual(byHost.body);

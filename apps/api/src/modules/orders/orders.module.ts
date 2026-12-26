@@ -1,9 +1,11 @@
 import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
-import type { Clock, IdGenerator } from '@sb/core';
+import { type Clock, type IdGenerator, invariant } from '@sb/core';
 import { Queue } from 'bullmq';
 
 import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import { pdfkitRenderer } from '../../runtime/pdf/pdfkit-renderer.ts';
+import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CustomersModule, CustomersWorkerModule, OrderCustomers } from '../customers/index.ts';
@@ -20,20 +22,44 @@ import {
   PaymentsModule,
   PaymentsWorkerModule,
 } from '../payments/index.ts';
-import { OrderNumbers, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
+import {
+  GetInvoiceSettings,
+  OrderNumbers,
+  StoreBusiness,
+  StoreDirectory,
+  TenancyModule,
+  TenancyWorkerModule,
+} from '../tenancy/index.ts';
 import { FulfillOrders } from './application/fulfilling.ts';
+import { OrderDocuments } from './application/documents.ts';
+import { HeldPayments } from './application/holding.ts';
 import { ManageOrders } from './application/managing.ts';
+import { OrderTransfer } from './application/order-transfer.ts';
 import { PlaceOrder } from './application/placing.ts';
 import type { ManagingDependencies } from './application/ports.ts';
 import { MakeRefunds, RefundOrders } from './application/refunding.ts';
+import {
+  reviewHeldPaymentsJob,
+  reviewHeldPaymentsScheduleJob,
+} from './infrastructure/held-payment-jobs.ts';
+import { invoicesOf } from './infrastructure/postgres-invoices.ts';
 import { OutboxOrderEvents } from './infrastructure/order-events.ts';
 import { KeyedOrderTokens } from './infrastructure/order-tokens.ts';
+import { OrderLookups } from './infrastructure/order-lookups.ts';
+import { orderReportsOf } from './infrastructure/postgres-order-reports.ts';
 import { orderRepositoryOf } from './infrastructure/postgres-order-repository.ts';
 import { CustomerTotalsSubscriber } from './interface/customer-totals.subscriber.ts';
+import {
+  ActOnPaymentProcessor,
+  PaymentActionSubscriber,
+  ReviewHeldPaymentsProcessor,
+} from './interface/held-payments.ts';
 import { OrdersController } from './interface/orders.controller.ts';
+import { ORDER_REPORTS, OrderReportsController } from './interface/order-reports.controller.ts';
 import { OrderNotices } from './interface/order-notices.ts';
 import { MakeRefundProcessor, RefundRequestSubscriber } from './interface/refund-requests.ts';
 import { StorefrontOrdersController } from './interface/storefront-orders.controller.ts';
+import { HELD_PAYMENTS_SCHEDULE, ORDERS_SCHEDULED_QUEUE } from './orders.tokens.ts';
 
 const placeOrderProvider = {
   provide: PlaceOrder,
@@ -53,6 +79,12 @@ const placeOrderProvider = {
       tokens: new KeyedOrderTokens(env.PREVIEW_TOKEN_KEYS),
       events: new OutboxOrderEvents(units),
     }),
+};
+
+const lookupsProvider = {
+  provide: OrderLookups,
+  inject: [UnitOfWork],
+  useFactory: (units: UnitOfWork) => new OrderLookups(units),
 };
 
 /** What every use case on a placed order needs. */
@@ -77,6 +109,13 @@ const managingProvider = {
   }),
 };
 
+const heldPaymentsProvider = {
+  provide: HeldPayments,
+  inject: [MANAGING_DEPENDENCIES, PaymentSessions, UnitOfWork],
+  useFactory: (deps: ManagingDependencies, sessions: PaymentSessions, units: UnitOfWork) =>
+    new HeldPayments({ ...deps, sessions, units }),
+};
+
 /** The orders module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [
@@ -87,17 +126,71 @@ const managingProvider = {
     PaymentsModule,
     TenancyModule,
   ],
-  controllers: [OrdersController, StorefrontOrdersController],
+  controllers: [OrdersController, OrderReportsController, StorefrontOrdersController],
   providers: [
+    {
+      provide: ORDER_REPORTS,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => orderReportsOf(units),
+    },
     placeOrderProvider,
+    lookupsProvider,
     managingProvider,
+    heldPaymentsProvider,
+    {
+      provide: OrderDocuments,
+      inject: [
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        OrderNumbers,
+        GetInvoiceSettings,
+        StoreBusiness,
+        StoreDirectory,
+      ],
+      useFactory: (
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        numbers: OrderNumbers,
+        settings: GetInvoiceSettings,
+        business: StoreBusiness,
+        stores: StoreDirectory,
+      ) =>
+        new OrderDocuments({
+          clock,
+          ids,
+          orders: orderRepositoryOf(units),
+          invoices: invoicesOf(units),
+          numbers,
+          settings: () => settings.execute(),
+          sellerOf: async (storeId) => {
+            const store = await stores.publicStore(storeId);
+            invariant(store !== null, `Store ${storeId} is unknown`);
+            const { taxId } = await settings.execute();
+            const { name, defaultLocale: locale, timezone: timeZone } = store;
+            const { address, contactEmail, legalName } = await business.current();
+            return {
+              name,
+              legalName,
+              contactEmail,
+              taxId,
+              locale,
+              timeZone,
+              countryCode: store.countryCode,
+              address,
+            };
+          },
+          pdf: pdfkitRenderer,
+        }),
+    },
     ...[ManageOrders, FulfillOrders, RefundOrders].map((UseCases) => ({
       provide: UseCases,
       inject: [MANAGING_DEPENDENCIES],
       useFactory: (deps: ManagingDependencies) => new UseCases(deps),
     })),
   ],
-  exports: [PlaceOrder],
+  exports: [HeldPayments, ManageOrders, ORDER_REPORTS, OrderLookups, PlaceOrder],
 })
 export class OrdersModule {}
 
@@ -106,14 +199,17 @@ const REFUNDS_QUEUE = Symbol('REFUNDS_QUEUE');
 
 @Injectable()
 class RefundsQueueCloser implements OnApplicationShutdown {
-  readonly #queue: Queue;
+  readonly #queues: readonly Queue[];
 
-  constructor(@Inject(REFUNDS_QUEUE) queue: Queue) {
-    this.#queue = queue;
+  constructor(
+    @Inject(REFUNDS_QUEUE) refunds: Queue,
+    @Inject(ORDERS_SCHEDULED_QUEUE) scheduled: Queue,
+  ) {
+    this.#queues = [refunds, scheduled];
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await this.#queue.close();
+    await Promise.all(this.#queues.map((queue) => queue.close()));
   }
 }
 
@@ -130,6 +226,7 @@ class RefundsQueueCloser implements OnApplicationShutdown {
   ],
   providers: [
     placeOrderProvider,
+    lookupsProvider,
     managingProvider,
     {
       provide: REFUNDS_QUEUE,
@@ -138,6 +235,39 @@ class RefundsQueueCloser implements OnApplicationShutdown {
         new Queue('payments', producerQueueOptions(env, 'sb-worker-refunds')),
     },
     RefundsQueueCloser,
+    heldPaymentsProvider,
+    {
+      // For the export of orders (ORD-007).
+      provide: OrderTransfer,
+      inject: [UnitOfWork],
+      useFactory: (units: UnitOfWork) => new OrderTransfer(orderRepositoryOf(units)),
+    },
+    {
+      provide: ORDERS_SCHEDULED_QUEUE,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): Queue =>
+        new Queue('scheduled', producerQueueOptions(env, 'sb-worker-orders')),
+    },
+    {
+      provide: PaymentActionSubscriber,
+      inject: [REFUNDS_QUEUE, UnitOfWork],
+      useFactory: (queue: Queue, units: UnitOfWork) => new PaymentActionSubscriber(queue, units),
+    },
+    ...[ActOnPaymentProcessor, ReviewHeldPaymentsProcessor].map((Processor) => ({
+      provide: Processor,
+      inject: [HeldPayments, UnitOfWork],
+      useFactory: (held: HeldPayments, units: UnitOfWork) => new Processor(held, units),
+    })),
+    {
+      provide: HELD_PAYMENTS_SCHEDULE,
+      inject: [StoreDirectory, ORDERS_SCHEDULED_QUEUE, CLOCK],
+      useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
+        new EveryStoreProcessor(reviewHeldPaymentsScheduleJob, reviewHeldPaymentsJob, 'hour', {
+          stores,
+          queue,
+          clock,
+        }),
+    },
     {
       // What the emails about an order say (P4-WP10).
       provide: OrderNotices,
@@ -164,11 +294,18 @@ class RefundsQueueCloser implements OnApplicationShutdown {
     },
   ],
   exports: [
+    ActOnPaymentProcessor,
     CustomerTotalsSubscriber,
+    HELD_PAYMENTS_SCHEDULE,
+    HeldPayments,
     MakeRefundProcessor,
+    OrderLookups,
     OrderNotices,
+    OrderTransfer,
+    PaymentActionSubscriber,
     PlaceOrder,
     RefundRequestSubscriber,
+    ReviewHeldPaymentsProcessor,
   ],
 })
 export class OrdersWorkerModule {}

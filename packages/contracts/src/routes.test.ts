@@ -45,6 +45,7 @@ describe('ROUTE_CONTRACTS', () => {
       'createThemePreviewSession',
       'announceThemePresence',
       'calculateOrderRefund',
+      'previewEmailTemplate',
     ]);
     const problems = ROUTE_CONTRACTS.filter(({ surface, method, audit, changesNothing }) =>
       surface === 'admin' && method !== 'GET' && changesNothing !== true

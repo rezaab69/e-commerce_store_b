@@ -1,15 +1,25 @@
+import { ABANDONED_CHECKOUT_ROUTES } from './abandoned-checkouts.ts';
+import { ANALYTICS_ROUTES, STOREFRONT_EVENT_ROUTES } from './analytics.ts';
+import {
+  PRODUCT_FEED_ROUTES,
+  STOREFRONT_TRACKING_ROUTES,
+  TRACKING_SETTINGS_ROUTES,
+} from './tracking.ts';
 import { AUTH_ROUTES } from './auth.ts';
 import { BULK_ROUTES } from './bulk.ts';
 import { CART_ROUTES } from './carts.ts';
 import { CART_SHIPPING_ROUTES, CHECKOUT_ROUTES, STOREFRONT_ORDER_ROUTES } from './checkout.ts';
 import { CATALOG_ROUTES } from './catalog.ts';
 import { COLLECTION_ROUTES } from './collections.ts';
-import { CUSTOMER_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
+import { CUSTOMER_ROUTES, EMAIL_PREFERENCE_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
+import { DRAFT_ORDER_ROUTES } from './draft-orders.ts';
 import { DISCOUNT_ROUTES } from './discounts.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
+import { INVOICE_SETTINGS_ROUTES, ORDER_DOCUMENT_ROUTES } from './invoices.ts';
 import { LAUNCH_ROUTES } from './launch.ts';
 import { MEDIA_ROUTES } from './media.ts';
 import { MENU_ROUTES } from './menus.ts';
+import { METAFIELD_ROUTES } from './metafields.ts';
 import { NOTIFICATION_ROUTES } from './notifications.ts';
 import { ORDER_ROUTES, SHOPPER_ORDER_ROUTES } from './orders.ts';
 import { PAGE_ROUTES } from './pages.ts';
@@ -18,7 +28,9 @@ import { POLICY_ROUTES } from './policies.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import { DOMAIN_ROUTES } from './domains.ts';
 import { REDIRECT_ROUTES } from './redirects.ts';
+import { REVIEW_ROUTES, REVIEW_SETTINGS_ROUTES, SHOPPER_REVIEW_ROUTES } from './reviews.ts';
 import { SAMPLE_DATA_ROUTES } from './sample-data.ts';
+import { SEGMENT_ROUTES } from './segments.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
 import { SHIPPING_ROUTES } from './shipping.ts';
@@ -60,12 +72,27 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CHECKOUT_ROUTES,
   ...STOREFRONT_ORDER_ROUTES,
   ...CUSTOMER_ROUTES,
+  ...SEGMENT_ROUTES,
   ...SHOPPER_ACCOUNT_ROUTES,
+  ...EMAIL_PREFERENCE_ROUTES,
   ...SHIPPING_ROUTES,
   ...TAX_ROUTES,
   ...DISCOUNT_ROUTES,
   ...PAYMENT_ROUTES,
   ...ORDER_ROUTES,
+  ...ORDER_DOCUMENT_ROUTES,
+  ...DRAFT_ORDER_ROUTES,
+  ...INVOICE_SETTINGS_ROUTES,
   ...SHOPPER_ORDER_ROUTES,
+  ...ABANDONED_CHECKOUT_ROUTES,
+  ...ANALYTICS_ROUTES,
+  ...STOREFRONT_EVENT_ROUTES,
+  ...TRACKING_SETTINGS_ROUTES,
+  ...PRODUCT_FEED_ROUTES,
+  ...STOREFRONT_TRACKING_ROUTES,
   ...NOTIFICATION_ROUTES,
+  ...METAFIELD_ROUTES,
+  ...REVIEW_ROUTES,
+  ...REVIEW_SETTINGS_ROUTES,
+  ...SHOPPER_REVIEW_ROUTES,
 ]);

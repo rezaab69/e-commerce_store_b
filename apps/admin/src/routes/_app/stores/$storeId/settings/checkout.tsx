@@ -15,7 +15,12 @@ import { type JSX, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 
-import { type Answer, checkoutSettingsQuery } from '../../../../../api.ts';
+import {
+  type Answer,
+  checkoutSettingsQuery,
+  discountsQuery,
+  paymentMethodsQuery,
+} from '../../../../../api.ts';
 import { Section } from '../../../../../catalog/section.tsx';
 import { UnsavedChanges } from '../../../../../components/unsaved-changes.tsx';
 import { problemCodeOf, useDescribeError, useDescribeFailure } from '../../../../../errors.ts';
@@ -30,7 +35,21 @@ export const Route = createFileRoute('/_app/stores/$storeId/settings/checkout')(
 });
 
 type Settings = Answer<'getCheckoutSettings'>;
-type SettingsValues = Omit<Settings, 'version'>;
+/** The recovery as the form holds it: a select has no numbers and no empty choice. */
+type SettingsValues = Omit<Settings, 'version' | 'recovery'> & {
+  readonly recovery: {
+    readonly enabled: boolean;
+    readonly afterHours: string;
+    readonly discountCode: string;
+  };
+};
+
+const CAPTURE_MODES = ['automatic', 'manual'] as const satisfies readonly Settings['captureMode'][];
+const RECOVERY_HOURS = [1, 3, 6, 10, 24, 48, 72] as const;
+/** No discount code: it has a character none can have. */
+const NO_CODE = '(none)';
+/** Codes offered to choose from, at most. */
+const CODES_LISTED = 100;
 
 const FORM_ID = 'checkout-settings';
 
@@ -40,7 +59,30 @@ const valuesOf = ({
   orderNotes,
   marketingOptIn,
   termsRequired,
-}: Settings): SettingsValues => ({ phone, company, orderNotes, marketingOptIn, termsRequired });
+  captureMode,
+  recovery,
+}: Settings): SettingsValues => ({
+  phone,
+  company,
+  orderNotes,
+  marketingOptIn,
+  termsRequired,
+  captureMode,
+  recovery: {
+    enabled: recovery.enabled,
+    afterHours: String(recovery.afterHours),
+    discountCode: recovery.discountCode === '' ? NO_CODE : recovery.discountCode,
+  },
+});
+
+const bodyOf = ({ recovery, ...values }: SettingsValues) => ({
+  ...values,
+  recovery: {
+    enabled: recovery.enabled,
+    afterHours: Number(recovery.afterHours),
+    discountCode: recovery.discountCode === NO_CODE ? '' : recovery.discountCode,
+  },
+});
 
 function CheckoutPage(): JSX.Element {
   const store = useCurrentStore();
@@ -100,8 +142,12 @@ function SettingsForm({
   const form = useForm<SettingsValues>({ defaultValues: valuesOf(settings) });
   const { isDirty } = form.formState;
   const save = useMutation({
-    mutationFn: (body: SettingsValues) =>
-      api.updateCheckoutSettings({ params: { storeId: store.id }, body, expectedVersion: version }),
+    mutationFn: (values: SettingsValues) =>
+      api.updateCheckoutSettings({
+        params: { storeId: store.id },
+        body: bodyOf(values),
+        expectedVersion: version,
+      }),
     meta: { failures: 'local' },
     onSuccess: async (saved) => {
       queryClient.setQueryData(checkoutSettingsQuery(api, store.id).queryKey, saved);
@@ -162,6 +208,8 @@ function SettingsForm({
               description={t('termsRequiredHelp')}
             />
           </Section>
+          <CaptureSection />
+          <RecoverySection settings={settings} />
         </fieldset>
       </Form>
       {editable ? (
@@ -178,5 +226,85 @@ function SettingsForm({
         />
       ) : null}
     </>
+  );
+}
+
+/** When the money of a payment is taken (PAY-009); of use only where a payment can be held. */
+function CaptureSection(): JSX.Element {
+  const t = useTranslations('admin.settings.checkout');
+  const store = useCurrentStore();
+  const { api } = Route.useRouteContext();
+  const methods = useQuery(paymentMethodsQuery(api, store.id));
+  const holding = (methods.data ?? []).filter(
+    ({ canHoldPayments, enabled }) => canHoldPayments && enabled,
+  );
+  return (
+    <Section title={t('capture')}>
+      <SelectField
+        name="captureMode"
+        label={t('fields.captureMode')}
+        description={
+          methods.data === undefined
+            ? t('captureHelp')
+            : holding.length === 0
+              ? t('captureNobody')
+              : t('captureFor', {
+                  methods: holding.map(({ displayName }) => displayName).join(', '),
+                })
+        }
+        options={CAPTURE_MODES.map((mode) => ({ value: mode, label: t(`captureModes.${mode}`) }))}
+      />
+    </Section>
+  );
+}
+
+/** Whether and when shoppers who left are reminded, and with which discount (CHK-010). */
+function RecoverySection({ settings }: { readonly settings: Settings }): JSX.Element {
+  const t = useTranslations('admin.settings.checkout');
+  const store = useCurrentStore();
+  const { api } = Route.useRouteContext();
+  const discounts = useQuery({
+    ...discountsQuery(api, store.id, { limit: CODES_LISTED, state: 'active', automatic: 'false' }),
+    enabled: can(store, 'discounts:read'),
+  });
+  const { afterHours, discountCode } = settings.recovery;
+  // What was chosen stays a choice, even a code that has ended since.
+  const hours = [...new Set([...RECOVERY_HOURS, afterHours])].sort((a, b) => a - b);
+  const codes = new Set([
+    ...(discountCode === '' ? [] : [discountCode]),
+    ...(discounts.data?.data ?? []).map(({ code }) => code),
+  ]);
+  return (
+    <Section title={t('recovery')}>
+      <CheckboxField
+        name="recovery.enabled"
+        label={t('fields.recoveryEnabled')}
+        description={t(
+          store.entitlements['checkout.abandoned_recovery']
+            ? 'recoveryEnabledHelp'
+            : 'recoveryNotInPlan',
+        )}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          name="recovery.afterHours"
+          label={t('fields.recoveryAfterHours')}
+          description={t('recoveryAfterHoursHelp')}
+          options={hours.map((count) => ({
+            value: String(count),
+            label: t('recoveryHours', { hours: count }),
+          }))}
+        />
+        <SelectField
+          name="recovery.discountCode"
+          label={t('fields.recoveryDiscountCode')}
+          description={t('recoveryDiscountCodeHelp')}
+          options={[
+            { value: NO_CODE, label: t('recoveryNoCode') },
+            ...[...codes].map((code) => ({ value: code, label: code })),
+          ]}
+        />
+      </div>
+    </Section>
   );
 }

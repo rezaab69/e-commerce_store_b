@@ -7,8 +7,15 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-o
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
-import type { CartChange, CartRecord, CartRepository, SeenState } from '../application/ports.ts';
-import type { CartLineRecord, CartProperty } from '../domain/cart.ts';
+import type {
+  CartAttribution,
+  CartChange,
+  CartRecord,
+  CartRepository,
+  FixedShipping,
+  SeenState,
+} from '../application/ports.ts';
+import type { CartLineRecord, CartProperty, CustomItem } from '../domain/cart.ts';
 import type { CheckoutAddress, CheckoutSnapshot } from '../domain/checkout.ts';
 
 type CartRow = typeof carts.$inferSelect;
@@ -29,12 +36,17 @@ function cartOf(row: CartRow): CartRecord {
     shippingRateCode: (row.shippingRate as { readonly code: string } | null)?.code ?? null,
     marketingOptIn: row.marketingOptIn,
     checkoutStartedAt: row.checkoutStartedAt,
+    recoveryTokenHash: row.recoveryTokenHash,
+    recoveryOpenedAt: row.recoveryOpenedAt,
     snapshot: row.checkoutSnapshot as CheckoutSnapshot | null,
     status: row.status,
     currencyCode: row.currencyCode,
     discountCodes: row.discountCodes,
     note: row.note,
     attributes: row.attributes,
+    attribution: row.attribution as CartAttribution | null,
+    isPrepared: row.isPrepared,
+    fixedShipping: row.fixedShipping as FixedShipping | null,
     version: row.version,
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
@@ -53,6 +65,9 @@ function lineOf(row: LineRow): CartLineRecord {
     seenAvailable: row.seenAvailable,
     productTitle: row.productTitle,
     variantTitle: row.variantTitle,
+    fixedPriceAmount: row.fixedPriceAmount,
+    // Verified boundary: only this module writes the document.
+    custom: row.custom as CustomItem | null,
   };
 }
 
@@ -79,6 +94,8 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
         and(
           this.ofStore(carts.storeId),
           eq(carts.status, 'active'),
+          // Staff filled those for one order: they are no one's basket.
+          eq(carts.isPrepared, false),
           or(
             eq(carts.customerId, customerId),
             deviceCartId === null ? undefined : eq(carts.id, deviceCartId),
@@ -116,6 +133,13 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       discountCodes: [...record.discountCodes],
       note: record.note,
       attributes: propertiesOf(record.attributes),
+      email: record.email,
+      phone: record.phone,
+      shippingAddress: record.shippingAddress,
+      billingAddress: record.billingAddress,
+      isPrepared: record.isPrepared,
+      fixedShipping: record.fixedShipping,
+      recoveryTokenHash: record.recoveryTokenHash,
       version: record.version,
       expiresAt: record.expiresAt,
       createdAt: record.createdAt,
@@ -129,6 +153,7 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       .set({
         ...(change.tokenHash === undefined ? {} : { tokenHash: change.tokenHash }),
         ...(change.customerId === undefined ? {} : { customerId: change.customerId }),
+        ...(change.fixedShipping === undefined ? {} : { fixedShipping: change.fixedShipping }),
         ...(change.discountCodes === undefined ? {} : { discountCodes: [...change.discountCodes] }),
         ...(change.note === undefined ? {} : { note: change.note }),
         ...(change.attributes === undefined ? {} : { attributes: propertiesOf(change.attributes) }),
@@ -207,6 +232,20 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
   }
 
+  async opened(id: Uuid, now: Date): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({ recoveryOpenedAt: now })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
+  async setLinkToken(id: Uuid, hash: string): Promise<void> {
+    await this.tx
+      .update(carts)
+      .set({ recoveryTokenHash: hash })
+      .where(and(this.ofStore(carts.storeId), eq(carts.id, id)));
+  }
+
   async insertLine(cartId: Uuid, line: CartLineRecord, now: Date): Promise<void> {
     await this.tx.insert(cartLines).values({
       id: line.id,
@@ -220,6 +259,8 @@ class PostgresCartRepository extends TenantRepository implements CartRepository 
       seenAvailable: line.seenAvailable,
       productTitle: line.productTitle,
       variantTitle: line.variantTitle,
+      fixedPriceAmount: line.fixedPriceAmount,
+      custom: line.custom,
       createdAt: now,
       updatedAt: now,
     });

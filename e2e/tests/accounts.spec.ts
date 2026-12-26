@@ -163,6 +163,8 @@ test.describe.serial('customer accounts', () => {
     const email = `max-${project}-${RUN}@example.test`;
     const product = storeUrl(store.handle, `/products/${mug.handle}`);
     await page.goto(product);
+    // The page's script runs: a click before it leads to the cart's page instead.
+    await expect(page.locator('form input[name="id"]')).toBeAttached();
     await page.getByRole('button', { name: 'Add to cart' }).click();
     await expect(page.getByRole('dialog').getByText('Stoneware mug')).toBeVisible();
     await signIn(page, store.handle, email);

@@ -5,10 +5,9 @@ import type { z } from 'zod';
 
 import type { Translator } from '../i18n.ts';
 
-type OrderStatuses = Pick<
-  z.output<typeof StorefrontOrder>,
-  'status' | 'financialStatus' | 'fulfillmentStatus'
->;
+type Order = z.output<typeof StorefrontOrder>;
+type OrderStatuses = Pick<Order, 'status' | 'financialStatus' | 'fulfillmentStatus'>;
+type DeliveryMethod = NonNullable<Order['shipping']>['method'];
 
 const PAYMENT_TEXT = {
   pending: 'storefront.order.paymentPending',
@@ -26,6 +25,13 @@ const FULFILLMENT_TEXT = {
   not_required: 'storefront.order.notRequired',
 } as const;
 
+/** An order that is collected is not on its way: it waits (FUL-004). */
+const PICKUP_TEXT = {
+  ...FULFILLMENT_TEXT,
+  partially_fulfilled: 'storefront.order.partlyReady',
+  fulfilled: 'storefront.order.ready',
+} as const;
+
 export function paymentText(t: Translator, order: OrderStatuses): string {
   return t(PAYMENT_TEXT[order.financialStatus]);
 }
@@ -34,7 +40,10 @@ export function paymentText(t: Translator, order: OrderStatuses): string {
 export function deliveryText(
   t: Translator,
   { status, fulfillmentStatus }: OrderStatuses,
+  method: DeliveryMethod | null,
 ): string | null {
   const sent = fulfillmentStatus === 'fulfilled' || fulfillmentStatus === 'partially_fulfilled';
-  return status === 'cancelled' && !sent ? null : t(FULFILLMENT_TEXT[fulfillmentStatus]);
+  return status === 'cancelled' && !sent
+    ? null
+    : t((method === 'pickup' ? PICKUP_TEXT : FULFILLMENT_TEXT)[fulfillmentStatus]);
 }

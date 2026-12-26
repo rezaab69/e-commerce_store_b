@@ -43,6 +43,15 @@ function inputOf(currency: CurrencyCode): fc.Arbitrary<PricingInput> {
             amount: amount(2_000_000),
             targets: fc.option(fc.array(fc.nat({ max: 5 }), { maxLength: 4 })),
           }),
+          fc.record({
+            kind: fc.constant('buy_x_get_y' as const),
+            percentageBps: fc.integer({ min: 0, max: 10_000 }),
+            buyQuantity: fc.integer({ min: 1, max: 5 }),
+            getQuantity: fc.integer({ min: 1, max: 5 }),
+            maxApplications: fc.option(fc.integer({ min: 1, max: 3 })),
+            targets: fc.option(fc.array(fc.nat({ max: 5 }), { maxLength: 4 })),
+            got: fc.option(fc.array(fc.nat({ max: 5 }), { maxLength: 4 })),
+          }),
           fc.record({ kind: fc.constant('free_shipping' as const) }),
         ),
         { maxLength: 3 },
@@ -61,10 +70,24 @@ function inputOf(currency: CurrencyCode): fc.Arbitrary<PricingInput> {
           const base = { id: `discount-${String(index)}`, code: null, title: 'Discount' };
           if (discount.kind === 'free_shipping') return { ...base, kind: 'free_shipping' };
           // Targets that name lines the cart has; none left means the whole order.
-          const lineIds = (discount.targets ?? [])
-            .map((target) => ids[target])
-            .filter((id) => id !== undefined);
-          const target = discount.targets === null || lineIds.length === 0 ? 'order' : { lineIds };
+          const poolOf = (targets: readonly number[] | null) => {
+            const lineIds = (targets ?? []).flatMap((target) => ids[target] ?? []);
+            return lineIds.length === 0 ? ('order' as const) : { lineIds };
+          };
+          const target = poolOf(discount.targets);
+          if (discount.kind === 'buy_x_get_y') {
+            const { kind, percentageBps, buyQuantity, getQuantity, maxApplications } = discount;
+            return {
+              ...base,
+              kind,
+              percentageBps,
+              buyQuantity,
+              getQuantity,
+              maxApplications,
+              buy: target,
+              get: poolOf(discount.got),
+            };
+          }
           return discount.kind === 'percentage'
             ? { ...base, kind: 'percentage', percentageBps: discount.percentageBps, target }
             : { ...base, kind: 'fixed_amount', amount: discount.amount, target };

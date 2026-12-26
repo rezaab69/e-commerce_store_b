@@ -2,8 +2,11 @@
 // its jobs in object storage, its queue, the hardened fetcher for images, and the catalog, media
 // and inventory modules through their public interfaces. Adapters live in infrastructure/; the
 // tests use in-memory ones (test-support/testbed.ts).
+import type { ImportMapping, ImportSource } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
+import type { CustomerTransfer } from '../../customers/index.ts';
+import type { OrderTransfer } from '../../orders/index.ts';
 import type {
   ExportedProduct,
   ExportFilters,
@@ -13,7 +16,13 @@ import type {
 import type { ImageRefusal, ImportedImage } from '../../media/index.ts';
 
 export type BulkJobKind =
-  'product_import' | 'product_export' | 'inventory_import' | 'inventory_export';
+  | 'product_import'
+  | 'product_export'
+  | 'inventory_import'
+  | 'inventory_export'
+  | 'customer_import'
+  | 'customer_export'
+  | 'order_export';
 
 export type BulkJobStatus =
   'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -43,7 +52,7 @@ export const EMPTY_SUMMARY: BulkSummary = Object.freeze({
 /** A row the import could not take, for the error report. */
 export interface RowIssue {
   readonly line: number;
-  /** The product's handle, or the row's SKU or variant: what a person finds the row by. */
+  /** The product's handle, the row's SKU or variant, the customer's email: what finds the row. */
   readonly item: string;
   readonly column: string | null;
   readonly message: string;
@@ -54,7 +63,13 @@ export interface BulkParams {
   /** An import's file. */
   readonly filename?: string;
   readonly byteSize?: number;
-  /** A product export's filters, as the request gave them. */
+  /** Where an import's file comes from; the platform's own format when it is left out. */
+  readonly source?: ImportSource;
+  /** What columns are read as, where the merchant chose. */
+  readonly columns?: ImportMapping;
+  /** What the prices of a product import are in, other than the store's currency. */
+  readonly amountsIn?: 'toman';
+  /** An export's filters, as the request gave them. */
   readonly filters?: Readonly<Record<string, string>>;
   /** An inventory export's location. */
   readonly locationId?: Uuid;
@@ -209,7 +224,11 @@ export interface BulkMedia {
   /** Outside a unit: opens its own. */
   importImage(
     storeId: Uuid,
-    file: { readonly bytes: Uint8Array; readonly filename: string },
+    file: {
+      readonly bytes: Uint8Array;
+      readonly filename: string;
+      readonly alt?: string | null;
+    },
     inStore: InStore,
   ): Promise<Result<ImportedImage, ImageRefusal>>;
 }
@@ -272,5 +291,8 @@ export interface BulkDependencies {
   readonly catalog: BulkCatalog;
   readonly media: BulkMedia;
   readonly inventory: BulkInventory;
+  /** Customers, through their public interface; in the open unit. */
+  readonly customers: Pick<CustomerTransfer, 'importCustomer' | 'exportPage'>;
+  readonly orders: Pick<OrderTransfer, 'exportPage'>;
   readonly currency: StoreCurrency;
 }

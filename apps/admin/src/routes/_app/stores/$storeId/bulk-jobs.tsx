@@ -20,6 +20,7 @@ import { z } from 'zod';
 import { type BulkJob, bulkJobsQuery, isBulkJobActive } from '../../../../api.ts';
 import { ExportDialog } from '../../../../bulk/export-dialog.tsx';
 import { ImportWizard } from '../../../../bulk/import-wizard.tsx';
+import { isMigration, MigrationChecklist } from '../../../../bulk/migration-checklist.tsx';
 import { STATUS_TONES, useJobText } from '../../../../bulk/job-text.ts';
 import { PERMISSION_OF } from '../../../../bulk/transfer.ts';
 import { useDescribeFailure } from '../../../../errors.ts';
@@ -258,10 +259,11 @@ function JobActions({ job }: { readonly job: BulkJob }): JSX.Element {
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {isMigration(job) ? <MigrationChecklist job={job} storeId={store.id} /> : null}
       {job.result === null ? null : (
         <Button asChild size="sm" variant="secondary">
           <a href={job.result.url} aria-label={t('downloadOf', { job: name })}>
-            {t('download')}
+            {t(job.kind === 'product_import' ? 'downloadRedirects' : 'download')}
           </a>
         </Button>
       )}

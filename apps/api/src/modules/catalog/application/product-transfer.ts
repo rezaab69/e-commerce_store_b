@@ -39,7 +39,12 @@ export interface ProductImport extends Omit<ProductChanges, 'handle' | 'variants
 export interface ImportOutcome {
   readonly kind: 'created' | 'updated' | 'unchanged';
   readonly productId: Uuid;
+  /** The product's variants as they are now, in their order. */
+  readonly variantIds: readonly Uuid[];
 }
+
+const idsOf = (product: { readonly variants: readonly { readonly id: Uuid }[] }): Uuid[] =>
+  product.variants.map(({ id }) => id);
 
 const sameValues = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length &&
@@ -77,7 +82,7 @@ function matchVariants(
 }
 
 /** What a comparison of two states looks at: everything an import can change. */
-function comparable(state: Omit<ProductState, 'handle' | 'publishedAt'>): string {
+function comparable(state: Omit<ProductState, 'handle' | 'publishedAt' | 'publishAt'>): string {
   return JSON.stringify([
     state.title,
     state.descriptionHtml,
@@ -141,10 +146,12 @@ export class ImportProduct extends CatalogUseCase {
 
     if (current === null) {
       const created = await this.insert(storeId, state, handle);
-      return created.ok ? ok({ kind: 'created', productId: created.value.id }) : created;
+      return created.ok
+        ? ok({ kind: 'created', productId: created.value.id, variantIds: idsOf(created.value) })
+        : created;
     }
     if (comparable(state) === comparable(current)) {
-      return ok({ kind: 'unchanged', productId: current.id });
+      return ok({ kind: 'unchanged', productId: current.id, variantIds: idsOf(current) });
     }
     // Found by its handle: the product keeps it as it is written.
     const saved = await repository.save(
@@ -166,7 +173,9 @@ export class ImportProduct extends CatalogUseCase {
       now,
     );
     const view = await this.saved(current.id);
-    return view.ok ? ok({ kind: 'updated', productId: current.id }) : view;
+    return view.ok
+      ? ok({ kind: 'updated', productId: current.id, variantIds: idsOf(view.value) })
+      : view;
   }
 }
 

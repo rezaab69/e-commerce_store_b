@@ -2,6 +2,7 @@ import { ApiError } from '@sb/api-client';
 import {
   Banner,
   CheckboxField,
+  type DescribeError,
   Form,
   SelectField,
   TextareaField,
@@ -18,6 +19,7 @@ import { useDescribeError, useDescribeFailure } from '../errors.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
 import {
   createBody,
+  hasSharedAccount,
   isGateway,
   paymentFieldOf,
   type PaymentMethod,
@@ -54,9 +56,14 @@ export function PaymentMethodDialog({
   const tPayments = useTranslations('admin.settings.payments');
   const formId = useId();
   const toast = useToast();
-  const describeError = useDescribeError('admin.settings.payments.method.errors');
+  const describeOther = useDescribeError('admin.settings.payments.method.errors');
   const describeFailure = useDescribeFailure();
   const gateway = isGateway(provider);
+  /** What an ID looks like is the provider's. */
+  const describeError: DescribeError = (field, error) =>
+    field === 'merchantId' && isGateway(provider)
+      ? t(`merchantIdErrors.${provider}`)
+      : describeOther(field, error);
   const form = useForm<PaymentMethodValues>({
     defaultValues: paymentMethodValues(method, {
       displayName: t(`suggested.${PROVIDER_KEY[provider]}`),
@@ -125,18 +132,24 @@ export function PaymentMethodDialog({
             />
           ) : null}
           {gateway && mode === 'test' ? (
-            <Banner tone="info" title={t('testTitle')} description={t('testDescription')} />
+            <Banner
+              tone="info"
+              title={t('testTitle')}
+              description={t(`testDescriptions.${provider}`)}
+            />
           ) : null}
           <TextField
             name="displayName"
             label={t('fields.displayName')}
             description={t('displayNameHelp')}
           />
-          {gateway ? (
+          {gateway && hasSharedAccount(provider, mode) ? null : gateway ? (
             <TextField
               name="merchantId"
               label={t('fields.merchantId')}
-              description={hint === null ? t('merchantIdHelp') : t('merchantIdKeep', { hint })}
+              description={
+                hint === null ? t(`merchantIdHelps.${provider}`) : t('merchantIdKeep', { hint })
+              }
               autoComplete="off"
               spellCheck={false}
               dir="ltr"

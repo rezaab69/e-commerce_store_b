@@ -3,6 +3,7 @@
 // and inventory modules, and the result and error files downloaded with their pre-signed links,
 // with PostgreSQL, Valkey and RustFS in containers. Tables are read as the system role.
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { Pool } from 'pg';
@@ -20,6 +21,7 @@ interface JobBody {
   readonly kind: string;
   readonly status: string;
   readonly dryRun: boolean;
+  readonly source: string | null;
   readonly progress: { readonly current: number; readonly total: number | null };
   readonly summary: {
     readonly created: number;
@@ -93,15 +95,21 @@ async function finished(id: string, timeoutMs = 60_000): Promise<JobBody> {
 
 /** An import as the admin makes it: the job, the PUT a browser makes, the start, the wait. */
 async function importFile(
-  kind: 'product_import' | 'inventory_import',
+  kind: 'product_import' | 'inventory_import' | 'customer_import',
   csv: string,
-  options: { readonly dryRun?: boolean; readonly timeoutMs?: number } = {},
+  options: {
+    readonly dryRun?: boolean;
+    readonly timeoutMs?: number;
+    /** Where the file comes from, and what its columns are. */
+    readonly origin?: Readonly<Record<string, unknown>>;
+  } = {},
 ): Promise<JobBody> {
   const bytes = new TextEncoder().encode(csv);
   const created = await create({
     kind,
     file: { filename: 'file.csv', byteSize: bytes.length },
     dryRun: options.dryRun ?? false,
+    ...options.origin,
   });
   expect(created.job.status).toBe('awaiting_file');
   const upload = created.upload;
@@ -216,6 +224,105 @@ describe('product imports (P2.7.2, P2.7.3)', () => {
     const job = await importFile('product_import', 'Title,Status\r\nLamp,draft\r\n');
 
     expect(job).toMatchObject({ status: 'failed', failureReason: 'invalid_header' });
+  });
+});
+
+const exported = (name: string): string =>
+  readFileSync(new URL(`./test-support/exports/${name}.csv`, import.meta.url), 'utf8');
+
+describe('the exports of other platforms (P6-WP10)', () => {
+  /** The store's quantities on hand, by SKU. */
+  async function onHand(skus: readonly string[]): Promise<Record<string, number>> {
+    const { rows } = await system.query<{ sku: string; on_hand: number }>(
+      `select v.sku, l.on_hand from tenant.inventory_levels l join tenant.product_variants v
+         on v.store_id = l.store_id and v.id = l.variant_id
+       where l.store_id = $1 and v.sku = any($2) and l.on_hand > 0`,
+      [merchant.storeUuid, skus],
+    );
+    return Object.fromEntries(rows.map(({ sku, on_hand: quantity }) => [sku, quantity]));
+  }
+
+  it('imports the products of Shopify, with their stock', async () => {
+    // The images' addresses are nowhere: the columns are left out, as a merchant would.
+    const origin = {
+      source: 'shopify',
+      columns: { 'Image Src': null, 'Variant Image': null },
+    };
+    const file = exported('shopify-products');
+    const dry = await importFile('product_import', file, { origin, dryRun: true });
+    expect(dry).toMatchObject({ source: 'shopify', summary: { created: 3, failed: 1 } });
+    expect(await liveProducts('linen')).toBe(0);
+
+    const job = await importFile('product_import', file, { origin });
+    expect(job, await downloaded(job.errorReport)).toMatchObject({
+      status: 'succeeded',
+      summary: { created: 3, updated: 0, failed: 1 },
+      result: null,
+    });
+    expect(await liveVariants('linen-shirt')).toBe(3);
+    expect(await onHand(['LS-S-SA', 'LS-M-SA', 'LS-L-NA'])).toEqual({
+      'LS-S-SA': 14,
+      'LS-L-NA': 3,
+    });
+    const again = await importFile('product_import', file, { origin });
+    expect(again.summary).toEqual({ created: 0, updated: 0, unchanged: 3, failed: 1 });
+  });
+
+  it('imports the products of WooCommerce, whose redirects the store takes', async () => {
+    const job = await importFile('product_import', exported('woocommerce-products'), {
+      origin: { source: 'woocommerce', columns: { Images: null } },
+    });
+    const report = await downloaded(job.errorReport);
+    // The mug of Shopify's file has this one's address: it is changed, and keeps its own stock.
+    expect(job, report).toMatchObject({ summary: { created: 3, updated: 1, failed: 2 } });
+    expect(report).toContain('Not carried over: a group of products.');
+    expect(await liveVariants('café-t-shirt')).toBe(3);
+    expect(await onHand(['tee-blue-s', 'tee-red', 'mug'])).toEqual({ 'tee-blue-s': 7 });
+
+    const redirects = await downloaded(job.result);
+    const taken = await harness.call(
+      'POST',
+      `/admin/v1/stores/${merchant.storeId}/redirects/import`,
+      {
+        cookie: merchant.cookie,
+        headers: { 'idempotency-key': randomUUID() },
+        body: { csv: redirects },
+      },
+    );
+    expect(taken.body, taken.text).toMatchObject({ created: 4, updated: 0, problems: [] });
+  });
+
+  it('imports customers with what they agreed to and where they live', async () => {
+    const shopify = await importFile('customer_import', exported('shopify-customers'), {
+      origin: { source: 'shopify' },
+    });
+    expect(shopify.summary).toEqual({ created: 2, updated: 0, unchanged: 0, failed: 1 });
+    const woo = await importFile('customer_import', exported('woocommerce-customers'), {
+      origin: { source: 'woocommerce' },
+    });
+    expect(woo, await downloaded(woo.errorReport)).toMatchObject({
+      summary: { created: 2, failed: 0 },
+    });
+    expect(
+      await count(
+        `select count(*) from tenant.customer_addresses a join tenant.customers c
+           on c.store_id = a.store_id and c.id = a.customer_id
+         where a.store_id = $1 and c.email = 'mina@example.com'`,
+      ),
+    ).toBe(1);
+  });
+
+  it('refuses a mapping to a field that is none', async () => {
+    const reply = await harness.call('POST', path(), {
+      cookie: merchant.cookie,
+      headers: { 'idempotency-key': randomUUID() },
+      body: {
+        kind: 'product_import',
+        file: { filename: 'a.csv', byteSize: 10 },
+        columns: { A: 'password' },
+      },
+    });
+    expect(reply.status).toBe(422);
   });
 });
 

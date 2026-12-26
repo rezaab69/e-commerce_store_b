@@ -17,6 +17,7 @@ import {
 import { and, asc, desc, eq, gt, gte, inArray, lt, lte, ne, or, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
+import { containing } from '../../../runtime/database/like.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type { OrderTotals } from '../../customers/index.ts';
@@ -25,8 +26,10 @@ import type {
   ListedOrder,
   OrderActor,
   OrderAddress,
+  OrderDelivery,
   OrderEventData,
   OrderEventRecord,
+  OrderEventType,
   OrderLineRecord,
   OrderListQuery,
   OrderRecord,
@@ -42,11 +45,6 @@ import type {
 const CHANNEL = 'storefront';
 
 const COMPARE = { gte, gt, lte, lt } as const;
-
-/** A `LIKE` pattern that finds `text` anywhere: `%`, `_` and `\` in it match themselves. */
-function containing(text: string): string {
-  return `%${text.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
-}
 
 const nameOn = (address: typeof orders.shippingAddress | typeof orders.billingAddress): SQL =>
   sql`${address}->>'firstName' || ' ' || (${address}->>'lastName')`;
@@ -133,8 +131,14 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
       )
       .orderBy(...keysetOrder(sort, query.direction))
       .limit(query.limit);
-    const units = await this.#unitsOf(rows.map(({ id }) => id));
-    return rows.map((row) => ({ ...orderOf(row), itemCount: units.get(row.id) ?? 0 }));
+    const ids = rows.map(({ id }) => id);
+    const units = await this.#unitsOf(ids);
+    const methods = await this.#methodsOf(ids);
+    return rows.map((row) => ({
+      ...orderOf(row),
+      itemCount: units.get(row.id) ?? 0,
+      deliveryMethod: methods.get(row.id) ?? null,
+    }));
   }
 
   async update(order: OrderRecord): Promise<void> {
@@ -146,6 +150,7 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         fulfillmentStatus: order.fulfillmentStatus,
         cancelledAt: order.cancelledAt,
         cancelReason: order.cancelReason,
+        paymentAction: order.paymentAction,
         refundedAmount: order.refunded,
         tags: [...order.tags],
         version: order.version,
@@ -288,7 +293,52 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
     };
   }
 
+  async held(after: TimePosition | null, limit: number): Promise<readonly OrderRecord[]> {
+    const sort = [orders.placedAt, orders.id];
+    const rows = await this.tx
+      .select()
+      .from(orders)
+      .where(
+        and(
+          this.ofStore(orders.storeId),
+          eq(orders.financialStatus, 'authorized'),
+          keysetAfter(sort, 'asc', after === null ? null : [after.at, after.id]),
+        ),
+      )
+      .orderBy(...keysetOrder(sort, 'asc'))
+      .limit(limit);
+    return rows.map(orderOf);
+  }
+
+  async hasEvent(orderId: Uuid, type: OrderEventType): Promise<boolean> {
+    const [found] = await this.tx
+      .select({ id: orderEvents.id })
+      .from(orderEvents)
+      .where(
+        and(
+          this.ofStore(orderEvents.storeId),
+          eq(orderEvents.orderId, orderId),
+          eq(orderEvents.type, type),
+        ),
+      )
+      .limit(1);
+    return found !== undefined;
+  }
+
   /** The units over all lines of each order. */
+  /** How each order reaches its shopper; none for an order without anything to deliver. */
+  async #methodsOf(
+    orderIds: readonly string[],
+  ): Promise<ReadonlyMap<string, OrderDelivery['method']>> {
+    if (orderIds.length === 0) return new Map();
+    const { orderId, method, storeId } = orderShippingLines;
+    const rows = await this.tx
+      .select({ orderId, method })
+      .from(orderShippingLines)
+      .where(and(this.ofStore(storeId), inArray(orderId, [...orderIds])));
+    return new Map(rows.map((row) => [row.orderId, row.method]));
+  }
+
   async #unitsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
     if (orderIds.length === 0) return new Map();
     const rows = await this.tx
@@ -345,6 +395,7 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         taxable: line.isTaxable,
         requiresShipping: line.requiresShipping,
         weightGrams: line.weightGrams,
+        isCustom: line.isCustom,
         unitPrice: line.unitPriceAmount,
         subtotal: line.subtotalAmount,
         discount: line.discountAmount,
@@ -361,6 +412,8 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
               id: shipping.id as Uuid,
               title: shipping.title,
               code: shipping.code,
+              method: shipping.method,
+              instructions: shipping.instructions,
               amount: shipping.amount,
               discount: shipping.discountAmount,
               tax: shipping.taxAmount,
@@ -483,6 +536,7 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
       billingAddress: order.billingAddress,
       note: order.note,
       attributes: order.attributes,
+      attribution: order.attribution,
       channel: CHANNEL,
       isTest: order.test,
       locale: order.locale,
@@ -514,6 +568,7 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         discountAmount: line.discount,
         taxAmount: line.tax,
         totalAmount: line.total,
+        isCustom: line.isCustom,
         isTaxable: line.taxable,
         requiresShipping: line.requiresShipping,
         weightGrams: line.weightGrams,
@@ -529,6 +584,8 @@ class PostgresOrderRepository extends TenantRepository implements OrderRepositor
         orderId,
         title: shipping.title,
         code: shipping.code,
+        method: shipping.method,
+        instructions: shipping.instructions,
         amount: shipping.amount,
         discountAmount: shipping.discount,
         taxAmount: shipping.tax,
@@ -595,6 +652,7 @@ function orderOf(row: typeof orders.$inferSelect): OrderRecord {
     billingAddress: row.billingAddress as OrderAddress | null,
     note: row.note,
     attributes: row.attributes as OrderRecord['attributes'],
+    attribution: row.attribution as OrderRecord['attribution'],
     test: row.isTest,
     locale: row.locale,
     calculationVersion: row.calculationVersion,
@@ -611,6 +669,7 @@ function orderOf(row: typeof orders.$inferSelect): OrderRecord {
     tags: row.tags,
     cancelledAt: row.cancelledAt,
     cancelReason: row.cancelReason as OrderRecord['cancelReason'],
+    paymentAction: row.paymentAction,
     version: row.version,
     updatedAt: row.updatedAt,
   };

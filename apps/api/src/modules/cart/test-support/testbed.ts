@@ -4,9 +4,10 @@ import { appError, err, money, ok, type Uuid } from '@sb/core';
 
 import { multiplyMoney, sumMoney } from '@sb/pricing';
 
-import type { Basket, DiscountRefusal, EvaluatedCode } from '../../discounts/index.ts';
+import type { Basket, DiscountRefusal, EvaluatedDiscount } from '../../discounts/index.ts';
 import type { ShippingQuote } from '../../shipping/index.ts';
 import { CartUseCases } from '../application/carts.ts';
+import { PreparedCartLinks, PreparedCarts } from '../application/prepared.ts';
 import { CartCleanup } from '../application/cleanup.ts';
 import type {
   CartChange,
@@ -44,6 +45,7 @@ class MemoryCarts implements CartRepository {
         .filter(
           (cart) =>
             cart.status === 'active' &&
+            !cart.isPrepared &&
             (cart.customerId === customerId || cart.id === deviceCartId),
         )
         .toSorted((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()),
@@ -121,6 +123,18 @@ class MemoryCarts implements CartRepository {
     return Promise.resolve();
   }
 
+  opened(id: Uuid, now: Date): Promise<void> {
+    const cart = this.carts.get(id);
+    if (cart !== undefined) this.carts.set(id, { ...cart, recoveryOpenedAt: now });
+    return Promise.resolve();
+  }
+
+  setLinkToken(id: Uuid, recoveryTokenHash: string): Promise<void> {
+    const cart = this.carts.get(id);
+    if (cart !== undefined) this.carts.set(id, { ...cart, recoveryTokenHash });
+    return Promise.resolve();
+  }
+
   insertLine(cartId: Uuid, line: CartLineRecord): Promise<void> {
     this.stored.set(line.id, { ...line, cartId });
     return Promise.resolve();
@@ -171,6 +185,8 @@ class MemoryCarts implements CartRepository {
 
 export interface CartTestbed {
   readonly useCases: CartUseCases;
+  readonly prepared: PreparedCarts;
+  readonly links: PreparedCartLinks;
   readonly cleanup: CartCleanup;
   readonly carts: MemoryCarts;
   /** Sets or removes (with `undefined`) a variant shoppers can buy. */
@@ -180,6 +196,8 @@ export interface CartTestbed {
    * Percentages by code, in upper case, with the subtotal they need: a stand-in for the discounts
    * module, whose own rules its tests prove.
    */
+  /** Percentages without a code; those that do not combine give way to a code. */
+  readonly automatic: { bps: number; combines: boolean }[];
   readonly discounts: Map<string, { readonly bps: number; readonly minimum: number }>;
   /** Units each cart holds of each variant, while it is locked. */
   readonly held: Map<Uuid, ReadonlyMap<Uuid, number>>;
@@ -205,6 +223,7 @@ export function cartTestbed(): CartTestbed {
   const carts = new MemoryCarts();
   const variants = new Map<Uuid, CartVariant>();
   const stock = new Map<Uuid, LiveStock>();
+  const automatic: { bps: number; combines: boolean }[] = [];
   const discounts = new Map<string, { readonly bps: number; readonly minimum: number }>();
   const refusalOf = (code: string, basket: Basket): DiscountRefusal | null => {
     const discount = discounts.get(code.toUpperCase());
@@ -252,20 +271,40 @@ export function cartTestbed(): CartTestbed {
     discounts: {
       evaluate: (codes: readonly string[], basket: Basket) =>
         Promise.resolve(
-          codes.map((code): EvaluatedCode => {
-            const refusal = refusalOf(code, basket);
-            const percentageBps = discounts.get(code)?.bps ?? 0;
-            const base = { code, title: '' };
-            return {
-              ...base,
-              kind: refusal?.reason === 'not_found' ? null : 'percentage',
-              refusal,
-              pricing:
-                refusal === null
-                  ? { ...base, id: code, kind: 'percentage', percentageBps, target: 'order' }
-                  : null,
-            };
-          }),
+          codes
+            .map((code): EvaluatedDiscount => {
+              const refusal = refusalOf(code, basket);
+              const percentageBps = discounts.get(code)?.bps ?? 0;
+              const base = { code, title: '' };
+              return {
+                ...base,
+                id: refusal?.reason === 'not_found' ? null : uuid(0xd1),
+                kind: refusal?.reason === 'not_found' ? null : 'percentage',
+                refusal,
+                pricing:
+                  refusal === null
+                    ? { ...base, id: code, kind: 'percentage', percentageBps, target: 'order' }
+                    : null,
+              };
+            })
+            .concat(
+              automatic
+                .filter(
+                  ({ combines }) =>
+                    combines || !codes.some((code) => refusalOf(code, basket) === null),
+                )
+                .map(({ bps: percentageBps }, index) => {
+                  const base = { code: null, title: 'Sale' };
+                  const id = uuid(0xd2 + index);
+                  return {
+                    ...base,
+                    id,
+                    kind: 'percentage',
+                    refusal: null,
+                    pricing: { ...base, id, kind: 'percentage', percentageBps, target: 'order' },
+                  };
+                }),
+            ),
         ),
       check: (code: string, basket: Basket) => {
         const refusal = refusalOf(code, basket);
@@ -305,7 +344,14 @@ export function cartTestbed(): CartTestbed {
         }
         const offered = rates
           .filter(({ minimum }) => merchandise >= minimum)
-          .map(({ code, amount }) => ({ code, name: code, amount, deliveryEstimate: '' }));
+          .map(({ code, amount }) => ({
+            code,
+            name: code,
+            amount,
+            deliveryEstimate: '',
+            method: 'shipping' as const,
+            instructions: '',
+          }));
         return Promise.resolve(
           offered.length === 0
             ? { kind: 'unavailable', reason: 'no_rate' }
@@ -318,6 +364,10 @@ export function cartTestbed(): CartTestbed {
         events.push(`checkout.started ${cartId}`);
         return Promise.resolve();
       },
+      checkoutAbandoned: (cartId: Uuid) => {
+        events.push(`checkout.abandoned ${cartId}`);
+        return Promise.resolve();
+      },
     },
     tokens: {
       create: () => `token-${String((tokens += 1)).padStart(37, '0')}`,
@@ -327,13 +377,18 @@ export function cartTestbed(): CartTestbed {
     },
     lifetimeDays: 30,
   };
+  const useCases = new CartUseCases(deps);
+  const links = new PreparedCartLinks({ ...deps, linkToken: (cartId) => `link-${cartId}` });
   return {
-    useCases: new CartUseCases(deps),
+    useCases,
+    links,
+    prepared: new PreparedCarts({ ...deps, views: useCases, links }),
     cleanup: new CartCleanup({ clock, carts: () => carts, lifetimeDays: 30 }),
     carts,
     variants,
     stock,
     discounts,
+    automatic,
     held,
     rates,
     taxRates,

@@ -27,6 +27,8 @@ class InMemoryInventory implements InventoryRepository {
   readonly locations = new Map<Uuid, LocationRecord>();
   readonly levels = new Map<string, LevelRecord>();
   readonly movements: MovementRecord[] = [];
+  /** The digest each variant was named in. */
+  readonly notices = new Map<Uuid, Uuid>();
   reservations: ReservationRecord[] = [];
   readonly #ids: () => Uuid;
 
@@ -140,6 +142,24 @@ class InMemoryInventory implements InventoryRepository {
     this.reservations = this.reservations.map((row) =>
       ids.includes(row.id) ? { ...row, status } : row,
     );
+    return Promise.resolve();
+  }
+
+  lowStockNotices(digestId: Uuid | null): Promise<readonly { readonly variantId: Uuid }[]> {
+    return Promise.resolve(
+      [...this.notices]
+        .filter(([, digest]) => digestId === null || digest === digestId)
+        .map(([variantId]) => ({ variantId })),
+    );
+  }
+
+  noteLowStock(digestId: Uuid, variantIds: readonly Uuid[]): Promise<void> {
+    for (const id of variantIds) this.notices.set(id, digestId);
+    return Promise.resolve();
+  }
+
+  forgetLowStock(variantIds: readonly Uuid[]): Promise<void> {
+    for (const id of variantIds) this.notices.delete(id);
     return Promise.resolve();
   }
 

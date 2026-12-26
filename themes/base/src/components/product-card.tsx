@@ -4,6 +4,7 @@ import { Image, Link, Price, type StorefrontProductSummary } from '@sb/theme-sdk
 import type { JSX } from 'react';
 
 import { t } from '../text.ts';
+import { RatingLine } from './stars.tsx';
 
 interface ProductCardProps {
   readonly product: StorefrontProductSummary;
@@ -28,6 +29,7 @@ function ProductCard({ product, sizes, showVendor = false }: ProductCardProps): 
           {product.title}
         </Link>
       </h3>
+      <RatingLine rating={product.rating} />
       <div className="card__meta">
         <Price
           className="price"

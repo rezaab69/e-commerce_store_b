@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       command: 'pnpm --filter @sb/api dev',
-      env: { ZARINPAL_SANDBOX_URL: TEST_BANK_URL },
+      env: { ZARINPAL_SANDBOX_URL: TEST_BANK_URL, ZIBAL_TEST_URL: TEST_BANK_URL },
       url: `${API_URL}/healthz`,
       reuseExistingServer: !CI,
       timeout: 120_000,

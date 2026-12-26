@@ -35,6 +35,8 @@ describe('the cart tables', () => {
         .sort(),
     ).toEqual([
       'carts_locked_check',
+      'carts_recovery_email_check',
+      'carts_recovery_token_hash_check',
       'carts_status_check',
       'carts_token_hash_check',
       'carts_version_check',

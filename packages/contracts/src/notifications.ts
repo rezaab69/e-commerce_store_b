@@ -7,7 +7,7 @@ import { OrderId } from './checkout.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery } from './list.ts';
 
-import { Problem } from './problem.ts';
+import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { StoreId } from './tenancy.ts';
 
@@ -22,6 +22,12 @@ export const NOTIFICATION_TYPES = [
   'sign_in_code',
   'staff_new_order',
   'staff_contact_message',
+  'abandoned_checkout',
+  'order_invoice',
+  'ready_for_pickup',
+  'staff_capture_reminder',
+  'staff_low_stock',
+  'review_request',
 ] as const;
 
 export const NotificationType = z
@@ -41,12 +47,83 @@ const NotificationTemplate = z
   .object({
     type: NotificationType,
     audience: z.enum(['shopper', 'staff']).meta({ description: 'Who receives it.' }),
+    customizedLocales: z.array(z.string()).default([]).meta({
+      description: 'The languages in which the store has words of its own for it (NTF-002).',
+    }),
   })
   .meta({ id: 'NotificationTemplate' });
 
 const NotificationTemplateList = z
   .object({ data: z.array(NotificationTemplate) })
   .meta({ id: 'NotificationTemplateList' });
+
+/** What a template can name, each only in the emails that know it. */
+export const EMAIL_VARIABLES = [
+  'store_name',
+  'order_name',
+  'order_total',
+  'customer_name',
+  'tracking_company',
+  'tracking_number',
+  'refund_amount',
+  'code',
+  'sender_name',
+  'sender_email',
+  'cart_total',
+  'discount_code',
+  'pickup_instructions',
+  'product_count',
+] as const;
+
+export const EMAIL_SUBJECT_MAX_LENGTH = 200;
+export const EMAIL_TITLE_MAX_LENGTH = 200;
+export const EMAIL_BODY_MAX_LENGTH = 5_000;
+
+const oneLine = (max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(max)
+    .regex(/^[^\p{Cc}\u2028\u2029]*$/u);
+
+const emailText = {
+  subject: oneLine(EMAIL_SUBJECT_MAX_LENGTH).meta({ examples: ['Order {{order_name}} confirmed'] }),
+  title: oneLine(EMAIL_TITLE_MAX_LENGTH).meta({ description: 'The heading.' }),
+  body: z
+    .string()
+    .trim()
+    .min(1)
+    .max(EMAIL_BODY_MAX_LENGTH)
+    .meta({
+      description:
+        'Plain text; an empty line begins a paragraph. A paragraph with a variable that has no ' +
+        'value is left out.',
+    }),
+};
+
+export const EmailText = z.object(emailText).meta({
+  id: 'EmailText',
+  description:
+    'The words of an email. `{{variable}}` is replaced by its value; nothing else is read. An ' +
+    'unknown variable answers 422 with `unknown_variable`, one that is written wrongly with ' +
+    '`malformed_variable`.',
+});
+
+export const EmailTemplate = z
+  .object({
+    type: NotificationType,
+    locale: z.string(),
+    ...emailText,
+    isCustomized: z.boolean().meta({ description: 'Whether these are the store’s own words.' }),
+    variables: z.array(z.enum(EMAIL_VARIABLES)).meta({ description: 'What this email can name.' }),
+    version: z.int().positive(),
+    updatedAt: z.iso.datetime({ offset: false, precision: 3 }).nullable(),
+  })
+  .meta({
+    id: 'EmailTemplate',
+    description: 'The words of an email in one language: the store’s own, or the default.',
+  });
 
 export const NotificationPreview = z
   .object({
@@ -83,7 +160,12 @@ export const EmailMessage = z
   .meta({ id: 'EmailMessage', description: 'An email of the store, kept for 90 days.' });
 
 export const NotificationPreferences = z
-  .object({ newOrder: z.boolean().meta({ description: 'An email for every new order.' }) })
+  .object({
+    newOrder: z.boolean().meta({ description: 'An email for every new order.' }),
+    lowStock: z.boolean().meta({
+      description: 'One email a day about what is running out (INV-005).',
+    }),
+  })
   .meta({
     id: 'NotificationPreferences',
     description:
@@ -92,7 +174,15 @@ export const NotificationPreferences = z
 
 const storeParams = z.object({ storeId: StoreId });
 const typeParams = z.object({ storeId: StoreId, type: NotificationType });
+const TemplateLocale = z
+  .string()
+  .min(2)
+  .max(35)
+  .regex(/^[A-Za-z0-9-]+$/)
+  .meta({ description: 'BCP 47 language.', examples: ['fa'] });
+const localeParams = typeParams.extend({ locale: TemplateLocale });
 const NOTIFICATIONS_PATH = '/admin/v1/stores/{storeId}/notifications';
+const TEMPLATE_PATH = `${NOTIFICATIONS_PATH}/templates/{type}/locales/{locale}`;
 const refusals = { 401: Problem, 403: Problem, 404: Problem };
 
 export const listNotificationTemplates = defineRoute({
@@ -117,7 +207,72 @@ export const previewNotification = defineRoute({
   tags,
   permission: 'settings:read',
   params: typeParams,
+  query: z.object({ locale: TemplateLocale.optional() }),
   responses: { 200: NotificationPreview, ...refusals, 422: Problem },
+});
+
+export const previewEmailTemplate = defineRoute({
+  operationId: 'previewEmailTemplate',
+  surface: 'admin',
+  method: 'POST',
+  path: `${TEMPLATE_PATH}/preview`,
+  summary: 'Preview an email with other words',
+  description: 'Nothing is saved.',
+  tags,
+  permission: 'settings:read',
+  changesNothing: true,
+  params: localeParams,
+  body: EmailText,
+  responses: { 200: NotificationPreview, ...refusals, 422: Problem },
+});
+
+export const getEmailTemplate = defineRoute({
+  operationId: 'getEmailTemplate',
+  surface: 'admin',
+  method: 'GET',
+  path: TEMPLATE_PATH,
+  summary: 'Get the words of an email',
+  description: 'In a language without words of the store’s own: the default, at version 1.',
+  tags,
+  permission: 'settings:read',
+  versioned: true,
+  params: localeParams,
+  responses: { 200: EmailTemplate, ...refusals, 422: Problem },
+});
+
+export const replaceEmailTemplate = defineRoute({
+  operationId: 'replaceEmailTemplate',
+  surface: 'admin',
+  method: 'PUT',
+  path: TEMPLATE_PATH,
+  summary: 'Write an email in the store’s own words',
+  description: 'Needs `If-Match`. Emails sent from now on have them.',
+  tags,
+  permission: 'settings:write',
+  audit: 'notification_template.updated',
+  versioned: true,
+  params: localeParams,
+  body: EmailText,
+  responses: {
+    200: EmailTemplate,
+    ...refusals,
+    412: versionConflictOf(EmailTemplate),
+    422: Problem,
+  },
+});
+
+export const restoreEmailTemplate = defineRoute({
+  operationId: 'restoreEmailTemplate',
+  surface: 'admin',
+  method: 'DELETE',
+  path: TEMPLATE_PATH,
+  summary: 'Restore the default words of an email',
+  description: 'Answers the default. Again, it changes nothing.',
+  tags,
+  permission: 'settings:write',
+  audit: 'notification_template.restored',
+  params: localeParams,
+  responses: { 200: EmailTemplate, ...refusals, 422: Problem },
 });
 
 export const sendTestNotification = defineRoute({
@@ -131,6 +286,7 @@ export const sendTestNotification = defineRoute({
   permission: 'settings:write',
   audit: 'notification.test_sent',
   params: typeParams,
+  query: z.object({ locale: TemplateLocale.optional() }),
   responses: { 200: EmailMessage, ...refusals, 422: Problem },
 });
 
@@ -174,13 +330,20 @@ export const updateNotificationPreferences = defineRoute({
   permission: 'orders:read',
   audit: 'notification_preferences.updated',
   params: storeParams,
-  body: NotificationPreferences,
+  body: NotificationPreferences.partial({ lowStock: true }).meta({
+    id: 'UpdateNotificationPreferencesRequest',
+    description: 'What is left out stays as it is.',
+  }),
   responses: { 200: NotificationPreferences, ...refusals, 422: Problem },
 });
 
 export const NOTIFICATION_ROUTES = Object.freeze([
   listNotificationTemplates,
   previewNotification,
+  previewEmailTemplate,
+  getEmailTemplate,
+  replaceEmailTemplate,
+  restoreEmailTemplate,
   sendTestNotification,
   listEmailMessages,
   getNotificationPreferences,

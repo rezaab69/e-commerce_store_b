@@ -35,6 +35,12 @@ export type StorefrontImage = Shown<z.output<typeof contracts.StorefrontImage>>;
 /** A product as lists and cards show it. */
 export type StorefrontProductSummary = Shown<z.output<typeof contracts.StorefrontProductSummary>>;
 
+/** A shopper's words about a product they bought. */
+export type StorefrontReview = Shown<z.output<typeof contracts.StorefrontReview>>;
+
+/** What a product's reviews add up to. */
+export type StorefrontRating = Shown<z.output<typeof contracts.Rating>>;
+
 export type StorefrontVariant = Shown<z.output<typeof contracts.StorefrontVariant>>;
 
 export type StorefrontProduct = Shown<z.output<typeof contracts.StorefrontProduct>>;

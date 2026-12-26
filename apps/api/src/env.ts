@@ -162,6 +162,8 @@ const apiEnvSchema = z.object({
    * without the internet. In development and test alone.
    */
   ZARINPAL_SANDBOX_URL: envUrl({ protocols: ['http'] }).optional(),
+  /** The same for the payments of Zibal's test account. */
+  ZIBAL_TEST_URL: envUrl({ protocols: ['http'] }).optional(),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -177,6 +179,7 @@ const deployedEnvSchema = apiEnvSchema.extend({
   ZARINPAL_SANDBOX_URL: z
     .undefined({ error: 'may be set in development and test only' })
     .optional(),
+  ZIBAL_TEST_URL: z.undefined({ error: 'may be set in development and test only' }).optional(),
 });
 
 export type ApiEnv = Readonly<z.output<typeof apiEnvSchema>>;

@@ -74,6 +74,7 @@ describe('the events somebody is emailed about (P4.10.1)', () => {
       'order.fulfilled',
       'fulfillment.updated',
       'order.refunded',
+      'order.capture_due',
     ]);
   });
 

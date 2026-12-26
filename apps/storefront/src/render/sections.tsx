@@ -45,6 +45,18 @@ export interface RenderOptions {
  */
 const FIRST_FLUSH_WAIT_MS = 250;
 
+/**
+ * React sends a section apart from the first HTML when its data is late, and also when the page is
+ * large (over about 12 KB, whatever is ready). What comes after it is there already, and would be
+ * pushed down as it arrives, so it is not shown until then. React leaves a `<template>` in the
+ * place of what is to come, and moves it in with a script: without scripts, nothing is held back.
+ */
+const LATER = '~[data-sb-section-id]';
+const IN_ORDER =
+  '@media (scripting:enabled){' +
+  `[data-sb-section-id]:has(>template[id^="B:"])${LATER},` +
+  `main:has([data-sb-section-id]>template[id^="B:"])${LATER}{visibility:hidden}}`;
+
 /** Until every promise has settled, or `ms` have passed. */
 async function settledWithin(promises: readonly Promise<unknown>[], ms: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -161,6 +173,11 @@ export async function TemplateSections({
   );
   return (
     <>
+      {sections.length === 0 ? null : (
+        <style href="sb-in-order" precedence="sb-in-order">
+          {IN_ORDER}
+        </style>
+      )}
       {sections.map(({ section, definition, outcome }, index) => (
         <SectionFrame
           key={section.id}

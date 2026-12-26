@@ -16,8 +16,3 @@ export function violates(error: unknown, constraint: string): boolean {
   }
   return false;
 }
-
-/** A `LIKE` pattern that finds `text` anywhere: `%`, `_` and `\` in it match themselves. */
-export function containing(text: string): string {
-  return `%${text.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`;
-}

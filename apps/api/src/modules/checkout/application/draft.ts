@@ -102,6 +102,7 @@ export function draftOf(
       id: line.id,
       variantId: line.variantId,
       productId: variant.productId,
+      isCustom: line.custom !== null,
       title: variant.productTitle,
       // A product without options has one variant, whose name means nothing to a shopper.
       variantTitle: variant.optionValues.length === 0 ? '' : variant.title,
@@ -130,11 +131,20 @@ export function draftOf(
     locale: details.locale,
     note: cart.note ?? '',
     attributes: cart.attributes,
+    attribution: cart.attribution,
     shippingAddress: view.requiresShipping ? cart.shippingAddress : null,
     billingAddress: cart.billingAddress,
     lines,
     totals,
     taxedAt: view.taxes.place,
+    ...(view.shippingRate === null
+      ? {}
+      : {
+          delivery: {
+            method: view.shippingRate.method,
+            instructions: view.shippingRate.instructions,
+          },
+        }),
     payment:
       method === null
         ? null

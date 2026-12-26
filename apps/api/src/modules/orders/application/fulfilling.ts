@@ -73,7 +73,9 @@ export class FulfillOrders {
     await this.#deps.orders().saveUnits(changed);
     await this.#deps.stock.fulfill(
       id,
-      changed.map((line) => ({ variantId: line.variantId, quantity: units.get(line.id) ?? 0 })),
+      changed
+        .filter(({ isCustom }) => !isCustom)
+        .map((line) => ({ variantId: line.variantId, quantity: units.get(line.id) ?? 0 })),
       actor,
     );
     const lines = whole.lines.map((line) => changed.find((each) => each.id === line.id) ?? line);

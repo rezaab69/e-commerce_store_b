@@ -1,5 +1,11 @@
 import { CleanUpBulkJobs } from './cleanup.ts';
-import { InventoryExportRunner, ProductExportRunner } from './exports.ts';
+import { CustomerImportRunner } from './customer-import.ts';
+import {
+  CustomerExportRunner,
+  InventoryExportRunner,
+  OrderExportRunner,
+  ProductExportRunner,
+} from './exports.ts';
 import { InventoryImportRunner } from './inventory-import.ts';
 import { type BulkJobUseCases, createBulkJobUseCases } from './jobs.ts';
 import type { BulkDependencies } from './ports.ts';
@@ -22,6 +28,9 @@ export function createBulkUseCases(
       product_export: new ProductExportRunner(),
       inventory_import: new InventoryImportRunner(options),
       inventory_export: new InventoryExportRunner(),
+      customer_import: new CustomerImportRunner(options),
+      customer_export: new CustomerExportRunner(),
+      order_export: new OrderExportRunner(),
     }),
     cleanUpBulkJobs: new CleanUpBulkJobs(deps),
   };

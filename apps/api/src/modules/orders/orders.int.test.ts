@@ -463,6 +463,7 @@ describe('a shopper’s own orders (SFR-009)', () => {
       orders.toReversed().map(({ name, statusToken, totals }) => ({
         name,
         statusToken,
+        deliveryMethod: 'shipping',
         total: totals.total,
       })),
     );

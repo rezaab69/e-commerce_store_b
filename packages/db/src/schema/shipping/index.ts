@@ -74,3 +74,38 @@ export const shippingRates = tenantTable(
     ),
   ],
 );
+
+/** Ways to get an order without a parcel (FUL-004). */
+export const LOCAL_DELIVERY_KINDS = ['pickup', 'local_delivery'] as const;
+
+/** A place to collect orders from, or an area the merchant brings them to. */
+export const deliveryOptions = tenantTable(
+  'delivery_options',
+  {
+    kind: text({ enum: LOCAL_DELIVERY_KINDS }).notNull(),
+    name: text().notNull(),
+    /** In minor units of the store's currency; zero is free. */
+    amount: bigint({ mode: 'number' }).notNull(),
+    /** Where and when to collect it, or how it is brought: for the shopper, before and after. */
+    instructions: text().notNull(),
+    /** The area a delivery goes to; all empty for a pickup, which is offered everywhere. */
+    countryCode: text().notNull(),
+    regionCode: text().notNull(),
+    /** Names of cities; empty for all of the region. */
+    cities: text().array().notNull(),
+    /** What postal codes begin with; empty for all. */
+    postalPrefixes: text().array().notNull(),
+    /** Goods worth this much, in minor units; zero for any. */
+    minOrderAmount: bigint({ mode: 'number' }).notNull(),
+    isActive: boolean().notNull(),
+    position: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('delivery_options_store_id_position_idx').on(table.storeId, table.position),
+    check('delivery_options_kind_check', sql`kind in ('pickup', 'local_delivery')`),
+    check('delivery_options_amounts_check', sql`amount >= 0 and min_order_amount >= 0`),
+    check('delivery_options_area_check', sql`(kind = 'pickup') = (country_code = '')`),
+  ],
+);

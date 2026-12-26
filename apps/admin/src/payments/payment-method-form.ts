@@ -9,6 +9,8 @@ import {
   type PAYMENT_MODES,
   type updatePaymentProvider,
   ZarinpalCredentials,
+  ZIBAL_TEST_MERCHANT,
+  ZibalCredentials,
 } from '@sb/contracts';
 import type { z } from 'zod';
 
@@ -27,9 +29,17 @@ export function isGateway(provider: ProviderName): provider is GatewayName {
 /** The key of a provider's words in the message catalog, whose keys are in camel case. */
 export const PROVIDER_KEY = Object.freeze({
   zarinpal: 'zarinpal',
+  zibal: 'zibal',
   cash_on_delivery: 'cashOnDelivery',
   bank_transfer: 'bankTransfer',
 } as const satisfies Record<ProviderName, string>);
+
+const CREDENTIALS = { zarinpal: ZarinpalCredentials, zibal: ZibalCredentials } as const;
+
+/** Whether everybody pays into the same account in this mode, so that there is no ID to ask for. */
+export function hasSharedAccount(provider: ProviderName, mode: PaymentMode): boolean {
+  return provider === 'zibal' && mode === 'test';
+}
 
 export interface PaymentMethodValues {
   readonly mode: PaymentMode;
@@ -60,13 +70,17 @@ interface FormIssue {
 /** What is wrong with the values, found before anything is sent. */
 export function paymentMethodIssues(
   provider: ProviderName,
-  { displayName, merchantId }: PaymentMethodValues,
+  { displayName, merchantId, mode }: PaymentMethodValues,
   isNew: boolean,
 ): readonly FormIssue[] {
   const issues: FormIssue[] = [];
   if (displayName.trim() === '') issues.push({ path: 'displayName', code: 'too_small' });
-  const needsCredential = isGateway(provider) && (isNew || merchantId.trim() !== '');
-  if (needsCredential && !ZarinpalCredentials.safeParse({ merchantId }).success) {
+  if (
+    isGateway(provider) &&
+    !hasSharedAccount(provider, mode) &&
+    (isNew || merchantId.trim() !== '') &&
+    !CREDENTIALS[provider].safeParse({ merchantId }).success
+  ) {
     issues.push({ path: 'merchantId', code: 'invalid_format' });
   }
   return issues;
@@ -76,9 +90,9 @@ export function createBody(
   provider: ProviderName,
   { mode, displayName, merchantId, instructions, enabled }: PaymentMethodValues,
 ): z.output<typeof createPaymentProvider.body> {
-  return isGateway(provider)
-    ? { provider, mode, displayName, credentials: { merchantId: merchantId.trim() }, enabled }
-    : { provider, displayName, instructions, enabled };
+  if (!isGateway(provider)) return { provider, displayName, instructions, enabled };
+  const id = hasSharedAccount(provider, mode) ? ZIBAL_TEST_MERCHANT : merchantId.trim();
+  return { provider, mode, displayName, credentials: { merchantId: id }, enabled };
 }
 
 export function updateBody(

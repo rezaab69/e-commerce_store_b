@@ -224,3 +224,25 @@ export const inventoryReservations = tenantTable(
     ),
   ],
 );
+
+/**
+ * The variants a store was told are running out (INV-005), so that a digest names each once until
+ * it is above its threshold again.
+ */
+export const lowStockNotices = tenantTable(
+  'low_stock_notices',
+  {
+    variantId: uuid().notNull(),
+    /** The telling it was named in. */
+    digestId: uuid().notNull(),
+    noticedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'low_stock_notices_variant_fk',
+      columns: [table.storeId, table.variantId],
+      foreignColumns: [productVariants.storeId, productVariants.id],
+    }),
+    unique('low_stock_notices_store_id_variant_id_key').on(table.storeId, table.variantId),
+  ],
+);

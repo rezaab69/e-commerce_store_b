@@ -65,6 +65,7 @@ export class CompleteCheckout {
       case 'failed':
       case 'canceled':
       case 'expired':
+        await this.#deps.held.follow(context, session);
         return this.#reopen(context, session.id, session.errorCode ?? session.status);
       case 'authorized':
       case 'captured':
@@ -80,10 +81,14 @@ export class CompleteCheckout {
   ): Promise<Result<Settlement, AppError>> {
     // Looked at before the money is taken: giving back what is only held costs nobody anything.
     const before = await this.#deps.units.run(context, () => this.#find(session, false));
-    if (before.kind === 'order') return ok(before);
+    if (before.kind === 'order') {
+      await this.#deps.held.follow(context, session);
+      return ok(before);
+    }
     if (before.kind === 'returned') return this.#reopen(context, session.id, NO_ORDER);
     if (before.kind === 'none') return this.#giveBack(context, session);
-    if (session.status !== 'captured') {
+    const isHeld = before.checkout.isHeld === true && session.status === 'authorized';
+    if (session.status !== 'captured' && !isHeld) {
       const captured = await patiently(this.#deps.wait, () =>
         this.#deps.payments.capture(context, session.id),
       );
@@ -97,7 +102,11 @@ export class CompleteCheckout {
       const found = await this.#find(session, true);
       if (found.kind !== 'cart') return ok({ ...found, isNew: false });
       const { order, buyer } = found.checkout;
-      const made = await this.place(order, buyer, { paid: true, payment: session });
+      const made = await this.place(order, buyer, {
+        paid: !isHeld,
+        held: isHeld,
+        payment: session,
+      });
       return made.ok ? ok({ kind: 'order' as const, order: made.value, isNew: true }) : made;
     });
     if (!placed.ok) return placed;
@@ -155,8 +164,14 @@ export class CompleteCheckout {
     buyer: Buyer,
     {
       paid,
+      held = false,
       payment,
-    }: { readonly paid: boolean; readonly payment: Pick<PaymentSession, 'id' | 'provider'> | null },
+    }: {
+      readonly paid: boolean;
+      /** The money waits at the provider (PAY-009). */
+      readonly held?: boolean;
+      readonly payment: Pick<PaymentSession, 'id' | 'provider'> | null;
+    },
   ): Promise<Result<PlacedOrder, AppError>> {
     const { customers, discounts, ids, locks, measures, orders, payments, stock } = this.#deps;
     const { cartId } = draft;
@@ -173,14 +188,15 @@ export class CompleteCheckout {
     });
     const committed = await stock.commit(
       { cartId, orderId, whenShort: payment === null ? 'refuse' : 'oversell' },
-      draft.lines,
+      draft.lines.filter(({ isCustom }) => isCustom !== true),
     );
     if (!committed.ok) return committed;
     const { oversold } = committed.value;
-    const order = await orders.place(draft, { orderId, customerId, paid, oversold });
+    const order = await orders.place(draft, { orderId, customerId, paid, held, oversold });
     await discounts.assignOrder(cartId, orderId, customerId);
     if (payment !== null) await payments.assignOrder(payment.id, orderId);
     await locks.complete(cartId);
+    await this.#deps.drafts().placed(cartId, orderId, this.#deps.clock.now());
     await measures.placed({
       provider: payment?.provider ?? null,
       oversold: oversold.length > 0,

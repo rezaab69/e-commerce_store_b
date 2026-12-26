@@ -35,7 +35,14 @@ import type {
   TenancyRepositories,
   TenancyStore,
 } from '../application/ports.ts';
+import {
+  type NotificationDocument,
+  readNotificationDocument,
+} from '../domain/notification-settings.ts';
 import { type CheckoutDocument, DEFAULT_CHECKOUT } from '../domain/checkout-settings.ts';
+import { type InvoiceDocument, readInvoiceDocument } from '../domain/invoice-settings.ts';
+import { readReviewDocument, type ReviewDocument } from '../domain/review-settings.ts';
+import { readTrackingDocument, type TrackingDocument } from '../domain/tracking-settings.ts';
 import { EMPTY_ADDRESS, unitSystemOf } from '../domain/general-settings.ts';
 import { entersStore, OWNER } from '../domain/staff.ts';
 
@@ -423,10 +430,16 @@ class InMemoryStoreSettings {
   readonly rows = new Map<Uuid, GeneralSettingsRecord>();
   /** The stores whose customer accounts are off. */
   readonly off = new Set<Uuid>();
+  /** The invoice settings of stores that changed them. */
+  readonly invoices = new Map<Uuid, InvoiceDocument>();
+  /** The settings of reviews of stores that changed them. */
+  readonly reviews = new Map<Uuid, ReviewDocument>();
+  /** The tracking settings of stores that changed them. */
+  readonly trackings = new Map<Uuid, TrackingDocument>();
   /** The checkout settings of stores that changed them. */
   readonly checkouts = new Map<Uuid, CheckoutDocument>();
   /** The names of senders that were set. */
-  readonly senders = new Map<Uuid, string>();
+  readonly senders = new Map<Uuid, NotificationDocument>();
   #current: Uuid | null = null;
 
   open(storeId: Uuid, weightUnit: GeneralSettingsRecord['weightUnit'] = 'kg'): void {
@@ -497,16 +510,19 @@ class InMemoryStoreSettings {
         return Promise.resolve(
           row === undefined
             ? null
-            : { senderName: this.senders.get(storeId) ?? '', version: row.version },
+            : {
+                ...(this.senders.get(storeId) ?? readNotificationDocument({})),
+                version: row.version,
+              },
         );
       },
-      writeNotifications: ({ senderName }, expectedVersion) => {
+      writeNotifications: (document, expectedVersion) => {
         const row = rows.get(storeId);
         if (row?.version !== expectedVersion) return Promise.resolve(null);
         const version = row.version + 1;
         rows.set(storeId, { ...row, version });
-        this.senders.set(storeId, senderName);
-        return Promise.resolve({ senderName, version });
+        this.senders.set(storeId, document);
+        return Promise.resolve({ ...document, version });
       },
       readStorefront: () => {
         const row = rows.get(storeId);
@@ -526,6 +542,48 @@ class InMemoryStoreSettings {
         const settings = this.#storefrontOf(storeId);
         this.storefronts.set(storeId, { ...settings, isPasswordEnabled: false });
         return Promise.resolve();
+      },
+      readTracking: () => {
+        const row = rows.get(storeId);
+        if (row === undefined) return Promise.resolve(null);
+        const document = this.trackings.get(storeId) ?? readTrackingDocument(null);
+        return Promise.resolve({ ...document, version: row.version });
+      },
+      writeTracking: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.trackings.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
+      },
+      readInvoices: () => {
+        const row = rows.get(storeId);
+        if (row === undefined) return Promise.resolve(null);
+        const document = this.invoices.get(storeId) ?? readInvoiceDocument(null);
+        return Promise.resolve({ ...document, version: row.version });
+      },
+      writeInvoices: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.invoices.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
+      },
+      readReviews: () => {
+        const row = rows.get(storeId);
+        if (row === undefined) return Promise.resolve(null);
+        const document = this.reviews.get(storeId) ?? readReviewDocument(null);
+        return Promise.resolve({ ...document, version: row.version });
+      },
+      writeReviews: (settings, expectedVersion) => {
+        const row = rows.get(storeId);
+        if (row?.version !== expectedVersion) return Promise.resolve(null);
+        const version = row.version + 1;
+        rows.set(storeId, { ...row, version });
+        this.reviews.set(storeId, settings);
+        return Promise.resolve({ ...settings, version });
       },
       readCheckout: () => {
         const row = rows.get(storeId);

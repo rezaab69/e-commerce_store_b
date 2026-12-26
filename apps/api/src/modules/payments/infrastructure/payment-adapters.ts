@@ -23,13 +23,18 @@ import type {
 } from '../application/provider.ts';
 import { fakeBank, FakePaymentProvider } from './fake-provider.ts';
 import { ZarinpalProvider } from './zarinpal-provider.ts';
+import { ZibalProvider } from './zibal-provider.ts';
 
 /** The gateways this process offers; the fake one exists in automated tests alone. */
 export function paymentProviders({
   APP_ENV,
   ZARINPAL_SANDBOX_URL,
-}: Pick<ApiEnv, 'APP_ENV' | 'ZARINPAL_SANDBOX_URL'>): PaymentProviders {
-  const providers: PaymentProvider[] = [new ZarinpalProvider(fetch, ZARINPAL_SANDBOX_URL ?? null)];
+  ZIBAL_TEST_URL,
+}: Pick<ApiEnv, 'APP_ENV' | 'ZARINPAL_SANDBOX_URL' | 'ZIBAL_TEST_URL'>): PaymentProviders {
+  const providers: PaymentProvider[] = [
+    new ZarinpalProvider(fetch, ZARINPAL_SANDBOX_URL ?? null),
+    new ZibalProvider(fetch, ZIBAL_TEST_URL ?? null),
+  ];
   if (APP_ENV === 'test') providers.push(new FakePaymentProvider(fakeBank));
   return new Map(providers.map((provider) => [provider.name, provider]));
 }

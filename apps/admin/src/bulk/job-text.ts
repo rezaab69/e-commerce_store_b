@@ -22,8 +22,18 @@ export const STATUS_TONES: Readonly<Record<BulkJob['status'], BadgeTone>> = {
   cancelled: 'warning',
 };
 
+const EXPORT_SUMMARIES = {
+  product_export: 'productExportSummary',
+  customer_export: 'customerExportSummary',
+  order_export: 'orderExportSummary',
+} as const as Readonly<
+  Partial<
+    Record<BulkJob['kind'], 'productExportSummary' | 'customerExportSummary' | 'orderExportSummary'>
+  >
+>;
+
 function isImport(job: Pick<BulkJob, 'kind'>): boolean {
-  return job.kind === 'product_import' || job.kind === 'inventory_import';
+  return job.kind.endsWith('_import');
 }
 
 export interface JobText {
@@ -64,7 +74,7 @@ export function useJobText(): JobText {
     (job: Pick<BulkJob, 'kind' | 'dryRun' | 'summary'>) =>
       isImport(job)
         ? t(job.dryRun ? 'dryRunSummary' : 'importSummary', { ...job.summary })
-        : t(job.kind === 'product_export' ? 'productExportSummary' : 'inventoryExportSummary', {
+        : t(EXPORT_SUMMARIES[job.kind] ?? 'inventoryExportSummary', {
             created: job.summary.created,
           }),
     [t],

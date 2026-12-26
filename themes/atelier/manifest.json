@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "atelier",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "major": 1,
   "settings": {
     "logo": {
@@ -1653,6 +1653,44 @@
               "settings": {}
             }
           ]
+        }
+      ],
+      "loader": true
+    },
+    "product-reviews": {
+      "name": "sections.productReviews.name",
+      "category": "proof",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "count": {
+          "kind": "range",
+          "label": "sections.productReviews.settings.count",
+          "min": 3,
+          "max": 48,
+          "step": 3,
+          "default": 9
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "default"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "product"
+      ],
+      "presets": [
+        {
+          "name": "sections.productReviews.name",
+          "settings": {},
+          "blocks": []
         }
       ],
       "loader": true

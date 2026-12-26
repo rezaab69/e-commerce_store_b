@@ -7,13 +7,58 @@ import type { CartLocks, CartUseCases, CheckoutSnapshot } from '../../cart/index
 import type { OrderCustomers } from '../../customers/index.ts';
 import type { DiscountRedemptions } from '../../discounts/index.ts';
 import type { InventoryReservations } from '../../inventory/index.ts';
-import type { OrderDraft, PlaceOrder } from '../../orders/index.ts';
+import type { HeldPayments, OrderDraft, PlaceOrder } from '../../orders/index.ts';
 import type { PaymentMethods, PaymentSessions } from '../../payments/index.ts';
 import type { GetCheckoutSettings } from '../../tenancy/index.ts';
+
+export type DraftStatus = 'open' | 'sent' | 'completed';
+
+export interface DraftOrderRecord {
+  readonly id: Uuid;
+  readonly number: number;
+  readonly cartId: Uuid;
+  /** When it was last saved, for the list. */
+  readonly totalAmount: number;
+  readonly itemCount: number;
+  readonly email: string;
+  readonly customerName: string;
+  readonly message: string;
+  readonly sentAt: Date | null;
+  readonly orderId: Uuid | null;
+  readonly createdBy: Uuid | null;
+  readonly version: number;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+interface DraftPosition {
+  readonly at: Date;
+  readonly id: Uuid;
+}
+
+export interface DraftOrderQuery {
+  readonly limit: number;
+  readonly after: DraftPosition | null;
+  readonly q: string | null;
+  readonly status: DraftStatus | null;
+}
+
+export interface DraftOrderRepository {
+  find(id: Uuid, options: { readonly lock: boolean }): Promise<DraftOrderRecord | null>;
+  findByCart(cartId: Uuid): Promise<DraftOrderRecord | null>;
+  /** The newest first. */
+  list(query: DraftOrderQuery): Promise<readonly DraftOrderRecord[]>;
+  insert(draft: DraftOrderRecord): Promise<void>;
+  update(draft: DraftOrderRecord): Promise<void>;
+  /** The cart became the order; a cart that is no draft changes nothing. */
+  placed(cartId: Uuid, orderId: Uuid, now: Date): Promise<void>;
+}
 
 /** What a cart keeps while it is being paid for. */
 export interface FrozenCheckout extends CheckoutSnapshot {
   readonly methodId: Uuid;
+  /** Staff take the money later (PAY-009); missing when it is taken at once. */
+  readonly isHeld?: boolean;
   readonly order: OrderDraft;
   readonly buyer: Buyer;
 }
@@ -56,6 +101,10 @@ export interface CompletionDependencies {
   readonly discounts: Pick<DiscountRedemptions, 'assignOrder'>;
   readonly customers: OrderCustomers;
   readonly orders: PlaceOrder;
+  /** A draft order keeps which order it became (ORD-008). */
+  readonly drafts: () => Pick<DraftOrderRepository, 'placed'>;
+  /** Orders follow what becomes of a payment that is held for them. */
+  readonly held: Pick<HeldPayments, 'follow'>;
   /** Tells the people who run the platform; never anything about the shopper. */
   readonly alert: (
     message: string,

@@ -424,6 +424,7 @@ describe('partition maintenance (data model §1.5)', () => {
     expect(first).toEqual([
       { table: 'platform.audit_logs', created: 1 },
       { table: 'platform.outbox_events', created: 1 },
+      { table: 'tenant.analytics_events', created: 1 },
       { table: 'tenant.audit_logs', created: 1 },
     ]);
     expect(second.every(({ created }) => created === 0)).toBe(true);

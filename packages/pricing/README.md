@@ -7,6 +7,7 @@ The totals engine and money arithmetic (commerce flows §2, ADR-011): one pure i
 | `money.ts`  | `addMoney`, `subtractMoney`, `sumMoney`, `multiplyMoney` and `allocateMoney` (largest remainder) on `Money`                                         | Commerce flows §2.2               |
 | `rates.ts`  | `parseTaxRate` and `taxRateDecimal`: tax rates as exact millionths, as numeric(9,6) keeps them                                                      | Commerce flows §10; data model §1 |
 | `totals.ts` | `calculateTotals`: the pipeline of §2.1, returning every line, discount, shipping and tax amount and the totals, stamped with `CALCULATION_VERSION` | Commerce flows §2                 |
+| `buy-x-get-y.ts` | `unitsGot`: how often "buy X, get Y" applies to a cart, and which units it reduces | Commerce flows §9 |
 | `units.ts`  | Whole minor units on `bigint`: rounding half up and allocation, under the two above                                                                 | Commerce flows §2.2               |
 
 The currency exponents and the `Money` type are in `@sb/core`; amounts are formatted for people by `@sb/i18n` (`createFormatters`) and the theme SDK's `Money`.

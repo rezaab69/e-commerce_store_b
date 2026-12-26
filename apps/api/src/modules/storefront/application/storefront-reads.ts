@@ -25,6 +25,8 @@ import type {
   SitemapEntry,
 } from '../../catalog/index.ts';
 import type { MediaAccess } from '../../media/index.ts';
+import type { ShownMetafield } from '../../metafields/index.ts';
+import type { ProductRating, ReviewRecord } from '../../reviews/index.ts';
 import type { FilteredOrder, ProductFacets, ProductFilter } from '../../search/index.ts';
 import type { Outcome, StorefrontCatalogDependencies } from './ports.ts';
 
@@ -38,17 +40,33 @@ export interface ProductCard {
   readonly product: ShownProduct;
   readonly image: MediaView | null;
   readonly forSale: ReadonlyMap<Uuid, boolean>;
+  /** `null` without a published review. */
+  readonly rating: ProductRating | null;
 }
+
+/** The merchant's own fields that shoppers can be shown, by the record they are of. */
+type OwnFields = ReadonlyMap<Uuid, readonly ShownMetafield[]>;
 
 export interface ProductPage {
   readonly product: ShownProductDetails;
   readonly images: readonly MediaView[];
   readonly forSale: ReadonlyMap<Uuid, boolean>;
+  readonly rating: ProductRating | null;
+  /** Of the product and of its variants. */
+  readonly metafields: OwnFields;
+}
+
+export interface ReviewsPage {
+  readonly productId: Uuid;
+  readonly reviews: readonly ReviewRecord[];
+  readonly rating: ProductRating | null;
 }
 
 export interface CollectionCard {
   readonly collection: ShownCollection;
   readonly image: MediaView | null;
+  /** Of the collection by itself; none in lists. */
+  readonly metafields: OwnFields;
 }
 
 type PageQuery = Parameters<StorefrontCatalogDependencies['catalog']['products']>[0];
@@ -114,6 +132,8 @@ export interface Suggestions {
 
 /** The most products a filtered page in the merchant's order looks at: a manual collection's all. */
 const MANUAL_MAX = 5_000;
+
+const NO_FIELDS: OwnFields = new Map();
 
 const COLLECTION_NOT_FOUND = notFoundError('Collection');
 const REORDERED = validationError([
@@ -185,6 +205,28 @@ export class StorefrontReads {
         product,
         images: product.mediaIds.flatMap((id) => views.get(id) ?? []),
         forSale: await this.#forSale([product]),
+        rating: (await this.#deps.reviews.ratingsOf([product.id])).get(product.id) ?? null,
+        metafields: await this.#deps.metafields.shown([
+          product.id,
+          ...product.variants.map(({ id }) => id),
+        ]),
+      };
+    });
+  }
+
+  /** The published reviews of a product shoppers can see, and what they add up to (CAT-011). */
+  reviews(
+    context: StoreContext,
+    reference: ShownReference,
+    page: Parameters<StorefrontCatalogDependencies['reviews']['published']>[1],
+  ): Promise<ReviewsPage | null> {
+    return this.#deps.inStore(context, async () => {
+      const product = await this.#deps.catalog.product(reference);
+      if (product === null) return null;
+      return {
+        productId: product.id,
+        reviews: await this.#deps.reviews.published(product.id, page),
+        rating: (await this.#deps.reviews.ratingsOf([product.id])).get(product.id) ?? null,
       };
     });
   }
@@ -247,7 +289,8 @@ export class StorefrontReads {
       const collection = await this.#deps.catalog.collection(reference);
       if (collection === null) return null;
       const [card] = await this.#collectionCards([collection]);
-      return card ?? null;
+      if (card === undefined) return null;
+      return { ...card, metafields: await this.#deps.metafields.shown([collection.id]) };
     });
   }
 
@@ -419,10 +462,12 @@ export class StorefrontReads {
   async #cards(products: readonly ShownProduct[]): Promise<readonly ProductCard[]> {
     const images = await this.#images(products.map(({ mediaId }) => mediaId));
     const forSale = await this.#forSale(products);
+    const ratings = await this.#deps.reviews.ratingsOf(products.map(({ id }) => id));
     return products.map((product) => ({
       product,
       image: product.mediaId === null ? null : (images.get(product.mediaId) ?? null),
       forSale,
+      rating: ratings.get(product.id) ?? null,
     }));
   }
 
@@ -433,6 +478,7 @@ export class StorefrontReads {
     return collections.map((collection) => ({
       collection,
       image: collection.mediaId === null ? null : (images.get(collection.mediaId) ?? null),
+      metafields: NO_FIELDS,
     }));
   }
 }

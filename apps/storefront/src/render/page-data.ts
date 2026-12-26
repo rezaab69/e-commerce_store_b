@@ -20,7 +20,8 @@ import {
 import type { StoreApi } from '../data/store-api.ts';
 import type { StoreProfile } from '../stores/host.ts';
 import type { RouteMatch } from './routes.ts';
-import { lookUpResource } from './resources.ts';
+import { lookUpResource, type StorefrontMetafield } from './resources.ts';
+import { sourcesOf } from './sources.ts';
 import { loadTheme, registeredTheme } from './themes.ts';
 
 type ThemeAnswer = Awaited<ReturnType<StoreApi['getStorefrontTheme']>>;
@@ -232,7 +233,7 @@ export async function loadPage(
   }
   return {
     kind: 'page',
-    template: await resolved(snapshot, storefront, template),
+    template: await resolved(snapshot, storefront, template, shown?.metafields ?? []),
     route: {
       templateKey,
       path,
@@ -253,12 +254,17 @@ async function resolved(
   snapshot: StoreSnapshot,
   storefront: StorefrontClient,
   template: TemplateAnswer,
+  metafields: readonly StorefrontMetafield[],
 ): Promise<ResolvedTemplate> {
   const references = await lookUpReferences(snapshot, storefront, {
     templates: [template],
     withSettings: false,
   });
-  return resolveTemplate(template.document, snapshot.definition.manifest, references);
+  const { defaultLocale } = snapshot.store;
+  return resolveTemplate(template.document, snapshot.definition.manifest, {
+    ...references,
+    sources: sourcesOf(metafields, defaultLocale),
+  });
 }
 
 export interface LayoutLoad {

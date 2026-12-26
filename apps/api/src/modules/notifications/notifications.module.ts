@@ -4,8 +4,9 @@ import {
   Injectable,
   Module,
   type OnApplicationShutdown,
+  type OnModuleInit,
 } from '@nestjs/common';
-import type { Clock, IdGenerator } from '@sb/core';
+import type { Clock, IdGenerator, Uuid } from '@sb/core';
 import { Queue } from 'bullmq';
 import type { Logger } from 'pino';
 
@@ -14,13 +15,27 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { EmailProvider } from '../../runtime/email/email.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, EMAIL_PROVIDER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import { BillingModule, EntitlementsService } from '../billing/index.ts';
+import { AbandonedCarts, CartWorkerModule } from '../cart/index.ts';
+import { CheckoutWorkerModule, DraftInvoices } from '../checkout/index.ts';
 import { ContactMessages, ContentWorkerModule } from '../content/index.ts';
-import { CustomersWorkerModule, SignInCodes } from '../customers/index.ts';
+import { CustomersWorkerModule, MarketingAudience, SignInCodes } from '../customers/index.ts';
+import { DiscountRedemptions, DiscountsWorkerModule } from '../discounts/index.ts';
 import { DomainDirectory, DomainsModule } from '../domains/index.ts';
 import { IdentityModule } from '../identity/index.ts';
-import { MediaAccess, MediaModule, MediaWorkerModule } from '../media/index.ts';
-import { OrderNotices, OrdersWorkerModule } from '../orders/index.ts';
 import {
+  MediaAccess,
+  MediaModule,
+  type MediaReferenceCounter,
+  MediaReferenceRegistry,
+  MediaWorkerModule,
+} from '../media/index.ts';
+import { InventoryWorkerModule, LowStock } from '../inventory/index.ts';
+import { OrderLookups, OrderNotices, OrdersWorkerModule } from '../orders/index.ts';
+import { Reviews, ReviewsWorkerModule } from '../reviews/index.ts';
+import {
+  GetCheckoutSettings,
+  GetReviewSettings,
   StoreDirectory,
   StoreSender,
   StoreStaff,
@@ -28,15 +43,22 @@ import {
   TenancyWorkerModule,
 } from '../tenancy/index.ts';
 import { ShownThemes, ThemesModule, ThemesWorkerModule } from '../themes/index.ts';
-import { AnnounceContact, AnnounceOrders } from './application/announcing.ts';
+import { AnnounceDrafts } from './application/announcing-drafts.ts';
+import { AnnounceContact, AnnounceLowStock, AnnounceOrders } from './application/announcing.ts';
 import { DeliverEmails } from './application/delivering.ts';
 import { ManageNotifications } from './application/managing.ts';
 import type { NotificationDependencies } from './application/ports.ts';
+import { InviteReviews } from './application/inviting-reviews.ts';
+import { RecoverCheckouts } from './application/recovering.ts';
 import { ImapMailbox } from './infrastructure/imap-mailbox.ts';
 import { QueuedEmails } from './infrastructure/notification-jobs.ts';
-import { emailLogOf, preferencesOf } from './infrastructure/postgres-notifications.ts';
+import { emailLogOf, preferencesOf, templatesOf } from './infrastructure/postgres-notifications.ts';
 import { storeSource } from './infrastructure/store-source.ts';
+import { AbandonedCheckoutsSubscriber } from './interface/abandoned-checkouts.subscriber.ts';
 import { ContactMessagesSubscriber } from './interface/contact-messages.subscriber.ts';
+import { LowStockSubscriber } from './interface/low-stock.subscriber.ts';
+import { ReviewRequestsSubscriber } from './interface/review-requests.subscriber.ts';
+import { DraftOrdersSubscriber } from './interface/draft-orders.subscriber.ts';
 import {
   EmailLogCleanupProcessor,
   EmailLogCleanupScheduleProcessor,
@@ -70,6 +92,33 @@ class EmailQueueCloser implements OnApplicationShutdown {
 
   async onApplicationShutdown(): Promise<void> {
     await this.#queue.close();
+  }
+}
+
+/** The logo of emails is media in use (MED-003). */
+@Injectable()
+class EmailLogo implements OnModuleInit, MediaReferenceCounter {
+  readonly #sender: StoreSender;
+  readonly #registry: MediaReferenceRegistry;
+
+  constructor(
+    @Inject(StoreSender) sender: StoreSender,
+    @Inject(MediaReferenceRegistry) registry: MediaReferenceRegistry,
+  ) {
+    this.#sender = sender;
+    this.#registry = registry;
+  }
+
+  onModuleInit(): void {
+    this.#registry.register(this);
+  }
+
+  async usesOf(mediaId: Uuid): Promise<number> {
+    return (await this.#sender.current()).logoId === mediaId ? 1 : 0;
+  }
+
+  async release(mediaId: Uuid): Promise<void> {
+    if ((await this.usesOf(mediaId)) > 0) await this.#sender.removeLogo();
   }
 }
 
@@ -107,6 +156,7 @@ const sharedProviders: FactoryProvider[] = [
       ids,
       emails: emailLogOf(units),
       preferences: preferencesOf(units),
+      templates: templatesOf(units),
       requests: new QueuedEmails(queue, units),
       stores: storeSource({
         stores,
@@ -133,6 +183,7 @@ const sharedProviders: FactoryProvider[] = [
   providers: [
     queueProvider(NOTIFICATIONS_QUEUE, 'email', 'sb-api-notifications'),
     EmailQueueCloser,
+    EmailLogo,
     ...sharedProviders,
   ],
 })
@@ -161,6 +212,12 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     OrdersWorkerModule,
     CustomersWorkerModule,
     ContentWorkerModule,
+    BillingModule,
+    CartWorkerModule,
+    CheckoutWorkerModule,
+    DiscountsWorkerModule,
+    InventoryWorkerModule,
+    ReviewsWorkerModule,
   ],
   providers: [
     queueProvider(NOTIFICATIONS_QUEUE, 'email', 'sb-worker-notifications'),
@@ -168,6 +225,78 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     queueProvider(NOTIFICATIONS_SCHEDULED_QUEUE, 'scheduled', 'sb-worker-notifications-cleanup'),
     ScheduledQueueCloser,
     ...sharedProviders,
+    {
+      provide: RecoverCheckouts,
+      inject: [
+        NOTIFICATION_DEPENDENCIES,
+        AbandonedCarts,
+        MarketingAudience,
+        OrderLookups,
+        DiscountRedemptions,
+        GetCheckoutSettings,
+        EntitlementsService,
+      ],
+      useFactory: (
+        deps: NotificationDependencies,
+        carts: AbandonedCarts,
+        audience: MarketingAudience,
+        orders: OrderLookups,
+        discounts: DiscountRedemptions,
+        settings: GetCheckoutSettings,
+        entitlements: EntitlementsService,
+      ) =>
+        new RecoverCheckouts({
+          ...deps,
+          carts,
+          audience,
+          orders,
+          discounts,
+          settings: async () => (await settings.execute()).recovery,
+          isEntitled: (storeId) => entitlements.has(storeId, 'checkout.abandoned_recovery'),
+        }),
+    },
+    {
+      provide: InviteReviews,
+      inject: [
+        NOTIFICATION_DEPENDENCIES,
+        OrderNotices,
+        Reviews,
+        MarketingAudience,
+        GetReviewSettings,
+      ],
+      useFactory: (
+        deps: NotificationDependencies,
+        orders: OrderNotices,
+        reviews: Reviews,
+        audience: MarketingAudience,
+        settings: GetReviewSettings,
+      ) =>
+        new InviteReviews({
+          ...deps,
+          orders,
+          reviews,
+          audience,
+          isOn: async () => (await settings.execute()).requestEmails,
+        }),
+    },
+    {
+      provide: ReviewRequestsSubscriber,
+      inject: [InviteReviews, UnitOfWork],
+      useFactory: (invite: InviteReviews, units: UnitOfWork) =>
+        new ReviewRequestsSubscriber(invite, units),
+    },
+    {
+      provide: LowStockSubscriber,
+      inject: [NOTIFICATION_DEPENDENCIES, UnitOfWork],
+      useFactory: (deps: NotificationDependencies, units: UnitOfWork) =>
+        new LowStockSubscriber(new AnnounceLowStock(deps), units),
+    },
+    {
+      provide: AbandonedCheckoutsSubscriber,
+      inject: [RecoverCheckouts, UnitOfWork],
+      useFactory: (recover: RecoverCheckouts, units: UnitOfWork) =>
+        new AbandonedCheckoutsSubscriber(recover, units),
+    },
     {
       provide: DeliverEmails,
       inject: [
@@ -177,6 +306,10 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
         OrderNotices,
         SignInCodes,
         ContactMessages,
+        RecoverCheckouts,
+        DraftInvoices,
+        InviteReviews,
+        LowStock,
       ],
       useFactory: (
         env: ApiEnv,
@@ -185,6 +318,10 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
         orders: OrderNotices,
         codes: SignInCodes,
         messages: ContactMessages,
+        recovery: RecoverCheckouts,
+        drafts: DraftInvoices,
+        invitations: InviteReviews,
+        stock: LowStock,
       ) =>
         new DeliverEmails({
           ...deps,
@@ -192,6 +329,10 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
           orders,
           codes,
           messages,
+          recovery,
+          drafts,
+          invitations,
+          stock,
           adminUrl: env.ADMIN_URL,
         }),
     },
@@ -200,6 +341,12 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
       inject: [NOTIFICATION_DEPENDENCIES, OrderNotices, UnitOfWork],
       useFactory: (deps: NotificationDependencies, orders: OrderNotices, units: UnitOfWork) =>
         new OrderEmailsSubscriber(new AnnounceOrders(deps), orders, units),
+    },
+    {
+      provide: DraftOrdersSubscriber,
+      inject: [NOTIFICATION_DEPENDENCIES, DraftInvoices],
+      useFactory: (deps: NotificationDependencies, drafts: DraftInvoices) =>
+        new DraftOrdersSubscriber(new AnnounceDrafts(deps, drafts)),
     },
     {
       provide: ContactMessagesSubscriber,
@@ -242,12 +389,16 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     },
   ],
   exports: [
+    AbandonedCheckoutsSubscriber,
     ContactMessagesSubscriber,
+    DraftOrdersSubscriber,
     EmailLogCleanupProcessor,
     EmailLogCleanupScheduleProcessor,
+    LowStockSubscriber,
     NotificationProcessor,
     OrderEmailsSubscriber,
     ReturnedEmailProcessor,
+    ReviewRequestsSubscriber,
     SignInCodeEmailProcessor,
   ],
 })

@@ -214,6 +214,8 @@ export interface SelectFieldProps extends Pick<FormFieldProps, 'name' | 'label' 
   readonly placeholder?: string;
   readonly disabled?: boolean;
   readonly className?: string;
+  /** After the form has taken the choice: for fields that depend on it. */
+  readonly onValueChange?: (value: string) => void;
 }
 
 /** A choice of one option, for the form; typing selects the option that starts so. */
@@ -225,6 +227,7 @@ export function SelectField({
   placeholder,
   disabled,
   className,
+  onValueChange,
 }: SelectFieldProps): JSX.Element {
   const { control } = useFormContext();
   return (
@@ -242,7 +245,10 @@ export function SelectField({
             <Select
               name={field.name}
               value={typeof field.value === 'string' ? field.value : ''}
-              onValueChange={field.onChange}
+              onValueChange={(value) => {
+                field.onChange(value);
+                onValueChange?.(value);
+              }}
               {...(disabled === undefined ? {} : { disabled })}
             >
               <SelectTrigger {...aria} ref={field.ref} onBlur={field.onBlur}>

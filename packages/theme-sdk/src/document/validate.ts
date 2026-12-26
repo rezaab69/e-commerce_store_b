@@ -5,6 +5,7 @@
 import { err, ok, type Result } from '@sb/core';
 import type { z } from 'zod';
 
+import { hasSources } from '../sources.ts';
 import { checkValue, type ValueContext } from '../values.ts';
 import { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
 import type { SettingsManifest, ThemeManifest } from './manifest.ts';
@@ -44,6 +45,7 @@ export type TemplateIssueCode =
   | 'invalid_format'
   | 'host_not_allowed'
   | 'css_not_allowed'
+  | 'source_not_allowed'
   | 'too_many'
   | 'duplicate';
 
@@ -156,7 +158,10 @@ export function validateTemplate(
   const parsed = templateDocumentSchema.safeParse(upgraded.value);
   if (!parsed.success) return err(shapeIssues(parsed.error));
   const document = parsed.data;
-  const context: ValueContext = { colorSchemes: manifest.colorSchemes };
+  const context: ValueContext = {
+    colorSchemes: manifest.colorSchemes,
+    sources: hasSources(place),
+  };
   const sectionKeys = Object.keys(document.sections);
   const issues: TemplateIssue[] = orderIssues([], 'order', document.order, sectionKeys);
 

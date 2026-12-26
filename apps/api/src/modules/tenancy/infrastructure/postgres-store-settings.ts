@@ -14,9 +14,19 @@ import type {
   StorefrontSettingsRecord,
   StoreSettingsRepository,
   TaxSettingsRecord,
+  InvoiceSettingsRecord,
+  ReviewSettingsRecord,
+  TrackingSettingsRecord,
 } from '../application/ports.ts';
+import {
+  type NotificationDocument,
+  readNotificationDocument,
+} from '../domain/notification-settings.ts';
 import { type CheckoutDocument, readCheckoutDocument } from '../domain/checkout-settings.ts';
 import { type GeneralDocument, readGeneralDocument } from '../domain/general-settings.ts';
+import { type InvoiceDocument, readInvoiceDocument } from '../domain/invoice-settings.ts';
+import { readReviewDocument, type ReviewDocument } from '../domain/review-settings.ts';
+import { readTrackingDocument, type TrackingDocument } from '../domain/tracking-settings.ts';
 
 const generalColumns = {
   general: storeSettings.general,
@@ -56,6 +66,21 @@ const notificationColumns = {
 
 const checkoutColumns = {
   document: storeSettings.checkout,
+  version: storeSettings.version,
+};
+
+const trackingColumns = {
+  document: storeSettings.tracking,
+  version: storeSettings.version,
+};
+
+const invoiceColumns = {
+  document: storeSettings.invoices,
+  version: storeSettings.version,
+};
+
+const reviewColumns = {
+  document: storeSettings.reviews,
   version: storeSettings.version,
 };
 
@@ -105,12 +130,7 @@ function notificationsOf(row: {
   readonly document: unknown;
   readonly version: number;
 }): NotificationSettingsRecord {
-  const { document } = row;
-  const senderName =
-    typeof document === 'object' && document !== null && 'senderName' in document
-      ? document.senderName
-      : '';
-  return { senderName: typeof senderName === 'string' ? senderName : '', version: row.version };
+  return { ...readNotificationDocument(row.document), version: row.version };
 }
 
 class PostgresStoreSettingsRepository extends TenantRepository implements StoreSettingsRepository {
@@ -184,7 +204,7 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
   }
 
   async writeNotifications(
-    { senderName }: Omit<NotificationSettingsRecord, 'version'>,
+    { senderName, logoId, color, footer }: NotificationDocument,
     expectedVersion: number,
     now: Date,
   ): Promise<NotificationSettingsRecord | null> {
@@ -192,7 +212,7 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
       .update(storeSettings)
       .set({
         // Merged, so that keys a later phase adds to the document are kept.
-        notifications: sql`${storeSettings.notifications} || ${JSON.stringify({ senderName })}::jsonb`,
+        notifications: sql`${storeSettings.notifications} || ${JSON.stringify({ senderName, logoId, color, footer })}::jsonb`,
         version: sql`${storeSettings.version} + 1`,
         updatedAt: now,
       })
@@ -273,6 +293,92 @@ class PostgresStoreSettingsRepository extends TenantRepository implements StoreS
     return row === undefined
       ? null
       : { ...readCheckoutDocument(row.document), version: row.version };
+  }
+
+  async readTracking(): Promise<TrackingSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(trackingColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined
+      ? null
+      : { ...readTrackingDocument(row.document), version: row.version };
+  }
+
+  async writeTracking(
+    settings: TrackingDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<TrackingSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        tracking: sql`${storeSettings.tracking} || ${JSON.stringify(settings)}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(trackingColumns);
+    return row === undefined
+      ? null
+      : { ...readTrackingDocument(row.document), version: row.version };
+  }
+
+  async readInvoices(): Promise<InvoiceSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(invoiceColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined
+      ? null
+      : { ...readInvoiceDocument(row.document), version: row.version };
+  }
+
+  async writeInvoices(
+    settings: InvoiceDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<InvoiceSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        invoices: sql`${storeSettings.invoices} || ${JSON.stringify(settings)}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(invoiceColumns);
+    return row === undefined
+      ? null
+      : { ...readInvoiceDocument(row.document), version: row.version };
+  }
+
+  async readReviews(): Promise<ReviewSettingsRecord | null> {
+    const [row] = await this.tx
+      .select(reviewColumns)
+      .from(storeSettings)
+      .where(this.ofStore(storeSettings.storeId));
+    return row === undefined ? null : { ...readReviewDocument(row.document), version: row.version };
+  }
+
+  async writeReviews(
+    settings: ReviewDocument,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<ReviewSettingsRecord | null> {
+    const [row] = await this.tx
+      .update(storeSettings)
+      .set({
+        // Merged, so that keys a later phase adds to the document are kept.
+        reviews: sql`${storeSettings.reviews} || ${JSON.stringify(settings)}::jsonb`,
+        version: sql`${storeSettings.version} + 1`,
+        updatedAt: now,
+      })
+      .where(and(this.ofStore(storeSettings.storeId), eq(storeSettings.version, expectedVersion)))
+      .returning(reviewColumns);
+    return row === undefined ? null : { ...readReviewDocument(row.document), version: row.version };
   }
 
   async readTaxes(): Promise<TaxSettingsRecord | null> {

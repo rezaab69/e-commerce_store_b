@@ -36,6 +36,8 @@
   --color-danger: var(--sb-color-danger);
   --color-danger-hover: var(--sb-color-danger-hover);
   --color-on-danger: var(--sb-color-on-danger);
+  --color-chart: var(--sb-color-chart);
+  --color-chart-before: var(--sb-color-chart-before);
   --color-focus: var(--sb-color-focus);
   --color-overlay: var(--sb-color-overlay);
 
@@ -69,6 +71,9 @@
   --sb-color-danger: light-dark(#b91c1c, #f87171);
   --sb-color-danger-hover: light-dark(#991b1b, #fca5a5);
   --sb-color-on-danger: light-dark(#ffffff, #450a0a);
+  /* Marks of charts, never text: what a chart is about, and what it is compared with. */
+  --sb-color-chart: light-dark(#1d4ed8, #3b82f6);
+  --sb-color-chart-before: light-dark(#a8a29e, #78716c);
   --sb-color-focus: light-dark(#2563eb, #93c5fd);
   --sb-color-overlay: light-dark(rgb(28 25 23 / 0.5), rgb(0 0 0 / 0.7));
 

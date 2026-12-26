@@ -20,6 +20,7 @@ import {
   RETENTION_MS,
   SESSION_LIFETIME_MS,
 } from '../domain/sign-in.ts';
+import { happeningsOf } from '../domain/timeline.ts';
 import { newCustomer } from './customers.ts';
 import type { CustomerRecord, SignInDependencies } from './ports.ts';
 
@@ -134,7 +135,13 @@ export class SignInUseCases {
     if (known === null) {
       const created = newCustomer(this.#deps.ids.next(), email, 'registered', now);
       if (await customers.insert(created)) {
-        await this.#deps.events.record('created', created.id, 'shopper', now);
+        await this.#deps.events.record(
+          'created',
+          created.id,
+          'shopper',
+          now,
+          happeningsOf(null, created),
+        );
         return created;
       }
       // Created meanwhile, by staff or an order.
@@ -145,7 +152,7 @@ export class SignInUseCases {
     if (state === null || state === known.state) return state === null ? null : known;
     const next = { ...known, state, version: known.version + 1, updatedAt: now };
     await customers.update(next);
-    await this.#deps.events.record('updated', known.id, 'shopper', now);
+    await this.#deps.events.record('updated', known.id, 'shopper', now, happeningsOf(known, next));
     return next;
   }
 

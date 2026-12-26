@@ -1,9 +1,11 @@
 // The resource a route names, looked up as shoppers see it: by the page that renders it, and by the
 // proxy, which answers 404 before rendering when shoppers cannot see it (NFR-COMP-02).
 import { POLICY_TYPES, type PolicyType } from '@sb/contracts';
-import type { RouteResource, StorefrontClient } from '@sb/theme-sdk';
+import type { RouteResource, StorefrontClient, StorefrontProduct } from '@sb/theme-sdk';
 
 import type { NamedResource } from './routes.ts';
+
+export type StorefrontMetafield = StorefrontProduct['metafields'][number];
 
 /** The policy that `/policies/{handle}` names; `null` for a type there is not. */
 export function policyTypeOf(handle: string): PolicyType | null {
@@ -14,6 +16,8 @@ export function policyTypeOf(handle: string): PolicyType | null {
 export interface FoundResource {
   readonly resource: RouteResource;
   readonly templateSuffix: string | null;
+  /** The custom data shoppers can be shown (CAT-010): of a product or collection. */
+  readonly metafields: readonly StorefrontMetafield[];
 }
 
 /** A resource the route names, looked up; `null` when shoppers cannot see it. */
@@ -27,6 +31,7 @@ export async function lookUpResource(
       readonly id: string;
       readonly handle: string;
       readonly templateSuffix: string | null;
+      readonly metafields?: readonly StorefrontMetafield[];
     } | null,
   ): FoundResource | null =>
     found === null
@@ -34,6 +39,7 @@ export async function lookUpResource(
       : {
           resource: { type, id: found.id, handle: found.handle },
           templateSuffix: found.templateSuffix,
+          metafields: found.metafields ?? [],
         };
   switch (type) {
     case 'product':
@@ -54,6 +60,7 @@ export async function lookUpResource(
       return {
         resource: { type, id, handle, blog: { id: blog.id, handle: blog.handle } },
         templateSuffix,
+        metafields: [],
       };
     }
     case 'policy': {
@@ -62,7 +69,11 @@ export async function lookUpResource(
       // Its type names it, as an identifier and in its address.
       return policy === null
         ? null
-        : { resource: { type, id: policy.type, handle: policy.type }, templateSuffix: null };
+        : {
+            resource: { type, id: policy.type, handle: policy.type },
+            templateSuffix: null,
+            metafields: [],
+          };
     }
   }
 }

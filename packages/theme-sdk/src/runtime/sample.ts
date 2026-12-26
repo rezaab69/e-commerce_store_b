@@ -25,6 +25,7 @@ import type {
   StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
+  StorefrontReview,
   StorefrontVariant,
 } from '../data/types.ts';
 
@@ -138,6 +139,7 @@ const lanternVariants: StorefrontVariant[] = SIZES.flatMap((size, row) =>
             compareAtPrice: color === 'Red' ? usd(SIZE_PRICES[size] + 800) : null,
             available: !(color === 'Blue' || (size === 'M' && color === 'Green')),
             imageId: COLOR_IMAGES[color].id,
+            metafields: [],
           },
         ],
   ),
@@ -154,6 +156,7 @@ function summaryOf(product: StorefrontProduct): StorefrontProductSummary {
     compareAtPrice,
     priceVaries,
     available,
+    rating,
   } = product;
   return {
     id,
@@ -165,6 +168,7 @@ function summaryOf(product: StorefrontProduct): StorefrontProductSummary {
     compareAtPrice,
     priceVaries,
     available,
+    rating,
   };
 }
 
@@ -196,6 +200,8 @@ function simpleProduct(
     compareAtPrice: null,
     priceVaries: false,
     available,
+    rating: null,
+    metafields: [],
     descriptionHtml: html(`<p>${title}, made to last.</p>`),
     productType: null,
     tags: [],
@@ -211,6 +217,7 @@ function simpleProduct(
         compareAtPrice: null,
         available,
         imageId: image?.id ?? null,
+        metafields: [],
       },
     ],
     seo: SEO,
@@ -231,6 +238,8 @@ const lantern: StorefrontProduct = {
   compareAtPrice: usd(3_200),
   priceVaries: true,
   available: true,
+  rating: { average: 4.7, count: 3 },
+  metafields: [],
   descriptionHtml: html(
     '<p>Folded by hand from <strong>rice paper</strong> on a bamboo frame.</p>' +
       '<ul><li>Three sizes</li><li>Four colors</li></ul>',
@@ -248,6 +257,25 @@ const lantern: StorefrontProduct = {
   publishedAt: UPDATED_AT,
   updatedAt: UPDATED_AT,
 };
+
+/** Of the lantern: long, short, and without a word. */
+const reviews: readonly StorefrontReview[] = [
+  {
+    rating: 5,
+    title: 'Warmer than the pictures',
+    body: 'It hangs over our table and turns every dinner into a party.\n\nThe red one is the one to have.',
+    authorName: 'Ada',
+    createdAt: '2026-11-28T18:00:00.000Z',
+  },
+  {
+    rating: 4,
+    title: 'Lovely, and light',
+    body: '',
+    authorName: 'Noor',
+    createdAt: '2026-11-20T09:30:00.000Z',
+  },
+  { rating: 5, title: '', body: '', authorName: 'Lin', createdAt: '2026-11-02T12:00:00.000Z' },
+];
 
 const products: readonly StorefrontProduct[] = [
   lantern,
@@ -289,6 +317,7 @@ function collection(
     title,
     descriptionHtml: html(`<p>Everything in ${title.toLowerCase()}, chosen with care.</p>`),
     image,
+    metafields: [],
     seo: SEO,
     templateSuffix: null,
     updatedAt: UPDATED_AT,
@@ -523,6 +552,11 @@ export function sampleStorefront(): StorefrontClient {
       list: (wanted: readonly string[]) => Promise.resolve(byIds(summaries, wanted)),
       recommendations: (productId: string, { limit = 4 } = {}) =>
         Promise.resolve(summaries.filter(({ id }) => id !== productId).slice(0, limit)),
+      reviews: (productId: string, { limit = reviews.length } = {}) =>
+        Promise.resolve({
+          rating: products.find(({ id }) => id === productId)?.rating ?? null,
+          reviews: productId === ids.lantern ? reviews.slice(0, limit) : [],
+        }),
     }),
     collections: Object.freeze({
       get: (reference: Reference) => Promise.resolve(find(collections, reference)),

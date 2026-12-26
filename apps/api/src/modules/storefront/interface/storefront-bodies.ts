@@ -6,13 +6,19 @@ import {
   type getStorefrontCollection,
   type getStorefrontProduct,
   type listStorefrontCollectionProducts,
+  type listStorefrontReviews,
   type RouteReplyBody,
 } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
 import { storefrontImageOf } from '../../media/index.ts';
 import type { ProductFacets } from '../../search/index.ts';
-import type { CollectionCard, ProductCard, ProductPage } from '../application/storefront-reads.ts';
+import type {
+  CollectionCard,
+  ProductCard,
+  ProductPage,
+  ReviewsPage,
+} from '../application/storefront-reads.ts';
 import { formerPrice, shownPrice } from '../domain/shown-price.ts';
 
 type ProductBody = RouteReplyBody<typeof getStorefrontProduct, 200>;
@@ -21,6 +27,8 @@ type CollectionProductsBody = RouteReplyBody<typeof listStorefrontCollectionProd
 export type SummaryBody = CollectionProductsBody['data'][number];
 type ImageBody = NonNullable<SummaryBody['featuredImage']>;
 type MoneyBody = SummaryBody['price'];
+type MetafieldBody = NonNullable<ProductBody['metafields']>[number];
+type ReviewBody = RouteReplyBody<typeof listStorefrontReviews, 200>['data'][number];
 
 type Image = NonNullable<ProductCard['image']>;
 
@@ -41,6 +49,34 @@ export function imagesBody(media: readonly Image[]): ImageBody[] {
   return media.flatMap((image) => imageBody(image) ?? []);
 }
 
+/** The average to one decimal place; amounts of stars, not of money. */
+export function ratingBody(
+  rating: ProductCard['rating'],
+): NonNullable<SummaryBody['rating']> | null {
+  if (rating === null) return null;
+  return { average: Math.round((rating.sum / rating.count) * 10) / 10, count: rating.count };
+}
+
+function metafieldsBody(fields: ProductPage['metafields'], of: Uuid): MetafieldBody[] {
+  return (fields.get(of) ?? []).map(({ key, name, type, value, image }) => ({
+    key,
+    name,
+    type,
+    value,
+    image: imageBody(image),
+  }));
+}
+
+export function reviewBody({
+  rating,
+  title,
+  body,
+  authorName,
+  createdAt,
+}: ReviewsPage['reviews'][number]): ReviewBody {
+  return { rating, title, body, authorName, createdAt: createdAt.toISOString() };
+}
+
 export function summaryBody(card: ProductCard, currency: string): SummaryBody {
   const { product, forSale } = card;
   const price = shownPrice(product.variants);
@@ -55,13 +91,14 @@ export function summaryBody(card: ProductCard, currency: string): SummaryBody {
     compareAtPrice: optionalMoney(price.compareAtAmount, currency),
     priceVaries: price.varies,
     available: product.variants.some(({ id }) => forSale.get(id) === true),
+    rating: ratingBody(card.rating),
   };
 }
 
 export function productBody(page: ProductPage, currency: string): ProductBody {
-  const { product, images, forSale } = page;
+  const { product, images, forSale, rating, metafields } = page;
   return {
-    ...summaryBody({ product, image: images[0] ?? null, forSale }, currency),
+    ...summaryBody({ product, image: images[0] ?? null, forSale, rating }, currency),
     descriptionHtml: product.descriptionHtml,
     productType: product.productType,
     tags: [...product.tags],
@@ -76,15 +113,17 @@ export function productBody(page: ProductPage, currency: string): ProductBody {
       compareAtPrice: optionalMoney(formerPrice(variant), currency),
       available: forSale.get(variant.id) === true,
       imageId: variant.mediaId === null ? null : encodeTypeId(ID_PREFIXES.media, variant.mediaId),
+      metafields: metafieldsBody(metafields, variant.id),
     })),
     seo: { title: product.seoTitle, description: product.seoDescription },
     templateSuffix: product.templateSuffix,
     publishedAt: product.publishedAt?.toISOString() ?? null,
     updatedAt: product.updatedAt.toISOString(),
+    metafields: metafieldsBody(metafields, product.id),
   };
 }
 
-export function collectionBody({ collection, image }: CollectionCard): CollectionBody {
+export function collectionBody({ collection, image, metafields }: CollectionCard): CollectionBody {
   return {
     id: encodeTypeId(ID_PREFIXES.collection, collection.id),
     handle: collection.handle,
@@ -94,6 +133,7 @@ export function collectionBody({ collection, image }: CollectionCard): Collectio
     seo: { title: collection.seoTitle, description: collection.seoDescription },
     templateSuffix: collection.templateSuffix,
     updatedAt: collection.updatedAt.toISOString(),
+    metafields: metafieldsBody(metafields, collection.id),
   };
 }
 

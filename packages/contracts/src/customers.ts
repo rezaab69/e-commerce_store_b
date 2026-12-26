@@ -8,10 +8,12 @@
 import { z } from 'zod';
 
 import { EmailAddress } from './auth.ts';
+import { CUSTOMER_LISTED_STATES, CUSTOMER_TAG_MAX_LENGTH } from './customer-fields.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery, searchParam, sortParam } from './list.ts';
 import { Problem, versionConflictOf } from './problem.ts';
 import { defineRoute } from './route.ts';
+import { SegmentId } from './segments.ts';
 import { StoreId } from './tenancy.ts';
 
 const Timestamp = z.iso.datetime({ offset: false, precision: 3 });
@@ -23,14 +25,14 @@ export const CUSTOMER_NAME_MAX_LENGTH = 100;
 export const CUSTOMER_PHONE_MAX_LENGTH = 30;
 export const CUSTOMER_NOTE_MAX_LENGTH = 5_000;
 export const CUSTOMER_TAGS_MAX = 50;
-export const CUSTOMER_TAG_MAX_LENGTH = 40;
 /** The most addresses one customer keeps. */
 export const CUSTOMER_ADDRESSES_MAX = 20;
 /** A session token: 32 random bytes in base64url. */
 export const CUSTOMER_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
 
-/** `erased` customers (P7) are not listed. */
-export const CUSTOMER_LISTED_STATES = ['guest', 'registered', 'disabled'] as const;
+export { CUSTOMER_LISTED_STATES, CUSTOMER_TAG_MAX_LENGTH } from './customer-fields.ts';
+
+export const CUSTOMER_COMMENT_MAX_LENGTH = 5_000;
 
 const name = z.string().trim().max(CUSTOMER_NAME_MAX_LENGTH);
 export const CustomerPhone = z
@@ -101,7 +103,10 @@ export const MarketingConsent = z
   .object({
     accepted: z.boolean(),
     changedAt: Timestamp.nullable().meta({ description: '`null` when never asked.' }),
-    source: z.enum(['checkout', 'account', 'newsletter', 'admin', 'import']).nullable(),
+    source: z
+      .enum(['checkout', 'account', 'newsletter', 'admin', 'import', 'email_link'])
+      .nullable()
+      .meta({ description: '`email_link`: with the link at the end of a marketing email.' }),
   })
   .meta({ id: 'MarketingConsent', description: 'Consent to marketing emails (CUS-003).' });
 
@@ -173,8 +178,17 @@ export const listCustomers = defineRoute({
   query: z.object({
     ...pageQuery,
     sort: sortParam(['createdAt', 'updatedAt'], '-createdAt'),
-    q: searchParam.meta({ description: 'Part of the name, email or phone.' }),
+    q: searchParam.meta({
+      description: 'Part of the name, email or phone; a phone however its digits are spaced.',
+    }),
     state: z.enum(CUSTOMER_LISTED_STATES).optional(),
+    marketing: z.enum(['subscribed', 'not_subscribed']).optional().meta({
+      description: '`subscribed`: those who agreed to marketing emails (MKT-003).',
+    }),
+    tag: z.string().trim().min(1).max(CUSTOMER_TAG_MAX_LENGTH).optional(),
+    segmentId: SegmentId.optional().meta({
+      description: 'Only the customers of the segment; 422 for one the store does not have.',
+    }),
   }),
   responses: { 200: listOf(CustomerSummary), ...refusals, 422: Problem },
 });
@@ -292,6 +306,70 @@ export const deleteCustomerAddress = defineRoute({
   responses: { 204: null, ...refusals },
 });
 
+export const CUSTOMER_EVENT_TYPES = [
+  'created',
+  'registered',
+  'subscribed',
+  'unsubscribed',
+  'account_disabled',
+  'account_enabled',
+  'order_placed',
+  'order_cancelled',
+  'order_refunded',
+  'comment',
+] as const;
+
+export const CustomerEvent = z
+  .object({
+    id: typeIdSchema('customerEvent'),
+    type: z.enum(CUSTOMER_EVENT_TYPES),
+    message: z.string().nullable().meta({ description: 'In a staff member’s own words.' }),
+    data: z.object({
+      source: MarketingConsent.shape.source.unwrap().optional().meta({
+        description: 'Where the customer agreed or withdrew.',
+      }),
+      orderId: typeIdSchema('order').optional(),
+      orderName: z.string().optional(),
+    }),
+    actor: z.object({
+      type: z.enum(['user', 'staff', 'app', 'shopper', 'system']),
+      name: z.string().nullable().meta({ description: 'Of a member of staff; else `null`.' }),
+    }),
+    createdAt: Timestamp,
+  })
+  .meta({ id: 'CustomerEvent', description: 'An entry of a customer’s timeline (CUS-004).' });
+
+export const listCustomerEvents = defineRoute({
+  operationId: 'listCustomerEvents',
+  surface: 'admin',
+  method: 'GET',
+  path: `${CUSTOMER_PATH}/events`,
+  summary: 'List a customer’s timeline',
+  description: 'The newest first. It begins in Phase 6: what was before is not in it.',
+  tags: adminTags,
+  permission: 'customers:read',
+  params: customerParams,
+  query: z.object({ ...pageQuery }),
+  responses: { 200: listOf(CustomerEvent), ...refusals, 422: Problem },
+});
+
+export const createCustomerComment = defineRoute({
+  operationId: 'createCustomerComment',
+  surface: 'admin',
+  method: 'POST',
+  path: `${CUSTOMER_PATH}/events`,
+  summary: 'Add a note to a customer’s timeline',
+  description: 'For staff only; the customer never sees it. A note is never changed or deleted.',
+  tags: adminTags,
+  permission: 'customers:write',
+  audit: 'customer.commented',
+  params: customerParams,
+  body: z
+    .object({ message: z.string().trim().min(1).max(CUSTOMER_COMMENT_MAX_LENGTH) })
+    .meta({ id: 'CreateCustomerCommentBody' }),
+  responses: { 201: CustomerEvent, ...refusals, 422: Problem },
+});
+
 export const CUSTOMER_ROUTES = Object.freeze([
   listCustomers,
   createCustomer,
@@ -300,6 +378,8 @@ export const CUSTOMER_ROUTES = Object.freeze([
   createCustomerAddress,
   updateCustomerAddress,
   deleteCustomerAddress,
+  listCustomerEvents,
+  createCustomerComment,
 ] as const);
 
 // The shopper's side.
@@ -465,4 +545,54 @@ export const SHOPPER_ACCOUNT_ROUTES = Object.freeze([
   createOwnAddress,
   updateOwnAddress,
   deleteOwnAddress,
+] as const);
+
+// The preference page behind the link at the end of every marketing email (MKT-003). The link is
+// the proof: it names one customer of the store, works without signing in, and never ends, since
+// an email may be read years later.
+
+/** The customer's identifier and a signature, both in base64url. */
+export const MARKETING_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/;
+
+const MarketingToken = z.string().regex(MARKETING_TOKEN_PATTERN);
+
+export const EmailPreferences = z
+  .object({
+    email: z.string().meta({ description: 'Shortened, such as `a…@example.com`.' }),
+    marketing: z.boolean(),
+  })
+  .meta({ id: 'EmailPreferences', description: 'What a customer agreed to be sent.' });
+
+const preferenceTags = ['Email preferences'];
+const PREFERENCES_PATH = '/storefront/v1/email-preferences/{token}';
+
+export const getEmailPreferences = defineRoute({
+  operationId: 'getEmailPreferences',
+  surface: 'storefront',
+  method: 'GET',
+  path: PREFERENCES_PATH,
+  summary: 'Get what a customer is sent',
+  description: 'With the token of a marketing email. 404 for a token of another store, or none.',
+  tags: preferenceTags,
+  params: z.object({ token: MarketingToken }),
+  responses: { 200: EmailPreferences, ...refusals },
+});
+
+export const updateEmailPreferences = defineRoute({
+  operationId: 'updateEmailPreferences',
+  surface: 'storefront',
+  method: 'PUT',
+  path: PREFERENCES_PATH,
+  summary: 'Unsubscribe, or subscribe again',
+  description: 'Recorded with the time and the source `email_link` when it changes.',
+  tags: preferenceTags,
+  params: z.object({ token: MarketingToken }),
+  body: z.strictObject({ marketing: z.boolean() }).meta({ id: 'UpdateEmailPreferencesBody' }),
+  responses: { 200: EmailPreferences, ...refusals, 422: Problem },
+});
+
+/** Apart from `STOREFRONT_ROUTES` for the same reason. */
+export const EMAIL_PREFERENCE_ROUTES = Object.freeze([
+  getEmailPreferences,
+  updateEmailPreferences,
 ] as const);

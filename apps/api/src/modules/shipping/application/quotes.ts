@@ -9,6 +9,8 @@ import {
   shippedWeight,
   zoneContains,
 } from '../domain/shipping.ts';
+import { type DeliveryPlace, optionApplies } from '../domain/delivery.ts';
+import type { DeliveryOptionRepository } from './delivery-options.ts';
 import type { OfferedRate, ShippingRateProvider, ShippingRepository } from './ports.ts';
 
 /** The store's own tables: the active rates of the destination's zone that the parcel meets. */
@@ -29,6 +31,8 @@ export class ZoneRates implements ShippingRateProvider {
         name,
         amount,
         deliveryEstimate,
+        method: 'shipping' as const,
+        instructions: '',
       }));
   }
 }
@@ -43,22 +47,38 @@ export type ShippingQuote =
 
 export class ShippingQuotes {
   readonly #provider: ShippingRateProvider;
+  readonly #options: () => Pick<DeliveryOptionRepository, 'all'>;
 
-  constructor(provider: ShippingRateProvider) {
+  constructor(
+    provider: ShippingRateProvider,
+    options: () => Pick<DeliveryOptionRepository, 'all'>,
+  ) {
     this.#provider = provider;
+    this.#options = options;
   }
 
   /** For a cart whose goods come to `merchandiseAmount` after discounts, in minor units. */
   async quote(
     lines: readonly ShippedLine[],
     merchandiseAmount: number,
-    destination: Destination,
+    destination: DeliveryPlace,
   ): Promise<ShippingQuote> {
     const weightGrams = shippedWeight(lines);
     if (weightGrams === null) return { kind: 'not_required' };
     const rates = await this.#provider.ratesFor(destination, { merchandiseAmount, weightGrams });
-    if (rates === null) return { kind: 'unavailable', reason: 'no_zone' };
-    if (rates.length === 0) return { kind: 'unavailable', reason: 'no_rate' };
-    return { kind: 'rates', rates: byPrice(rates) };
+    // What needs no parcel is offered beside the parcels, also where none goes (FUL-004).
+    const options = (await this.#options().all())
+      .filter((option) => optionApplies(option, destination, merchandiseAmount))
+      .map(({ id, kind, name, amount, instructions }) => ({
+        code: `${kind}:${id}`,
+        name,
+        amount,
+        deliveryEstimate: '',
+        method: kind,
+        instructions,
+      }));
+    const offered = [...(rates ?? []), ...options];
+    if (offered.length > 0) return { kind: 'rates', rates: byPrice(offered) };
+    return { kind: 'unavailable', reason: rates === null ? 'no_zone' : 'no_rate' };
   }
 }

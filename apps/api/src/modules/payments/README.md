@@ -25,9 +25,6 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 
 ## Adding a provider
 
-1. Implement `PaymentProvider` (`application/provider.ts`) in `infrastructure/`, and declare honestly what it can do.
-2. Read its answers defensively: what is not understood is `unavailable`, and no error holds a credential.
-3. Add its name, currencies and credentials to `packages/contracts/src/payments.ts`, and the adapter to `payments.module.ts`.
-4. Run `describeProviderConformance` against a stand-in with recorded answers, in `pnpm test`, and against its sandbox in a `*.sandbox.test.ts`, by `pnpm test:providers`.
+[Adding a payment provider](../../../../../docs/engineering/04-payment-adapters.md) is the guide: the questions to answer first, the port, where to register the adapter, and the conformance suite.
 
 Tests: `application/` runs the use cases on the in-memory adapters of `test-support/testbed.ts`; `payments.int.test.ts` runs the API and concurrent work against PostgreSQL and proves that credentials appear in no log, answer or table (P4-WP6 Verify).

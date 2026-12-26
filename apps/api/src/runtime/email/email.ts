@@ -18,6 +18,11 @@ export interface EmailMessage {
    * email sent twice keeps it. The provider's own by default.
    */
   readonly reference?: string | undefined;
+  /**
+   * Where the reader of a marketing email gets no more of them: a page, and what a mail program
+   * posts to for its own button (RFC 2369, RFC 8058).
+   */
+  readonly unsubscribeUrl?: string | undefined;
 }
 
 /** The mail server will not deliver this email, however often it is asked. */
@@ -81,7 +86,7 @@ export function createSmtpEmailProvider(options: SmtpOptions): EmailProvider {
   const domain = address.slice(address.lastIndexOf('@') + 1);
   return {
     name: 'smtp',
-    send: async ({ to, subject, text, html, fromName, replyTo, reference }) => {
+    send: async ({ to, subject, text, html, fromName, replyTo, reference, unsubscribeUrl }) => {
       try {
         const { messageId } = await transport.sendMail({
           to,
@@ -95,7 +100,15 @@ export function createSmtpEmailProvider(options: SmtpOptions): EmailProvider {
             ? {}
             : { envelope: { from: options.bounceAddress, to } }),
           // No holiday notices in answer (RFC 3834).
-          headers: { 'Auto-Submitted': 'auto-generated' },
+          headers: {
+            'Auto-Submitted': 'auto-generated',
+            ...(unsubscribeUrl === undefined
+              ? {}
+              : {
+                  'List-Unsubscribe': `<${unsubscribeUrl}>`,
+                  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+                }),
+          },
         });
         return messageId;
       } catch (error) {

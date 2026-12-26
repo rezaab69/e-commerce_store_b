@@ -194,7 +194,8 @@ describe('buildOpenApiDocument', () => {
     expect(JSON.stringify(document)).toContain('"204":{"description":"No Content"}');
   });
 
-  it('documents only the routes of the requested surface', () => {
+  // Every admin route's schemas: seconds on a busy runner with coverage on.
+  it('documents only the routes of the requested surface', { timeout: 30_000 }, () => {
     const document = buildOpenApiDocument('admin', [...ROUTE_CONTRACTS, updateSettings], options);
 
     const paths = Object.keys(document.paths as object);

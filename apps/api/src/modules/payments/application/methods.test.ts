@@ -58,6 +58,25 @@ describe('the merchant’s payment methods', () => {
     expect(live.ok).toBe(true);
   });
 
+  it('offers two gateways beside each other, each with an account of its own', async () => {
+    const { methods, store } = testbed('IRR');
+    const zibal = { ...zarinpal, provider: 'zibal', credentials: { merchantId: 'zibal' } };
+    await methods.create(store, zarinpal);
+    const second = await methods.create(store, zibal);
+
+    expect((await methods.offered('IRR')).map(({ provider }) => provider)).toEqual([
+      'zarinpal',
+      'zibal',
+    ]);
+    // Another provider's ID, or a test account for real orders.
+    const refusal = { error: { issues: [{ path: 'credentials.merchantId' }] } };
+    expect(await methods.create(store, { ...zibal, mode: 'live' })).toMatchObject(refusal);
+    if (!second.ok) throw new Error('Not created');
+    expect(
+      await methods.update(store, second.value.id, { credentials: { merchantId } }),
+    ).toMatchObject(refusal);
+  });
+
   it('enables a gateway only for a store of its currency, and does not offer it otherwise', async () => {
     const { methods, store } = testbed('EUR');
     expect(await methods.create(store, zarinpal)).toMatchObject({

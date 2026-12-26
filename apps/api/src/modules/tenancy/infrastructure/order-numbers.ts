@@ -28,6 +28,22 @@ class OrderCounter extends TenantRepository {
   }
 }
 
+class OtherCounter extends TenantRepository {
+  /** From one on: a store has the counter once it needs the first. */
+  async next(key: 'invoice_number' | 'draft_number'): Promise<number> {
+    const [counter] = await this.tx
+      .insert(storeCounters)
+      .values({ storeId: this.storeId, key, value: 1 })
+      .onConflictDoUpdate({
+        target: [storeCounters.storeId, storeCounters.key],
+        set: { value: sql`${storeCounters.value} + 1` },
+      })
+      .returning({ value: storeCounters.value });
+    invariant(counter !== undefined, 'An upsert answers its row');
+    return counter.value;
+  }
+}
+
 export class OrderNumbers {
   readonly #units: Pick<UnitOfWork, 'scope'>;
 
@@ -38,5 +54,15 @@ export class OrderNumbers {
   /** The next number, and how people read it. */
   next(): Promise<{ readonly number: number; readonly name: string }> {
     return new OrderCounter(this.#units.scope).next();
+  }
+
+  /** Of the draft orders (ORD-008), which have numbers of their own. */
+  nextDraft(): Promise<number> {
+    return new OtherCounter(this.#units.scope).next('draft_number');
+  }
+
+  /** Of invoices, in the stores that number them apart from orders (ORD-006). */
+  nextInvoice(): Promise<number> {
+    return new OtherCounter(this.#units.scope).next('invoice_number');
   }
 }

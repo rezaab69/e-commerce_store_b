@@ -736,6 +736,30 @@ export const baseStyles = css`
     gap: 0.5rem;
     align-items: center;
   }
+  .rating {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    margin: 0;
+    font-size: 0.875rem;
+  }
+  /* Beside the heading of a product, whose line is higher. */
+  h1 + .rating {
+    margin-block-start: 0.5rem;
+  }
+  .stars {
+    inline-size: 5.5rem;
+    block-size: 1.1rem;
+    fill: currentColor;
+  }
+  .stars__empty {
+    opacity: 0.25;
+  }
+  /* The first star is where a line of text begins. */
+  [dir='rtl'] .stars {
+    transform: scaleX(-1);
+  }
   .card__vendor {
     margin: 0;
     font-size: 0.875rem;

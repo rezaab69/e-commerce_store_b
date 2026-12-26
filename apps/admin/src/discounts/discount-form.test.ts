@@ -86,13 +86,24 @@ describe('the discount form', () => {
   });
 
   it('puts the API’s issues on its fields', () => {
-    const chosen = { kind: 'fixed_amount', scope: 'collections' } as const;
+    const chosen = {
+      kind: 'fixed_amount',
+      scope: 'collections',
+      getScope: 'products',
+      audience: 'segments',
+    } as const;
     expect(discountFieldOf('target.ids[2]', chosen)).toBe('collections');
     expect(discountFieldOf('target', { ...chosen, scope: 'order' })).toBe('scope');
     expect(discountFieldOf('value.amount.amount', chosen)).toBe('amount');
     expect(discountFieldOf('value.percentageBps', { ...chosen, kind: 'percentage' })).toBe(
       'percent',
     );
+    expect(discountFieldOf('buyXGetY.get.ids[0]', chosen)).toBe('getProducts');
+    expect(discountFieldOf('buyXGetY.get', { ...chosen, getScope: 'order' })).toBe('getScope');
+    expect(discountFieldOf('buyXGetY.buyQuantity', chosen)).toBe('buyQuantity');
+    expect(discountFieldOf('buyXGetY', chosen)).toBe('percent');
+    expect(discountFieldOf('eligibility.ids[1]', chosen)).toBe('segments');
+    expect(discountFieldOf('eligibility', { ...chosen, audience: 'everyone' })).toBe('audience');
     expect(discountFieldOf('code', chosen)).toBe('code');
     expect(discountFieldOf('elsewhere', chosen)).toBeNull();
   });

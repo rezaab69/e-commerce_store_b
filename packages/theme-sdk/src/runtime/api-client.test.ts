@@ -1,5 +1,5 @@
 import { createApiClient } from '@sb/api-client';
-import { STOREFRONT_ROUTES } from '@sb/contracts';
+import { THEME_DATA_ROUTES } from '@sb/contracts';
 import { describe, expect, it } from 'vitest';
 
 import type { ProductListing } from '../data/listing.ts';
@@ -9,6 +9,13 @@ const PRODUCT = 'prod_01jcz7m3k8e4rt5v6w7x8y9zab';
 const OTHER = 'prod_01jcz7m3k8e4rt5v6w7x8y9zac';
 const COLLECTION = 'col_01jcz7m3k8e4rt5v6w7x8y9zab';
 
+const REVIEW = {
+  rating: 4,
+  title: 'Bright',
+  body: '',
+  authorName: 'Ada',
+  createdAt: '2026-12-01T12:00:00.000Z',
+};
 const summary = (id: string) => ({
   id,
   handle: 'lantern',
@@ -19,6 +26,7 @@ const summary = (id: string) => ({
   compareAtPrice: null,
   priceVaries: false,
   available: true,
+  rating: null,
 });
 const updatedAt = '2026-12-14T12:00:00.000Z';
 const seo = { title: null, description: null };
@@ -28,6 +36,7 @@ const collection = {
   title: 'Lamps',
   descriptionHtml: '<p>Light</p>',
   image: null,
+  metafields: [],
   seo,
   templateSuffix: null,
   updatedAt,
@@ -37,7 +46,7 @@ const page = { nextCursor: null, hasMore: false };
 /** The client over an API that answers each address from `answers`, and 404 to any other. */
 function clientOf(answers: Readonly<Record<string, unknown>>, missing = 404) {
   const asked: string[] = [];
-  const api = createApiClient(STOREFRONT_ROUTES, {
+  const api = createApiClient(THEME_DATA_ROUTES, {
     baseUrl: 'https://api.example',
     fetch: (input) => {
       const url = decodeURIComponent(
@@ -62,6 +71,7 @@ describe('createStorefrontClient', () => {
       tags: [],
       images: [],
       options: [],
+      metafields: [],
       variants: [
         {
           id: 'var_01jcz7m3k8e4rt5v6w7x8y9zab',
@@ -72,6 +82,7 @@ describe('createStorefrontClient', () => {
           compareAtPrice: null,
           available: true,
           imageId: null,
+          metafields: [],
         },
       ],
       seo,
@@ -111,6 +122,11 @@ describe('createStorefrontClient', () => {
   it('reads related products and a collection’s, none for what is gone', async () => {
     const { storefront } = clientOf({
       [`/products/${PRODUCT}/recommendations?limit=4`]: { data: [summary(OTHER)] },
+      [`/products/${PRODUCT}/reviews?limit=3`]: {
+        data: [REVIEW],
+        page,
+        rating: { average: 4, count: 1 },
+      },
       [`/collections/${COLLECTION}/products?limit=2`]: {
         data: [summary(PRODUCT)],
         page,
@@ -125,6 +141,11 @@ describe('createStorefrontClient', () => {
       summary(PRODUCT),
     ]);
     expect(await storefront.products.recommendations(OTHER)).toEqual([]);
+    expect(await storefront.products.reviews(PRODUCT, { limit: 3 })).toEqual({
+      rating: { average: 4, count: 1 },
+      reviews: [REVIEW],
+    });
+    expect(await storefront.products.reviews(OTHER)).toEqual({ rating: null, reviews: [] });
     expect(await storefront.collections.products(COLLECTION)).toEqual([]);
   });
 
@@ -241,7 +262,7 @@ describe('createStorefrontClient', () => {
     /** The client over an API that answers each address with what `answer` gives. */
     function answering(answer: (url: string) => Response) {
       const asked: string[] = [];
-      const api = createApiClient(STOREFRONT_ROUTES, {
+      const api = createApiClient(THEME_DATA_ROUTES, {
         baseUrl: 'https://api.example',
         fetch: (input) => {
           const url = decodeURIComponent(

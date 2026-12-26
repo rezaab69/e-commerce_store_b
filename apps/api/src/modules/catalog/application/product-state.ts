@@ -46,6 +46,7 @@ export interface ProductChanges {
   readonly handle?: string;
   readonly descriptionHtml?: string;
   readonly status?: ProductStatus;
+  readonly publishAt?: Date | null;
   readonly vendor?: string | null;
   readonly productType?: string | null;
   readonly tags?: readonly string[];
@@ -194,6 +195,7 @@ export function nextState(
   }
 
   const status = changes.status ?? current?.status ?? 'draft';
+  issues.push(...scheduleIssues(changes.publishAt, current?.publishAt ?? null, status, now));
   return {
     state: {
       title: changes.title ?? current?.title ?? '',
@@ -210,6 +212,12 @@ export function nextState(
       templateSuffix: emptyAsNull(changes.templateSuffix, current?.templateSuffix),
       // First published when it first becomes active; kept when archived or made a draft again.
       publishedAt: current?.publishedAt ?? (status === 'active' ? now : null),
+      publishAt:
+        status === 'draft'
+          ? changes.publishAt === undefined
+            ? (current?.publishAt ?? null)
+            : changes.publishAt
+          : null,
       options,
       variants,
       mediaIds,
@@ -217,6 +225,20 @@ export function nextState(
     issues,
     mediaChanged: changes.mediaIds !== undefined,
   };
+}
+
+/** Only a draft waits for its time, and the time is ahead (CAT-012). The one it has can be sent again. */
+function scheduleIssues(
+  given: Date | null | undefined,
+  current: Date | null,
+  status: ProductStatus,
+  now: Date,
+): readonly FieldIssue[] {
+  if (given === undefined || given === null || given.getTime() === current?.getTime()) return [];
+  if (status !== 'draft') {
+    return [issue('publishAt', 'not_allowed', 'Only a draft is published later.')];
+  }
+  return given > now ? [] : [issue('publishAt', 'not_future', 'The time has passed.')];
 }
 
 /** A given text, an empty one as `null`; the current value when not given. */

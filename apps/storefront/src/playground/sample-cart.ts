@@ -66,6 +66,7 @@ export function sampleCart(empty: boolean): CartAnswer {
       itemCount: 8,
       subtotal: '$138.00',
       discount: '$13.80',
+      automaticDiscounts: [],
       discountCodes: [
         {
           code: 'LANTERNS10',

@@ -21,6 +21,7 @@ import type {
   ManagingDependencies,
   OrderActor,
   OrderListQuery,
+  PaymentAction,
   TimelineEntry,
   TimePosition,
 } from './ports.ts';
@@ -30,7 +31,15 @@ const REFUSALS: Readonly<Record<OrderAction, string>> = {
   archive: 'Only an open order can be archived.',
   unarchive: 'The order is not archived.',
   mark_paid: 'The order does not wait for a payment.',
+  capture: 'The order has no held payment.',
+  void: 'The order has no held payment.',
 };
+
+const PAYMENT_BUSY = appError(
+  'conflict',
+  'The payment’s provider was asked already. Its answer usually takes seconds.',
+  { meta: { reason: 'payment_busy' } },
+);
 
 export type OrderUpdate =
   | { readonly kind: 'updated'; readonly view: OrderView }
@@ -128,6 +137,27 @@ export class ManageOrders {
     await this.#deps.payments.received(id, payment?.provider ?? 'manual', total);
     const changed = await this.#changes.change(found, state, actor, { type: 'paid', data: {} });
     await this.#changes.announce('paid', changed.order, actor);
+    return ok(await this.#changes.view(changed));
+  }
+
+  /**
+   * Asks for a held payment to be taken or given up (PAY-009): the worker asks its provider, as no
+   * unit of work spans that, and `HeldPayments` says what became of it.
+   */
+  async askOfPayment(
+    id: Uuid,
+    action: PaymentAction,
+    actor: OrderActor,
+  ): Promise<Result<OrderView, AppError>> {
+    const allowed = await this.#allowed(id, action);
+    if (!allowed.ok) return allowed;
+    const { found } = allowed.value;
+    if (found.order.paymentAction !== null) return err(PAYMENT_BUSY);
+    const changed = await this.#changes.change(found, { paymentAction: action }, actor, {
+      type: action === 'capture' ? 'capture_requested' : 'void_requested',
+      data: {},
+    });
+    await this.#changes.announce('payment_action_requested', changed.order, actor);
     return ok(await this.#changes.view(changed));
   }
 

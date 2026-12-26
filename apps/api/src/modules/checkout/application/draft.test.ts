@@ -11,6 +11,8 @@ const SETTINGS = {
   orderNotes: false,
   marketingOptIn: true,
   termsRequired: false,
+  captureMode: 'automatic',
+  recovery: { enabled: true, afterHours: 10, discountCode: '' },
   version: 1,
 } as const;
 const AGREED = { termsAccepted: false, expectedTotal: null };

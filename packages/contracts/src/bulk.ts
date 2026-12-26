@@ -3,12 +3,23 @@
 // object storage, as media does: creating the job gives an upload slot, and starting it confirms
 // the upload. An export writes a file the job then offers for download. Each kind needs its own
 // permission besides `products:read`: `products:write` to import products, `inventory:write` to
-// import stock, `inventory:read` to export it.
+// import stock, `inventory:read` to export it, `customers:write` to import customers,
+// `customers:export` to export them (CUS-005) and `orders:read` to export orders (ORD-007), each of
+// which is also needed to see such an export.
 import { z } from 'zod';
 
 import { PRODUCT_STATUSES } from './catalog.ts';
+import { CUSTOMER_LISTED_STATES, CUSTOMER_TAG_MAX_LENGTH } from './customer-fields.ts';
+import { CustomerId } from './customers.ts';
 import { typeIdSchema } from './ids.ts';
+import { IMPORT_FIELDS, IMPORT_SOURCES, type ImportField } from './import-sources.ts';
 import { listOf, pageQuery } from './list.ts';
+import {
+  ORDER_FINANCIAL_STATUS_VALUES,
+  ORDER_FULFILLMENT_STATUS_VALUES,
+  ORDER_STATUS_VALUES,
+  ORDER_TAG_MAX_LENGTH,
+} from './orders.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { StoreId } from './tenancy.ts';
@@ -24,6 +35,9 @@ export const BULK_JOB_KINDS = [
   'product_export',
   'inventory_import',
   'inventory_export',
+  'customer_import',
+  'customer_export',
+  'order_export',
 ] as const;
 
 export const BULK_JOB_STATUSES = [
@@ -104,6 +118,81 @@ export const INVENTORY_CSV_COLUMNS = [
   'Available',
 ] as const;
 
+/**
+ * The customer CSV's columns, in the order an export writes them. An import needs `Email`; a
+ * column that is left out leaves its field as it is; the last three are not read.
+ */
+export const CUSTOMER_CSV_COLUMNS = [
+  'Email',
+  'First Name',
+  'Last Name',
+  'Phone',
+  'Language',
+  'Accepts Marketing',
+  'Marketing Consent At',
+  'Marketing Consent Source',
+  'Tags',
+  'Note',
+  'Address First Name',
+  'Address Last Name',
+  'Company',
+  'Address 1',
+  'Address 2',
+  'City',
+  'Region Code',
+  'Postal Code',
+  'Country Code',
+  'Address Phone',
+  'Orders Count',
+  'Total Spent',
+  'Created At',
+] as const;
+
+/** One row per item of an order; what belongs to the whole order is on its first row (ORD-007). */
+export const ORDER_CSV_COLUMNS = [
+  'Order',
+  'Placed At',
+  'Email',
+  'Phone',
+  'Status',
+  'Financial Status',
+  'Fulfillment Status',
+  'Currency',
+  'Subtotal',
+  'Discounts',
+  'Shipping',
+  'Taxes',
+  'Total',
+  'Refunded',
+  'Discount Codes',
+  'Shipping Method',
+  'Payment Method',
+  ...(['Shipping', 'Billing'] as const).flatMap((kind) => [
+    `${kind} Name`,
+    `${kind} Company`,
+    `${kind} Address 1`,
+    `${kind} Address 2`,
+    `${kind} City`,
+    `${kind} Region Code`,
+    `${kind} Postal Code`,
+    `${kind} Country Code`,
+  ]),
+  'Note',
+  'Tags',
+  'Cancelled At',
+  'Test',
+  'Item',
+  'Item Variant',
+  'Item SKU',
+  'Item Quantity',
+  'Item Price',
+  'Item Discount',
+  'Item Tax',
+  'Item Total',
+  'Item Fulfilled',
+  'Item Refunded',
+] as const;
+
 const ShortText = z.string().trim().min(1).max(255);
 
 export const ProductExportFilters = z
@@ -121,6 +210,35 @@ export const ProductExportFilters = z
     description: 'The product list’s filters (`listProducts`); none exports every product.',
   });
 
+export const CustomerExportFilters = z
+  .object({
+    q: z.string().trim().min(1).max(255).optional(),
+    state: z.enum(CUSTOMER_LISTED_STATES).optional(),
+    marketing: z.enum(['subscribed', 'not_subscribed']).optional(),
+    tag: z.string().trim().min(1).max(CUSTOMER_TAG_MAX_LENGTH).optional(),
+    segmentId: typeIdSchema('segment').optional(),
+  })
+  .meta({
+    id: 'CustomerExportFilters',
+    description: 'The customer list’s filters (`listCustomers`); none exports every customer.',
+  });
+
+const OrderExportFilters = z
+  .object({
+    q: z.string().trim().min(1).max(255).optional(),
+    status: z.enum(ORDER_STATUS_VALUES).optional(),
+    financialStatus: z.enum(ORDER_FINANCIAL_STATUS_VALUES).optional(),
+    fulfillmentStatus: z.enum(ORDER_FULFILLMENT_STATUS_VALUES).optional(),
+    tag: z.string().trim().min(1).max(ORDER_TAG_MAX_LENGTH).optional(),
+    customerId: CustomerId.optional(),
+    placedFrom: z.iso.datetime({ offset: true }).optional(),
+    placedBefore: z.iso.datetime({ offset: true }).optional(),
+  })
+  .meta({
+    id: 'OrderExportFilters',
+    description: 'The order list’s filters (`listOrders`); none exports every order.',
+  });
+
 const ImportFile = z.object({
   filename: z.string().trim().min(1).max(BULK_FILENAME_MAX_LENGTH),
   byteSize: z
@@ -132,6 +250,35 @@ const ImportFile = z.object({
     }),
 });
 
+/** The most columns one import may map by hand. */
+const IMPORT_COLUMNS_MAX = 256;
+
+const importOrigin = {
+  source: z
+    .enum(IMPORT_SOURCES)
+    .default('storebuilder')
+    .meta({
+      description:
+        'Where the file comes from: the platform’s own CSV format, or the export of another ' +
+        'platform, whose rows are turned into products or customers of this one.',
+    }),
+  columns: z
+    // Verified boundary: the list holds every import field.
+    .record(
+      z.string().trim().min(1).max(255),
+      z.enum(IMPORT_FIELDS as readonly [ImportField, ...ImportField[]]).nullable(),
+    )
+    .refine((columns) => Object.keys(columns).length <= IMPORT_COLUMNS_MAX, {
+      error: `At most ${String(IMPORT_COLUMNS_MAX)} columns.`,
+    })
+    .optional()
+    .meta({
+      description:
+        'What columns of the file are read as, by their name in it, where that differs from what ' +
+        'the source calls them; `null` leaves a column out.',
+    }),
+};
+
 export const CreateBulkJobRequest = z
   .discriminatedUnion('kind', [
     z.object({
@@ -140,6 +287,15 @@ export const CreateBulkJobRequest = z
       dryRun: z.boolean().default(false).meta({
         description: 'Check every row, products and images included, and change nothing.',
       }),
+      ...importOrigin,
+      amountsIn: z
+        .enum(['currency', 'toman'])
+        .default('currency')
+        .meta({
+          description:
+            'What the prices of the file are in: the store’s currency, or toman, ten rials each, ' +
+            'for a store that sells in rials (`IRR`).',
+        }),
     }),
     z.object({
       kind: z.literal('inventory_import'),
@@ -156,6 +312,28 @@ export const CreateBulkJobRequest = z
         description: 'Levels at this location; without one, at every location.',
       }),
     }),
+    // Named, as every kind added from here on: the contract diff then sees that they are new, and
+    // compares the others with what they were.
+    z
+      .object({
+        kind: z.literal('customer_import'),
+        file: ImportFile,
+        dryRun: z.boolean().default(false),
+        ...importOrigin,
+      })
+      .meta({ id: 'CreateCustomerImportRequest' }),
+    z
+      .object({
+        kind: z.literal('customer_export'),
+        filters: CustomerExportFilters.default({}),
+      })
+      .meta({ id: 'CreateCustomerExportRequest' }),
+    z
+      .object({
+        kind: z.literal('order_export'),
+        filters: OrderExportFilters.default({}),
+      })
+      .meta({ id: 'CreateOrderExportRequest' }),
   ])
   .meta({ id: 'CreateBulkJobRequest' });
 
@@ -177,7 +355,7 @@ export const BulkJobSummary = z
   .meta({
     id: 'BulkJobSummary',
     description:
-      'Products (product imports) or levels (inventory imports) by outcome; an export counts ' +
+      'Products, levels or customers by outcome, after the kind of import; an export counts ' +
       'what it wrote as `created`. A dry run counts what an import would do.',
   });
 
@@ -188,17 +366,29 @@ export const BulkJob = z
     status: z.enum(BULK_JOB_STATUSES),
     dryRun: z.boolean(),
     filename: z.string().nullable().meta({ description: 'The imported file’s name.' }),
+    source: z
+      .enum(IMPORT_SOURCES)
+      .nullable()
+      .meta({ description: 'Where an import’s file comes from; `null` for an export.' }),
     filters: z.record(z.string(), z.string()).meta({ description: 'What an export selected.' }),
     progress: z.object({
       current: z.int().nonnegative(),
       total: z.int().nonnegative().nullable().meta({ description: 'Unknown until counted.' }),
     }),
     summary: BulkJobSummary,
-    issueCount: z.int().nonnegative().meta({ description: 'Rows reported in the error report.' }),
+    issueCount: z.int().nonnegative().meta({ description: 'Lines of the error report.' }),
     failureReason: z.enum(BULK_JOB_FAILURES).nullable(),
     cancelRequested: z.boolean(),
-    result: Download.meta({ description: 'An export’s file, once it succeeded.' }),
-    errorReport: Download.meta({ description: 'An import’s rows that failed, with why.' }),
+    result: Download.meta({
+      description:
+        'Once it succeeded: an export’s file; for products imported from WooCommerce, the ' +
+        'redirects from their old addresses, as `importRedirects` takes them.',
+    }),
+    errorReport: Download.meta({
+      description:
+        'An import’s rows that failed, with why, and what of another platform’s file was not ' +
+        'carried over.',
+    }),
     createdAt: Timestamp,
     startedAt: Timestamp.nullable(),
     finishedAt: Timestamp.nullable(),
@@ -239,8 +429,9 @@ export const createBulkJob = defineRoute({
   description:
     'An export is queued at once (`queued`). An import waits for its file (`awaiting_file`): ' +
     'upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs ' +
-    '`products:write` (product import), `inventory:write` (inventory import) or ' +
-    '`inventory:read` (inventory export): without it the answer is `403`.',
+    '`products:write` (product import), `inventory:write` (inventory import), ' +
+    '`inventory:read` (inventory export), `customers:write` (customer import) or ' +
+    '`customers:export` (customer export): without it the answer is `403`.',
   tags,
   permission: 'products:read',
   audit: 'bulk_job.created',
@@ -274,7 +465,7 @@ export const listBulkJobs = defineRoute({
   summary: 'List imports and exports',
   description:
     'Newest first: the jobs of the last 7 days whose kind the caller may see (inventory jobs ' +
-    'need `inventory:read`).',
+    'need `inventory:read`, customer imports `customers:write`, exports `customers:export`).',
   tags,
   permission: 'products:read',
   params: storeParams,

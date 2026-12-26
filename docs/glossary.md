@@ -41,6 +41,8 @@ Terms are used with exactly these meanings across all documents, code, APIs and 
 | **Product** | A sellable item with a title, description, media, and one or more variants. |
 | **Option** | A dimension along which a product varies (Size, Color). Up to three per product. |
 | **Variant** | One purchasable combination of option values, with its own SKU, price and inventory. A product without options has exactly one default variant. |
+| **Custom data** | Fields a merchant adds to products, variants, collections, customers or orders. The API calls a field a *metafield definition* and what a record holds in it a *metafield*. |
+| **Review** | What a buyer wrote about a product, with one to five stars. Shoppers see it once it is **published**. |
 | **Collection** | A group of products. **Manual** collections are hand-picked; **automated** collections are defined by rules. |
 | **Inventory level** | Stock of a variant at a location: `on_hand`, `committed` (allocated to placed orders), `reserved` (held by in-progress payments). `available = on_hand − committed − reserved`. |
 | **Location** | A place where inventory is held and fulfilled from. One default location in v1. |

@@ -259,7 +259,7 @@ export class Checkout {
       const expiresAt = new Date(now.getTime() + SESSION_LIFETIME_MS);
       const held = await this.#deps.stock.hold(
         { cartId: cart.id, paymentSessionId, expiresAt },
-        draft.value.lines,
+        draft.value.lines.filter(({ isCustom }) => isCustom !== true),
       );
       if (!held.ok) return held;
       // Last, as its row is the one many carts share.
@@ -268,6 +268,9 @@ export class Checkout {
       const frozen: FrozenCheckout = {
         paymentSessionId,
         methodId: method.id,
+        ...((await this.#deps.settings.execute()).captureMode === 'manual' && method.canHold
+          ? { isHeld: true }
+          : {}),
         order: draft.value,
         buyer: buyerOf(view),
       };
@@ -294,11 +297,9 @@ export class Checkout {
 
   /** Claims the discounts that apply; those that do not are not in the totals either. */
   async #claim({ basket, discounts }: CartView): Promise<Result<null, AppError>> {
-    for (const { code, refusal, amount } of discounts) {
-      if (refusal !== null) continue;
-      const claimed = await this.#deps.discounts.claim(code, basket, amount);
-      if (!claimed.ok) return claimed;
-    }
-    return ok(null);
+    const claims = discounts.flatMap(({ id, refusal, amount }) =>
+      refusal === null && id !== null ? [{ id, amount }] : [],
+    );
+    return claims.length === 0 ? ok(null) : this.#deps.discounts.claim(claims, basket);
   }
 }

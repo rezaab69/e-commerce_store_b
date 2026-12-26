@@ -13,22 +13,32 @@ export const DISCOUNT_TONES = {
   disabled: 'neutral',
 } as const;
 
+/** What the merchant finds a discount by: its code, or the title of one without. */
+export const nameOf = ({ code, title }: Pick<Discount, 'code' | 'title'>): string =>
+  code === '' ? title : code;
+
 /** What a discount takes off and off what, such as "10% off, 2 collections". */
 export function useDiscountSummary(formatters: Formatters): (discount: Discount) => string {
   const t = useTranslations('admin.discounts');
   return useCallback(
-    ({ value, target, currency }: Discount) => {
+    ({ value, buyXGetY, target, currency }: Discount) => {
       if (value.kind === 'free_shipping') return t('values.freeShipping');
+      const percent = (basisPoints: number) =>
+        // A percent format takes the fraction: its digits stay exact as text.
+        new Intl.NumberFormat(formatters.locale, {
+          style: 'unit',
+          unit: 'percent',
+          maximumFractionDigits: 2,
+        }).format(percentOf(basisPoints));
+      if (buyXGetY !== null && value.kind === 'percentage') {
+        const counts = { buy: buyXGetY.buyQuantity, get: buyXGetY.getQuantity };
+        return value.percentageBps === 10_000
+          ? t('values.buyXGetYFree', counts)
+          : t('values.buyXGetY', { ...counts, percent: percent(value.percentageBps) });
+      }
       const off =
         value.kind === 'percentage'
-          ? t('values.percentage', {
-              // A percent format takes the fraction: its digits stay exact as text.
-              percent: new Intl.NumberFormat(formatters.locale, {
-                style: 'unit',
-                unit: 'percent',
-                maximumFractionDigits: 2,
-              }).format(percentOf(value.percentageBps)),
-            })
+          ? t('values.percentage', { percent: percent(value.percentageBps) })
           : t('values.fixedAmount', {
               amount: isCurrencyCode(currency)
                 ? formatters.money(money(value.amount.amount, currency))

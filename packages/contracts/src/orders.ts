@@ -10,6 +10,7 @@ import { Price } from './catalog.ts';
 import { CheckoutAddress } from './checkout-address.ts';
 import { OrderId, ORDER_TOKEN_PATTERN } from './checkout.ts';
 import { CustomerId } from './customers.ts';
+import { DELIVERY_METHODS } from './delivery-methods.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery, rangeFilter, searchParam, sortParam } from './list.ts';
 import { Problem, versionConflictOf } from './problem.ts';
@@ -52,6 +53,8 @@ export const ORDER_ACTIONS = [
   'archive',
   'unarchive',
   'mark_paid',
+  'capture',
+  'void',
   'fulfill',
   'refund',
 ] as const;
@@ -72,6 +75,12 @@ export const ORDER_EVENT_TYPES = [
   'tracking_changed',
   'refunded',
   'refund_failed',
+  'authorized',
+  'capture_requested',
+  'capture_failed',
+  'void_requested',
+  'voided',
+  'capture_due',
 ] as const;
 
 const tag = z.string().trim().min(1).max(ORDER_TAG_MAX_LENGTH);
@@ -114,6 +123,10 @@ export const OrderLine = z
     }),
     properties: z.array(CartProperty),
     requiresShipping: z.boolean(),
+    isCustom: z.boolean().default(false).meta({
+      description:
+        'An item staff wrote themselves (ORD-008): `productId` and `variantId` then name nothing.',
+    }),
     unitPrice: Money,
     subtotal: Money,
     discount: Money,
@@ -202,7 +215,14 @@ export const Order = z
     lines: z.array(OrderLine),
     discounts: z.array(z.object({ code: z.string().nullable(), title: z.string(), amount: Money })),
     shipping: z
-      .object({ title: z.string(), amount: Money, discount: Money, tax: Money })
+      .object({
+        title: z.string(),
+        method: z.enum(DELIVERY_METHODS).default('shipping'),
+        instructions: z.string().default(''),
+        amount: Money,
+        discount: Money,
+        tax: Money,
+      })
       .nullable()
       .meta({ description: '`null` when nothing ships.' }),
     taxes: z
@@ -225,6 +245,12 @@ export const Order = z
       .object({ provider: z.string(), name: z.string() })
       .nullable()
       .meta({ description: '`null` when there was nothing to pay.' }),
+    paymentAction: z.enum(['capture', 'void']).nullable().default(null).meta({
+      description: 'What was asked of a held payment and its provider has not answered yet.',
+    }),
+    captureBefore: Timestamp.nullable().default(null).meta({
+      description: 'Until when a held payment can be taken (PAY-009).',
+    }),
     transactions: z.array(OrderTransaction).meta({ description: 'The oldest first.' }),
     fulfillments: z.array(OrderFulfillment).meta({ description: 'The oldest first.' }),
     refunds: z.array(OrderRefund).meta({ description: 'The oldest first.' }),
@@ -401,6 +427,37 @@ export const markOrderPaid = defineRoute({
   responses: { 200: Order, ...refusals, 409: Problem },
 });
 
+const heldPayment = {
+  surface: 'admin',
+  method: 'POST',
+  tags: adminTags,
+  idempotency: 'required',
+  params: orderParams,
+  responses: { 200: Order, ...refusals, 409: Problem },
+} as const;
+
+export const captureOrderPayment = defineRoute({
+  ...heldPayment,
+  operationId: 'captureOrderPayment',
+  path: `${ORDER_PATH}/capture`,
+  summary: 'Take the money of a held payment',
+  description:
+    'The whole of it (PAY-009). The answer says `paymentAction`: the order is `paid` once the ' +
+    'provider has done it, usually within seconds.',
+  permission: 'orders:write',
+  audit: 'order.capture_requested',
+});
+
+export const voidOrderPayment = defineRoute({
+  ...heldPayment,
+  operationId: 'voidOrderPayment',
+  path: `${ORDER_PATH}/void`,
+  summary: 'Give a held payment up',
+  description: 'The shopper keeps their money; the order can then be cancelled.',
+  permission: 'orders:write',
+  audit: 'order.void_requested',
+});
+
 export const listOrderEvents = defineRoute({
   operationId: 'listOrderEvents',
   surface: 'admin',
@@ -511,9 +568,12 @@ export const RefundPreview = z
         refunds: z.enum(['any', 'whole', 'none']).meta({
           description: '`whole`: only the whole payment at once.',
         }),
-        reason: z.enum(['manual_payment', 'window_closed', 'already_refunded']).nullable().meta({
-          description: 'Why the provider gives nothing back, for `none`.',
-        }),
+        reason: z
+          .enum(['manual_payment', 'not_offered', 'window_closed', 'already_refunded'])
+          .nullable()
+          .meta({
+            description: 'Why the provider gives nothing back, for `none`.',
+          }),
       })
       .meta({ description: 'What the payment’s provider can give back by itself.' }),
   })
@@ -580,6 +640,8 @@ export const ORDER_ROUTES = Object.freeze([
   archiveOrder,
   unarchiveOrder,
   markOrderPaid,
+  captureOrderPayment,
+  voidOrderPayment,
   listOrderEvents,
   createOrderComment,
   fulfillOrder,
@@ -599,6 +661,9 @@ export const OwnOrder = z
     status: z.enum(ORDER_STATUS_VALUES),
     financialStatus: z.enum(ORDER_FINANCIAL_STATUS_VALUES),
     fulfillmentStatus: z.enum(ORDER_FULFILLMENT_STATUS_VALUES),
+    deliveryMethod: z.enum(DELIVERY_METHODS).nullable().default(null).meta({
+      description: '`null` when there was nothing to deliver.',
+    }),
     total: Money,
   })
   .meta({ id: 'OwnOrder' });

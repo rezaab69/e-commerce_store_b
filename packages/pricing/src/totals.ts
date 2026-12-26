@@ -10,6 +10,7 @@
 // are decided before it is called (§9); the rates are those of the destination (§10).
 import { type CurrencyCode, err, type Money, ok, type Result } from '@sb/core';
 
+import { type BuyXGetY, unitsGot } from './buy-x-get-y.ts';
 import { moneyOf } from './money.ts';
 import { BASIS_POINTS, MILLION, parseTaxRate, taxRateDecimal } from './rates.ts';
 import { allocateBy, roundHalfUp, sumUnits } from './units.ts';
@@ -50,11 +51,19 @@ export interface FixedAmountDiscount extends DiscountBase {
   readonly target: DiscountTarget;
 }
 
+/** Off the units got, whose lines and number are its own (DSC-004). */
+export interface BuyXGetYDiscount extends DiscountBase, BuyXGetY {
+  readonly kind: 'buy_x_get_y';
+  /** From 0 to 10,000: 10,000 gives them free. */
+  readonly percentageBps: number;
+}
+
 export interface FreeShippingDiscount extends DiscountBase {
   readonly kind: 'free_shipping';
 }
 
-export type PricingDiscount = PercentageDiscount | FixedAmountDiscount | FreeShippingDiscount;
+export type PricingDiscount =
+  PercentageDiscount | FixedAmountDiscount | BuyXGetYDiscount | FreeShippingDiscount;
 
 export interface PricingShipping {
   readonly title: string;
@@ -179,6 +188,18 @@ interface LineState {
   readonly allocations: { discountId: string; amount: bigint }[];
 }
 
+/** The lines a discount names. */
+function poolsOf(discount: PricingDiscount): readonly DiscountTarget[] {
+  if (discount.kind === 'free_shipping') return [];
+  return discount.kind === 'buy_x_get_y' ? [discount.buy, discount.get] : [discount.target];
+}
+
+function isWholeSet({ buyQuantity, getQuantity, maxApplications }: BuyXGetY): boolean {
+  return [buyQuantity, getQuantity, maxApplications ?? 1].every(
+    (count) => Number.isSafeInteger(count) && count >= 1,
+  );
+}
+
 function validate(input: PricingInput): Result<readonly Rate[], PricingError> {
   const { currency } = input;
   const amounts = [
@@ -200,20 +221,16 @@ function validate(input: PricingInput): Result<readonly Rate[], PricingError> {
   }
   for (const discount of input.discounts) {
     if (
-      discount.kind === 'percentage' &&
+      (discount.kind === 'percentage' || discount.kind === 'buy_x_get_y') &&
       (!Number.isSafeInteger(discount.percentageBps) ||
         discount.percentageBps < 0 ||
         discount.percentageBps > 10_000)
     ) {
       return err('invalid_percentage');
     }
-    if (
-      discount.kind !== 'free_shipping' &&
-      discount.target !== 'order' &&
-      discount.target.lineIds.some((id) => !lineIds.has(id))
-    ) {
-      return err('unknown_line');
-    }
+    if (discount.kind === 'buy_x_get_y' && !isWholeSet(discount)) return err('invalid_quantity');
+    const named = poolsOf(discount).flatMap((pool) => (pool === 'order' ? [] : pool.lineIds));
+    if (named.some((id) => !lineIds.has(id))) return err('unknown_line');
   }
   const rates: Rate[] = [];
   for (const { name, rate } of input.tax.rates) {
@@ -268,9 +285,34 @@ function applyDiscount(
   return taken;
 }
 
+/**
+ * Applies "buy X, get Y": its percentage of what is left of the units got, a line's units each
+ * holding the same share of it, rounded per line. Returns the amount it took.
+ */
+function applyUnits(discount: BuyXGetYDiscount, states: readonly LineState[]): bigint {
+  const units = unitsGot(
+    discount,
+    states.map(({ line }) => line),
+  );
+  let taken = 0n;
+  for (const state of states) {
+    const got = BigInt(units.get(state.line.id) ?? 0);
+    const share = roundHalfUp(
+      state.remaining * got * BigInt(discount.percentageBps),
+      BigInt(state.line.quantity) * BASIS_POINTS,
+    );
+    if (share === 0n) continue;
+    state.remaining -= share;
+    state.allocations.push({ discountId: discount.id, amount: share });
+    taken += share;
+  }
+  return taken;
+}
+
 /** Where a discount applies, as `order_discount_lines.target` records it. */
 function targetOf(discount: PricingDiscount): DiscountBreakdown['target'] {
   if (discount.kind === 'free_shipping') return 'shipping';
+  if (discount.kind === 'buy_x_get_y') return 'line';
   return discount.target === 'order' ? 'order' : 'line';
 }
 
@@ -346,6 +388,10 @@ export function calculateTotals(input: PricingInput): Result<TotalsBreakdown, Pr
     if (discount.kind === 'free_shipping') {
       entry.taken = shippingRemaining;
       shippingRemaining = 0n;
+      continue;
+    }
+    if (discount.kind === 'buy_x_get_y') {
+      entry.taken = applyUnits(discount, states);
       continue;
     }
     const { target } = discount;

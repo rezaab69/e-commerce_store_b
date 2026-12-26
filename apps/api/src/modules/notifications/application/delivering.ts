@@ -7,15 +7,20 @@ import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 
 import { EmailRefusedError, type EmailProvider } from '../../../runtime/email/email.ts';
 import type { StoreStep } from '../../../runtime/queue/tenant-job.ts';
+import type { DraftInvoices } from '../../checkout/index.ts';
 import type { ContactMessage } from '../../content/index.ts';
 import type { IssuedCode } from '../../customers/index.ts';
+import type { LowStock } from '../../inventory/index.ts';
 import type { OrderNotice } from '../../orders/index.ts';
 import { referenceOf } from '../domain/mail-report.ts';
 import type { Notification } from './notification.ts';
 import type { StoreLook } from '../domain/notification.ts';
+import type { InviteReviews } from './inviting-reviews.ts';
+import type { RecoverCheckouts } from './recovering.ts';
 import { sampleNotification } from './sample.ts';
 import type { Claim, EmailRecord, NotificationDependencies } from './ports.ts';
-import { audienceOf, emailLanguage, writeEmail, type WrittenEmail } from './rendering.ts';
+import { audienceOf, writeEmail, type WrittenEmail } from './rendering.ts';
+import { wordsFor } from './templates.ts';
 
 export interface DeliveryDependencies extends Omit<
   NotificationDependencies,
@@ -26,6 +31,14 @@ export interface DeliveryDependencies extends Omit<
   readonly codes: { issue(codeId: Uuid): Promise<IssuedCode | null> };
   /** The contact form's messages. */
   readonly messages: { find(id: Uuid): Promise<ContactMessage | null> };
+  /** Checkouts that were left (CHK-010). */
+  readonly recovery: Pick<RecoverCheckouts, 'prepare' | 'settled'>;
+  /** Orders staff prepared, whose customers are sent a link to pay (ORD-008). */
+  readonly drafts: Pick<DraftInvoices, 'invoiceOf'>;
+  /** Orders whose shopper is asked for reviews (CAT-011). */
+  readonly invitations: Pick<InviteReviews, 'prepare'>;
+  /** What runs out (INV-005). */
+  readonly stock: Pick<LowStock, 'digested'>;
   /** Where staff see an order. */
   readonly adminUrl: string;
 }
@@ -51,6 +64,9 @@ interface Ready {
   readonly written: WrittenEmail;
   readonly fromName: string;
   readonly replyTo: string | undefined;
+  /** What another module keeps of how it ended, in the unit that records it. */
+  readonly settled: ((status: 'sent' | 'failed') => Promise<void>) | undefined;
+  readonly unsubscribeUrl: string | undefined;
 }
 
 export class DeliverEmails {
@@ -131,7 +147,8 @@ export class DeliverEmails {
     const look = await this.#deps.stores.look(storeId);
     if (look === null) return null;
     if (email.isTest) {
-      return this.#ready(email, sampleNotification(email.type, look), look, look.locale);
+      const sample = sampleNotification(email.type, look);
+      return this.#ready(email, sample, look, email.locale ?? look.locale);
     }
     if (email.related?.type === 'form_submission') {
       const message = await this.#deps.messages.find(email.related.id);
@@ -139,10 +156,35 @@ export class DeliverEmails {
       const notification = { type: 'staff_contact_message' as const, ...message };
       return this.#ready(email, notification, look, look.locale);
     }
+    if (email.type === 'order_invoice') {
+      const draft =
+        email.related?.type === 'cart' ? await this.#deps.drafts.invoiceOf(email.related.id) : null;
+      if (draft === null) return null;
+      const { token, cartId, ...invoice } = draft;
+      const url = `${look.url}/cart/restore/${encodeTypeId(ID_PREFIXES.cart, cartId)}/${token}`;
+      const notification = { type: 'order_invoice' as const, ...invoice, url };
+      return this.#ready(email, notification, look, look.locale);
+    }
+    if (email.related?.type === 'cart') {
+      const { id } = email.related;
+      const notification = await this.#deps.recovery.prepare(storeId, id, look);
+      if (notification === null) return null;
+      const ready = await this.#ready(email, notification, look, look.locale);
+      return { ...ready, settled: (status) => this.#deps.recovery.settled(id, status) };
+    }
+    if (email.related?.type === 'low_stock') {
+      return this.#lowStock(storeId, email, email.related.id, look);
+    }
     if (email.related?.type !== 'order') return null;
+    if (email.type === 'review_request') {
+      const prepared = await this.#deps.invitations.prepare(storeId, email.related.id, look);
+      return prepared === null
+        ? null
+        : this.#ready(email, prepared.invitation, look, prepared.locale);
+    }
     const notice = await this.#deps.orders.find(email.related.id);
     if (notice === null) return null;
-    if (email.type !== 'staff_new_order') {
+    if (email.type !== 'staff_new_order' && email.type !== 'staff_capture_reminder') {
       const notification = this.#toShopper(email, notice, look);
       return notification === null ? null : this.#ready(email, notification, look, notice.locale);
     }
@@ -163,6 +205,22 @@ export class DeliverEmails {
     );
   }
 
+  /** `null` once everything is there again, or for someone who left the store. */
+  async #lowStock(
+    storeId: Uuid,
+    email: EmailRecord,
+    digestId: Uuid,
+    look: StoreLook,
+  ): Promise<Ready | null> {
+    const staff = await this.#deps.stores.staff(storeId);
+    const recipient = staff.find((person) => person.email === email.toEmail);
+    const digest = await this.#deps.stock.digested(digestId);
+    if (recipient === undefined || digest.items.length === 0) return null;
+    const path = `/stores/${encodeTypeId(ID_PREFIXES.store, storeId)}/inventory`;
+    const url = new URL(path, this.#deps.adminUrl).href;
+    return this.#ready(email, { type: 'staff_low_stock', ...digest, url }, look, recipient.locale);
+  }
+
   #toShopper(
     { type, detailId }: EmailRecord,
     { order, statusToken, cancelReason, shipments, refunds }: OrderNotice,
@@ -175,7 +233,8 @@ export class DeliverEmails {
       case 'order_cancelled':
         return { type, ...about, reason: cancelReason ?? 'other' };
       case 'shipping_confirmation':
-      case 'shipping_update': {
+      case 'shipping_update':
+      case 'ready_for_pickup': {
         const shipment = detailId === null ? undefined : shipments.get(detailId);
         return shipment === undefined ? null : { type, ...about, shipment };
       }
@@ -186,6 +245,11 @@ export class DeliverEmails {
       case 'sign_in_code':
       case 'staff_new_order':
       case 'staff_contact_message':
+      case 'staff_capture_reminder':
+      case 'staff_low_stock':
+      case 'abandoned_checkout':
+      case 'order_invoice':
+      case 'review_request':
         return null;
     }
   }
@@ -197,13 +261,20 @@ export class DeliverEmails {
     locale: string,
   ): Promise<Ready> {
     const { senderName, contactEmail } = await this.#deps.stores.sender();
+    const { language, template } = await wordsFor(
+      this.#deps.templates(),
+      notification.type,
+      locale,
+    );
     return {
       kind: 'ready',
       id,
       to: toEmail,
-      written: writeEmail(notification, look, emailLanguage(locale), { test: isTest }),
+      written: writeEmail(notification, look, language, { test: isTest, template }),
       fromName: senderName === '' ? look.storeName : senderName,
       replyTo: replyToOf(notification, contactEmail),
+      settled: undefined,
+      unsubscribeUrl: 'unsubscribeUrl' in notification ? notification.unsubscribeUrl : undefined,
     };
   }
 
@@ -213,7 +284,7 @@ export class DeliverEmails {
     last: boolean,
   ): Promise<DeliveryOutcome> {
     if (ready.kind !== 'ready') return ready;
-    const { id, to, written, fromName, replyTo } = ready;
+    const { id, to, written, fromName, replyTo, settled, unsubscribeUrl } = ready;
     const { provider, clock } = this.#deps;
     let messageId: string;
     try {
@@ -224,26 +295,25 @@ export class DeliverEmails {
         html: written.html,
         fromName,
         replyTo,
+        unsubscribeUrl,
         reference: referenceOf(storeId, id),
       });
     } catch (error) {
       const refused = error instanceof EmailRefusedError;
       const said = refused ? error.message.slice(0, ERROR_MAX_LENGTH) : null;
-      await inStore(() =>
-        this.#deps.emails().release(id, refused || last ? 'failed' : 'queued', said, clock.now()),
-      );
+      const status = refused || last ? 'failed' : 'queued';
+      await inStore(async () => {
+        await this.#deps.emails().release(id, status, said, clock.now());
+        if (status === 'failed') await settled?.('failed');
+      });
       if (refused) return { kind: 'refused' };
       throw error;
     }
-    await inStore(() =>
-      this.#deps
-        .emails()
-        .sent(
-          id,
-          { subject: written.loggedSubject, provider: provider.name, messageId },
-          clock.now(),
-        ),
-    );
+    await inStore(async () => {
+      const details = { subject: written.loggedSubject, provider: provider.name, messageId };
+      await this.#deps.emails().sent(id, details, clock.now());
+      await settled?.('sent');
+    });
     return { kind: 'sent' };
   }
 }

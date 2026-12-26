@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { parseKeyRing } from '@sb/contracts/signed-token';
-import type { Clock, IdGenerator } from '@sb/core';
+import { type Clock, type IdGenerator, isCurrencyCode, type Uuid } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 import type { ErrorReporter } from '@sb/telemetry';
 import { Queue } from 'bullmq';
@@ -13,7 +13,9 @@ import type { ApiEnv } from '../../env.ts';
 import type { CacheInvalidationBus } from '../../runtime/cache/cache-invalidation.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
+import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
+import { S3ObjectStorage, storageSettingsOf } from '../../runtime/storage/s3-object-storage.ts';
 import {
   API_ENV,
   CACHE_INVALIDATION,
@@ -33,19 +35,32 @@ import {
   StorefrontCatalog,
 } from '../catalog/index.ts';
 import { DomainDirectory, DomainsModule } from '../domains/index.ts';
-import { InventoryAvailability, InventoryModule } from '../inventory/index.ts';
-import { MediaAccess, MediaModule } from '../media/index.ts';
+import {
+  InventoryAvailability,
+  InventoryModule,
+  InventoryWorkerModule,
+} from '../inventory/index.ts';
+import { MediaAccess, MediaModule, MediaWorkerModule, storefrontImageOf } from '../media/index.ts';
+import { Metafields, MetafieldsModule } from '../metafields/index.ts';
+import { Reviews, ReviewsModule } from '../reviews/index.ts';
 import { ProductFiltering, SearchModule } from '../search/index.ts';
-import { StoreDirectory, TenancyModule } from '../tenancy/index.ts';
+import { StoreDirectory, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
 import { PreviewLinks, ThemesModule } from '../themes/index.ts';
 import { ContentModule, ShownContent, ShownMenus } from '../content/index.ts';
 import { StorefrontAdmission } from './application/admission.ts';
 import type { StoreLookup } from './application/ports.ts';
+import { MakeProductFeeds, ProductFeeds } from './application/product-feeds.ts';
 import { PublishableKeys } from './application/publishable-keys.ts';
 import { StorefrontMenus } from './application/storefront-menus.ts';
 import { StorefrontReads } from './application/storefront-reads.ts';
+import {
+  productFeedsJob,
+  productFeedsScheduleJob,
+  requestFeeds,
+} from './infrastructure/feed-jobs.ts';
 import { CachedKeyLookup } from './infrastructure/key-cache.ts';
 import { NoCdn } from './infrastructure/no-cdn.ts';
+import { productFeedsOf } from './infrastructure/postgres-product-feeds.ts';
 import { ValkeyTagInvalidator } from './infrastructure/valkey-tag-invalidator.ts';
 import {
   findPublishableKey,
@@ -53,12 +68,20 @@ import {
 } from './infrastructure/postgres-publishable-keys.ts';
 import { CacheInvalidationProcessor } from './interface/cache-invalidation.processor.ts';
 import { CacheInvalidationSubscriber } from './interface/cache-invalidation.subscriber.ts';
+import { ProductFeedsController } from './interface/product-feeds.controller.ts';
+import { ProductFeedsProcessor } from './interface/product-feeds.processor.ts';
 import { PublishableKeysController } from './interface/publishable-keys.controller.ts';
 import { CredentialStorefrontAccess } from './interface/storefront-access.ts';
 import { StorefrontContentController } from './interface/storefront-content.controller.ts';
 import { StorefrontDoorController } from './interface/storefront-door.controller.ts';
 import { StorefrontController } from './interface/storefront.controller.ts';
-import { STOREFRONT_CACHE_QUEUE, STOREFRONT_KEYS } from './storefront.tokens.ts';
+import {
+  FEED_QUEUE,
+  FEED_STORAGE,
+  PRODUCT_FEEDS_SCHEDULE,
+  STOREFRONT_CACHE_QUEUE,
+  STOREFRONT_KEYS,
+} from './storefront.tokens.ts';
 
 /** 192 random bits: too many to guess, though a key is no secret. */
 function createKey(): string {
@@ -79,6 +102,41 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
   };
 }
 
+/** As long as a channel may take to come for the file it was led to. */
+const FEED_URL_SECONDS = 10 * 60;
+
+/** What product feeds need in either process: the queue that makes them, and their files. */
+const feedProviders = (connectionName: string) => [
+  {
+    provide: FEED_QUEUE,
+    inject: [API_ENV],
+    useFactory: (env: ApiEnv): Queue =>
+      new Queue('bulk', producerQueueOptions(env, connectionName)),
+  },
+  {
+    provide: FEED_STORAGE,
+    inject: [API_ENV],
+    useFactory: (env: ApiEnv) => new S3ObjectStorage(storageSettingsOf(env)),
+  },
+  FeedResources,
+];
+
+@Injectable()
+class FeedResources implements OnApplicationShutdown {
+  readonly #queue: Queue;
+  readonly #storage: S3ObjectStorage;
+
+  constructor(@Inject(FEED_QUEUE) queue: Queue, @Inject(FEED_STORAGE) storage: S3ObjectStorage) {
+    this.#queue = queue;
+    this.#storage = storage;
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.#queue.close();
+    this.#storage.close();
+  }
+}
+
 /** The storefront module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [
@@ -89,6 +147,8 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     MediaModule,
     ThemesModule,
     ContentModule,
+    MetafieldsModule,
+    ReviewsModule,
     SearchModule,
   ],
   controllers: [
@@ -96,8 +156,34 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
     StorefrontContentController,
     StorefrontDoorController,
     PublishableKeysController,
+    ProductFeedsController,
   ],
   providers: [
+    ...feedProviders('sb-api-feeds'),
+    {
+      provide: ProductFeeds,
+      inject: [CLOCK, UnitOfWork, FEED_QUEUE, FEED_STORAGE, LOGGER],
+      useFactory: (
+        clock: Clock,
+        units: UnitOfWork,
+        queue: Queue,
+        storage: S3ObjectStorage,
+        logger: Logger,
+      ) =>
+        new ProductFeeds({
+          clock,
+          feeds: productFeedsOf(units),
+          files: {
+            readUrl: (key) => storage.downloadUrl(key, 'products.xml', FEED_URL_SECONDS),
+          },
+          request: requestFeeds(queue, units, (error) => {
+            logger.warn(
+              { event: 'storefront.feeds_not_queued', err: error },
+              'Product feeds could not be queued; the hourly job makes them',
+            );
+          }),
+        }),
+    },
     {
       provide: CachedKeyLookup,
       inject: [DATABASE, CLOCK, CACHE_INVALIDATION],
@@ -158,6 +244,8 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
         StorefrontCatalog,
         InventoryAvailability,
         MediaAccess,
+        Metafields,
+        Reviews,
         ProductFiltering,
         CLOCK,
         LOGGER,
@@ -167,6 +255,8 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
         catalog: StorefrontCatalog,
         availability: InventoryAvailability,
         media: MediaAccess,
+        metafields: Metafields,
+        reviews: Reviews,
         filtering: ProductFiltering,
         clock: Clock,
         logger: Logger,
@@ -176,6 +266,8 @@ function storeLookup(stores: StoreDirectory, domains: DomainDirectory): StoreLoo
           catalog,
           availability,
           media,
+          metafields,
+          reviews,
           filtering,
           onEngineFailure: oncePerMinute(clock, (error) => {
             logger.warn(
@@ -224,8 +316,94 @@ class StorefrontWorkerResources implements OnApplicationShutdown {
  * events into tags, marks them in the shared cache and purges the CDN.
  */
 @Module({
-  imports: [CatalogWorkerModule],
+  imports: [
+    CatalogWorkerModule,
+    DomainsModule,
+    InventoryWorkerModule,
+    MediaWorkerModule,
+    TenancyWorkerModule,
+  ],
   providers: [
+    ...feedProviders('sb-worker-feeds'),
+    {
+      provide: MakeProductFeeds,
+      inject: [
+        API_ENV,
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        FEED_STORAGE,
+        StoreDirectory,
+        DomainDirectory,
+        StorefrontCatalog,
+        InventoryAvailability,
+        MediaAccess,
+        ERROR_REPORTER,
+        LOGGER,
+      ],
+      useFactory: (
+        env: ApiEnv,
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        storage: S3ObjectStorage,
+        stores: StoreDirectory,
+        domains: DomainDirectory,
+        catalog: StorefrontCatalog,
+        availability: InventoryAvailability,
+        media: MediaAccess,
+        errors: ErrorReporter,
+        logger: Logger,
+      ) =>
+        new MakeProductFeeds({
+          clock,
+          ids,
+          feeds: productFeedsOf(units),
+          files: {
+            writer: (key) => storage.writer(key, 'application/xml; charset=utf-8'),
+            remove: (keys) => storage.remove(keys),
+            readUrl: (key) => storage.downloadUrl(key, 'products.xml', FEED_URL_SECONDS),
+          },
+          shop: async (storeId) => {
+            const store = await storeLookup(stores, domains).profile(storeId);
+            if (store === null || !isCurrencyCode(store.currencyCode)) return null;
+            return {
+              name: store.name,
+              origin: env.STOREFRONT_URL.replace('{domain}', store.primaryDomain),
+              currency: store.currencyCode,
+            };
+          },
+          products: (after, limit) => catalog.feedProducts(after, limit),
+          forSale: (variantIds) => availability.forSale(variantIds),
+          images: async (ids) => {
+            const views = await media.views(ids);
+            return new Map(
+              ids.flatMap((id): (readonly [Uuid, string])[] => {
+                const image = storefrontImageOf(views.get(id) ?? null);
+                return image === null ? [] : [[id, image.url]];
+              }),
+            );
+          },
+          onFailure: (error, channel) => {
+            logger.warn(
+              { event: 'storefront.feed_failed', channel, err: error },
+              'A product feed could not be made; the one before is served on',
+            );
+            errors.report(error);
+          },
+        }),
+    },
+    ProductFeedsProcessor,
+    {
+      provide: PRODUCT_FEEDS_SCHEDULE,
+      inject: [StoreDirectory, FEED_QUEUE, CLOCK],
+      useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
+        new EveryStoreProcessor(productFeedsScheduleJob, productFeedsJob, 'hour', {
+          stores,
+          queue,
+          clock,
+        }),
+    },
     {
       provide: STOREFRONT_CACHE_QUEUE,
       inject: [API_ENV],
@@ -258,6 +436,11 @@ class StorefrontWorkerResources implements OnApplicationShutdown {
         new CacheInvalidationProcessor(new ValkeyTagInvalidator(valkey), new NoCdn()),
     },
   ],
-  exports: [CacheInvalidationSubscriber, CacheInvalidationProcessor],
+  exports: [
+    CacheInvalidationSubscriber,
+    CacheInvalidationProcessor,
+    PRODUCT_FEEDS_SCHEDULE,
+    ProductFeedsProcessor,
+  ],
 })
 export class StorefrontWorkerModule {}

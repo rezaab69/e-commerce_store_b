@@ -332,6 +332,14 @@ export const checkoutStarted = defineEvent({
   data: z.object({ cartId: typeIdSchema('cart') }),
 });
 
+/** The shopper left it, for as long as the store's checkout settings say; once per cart (P6-WP3). */
+export const checkoutAbandoned = defineEvent({
+  type: 'checkout.abandoned',
+  version: 1,
+  aggregate: 'cart',
+  data: z.object({ cartId: typeIdSchema('cart') }),
+});
+
 const orderData = z.object({
   orderId: typeIdSchema('order'),
   /** Paid in a provider's sandbox: no money moved. */
@@ -397,6 +405,83 @@ export const refundRequested = defineEvent({
   data: refundData,
 });
 
+/** Staff asked for a held payment to be taken or given up (P6-WP7): the worker asks its provider. */
+export const paymentActionRequested = defineEvent({
+  type: 'order.payment_action_requested',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
+/** A held payment has to be taken soon, or its provider gives it back (P6-WP7). */
+export const captureDue = defineEvent({
+  type: 'order.capture_due',
+  version: 1,
+  aggregate: 'order',
+  data: orderData,
+});
+
+/** Staff sent the payment link of a draft order to its customer (P6-WP7). */
+export const draftOrderSent = defineEvent({
+  type: 'draft_order.sent',
+  version: 1,
+  aggregate: 'draftOrder',
+  data: z.object({ draftOrderId: typeIdSchema('draftOrder'), cartId: typeIdSchema('cart') }),
+});
+
+/** What shoppers see of a record's custom data changed (P6-WP8). */
+export const metafieldsChanged = defineEvent({
+  type: 'metafields.changed',
+  version: 1,
+  aggregate: 'store',
+  data: z.object({
+    ownerType: z.enum(['product', 'variant', 'collection']),
+    ownerId: z.union([
+      typeIdSchema('product'),
+      typeIdSchema('variant'),
+      typeIdSchema('collection'),
+    ]),
+  }),
+});
+
+/** A field shoppers can be shown was renamed, shown, hidden or deleted (P6-WP8). */
+export const metafieldDefinitionChanged = defineEvent({
+  type: 'metafield_definition.changed',
+  version: 1,
+  aggregate: 'metafieldDefinition',
+  data: z.object({ metafieldDefinitionId: typeIdSchema('metafieldDefinition') }),
+});
+
+/** What shoppers see of a product's reviews changed (P6-WP8). */
+export const reviewChanged = defineEvent({
+  type: 'review.changed',
+  version: 1,
+  aggregate: 'review',
+  data: z.object({ reviewId: typeIdSchema('review'), productId: typeIdSchema('product') }),
+});
+
+/** It is time to ask the shopper of an order what they think of it; once per order (P6-WP8). */
+export const reviewRequested = defineEvent({
+  type: 'review.requested',
+  version: 1,
+  aggregate: 'order',
+  data: z.object({ orderId: typeIdSchema('order') }),
+});
+
+/** Variants fell to their low-stock threshold since the store was last told (P6-WP8). */
+export const stockLow = defineEvent({
+  type: 'inventory.stock_low',
+  version: 1,
+  aggregate: 'store',
+  data: z.object({
+    /** Of this telling, for the email about it. */
+    digestId: z.uuid(),
+    /** The least left first; at most 50. */
+    variantIds: z.array(typeIdSchema('variant')).min(1).max(50),
+    count: z.int().positive(),
+  }),
+});
+
 /** Money of an order was given back (P4-WP9). */
 export const orderRefunded = defineEvent({
   type: 'order.refunded',
@@ -437,6 +522,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   paymentCaptured,
   paymentFailed,
   checkoutStarted,
+  checkoutAbandoned,
   orderPlaced,
   orderPaid,
   orderCancelled,
@@ -444,7 +530,15 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   orderFulfilled,
   fulfillmentUpdated,
   refundRequested,
+  paymentActionRequested,
+  captureDue,
+  draftOrderSent,
   orderRefunded,
+  metafieldsChanged,
+  metafieldDefinitionChanged,
+  reviewChanged,
+  reviewRequested,
+  stockLow,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

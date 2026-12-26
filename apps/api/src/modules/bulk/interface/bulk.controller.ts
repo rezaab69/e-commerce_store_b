@@ -67,6 +67,7 @@ function jobBody(job: BulkJobView): JobBody {
     status: job.status,
     dryRun: job.dryRun,
     filename: job.params.filename ?? null,
+    source: job.kind.endsWith('_import') ? (job.params.source ?? 'storebuilder') : null,
     filters,
     progress: { current: job.progressCurrent, total: job.progressTotal },
     summary: { ...job.summary },
@@ -83,15 +84,26 @@ function jobBody(job: BulkJobView): JobBody {
 
 function createRequestOf(body: RouteInput<typeof createBulkJob>['body']): CreateRequest {
   switch (body.kind) {
-    case 'product_import':
     case 'inventory_import':
       return { kind: body.kind, file: body.file, dryRun: body.dryRun };
-    case 'product_export': {
+    case 'customer_import':
+    case 'product_import':
+      return {
+        kind: body.kind,
+        file: body.file,
+        dryRun: body.dryRun,
+        source: body.source,
+        columns: body.columns,
+        ...(body.kind === 'product_import' ? { amountsIn: body.amountsIn } : {}),
+      };
+    case 'product_export':
+    case 'customer_export':
+    case 'order_export': {
       const filters: Record<string, string> = {};
       for (const [key, value] of Object.entries(body.filters)) {
         if (typeof value === 'string') filters[key] = value;
       }
-      return { kind: 'product_export', filters };
+      return { kind: body.kind, filters };
     }
     case 'inventory_export': {
       if (body.locationId === undefined) return { kind: 'inventory_export', locationId: null };

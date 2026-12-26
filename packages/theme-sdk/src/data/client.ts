@@ -16,6 +16,8 @@ import type {
   StorefrontPolicy,
   StorefrontProduct,
   StorefrontProductSummary,
+  StorefrontRating,
+  StorefrontReview,
 } from './types.ts';
 
 /** A resource by identifier, or by handle as a route names it. */
@@ -46,6 +48,12 @@ export interface CollectionListing extends ListingPage {
    * the page shows the collection without them, from its first page.
    */
   readonly filtersUnavailable: boolean;
+}
+
+export interface ProductReviews {
+  /** Of every review the store shows; `null` without one. */
+  readonly rating: StorefrontRating | null;
+  readonly reviews: readonly StorefrontReview[];
 }
 
 export type SearchResults =
@@ -86,6 +94,8 @@ export interface StorefrontClient {
       productId: string,
       options?: ListOptions,
     ): Promise<readonly StorefrontProductSummary[]>;
+    /** What shoppers wrote about a product, the newest first (CAT-011). */
+    reviews(productId: string, options?: ListOptions): Promise<ProductReviews>;
   };
   readonly collections: {
     get(reference: Reference): Promise<StorefrontCollection | null>;
@@ -174,6 +184,11 @@ export function tagStorefrontClient(
         const items = await client.products.recommendations(productId, options);
         record([cacheTags.product(productId), ...products(items)]);
         return items;
+      },
+      reviews: async (productId: string, options?: ListOptions) => {
+        const found = await client.products.reviews(productId, options);
+        record([cacheTags.product(productId)]);
+        return found;
       },
     }),
     collections: Object.freeze({

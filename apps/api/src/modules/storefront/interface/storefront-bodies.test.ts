@@ -85,6 +85,17 @@ const page: ProductPage = {
     [uuid(2), true],
     [uuid(3), false],
   ]),
+  rating: { count: 3, sum: 13 },
+  metafields: new Map([
+    [
+      uuid(5),
+      [
+        { key: 'care', name: 'Care', type: 'text' as const, value: 'Dust it', image: null },
+        { key: 'label', name: 'Label', type: 'image' as const, value: 'med_1', image: image() },
+      ],
+    ],
+    [uuid(2), [{ key: 'watts', name: 'Watts', type: 'number' as const, value: 9, image: null }]],
+  ]),
 };
 
 describe('the bodies of the Storefront API', () => {
@@ -98,6 +109,11 @@ describe('the bodies of the Storefront API', () => {
       priceVaries: true,
       available: true,
       publishedAt: null,
+      rating: { average: 4.3, count: 3 },
+      metafields: [
+        { key: 'care', value: 'Dust it', image: null },
+        { key: 'label', image: { url: 'https://img.example/900' } },
+      ],
       featuredImage: { url: 'https://img.example/900', alt: '', focalPoint: { x: 0.5, y: 0.25 } },
     });
     // A file that is still being processed is not an image yet.
@@ -107,13 +123,17 @@ describe('the bodies of the Storefront API', () => {
         available: true,
         compareAtPrice: { amount: 900, currency: 'EUR' },
         imageId: encodeTypeId(ID_PREFIXES.media, uuid(1)),
+        metafields: [{ key: 'watts', value: 9 }],
       },
       { available: false, compareAtPrice: null, imageId: null },
     ]);
   });
 
   it('show a product nobody can buy, and one without an image', () => {
-    const summary = summaryBody({ product: page.product, image: null, forSale: new Map() }, 'JPY');
+    const summary = summaryBody(
+      { product: page.product, image: null, forSale: new Map(), rating: null },
+      'JPY',
+    );
 
     expect(StorefrontProductSummary.parse(summary)).toEqual(summary);
     expect(summary).toMatchObject({
@@ -122,7 +142,12 @@ describe('the bodies of the Storefront API', () => {
       price: { amount: 500, currency: 'JPY' },
     });
     const unmeasured = summaryBody(
-      { product: page.product, image: image({ width: null, height: null }), forSale: new Map() },
+      {
+        product: page.product,
+        image: image({ width: null, height: null }),
+        forSale: new Map(),
+        rating: null,
+      },
       'JPY',
     );
     expect(unmeasured.featuredImage).toBeNull();
@@ -144,6 +169,7 @@ describe('the bodies of the Storefront API', () => {
         updatedAt: at,
       },
       image: image({ alt: 'Lamps' }),
+      metafields: new Map(),
     });
 
     expect(StorefrontCollection.parse(body)).toEqual(body);

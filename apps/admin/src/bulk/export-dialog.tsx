@@ -29,17 +29,39 @@ type CreateBody = Parameters<AdminApi['createBulkJob']>[0]['body'];
 
 /** The product list's filters, as an export takes them. */
 type ProductFilters = Extract<CreateBody, { kind: 'product_export' }>['filters'];
+type CustomerFilters = Extract<CreateBody, { kind: 'customer_export' }>['filters'];
+type OrderFilters = Extract<CreateBody, { kind: 'order_export' }>['filters'];
+
+const TITLES = {
+  product_export: 'productsTitle',
+  inventory_export: 'inventoryTitle',
+  customer_export: 'customersTitle',
+  order_export: 'ordersTitle',
+} as const satisfies Record<ExportKind, string>;
+
+/** The words of the choice between the list's current view and everything. */
+const SCOPES = {
+  product_export: { legend: 'scope', view: 'currentView', all: 'allProducts' },
+  customer_export: { legend: 'customersScope', view: 'currentCustomers', all: 'allCustomers' },
+  order_export: { legend: 'ordersScope', view: 'currentOrders', all: 'allOrders' },
+} as const satisfies Partial<Record<ExportKind, Record<'legend' | 'view' | 'all', string>>>;
 
 const ALL = 'all';
 
-export interface ExportDialogProps {
+export type ExportDialogProps = {
   readonly store: MeStore;
-  readonly kind: ExportKind;
-  /** The current view's filters (product exports); none or empty: there is no view to export. */
-  readonly filters?: ProductFilters;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
-}
+} & (
+  | {
+      readonly kind: 'product_export';
+      /** The current view's filters; none or empty: there is no view to export. */
+      readonly filters?: ProductFilters;
+    }
+  | { readonly kind: 'customer_export'; readonly filters?: CustomerFilters }
+  | { readonly kind: 'order_export'; readonly filters?: OrderFilters }
+  | { readonly kind: 'inventory_export'; readonly filters?: undefined }
+);
 
 export function ExportDialog({
   store,
@@ -57,19 +79,21 @@ export function ExportDialog({
   const describeFailure = useDescribeFailure();
   const scopeId = useId();
   const locationId = useId();
-  const products = kind === 'product_export';
+  const inventory = kind === 'inventory_export';
   const filtered = Object.values(filters).some((value) => value !== undefined);
   const [scope, setScope] = useState<'view' | 'all'>('view');
   const [location, setLocation] = useState(ALL);
   const [sending, setSending] = useState(false);
-  const locations = useQuery({ ...locationsQuery(api, store.id), enabled: open && !products });
+  const locations = useQuery({ ...locationsQuery(api, store.id), enabled: open && inventory });
   const active = (locations.data?.data ?? []).filter(({ isActive }) => isActive);
 
   const submit = async () => {
     setSending(true);
-    const body: CreateBody = products
-      ? { kind, filters: filtered && scope === 'view' ? filters : {} }
-      : { kind, ...(location === ALL ? {} : { locationId: location }) };
+    const body = (
+      inventory
+        ? { kind, ...(location === ALL ? {} : { locationId: location }) }
+        : { kind, filters: filtered && scope === 'view' ? filters : {} }
+    ) as CreateBody;
     try {
       await api.createBulkJob({
         params: { storeId: store.id },
@@ -98,11 +122,11 @@ export function ExportDialog({
           }}
         >
           <DialogHeader>
-            <DialogTitle>{products ? t('productsTitle') : t('inventoryTitle')}</DialogTitle>
+            <DialogTitle>{t(TITLES[kind])}</DialogTitle>
           </DialogHeader>
-          {products && filtered ? (
+          {kind !== 'inventory_export' && filtered ? (
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">{t('scope')}</legend>
+              <legend className="mb-1 text-sm font-medium">{t(SCOPES[kind].legend)}</legend>
               {(['view', 'all'] as const).map((value) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
                   <input
@@ -114,12 +138,12 @@ export function ExportDialog({
                       setScope(value);
                     }}
                   />
-                  {value === 'view' ? t('currentView') : t('allProducts')}
+                  {t(SCOPES[kind][value])}
                 </label>
               ))}
             </fieldset>
           ) : null}
-          {!products && active.length > 1 ? (
+          {inventory && active.length > 1 ? (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={locationId}>{t('location')}</Label>
               <Select value={location} onValueChange={setLocation}>

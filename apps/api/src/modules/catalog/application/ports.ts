@@ -46,6 +46,8 @@ interface ProductFields {
   /** The alternate template it is shown with (THM-010); null for the usual one. */
   readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
+  /** When a draft becomes active by itself (CAT-012); null for not. */
+  readonly publishAt: Date | null;
 }
 
 /** A product as the use cases want it stored: every part of it. */
@@ -124,6 +126,8 @@ export interface ProductRepository {
   handleTaken(handle: string, except: Uuid | null): Promise<boolean>;
   /** The handles that are `base` or `base-<number>`, case aside, of products not deleted. */
   handlesLike(base: string): Promise<readonly string[]>;
+  /** The drafts whose time to be published has come, the earliest first. */
+  dueToPublish(now: Date, limit: number): Promise<readonly Uuid[]>;
   /** How many products the store has, deleted ones aside. */
   count(): Promise<number>;
   /** `handle_taken` when another product took the handle meanwhile. */

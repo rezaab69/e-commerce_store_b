@@ -1,4 +1,4 @@
-// Discounts in the Admin API (API design §10.2; DSC-001, DSC-002). The tenant interceptor admits the
+// Discounts in the Admin API (API design §10.2; DSC-001 to DSC-005). The tenant interceptor admits the
 // caller to the store, checks `discounts:read` or `discounts:write` and opens the store's unit of
 // work; `If-Match` arrives as `expectedVersion` (API design §6.2).
 import { Controller, Inject } from '@nestjs/common';
@@ -15,6 +15,7 @@ import {
   decodeTypeId,
   encodeTypeId,
   ID_PREFIXES,
+  type IdPrefix,
   invariant,
   notFoundError,
   type Uuid,
@@ -27,8 +28,19 @@ import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
-import { DiscountUseCases, type DiscountView } from '../application/discounts.ts';
-import type { DiscountFields, DiscountTarget, DiscountValue } from '../domain/discount.ts';
+import {
+  type DiscountChanges,
+  DiscountUseCases,
+  type DiscountView,
+} from '../application/discounts.ts';
+import {
+  type DiscountTarget,
+  type Eligibility,
+  isAutomatic,
+  type Offer,
+  partsOf,
+  type SimpleValue,
+} from '../domain/discount.ts';
 
 type DiscountBody = RouteReplyBody<typeof getDiscount, 200>;
 type CreateBody = RouteInput<typeof createDiscount>['body'];
@@ -42,28 +54,41 @@ function discountUuid(id: string): Uuid {
   return decoded.value;
 }
 
+const uuidsOf = (prefix: IdPrefix, ids: readonly string[]): readonly Uuid[] =>
+  ids.map((id) => {
+    const decoded = decodeTypeId(prefix, id);
+    invariant(decoded.ok, 'An identifier passed the contract malformed');
+    return decoded.value;
+  });
+
 function targetOf(input: CreateBody['target']): DiscountTarget {
   if (input.type === 'order') return input;
   const prefix = input.type === 'products' ? ID_PREFIXES.product : ID_PREFIXES.collection;
-  const ids = input.ids.map((id) => {
-    const decoded = decodeTypeId(prefix, id);
-    invariant(decoded.ok, 'A target passed the contract malformed');
-    return decoded.value;
-  });
-  return { type: input.type, ids };
+  return { type: input.type, ids: uuidsOf(prefix, input.ids) };
 }
 
-function valueOf(input: CreateBody['value']): DiscountValue {
+function eligibilityOf(input: CreateBody['eligibility']): Eligibility {
+  if (input.type === 'everyone') return input;
+  const prefix = input.type === 'segments' ? ID_PREFIXES.segment : ID_PREFIXES.customer;
+  return { type: input.type, ids: uuidsOf(prefix, input.ids) };
+}
+
+function offerOf(input: CreateBody['buyXGetY']): Offer | null {
+  return input === null ? null : { ...input, get: targetOf(input.get) };
+}
+
+function valueOf(input: CreateBody['value']): SimpleValue {
   return input.kind === 'fixed_amount' ? { kind: input.kind, amount: input.amount.amount } : input;
 }
 
 /** The fields a request set; those it left out are absent. */
-function fieldsOf(body: UpdateBody): Partial<DiscountFields> {
+function fieldsOf(body: UpdateBody): DiscountChanges {
   const { minSubtotal, minQuantity, usageLimit, usageLimitPerCustomer, startsAt, endsAt } = body;
   return {
     ...(body.code === undefined ? {} : { code: body.code }),
     ...(body.title === undefined ? {} : { title: body.title }),
     ...(body.value === undefined ? {} : { value: valueOf(body.value) }),
+    ...(body.buyXGetY === undefined ? {} : { offer: offerOf(body.buyXGetY) }),
     ...(body.target === undefined ? {} : { target: targetOf(body.target) }),
     ...(minSubtotal === undefined ? {} : { minSubtotalAmount: minSubtotal?.amount ?? null }),
     ...(minQuantity === undefined ? {} : { minQuantity }),
@@ -72,10 +97,15 @@ function fieldsOf(body: UpdateBody): Partial<DiscountFields> {
     ...(startsAt === undefined ? {} : { startsAt: new Date(startsAt) }),
     ...(endsAt === undefined ? {} : { endsAt: endsAt === null ? null : new Date(endsAt) }),
     ...(body.enabled === undefined ? {} : { enabled: body.enabled }),
+    ...(body.priority === undefined ? {} : { priority: body.priority }),
+    ...(body.combinesWith === undefined ? {} : { combinesWith: body.combinesWith }),
+    ...(body.eligibility === undefined ? {} : { eligibility: eligibilityOf(body.eligibility) }),
   };
 }
 
-function targetBody({ discount: { target }, titles }: DiscountView): DiscountBody['target'] {
+type Titles = DiscountView['titles'];
+
+function targetBody(target: DiscountTarget, titles: Titles): DiscountBody['target'] {
   if (target.type === 'order') return { type: target.type };
   const prefix = target.type === 'products' ? ID_PREFIXES.product : ID_PREFIXES.collection;
   return {
@@ -87,18 +117,37 @@ function targetBody({ discount: { target }, titles }: DiscountView): DiscountBod
   };
 }
 
+function eligibilityBody(eligibility: Eligibility, titles: Titles): DiscountBody['eligibility'] {
+  if (eligibility.type === 'everyone') return eligibility;
+  const prefix = eligibility.type === 'segments' ? ID_PREFIXES.segment : ID_PREFIXES.customer;
+  return {
+    type: eligibility.type,
+    // Both leave with what they name, so a name is always there; an erased customer has none.
+    items: eligibility.ids.map((id) => ({
+      id: encodeTypeId(prefix, id),
+      title: titles.get(id) ?? '',
+    })),
+  };
+}
+
+const valueBody = (value: SimpleValue): DiscountBody['value'] =>
+  value.kind === 'fixed_amount' ? { kind: value.kind, amount: { amount: value.amount } } : value;
+
 function discountBody(view: DiscountView, currency: string): DiscountBody {
-  const { discount, state } = view;
-  const { value, minSubtotalAmount } = discount;
+  const { discount, state, titles } = view;
+  const { minSubtotalAmount } = discount;
+  const { simple, offer } = partsOf(discount.value);
   return {
     id: encodeTypeId(ID_PREFIXES.discount, discount.id),
     code: discount.code,
     title: discount.title,
-    value:
-      value.kind === 'fixed_amount'
-        ? { kind: value.kind, amount: { amount: value.amount } }
-        : value,
-    target: targetBody(view),
+    automatic: isAutomatic(discount),
+    value: valueBody(simple),
+    buyXGetY: offer === null ? null : { ...offer, get: targetBody(offer.get, titles) },
+    target: targetBody(discount.target, titles),
+    eligibility: eligibilityBody(discount.eligibility, titles),
+    priority: discount.priority,
+    combinesWith: [...discount.combinesWith],
     minSubtotal: minSubtotalAmount === null ? null : { amount: minSubtotalAmount },
     minQuantity: discount.minQuantity,
     usageLimit: discount.usageLimit,
@@ -151,6 +200,7 @@ export class DiscountsController {
       after: after === null ? null : { value: after[0], id: after[1] as Uuid },
       search: query.q ?? null,
       state: query.state ?? null,
+      automatic: query.automatic ?? null,
     });
     const listed = pageOf(views, query.limit, sort, ({ discount }) => [
       discount[field].toISOString(),
@@ -164,12 +214,14 @@ export class DiscountsController {
     @CurrentStore() store: StoreContext,
     @ContractInput() { body }: RouteInput<typeof createDiscount>,
   ): Promise<DiscountBody> {
-    const { startsAt, minSubtotal, ...rest } = body;
+    const { startsAt, minSubtotal, buyXGetY, ...rest } = body;
     const view = orProblem(
       await this.#discounts.create({
         ...rest,
         value: valueOf(body.value),
+        offer: offerOf(buyXGetY),
         target: targetOf(body.target),
+        eligibility: eligibilityOf(body.eligibility),
         minSubtotalAmount: minSubtotal?.amount ?? null,
         ...(startsAt === undefined ? {} : { startsAt: new Date(startsAt) }),
         endsAt: body.endsAt === null ? null : new Date(body.endsAt),

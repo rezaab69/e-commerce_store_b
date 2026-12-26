@@ -47,6 +47,8 @@ export const products = tenantTable(
     seoDescription: text(),
     /** When the product first became active; kept when it is archived or set back to draft. */
     publishedAt: timestamp({ withTimezone: true }),
+    /** When a draft becomes active by itself (CAT-012); null for not. */
+    publishAt: timestamp({ withTimezone: true }),
     /** The alternate template it is shown with (P5-WP6); null for the usual one. */
     templateSuffix: text(),
     version: integer().notNull().default(1),
@@ -72,7 +74,12 @@ export const products = tenantTable(
     // No GIN index for tags or title search: under forced row-level security only leakproof
     // operators become index conditions, and `@>` and `ILIKE` are not. Those filters read the
     // store's rows through the sort index instead (data model §1.5).
+    // The drafts that are due, looked for in every store every ten minutes.
+    index('products_store_id_publish_at_idx')
+      .on(table.storeId, table.publishAt)
+      .where(sql`publish_at is not null and deleted_at is null`),
     check('products_status_check', sql`status in ('draft', 'active', 'archived')`),
+    check('products_publish_at_check', sql`publish_at is null or status = 'draft'`),
     check('products_version_check', sql`version >= 1`),
   ],
 );

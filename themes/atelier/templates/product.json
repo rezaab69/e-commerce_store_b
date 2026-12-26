@@ -14,7 +14,8 @@
       },
       "blockOrder": ["title", "price", "description", "variants", "quantity", "buy"]
     },
+    "reviews": { "type": "product-reviews" },
     "recommendations": { "type": "product-recommendations" }
   },
-  "order": ["main", "recommendations"]
+  "order": ["main", "reviews", "recommendations"]
 }

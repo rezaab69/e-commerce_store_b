@@ -58,12 +58,22 @@ const IN_USE = appError(
   'Shoppers have paid with this method, and its payments still need it. Disable it instead.',
 );
 
+/** Of another provider's form, or a test account's where a live one is asked for. */
+const WRONG_CREDENTIALS = validationError([
+  {
+    path: 'credentials.merchantId',
+    code: 'invalid_format',
+    message: 'This is no account of the provider in this mode.',
+  },
+]);
 const MANUAL: MethodRules = Object.freeze({ manual: true, currencies: null });
 
 /** A method as the checkout offers it. */
 export interface OfferedMethod extends PaymentMethod {
   /** Paid outside the platform, and marked paid by the merchant. */
   readonly manual: boolean;
+  /** Whether a payment with it can be taken later (PAY-009). */
+  readonly canHold: boolean;
 }
 
 export class PaymentMethods {
@@ -76,6 +86,11 @@ export class PaymentMethods {
   #rulesOf(provider: string): MethodRules {
     const adapter = this.#deps.providers.get(provider);
     return adapter === undefined ? MANUAL : { manual: false, currencies: adapter.currencies };
+  }
+
+  /** Whether the provider keeps a payment for days before its money is taken (PAY-009). */
+  canHold(provider: string): boolean {
+    return this.#deps.providers.get(provider)?.capabilities.manualCapture ?? false;
   }
 
   list(): Promise<readonly PaymentMethod[]> {
@@ -92,7 +107,7 @@ export class PaymentMethods {
         enabled &&
         (currencies === null || currencies.includes(currency)) &&
         !this.#deps.health.isAway({ provider, mode });
-      return isOffered ? [{ ...method, manual }] : [];
+      return isOffered ? [{ ...method, manual, canHold: this.canHold(provider) }] : [];
     });
   }
 
@@ -130,6 +145,7 @@ export class PaymentMethods {
       store.currency,
     );
     if (issues.length > 0) return err(validationError(issues));
+    if (!this.#fits(provider, input.mode, credentials)) return err(WRONG_CREDENTIALS);
     const repository = this.#deps.methods();
     await repository.lock();
     const others = await repository.list();
@@ -176,6 +192,7 @@ export class PaymentMethods {
       store.currency,
     );
     if (issues.length > 0) return err(validationError(issues));
+    if (!this.#fits(current.provider, current.mode, credentials)) return err(WRONG_CREDENTIALS);
     const now = this.#deps.clock.now();
     const method: PaymentMethod = {
       ...current,
@@ -204,6 +221,12 @@ export class PaymentMethods {
     if (await repository.isUsed(id)) return err(IN_USE);
     await repository.delete(id);
     return ok(method);
+  }
+
+  /** Whether the credentials, if any, are ones the provider could know in this mode. */
+  #fits(provider: string, mode: PaymentMode, credentials: ProviderCredentials | undefined) {
+    if (credentials === undefined) return true;
+    return this.#deps.providers.get(provider)?.accepts(mode, credentials) ?? false;
   }
 
   #hint(provider: string, credentials: ProviderCredentials): string {

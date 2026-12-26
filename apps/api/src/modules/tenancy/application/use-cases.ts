@@ -28,6 +28,9 @@ import {
   RemoveMember,
 } from './staff.ts';
 import { ChangeStoreStatus } from './store-status.ts';
+import { GetInvoiceSettings, UpdateInvoiceSettings } from './invoice-settings.ts';
+import { GetReviewSettings, UpdateReviewSettings } from './review-settings.ts';
+import { GetTrackingSettings, UpdateTrackingSettings } from './tracking-settings.ts';
 import { GetStorefrontSettings, UpdateStorefrontSettings } from './storefront-settings.ts';
 import {
   CreateStore,
@@ -59,6 +62,12 @@ export interface TenancyUseCases {
   readonly updateNotificationSettings: UpdateNotificationSettings;
   readonly getStorefrontSettings: GetStorefrontSettings;
   readonly updateStorefrontSettings: UpdateStorefrontSettings;
+  readonly getInvoiceSettings: GetInvoiceSettings;
+  readonly updateInvoiceSettings: UpdateInvoiceSettings;
+  readonly getReviewSettings: GetReviewSettings;
+  readonly updateReviewSettings: UpdateReviewSettings;
+  readonly getTrackingSettings: GetTrackingSettings;
+  readonly updateTrackingSettings: UpdateTrackingSettings;
   readonly getCheckoutSettings: GetCheckoutSettings;
   readonly updateCheckoutSettings: UpdateCheckoutSettings;
   readonly getTaxSettings: GetTaxSettings;
@@ -100,6 +109,12 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     updateNotificationSettings: new UpdateNotificationSettings(deps),
     getStorefrontSettings: new GetStorefrontSettings(deps),
     updateStorefrontSettings: new UpdateStorefrontSettings(deps),
+    getInvoiceSettings: new GetInvoiceSettings(deps),
+    updateInvoiceSettings: new UpdateInvoiceSettings(deps),
+    getReviewSettings: new GetReviewSettings(deps),
+    updateReviewSettings: new UpdateReviewSettings(deps),
+    getTrackingSettings: new GetTrackingSettings(deps),
+    updateTrackingSettings: new UpdateTrackingSettings(deps),
     getCheckoutSettings: new GetCheckoutSettings(deps),
     updateCheckoutSettings: new UpdateCheckoutSettings(deps),
     getTaxSettings: new GetTaxSettings(deps),

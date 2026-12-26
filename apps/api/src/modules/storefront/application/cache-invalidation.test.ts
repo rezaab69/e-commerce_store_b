@@ -13,6 +13,8 @@ import {
   menuCreated,
   menuDeleted,
   menuUpdated,
+  metafieldDefinitionChanged,
+  metafieldsChanged,
   pageCreated,
   pageDeleted,
   pageUpdated,
@@ -21,6 +23,7 @@ import {
   productDeleted,
   productUpdated,
   redirectsChanged,
+  reviewChanged,
   storeCreated,
   storeStatusChanged,
   storeUpdated,
@@ -213,6 +216,26 @@ describe('what an event invalidates (storefront §8)', () => {
       'domain.verified',
       'domain.removed',
       'domain.primary_changed',
+      'metafields.changed',
+      'metafield_definition.changed',
+      'review.changed',
+    ]);
+  });
+
+  it('drops what shows a merchant’s own field, or the reviews of a product', async () => {
+    const changed = (ownerType: string, ownerId: string) =>
+      tagsOf(event(metafieldsChanged, { ownerType, ownerId }));
+    const variant = encodeTypeId(ID_PREFIXES.variant, variantUuid);
+    await expect(changed('product', product)).resolves.toEqual([`product:${product}`]);
+    await expect(changed('variant', variant)).resolves.toEqual([`product:${product}`]);
+    await expect(changed('collection', collection)).resolves.toEqual([`collection:${collection}`]);
+    const definition = encodeTypeId(ID_PREFIXES.metafieldDefinition, storeUuid);
+    await expect(
+      tagsOf(event(metafieldDefinitionChanged, { metafieldDefinitionId: definition })),
+    ).resolves.toEqual([`store:${store}`]);
+    const reviewId = encodeTypeId(ID_PREFIXES.review, storeUuid);
+    await expect(tagsOf(event(reviewChanged, { reviewId, productId: product }))).resolves.toEqual([
+      `product:${product}`,
     ]);
   });
 

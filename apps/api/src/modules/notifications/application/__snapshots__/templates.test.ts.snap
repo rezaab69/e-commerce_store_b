@@ -1,0 +1,117 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the default words of an email (NTF-002) > of abandoned_checkout are a template that can be saved as it is 1`] = `
+{
+  "body": "You started checking out at {{store_name}} but did not finish. We kept your cart, so you can continue where you left off.
+
+Use the code {{discount_code}} for a discount. The button applies it for you.",
+  "subject": "You left something behind at {{store_name}}",
+  "title": "Your cart is waiting",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of order_cancelled are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} cancelled your order {{order_name}}.",
+  "subject": "Your order {{order_name}} was cancelled",
+  "title": "Your order was cancelled",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of order_confirmation are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} received your order {{order_name}}. You will get another email when it is on its way.",
+  "subject": "Order {{order_name}} confirmed",
+  "title": "Thank you for your order",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of order_invoice are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} put this order together for you. Check it and pay when it suits you.",
+  "subject": "Your order {{order_name}} from {{store_name}}",
+  "title": "Your order is ready to pay",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of order_refunded are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} refunded {{refund_amount}} for your order {{order_name}}.",
+  "subject": "A refund for your order {{order_name}}",
+  "title": "{{refund_amount}} was refunded",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of ready_for_pickup are a template that can be saved as it is 1`] = `
+{
+  "body": "You can collect your order {{order_name}} at {{store_name}} now.",
+  "subject": "Your order {{order_name}} is ready to collect",
+  "title": "Your order is ready",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of review_request are a template that can be saved as it is 1`] = `
+{
+  "body": "You bought these at {{store_name}} with your order {{order_name}}. A few words help other shoppers choose.",
+  "subject": "How do you like what you bought at {{store_name}}?",
+  "title": "Tell others what you think",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of shipping_confirmation are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} sent your order {{order_name}}.",
+  "subject": "Your order {{order_name}} is on its way",
+  "title": "Your order is on its way",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of shipping_update are a template that can be saved as it is 1`] = `
+{
+  "body": "{{store_name}} changed the tracking details of a package from your order {{order_name}}.",
+  "subject": "New tracking details for your order {{order_name}}",
+  "title": "The tracking details changed",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of sign_in_code are a template that can be saved as it is 1`] = `
+{
+  "body": "Enter this code to sign in to your account at {{store_name}}. It works once, for 10 minutes.
+
+If you did not ask for it, ignore this email, and give the code to no one.",
+  "subject": "{{code}} is your sign-in code for {{store_name}}",
+  "title": "Your sign-in code",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of staff_capture_reminder are a template that can be saved as it is 1`] = `
+{
+  "body": "{{order_total}} is held for this order, but you have not taken it yet. Take it before the payment provider gives it back to the shopper, or give it up if you will not send the order.",
+  "subject": "Take the payment of order {{order_name}} soon",
+  "title": "The payment of {{order_name}} is still waiting",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of staff_contact_message are a template that can be saved as it is 1`] = `
+{
+  "body": "Answer this email to write to {{sender_email}}.",
+  "subject": "Message from {{sender_name}} at {{store_name}}",
+  "title": "{{sender_name}} sent you a message",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of staff_low_stock are a template that can be saved as it is 1`] = `
+{
+  "body": "These products are at or below the level you set for them at {{store_name}}.",
+  "subject": "Products are running low at {{store_name}}",
+  "title": "Running low",
+}
+`;
+
+exports[`the default words of an email (NTF-002) > of staff_new_order are a template that can be saved as it is 1`] = `
+{
+  "body": "{{customer_name}} placed an order at {{store_name}}.",
+  "subject": "New order {{order_name}}: {{order_total}}",
+  "title": "New order {{order_name}}",
+}
+`;

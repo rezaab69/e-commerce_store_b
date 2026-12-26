@@ -58,8 +58,10 @@ function cartOf(lines: ShownCartLine[], changes: Partial<ShownCart> = {}): Shown
     subtotal: '$50.00',
     discount: null,
     discountCodes: [],
+    automaticDiscounts: [],
     total: '$48.00',
     taxesIncluded: false,
+    isPrepared: false,
     note: '',
     checkoutReady: true,
     announcement: `${String(itemCount)} items`,
@@ -172,6 +174,16 @@ describe('the cart’s contents', () => {
     },
   );
 
+  it('offer no change of what the store put together (ORD-008)', async () => {
+    answers(cartOf([line('a')], { isPrepared: true }));
+    render(contents());
+    await answered();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+    expect(screen.queryByLabelText(LABELS.discountCode)).toBeNull();
+    expect(screen.getByText('Total')).toBeTruthy();
+  });
+
   it('say that the cart is empty, with a way on', async () => {
     answers(cartOf([]));
     render(contents());
@@ -268,6 +280,17 @@ describe('the cart’s contents', () => {
     fireEvent.blur(note);
     await answered();
     expect(bodies()).toEqual([{ note: 'Ring once' }]);
+  });
+});
+
+describe('automatic discounts (DSC-003)', () => {
+  it('say what they do, and are not the shopper’s to take away', async () => {
+    const automaticDiscounts = [{ title: 'Summer sale', effect: '$2.00 off' }];
+    answers(cartOf([line('a')], { discount: '$2.00', automaticDiscounts }));
+    render(contents());
+    const item = (await screen.findByText('Summer sale')).closest('li');
+    expect(item?.textContent).toContain('$2.00 off');
+    expect(item?.querySelector('button')).toBeNull();
   });
 });
 

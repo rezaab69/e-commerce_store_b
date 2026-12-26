@@ -7,6 +7,7 @@ import {
   answerConsent,
   becomesDefault,
   defaultAfterRemoval,
+  importedConsent,
   NEVER_ASKED,
   normalizeEmail,
   signedInState,
@@ -34,6 +35,42 @@ describe('consent to marketing (CUS-003)', () => {
 
     expect(answerConsent(given, true, 'admin', LATER)).toBe(given);
     expect(answerConsent(NEVER_ASKED, false, 'admin', NOW)).toBe(NEVER_ASKED);
+  });
+});
+
+describe('consent in an imported file (CUS-005)', () => {
+  const EARLIER = new Date('2026-12-01T10:00:00.000Z');
+  const given = { accepted: true, changedAt: NOW, source: 'checkout' } as const;
+  const withdrawn = { accepted: false, changedAt: NOW, source: 'account' } as const;
+  const yes = { accepted: true, changedAt: null, source: null };
+  const no = { accepted: false, changedAt: null, source: null };
+
+  it('keeps its time and source, or is recorded as imported now', () => {
+    expect(importedConsent(NEVER_ASKED, given, LATER)).toEqual(given);
+    expect(importedConsent(NEVER_ASKED, yes, LATER)).toEqual({
+      accepted: true,
+      changedAt: LATER,
+      source: 'import',
+    });
+  });
+
+  it('never writes to someone who unsubscribed since', () => {
+    expect(importedConsent(withdrawn, yes, LATER)).toBe(withdrawn);
+    expect(importedConsent(withdrawn, { ...given, changedAt: EARLIER }, LATER)).toBe(withdrawn);
+    expect(importedConsent(withdrawn, { ...given, changedAt: LATER }, LATER)).toMatchObject({
+      accepted: true,
+      changedAt: LATER,
+    });
+  });
+
+  it('takes a withdrawal unless it is older than the consent', () => {
+    expect(importedConsent(given, no, LATER)).toMatchObject({ accepted: false, source: 'import' });
+    expect(importedConsent(given, { ...no, changedAt: EARLIER }, LATER)).toBe(given);
+  });
+
+  it('changes nothing where it says the same', () => {
+    expect(importedConsent(given, yes, LATER)).toBe(given);
+    expect(importedConsent(NEVER_ASKED, no, LATER)).toBe(NEVER_ASKED);
   });
 });
 

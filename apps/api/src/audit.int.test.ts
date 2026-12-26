@@ -222,6 +222,14 @@ function createAuditedCustomer(): Promise<Reply> {
   });
 }
 
+function createAuditedSegment(): Promise<Reply> {
+  return as(merchant.cookie)('POST', storePath('/segments'), {
+    name: `Regulars ${randomUUID()}`,
+    match: 'all',
+    conditions: [{ field: 'ordersCount', relation: 'at_least', value: 2 }],
+  });
+}
+
 /** A fresh customer's fresh address: the path of the customer's addresses, and its own. */
 async function customerAddress(): Promise<{ reply: Reply; path: string }> {
   const { body } = await createAuditedCustomer();
@@ -349,6 +357,81 @@ async function actOnOrder(
     cookie: merchant.cookie,
     headers: { 'idempotency-key': randomUUID() },
     ...(body === undefined ? {} : { body }),
+  });
+}
+
+/** A fresh order whose payment is held; no provider is asked before the audit is read. */
+async function heldOrder(): Promise<string> {
+  const order = await auditedOrder({ paid: false });
+  const id = decodeTypeId('ord', order);
+  if (!id.ok) throw new Error(order);
+  await system.query(`UPDATE tenant.orders SET financial_status = 'authorized' WHERE id = $1`, [
+    id.value,
+  ]);
+  return order;
+}
+
+function createPickup(): Promise<Reply> {
+  const body = { kind: 'pickup', name: 'Audited', price: { amount: 0 } };
+  return as(merchant.cookie)('POST', storePath('/shipping/delivery-options'), body);
+}
+
+async function pickupPath(): Promise<string> {
+  const { body } = await createPickup();
+  return storePath(`/shipping/delivery-options/${String(body.id)}`);
+}
+
+function createField(): Promise<Reply> {
+  return as(merchant.cookie)('POST', storePath('/metafield-definitions'), {
+    ownerType: 'product',
+    key: `field_${randomUUID().slice(0, 8).replaceAll('-', '_')}`,
+    type: 'text',
+    name: 'Audited',
+    description: '',
+    rules: { min: null, max: null, choices: [] },
+    isVisible: false,
+  });
+}
+
+async function createdProduct(which: 'id' | 'variant'): Promise<string> {
+  const { body } = await as(merchant.cookie)('POST', storePath('/products'), { title: 'Audited' });
+  return which === 'id' ? String(body.id) : String((body.variants as { id: string }[])[0]?.id);
+}
+
+function setFields(owner: string): Promise<Reply> {
+  return as(merchant.cookie)('PUT', storePath(`${owner}/metafields`), { values: {} });
+}
+
+/** A review, written directly: no shopper is in this suite. */
+async function reviewPath(): Promise<string> {
+  const order = decodeTypeId('ord', await auditedOrder({ paid: true }));
+  const product = decodeTypeId('prod', await createdProduct('id'));
+  if (!order.ok || !product.ok) throw new Error('no order or product');
+  const { rows } = await system.query<{ id: Uuid }>(
+    `INSERT INTO tenant.reviews (store_id, product_id, order_id, status, rating, title, body,
+       author_name, suspicions, created_at, updated_at)
+     SELECT store_id, $2, id, 'pending', 4, '', '', 'Sam', '{}', now(), now()
+     FROM tenant.orders WHERE id = $1 RETURNING id`,
+    [order.value, product.value],
+  );
+  return storePath(`/reviews/${encodeTypeId('rev', rows[0]?.id ?? order.value)}`);
+}
+
+const DRAFT = {
+  email: 'draft@example.com',
+  lines: [{ title: 'Audited', quantity: 1, price: { amount: 100 }, requiresShipping: false }],
+};
+
+function createDraft(): Promise<Reply> {
+  return as(merchant.cookie)('POST', storePath('/draft-orders'), DRAFT);
+}
+
+async function actOnDraft(action: string, body: object): Promise<Reply> {
+  const draft = await createDraft();
+  return harness.call('POST', storePath(`/draft-orders/${String(draft.body.id)}/${action}`), {
+    cookie: merchant.cookie,
+    headers: { 'idempotency-key': randomUUID() },
+    body,
   });
 }
 
@@ -522,6 +605,56 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     as(merchant.cookie)('PATCH', (await createTax('BE')).path, { rate: '0.21' }),
   deleteTaxRate: async () => as(merchant.cookie)('DELETE', (await createTax('CZ')).path),
   updateTaxSettings: () => changeSettings('taxes', { taxShipping: true }),
+  updateInvoiceSettings: () => changeSettings('invoices', { prefix: 'A-' }),
+  updateReviewSettings: () => changeSettings('reviews', { requestAfterDays: 10 }),
+  createMetafieldDefinition: () => createField(),
+  updateMetafieldDefinition: async () => {
+    const { body } = await createField();
+    return harness.call('PATCH', storePath(`/metafield-definitions/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { name: 'Renamed' },
+    });
+  },
+  deleteMetafieldDefinition: async () => {
+    const { body } = await createField();
+    return as(merchant.cookie)('DELETE', storePath(`/metafield-definitions/${String(body.id)}`));
+  },
+  updateProductMetafields: async () => setFields(`/products/${await createdProduct('id')}`),
+  updateVariantMetafields: async () => setFields(`/variants/${await createdProduct('variant')}`),
+  updateCollectionMetafields: async () => {
+    const body = { title: `Audited ${randomUUID()}` };
+    const { body: collection } = await as(merchant.cookie)('POST', storePath('/collections'), body);
+    return setFields(`/collections/${String(collection.id)}`);
+  },
+  updateCustomerMetafields: async () => {
+    const body = { email: `${randomUUID()}@example.com` };
+    const { body: customer } = await as(merchant.cookie)('POST', storePath('/customers'), body);
+    return setFields(`/customers/${String(customer.id)}`);
+  },
+  updateOrderMetafields: async () => setFields(`/orders/${await auditedOrder({ paid: true })}`),
+  moderateReview: async () =>
+    as(merchant.cookie)('PATCH', await reviewPath(), { status: 'published' }),
+  deleteReview: async () => as(merchant.cookie)('DELETE', await reviewPath()),
+  createDeliveryOption: () => createPickup(),
+  updateDeliveryOption: async () =>
+    as(merchant.cookie)('PATCH', await pickupPath(), { isActive: false }),
+  deleteDeliveryOption: async () => as(merchant.cookie)('DELETE', await pickupPath()),
+  createDraftOrder: () => createDraft(),
+  replaceDraftOrder: async () => {
+    const { body } = await createDraft();
+    return harness.call('PUT', storePath(`/draft-orders/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: DRAFT,
+    });
+  },
+  deleteDraftOrder: async () => {
+    const { body } = await createDraft();
+    return as(merchant.cookie)('DELETE', storePath(`/draft-orders/${String(body.id)}`));
+  },
+  sendDraftOrder: () => actOnDraft('send', {}),
+  completeDraftOrder: () => actOnDraft('complete', { paid: true, paymentName: 'Cash' }),
   createDiscount: () => createCode('AUDIT-1'),
   updateDiscount: async () => {
     const { body } = await createCode('AUDIT-2');
@@ -559,6 +692,9 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     return actOnOrder('unarchive', undefined, order);
   },
   markOrderPaid: () => actOnOrder('mark-paid', undefined, auditedOrder({ paid: false })),
+  captureOrderPayment: () => actOnOrder('capture', undefined, heldOrder()),
+  voidOrderPayment: () => actOnOrder('void', undefined, heldOrder()),
+  createOrderDocument: () => actOnOrder('documents/packing_slip'),
   createOrderComment: () => actOnOrder('events', { message: 'Audited' }),
   fulfillOrder: async () => {
     const { order, lineId } = await shippableOrder();
@@ -605,6 +741,9 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     as(merchant.cookie)('PATCH', `/admin/v1/stores/${merchant.storeId}`, { name: 'Renamed' }),
   updateGeneralSettings: () => changeSettings('general', { legalName: 'Audited Lamps GmbH' }),
   updateCheckoutSettings: () => changeSettings('checkout', { termsRequired: true }),
+  updateTrackingSettings: () => changeSettings('tracking', { consent: 'everywhere' }),
+  updateProductFeed: () =>
+    as(merchant.cookie)('PUT', storePath('/product-feeds/google'), { enabled: true }),
   updateStorefrontSettings: () => changeSettings('storefront', { homeTitle: 'Lamps' }),
   launchStore: async () => {
     // A store that was launched before answers as it is: getting one ready is another test's.
@@ -619,6 +758,38 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   },
   removeSampleData: () => as(merchant.cookie)('DELETE', storePath('/sample-data')),
   updateNotificationSettings: () => changeSettings('notifications', { senderName: 'The lamps' }),
+  replaceEmailTemplate: async () => {
+    const path = storePath('/notifications/templates/order_confirmation/locales/en');
+    const read = await as(merchant.cookie)('GET', path);
+    return harness.call('PUT', path, {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(read.body.version)}"` },
+      body: { subject: 'Thanks', title: 'Thanks', body: 'For {{order_name}}.' },
+    });
+  },
+  restoreEmailTemplate: () =>
+    as(merchant.cookie)(
+      'DELETE',
+      storePath('/notifications/templates/order_confirmation/locales/en'),
+    ),
+  createCustomerComment: async () => {
+    const { body } = await createAuditedCustomer();
+    const path = customersPath(`/${String(body.id)}/events`);
+    return as(merchant.cookie)('POST', path, { message: 'Called about the order' });
+  },
+  createSegment: () => createAuditedSegment(),
+  updateSegment: async () => {
+    const { body } = await createAuditedSegment();
+    return harness.call('PATCH', storePath(`/segments/${String(body.id)}`), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { name: `Renamed ${randomUUID()}` },
+    });
+  },
+  deleteSegment: async () => {
+    const { body } = await createAuditedSegment();
+    return as(merchant.cookie)('DELETE', storePath(`/segments/${String(body.id)}`));
+  },
   updateNotificationPreferences: () =>
     as(merchant.cookie)('PUT', storePath('/notifications/preferences'), { newOrder: false }),
   sendTestNotification: () =>

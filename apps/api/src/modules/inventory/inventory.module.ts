@@ -2,6 +2,7 @@ import { Inject, Injectable, Module, type OnModuleInit } from '@nestjs/common';
 import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
+import { everyStoreSchedule } from '../../runtime/queue/every-store-schedule.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import {
   CatalogModule,
@@ -11,19 +12,27 @@ import {
   StockedVariantsRegistry,
   VariantListenerRegistry,
 } from '../catalog/index.ts';
-import { ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import {
+  ProvisioningSteps,
+  StoreDirectory,
+  TenancyModule,
+  TenancyWorkerModule,
+} from '../tenancy/index.ts';
 import { InventoryAvailability } from './application/availability.ts';
 import { InventoryTransfer } from './application/inventory-transfer.ts';
+import { LowStock } from './application/low-stock.ts';
 import { createInventoryUseCases, type InventoryUseCases } from './application/inventory.ts';
 import type { InventoryDependencies } from './application/ports.ts';
 import { InventoryReservations } from './application/reservations.ts';
-import { OutboxLevelEvents } from './infrastructure/inventory-adapters.ts';
+import { OutboxLevelEvents, stockLowEvent } from './infrastructure/inventory-adapters.ts';
+import { lowStockJob, lowStockScheduleJob } from './infrastructure/inventory-jobs.ts';
 import {
   inventoryRepositoryOf,
   stockedVariants,
 } from './infrastructure/postgres-inventory-repository.ts';
 import { InventoryController } from './interface/inventory.controller.ts';
-import { INVENTORY_USE_CASES } from './inventory.tokens.ts';
+import { LowStockProcessor } from './interface/low-stock.processor.ts';
+import { INVENTORY_USE_CASES, LOW_STOCK_SCHEDULE } from './inventory.tokens.ts';
 
 const INVENTORY_DEPENDENCIES = Symbol('INVENTORY_DEPENDENCIES');
 
@@ -126,6 +135,14 @@ class CollectionStockProvision implements OnModuleInit {
   }
 }
 
+/** The inventory as imports, exports and reports use it. */
+const transferProvider = {
+  provide: InventoryTransfer,
+  inject: [INVENTORY_DEPENDENCIES, INVENTORY_USE_CASES],
+  useFactory: (deps: InventoryDependencies, useCases: InventoryUseCases) =>
+    new InventoryTransfer(deps, useCases),
+};
+
 /** The inventory module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [TenancyModule, CatalogModule],
@@ -137,8 +154,9 @@ class CollectionStockProvision implements OnModuleInit {
     reservationsProvider,
     InventoryRegistrations,
     CollectionStockProvision,
+    transferProvider,
   ],
-  exports: [InventoryAvailability, InventoryReservations],
+  exports: [InventoryAvailability, InventoryReservations, InventoryTransfer],
 })
 export class InventoryModule {}
 
@@ -170,24 +188,47 @@ class WorkerVariantRegistrations implements OnModuleInit {
 
 /**
  * The inventory module of the worker: the stock that automated collections match on, and the
- * inventory of imports and exports (`InventoryTransfer`, P2-WP7).
+ * inventory of imports and exports (`InventoryTransfer`, P2-WP7), and the daily digest of what runs
+ * out (P6-WP8).
  */
 @Module({
-  imports: [CatalogWorkerModule],
+  imports: [CatalogWorkerModule, TenancyWorkerModule],
   providers: [
     dependenciesProvider,
     useCasesProvider,
     CollectionStockProvision,
     WorkerVariantRegistrations,
-    {
-      provide: InventoryTransfer,
-      inject: [INVENTORY_DEPENDENCIES, INVENTORY_USE_CASES],
-      useFactory: (deps: InventoryDependencies, useCases: InventoryUseCases) =>
-        new InventoryTransfer(deps, useCases),
-    },
+    transferProvider,
     availabilityProvider,
     reservationsProvider,
+    {
+      provide: LowStock,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork, CatalogVariants],
+      useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork, variants: CatalogVariants) =>
+        new LowStock({
+          clock,
+          ids,
+          inventory: inventoryRepositoryOf(units),
+          variants,
+          told: stockLowEvent(units),
+        }),
+    },
+    LowStockProcessor,
+    everyStoreSchedule({
+      token: LOW_STOCK_SCHEDULE,
+      stores: StoreDirectory,
+      job: lowStockScheduleJob,
+      storeJob: lowStockJob,
+      period: 'hour',
+    }),
   ],
-  exports: [InventoryAvailability, InventoryReservations, InventoryTransfer],
+  exports: [
+    InventoryAvailability,
+    InventoryReservations,
+    InventoryTransfer,
+    LOW_STOCK_SCHEDULE,
+    LowStock,
+    LowStockProcessor,
+  ],
 })
 export class InventoryWorkerModule {}

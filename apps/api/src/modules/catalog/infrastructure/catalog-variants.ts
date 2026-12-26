@@ -3,7 +3,7 @@
 // open unit of work, through a tenant repository, so the store filter and row-level security apply.
 import type { Uuid } from '@sb/core';
 import { products, productVariants } from '@sb/db';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -88,6 +88,36 @@ class VariantReader extends TenantRepository {
     );
   }
 
+  async watched(
+    after: Uuid | null,
+    limit: number,
+  ): Promise<readonly { readonly id: Uuid; readonly threshold: number }[]> {
+    const rows = await this.tx
+      .select({ id: productVariants.id, threshold: productVariants.lowStockThreshold })
+      .from(productVariants)
+      .innerJoin(
+        products,
+        and(
+          eq(products.storeId, productVariants.storeId),
+          eq(products.id, productVariants.productId),
+        ),
+      )
+      .where(
+        and(
+          this.ofStore(productVariants.storeId),
+          after === null ? undefined : gt(productVariants.id, after),
+          eq(productVariants.inventoryTracked, true),
+          isNotNull(productVariants.lowStockThreshold),
+          isNull(productVariants.deletedAt),
+          isNull(products.deletedAt),
+          ne(products.status, 'archived'),
+        ),
+      )
+      .orderBy(productVariants.id)
+      .limit(limit);
+    return rows.map(({ id, threshold }) => ({ id: id as Uuid, threshold: threshold ?? 0 }));
+  }
+
   async idsBySku(skus: readonly string[]): Promise<ReadonlyMap<string, readonly Uuid[]>> {
     if (skus.length === 0) return new Map();
     const rows = await this.tx
@@ -163,6 +193,14 @@ export class CatalogVariants {
   /** The live variants among `variantIds` with their product's title, their title and SKU. */
   labels(variantIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, VariantLabel>> {
     return new VariantReader(this.#units.scope).labels(variantIds);
+  }
+
+  /** The tracked variants with a low-stock threshold, archived products aside (INV-005). */
+  watched(
+    after: Uuid | null,
+    limit: number,
+  ): Promise<readonly { readonly id: Uuid; readonly threshold: number }[]> {
+    return new VariantReader(this.#units.scope).watched(after, limit);
   }
 
   /** The live variants of live products with each SKU, exactly as written (P2-WP7). */

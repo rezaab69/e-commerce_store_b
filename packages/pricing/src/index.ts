@@ -1,13 +1,16 @@
 export {
   addMoney,
   allocateMoney,
+  averageMoney,
   multiplyMoney,
   subtractMoney,
   sumMoney,
   wholeUnitsOf,
 } from './money.ts';
+export { type BuyXGetY, unitsGot, type UnitPool } from './buy-x-get-y.ts';
 export { parseTaxRate, type TaxRate, taxRateDecimal } from './rates.ts';
 export {
+  type BuyXGetYDiscount,
   CALCULATION_VERSION,
   calculateTotals,
   type DiscountAllocation,

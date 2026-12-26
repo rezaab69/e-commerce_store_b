@@ -6,7 +6,8 @@ import type { Uuid } from '@sb/core';
 
 export type CustomerState = 'guest' | 'registered' | 'disabled' | 'erased';
 
-export type ConsentSource = 'checkout' | 'account' | 'newsletter' | 'admin' | 'import';
+export type ConsentSource =
+  'checkout' | 'account' | 'newsletter' | 'admin' | 'import' | 'email_link';
 
 export interface Consent {
   readonly accepted: boolean;
@@ -29,6 +30,34 @@ export function answerConsent(
   now: Date,
 ): Consent {
   return current.accepted === accepted ? current : { accepted, changedAt: now, source };
+}
+
+/** What an imported file says of a customer's consent; the time and source when it knows them. */
+export interface GivenConsent {
+  readonly accepted: boolean;
+  readonly changedAt: Date | null;
+  readonly source: ConsentSource | null;
+}
+
+/**
+ * The consent after an import (CUS-005). A file never undoes a later decision: whoever withdrew
+ * stays out unless the file names a later agreement, and a "no" older than the consent the store
+ * has is ignored. Where the file gives no time, only a withdrawal counts against the store's own
+ * record.
+ */
+export function importedConsent(current: Consent, given: GivenConsent, now: Date): Consent {
+  if (given.accepted === current.accepted) return current;
+  const isKnown = current.changedAt !== null;
+  const isLater =
+    given.changedAt !== null && current.changedAt !== null && given.changedAt > current.changedAt;
+  const counts = !isKnown || isLater || (given.changedAt === null && !given.accepted);
+  return counts
+    ? {
+        accepted: given.accepted,
+        changedAt: given.changedAt ?? now,
+        source: given.source ?? 'import',
+      }
+    : current;
 }
 
 /** An email as it is kept and compared: without the spaces around it, in lower case. */

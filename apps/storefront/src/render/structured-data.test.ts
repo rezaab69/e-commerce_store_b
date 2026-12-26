@@ -134,6 +134,16 @@ describe('the structured data of a store’s pages (P3.8.2)', () => {
     });
   });
 
+  it('says what buyers made of it, once somebody has reviewed it (CAT-011)', () => {
+    const rated = productWith({ rating: { average: 4.5, count: 12 } });
+    const [data] = dataOf(['products', rated.handle], { kind: 'product', product: rated });
+    expect(data).toMatchObject({
+      aggregateRating: { '@type': 'AggregateRating', ratingValue: 4.5, reviewCount: 12 },
+    });
+    const [without] = dataOf(['products', 'lamp'], { kind: 'product', product: PRODUCT });
+    expect(without).not.toHaveProperty('aggregateRating');
+  });
+
   it('offers each variant at its own address, with its price and stock', () => {
     const [product] = dataOf(['products', 'brass-lamp'], {
       kind: 'product',

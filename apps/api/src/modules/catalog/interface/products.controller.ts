@@ -96,6 +96,7 @@ function productChanges(body: z.output<typeof UpdateProductRequest>): ProductCha
     handle: body.handle,
     descriptionHtml: body.descriptionHtml,
     status: body.status,
+    publishAt: typeof body.publishAt === 'string' ? new Date(body.publishAt) : body.publishAt,
     vendor: body.vendor,
     productType: body.productType,
     tags: body.tags,
@@ -163,6 +164,7 @@ function fieldsBody(product: ProductView | ProductSummaryView) {
     seo: { title: product.seoTitle, description: product.seoDescription },
     templateSuffix: product.templateSuffix,
     publishedAt: product.publishedAt?.toISOString() ?? null,
+    publishAt: product.publishAt?.toISOString() ?? null,
     options: product.options.map((option, index) => ({
       name: option.name,
       position: index + 1,

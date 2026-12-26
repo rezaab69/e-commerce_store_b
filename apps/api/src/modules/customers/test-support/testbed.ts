@@ -4,6 +4,8 @@
 import { createUuidV7Generator, type ManualClock, manualClock, type Uuid } from '@sb/core';
 
 import { CustomerUseCases } from '../application/customers.ts';
+import { CustomerTransfer } from '../application/customer-transfer.ts';
+import { EmailPreferences, MarketingAudience } from '../application/email-preferences.ts';
 import { NewsletterSignUp } from '../application/newsletter.ts';
 import { OrderCustomers } from '../application/order-customers.ts';
 import type {
@@ -11,9 +13,14 @@ import type {
   CodeRecord,
   CustomerRecord,
   CustomerRepository,
+  SegmentRepository,
   SessionRecord,
   SignInRepository,
+  TimelineEntry,
 } from '../application/ports.ts';
+import { CustomerSegments, SegmentUseCases } from '../application/segments.ts';
+import type { Segment, SegmentCondition, SegmentFilter } from '../domain/segment.ts';
+import type { Happening } from '../domain/timeline.ts';
 import { SignInUseCases } from '../application/sign-in.ts';
 
 interface CustomerTestbed {
@@ -26,7 +33,28 @@ interface CustomerTestbed {
   readonly signIn: SignInUseCases;
   readonly orders: OrderCustomers;
   readonly newsletter: NewsletterSignUp;
+  readonly segments: SegmentUseCases;
+  readonly membership: CustomerSegments;
+  readonly transfer: CustomerTransfer;
+  readonly preferences: EmailPreferences;
+  readonly audience: MarketingAudience;
+  /** The customers' timelines, oldest first: such as `subscribed (checkout)`. */
+  readonly told: readonly string[];
+  /** Whether a discount refers to a segment. */
+  readonly inUse: Set<Uuid>;
 }
+
+/** Tags, orders and consent, which the use cases' tests need; the SQL knows every condition. */
+function holds(customer: CustomerRecord, { field, value }: SegmentCondition): boolean {
+  if (field === 'tag') return customer.tags.includes(value);
+  if (field === 'ordersCount') return customer.ordersCount >= value;
+  return field === 'marketing' && customer.consent.accepted === (value === 'subscribed');
+}
+
+const matches = (customer: CustomerRecord, { match, conditions }: SegmentFilter): boolean =>
+  match === 'all'
+    ? conditions.every((condition) => holds(customer, condition))
+    : conditions.some((condition) => holds(customer, condition));
 
 /** One store's customers, codes and sessions. */
 export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): CustomerTestbed {
@@ -37,6 +65,10 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
   const codes: CodeRecord[] = [];
   const sessions = new Map<string, SessionRecord>();
   const events: string[] = [];
+  const entries: { customerId: Uuid; entry: TimelineEntry; key: string | null }[] = [];
+  const segments = new Map<Uuid, Segment>();
+  const inUse = new Set<Uuid>();
+  const told: string[] = [];
   const requested: Uuid[] = [];
   let made = 0;
 
@@ -52,7 +84,18 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
       );
 
   const repository: CustomerRepository = {
-    list: ({ limit }) => Promise.resolve([...customers.values()].slice(0, limit)),
+    list: ({ limit, marketing, segment, after }) =>
+      Promise.resolve(
+        [...customers.values()]
+          .filter(({ id }) => after === null || id > after.id)
+          .filter(
+            ({ consent }) =>
+              marketing === null || consent.accepted === (marketing === 'subscribed'),
+          )
+          .filter((customer) => segment === null || matches(customer, segment.filter))
+          .slice(0, limit),
+      ),
+    byIds: (ids) => Promise.resolve([...customers.values()].filter(({ id }) => ids.includes(id))),
     find: (id) => Promise.resolve(customers.get(id) ?? null),
     findByEmail: (email) =>
       Promise.resolve([...customers.values()].find((one) => one.email === email) ?? null),
@@ -91,6 +134,58 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
       addresses.delete(id);
       return Promise.resolve();
     },
+    defaultAddresses: (ids) =>
+      Promise.resolve(
+        new Map(
+          [...addresses.values()]
+            .filter(({ customerId, isDefault }) => isDefault && ids.includes(customerId))
+            .map((address) => [address.customerId, address]),
+        ),
+      ),
+    insertEntry: (customerId, entry, key) => {
+      if (key === null || !entries.some((known) => known.key === key)) {
+        entries.push({ customerId, entry, key });
+      }
+      return Promise.resolve();
+    },
+    entries: (customerId, _after, limit) =>
+      Promise.resolve(
+        entries
+          .filter((known) => known.customerId === customerId)
+          .map(({ entry }) => entry)
+          .toReversed()
+          .slice(0, limit),
+      ),
+  };
+
+  const named = (segment: Segment) =>
+    [...segments.values()].some(
+      ({ id, name }) => id !== segment.id && name.toLowerCase() === segment.name.toLowerCase(),
+    );
+  const write = (segment: Segment) => {
+    if (named(segment)) return Promise.resolve(false);
+    segments.set(segment.id, segment);
+    return Promise.resolve(true);
+  };
+  const members = (filter: SegmentFilter) =>
+    [...customers.values()].filter((customer) => matches(customer, filter));
+  const segmentRepository: SegmentRepository = {
+    list: ({ limit }) => Promise.resolve([...segments.values()].slice(0, limit)),
+    all: () => Promise.resolve([...segments.values()]),
+    size: () => Promise.resolve(segments.size),
+    find: (id) => Promise.resolve(segments.get(id) ?? null),
+    byIds: (ids) => Promise.resolve([...segments.values()].filter(({ id }) => ids.includes(id))),
+    insert: write,
+    update: write,
+    setCount: (id, customersCount, countedAt) => {
+      const segment = segments.get(id);
+      if (segment !== undefined) segments.set(id, { ...segment, customersCount, countedAt });
+      return Promise.resolve();
+    },
+    delete: (id) => Promise.resolve(!inUse.has(id) && segments.delete(id)),
+    count: (filter) => Promise.resolve(members(filter).length),
+    includes: (filter, id) =>
+      Promise.resolve(members(filter).some((customer) => customer.id === id)),
   };
 
   const changeCode = (id: Uuid, change: (code: CodeRecord) => Partial<CodeRecord>) => {
@@ -138,10 +233,32 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
     ids,
     customers: () => repository,
     signIns: () => signIns,
+    segments: () => segmentRepository,
     events: {
-      record: (kind: string, _id: Uuid, by: string) => {
+      record: (
+        kind: string,
+        _id: Uuid,
+        by: string,
+        _at: Date,
+        happenings: readonly Happening[] = [],
+      ) => {
         events.push(`${kind} by ${by}`);
+        told.push(
+          ...happenings.map((what) =>
+            'source' in what ? `${what.type} (${what.source})` : what.type,
+          ),
+        );
         return Promise.resolve();
+      },
+    },
+  };
+  const marketing = {
+    ...shared,
+    tokens: {
+      create: (storeId: Uuid, customerId: Uuid) => `${storeId}.${customerId}`,
+      read: (storeId: Uuid, token: string) => {
+        const [store, customer] = token.split('.');
+        return store === storeId && customer !== undefined ? (customer as Uuid) : null;
       },
     },
   };
@@ -149,6 +266,13 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
     clock,
     events,
     requested,
+    told,
+    inUse,
+    segments: new SegmentUseCases(shared),
+    membership: new CustomerSegments(shared),
+    transfer: new CustomerTransfer(shared),
+    preferences: new EmailPreferences(marketing),
+    audience: new MarketingAudience(marketing),
     useCases: new CustomerUseCases(shared),
     orders: new OrderCustomers(shared),
     newsletter: new NewsletterSignUp(shared),

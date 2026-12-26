@@ -42,7 +42,8 @@ Products                              [P2]
   └─ Reviews                          [P6]
 Customers                             [P4]
   ├─ All customers                    [P4]
-  └─ Segments                         [P6]
+  ├─ Segments                         [P6]
+  └─ Subscribers                      [P6]
 Discounts                             [P4]
 Content
   ├─ Pages                            [P5]
@@ -65,12 +66,14 @@ Settings
   ├─ Locations                        [P2]
   ├─ Payments                         [P4]
   ├─ Checkout                         [P4]
+  ├─ Invoices                         [P6]
   ├─ Customer accounts                [P4]
   ├─ Shipping & delivery              [P4]
   ├─ Taxes                            [P4]
   ├─ Policies                         [P4]
   ├─ Notifications                    [P4 list, P6 editing]
   ├─ Tracking & consent               [P6]
+  ├─ Reviews                          [P6]
   ├─ Custom data                      [P6]
   ├─ Plan & billing                   [P7]
   ├─ Security                         [P7]  MFA, sessions, sign-in history
@@ -84,12 +87,12 @@ Settings
 | --- | --- | --- |
 | **Authentication** | Sign up · verify email · sign in · forgot / reset password · accept invitation · MFA challenge (P7) | P1 |
 | **Onboarding** | Create-store wizard (name → handle → country, currency, language) → welcome page with the theme picker and sample data (P5) · setup guide with the launch on Home (P5) | P1 |
-| **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard · export dialog · bulk-job list | P2 |
+| **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard, with a step that maps the columns of another platform's file and a checklist of what to do after it (P6-WP10) · export dialog · bulk-job list | P2 |
 | **Media** | Media library · media picker (dialog used by every image field) | P2 |
 | **Online store** | Theme library · theme settings form · menu editor · visual editor (P5) · domains (P5) · preferences (P5) | P3 |
-| **Orders** | Order list · order detail (items, totals, payments, timeline) · fulfill dialog · refund dialog · cancel dialog · draft-order editor (P6) · abandoned checkouts (P6) | P4 |
+| **Orders** | Order list · order detail (items, totals, payments, timeline) · fulfill dialog · refund dialog · cancel dialog · draft-order list and editor · invoice and packing slip · export dialog · abandoned checkouts (P6) | P4 |
 | **Customers** | Customer list · customer detail · customer editor · segment builder (P6) | P4 |
-| **Discounts** | Discount list · discount editor | P4 |
+| **Discounts** | Discount list · discount editor · usage report (P6) | P4 |
 | **Settings** | One screen per entry in §3 | P1–P8 |
 | **Content** | Page list and editor · blog and article editor · redirect list | P5 |
 | **Analytics** | Dashboard · report viewer | P6 |
@@ -213,7 +216,7 @@ Themes decide the look; the platform fixes the routes, the data each page receiv
 | `/blogs/{blog}` · `/blogs/{blog}/{article}` | `blog` · `article` | Article list, article body | Public |
 | `/policies/{type}` | `policy` | Policy text | Public |
 | `/cart` | `cart` | Cart items, totals, checkout button | Private, never cached |
-| `/checkout/*` · `/orders/{token}` | First-party pages | Checkout steps, order status | Private, never cached |
+| `/checkout/*` · `/orders/{token}` · `/orders/{token}/reviews` | First-party pages | Checkout steps, order status, reviews of what was bought | Private, never cached |
 | `/account/*` | First-party pages | Sign in, orders, addresses, profile | Private, never cached |
 | `/password` | `password` | Coming-soon message, password form | Public |
 | any unknown path | `404` | Not-found message, search, featured products | Public |

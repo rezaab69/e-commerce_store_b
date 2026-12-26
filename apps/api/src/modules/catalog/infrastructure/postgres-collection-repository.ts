@@ -9,6 +9,7 @@ import { collectionProducts, collections, products, productVariants } from '@sb/
 import { and, asc, count, eq, gt, inArray, isNull, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
+import { containing } from '../../../runtime/database/like.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
@@ -25,7 +26,7 @@ import type {
 } from '../application/collection-ports.ts';
 import type { ProductStatus } from '../application/ports.ts';
 import type { CollectionRule } from '../domain/collection-rules.ts';
-import { containing, violates } from './sql-helpers.ts';
+import { violates } from './sql-helpers.ts';
 
 type CollectionRow = typeof collections.$inferSelect;
 

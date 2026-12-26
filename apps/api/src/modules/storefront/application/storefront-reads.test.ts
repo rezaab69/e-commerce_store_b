@@ -137,6 +137,8 @@ function dependencies(options: {
     },
     availability: { forSale: () => inUnit(new Map()) },
     media: { views: () => inUnit(new Map()) },
+    metafields: { shown: () => inUnit(new Map()) },
+    reviews: { published: never, ratingsOf: () => inUnit(new Map()) },
     filtering: {
       matching: (store, filter, page) => {
         asked.push({ store, filter, page });

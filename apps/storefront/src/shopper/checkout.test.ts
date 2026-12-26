@@ -43,6 +43,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
   return {
     id: CART,
     status: 'active',
+    isPrepared: false,
     currency: 'EUR',
     note: null,
     attributes: [],
@@ -73,6 +74,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
         discount: eur(0),
         total: eur(2_000),
         availability: { available: true, reason: null, quantityAvailable: 9 },
+        isCustom: false,
       },
     ],
     itemCount: 2,
@@ -84,6 +86,7 @@ function cartBody(changes: Partial<CartBody> = {}): CartBody {
     requiresShipping: true,
     shippingRate: null,
     discounts: [],
+    automaticDiscounts: [],
     totals: {
       subtotal: eur(2_000),
       discountTotal: eur(0),
@@ -107,7 +110,13 @@ const addressed = (changes: Partial<CartBody> = {}) =>
 
 const ready = (changes: Partial<CartBody> = {}) =>
   addressed({
-    shippingRate: { code: 'std', name: 'Standard', amount: eur(490), deliveryEstimate: '' },
+    shippingRate: {
+      code: 'std',
+      name: 'Standard',
+      amount: eur(490),
+      deliveryEstimate: '',
+      method: 'shipping',
+    },
     totals: {
       subtotal: eur(2_000),
       discountTotal: eur(200),
@@ -487,6 +496,15 @@ describe('contact and delivery (CHK-001, CHK-003, CHK-011)', () => {
     expect(calls[1]?.body).not.toHaveProperty('marketingOptIn');
   });
 
+  it('offer no change of what the store put together (ORD-008)', async () => {
+    const { body } = await ask('/checkout', [json(cartBody({ isPrepared: true }))]);
+    expect(body).toContain('put this order together for you.');
+    expect(body).not.toContain('name="code"');
+    expect(body).not.toContain('Change the cart');
+    const own = await ask('/checkout', [json(cartBody())]);
+    expect(own.body).toContain('name="code"');
+  });
+
   it('are the contact alone when nothing ships', async () => {
     const { body } = await ask('/checkout', [json(digital({ email: null }))]);
     expect(body).not.toContain('shipping.countryCode');
@@ -533,6 +551,17 @@ describe('the shipping method', () => {
     );
     expect(location).toBe('/checkout');
     expect(calls[1]).toEqual({ route: 'PUT cart/shipping-rate', body: { code: 'std' } });
+  });
+
+  it('can be to collect the order, with where and when (FUL-004)', async () => {
+    const pickup = {
+      ...rate('pickup:1', 0),
+      method: 'pickup',
+      instructions: 'Marktplatz <1>\nEvery day',
+    };
+    const offered = json({ status: 'available', rates: [pickup] });
+    const { body } = await ask('/checkout', [json(addressed()), offered]);
+    expect(body).toContain('<small class="preline">Marktplatz &lt;1&gt;\nEvery day</small>');
   });
 
   it('can be changed later, and not chosen before there is an address', async () => {
@@ -601,10 +630,18 @@ describe('the summary and the discount code (CHK-002, CHK-004, CHK-005)', () => 
     expect(applied.location).toBe('/checkout');
     expect(applied.calls[1]).toEqual({ route: 'POST cart/discount-codes', body: { code: 'ten' } });
     const shown = await ask('/checkout', [
-      json(ready({ discounts: [discount] })),
+      json(
+        ready({
+          discounts: [discount],
+          automaticDiscounts: [{ title: 'Sale <week>', kind: 'percentage', amount: eur(100) }],
+        }),
+      ),
       methods(method(CARD, 'redirect')),
     ]);
     expect(shown.body).toContain('Remove TEN');
+    // An automatic one is only shown.
+    expect(shown.body).toContain('Sale &lt;week&gt;');
+    expect(shown.body).not.toContain('Remove Sale');
     const removed = await ask('/checkout/discount', [json(ready()), json(ready())], {
       form: { remove: 'TEN' },
     });
@@ -651,6 +688,8 @@ describe('paying (P4.7.5)', () => {
     // A page, as `form-action` would stop a redirect to another origin.
     expect(status).toBe(200);
     expect(body).toContain(`<meta http-equiv="refresh" content="0;url=${BANK}">`);
+    // A gateway lets nobody pay who does not come from the store's address; it learns no more.
+    expect(headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
     expect(body).toContain(`<a class="button" href="${BANK}">`);
     expect(headers.get('content-security-policy')).toContain("form-action 'self'");
   });
@@ -840,6 +879,14 @@ describe('coming back from the provider (P4.7.3, P4.7.8)', () => {
   });
 });
 
+it('changes nothing for what a gateway posts to the return address', async () => {
+  const { status, calls } = await ask('/checkout/return?session=ps_1', [], {
+    form: { success: '1', trackId: '1' },
+    headers: { 'sec-fetch-site': 'cross-site' },
+  });
+  expect([status, calls]).toEqual([204, []]);
+});
+
 describe('the order’s page (P4.7.6)', () => {
   const [line] = cartBody().lines;
   if (line === undefined) throw new Error('The cart has a line');
@@ -858,6 +905,7 @@ describe('the order’s page (P4.7.6)', () => {
         title: 'Mug',
         variantTitle: 'Blue',
         quantity: 2,
+        variantId: null,
         properties: [],
         image: line.image,
         unitPrice: eur(1_000),
@@ -867,7 +915,7 @@ describe('the order’s page (P4.7.6)', () => {
       },
     ],
     discounts: [{ code: 'TEN', title: '', amount: eur(200) }],
-    shipping: { title: 'Standard', amount: eur(490) },
+    shipping: { title: 'Standard', amount: eur(490), method: 'shipping', instructions: '' },
     taxes: [{ title: 'MwSt', rate: '19', amount: eur(435) }],
     totals: {
       subtotal: eur(2_000),
@@ -914,6 +962,34 @@ describe('the order’s page (P4.7.6)', () => {
       expect(body).toContain(text);
     }
     expect(body).not.toContain('<script');
+  });
+
+  it('says when an order can be collected, and where (FUL-004)', async () => {
+    const { body } = await order(
+      json({
+        ...ORDER,
+        fulfillmentStatus: 'fulfilled',
+        shipping: {
+          title: 'Collect in store',
+          amount: eur(0),
+          method: 'pickup',
+          instructions: 'Marktplatz 1\nEvery day',
+        },
+        fulfillments: [
+          {
+            shippedAt: '2026-12-23T09:00:00.000Z',
+            trackingCompany: '',
+            trackingNumber: '',
+            trackingUrl: '',
+            lines: [{ title: 'Mug', variantTitle: 'Blue', quantity: 2 }],
+          },
+        ],
+      }),
+    );
+    expect(body).toContain('Ready to collect');
+    expect(body).toContain('Marktplatz 1\nEvery day');
+    expect(body).toContain('Ready since December 23, 2026');
+    expect(body).not.toContain('On its way');
   });
 
   it('shows other orders as they are', async () => {

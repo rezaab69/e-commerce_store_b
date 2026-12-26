@@ -18,7 +18,11 @@ import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 
 import { type Discount, discountsQuery } from '../../../../../api.ts';
-import { DISCOUNT_TONES, useDiscountSummary } from '../../../../../discounts/discount-text.ts';
+import {
+  DISCOUNT_TONES,
+  nameOf,
+  useDiscountSummary,
+} from '../../../../../discounts/discount-text.ts';
 import { sortKeyOf } from '../../../../../errors.ts';
 import {
   type ActiveFilter,
@@ -108,7 +112,19 @@ function Discounts(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t('title')} actions={add ?? null} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link to="/stores/$storeId/discounts/report" params={{ storeId: store.id }}>
+                {t('report.open')}
+              </Link>
+            </Button>
+            {add}
+          </>
+        }
+      />
       <search className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox
@@ -206,7 +222,8 @@ function DiscountTable({ discounts }: { readonly discounts: readonly Discount[] 
   const navigate = useNavigate();
   const definitions = useMemo(
     () => [
-      columns.accessor('code', {
+      columns.accessor(nameOf, {
+        id: 'code',
         header: t('columns.code'),
         cell: ({ row, getValue }) => (
           <Link
@@ -217,6 +234,11 @@ function DiscountTable({ discounts }: { readonly discounts: readonly Discount[] 
             {getValue()}
           </Link>
         ),
+      }),
+      columns.accessor('automatic', {
+        header: t('columns.method'),
+        cell: ({ getValue }) =>
+          getValue() ? t('editor.methods.automatic') : t('editor.methods.code'),
       }),
       columns.accessor(summary, { id: 'discount', header: t('columns.discount') }),
       columns.accessor('state', {

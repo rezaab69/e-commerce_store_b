@@ -118,19 +118,21 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `themes` | Both | Theme catalog and versions (control); theme instances, templates, revisions (data) | `theme.published` |
 | `media` | Data | Uploads, media records, image URLs | — |
 | `catalog` | Data | Products, options, variants, collections | `product.*`, `collection.*` |
-| `inventory` | Data | Locations, levels, movements, reservations | `inventory.level_changed` |
+| `inventory` | Data | Locations, levels, movements, reservations, telling staff what runs out | `inventory.level_changed`, `inventory.stock_low` |
 | `customers` | Data | Customers, addresses, shopper sessions, consent, segments | `customer.*` |
 | `discounts` | Data | Discount definitions, eligibility, redemptions | — |
-| `shipping` | Data | Zones, rates, rate resolution | — |
+| `shipping` | Data | Zones, rates, rate resolution, places of pickup and areas of local delivery | — |
 | `tax` | Data | Tax settings, rates, tax calculation port | — |
 | `payments` | Data | Provider configurations, payment sessions, transactions, provider webhooks | `payment.*` |
 | `cart` | Data | Carts, lines, totals (using the pricing library) | `checkout.started`, `checkout.abandoned` |
-| `checkout` | Data | Orchestrates cart completion into an order | — |
-| `orders` | Data | Orders, lines, timeline, fulfillments, refunds | `order.*`, `fulfillment.*` |
+| `checkout` | Data | Orchestrates cart completion into an order; draft orders | — |
+| `orders` | Data | Orders, lines, timeline, fulfillments, refunds, held payments, invoices | `order.*`, `fulfillment.*` |
+| `metafields` | Data | The fields a merchant adds to products, variants, collections, customers and orders, and their values | `metafields.changed`, `metafield_definition.changed` |
+| `reviews` | Data | Product reviews by buyers, moderation, ratings | `review.*` |
 | `content` | Data | Pages, blogs, menus, redirects, policies, forms | `page.*`, `menu.*`, `policy.updated` |
 | `notifications` | Data | Templates, rendering, sending, delivery log | — |
 | `search` | Data | Index documents, query interface | — |
-| `analytics` | Data | Event ingestion, rollups, reports | — |
+| `analytics` | Data | Event ingestion, rollups, reports, records of cookie consent | — |
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
@@ -159,6 +161,7 @@ modules/catalog/
 
    ```text
    notifications · search · analytics · webhooks · bulk · storefront    react to events, read through public interfaces
+   metafields · reviews                                add to records of the modules below
    checkout → orders                                   orchestration
    cart                                                uses catalog, inventory, discounts, shipping, tax, customers
    catalog · inventory · customers · discounts · shipping · tax · payments · content · themes · media
@@ -333,7 +336,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `payments` | Asking a provider about an open payment (`payments.check`), processing a notification (`payments.process_notification`); P4-WP6. Making an order of a payment or opening its cart again (`payments.settle_checkout`), at every outcome and at the end of the payment's time; P4-WP7 | Serialized per payment by a lease on the session's row, never by a transaction held open; 6 attempts, exponential backoff from 30 s. A check comes back every minute for five minutes, then every five, until the payment ends |
 | `media` | File inspection (`media.inspect`), cleanup per store (`media.cleanup`) | Each step of a job runs in its own unit of work, so no transaction stays open while the job reads or writes object storage |
 | `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
-| `scheduled` | Reservation reaper (each store's locked carts whose payment is over, hourly, `scheduled.checkout_sweep`, P4-WP7; since P4-WP12 also what its payment providers still hold), abandoned-checkout detection, retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2; ended sign-in codes and sessions, `scheduled.customer_sign_in_cleanup`, P4-WP3), payments nobody finished and old provider notifications (`scheduled.payment_nightly`, P4-WP6), payments without an order and stuck refunds of every store, every five minutes (`scheduled.payment_integrity`, P4-WP12), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
+| `scheduled` | Reservation reaper (each store's locked carts whose payment is over, hourly, `scheduled.checkout_sweep`, P4-WP7; since P4-WP12 also what its payment providers still hold), abandoned-checkout detection (`scheduled.abandoned_checkouts`, every ten minutes for each store, P6-WP3), retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2; ended sign-in codes and sessions, `scheduled.customer_sign_in_cleanup`, P4-WP3), payments nobody finished and old provider notifications (`scheduled.payment_nightly`, P4-WP6), payments without an order and stuck refunds of every store, every five minutes (`scheduled.payment_integrity`, P4-WP12), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
 | `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
 
@@ -343,6 +346,14 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.returned_email` (every 5 minutes): reads what mail servers sent back to the bounce mailbox, when there is one (P4-WP10, ADR-022).
 - `scheduled.email_log_cleanup` (daily at 05:40 UTC): a job for each store deletes its emails of more than 90 days ago (security §9).
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
+- `scheduled.segment_counts` (hourly at :25): a job for each store counts its segments' customers again (P6-WP1). It and later work of every store on a timetable use `EveryStoreProcessor`, which makes one job per store and period however often the tick is tried.
+- `scheduled.count_visits` (hourly at :05): a job for each store counts the visits of its last three days again (P6-WP4).
+- `scheduled.product_feeds` (hourly at :25): a job for each store on the `bulk` queue makes the product feeds that are on and six hours old (P6-WP5).
+- `scheduled.held_payments` (hourly at :15): a job for each store reminds staff of payments whose hold ends within a day, and follows those the provider gave back (P6-WP7).
+- `scheduled.publish_products` (every ten minutes): a job for each store publishes its drafts whose `publish_at` has come (P6-WP8).
+- `scheduled.review_requests` (daily at 09:20 UTC): a job for each store asks the shoppers of orders that were sent some days ago for a review, where the store asks (P6-WP8).
+- `scheduled.low_stock` (hourly at :05): a job for each store in which it is eight in the morning finds what fell to its threshold since the day before (P6-WP8).
+- `scheduled.consent_cleanup` (daily at 04:10 UTC): a job for each store deletes its records of consent of more than two years ago (security §9).
 - `scheduled.media_cleanup` (daily at 04:20 UTC): pages through the stores and queues one `media.cleanup` job for each (§12).
 - `scheduled.search_consistency` (hourly at :35): pages through the stores and queues one `search-index.check` job for each (§11).
 - `scheduled.bulk_cleanup` (daily at 04:40 UTC): pages through the stores and queues one `bulk.cleanup` job for each, which deletes the store's jobs and their files 7 days after creation, fails jobs that have not moved for an hour, and enqueues again jobs queued for an hour.
@@ -386,7 +397,7 @@ Every external capability is an interface owned by a module, with one or more ad
 
 | Port | Owner | First adapter | Later adapters |
 | --- | --- | --- | --- |
-| `PaymentProvider` | `payments` | Zarinpal (reference, [ADR-021](../adr/0021-zarinpal-reference-gateway.md)); a fake one in tests. Manual methods need no adapter | Further gateways, with hosted fields or a redirect |
+| `PaymentProvider` | `payments` | Zarinpal (reference, [ADR-021](../adr/0021-zarinpal-reference-gateway.md)) and Zibal ([ADR-024](../adr/0024-zibal-second-gateway.md)); a fake one in tests. Manual methods need no adapter | Further gateways, with hosted fields or a redirect |
 | `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
@@ -402,7 +413,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
 | `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |
-| `PdfRenderer` | `orders` | Headless rendering service (P6) | — |
+| `PdfRenderer` | Runtime (`apps/api/src/runtime/pdf`), used by `orders` | pdfkit in the API's process, with its own right-to-left layout and fonts that ship with it (P6-WP7) | A rendering service |
 
 ## 14. Configuration, flags and entitlements
 

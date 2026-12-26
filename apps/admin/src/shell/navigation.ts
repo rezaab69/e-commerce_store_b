@@ -9,13 +9,23 @@ import type { MeStore } from '../api.ts';
 type NavigationLabel =
   | 'home'
   | 'orders'
+  | 'allOrders'
+  | 'abandonedCheckouts'
+  | 'draftOrders'
   | 'products'
   | 'allProducts'
   | 'collections'
   | 'inventory'
+  | 'reviews'
   | 'importsAndExports'
   | 'customers'
+  | 'allCustomers'
+  | 'segments'
+  | 'subscribers'
   | 'discounts'
+  | 'analytics'
+  | 'analyticsDashboard'
+  | 'analyticsReports'
   | 'content'
   | 'mediaLibrary'
   | 'menus'
@@ -32,21 +42,32 @@ type NavigationLabel =
   | 'settingsLocations'
   | 'settingsCustomerAccounts'
   | 'settingsCheckout'
+  | 'settingsCustomData'
+  | 'settingsInvoices'
   | 'settingsNotifications'
   | 'settingsPayments'
   | 'settingsPolicies'
+  | 'settingsReviews'
   | 'settingsShipping'
-  | 'settingsTaxes';
+  | 'settingsTaxes'
+  | 'settingsTracking';
 
 export type NavigationPath =
   | '/stores/$storeId'
   | '/stores/$storeId/orders'
+  | '/stores/$storeId/orders/abandoned'
+  | '/stores/$storeId/orders/drafts'
   | '/stores/$storeId/products'
   | '/stores/$storeId/collections'
   | '/stores/$storeId/inventory'
+  | '/stores/$storeId/reviews'
   | '/stores/$storeId/bulk-jobs'
   | '/stores/$storeId/customers'
+  | '/stores/$storeId/customers/subscribers'
+  | '/stores/$storeId/segments'
   | '/stores/$storeId/discounts'
+  | '/stores/$storeId/analytics'
+  | '/stores/$storeId/analytics/reports'
   | '/stores/$storeId/content/media'
   | '/stores/$storeId/content/menus'
   | '/stores/$storeId/content/pages'
@@ -61,11 +82,15 @@ export type NavigationPath =
   | '/stores/$storeId/settings/locations'
   | '/stores/$storeId/settings/customer-accounts'
   | '/stores/$storeId/settings/checkout'
+  | '/stores/$storeId/settings/custom-data'
+  | '/stores/$storeId/settings/invoices'
   | '/stores/$storeId/settings/notifications'
   | '/stores/$storeId/settings/payments'
   | '/stores/$storeId/settings/policies'
+  | '/stores/$storeId/settings/reviews'
   | '/stores/$storeId/settings/shipping'
-  | '/stores/$storeId/settings/taxes';
+  | '/stores/$storeId/settings/taxes'
+  | '/stores/$storeId/settings/tracking';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -88,15 +113,34 @@ export interface VisibleEntry {
 }
 
 /**
- * UX §3 as far as it is built: Home; Orders; Products with All products, Collections, Inventory and
- * Imports & exports; Customers; Discounts; Content with Pages, Blogs, Menus, the Media library and
- * Redirects; Online store with Themes, Domains and Preferences;
- * Settings with General, Staff & permissions, Locations, Customer accounts, Checkout, Notifications,
- * Payments, Shipping & delivery, Taxes and Policies.
+ * UX §3 as far as it is built: Home; Orders with All orders, Drafts and Abandoned checkouts; Products with
+ * All products, Collections, Inventory, Reviews and Imports & exports; Customers with All customers, Segments
+ * and Subscribers; Discounts; Analytics with the Dashboard and Reports; Content with Pages, Blogs,
+ * Menus, the Media library and Redirects; Online store with Themes, Domains and Preferences;
+ * Settings with General, Staff & permissions, Locations, Customer accounts, Checkout, Invoices,
+ * Notifications, Payments, Shipping & delivery, Taxes, Tracking & consent, Reviews, Custom data and
+ * Policies.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
-  { label: 'orders', to: '/stores/$storeId/orders', permission: 'orders:read' },
+  {
+    label: 'orders',
+    to: '/stores/$storeId/orders',
+    permission: 'orders:read',
+    children: [
+      { label: 'allOrders', to: '/stores/$storeId/orders', permission: 'orders:read' },
+      {
+        label: 'draftOrders',
+        to: '/stores/$storeId/orders/drafts',
+        permission: 'orders:read',
+      },
+      {
+        label: 'abandonedCheckouts',
+        to: '/stores/$storeId/orders/abandoned',
+        permission: 'orders:read',
+      },
+    ],
+  },
   {
     label: 'products',
     to: '/stores/$storeId/products',
@@ -105,6 +149,7 @@ const NAVIGATION: readonly NavigationEntry[] = [
       { label: 'allProducts', to: '/stores/$storeId/products', permission: 'products:read' },
       { label: 'collections', to: '/stores/$storeId/collections', permission: 'collections:read' },
       { label: 'inventory', to: '/stores/$storeId/inventory', permission: 'inventory:read' },
+      { label: 'reviews', to: '/stores/$storeId/reviews', permission: 'products:read' },
       {
         label: 'importsAndExports',
         to: '/stores/$storeId/bulk-jobs',
@@ -112,8 +157,39 @@ const NAVIGATION: readonly NavigationEntry[] = [
       },
     ],
   },
-  { label: 'customers', to: '/stores/$storeId/customers', permission: 'customers:read' },
+  {
+    label: 'customers',
+    to: '/stores/$storeId/customers',
+    permission: 'customers:read',
+    children: [
+      { label: 'allCustomers', to: '/stores/$storeId/customers', permission: 'customers:read' },
+      { label: 'segments', to: '/stores/$storeId/segments', permission: 'customers:read' },
+      {
+        label: 'subscribers',
+        to: '/stores/$storeId/customers/subscribers',
+        permission: 'customers:read',
+      },
+    ],
+  },
   { label: 'discounts', to: '/stores/$storeId/discounts', permission: 'discounts:read' },
+  {
+    label: 'analytics',
+    to: '/stores/$storeId/analytics',
+    permission: 'analytics:read',
+    children: [
+      {
+        label: 'analyticsDashboard',
+        to: '/stores/$storeId/analytics',
+        permission: 'analytics:read',
+      },
+      {
+        label: 'analyticsReports',
+        to: '/stores/$storeId/analytics/reports',
+        permission: 'analytics:read',
+        entitlement: 'analytics.reports',
+      },
+    ],
+  },
   {
     label: 'content',
     to: '/stores/$storeId/content/pages',
@@ -175,6 +251,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         permission: 'settings:read',
       },
       {
+        label: 'settingsInvoices',
+        to: '/stores/$storeId/settings/invoices',
+        permission: 'settings:read',
+      },
+      {
         label: 'settingsNotifications',
         to: '/stores/$storeId/settings/notifications',
         // Whoever sees orders chooses there what they are told about.
@@ -193,6 +274,21 @@ const NAVIGATION: readonly NavigationEntry[] = [
       {
         label: 'settingsTaxes',
         to: '/stores/$storeId/settings/taxes',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsTracking',
+        to: '/stores/$storeId/settings/tracking',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsReviews',
+        to: '/stores/$storeId/settings/reviews',
+        permission: 'settings:read',
+      },
+      {
+        label: 'settingsCustomData',
+        to: '/stores/$storeId/settings/custom-data',
         permission: 'settings:read',
       },
       {

@@ -1,5 +1,5 @@
 import { createApiClient } from '@sb/api-client';
-import { STOREFRONT_ROUTES } from '@sb/contracts';
+import { THEME_DATA_ROUTES } from '@sb/contracts';
 import { money } from '@sb/core';
 import { createFormatters } from '@sb/i18n';
 import { describe, expect, it, vi } from 'vitest';
@@ -42,6 +42,7 @@ const product = (handle: string, priceVaries: boolean, featuredImage: typeof ima
   price: money(2_400, 'USD'),
   compareAtPrice: null,
   priceVaries,
+  rating: null,
   available: true,
 });
 
@@ -111,7 +112,7 @@ describe('the answer to /search/suggest', () => {
     const fetch = vi.fn<typeof globalThis.fetch>(() => Promise.resolve(answer()));
     return {
       fetch,
-      api: createApiClient(STOREFRONT_ROUTES, { baseUrl: 'http://api.test', fetch }),
+      api: createApiClient(THEME_DATA_ROUTES, { baseUrl: 'http://api.test', fetch }),
     };
   }
   const problem = (status: number) =>

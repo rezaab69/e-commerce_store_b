@@ -13,7 +13,7 @@ const tags = ['Payments'];
 export const PaymentProviderId = typeIdSchema('paymentProvider');
 
 /** Methods the shopper pays with online, through the merchant's own account at a provider. */
-export const PAYMENT_GATEWAYS = ['zarinpal'] as const;
+export const PAYMENT_GATEWAYS = ['zarinpal', 'zibal'] as const;
 /** Methods paid outside the platform, with the merchant's instructions (PAY-003). */
 export const MANUAL_PAYMENT_METHODS = ['cash_on_delivery', 'bank_transfer'] as const;
 export const PAYMENT_PROVIDERS = [...PAYMENT_GATEWAYS, ...MANUAL_PAYMENT_METHODS] as const;
@@ -23,7 +23,7 @@ export const PAYMENT_MODES = ['test', 'live'] as const;
 /** The currencies a gateway takes: a store of another currency cannot offer it. */
 export const PAYMENT_GATEWAY_CURRENCIES: Readonly<
   Record<(typeof PAYMENT_GATEWAYS)[number], readonly string[]>
-> = Object.freeze({ zarinpal: ['IRR'] });
+> = Object.freeze({ zarinpal: ['IRR'], zibal: ['IRR'] });
 
 export const PAYMENT_NAME_MAX_LENGTH = 60;
 export const PAYMENT_INSTRUCTIONS_MAX_LENGTH = 1_000;
@@ -60,6 +60,23 @@ export const ZarinpalCredentials = z
     description: 'Written, never read: stored encrypted. The sandbox accepts any UUID.',
   });
 
+/** The merchant ID of Zibal's test account, which everybody shares. */
+export const ZIBAL_TEST_MERCHANT = 'zibal';
+
+export const ZibalCredentials = z
+  .strictObject({
+    merchantId: z
+      .string()
+      .trim()
+      .regex(/^[0-9A-Za-z_-]{4,64}$/, { error: 'Use the merchant ID of the gateway.' }),
+  })
+  .meta({
+    id: 'ZibalCredentials',
+    description:
+      'Written, never read: stored encrypted. The test account is `zibal`, for everybody, and is ' +
+      'refused for a live one.',
+  });
+
 export const PaymentProvider = z
   .object({
     id: PaymentProviderId,
@@ -70,6 +87,9 @@ export const PaymentProvider = z
     instructions: z.string().meta({ description: 'Of a manual method; empty otherwise.' }),
     credentialsHint: z.string().nullable().meta({
       description: 'The last four characters of the credential; null for a manual method.',
+    }),
+    canHoldPayments: z.boolean().default(false).meta({
+      description: 'Whether a payment can wait before its money is taken (PAY-009).',
     }),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -117,6 +137,13 @@ export const createPaymentProvider = defineRoute({
         enabled: z.boolean().default(false),
       }),
       z.strictObject({
+        provider: z.literal('zibal'),
+        mode,
+        displayName,
+        credentials: ZibalCredentials,
+        enabled: z.boolean().default(false),
+      }),
+      z.strictObject({
         provider: z.enum(MANUAL_PAYMENT_METHODS),
         displayName,
         instructions: instructions.default(''),
@@ -157,7 +184,9 @@ export const updatePaymentProvider = defineRoute({
     .strictObject({
       displayName: displayName.optional(),
       instructions: instructions.optional(),
-      credentials: ZarinpalCredentials.optional(),
+      credentials: z.union([ZarinpalCredentials, ZibalCredentials]).optional().meta({
+        description: 'Of the method’s own provider.',
+      }),
       enabled: z.boolean().optional(),
     })
     .meta({ id: 'UpdatePaymentProviderBody' }),

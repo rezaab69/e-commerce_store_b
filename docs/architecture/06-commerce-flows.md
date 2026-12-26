@@ -42,6 +42,7 @@ The engine takes: lines (unit price, quantity, taxable flag), applicable discoun
 
 - **Ties.** Allocation gives a leftover unit to the largest remainder, and on equal remainders to the earlier line.
 - **Targeted fixed amounts** are allocated across their eligible lines in proportion to what is left of each, like order-level discounts. Every discount stops at what is left of its lines, so the amount it reports is what it took.
+- **"Buy X, get Y"** is a targeted discount: a line's units each hold the same share of what earlier discounts left of it, and the percentage of the units got is rounded per line (P6-WP2). It is new input, so `CALCULATION_VERSION` stays 1: no earlier input gives another result.
 - **The order of discounts.** Targeted discounts in the order given, then order-level ones in the order given, then free shipping. A second free-shipping discount takes nothing.
 - **Several inclusive rates.** The tax a price contains is `line_net − round(line_net ÷ (1 + Σ rates))`, split between the rates in proportion to them by largest remainder; with one rate, this is §10's formula. Exclusive rates are each `round(line_net × rate)`.
 - **Totals.** `shipping_total` is the rate before its discount, and `discount_total` includes the shipping discount, so `total = subtotal − discount_total + shipping_total (+ tax_total when tax-exclusive)`. A line's `total` is its net plus its tax in a tax-exclusive store, and its net otherwise.
@@ -93,6 +94,16 @@ Rules:
 - A line whose variant is no longer purchasable is flagged, left out of the totals, shown at its last price, and must be removed before checkout.
 - Creating a payment session **locks** the cart: totals are frozen, stock is reserved, discount usage is claimed. Editing a locked cart cancels the open payment session first, releases everything, and returns the cart to `active`.
 - `checkout_started_at` is set when the email is first captured; this is what makes a cart recoverable as an abandoned checkout (CHK-010).
+
+### 3.1 Abandoned checkouts
+
+As built in P6-WP3:
+
+- **Detection.** Every ten minutes the worker looks in each store for open carts with an email and lines that nobody has changed or visited for the hours the checkout settings say (`recovery.afterHours`, 1 to 72, 10 by default). A cart is found once, and `checkout.abandoned` is recorded with it. One left more than seven days ago is not found any more, so a store that turns this on writes to nobody about old carts. A cart being paid for is not abandoned.
+- **Who is written to.** The email is marketing, whatever a store calls it: only a shopper who agreed to marketing gets it, by the box at the checkout or before, and nobody who withdrew since. Consent is asked when the checkout is found abandoned and again as the email is sent. Whoever ticked the box becomes a customer of the store then, order or not, so that the link in the email can take the consent back. A shopper who has ordered in the meantime gets nothing. There is one email per cart, with `List-Unsubscribe` and `List-Unsubscribe-Post` (RFC 8058).
+- **The link** is `/cart/restore/{cart}/{token}` on the store's host. The token is an HMAC over the cart's identifier under a key derived from `PREVIEW_TOKEN_KEYS`; the cart keeps its hash as a second proof, so the browser the cart was filled in keeps working. The storefront puts the cart into this browser's cookie and leads on to the checkout. A cart that was bought or deleted leads to the cart page, and the browser keeps the cart it has.
+- **The discount** of the settings is named in the email and entered by the link while it can be used. A cart that has a code keeps its own.
+- **Attribution.** The cart notes when the link's token first read it, which is when the checkout page opens: following the link alone does not count, because mail scanners do that. An order made of the cart after that was `recovered`; one made without it is `completed`.
 
 ## 4. Checkout and order creation
 
@@ -159,6 +170,18 @@ As built in P4-WP7 (the `checkout` and `orders` modules):
 
 Cash on delivery and bank transfer have no provider payment. `complete` creates the order directly with financial status `pending`, and commits stock in the same transaction. If a "stop selling" variant has insufficient stock at that moment the request fails with `insufficient_stock` — no money has moved, so refusing is safe. Staff later record payment with "mark as paid".
 
+### 4.3 Draft orders
+
+Staff put an order together for a customer who asks by phone or message, at prices of their own where they say so, and send a link to pay it (ORD-008, P6-WP7).
+
+- **A draft is a prepared cart.** `tenant.draft_orders` holds the number (`#D12`, from the store's counter), who made it and where it stands; the items, prices, address and shipping are a cart marked `is_prepared`. So the totals, the checkout, the payment and the order are those of every other sale, and nothing is computed twice.
+- **Items** are variants, at the catalog's price or another, or the merchant's own: a title, a price, whether it is taxed and whether it ships. An own item becomes an order line without a product, and never touches stock.
+- **Nothing is held** by a draft. Stock is reserved when the customer pays, as for any cart.
+- **The customer changes nothing in it.** Lines, quantities, prices and codes answer `409` with `meta.reason` `prepared`; the storefront does not offer them. The address and contact can be entered or corrected, and shipping is chosen when it was not agreed on.
+- **The link** is `/cart/restore/{cart}/{token}` (§3.1), its token an HMAC under a key of its own derived from `PREVIEW_TOKEN_KEYS`. It works until the draft is an order or is deleted. Whoever has it sees the order, like the order page. `draft_order.sent` emails it with the merchant's message.
+- **Completing** (`POST /draft-orders/{id}/complete`) makes the order at once for what is paid elsewhere, now or later, under a payment name staff choose.
+- A draft being paid for can be neither changed nor deleted (`being_paid`); one that became an order stays, with a link to it.
+
 ## 5. Payments
 
 ### 5.1 Model
@@ -168,7 +191,8 @@ Cash on delivery and bank transfer have no provider payment. `complete` creates 
 - Each provider is an adapter implementing `PaymentProvider`: create, retrieve, capture, cancel, refund, parse a notification. There is no update: an edited cart cancels its payment and starts another. Adapters declare capabilities (redirect or hosted fields, wallets, manual capture, full or partial refunds and their window, notifications).
 - The reference provider is **Zarinpal** ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)): the shopper pays on the bank's page. Its "paid" is `authorized` here and its verification is the capture. It takes rials only, so a store in another currency cannot turn it on.
 - A store has at most one configuration per provider and mode, and one of a provider is on at a time: turning the live account on turns the test one off. Manual methods have no test mode. A method shoppers have paid with is turned off, not deleted.
-- A shared **conformance suite** runs the same scenarios against every adapter (PAY-008): in the pipeline against the fake provider and against a stand-in with Zarinpal's recorded answers, and by hand against the real sandbox (`pnpm test:providers`).
+- The second provider is **Zibal** ([ADR-024](../adr/0024-zibal-second-gateway.md)), with the same flow. Its payments are made in the mode in which money that nobody verifies goes back after 20 minutes, since it has no call to give one up. It has no refunds through the platform: staff record what they returned in its panel. A store can offer both gateways, and the checkout goes on with one when the other does not answer.
+- A shared **conformance suite** runs the same scenarios against every adapter (PAY-008): in the pipeline against the fake provider and against stand-ins with the recorded answers of Zarinpal and Zibal, and by hand against their real test systems (`pnpm test:providers`). [Adding a payment provider](../engineering/04-payment-adapters.md) is the way to the next one.
 
 ### 5.2 Payment session states
 
@@ -211,7 +235,14 @@ As built in P4-WP6: a notification with a wrong signature is kept as `rejected` 
 
 ### 5.4 Capture modes
 
-Automatic capture is the default: the checkout captures as soon as the payment is authorized. Manual capture — authorize at checkout, capture later from the order page, with reminders before the authorization expires — is a store setting from P6 (PAY-009).
+Automatic capture is the default: the checkout captures as soon as the payment is authorized. Manual capture is a store setting (Settings → Checkout; PAY-009, P6-WP7): the checkout authorizes, and staff take the money later.
+
+As built in P6-WP7:
+
+- **Only where it can be done.** An adapter declares `holdHours`, for how long a payment can wait. One that cannot, such as Zarinpal, whose unverified payments go back within minutes, takes its payments at once whatever the setting says, and the screen says which methods can wait.
+- **The order is placed at the authorization**, `authorized`, with its stock committed and `capture_before`, the end of the hold. It can be fulfilled then, and cancelled only once the payment was given up.
+- **Taking and giving up** (`POST /orders/{id}/capture`, `/void`) record what was asked (`payment_action`) and `order.payment_action_requested` in one transaction; the worker asks the provider outside any. The order says that it waits. A refusal clears the request and is told on the timeline (`capture_failed`), and staff can ask again.
+- **Reminders.** Every hour (`scheduled.held_payments`) each store's held payments are looked at: as the end of the hold comes near, `order.capture_due` is told on the timeline, once, and emailed to the staff who hear of orders. A payment the provider gave back by itself makes the order `voided`.
 
 ## 6. Inventory
 
@@ -307,6 +338,7 @@ How staff change an order (P4-WP8, the `orders` module):
 | Fulfill | `open`, units left to send, no refund waiting for the provider | `partially_fulfilled` or `fulfilled` (§8) | `order.fulfilled` |
 | Change the tracking | always | New tracking on what was sent | `fulfillment.updated` |
 | Refund | money received and not given back, no refund waiting for the provider | `partially_refunded` or `refunded` (§8), whatever the order's own status | `order.refunded` |
+| Take the payment · give it up | payment `authorized`, nothing asked of it yet | `paid` · `voided`, once the provider has answered (§5.4) | `order.payment_action_requested`, then `order.paid` · `order.updated` |
 | Add a note | always | A timeline entry; the order and its version stay | — |
 
 A refused action answers `409`. The order's row is locked first, so of two actions at once the second one sees what the first did. Lists show open orders by default. A customer's order count, total spent and last order date follow in the worker: each event counts the customer's real orders again, without cancelled and test orders, so a late or repeated event does no harm.
@@ -328,15 +360,19 @@ As built in P4-WP9 (the `orders` module, `calculateRefund` in `packages/pricing`
 
 - **One refund at a time.** While one is `pending`, the order takes neither another refund nor a shipment (`409`, `meta.reason` `refund_pending`), and the database allows one pending refund per order. What is left to give back is therefore always known.
 - **Shares.** A line's discount, tax and total are divided over its units so that all partial refunds together come to the line exactly, whatever their order. Staff may give another amount than the one suggested, from one minor unit up to what is left.
-- **Who pays it back** is chosen: `provider`, or `manual`, which records at once what staff returned themselves. The preview says what the provider can do: `any` amount, only the `whole` payment (Zarinpal, for 30 minutes), or `none` and why.
+- **Who pays it back** is chosen: `provider`, or `manual`, which records at once what staff returned themselves. The preview says what the provider can do: `any` amount, only the `whole` payment (Zarinpal, for 30 minutes), or `none` and why (Zibal, always).
 - **Units.** Units that were not sent are refunded first and are no longer to be sent; the others came back. Restocking returns both kinds to the available stock; without it the unsent ones leave the stock. When nothing is left to send, the fulfillment status follows.
 - **Limit.** The stock of a product that needs no shipping stays committed after the sale, because nothing sends it.
+
+**Invoices and packing slips** (ORD-006, P6-WP7). `POST /orders/{id}/documents/{type}` answers a PDF. An invoice gets its number and date the first time it is made and keeps both; it shows the order as it is now, refunds included. Its number is the order's, or one of its own, one after another without a gap, where the law asks for that (Settings → Invoices). The `PdfRenderer` port takes a document of plain blocks, and its adapter (pdfkit) lays it out in the store's language, mirrored for right-to-left ones, with fonts that ship with the server: Latin, Greek, Cyrillic, Arabic, Persian and Hebrew. The words are in English and Persian; other languages get English ones around their own contents.
+
+**Export** (ORD-007). A bulk job of kind `order_export` writes the orders of the list's filters to a CSV file, a row for each line, with the order's own columns on every row.
 
 **Cancellation.** Allowed while the order is not fully fulfilled. Staff choose whether to restock unfulfilled items and whether to refund (or void an uncaptured authorization). The order becomes `cancelled`, commitments for unfulfilled lines are released, and the shopper is notified. Without restocking, the units leave the stock instead of becoming available. The refund is a request of its own, after the cancellation, since it needs its own permission (`orders:refund`): the admin's dialog leads to it.
 
 ## 9. Discounts
 
-- **v1 (P4):** one discount code per cart. **P6** adds automatic discounts, "buy X, get Y", and combination rules.
+- A cart takes one discount code, and beside it the store's automatic discounts that combine with it (P6-WP2). "Buy X, get Y" is a kind of either.
 - Eligibility — status, date range, minimum subtotal or quantity, target products or collections, usage limits — is checked when the code is applied, on every recalculation, and when the payment session is created.
 - **Order of application** is the pipeline in §2.1: targeted discounts, then order-level discounts, then free shipping.
 - **Usage limits are strict.** Usage is claimed with a conditional atomic update when the payment session is created, and released if the session is cancelled or expires. Per-customer limits are checked against the cart's email and customer.
@@ -349,6 +385,13 @@ How v1 works (P4-WP5, the `discounts` module):
 - **Minimums** count everything the cart can sell, before discounts, also for a discount limited to products or collections. **Free shipping** is always for the whole order.
 - **Claiming** locks the discount's row, checks every condition again, raises `used_count` with a conditional update and writes the redemption, in one transaction. A cart claims a discount once: claiming again renews its redemption. **Releasing** deletes the redemption and lowers the count.
 - **On signing in**, the code of the device's cart is kept, else the one of the cart it is merged with.
+- **Automatic discounts** (DSC-003) have no code but a title, which shoppers read. Every recalculation tries those that are on and in their dates, at most 25 per store, and leaves out silently those whose conditions the cart does not meet.
+- **Combining** (DSC-005). A discount is of one class by where it applies: `product` (chosen products or collections, and "buy X, get Y"), `order` or `shipping`. It names the classes it lets apply beside it, none by default, and two discounts combine when each allows the other's class. The cart's code comes first, then the automatic discounts from the lowest `priority` number on, on equal numbers the older first; each joins when it combines with all that are in already. Nothing else decides, so the same cart always gets the same discounts.
+- **A code never makes a cart dearer.** One that does not combine with a better automatic discount is refused with `better_discount`, and the cart keeps what it had. What free shipping is worth is unknown before a rate is chosen, so such a code is then taken.
+- **"Buy X, get Y"** (DSC-004) counts whole sets of `buyQuantity` units among the discount's target and `getQuantity` units among what is got; a unit counts once. It applies as often as whole sets fit, or as its limit per order allows, and takes its percentage off the cheapest units it can, on equal prices those of the earlier line. The totals engine chooses the units (`unitsGot` in `packages/pricing`), and a cart without a whole set is told `items_missing`. In the API it is the field `buyXGetY` beside a percentage `value`.
+- **For whom.** A discount is for everyone, for segments, or for named customers. The last two need a shopper who has signed in (`sign_in_needed`, `not_eligible`): an email typed at the checkout proves nobody, and an answer that depended on it would tell whose it is. Membership is asked when the cart is recalculated and again when the use is claimed.
+- **Several discounts are claimed together**, in the order of their identifiers, so that two checkouts never wait for each other; when one no longer applies, none is claimed.
+- **The usage report** (DSC-006) is made from the orders of a period, cancelled and test orders left out: for each discount, how many orders have it, what it took off them, and their totals less their refunds.
 - A discount that was used cannot be deleted, only turned off. Its limit may be lowered below its uses: nobody can use it then.
 
 ## 10. Taxes
@@ -368,6 +411,8 @@ How v1 works (P4-WP5, the `discounts` module):
 4. Carts with no shippable lines skip this step (FUL-003).
 
 The resolution is `ShippingQuotes` of the `shipping` module, behind `ShippingRateProvider`; the checkout (P4-WP7) asks it. A new store ships nowhere: its merchant adds the first zone.
+
+**Pickup and local delivery** (FUL-004, P6-WP7) are offered beside the rates. A pickup place is offered for every address, also where the store ships nowhere. A delivery area is a country, a region of it, cities, the beginnings of postal codes, or several of these; both can ask for a smallest order. Their codes are `pickup:<id>` and `local_delivery:<id>`, and the order keeps `method` and the merchant's `instructions` (where and when), which the checkout, the order's page and its emails show. Fulfilling an order that is collected sends `ready_for_pickup` instead of a shipping confirmation.
 
 ### 11.1 Addresses
 
@@ -416,7 +461,12 @@ An order is never made of a payment whose money went back, whoever gave it back;
 | `order.refunded` | Refund notification | Shopper |
 | `order.cancelled` | Cancellation notice | Shopper |
 | Shopper sign-in requested | One-time sign-in code | Shopper |
-| `checkout.abandoned` (P6) | Recovery email with a link that restores the cart | Shopper |
+| `order.fulfilled` of an order that is collected (P6-WP7) | Ready to collect | Shopper |
+| `draft_order.sent` (P6-WP7) | The payment link of a draft order | Its customer |
+| `order.capture_due` (P6-WP7) | A held payment ends soon | Staff who opted in to new orders |
+| `review.requested` (P6-WP8) | What they think of what they received, with a link to the page where they write it | Shopper who agreed to marketing |
+| `inventory.stock_low` (P6-WP8) | What fell to its threshold, up to 50 variants and how many more | Staff who opted in |
+| `checkout.abandoned` (P6-WP3) | Recovery email with a link that restores the cart (§3.1) | Shopper who agreed to marketing |
 
 Each send is deduplicated by event and recipient, logged, and retried on provider failure. Email delivery never blocks or fails an order.
 
@@ -430,7 +480,15 @@ As built in P4-WP10 (the `notifications` module; [ADR-022](../adr/0022-email-ove
 - **Staff** who may see orders choose for themselves whether they are told of new ones: owners are until they say no, everyone else is not until they say yes. They are written to in the language of their account. Someone who has left by the time of sending gets nothing.
 - **The sign-in code** is still made by the worker as it is sent. The log has the email without the code.
 - **Test orders** send the same emails as others.
+- **In the merchant's own words** (NTF-002, P6-WP6): the subject, the title and the text of each email can be written per language in Settings → Notifications, with `{{variables}}` of a list per email. An email uses the words of its language, then of the language without its region, then the platform's. The rest of the layout (items, totals, buttons) stays the platform's, in English where the platform does not speak the language. The logo, the color and the footer are settings of the store.
 - **Not sent:** a payment that was reversed because the stock was gone (§4) has no email; the checkout page says so.
+
+### 13.1 Reviews (CAT-011, P6-WP8)
+
+- **Who can review.** Whoever holds the address of an order's page, so every review is of a purchase. A product can be reviewed once a part of it was sent, or once the order is paid when nothing is sent. A test, cancelled or refunded order has nothing to review, and a line that was returned whole neither.
+- **What is seen.** A review waits for staff, or only one that looks like spam does: with a link, mostly in capitals, or repeating itself. The store chooses in Settings → Reviews. A shopper can change a review at any time; one that staff turned down waits again.
+- **Asking.** Off until the merchant turns it on. Once a day the worker takes the orders that were sent the chosen number of days ago (14 to begin with) and asks each once. The email is marketing: it goes to shoppers who agreed to that, says how to get no more, and is not sent about what was reviewed already.
+- **The rating** of a product is the average of what shoppers see, to one decimal place. It is on product cards, the product's page and in its structured data (`aggregateRating`).
 
 ## 14. Mandatory tests
 

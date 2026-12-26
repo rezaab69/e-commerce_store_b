@@ -12,6 +12,7 @@ import {
   index,
   inet,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -25,7 +26,27 @@ import { citext } from '../columns.ts';
 export const CUSTOMER_STATES = ['guest', 'registered', 'disabled', 'erased'] as const;
 
 /** Where a customer's consent to marketing, or its withdrawal, was given (CUS-003). */
-export const CONSENT_SOURCES = ['checkout', 'account', 'newsletter', 'admin', 'import'] as const;
+export const CONSENT_SOURCES = [
+  'checkout',
+  'account',
+  'newsletter',
+  'admin',
+  'import',
+  'email_link',
+] as const;
+
+export const CUSTOMER_EVENT_TYPES = [
+  'created',
+  'registered',
+  'subscribed',
+  'unsubscribed',
+  'account_disabled',
+  'account_enabled',
+  'order_placed',
+  'order_cancelled',
+  'order_refunded',
+  'comment',
+] as const;
 
 /** A customer: a guest until the first sign-in, then registered. */
 export const customers = tenantTable(
@@ -66,7 +87,7 @@ export const customers = tenantTable(
     check('customers_email_check', sql`email is not null or state = 'erased'`),
     check(
       'customers_consent_source_check',
-      sql`marketing_consent_source in ('checkout', 'account', 'newsletter', 'admin', 'import')`,
+      sql`marketing_consent_source in ('checkout', 'account', 'newsletter', 'admin', 'import', 'email_link')`,
     ),
     // Consent is recorded with its time and source, or it is no consent (CUS-003).
     check(
@@ -108,6 +129,71 @@ export const customerAddresses = tenantTable(
       .on(table.storeId, table.customerId)
       .where(sql`is_default`),
     check('customer_addresses_country_code_check', sql`country_code ~ '^[A-Z]{2}$'`),
+  ],
+);
+
+/** The customer's timeline (CUS-004). Append-only. */
+export const customerEvents = tenantTable(
+  'customer_events',
+  {
+    customerId: uuid().notNull(),
+    type: text({ enum: CUSTOMER_EVENT_TYPES }).notNull(),
+    /** A staff member's own words. */
+    message: text(),
+    data: jsonb().notNull(),
+    actorType: text({ enum: ['user', 'staff', 'app', 'shopper', 'system'] }).notNull(),
+    actorId: uuid(),
+    /** Of what happens elsewhere, such as an order: an event told twice is written once. */
+    dedupeKey: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'customer_events_customer_fk',
+      columns: [table.storeId, table.customerId],
+      foreignColumns: [customers.storeId, customers.id],
+    }).onDelete('cascade'),
+    unique('customer_events_store_id_dedupe_key_key').on(table.storeId, table.dedupeKey),
+    index('customer_events_store_id_customer_id_created_at_idx').on(
+      table.storeId,
+      table.customerId,
+      table.createdAt,
+    ),
+    check(
+      'customer_events_type_check',
+      sql`type in ('created', 'registered', 'subscribed', 'unsubscribed', 'account_disabled', 'account_enabled', 'order_placed', 'order_cancelled', 'order_refunded', 'comment')`,
+    ),
+    check(
+      'customer_events_actor_type_check',
+      sql`actor_type in ('user', 'staff', 'app', 'shopper', 'system')`,
+    ),
+    check('customer_events_comment_check', sql`(type = 'comment') = (message is not null)`),
+  ],
+);
+
+/** A saved filter over the store's customers, with how many it matched when last counted. */
+export const customerSegments = tenantTable(
+  'customer_segments',
+  {
+    name: citext().notNull(),
+    match: text({ enum: ['all', 'any'] }).notNull(),
+    /** The conditions of the contract (`SegmentCondition`). */
+    conditions: jsonb().notNull(),
+    customersCount: integer().notNull(),
+    countedAt: timestamp({ withTimezone: true }).notNull(),
+    version: integer().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('customer_segments_store_id_name_key').on(table.storeId, table.name),
+    check('customer_segments_match_check', sql`match in ('all', 'any')`),
+    check(
+      'customer_segments_conditions_check',
+      sql`jsonb_array_length(conditions) between 1 and 20`,
+    ),
+    check('customer_segments_count_check', sql`customers_count >= 0`),
+    check('customer_segments_version_check', sql`version >= 1`),
   ],
 );
 

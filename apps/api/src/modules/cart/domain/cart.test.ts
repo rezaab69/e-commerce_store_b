@@ -38,6 +38,8 @@ function line(overrides: Partial<CartLineRecord> = {}): CartLineRecord {
     seenAvailable: true,
     productTitle: 'Shirt',
     variantTitle: 'M / Blue',
+    fixedPriceAmount: null,
+    custom: null,
     ...overrides,
   };
 }

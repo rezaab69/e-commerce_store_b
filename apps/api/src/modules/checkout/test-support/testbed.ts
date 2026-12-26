@@ -43,7 +43,14 @@ export const ADDRESS = {
   countryCode: 'DE',
 };
 
-const RATE = { code: 'standard', name: 'Standard', amount: 490, deliveryEstimate: '' };
+const RATE = {
+  code: 'standard',
+  name: 'Standard',
+  amount: 490,
+  deliveryEstimate: '',
+  method: 'shipping',
+  instructions: '',
+} as const;
 
 /** A cart ready to be paid for: one mug of 20.00, shipped for 4.90. */
 export function readyView(
@@ -62,6 +69,8 @@ export function readyView(
     seenAvailable: true,
     productTitle: 'Mug',
     variantTitle: '',
+    fixedPriceAmount: null,
+    custom: null,
   };
   const totals = calculateTotals({
     currency: 'EUR',
@@ -88,12 +97,17 @@ export function readyView(
       shippingRateCode: RATE.code,
       marketingOptIn: false,
       checkoutStartedAt: START,
+      recoveryTokenHash: null,
+      recoveryOpenedAt: null,
       snapshot: null,
       status: 'active',
       currencyCode: 'EUR',
       discountCodes: [],
       note: null,
       attributes: [],
+      attribution: null,
+      isPrepared: false,
+      fixedShipping: null,
       version: 1,
       expiresAt: START,
       createdAt: START,
@@ -149,6 +163,7 @@ function methodOf(id: Uuid, manual: boolean): OfferedMethod {
   return {
     id,
     manual,
+    canHold: !manual,
     provider: manual ? 'cash_on_delivery' : 'fake',
     mode: manual ? 'live' : 'test',
     displayName: manual ? 'Cash' : 'Card',
@@ -190,6 +205,7 @@ function build(initial: CartView) {
       orderNotes: false,
       marketingOptIn: true,
       termsRequired: false,
+      captureMode: 'automatic' as 'automatic' | 'manual',
       version: 1,
     },
     /** Answers of the next calls of that name, before the usual one. */
@@ -330,14 +346,33 @@ function build(initial: CartView) {
       ofCart: () => Promise.resolve(state.order),
       place: (
         draft: OrderDraft,
-        { orderId, paid, oversold }: { orderId: Uuid; paid: boolean; oversold: readonly Uuid[] },
+        {
+          orderId,
+          paid,
+          held,
+          oversold,
+        }: { orderId: Uuid; paid: boolean; held?: boolean; oversold: readonly Uuid[] },
       ) => {
-        calls.push(`place ${paid ? 'paid' : 'pending'}, ${String(oversold.length)} oversold`);
+        calls.push(
+          `place ${paid ? 'paid' : held === true ? 'held' : 'pending'}, ${String(oversold.length)} oversold`,
+        );
         state.drafts.push(draft);
         state.order = { id: orderId, name: '#1001', statusToken: 'status-token' };
         return Promise.resolve(state.order);
       },
     },
+    held: {
+      follow: (_context: StoreContext, session: PaymentSession) => {
+        calls.push(`follow ${session.status}`);
+        return Promise.resolve();
+      },
+    },
+    drafts: () => ({
+      placed: () => {
+        calls.push('draft to order');
+        return Promise.resolve();
+      },
+    }),
     alert: (message: string) => {
       state.alerts.push(message);
     },
@@ -352,7 +387,10 @@ function build(initial: CartView) {
       methods: { offered: () => Promise.resolve(state.offered) },
       stock: { hold: () => Promise.resolve(scripted('hold') ?? ok(null)) },
       discounts: {
-        claim: (code: string) => Promise.resolve(scripted(`claim ${code}`) ?? ok(uuid(0xe1))),
+        claim: (claims: readonly { readonly id: Uuid }[]) =>
+          Promise.resolve(
+            scripted(`claim ${claims.map(({ id }) => id.slice(-2)).join(' ')}`) ?? ok(null),
+          ),
       },
       settings: { execute: () => Promise.resolve(state.settings) },
       work: {

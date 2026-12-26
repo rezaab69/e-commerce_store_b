@@ -27,8 +27,24 @@ describe('starting a payment (commerce flows §3, §4)', () => {
       {},
       {
         discounts: [
-          { code: 'TEN', title: '', kind: 'percentage', refusal: null, amount: money(1, 'EUR') },
           {
+            id: uuid(0xe1),
+            code: 'TEN',
+            title: '',
+            kind: 'percentage',
+            refusal: null,
+            amount: money(1, 'EUR'),
+          },
+          {
+            id: uuid(0xe2),
+            code: null,
+            title: 'Sale',
+            kind: 'percentage',
+            refusal: null,
+            amount: money(1, 'EUR'),
+          },
+          {
+            id: null,
             code: 'OLD',
             title: '',
             kind: null,
@@ -45,7 +61,7 @@ describe('starting a payment (commerce flows §3, §4)', () => {
     expect(bed.calls).toEqual([
       'review',
       'hold',
-      'claim TEN',
+      'claim e1 e2',
       'lock',
       `settle after ${String(30 * 60_000 + 90_000)}`,
       'start',
@@ -81,10 +97,11 @@ describe('starting a payment (commerce flows §3, §4)', () => {
   it('locks nothing without stock, without the discount, or with a method not offered', async () => {
     for (const [call, error] of [
       ['hold', SHORT],
-      ['claim TEN', appError('discount_not_applicable', 'Used up')],
+      ['claim e1', appError('discount_not_applicable', 'Used up')],
     ] as const) {
       const discounts = [
         {
+          id: uuid(0xe1),
           code: 'TEN',
           title: '',
           kind: 'percentage' as const,
@@ -178,6 +195,7 @@ describe('orders paid later, or free', () => {
       'place pending, 0 oversold',
       'discount to order',
       'complete',
+      'draft to order',
     ]);
     expect(await bed.checkout.completeUnpaid(bed.context, request)).toEqual(first);
     expect(bed.state.drafts).toHaveLength(1);

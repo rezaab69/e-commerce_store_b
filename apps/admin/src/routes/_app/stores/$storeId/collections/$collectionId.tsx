@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { collectionProductsQuery, collectionQuery } from '../../../../../api.ts';
 import { CollectionEditor } from '../../../../../catalog/collection-editor.tsx';
 import { RouteError } from '../../../../../components/route-states.tsx';
+import { MetafieldsSection } from '../../../../../metafields/metafields-section.tsx';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { useStoreCurrency } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
@@ -57,13 +58,22 @@ function CollectionLoader(): JSX.Element {
     );
   }
   return (
-    <CollectionEditor
-      key={collection.data.id}
-      api={api}
-      store={store}
-      collection={collection.data}
-      products={manual ? (products.data ?? []) : null}
-      conventions={conventions}
-    />
+    <div className="flex flex-col gap-6 pb-24">
+      <CollectionEditor
+        key={collection.data.id}
+        api={api}
+        store={store}
+        collection={collection.data}
+        products={manual ? (products.data ?? []) : null}
+        conventions={conventions}
+      />
+      <MetafieldsSection
+        key={`fields of ${collection.data.id}`}
+        api={api}
+        store={store}
+        ownerType="collection"
+        ownerId={collection.data.id}
+      />
+    </div>
   );
 }

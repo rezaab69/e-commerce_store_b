@@ -43,7 +43,7 @@ function methodUuid(id: string): Uuid {
 }
 
 /** Field by field: nothing reaches an answer that is not named here. */
-function providerBody(method: PaymentMethod): ProviderBody {
+function providerBody(method: PaymentMethod, canHoldPayments: boolean): ProviderBody {
   return {
     id: encodeTypeId(ID_PREFIXES.paymentProvider, method.id),
     provider: ProviderName.parse(method.provider),
@@ -52,14 +52,10 @@ function providerBody(method: PaymentMethod): ProviderBody {
     enabled: method.enabled,
     instructions: method.instructions,
     credentialsHint: method.credentialsHint,
+    canHoldPayments,
     createdAt: method.createdAt.toISOString(),
     updatedAt: method.updatedAt.toISOString(),
   };
-}
-
-function audited(method: PaymentMethod): ProviderBody {
-  noteAudit({ provider: method.provider, mode: method.mode, enabled: method.enabled });
-  return providerBody(method);
 }
 
 @Controller()
@@ -81,12 +77,21 @@ export class PaymentProvidersController {
     return { storeId, currency };
   }
 
+  #body(method: PaymentMethod): ProviderBody {
+    return providerBody(method, this.#methods.canHold(method.provider));
+  }
+
+  #audited(method: PaymentMethod): ProviderBody {
+    noteAudit({ provider: method.provider, mode: method.mode, enabled: method.enabled });
+    return this.#body(method);
+  }
+
   @Endpoint(listPaymentProviders)
   async list(): Promise<RouteReplyBody<typeof listPaymentProviders, 200>> {
     const methods = await this.#methods.list();
     // The fake gateway of the integration tests is no method of the contract.
     const known = methods.filter(({ provider }) => ProviderName.safeParse(provider).success);
-    return { data: known.map(providerBody) };
+    return { data: known.map((method) => this.#body(method)) };
   }
 
   @Endpoint(getPaymentMode)
@@ -104,14 +109,14 @@ export class PaymentProvidersController {
       mode: 'live',
       ...body,
     });
-    return audited(orProblem(method));
+    return this.#audited(orProblem(method));
   }
 
   @Endpoint(getPaymentProvider)
   async get(
     @ContractInput() { params }: RouteInput<typeof getPaymentProvider>,
   ): Promise<ProviderBody> {
-    return providerBody(orProblem(await this.#methods.get(methodUuid(params.paymentProviderId))));
+    return this.#body(orProblem(await this.#methods.get(methodUuid(params.paymentProviderId))));
   }
 
   @Endpoint(updatePaymentProvider)
@@ -130,7 +135,7 @@ export class PaymentProvidersController {
         ...(enabled === undefined ? {} : { enabled }),
       },
     );
-    return audited(orProblem(method));
+    return this.#audited(orProblem(method));
   }
 
   @Endpoint(deletePaymentProvider)

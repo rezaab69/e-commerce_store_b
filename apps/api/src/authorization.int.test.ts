@@ -14,7 +14,7 @@ import {
   type RouteContract,
   storeScopeOf,
 } from '@sb/contracts';
-import { createUuidV7Generator, encodeTypeId } from '@sb/core';
+import { createUuidV7Generator, encodeTypeId, type IdPrefix } from '@sb/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { type Harness, type Merchant, type Person, startHarness } from '../test/api-harness.ts';
@@ -47,6 +47,52 @@ beforeEach(async () => {
 
 const ids = createUuidV7Generator();
 
+/** The resources of the paths, by parameter: none of them exists. */
+const RESOURCES: Readonly<Record<string, IdPrefix>> = {
+  userId: 'usr',
+  invitationId: 'inv',
+  mediaId: 'med',
+  productId: 'prod',
+  variantId: 'var',
+  collectionId: 'col',
+  jobId: 'job',
+  themeId: 'thi',
+  revisionId: 'trev',
+  linkId: 'pvl',
+  publishableKeyId: 'pkey',
+  menuId: 'menu',
+  pageId: 'page',
+  blogId: 'blog',
+  articleId: 'art',
+  domainId: 'dom',
+  redirectId: 'rdr',
+  orderId: 'ord',
+  fulfillmentId: 'ful',
+  customerId: 'cus',
+  segmentId: 'seg',
+  addressId: 'addr',
+  shippingZoneId: 'sz',
+  shippingRateId: 'sr',
+  taxRateId: 'tax',
+  discountId: 'disc',
+  paymentProviderId: 'pm',
+  draftOrderId: 'dord',
+  deliveryOptionId: 'dopt',
+  metafieldDefinitionId: 'mfd',
+  reviewId: 'rev',
+};
+
+/** Parameters that every store has the same values of. */
+const WORDS: Readonly<Record<string, string>> = {
+  key: 'index',
+  policyType: 'refund',
+  type: 'order_confirmation',
+  report: 'sales_by_day',
+  channel: 'google',
+  locale: 'en',
+  documentType: 'invoice',
+};
+
 /**
  * A request to `route` in the merchant's store that has no effect when allowed: identifiers of
  * resources that do not exist, and a body the contract refuses wherever the body has required
@@ -55,34 +101,10 @@ const ids = createUuidV7Generator();
 function requestFor(route: RouteContract): { url: string; body: unknown } {
   const url = route.path.replaceAll(/\{([^}]+)\}/g, (_, name: string) => {
     if (name === 'storeId') return merchant.storeId;
-    if (name === 'userId') return encodeTypeId('usr', ids.next());
-    if (name === 'invitationId') return encodeTypeId('inv', ids.next());
-    if (name === 'mediaId') return encodeTypeId('med', ids.next());
-    if (name === 'productId') return encodeTypeId('prod', ids.next());
-    if (name === 'collectionId') return encodeTypeId('col', ids.next());
-    if (name === 'jobId') return encodeTypeId('job', ids.next());
-    if (name === 'themeId') return encodeTypeId('thi', ids.next());
-    if (name === 'revisionId') return encodeTypeId('trev', ids.next());
-    if (name === 'linkId') return encodeTypeId('pvl', ids.next());
-    if (name === 'publishableKeyId') return encodeTypeId('pkey', ids.next());
-    if (name === 'menuId') return encodeTypeId('menu', ids.next());
-    if (name === 'pageId') return encodeTypeId('page', ids.next());
-    if (name === 'blogId') return encodeTypeId('blog', ids.next());
-    if (name === 'articleId') return encodeTypeId('art', ids.next());
-    if (name === 'domainId') return encodeTypeId('dom', ids.next());
-    if (name === 'redirectId') return encodeTypeId('rdr', ids.next());
-    if (name === 'orderId') return encodeTypeId('ord', ids.next());
-    if (name === 'fulfillmentId') return encodeTypeId('ful', ids.next());
-    if (name === 'customerId') return encodeTypeId('cus', ids.next());
-    if (name === 'addressId') return encodeTypeId('addr', ids.next());
-    if (name === 'shippingZoneId') return encodeTypeId('sz', ids.next());
-    if (name === 'shippingRateId') return encodeTypeId('sr', ids.next());
-    if (name === 'taxRateId') return encodeTypeId('tax', ids.next());
-    if (name === 'discountId') return encodeTypeId('disc', ids.next());
-    if (name === 'paymentProviderId') return encodeTypeId('pm', ids.next());
-    if (name === 'key') return 'index';
-    if (name === 'policyType') return 'refund';
-    if (name === 'type') return 'order_confirmation';
+    const prefix = RESOURCES[name];
+    if (prefix !== undefined) return encodeTypeId(prefix, ids.next());
+    const word = WORDS[name];
+    if (word !== undefined) return word;
     throw new Error(`${route.operationId}: the matrix has no identifier for {${name}}`);
   });
   return { url, body: route.body === undefined ? undefined : {} };
@@ -124,11 +146,7 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
     expect(reply.status, `${operationId} as ${key}`).toBeLessThan(500);
     if (allowed) {
       expect([401, 403], `${operationId} as ${key} is allowed`).not.toContain(reply.status);
-      if (
-        !/\{(userId|invitationId|mediaId|productId|collectionId|jobId|themeId|publishableKeyId|menuId|pageId|blogId|redirectId|domainId|customerId|orderId|shippingZoneId|shippingRateId|taxRateId|discountId|paymentProviderId|fulfillmentId)\}/.test(
-          route.path,
-        )
-      ) {
+      if (!Object.keys(RESOURCES).some((name) => route.path.includes(`{${name}}`))) {
         expect(reply.status, `${operationId} as ${key} enters the store`).not.toBe(404);
       }
     } else {

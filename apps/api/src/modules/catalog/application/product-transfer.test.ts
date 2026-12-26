@@ -56,7 +56,7 @@ describe('importing a product (P2.7.3)', () => {
 
     const again = valueOf(await bed.useCases.importProduct.execute(TEST_STORE, SHIRT));
 
-    expect(again).toEqual({ kind: 'unchanged', productId: created.productId });
+    expect(again).toEqual({ ...created, kind: 'unchanged' });
     expect(valueOf(await bed.useCases.getProduct.execute(created.productId))).toEqual(before);
     expect(bed.products.rows.size).toBe(1);
     expect(bed.events.map(({ kind }) => kind)).toEqual(['created']);
@@ -80,8 +80,12 @@ describe('importing a product (P2.7.3)', () => {
       }),
     );
 
-    expect(outcome).toEqual({ kind: 'updated', productId: created.productId });
     const after = valueOf(await bed.useCases.getProduct.execute(created.productId));
+    expect(outcome).toEqual({
+      kind: 'updated',
+      productId: created.productId,
+      variantIds: after.variants.map(({ id }) => id),
+    });
     expect(after.handle).toBe('linen-shirt');
     expect(after.title).toBe('Linen Shirt II');
     expect(after.variants.map(({ id, priceAmount }) => [id, priceAmount])).toEqual([

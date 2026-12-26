@@ -176,6 +176,9 @@ const productFields = {
   seo: Seo,
   templateSuffix: TemplateSuffix.nullable(),
   publishedAt: Timestamp.nullable().meta({ description: 'When it first became `active`.' }),
+  publishAt: Timestamp.nullable().default(null).meta({
+    description: 'When a draft becomes `active` by itself, within minutes (CAT-012).',
+  }),
   options: z.array(ProductOption),
   createdAt: Timestamp,
   updatedAt: Timestamp,
@@ -218,6 +221,14 @@ const writableFields = {
     .max(PRODUCT_DESCRIPTION_MAX_LENGTH)
     .meta({ description: 'Rich text; sanitized when stored, so read it back.' }),
   status: z.enum(PRODUCT_STATUSES),
+  publishAt: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .meta({
+      description:
+        'When a draft becomes `active` by itself, in the future; `null` for not. Any other status ' +
+        'clears it.',
+    }),
   vendor: ShortText.nullable(),
   productType: ShortText.nullable(),
   tags: z
@@ -251,6 +262,7 @@ export const CreateProductRequest = z
     }),
     descriptionHtml: writableFields.descriptionHtml.optional(),
     status: writableFields.status.default('draft'),
+    publishAt: writableFields.publishAt.optional(),
     vendor: writableFields.vendor.optional(),
     productType: writableFields.productType.optional(),
     tags: writableFields.tags.optional(),
@@ -268,6 +280,7 @@ export const UpdateProductRequest = z
     handle: writableFields.handle.optional(),
     descriptionHtml: writableFields.descriptionHtml.optional(),
     status: writableFields.status.optional(),
+    publishAt: writableFields.publishAt.optional(),
     vendor: writableFields.vendor.optional(),
     productType: writableFields.productType.optional(),
     tags: writableFields.tags.optional(),

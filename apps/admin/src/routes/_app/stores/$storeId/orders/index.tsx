@@ -21,11 +21,12 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ReceiptTextIcon } from 'lucide-react';
-import { type JSX, useId, useMemo } from 'react';
+import { type JSX, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 
 import { customerQuery, ordersQuery, type OrderSummary } from '../../../../../api.ts';
+import { ExportDialog } from '../../../../../bulk/export-dialog.tsx';
 import { customerName } from '../../../../../customers/customer-form.ts';
 import { messageKeyOf, sortKeyOf } from '../../../../../errors.ts';
 import {
@@ -105,16 +106,21 @@ function Orders(): JSX.Element {
   const to = timeZone && search.to ? dayEnd(search.to, timeZone) : undefined;
   const dated = search.from !== undefined || search.to !== undefined;
   const status = search.status ?? 'open';
+  const [exporting, setExporting] = useState(false);
+  // What both the list and its export narrow the orders to.
+  const narrowed = {
+    ...(search.q === undefined ? {} : { q: search.q }),
+    ...(status === 'all' ? {} : { status }),
+    ...(search.payment === undefined ? {} : { financialStatus: search.payment }),
+    ...(search.fulfillment === undefined ? {} : { fulfillmentStatus: search.fulfillment }),
+    ...(search.tag === undefined ? {} : { tag: search.tag }),
+    ...(search.customer === undefined ? {} : { customerId: search.customer }),
+  };
   const orders = useQuery({
     ...ordersQuery(api, store.id, {
       limit: PAGE_SIZE,
       sort: search.sort,
-      ...(search.q === undefined ? {} : { q: search.q }),
-      ...(status === 'all' ? {} : { status }),
-      ...(search.payment === undefined ? {} : { financialStatus: search.payment }),
-      ...(search.fulfillment === undefined ? {} : { fulfillmentStatus: search.fulfillment }),
-      ...(search.tag === undefined ? {} : { tag: search.tag }),
-      ...(search.customer === undefined ? {} : { customerId: search.customer }),
+      ...narrowed,
       ...(from === undefined ? {} : { 'placedAt[gte]': from }),
       ...(to === undefined ? {} : { 'placedAt[lt]': to }),
       ...(search.cursor === undefined ? {} : { cursor: search.cursor }),
@@ -171,7 +177,40 @@ function Orders(): JSX.Element {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title={t('title')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={dated && timeZone === undefined}
+              onClick={() => {
+                setExporting(true);
+              }}
+            >
+              {t('export')}
+            </Button>
+            {can(store, 'orders:write') ? (
+              <Button asChild>
+                <Link to="/stores/$storeId/orders/drafts/new" params={{ storeId: store.id }}>
+                  {t('create')}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+      <ExportDialog
+        store={store}
+        kind="order_export"
+        filters={{
+          ...narrowed,
+          ...(from === undefined ? {} : { placedFrom: from }),
+          ...(to === undefined ? {} : { placedBefore: to }),
+        }}
+        open={exporting}
+        onOpenChange={setExporting}
+      />
       <search className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox

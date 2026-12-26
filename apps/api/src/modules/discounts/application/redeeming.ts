@@ -1,29 +1,36 @@
-// Discount codes on a cart (commerce flows §9): what the cart's codes do to it now, on every
-// recalculation; and the claim of a use when a payment is about to be made (P4-WP7), released if
-// it comes to nothing. Both run in the caller's open unit of work.
+// Discounts on a cart (commerce flows §9): what its code and the store's automatic discounts do to it
+// now, on every recalculation; and the claim of a use when a payment is about to be made (P4-WP7),
+// released if it comes to nothing. Both run in the caller's open unit of work.
 //
 // Limits hold under simultaneous use (DSC-002): a claim locks the discount's row first, so claims
 // of one discount run one after another, each counting what those before it wrote; and the count
 // itself moves in one conditional update. The lock is held until the caller's unit ends, so a
-// checkout claims last, after everything that can fail or wait.
+// checkout claims last, after everything that can fail or wait, and always in the order of the
+// identifiers, so that two checkouts with the same discounts never wait for each other.
 import { type AppError, err, type Money, ok, type Result, type Uuid } from '@sb/core';
-import { multiplyMoney, type PricingDiscount, sumMoney } from '@sb/pricing';
+import { multiplyMoney, type PricingDiscount, sumMoney, unitsGot } from '@sb/pricing';
 
+import { combined } from '../domain/combining.ts';
 import {
   type Basket,
   type Discount,
   type DiscountEvaluation,
   type DiscountRefusal,
+  type DiscountTarget,
   evaluateDiscount,
+  isAutomatic,
   refusalError,
+  stateOf,
 } from '../domain/discount.ts';
 import type { DiscountDependencies } from './ports.ts';
 import { pricingDiscountOf } from './pricing.ts';
 
-/** A code of a cart, and what it does. */
-export interface EvaluatedCode {
-  /** As the merchant writes it; as the cart has it once the discount is gone. */
-  readonly code: string;
+/** A discount of a cart, by its code or automatic, and what it does. */
+export interface EvaluatedDiscount {
+  /** `null` once the discount is gone. */
+  readonly id: Uuid | null;
+  /** As the merchant writes it, or as the cart has it; `null` for an automatic one. */
+  readonly code: string | null;
   readonly title: string;
   readonly kind: Discount['value']['kind'] | null;
   /** For the totals engine; `null` when it does not apply. */
@@ -32,39 +39,112 @@ export interface EvaluatedCode {
   readonly refusal: DiscountRefusal | null;
 }
 
-type RedeemingDependencies = Pick<DiscountDependencies, 'clock' | 'discounts' | 'catalog'>;
+type RedeemingDependencies = Pick<
+  DiscountDependencies,
+  'clock' | 'discounts' | 'catalog' | 'audience'
+>;
 
 const NEVER_USED = { own: false, byCustomer: 0 };
 
+const collectionsIn = (target: DiscountTarget): readonly Uuid[] =>
+  target.type === 'collections' ? target.ids : [];
+
+/** Every collection the discounts name, as bought or as got. */
+const collectionsNamed = (discounts: readonly Discount[]): readonly Uuid[] => [
+  ...new Set(
+    discounts.flatMap(({ target, value }) => [
+      ...collectionsIn(target),
+      ...(value.kind === 'buy_x_get_y' ? collectionsIn(value.get) : []),
+    ]),
+  ),
+];
+
+/** What the discounts are evaluated against: asked once for all of them. */
+interface BasketFacts {
+  readonly collections: ReadonlyMap<Uuid, ReadonlySet<Uuid>>;
+  readonly segments: ReadonlySet<Uuid>;
+  readonly subtotal: Money;
+}
+
+async function factsFor(
+  { catalog, audience }: RedeemingDependencies,
+  discounts: readonly Discount[],
+  { customerId, currency, lines }: Basket,
+): Promise<BasketFacts> {
+  const named = collectionsNamed(discounts);
+  const among = [
+    ...new Set(
+      discounts.flatMap(({ eligibility }) =>
+        eligibility.type === 'segments' ? eligibility.ids : [],
+      ),
+    ),
+  ];
+  return {
+    collections:
+      named.length === 0
+        ? new Map()
+        : await catalog.membershipsOf([...new Set(lines.map(({ productId }) => productId))], named),
+    segments:
+      customerId === null || among.length === 0
+        ? new Set()
+        : await audience.segmentsOf(customerId, among),
+    subtotal: sumMoney(
+      currency,
+      lines.map(({ unitPrice, quantity }) => multiplyMoney(unitPrice, quantity)),
+    ),
+  };
+}
+
+function isMember({ eligibility }: Discount, basket: Basket, { segments }: BasketFacts): boolean {
+  if (eligibility.type === 'everyone') return true;
+  if (eligibility.type === 'segments') return eligibility.ids.some((id) => segments.has(id));
+  return basket.customerId !== null && eligibility.ids.includes(basket.customerId);
+}
+
 async function evaluate(
-  { clock, discounts, catalog }: RedeemingDependencies,
+  { clock, discounts }: RedeemingDependencies,
   discount: Discount | null,
   basket: Basket,
+  facts: BasketFacts,
+  claiming = false,
 ): Promise<{ readonly own: boolean; readonly evaluation: DiscountEvaluation }> {
-  const uses = discount === null ? NEVER_USED : await discounts().usesOf(discount.id, basket);
-  const collections =
-    discount?.target.type === 'collections'
-      ? await catalog.membershipsOf(
-          [...new Set(basket.lines.map(({ productId }) => productId))],
-          discount.target.ids,
-        )
-      : new Map<Uuid, ReadonlySet<Uuid>>();
+  // Only a discount with a limit has uses to ask for; the claim asks for every one's.
+  const isLimited =
+    discount !== null && (discount.usageLimit !== null || discount.usageLimitPerCustomer !== null);
+  const uses =
+    discount !== null && (isLimited || claiming)
+      ? await discounts().usesOf(discount.id, basket)
+      : NEVER_USED;
   const total = (discount?.usedCount ?? 0) - (uses.own ? 1 : 0);
   return {
     own: uses.own,
     evaluation: evaluateDiscount(discount, basket, {
       use: { total, byCustomer: uses.byCustomer },
-      collections,
-      subtotal: sumMoney(
-        basket.currency,
-        basket.lines.map(({ unitPrice, quantity }) => multiplyMoney(unitPrice, quantity)),
-      ),
+      collections: facts.collections,
+      isMember: discount !== null && isMember(discount, basket, facts),
+      isOfferMet: ({ buyQuantity, getQuantity }, buy, get) =>
+        unitsGot({ buyQuantity, getQuantity, maxApplications: null, buy, get }, basket.lines).size >
+        0,
+      subtotal: facts.subtotal,
       now: clock.now(),
     }),
   };
 }
 
-/** For the cart: what its codes do to it as it is now. */
+const refusedAs = (
+  discount: Discount | null,
+  code: string,
+  refusal: DiscountRefusal,
+): EvaluatedDiscount => ({
+  id: discount?.id ?? null,
+  code: discount?.code ?? code,
+  title: discount?.title ?? '',
+  kind: discount?.value.kind ?? null,
+  pricing: null,
+  refusal,
+});
+
+/** For the cart: what its codes and the store's automatic discounts do to it as it is now. */
 export class CartDiscounts {
   readonly #deps: RedeemingDependencies;
 
@@ -72,21 +152,52 @@ export class CartDiscounts {
     this.#deps = deps;
   }
 
-  async evaluate(codes: readonly string[], basket: Basket): Promise<readonly EvaluatedCode[]> {
-    const evaluated: EvaluatedCode[] = [];
-    for (const code of codes) {
-      const discount = await this.#deps.discounts().findByCode(code);
-      const { evaluation } = await evaluate(this.#deps, discount, basket);
-      evaluated.push({
-        code: discount?.code ?? code,
-        title: discount?.title ?? '',
-        kind: discount?.value.kind ?? null,
-        pricing:
-          discount !== null && evaluation.applicable
-            ? pricingDiscountOf(discount, evaluation.target, basket.currency)
-            : null,
-        refusal: evaluation.applicable ? null : evaluation.refusal,
-      });
+  /**
+   * Every code of the cart, those that do not apply with why, and the automatic discounts that do.
+   * What applies applies together: the codes first, then the automatic ones by priority.
+   */
+  async evaluate(codes: readonly string[], basket: Basket): Promise<readonly EvaluatedDiscount[]> {
+    if (basket.lines.length === 0 && codes.length === 0) return [];
+    const repository = this.#deps.discounts();
+    const entered = await Promise.all(
+      codes.map(async (code) => ({ code, discount: await repository.findByCode(code) })),
+    );
+    const automatic =
+      basket.lines.length === 0 ? [] : await repository.automatic(this.#deps.clock.now());
+    const tried: { readonly code: string; readonly discount: Discount | null }[] = [
+      ...entered,
+      ...automatic.map((discount) => ({ code: '', discount })),
+    ];
+    const known = tried.flatMap(({ discount }) => discount ?? []);
+    const facts = await factsFor(this.#deps, known, basket);
+    const evaluated: EvaluatedDiscount[] = [];
+    const applicable: {
+      readonly discount: Discount;
+      readonly pools: Extract<DiscountEvaluation, { applicable: true }>;
+    }[] = [];
+    for (const { code, discount } of tried) {
+      const { evaluation } = await evaluate(this.#deps, discount, basket, facts);
+      if (evaluation.applicable && discount !== null) {
+        applicable.push({ discount, pools: evaluation });
+      } else if (!evaluation.applicable && code !== '') {
+        evaluated.push(refusedAs(discount, code, evaluation.refusal));
+      }
+    }
+    const together = new Set(combined(applicable));
+    for (const entry of applicable) {
+      const { discount, pools } = entry;
+      if (together.has(entry)) {
+        evaluated.push({
+          id: discount.id,
+          code: isAutomatic(discount) ? null : discount.code,
+          title: discount.title,
+          kind: discount.value.kind,
+          pricing: pricingDiscountOf(discount, pools, basket.currency),
+          refusal: null,
+        });
+      } else if (!isAutomatic(discount)) {
+        evaluated.push(refusedAs(discount, discount.code, { reason: 'not_combinable' }));
+      }
     }
     return evaluated;
   }
@@ -94,7 +205,8 @@ export class CartDiscounts {
   /** The code as the merchant writes it when it applies to the basket, or why it does not. */
   async check(code: string, basket: Basket): Promise<Result<string, AppError>> {
     const discount = await this.#deps.discounts().findByCode(code);
-    const { evaluation } = await evaluate(this.#deps, discount, basket);
+    const facts = await factsFor(this.#deps, discount === null ? [] : [discount], basket);
+    const { evaluation } = await evaluate(this.#deps, discount, basket, facts);
     return evaluation.applicable
       ? ok(discount?.code ?? code)
       : err(refusalError(evaluation.refusal));
@@ -110,20 +222,30 @@ export class DiscountRedemptions {
   }
 
   /**
-   * Claims a use of `code` for the basket, which takes `amount` off it. Checks everything again
-   * under the discount's lock. A cart that has claimed it already keeps its one use, which is
-   * written anew. Answers the discount, or `discount_not_applicable` with nothing claimed.
+   * Claims a use of each discount for the basket, which it takes `amount` off. Checks everything
+   * again under the discounts' locks. A cart that has claimed one already keeps its one use, which
+   * is written anew. The first that no longer applies is answered as `discount_not_applicable`: the
+   * caller's unit then takes the others back.
    */
-  async claim(code: string, basket: Basket, amount: Money): Promise<Result<Uuid, AppError>> {
+  async claim(
+    claims: readonly { readonly id: Uuid; readonly amount: Money }[],
+    basket: Basket,
+  ): Promise<Result<null, AppError>> {
+    for (const { id, amount } of claims.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+      const claimed = await this.#claim(id, basket, amount);
+      if (!claimed.ok) return claimed;
+    }
+    return ok(null);
+  }
+
+  async #claim(id: Uuid, basket: Basket, amount: Money): Promise<Result<null, AppError>> {
     const repository = this.#deps.discounts();
-    const found = await repository.findByCode(code);
-    const discount = found === null ? null : await repository.find(found.id, { lock: true });
-    const { own, evaluation } = await evaluate(this.#deps, discount, basket);
+    const discount = await repository.find(id, { lock: true });
+    const facts = await factsFor(this.#deps, discount === null ? [] : [discount], basket);
+    const { own, evaluation } = await evaluate(this.#deps, discount, basket, facts, true);
     if (!evaluation.applicable) return err(refusalError(evaluation.refusal));
-    // What was refused as not found has no discount.
-    if (discount === null) throw new Error('A discount that does not exist was applicable');
     const redemption = {
-      discountId: discount.id,
+      discountId: id,
       cartId: basket.cartId,
       customerId: basket.customerId,
       email: basket.email,
@@ -131,16 +253,24 @@ export class DiscountRedemptions {
     };
     if (own) {
       await repository.updateRedemption(redemption);
-      return ok(discount.id);
+      return ok(null);
     }
-    if (!(await repository.take(discount.id))) {
+    if (!(await repository.take(id))) {
       return err(refusalError({ reason: 'usage_limit_reached' }));
     }
     await repository.insertRedemption(
       { ...redemption, id: this.#deps.ids.next() },
       this.#deps.clock.now(),
     );
-    return ok(discount.id);
+    return ok(null);
+  }
+
+  /** The code as the merchant writes it, while a cart could use it; whether one may is its own. */
+  async offered(code: string): Promise<string | null> {
+    const discount = await this.#deps.discounts().findByCode(code);
+    if (discount === null || stateOf(discount, this.#deps.clock.now()) !== 'active') return null;
+    const { usageLimit, usedCount } = discount;
+    return usageLimit !== null && usedCount >= usageLimit ? null : discount.code;
   }
 
   /** Gives back what the cart claimed and no order has; nothing when it claimed nothing. */

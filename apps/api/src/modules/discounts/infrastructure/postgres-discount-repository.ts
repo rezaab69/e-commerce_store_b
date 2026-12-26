@@ -1,8 +1,15 @@
 // `tenant.discounts`, `tenant.discount_targets` and `tenant.discount_redemptions` (data model §7), in
-// the open unit of work of a store. A discount without a code (automatic, P6) is never found here.
+// the open unit of work of a store, with the tables of what is got and of whom a discount is for.
 // `used_count` moves only with the redemptions it counts.
 import type { Uuid } from '@sb/core';
-import { discountRedemptions, discounts, discountTargets } from '@sb/db';
+import {
+  discountCustomers,
+  discountGetTargets,
+  discountRedemptions,
+  discounts,
+  discountSegments,
+  discountTargets,
+} from '@sb/db';
 import {
   and,
   asc,
@@ -21,6 +28,7 @@ import {
 } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
+import { containing } from '../../../runtime/database/like.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
@@ -29,13 +37,39 @@ import type {
   Redeemer,
   Redemption,
 } from '../application/ports.ts';
-import type { Discount, DiscountTarget, DiscountValue } from '../domain/discount.ts';
+import {
+  type Discount,
+  type DiscountTarget,
+  type DiscountValue,
+  type Eligibility,
+  isAutomatic,
+} from '../domain/discount.ts';
 
 type DiscountRow = typeof discounts.$inferSelect;
 
-/** Verified boundary: `discounts_value_check` keeps each kind's own value. */
-function valueOf({ kind, percentageBps, amount }: DiscountRow): DiscountValue {
+/** What a discount's other tables hold, in the order the merchant chose. */
+interface Named {
+  readonly targets: readonly Uuid[];
+  readonly gets: readonly Uuid[];
+  readonly who: readonly Uuid[];
+}
+
+const scopeOf = (type: DiscountTarget['type'], ids: readonly Uuid[]): DiscountTarget =>
+  type === 'order' ? { type } : { type, ids };
+
+/** Verified boundary: the checks of the table keep each kind's own value. */
+function valueOf(row: DiscountRow, gets: readonly Uuid[]): DiscountValue {
+  const { kind, percentageBps, amount } = row;
   switch (kind) {
+    case 'buy_x_get_y':
+      return {
+        kind,
+        buyQuantity: row.buyQuantity ?? 1,
+        getQuantity: row.getQuantity ?? 1,
+        get: scopeOf(row.getAppliesTo ?? 'order', gets),
+        percentageBps: percentageBps ?? 0,
+        maxUsesPerOrder: row.maxUsesPerOrder,
+      };
     case 'percentage':
       return { kind, percentageBps: percentageBps ?? 0 };
     case 'fixed_amount':
@@ -45,16 +79,18 @@ function valueOf({ kind, percentageBps, amount }: DiscountRow): DiscountValue {
   }
 }
 
-function discountOf(row: DiscountRow, targetIds: readonly Uuid[]): Discount {
-  const target: DiscountTarget =
-    row.appliesTo === 'order' ? { type: 'order' } : { type: row.appliesTo, ids: targetIds };
+function discountOf(row: DiscountRow, { targets, gets, who }: Named): Discount {
+  const eligibility: Eligibility =
+    row.eligibility === 'everyone'
+      ? { type: row.eligibility }
+      : { type: row.eligibility, ids: who };
   return {
     // Verified boundary: identifiers are the UUIDs the database holds.
     id: row.id as Uuid,
     code: row.code ?? '',
     title: row.title,
-    value: valueOf(row),
-    target,
+    value: valueOf(row, gets),
+    target: scopeOf(row.appliesTo, targets),
     minSubtotalAmount: row.minSubtotalAmount,
     minQuantity: row.minQuantity,
     usageLimit: row.usageLimit,
@@ -62,6 +98,9 @@ function discountOf(row: DiscountRow, targetIds: readonly Uuid[]): Discount {
     startsAt: row.startsAt,
     endsAt: row.endsAt,
     enabled: row.status === 'active',
+    priority: row.priority,
+    combinesWith: row.combinesWith,
+    eligibility,
     usedCount: row.usedCount,
     version: row.version,
     createdAt: row.createdAt,
@@ -72,13 +111,22 @@ function discountOf(row: DiscountRow, targetIds: readonly Uuid[]): Discount {
 /** What a merchant's change may write: everything but the count of uses. */
 function writableOf(discount: Discount) {
   const { value, target } = discount;
+  const offer = value.kind === 'buy_x_get_y' ? value : null;
   return {
-    code: discount.code,
+    code: isAutomatic(discount) ? null : discount.code,
     title: discount.title,
     kind: value.kind,
-    percentageBps: value.kind === 'percentage' ? value.percentageBps : null,
+    percentageBps:
+      value.kind === 'percentage' ? value.percentageBps : (offer?.percentageBps ?? null),
     amount: value.kind === 'fixed_amount' ? value.amount : null,
     appliesTo: target.type,
+    buyQuantity: offer?.buyQuantity ?? null,
+    getQuantity: offer?.getQuantity ?? null,
+    getAppliesTo: offer?.get.type ?? null,
+    maxUsesPerOrder: offer?.maxUsesPerOrder ?? null,
+    priority: discount.priority,
+    combinesWith: [...discount.combinesWith],
+    eligibility: discount.eligibility.type,
     minSubtotalAmount: discount.minSubtotalAmount,
     minQuantity: discount.minQuantity,
     usageLimit: discount.usageLimit,
@@ -91,9 +139,16 @@ function writableOf(discount: Discount) {
   };
 }
 
-/** A `LIKE` pattern that finds `text` anywhere: `%`, `_` and `\` in it match themselves. */
-function containing(text: string): string {
-  return `%${text.replaceAll(/[\\%_]/g, String.raw`\$&`)}%`;
+/** What each discount names, in the order of the rows. */
+function grouped(
+  rows: readonly { readonly discountId: string; readonly named: string }[],
+): ReadonlyMap<string, Uuid[]> {
+  const found = new Map<string, Uuid[]>();
+  for (const { discountId, named } of rows) {
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    found.set(discountId, [...(found.get(discountId) ?? []), named as Uuid]);
+  }
+  return found;
 }
 
 /** `stateOf` of the domain, as a condition. */
@@ -109,27 +164,70 @@ function inState({ state, now }: DiscountListQuery): SQL | undefined {
 }
 
 class PostgresDiscountRepository extends TenantRepository implements DiscountRepository {
-  async #withTargets(rows: readonly DiscountRow[]): Promise<readonly Discount[]> {
-    const targeted = rows.filter(({ appliesTo }) => appliesTo !== 'order').map(({ id }) => id);
-    const targets = new Map<string, Uuid[]>();
-    if (targeted.length > 0) {
-      const found = await this.tx
-        .select()
-        .from(discountTargets)
-        .where(
-          and(this.ofStore(discountTargets.storeId), inArray(discountTargets.discountId, targeted)),
-        )
+  async #withNamed(rows: readonly DiscountRow[]): Promise<readonly Discount[]> {
+    const idsWhere = (test: (row: DiscountRow) => boolean) => rows.filter(test).map(({ id }) => id);
+    const [targets, gets, segments, people] = await Promise.all([
+      this.#targetsIn(
+        discountTargets,
+        idsWhere(({ appliesTo }) => appliesTo !== 'order'),
+      ),
+      this.#targetsIn(
+        discountGetTargets,
+        idsWhere(({ getAppliesTo }) => getAppliesTo !== null && getAppliesTo !== 'order'),
+      ),
+      this.#segmentsOf(idsWhere(({ eligibility }) => eligibility === 'segments')),
+      this.#customersOf(idsWhere(({ eligibility }) => eligibility === 'customers')),
+    ]);
+    return rows.map((row) =>
+      discountOf(row, {
+        targets: targets.get(row.id) ?? [],
+        gets: gets.get(row.id) ?? [],
+        who: (row.eligibility === 'segments' ? segments : people).get(row.id) ?? [],
+      }),
+    );
+  }
+
+  async #targetsIn(
+    table: typeof discountTargets | typeof discountGetTargets,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, Uuid[]>> {
+    if (ids.length === 0) return new Map();
+    return grouped(
+      await this.tx
+        .select({ discountId: table.discountId, named: table.targetId })
+        .from(table)
+        .where(and(this.ofStore(table.storeId), inArray(table.discountId, [...ids])))
         // In the order the merchant chose them: identifiers are written in it.
-        .orderBy(asc(discountTargets.id));
-      for (const { discountId, targetId } of found) {
-        targets.set(discountId, [...(targets.get(discountId) ?? []), targetId as Uuid]);
-      }
-    }
-    return rows.map((row) => discountOf(row, targets.get(row.id) ?? []));
+        .orderBy(asc(table.id)),
+    );
+  }
+
+  async #segmentsOf(ids: readonly string[]): Promise<ReadonlyMap<string, Uuid[]>> {
+    if (ids.length === 0) return new Map();
+    const table = discountSegments;
+    return grouped(
+      await this.tx
+        .select({ discountId: table.discountId, named: table.segmentId })
+        .from(table)
+        .where(and(this.ofStore(table.storeId), inArray(table.discountId, [...ids])))
+        .orderBy(asc(table.id)),
+    );
+  }
+
+  async #customersOf(ids: readonly string[]): Promise<ReadonlyMap<string, Uuid[]>> {
+    if (ids.length === 0) return new Map();
+    const table = discountCustomers;
+    return grouped(
+      await this.tx
+        .select({ discountId: table.discountId, named: table.customerId })
+        .from(table)
+        .where(and(this.ofStore(table.storeId), inArray(table.discountId, [...ids])))
+        .orderBy(asc(table.id)),
+    );
   }
 
   async #one(rows: readonly DiscountRow[]): Promise<Discount | null> {
-    const [discount] = await this.#withTargets(rows);
+    const [discount] = await this.#withNamed(rows);
     return discount ?? null;
   }
 
@@ -143,7 +241,11 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       .where(
         and(
           this.ofStore(discounts.storeId),
-          isNotNull(discounts.code),
+          query.automatic === null
+            ? undefined
+            : query.automatic
+              ? isNull(discounts.code)
+              : isNotNull(discounts.code),
           keysetAfter(
             sort,
             direction,
@@ -160,14 +262,14 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       )
       .orderBy(...keysetOrder(sort, direction))
       .limit(query.limit);
-    return this.#withTargets(rows);
+    return this.#withNamed(rows);
   }
 
   async find(id: Uuid, { lock }: { readonly lock: boolean }): Promise<Discount | null> {
     const query = this.tx
       .select()
       .from(discounts)
-      .where(and(this.ofStore(discounts.storeId), eq(discounts.id, id), isNotNull(discounts.code)));
+      .where(and(this.ofStore(discounts.storeId), eq(discounts.id, id)));
     return this.#one(lock ? await query.for('update') : await query);
   }
 
@@ -180,17 +282,79 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
     );
   }
 
-  async #insertTargets({ id, target }: Discount): Promise<void> {
-    if (target.type === 'order') return;
-    const targetType = target.type === 'products' ? ('product' as const) : ('collection' as const);
-    await this.tx.insert(discountTargets).values(
-      target.ids.map((targetId) => ({
-        storeId: this.storeId,
-        discountId: id,
-        targetType,
-        targetId,
-      })),
+  async automatic(now: Date): Promise<readonly Discount[]> {
+    return this.#withNamed(
+      await this.tx
+        .select()
+        .from(discounts)
+        .where(
+          and(
+            this.ofStore(discounts.storeId),
+            isNull(discounts.code),
+            eq(discounts.status, 'active'),
+            lte(discounts.startsAt, now),
+            or(isNull(discounts.endsAt), gt(discounts.endsAt, now)),
+          ),
+        )
+        .orderBy(asc(discounts.priority), asc(discounts.id)),
     );
+  }
+
+  async countAutomatic(except: Uuid | null): Promise<number> {
+    const [row] = await this.tx
+      .select({ automatic: count() })
+      .from(discounts)
+      .where(
+        and(
+          this.ofStore(discounts.storeId),
+          isNull(discounts.code),
+          eq(discounts.status, 'active'),
+          except === null ? undefined : ne(discounts.id, except),
+        ),
+      );
+    return row?.automatic ?? 0;
+  }
+
+  /** What the discount names in its other tables. */
+  async #insertNamed({ id, target, value, eligibility }: Discount): Promise<void> {
+    const own = { storeId: this.storeId, discountId: id };
+    const targetsOf = (scope: DiscountTarget) =>
+      scope.type === 'order'
+        ? []
+        : scope.ids.map((targetId) => ({
+            ...own,
+            targetType: scope.type === 'products' ? ('product' as const) : ('collection' as const),
+            targetId,
+          }));
+    const [bought, got] = [
+      targetsOf(target),
+      targetsOf(value.kind === 'buy_x_get_y' ? value.get : { type: 'order' }),
+    ];
+    if (bought.length > 0) await this.tx.insert(discountTargets).values(bought);
+    if (got.length > 0) await this.tx.insert(discountGetTargets).values(got);
+    if (eligibility.type === 'segments') {
+      await this.tx
+        .insert(discountSegments)
+        .values(eligibility.ids.map((segmentId) => ({ ...own, segmentId })));
+    }
+    if (eligibility.type === 'customers') {
+      await this.tx
+        .insert(discountCustomers)
+        .values(eligibility.ids.map((customerId) => ({ ...own, customerId })));
+    }
+  }
+
+  async #deleteNamed(discountId: Uuid): Promise<void> {
+    for (const table of [
+      discountTargets,
+      discountGetTargets,
+      discountSegments,
+      discountCustomers,
+    ]) {
+      await this.tx
+        .delete(table)
+        .where(and(this.ofStore(table.storeId), eq(table.discountId, discountId)));
+    }
   }
 
   async insert(discount: Discount): Promise<boolean> {
@@ -206,7 +370,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       .onConflictDoNothing({ target: [discounts.storeId, discounts.code] })
       .returning({ id: discounts.id });
     if (inserted.length === 0) return false;
-    await this.#insertTargets(discount);
+    await this.#insertNamed(discount);
     return true;
   }
 
@@ -223,12 +387,8 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       if (violates(error, 'discounts_store_id_code_key')) return false;
       throw error;
     }
-    await this.tx
-      .delete(discountTargets)
-      .where(
-        and(this.ofStore(discountTargets.storeId), eq(discountTargets.discountId, discount.id)),
-      );
-    await this.#insertTargets(discount);
+    await this.#deleteNamed(discount.id);
+    await this.#insertNamed(discount);
     return true;
   }
 

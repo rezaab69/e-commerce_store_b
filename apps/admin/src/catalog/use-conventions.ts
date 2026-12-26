@@ -5,7 +5,7 @@ import { useLocale } from 'use-intl';
 
 import { generalSettingsQuery, type MeStore } from '../api.ts';
 import { can } from '../shell/navigation.ts';
-import { useStoreCurrency } from '../stores/use-store-formatters.ts';
+import { useStoreCurrency, useStoreDetails } from '../stores/use-store-formatters.ts';
 import type { Conventions } from './product-form.ts';
 
 /**
@@ -17,11 +17,15 @@ export function useCatalogConventions(store: MeStore): Conventions | null {
   const locale = useLocale();
   const { api } = useRouteContext({ from: '/_app/stores/$storeId' });
   const currency = useStoreCurrency();
+  const timeZone = useStoreDetails().data?.timezone;
   const readsSettings = can(store, 'settings:read');
   const settings = useQuery({ ...generalSettingsQuery(api, store.id), enabled: readsSettings });
   const weightUnit = readsSettings ? settings.data?.weightUnit : 'g';
   return useMemo(
-    () => (currency === null || weightUnit === undefined ? null : { locale, currency, weightUnit }),
-    [locale, currency, weightUnit],
+    () =>
+      currency === null || weightUnit === undefined || timeZone === undefined
+        ? null
+        : { locale, currency, weightUnit, timeZone },
+    [locale, currency, weightUnit, timeZone],
   );
 }

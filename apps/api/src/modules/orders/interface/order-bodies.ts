@@ -79,6 +79,7 @@ export function storefrontOrderBody(
     phone: order.phone,
     note: order.note,
     lines: lines.map((line) => ({
+      variantId: encodeTypeId(ID_PREFIXES.variant, line.variantId),
       title: line.title,
       variantTitle: line.variantTitle,
       quantity: line.quantity,
@@ -95,7 +96,14 @@ export function storefrontOrderBody(
       amount: inMoney(amount),
     })),
     shipping:
-      shipping === null ? null : { title: shipping.title, amount: inMoney(shipping.amount) },
+      shipping === null
+        ? null
+        : {
+            title: shipping.title,
+            amount: inMoney(shipping.amount),
+            method: shipping.method,
+            instructions: shipping.instructions,
+          },
     taxes: taxesByRate(whole.taxes, currency),
     totals: {
       subtotal: inMoney(order.amounts.subtotal),
@@ -182,7 +190,7 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
   const inMoney = (amount: number) => ({ amount, currency });
   const itemCount = lines.reduce((units, { quantity }) => units + quantity, 0);
   return {
-    ...orderSummaryBody({ ...order, itemCount }),
+    ...orderSummaryBody({ ...order, itemCount, deliveryMethod: shipping?.method ?? null }),
     phone: order.phone,
     locale: order.locale,
     note: order.note,
@@ -201,6 +209,7 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
       fulfillableQuantity: order.status === 'open' ? fulfillableOf(line) : 0,
       properties: line.properties.map(({ name, value }) => ({ name, value })),
       requiresShipping: line.requiresShipping,
+      isCustom: line.isCustom,
       unitPrice: inMoney(line.unitPrice),
       subtotal: inMoney(line.subtotal),
       discount: inMoney(line.discount),
@@ -221,6 +230,8 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
         ? null
         : {
             title: shipping.title,
+            method: shipping.method,
+            instructions: shipping.instructions,
             amount: inMoney(shipping.amount),
             discount: inMoney(shipping.discount),
             tax: inMoney(shipping.tax),
@@ -288,8 +299,16 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
     })),
     cancelledAt: order.cancelledAt?.toISOString() ?? null,
     cancelReason: order.cancelReason,
+    paymentAction: order.paymentAction,
+    captureBefore: view.heldUntil?.toISOString() ?? null,
     actions: [
-      ...afterSaleActionsOf(view, { captured: capturedOf(view), refunded: order.refunded }),
+      ...afterSaleActionsOf(
+        { ...view, paymentAction: order.paymentAction },
+        {
+          captured: capturedOf(view),
+          refunded: order.refunded,
+        },
+      ),
     ],
     updatedAt: order.updatedAt.toISOString(),
   };
@@ -322,7 +341,7 @@ export function orderEventBody(
   };
 }
 
-export function ownOrderBody(order: OrderRecord, statusToken: string): OwnOrderBody {
+export function ownOrderBody(order: ListedOrder, statusToken: string): OwnOrderBody {
   return {
     name: order.name,
     statusToken,
@@ -330,6 +349,7 @@ export function ownOrderBody(order: OrderRecord, statusToken: string): OwnOrderB
     status: order.status,
     financialStatus: order.financialStatus,
     fulfillmentStatus: order.fulfillmentStatus,
+    deliveryMethod: order.deliveryMethod,
     total: { amount: order.amounts.total, currency: order.currencyCode },
   };
 }

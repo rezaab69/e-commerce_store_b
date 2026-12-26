@@ -565,6 +565,12 @@ describe('what an order’s provider can give back (P4.9.3)', () => {
       refunds: 'none',
       reason: 'window_closed',
     });
+    // The merchant gives the money back in its panel, and records it.
+    const byHand = bedWith('zibal', ['capture']);
+    expect(await byHand.orderPayments.standing(ORDER, 'EUR')).toMatchObject({
+      refunds: 'none',
+      reason: 'not_offered',
+    });
     const parted = bedWith('zarinpal', ['capture', 'refund']);
     expect(await parted.orderPayments.standing(ORDER, 'EUR')).toMatchObject({
       refunds: 'none',

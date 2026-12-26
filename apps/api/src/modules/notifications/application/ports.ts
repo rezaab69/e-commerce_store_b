@@ -3,11 +3,12 @@
 import type { Clock, IdGenerator, Uuid } from '@sb/core';
 
 import type { NotificationType, StoreLook } from '../domain/notification.ts';
+import type { TemplateRepository } from './templates.ts';
 
 type EmailStatus = 'queued' | 'sending' | 'sent' | 'failed' | 'bounced' | 'complained';
 
 interface RelatedTo {
-  readonly type: 'order' | 'sign_in_code' | 'form_submission';
+  readonly type: 'order' | 'sign_in_code' | 'form_submission' | 'cart' | 'low_stock';
   readonly id: Uuid;
 }
 
@@ -24,6 +25,8 @@ export interface EmailRecord {
   readonly related: RelatedTo | null;
   /** The shipment or the refund of the order. */
   readonly detailId: Uuid | null;
+  /** The language of a test. */
+  readonly locale: string | null;
   readonly createdAt: Date;
   readonly sentAt: Date | null;
 }
@@ -32,6 +35,7 @@ export type NewEmail = Pick<
   EmailRecord,
   'id' | 'type' | 'isTest' | 'toEmail' | 'related' | 'detailId'
 > & {
+  readonly locale?: string;
   /** What may be sent once: the event and the recipient, never their address. */
   readonly dedupeKey: string;
 };
@@ -86,10 +90,20 @@ export interface EmailLog {
   deleteBefore(before: Date, limit: number): Promise<number>;
 }
 
+/** What a member of staff can be told of (NTF-004); `null` while they have not chosen. */
+export interface Choices {
+  readonly newOrder: boolean | null;
+  readonly lowStock: boolean | null;
+}
+
 export interface Preferences {
   /** Who chose, and what. */
-  newOrder(): Promise<ReadonlyMap<Uuid, boolean>>;
-  setNewOrder(userId: Uuid, wanted: boolean, now: Date): Promise<void>;
+  all(): Promise<ReadonlyMap<Uuid, Choices>>;
+  set(
+    userId: Uuid,
+    chosen: { readonly newOrder: boolean; readonly lowStock?: boolean | undefined },
+    now: Date,
+  ): Promise<void>;
 }
 
 /** Hands an email of the log to the worker. */
@@ -118,6 +132,7 @@ export interface NotificationDependencies {
   readonly ids: IdGenerator;
   readonly emails: () => EmailLog;
   readonly preferences: () => Preferences;
+  readonly templates: () => TemplateRepository;
   readonly requests: EmailRequests;
   readonly stores: StoreSource;
 }

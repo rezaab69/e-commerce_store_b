@@ -222,6 +222,113 @@ export const deleteShippingRate = defineRoute({
   responses: { 204: null, ...refusals },
 });
 
+export const DeliveryOptionId = typeIdSchema('deliveryOption');
+export const DELIVERY_OPTIONS_MAX = 50;
+export const DELIVERY_OPTION_KINDS = ['pickup', 'local_delivery'] as const;
+export const DELIVERY_INSTRUCTIONS_MAX_LENGTH = 1_000;
+
+const place = z.string().trim().min(1).max(100);
+
+const optionFields = {
+  name: name.meta({ description: 'What the shopper chooses, such as `Collect in store`.' }),
+  price: Price,
+  instructions: z
+    .string()
+    .trim()
+    .max(DELIVERY_INSTRUCTIONS_MAX_LENGTH)
+    .meta({
+      description:
+        'Plain text: where and when to collect, or when it is brought. In the checkout, on the ' +
+        'order and in its emails.',
+    }),
+  countryCode: z.union([z.literal(''), z.string().regex(/^[A-Z]{2}$/)]).meta({
+    description: 'Of a delivery’s area; empty for a pickup, which is offered everywhere.',
+  }),
+  regionCode: z.string().max(100).meta({ description: 'Empty for the whole country.' }),
+  cities: z.array(place).max(200).meta({ description: 'Empty for every city of the area.' }),
+  postalPrefixes: z.array(place).max(500).meta({
+    description: 'What the postal codes of the area begin with; empty for all.',
+  }),
+  minOrderAmount: z.int().min(0).max(AMOUNT_MAX).meta({
+    description: 'Offered for goods worth this much after discounts, in minor units.',
+  }),
+  isActive: z.boolean(),
+};
+
+export const DeliveryOption = z
+  .object({ id: DeliveryOptionId, kind: z.enum(DELIVERY_OPTION_KINDS), ...optionFields })
+  .meta({ id: 'DeliveryOption', description: 'A way to get an order without a parcel (FUL-004).' });
+
+const OPTIONS = '/admin/v1/stores/{storeId}/shipping/delivery-options';
+const OPTION = `${OPTIONS}/{deliveryOptionId}`;
+const optionParams = z.object({ storeId: StoreId, deliveryOptionId: DeliveryOptionId });
+
+export const listDeliveryOptions = defineRoute({
+  operationId: 'listDeliveryOptions',
+  surface: 'admin',
+  method: 'GET',
+  path: OPTIONS,
+  summary: 'List the places of pickup and the areas of local delivery',
+  description: `All of them: a store has at most ${String(DELIVERY_OPTIONS_MAX)}.`,
+  tags,
+  permission: 'settings:read',
+  params: storeParams,
+  responses: { 200: z.object({ data: z.array(DeliveryOption) }), ...refusals },
+});
+
+export const createDeliveryOption = defineRoute({
+  operationId: 'createDeliveryOption',
+  surface: 'admin',
+  method: 'POST',
+  path: OPTIONS,
+  summary: 'Offer pickup or local delivery',
+  tags,
+  permission: 'settings:write',
+  audit: 'delivery_option.created',
+  params: storeParams,
+  body: z
+    .object({
+      kind: z.enum(DELIVERY_OPTION_KINDS),
+      ...optionFields,
+      instructions: optionFields.instructions.default(''),
+      countryCode: optionFields.countryCode.default(''),
+      regionCode: optionFields.regionCode.default(''),
+      cities: optionFields.cities.default([]),
+      postalPrefixes: optionFields.postalPrefixes.default([]),
+      minOrderAmount: optionFields.minOrderAmount.default(0),
+      isActive: optionFields.isActive.default(true),
+    })
+    .meta({ id: 'CreateDeliveryOptionBody' }),
+  responses: { 201: DeliveryOption, ...changeRefusals },
+});
+
+export const updateDeliveryOption = defineRoute({
+  operationId: 'updateDeliveryOption',
+  surface: 'admin',
+  method: 'PATCH',
+  path: OPTION,
+  summary: 'Change a place of pickup or an area of local delivery',
+  tags,
+  permission: 'settings:write',
+  audit: 'delivery_option.updated',
+  params: optionParams,
+  body: z.object(optionFields).partial().meta({ id: 'UpdateDeliveryOptionBody' }),
+  responses: { 200: DeliveryOption, ...refusals, 422: Problem },
+});
+
+export const deleteDeliveryOption = defineRoute({
+  operationId: 'deleteDeliveryOption',
+  surface: 'admin',
+  method: 'DELETE',
+  path: OPTION,
+  summary: 'Delete a place of pickup or an area of local delivery',
+  tags,
+  permission: 'settings:write',
+  audit: 'delivery_option.deleted',
+  params: optionParams,
+  responses: { 204: null, ...refusals },
+});
+
 export const SHIPPING_ROUTES = Object.freeze([
   listShippingZones,
   createShippingZone,
@@ -232,4 +339,8 @@ export const SHIPPING_ROUTES = Object.freeze([
   createShippingRate,
   updateShippingRate,
   deleteShippingRate,
+  listDeliveryOptions,
+  createDeliveryOption,
+  updateDeliveryOption,
+  deleteDeliveryOption,
 ] as const);

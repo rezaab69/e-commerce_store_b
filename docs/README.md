@@ -39,6 +39,7 @@ This folder is the single source of truth for **what** we are building, **how** 
 | [01 Engineering standards](engineering/01-engineering-standards.md) | Repository layout, conventions, workflows, Definition of Done | A team convention changes |
 | [02 Testing strategy](engineering/02-testing-strategy.md) | Test levels, tools, coverage targets, mandatory suites | A quality gate changes |
 | [03 Delivery pipeline](engineering/03-delivery-pipeline.md) | The checks of every pull request and how to run them locally, policies and exceptions, dependency updates, branch protection, container images | A check, a policy or the branch protection changes |
+| [04 Adding a payment provider](engineering/04-payment-adapters.md) | The questions, the port, the registration and the conformance suite of a new gateway | The `PaymentProvider` port or its suite changes |
 | **Operations** | | |
 | [Platform operations CLI](operations/platform-cli.md) | How staff find stores, suspend and reinstate them, and manage platform staff with `pnpm platform`; the demo data of `pnpm db:seed` | A command or an operational procedure changes |
 | **Delivery** | | |

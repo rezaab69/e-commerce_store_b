@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { catalogTestbed, TEST_STORE } from '../test-support/testbed.ts';
 import type { ProductListQuery } from './ports.ts';
+import type { ProductChanges } from './product-state.ts';
 import type { ProductView } from './products.ts';
 
 function valueOf<T>(result: Result<T, AppError>): T {
@@ -328,6 +329,45 @@ describe('changing a product (CAT-001, CAT-002)', () => {
       valueOf(await bed.useCases.updateProduct.execute(product.id, 3, { status: 'active' })),
     );
     expect(again.publishedAt).toEqual(published);
+  });
+
+  it('publishes a draft when its time comes, and no other (CAT-012)', async () => {
+    const { bed, product } = await shirt();
+    const publishAt = new Date(bed.clock.now().getTime() + 60_000);
+    const scheduled = updated(
+      valueOf(await bed.useCases.updateProduct.execute(product.id, 1, { publishAt })),
+    );
+    expect(scheduled).toMatchObject({ status: 'draft', publishAt, publishedAt: null });
+    expect(await bed.useCases.publishDueProducts.execute()).toBe(0);
+
+    bed.clock.advance(60_000);
+    expect(await bed.useCases.publishDueProducts.execute()).toBe(1);
+    expect(valueOf(await bed.useCases.getProduct.execute(product.id))).toMatchObject({
+      status: 'active',
+      publishAt: null,
+      publishedAt: publishAt,
+      version: 3,
+    });
+    expect(bed.events.at(-1)).toMatchObject({ kind: 'updated', status: 'active' });
+    expect(await bed.useCases.publishDueProducts.execute()).toBe(0);
+  });
+
+  it('is scheduled as a draft and ahead of time only', async () => {
+    const { bed, product } = await shirt();
+    const codes = async (version: number, changes: ProductChanges) => {
+      const outcome = await bed.useCases.updateProduct.execute(product.id, version, changes);
+      return outcome.ok ? outcome.value.kind : outcome.error.issues.map(({ code }) => code);
+    };
+    const later = new Date(bed.clock.now().getTime() + 60_000);
+    expect(await codes(1, { publishAt: bed.clock.now() })).toEqual(['not_future']);
+    expect(await codes(1, { publishAt: later, status: 'active' })).toEqual(['not_allowed']);
+    expect(await codes(1, { publishAt: later })).toBe('updated');
+    // Saved again after its time, before the worker came by.
+    bed.clock.advance(120_000);
+    expect(await codes(2, { publishAt: later, title: 'Shirt' })).toBe('updated');
+    // Another status forgets it.
+    expect(await codes(3, { status: 'archived' })).toBe('updated');
+    expect(await bed.useCases.publishDueProducts.execute()).toBe(0);
   });
 
   it('drops a variant’s image when the product stops showing it', async () => {

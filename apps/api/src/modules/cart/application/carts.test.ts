@@ -386,6 +386,8 @@ describe('a cart after signing in (CRT-004)', () => {
       seenAvailable: true,
       productTitle: '',
       variantTitle: '',
+      fixedPriceAmount: null,
+      custom: null,
     });
     const kept = Array.from({ length: CART_LIMITS.lines - 1 }, (_, index) => line(index));
 
@@ -395,6 +397,30 @@ describe('a cart after signing in (CRT-004)', () => {
       [line(200).id, CART_LIMITS.lines - 1],
     ]);
     expect(raised).toEqual([{ id: line(3).id, quantity: 5 }]);
+  });
+});
+
+describe('a cart opened by the link of a recovery email (CHK-010)', () => {
+  it('is the same cart, whose own token keeps working, and notes when its shopper came back', async () => {
+    const bed = cartTestbed();
+    const key = await newCart(bed);
+    const link = { ...key, token: 'link' };
+    expect(errorOf(await bed.useCases.get(link))).toBe('not_found');
+    const cart = value(await bed.useCases.get(key)).cart;
+    bed.carts.carts.set(key.cartId, { ...cart, recoveryTokenHash: 'hash:link' });
+
+    await bed.useCases.get(key);
+    expect(bed.carts.carts.get(key.cartId)?.recoveryOpenedAt).toBeNull();
+    expect(value(await bed.useCases.get(link)).cart.id).toBe(key.cartId);
+    const openedAt = bed.now();
+    expect(bed.carts.carts.get(key.cartId)?.recoveryOpenedAt).toEqual(openedAt);
+
+    bed.advance(DAY_MS);
+    await bed.useCases.get(link);
+    expect(bed.carts.carts.get(key.cartId)?.recoveryOpenedAt).toEqual(openedAt);
+    expect(value(await bed.useCases.update(key, { note: 'Still mine' })).cart.note).toBe(
+      'Still mine',
+    );
   });
 });
 
@@ -444,6 +470,29 @@ describe('a discount code (P4.5.4)', () => {
     expect(value(await bed.useCases.applyDiscountCode(key, 'HALF')).cart.discountCodes).toEqual([
       'HALF',
     ]);
+  });
+
+  it('goes beside the automatic discounts it combines with, and never makes the cart dearer', async () => {
+    const bed = cartTestbed();
+    bed.automatic.push({ bps: 2_000, combines: false });
+    bed.discounts.set('TEN', { bps: 1_000, minimum: 0 }).set('HALF', { bps: 5_000, minimum: 0 });
+    const key = await cartOf(bed, bed.addVariant(1_000));
+    const before = value(await bed.useCases.get(key));
+    expect(before.discounts).toMatchObject([
+      { code: null, title: 'Sale', amount: { amount: 400 } },
+    ]);
+
+    // 10% in the place of 20% would cost more.
+    expect(await bed.useCases.applyDiscountCode(key, 'TEN')).toMatchObject({
+      error: { code: 'discount_not_applicable', meta: { reason: 'better_discount' } },
+    });
+    expect(value(await bed.useCases.get(key)).cart.discountCodes).toEqual([]);
+    const better = value(await bed.useCases.applyDiscountCode(key, 'HALF'));
+    expect(better.discounts).toMatchObject([{ code: 'HALF', amount: { amount: 1_000 } }]);
+
+    bed.automatic.splice(0, 1, { bps: 2_000, combines: true });
+    const both = value(await bed.useCases.applyDiscountCode(key, 'TEN'));
+    expect(both.totals.discountTotal.amount).toBe(200 + 360);
   });
 
   it('is checked on every read: it stops, says why, and applies again', async () => {

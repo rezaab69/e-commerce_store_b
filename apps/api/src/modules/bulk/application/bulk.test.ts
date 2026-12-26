@@ -1,4 +1,4 @@
-import { INVENTORY_CSV_COLUMNS, PRODUCT_CSV_COLUMNS } from '@sb/contracts';
+import { CUSTOMER_CSV_COLUMNS, INVENTORY_CSV_COLUMNS, PRODUCT_CSV_COLUMNS } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
@@ -12,7 +12,7 @@ import {
   TEST_USER,
   type BulkTestbed,
 } from '../test-support/testbed.ts';
-import type { BulkActor, CreateRequest } from './jobs.ts';
+import type { BulkActor, CreateRequest, ImportKind } from './jobs.ts';
 import type { BulkJobRecord } from './ports.ts';
 import { createBulkUseCases } from './use-cases.ts';
 
@@ -21,6 +21,10 @@ const EVERYTHING = new Set([
   'products:write',
   'inventory:read',
   'inventory:write',
+  'customers:read',
+  'customers:write',
+  'customers:export',
+  'orders:read',
 ]);
 
 function actor(permissions: ReadonlySet<string> = EVERYTHING): BulkActor {
@@ -45,7 +49,7 @@ function valueOf<T>(result: { ok: true; value: T } | { ok: false; error: { code:
 async function imported(
   { bed, useCases }: World,
   text: string,
-  options: { kind?: 'product_import' | 'inventory_import'; dryRun?: boolean } = {},
+  options: { kind?: ImportKind; dryRun?: boolean } = {},
 ): Promise<BulkJobRecord> {
   const created = valueOf(
     await useCases.createBulkJob.execute(TEST_STORE, actor(), {
@@ -117,12 +121,17 @@ describe('starting jobs (P2.7.1)', () => {
     ['product_import', 'products:write'],
     ['inventory_import', 'inventory:write'],
     ['inventory_export', 'inventory:read'],
+    ['customer_import', 'customers:write'],
+    ['customer_export', 'customers:export'],
+    ['order_export', 'orders:read'],
   ] as const)('needs a permission of its own for a %s', async (kind, permission) => {
     const { bed, useCases } = world();
     const request: CreateRequest =
       kind === 'inventory_export'
         ? { kind, locationId: null }
-        : { kind, file: { filename: 'x.csv', byteSize: 1 }, dryRun: false };
+        : kind === 'customer_export' || kind === 'order_export'
+          ? { kind, filters: {} }
+          : { kind, file: { filename: 'x.csv', byteSize: 1 }, dryRun: false };
     const without = new Set([...EVERYTHING].filter((granted) => granted !== permission));
     const refused = await useCases.createBulkJob.execute(TEST_STORE, actor(without), request);
     expect(!refused.ok && refused.error).toMatchObject({ code: 'forbidden', meta: { permission } });
@@ -611,5 +620,80 @@ describe('the CSV formats of the contracts (P2.7.2)', () => {
   it('are the columns the importers read and the exports write', () => {
     expect([...PRODUCT_CSV_COLUMNS]).toEqual([...PRODUCT_COLUMNS]);
     expect([...INVENTORY_CSV_COLUMNS]).toEqual([...INVENTORY_COLUMNS]);
+  });
+});
+
+describe('customers (P6.1.3; CUS-005)', () => {
+  const FILE = csv(
+    ['Email', 'First Name', 'Accepts Marketing', 'City', 'Country Code'],
+    ['ada@example.test', 'Ada', 'true', '', ''],
+    ['not an email', 'Eve', '', '', ''],
+    ['bob@example.test', 'Bob', '', '', 'DE'],
+    ['cat@example.test', 'Broken', '', '', ''],
+  );
+
+  it('are imported row by row, and each problem names its line and column', async () => {
+    const { bed, useCases } = world();
+    const done = await imported({ bed, useCases }, FILE, { kind: 'customer_import' });
+
+    expect(done).toMatchObject({
+      status: 'succeeded',
+      summary: { created: 1, updated: 0, unchanged: 0, failed: 3 },
+    });
+    expect(bed.jobs.rows.get(done.id)?.issues).toEqual([
+      expect.objectContaining({ line: 3, item: 'not an email', column: 'Email' }),
+      { line: 4, item: 'bob@example.test', column: 'City', message: 'The city is required.' },
+      { line: 5, item: 'cat@example.test', column: null, message: 'Not now.' },
+    ]);
+    expect([...bed.state.customers.keys()]).toEqual(['ada@example.test']);
+  });
+
+  it('are only checked by a dry run', async () => {
+    const { bed, useCases } = world();
+    const done = await imported({ bed, useCases }, FILE, { kind: 'customer_import', dryRun: true });
+    expect(done.summary).toMatchObject({ created: 1, failed: 3 });
+    expect(bed.state.customers.size).toBe(0);
+  });
+
+  it('are exported page by page, subscribers alone when asked', async () => {
+    const { bed, useCases } = world();
+    const many = Array.from({ length: 120 }, (_, index) => [
+      `c${String(index)}@example.test`,
+      String(index % 2 === 0),
+    ]);
+    const file = csv(['Email', 'Accepts Marketing'], ...many);
+    await imported({ bed, useCases }, file, { kind: 'customer_import' });
+
+    const lines = async (filters: Record<string, string>) => {
+      const created = valueOf(
+        await useCases.createBulkJob.execute(TEST_STORE, actor(), {
+          kind: 'customer_export',
+          filters,
+        }),
+      );
+      await useCases.runBulkJob.execute(TEST_STORE, created.job.id, bed.inStore);
+      const { resultKey } = job(bed, created.job.id);
+      return (bed.files.text(resultKey ?? '') ?? '').trim().split('\r\n');
+    };
+    const all = await lines({});
+    expect(all).toHaveLength(121);
+    expect(all[0]?.replace('\uFEFF', '')).toBe(CUSTOMER_CSV_COLUMNS.join(','));
+    expect(await lines({ marketing: 'subscribed' })).toHaveLength(61);
+  });
+
+  it('are files for those alone who may export customers', async () => {
+    const { useCases } = world();
+    const { job: created } = valueOf(
+      await useCases.createBulkJob.execute(TEST_STORE, actor(), {
+        kind: 'customer_export',
+        filters: {},
+      }),
+    );
+    const reader = actor(new Set(['products:read', 'customers:read']));
+    expect(await useCases.getBulkJob.execute(reader, created.id)).toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+    expect(await useCases.listBulkJobs.execute(reader, { after: null, limit: 10 })).toEqual([]);
   });
 });

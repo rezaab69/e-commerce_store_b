@@ -1,6 +1,6 @@
 // What the discount use cases need (engineering standards §4): the store's discounts and their
 // redemptions through a repository of the open unit of work, and what the catalog knows of the
-// products and collections a discount names.
+// products and collections a discount names, and customers of the segments and customers it is for.
 import type { Clock, IdGenerator, Uuid } from '@sb/core';
 
 import type { Discount, DiscountState } from '../domain/discount.ts';
@@ -14,6 +14,8 @@ export interface DiscountListQuery {
   readonly after: { readonly value: Date; readonly id: Uuid } | null;
   readonly search: string | null;
   readonly state: DiscountState | null;
+  /** Only automatic ones, or only codes; `null`: both. */
+  readonly automatic: boolean | null;
   /** The moment `state` is of. */
   readonly now: Date;
 }
@@ -38,6 +40,10 @@ export interface DiscountRepository {
   find(id: Uuid, options: { readonly lock: boolean }): Promise<Discount | null>;
   /** In upper or lower case. */
   findByCode(code: string): Promise<Discount | null>;
+  /** The automatic ones that apply now by their dates, in the order they are tried. */
+  automatic(now: Date): Promise<readonly Discount[]>;
+  /** How many automatic ones are turned on, besides `except`. */
+  countAutomatic(except: Uuid | null): Promise<number>;
   /** With its targets; `false` when the store has a discount with this code. */
   insert(discount: Discount): Promise<boolean>;
   /** Replaces its fields and targets, never its count of uses; `false` when the code is taken. */
@@ -70,9 +76,18 @@ interface DiscountCatalog {
   ): Promise<ReadonlyMap<Uuid, ReadonlySet<Uuid>>>;
 }
 
+interface DiscountAudience {
+  /** The names of the segments that exist, by identifier. */
+  segmentNames(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>>;
+  customerNames(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>>;
+  /** Those of the segments that the customer is in now. */
+  segmentsOf(customerId: Uuid, among: readonly Uuid[]): Promise<ReadonlySet<Uuid>>;
+}
+
 export interface DiscountDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly discounts: () => DiscountRepository;
   readonly catalog: DiscountCatalog;
+  readonly audience: DiscountAudience;
 }

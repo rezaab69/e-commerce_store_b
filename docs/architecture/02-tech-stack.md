@@ -35,12 +35,14 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Logging | pino | 10.x | Structured JSON with redaction |
 | Password hashing | `@node-rs/argon2` | 2.x | Argon2id |
 | MFA and passkeys | `otplib` (P7), `@simplewebauthn/server` (P8) | 13.x / 14.x | Small audited primitives, not an auth framework ([ADR-007](../adr/0001-foundational-decisions.md)) |
-| Email templates | The runtime's own layout (`runtime/email/layout.ts`) with ICU texts | — | React Email is looked at again when merchants edit templates (P6-WP6) |
+| Email templates | The runtime's own layout (`runtime/email/layout.ts`) with ICU texts | — | Merchants edit the subject, title and text with named variables only (P6-WP6), so no template engine or React Email is needed |
+| Documents | pdfkit, with fontkit and bidi-js; Inter, Vazirmatn and Frank Ruhl Libre from `@fontsource` | 0.21.x / 3.x / 1.x | Invoices and packing slips behind `PdfRenderer`, made in the API without a rendering service, right-to-left included (P6-WP7) |
 | Returned email | imapflow | 2.x | Reads the bounce mailbox over IMAP (ADR-022) |
 | Feature flags | OpenFeature server SDK | 1.x | Database-backed provider first |
 | Object storage client | AWS SDK v3 S3 client and pre-signer | 3.x | Works with any S3-compatible store |
 | Search client | meilisearch-js | 0.63.x | Behind the `SearchEngine` port (from P2-WP5) |
 | Upload inspection and rich text | image-size; DOMPurify on jsdom | 2.x; 3.x on 31.x | Type and dimensions from the header, without decoding; SVG sanitized (security §6.4); rich text sanitized on write (security §6.1, from P2-WP2) |
+| Payments (second adapter) | None: Zibal's JSON API through `fetch` | — | Behind `PaymentProvider` ([ADR-024](../adr/0024-zibal-second-gateway.md)); how to add another: [adapter guide](../engineering/04-payment-adapters.md) |
 | Payments (reference adapter) | None: Zarinpal's JSON API (v4) through `fetch` | — | Behind `PaymentProvider` ([ADR-021](../adr/0021-zarinpal-reference-gateway.md)). `BillingProvider` still assumes Stripe Billing, to be settled before P7 (D6) |
 
 ### Data and infrastructure services
@@ -153,7 +155,7 @@ P0-WP1 installs the tooling at the exact versions in the catalog of `pnpm-worksp
 | pnpm 12 fails an install when a dependency has a build script that was not reviewed (`strictDepBuilds`), and installs no version published less than a day ago (`minimumReleaseAge`) | Every dependency with a build script gets an explicit decision in `allowBuilds`; a new release becomes installable after 24 hours |
 | Vitest 5 requires `vite` as a peer dependency | `vite` is in the catalog from P0-WP1, before the admin app needs it |
 | `openapi-typescript` 7.13 declares a peer of `typescript ^5` | Not used before P8; re-check then for a release that supports TypeScript 6, or run it in isolation |
-| `@react-email/components` 1.0 depends on per-component packages that are deprecated | Check React Email's recommended component package when `packages/email` is created |
+| `@react-email/components` 1.0 depends on per-component packages that are deprecated | Not used: the runtime's own layout is enough (§2) |
 | `drizzle-kit` 0.31 depends on the deprecated `@esbuild-kit` loaders | No action: a development-time dependency, expected to change with Drizzle 1.0 (§3.3) |
 
 ### 3.7 Findings when the local services were pinned (P0-WP2, 2026-11-16)

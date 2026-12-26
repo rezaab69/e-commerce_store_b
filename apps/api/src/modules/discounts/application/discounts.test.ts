@@ -7,6 +7,7 @@ const TEN_PERCENT: NewDiscount = {
   code: 'Ten',
   title: '',
   value: { kind: 'percentage', percentageBps: 1_000 },
+  offer: null,
   target: { type: 'order' },
   minSubtotalAmount: null,
   minQuantity: null,
@@ -14,6 +15,9 @@ const TEN_PERCENT: NewDiscount = {
   usageLimitPerCustomer: null,
   endsAt: null,
   enabled: true,
+  priority: 0,
+  combinesWith: [],
+  eligibility: { type: 'everyone' },
 };
 
 function value<T>(result: { ok: true; value: T } | { ok: false; error: unknown }): T {
@@ -46,6 +50,7 @@ describe('a merchant’s discounts', () => {
       after: null,
       search: 'ten',
       state: null,
+      automatic: null,
     });
     if (first === undefined) throw new Error('not listed');
     const { id } = first.discount;
@@ -119,5 +124,71 @@ describe('a merchant’s discounts', () => {
     await repository.take(discount.id);
     expect(await useCases.delete(discount.id, 1)).toMatchObject({ error: { code: 'conflict' } });
     expect(value(await useCases.get(discount.id)).discount.usedCount).toBe(1);
+  });
+
+  it('are automatic without a code, need a title then, and are only so many', async () => {
+    const { useCases } = discountTestbed();
+    const automatic = { ...TEN_PERCENT, code: '', title: 'Sale' };
+    expect(await useCases.create({ ...automatic, title: '' })).toMatchObject({
+      error: { issues: [{ path: 'title', code: 'required' }] },
+    });
+    for (let made = 0; made < 25; made += 1) value(await useCases.create(automatic));
+    expect(await useCases.create(automatic)).toMatchObject({
+      error: { code: 'conflict', issues: [{ path: 'enabled', code: 'too_many' }] },
+    });
+    // One that is off, or has a code, is not tried with every cart.
+    const off = value(await useCases.create({ ...automatic, enabled: false }));
+    expect(await useCases.update(off.discount.id, 1, { enabled: true })).toMatchObject({
+      error: { code: 'conflict' },
+    });
+    value(await useCases.create(TEN_PERCENT));
+  });
+
+  it('name segments, customers and what is got that the store has', async () => {
+    const { useCases, segments, customers, products, ids } = discountTestbed();
+    const [vip, ada, mug] = [ids.next(), ids.next(), ids.next()];
+    segments.set(vip, 'VIP');
+    customers.set(ada, 'Ada');
+    products.set(mug, 'Mug');
+    const offer = (get: typeof mug) => ({
+      buyQuantity: 2,
+      getQuantity: 1,
+      get: { type: 'products' as const, ids: [get] },
+      maxUsesPerOrder: null,
+    });
+    const made = value(
+      await useCases.create({
+        ...TEN_PERCENT,
+        offer: offer(mug),
+        eligibility: { type: 'segments', ids: [vip] },
+      }),
+    );
+    expect([...made.titles]).toEqual([
+      [mug, 'Mug'],
+      [vip, 'VIP'],
+    ]);
+    // The offer stays while the percentage changes, needs one, and goes when told to.
+    const { id } = made.discount;
+    const half = { kind: 'percentage' as const, percentageBps: 5_000 };
+    expect(value(await useCases.update(id, 1, { value: half }))).toMatchObject({
+      view: { discount: { value: { kind: 'buy_x_get_y', percentageBps: 5_000, buyQuantity: 2 } } },
+    });
+    expect(await useCases.update(id, 2, { value: { kind: 'free_shipping' } })).toMatchObject({
+      error: { issues: [{ path: 'buyXGetY', code: 'not_supported' }] },
+    });
+    expect(value(await useCases.update(id, 2, { offer: null }))).toMatchObject({
+      view: { discount: { value: half } },
+    });
+    const unknown = ids.next();
+    expect(
+      await useCases.create({
+        ...TEN_PERCENT,
+        code: 'other',
+        offer: offer(unknown),
+        eligibility: { type: 'customers', ids: [ada, unknown] },
+      }),
+    ).toMatchObject({
+      error: { issues: [{ path: 'value.get.ids[0]' }, { path: 'eligibility.ids[1]' }] },
+    });
   });
 });

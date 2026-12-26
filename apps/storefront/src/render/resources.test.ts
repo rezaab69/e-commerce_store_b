@@ -9,6 +9,7 @@ describe('the resource a route names', () => {
     await expect(lookUpResource(storefront, { type: 'policy', handle: 'terms' })).resolves.toEqual({
       resource: { type: 'policy', id: 'terms', handle: 'terms' },
       templateSuffix: null,
+      metafields: [],
     });
     await expect(
       lookUpResource(
@@ -37,6 +38,7 @@ describe('the resource a route names', () => {
         blog: { id: SAMPLE.blog.id, handle: 'journal' },
       },
       templateSuffix: null,
+      metafields: [],
     });
     await expect(lookUpResource(storefront, { ...named, handle: 'gone' })).resolves.toBeNull();
   });

@@ -219,6 +219,9 @@ describe('TemplateSections', () => {
 
     expect(firstFlush).toContain('<p>quick loaded</p>');
     expect(firstFlush).not.toContain('slow loaded');
+    // The mark in its place, by which what follows it is held back (`IN_ORDER`).
+    expect(firstFlush).toMatch(/data-sb-section-id="s1"[^>]*>(?:<!--[^>]*-->)*<template id="B:/);
+    expect(firstFlush).toContain('[data-sb-section-id]:has(>template[id^="B:"])~');
     expect(rest).toContain('<p>slow loaded</p>');
   });
 

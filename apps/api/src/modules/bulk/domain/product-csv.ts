@@ -48,13 +48,20 @@ export const PRODUCT_COLUMNS = [
   'Image IDs',
 ] as const;
 
-type ProductColumn = (typeof PRODUCT_COLUMNS)[number];
+export type ProductColumn = (typeof PRODUCT_COLUMNS)[number];
 
 const OPTION_COUNT = 3;
 const STATUSES = ['draft', 'active', 'archived'] as const;
 const POLICIES = ['deny', 'continue'] as const;
 /** Whole numbers are read up to this; the contract's limits apply afterwards. */
 const WHOLE_MAX = 999_999_999_999;
+
+/** A problem with a row as the error report tells it, by the name of the file's own column. */
+export interface RowProblem {
+  readonly line: number;
+  readonly column: string | null;
+  readonly message: string;
+}
 
 /** A problem with a row or cell; `column` is `null` for the row as a whole. */
 export interface CellIssue {
@@ -119,11 +126,13 @@ const BY_NAME = new Map<string, ProductColumn>(
 
 /** The file's first record as a header; the message says what is wrong with it. */
 export function productHeader(
-  fields: readonly string[],
+  fields: readonly (string | null)[],
 ): { ok: true; value: ProductHeader } | { ok: false; error: string } {
   const index = new Map<ProductColumn, number>();
   const unknown: string[] = [];
   for (const [position, field] of fields.entries()) {
+    // Left out by the merchant.
+    if (field === null) continue;
     const name = field.trim();
     const column = BY_NAME.get(name.toLowerCase());
     if (column === undefined) {

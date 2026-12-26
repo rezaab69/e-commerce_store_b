@@ -37,12 +37,15 @@ export function describeProviderConformance(
     timeout = 5_000,
     separatesMerchants = true,
     listsHeld = true,
+    hasSecret = true,
   }: {
     readonly timeout?: number;
     /** `false` for a sandbox that lets any account touch any payment; reported as skipped. */
     readonly separatesMerchants?: boolean;
     /** `false` for a sandbox whose list is not of the payments made there. */
     readonly listsHeld?: boolean;
+    /** `false` for a sandbox whose account is public, and so may show in an address. */
+    readonly hasSecret?: boolean;
   } = {},
 ): void {
   describe(`${name} conforms to PaymentProvider`, { timeout }, () => {
@@ -146,6 +149,8 @@ export function describeProviderConformance(
           ok: true,
           value: { status: 'canceled' },
         });
+        // Otherwise it is this platform's word alone, which its sessions keep.
+        if (!from.provider.capabilities.cancels) continue;
         const captured = await from.provider.capture(from.account, payment);
         expect(captured.ok && captured.value.status === 'captured').toBe(false);
       }
@@ -162,6 +167,14 @@ export function describeProviderConformance(
       await from.provider.capture(from.account, payment);
       const refund = (amount: Money, key: string) =>
         from.provider.refund(from.account, payment, { amount, idempotencyKey: key });
+
+      if (from.provider.capabilities.refunds === 'none') {
+        expect(await refund(payment.amount, 'refund-0')).toMatchObject({
+          ok: false,
+          error: { kind: 'refused' },
+        });
+        return;
+      }
 
       if (from.provider.capabilities.refunds === 'full') {
         expect(await refund(from.otherAmount, 'refund-0')).toMatchObject({
@@ -181,7 +194,7 @@ export function describeProviderConformance(
 
     it('gives back parts, each once, up to what was captured', async () => {
       const from = setup();
-      if (from.provider.capabilities.refunds === 'full') return;
+      if (from.provider.capabilities.refunds !== 'partial') return;
       const payment = await approved(from);
       await from.provider.capture(from.account, payment);
       const part = money(1, payment.amount.currency);
@@ -209,6 +222,11 @@ export function describeProviderConformance(
 
     it.runIf(listsHeld)('lists a payment while it is held, to its merchant alone', async () => {
       const from = setup();
+      if (!from.provider.capabilities.listsHeld) {
+        await approved(from);
+        expect(await from.provider.held(from.account)).toEqual({ ok: true, value: [] });
+        return;
+      }
       const unpaid = await opened(from);
       const [held, taken, returned] = [
         await approved(from),
@@ -245,6 +263,15 @@ export function describeProviderConformance(
       });
     });
 
+    it('knows its own account in both modes, and nothing else as one', () => {
+      const from = setup();
+      for (const { mode, credentials } of [from.account, from.stranger]) {
+        expect(from.provider.accepts(mode, credentials)).toBe(true);
+      }
+      expect(from.provider.accepts('live', {})).toBe(false);
+      expect(from.provider.identifierOf(from.account.credentials)).not.toBe('');
+    });
+
     it('refuses an amount in a currency it does not take', async () => {
       const from = setup();
       if (from.provider.currencies === null) return;
@@ -267,17 +294,22 @@ export function describeProviderConformance(
         await from.offline.retrieve(from.account, payment),
         await from.offline.capture(from.account, payment),
         await from.offline.cancel(from.account, payment),
-        await from.offline.refund(from.account, payment, {
-          amount: from.amount,
-          idempotencyKey: 'offline',
-        }),
-        await from.offline.held(from.account),
+        // What a provider does not do is refused, whether anybody is there or not.
+        ...(from.provider.capabilities.refunds === 'none'
+          ? []
+          : [
+              await from.offline.refund(from.account, payment, {
+                amount: from.amount,
+                idempotencyKey: 'offline',
+              }),
+            ]),
+        ...(from.provider.capabilities.listsHeld ? [await from.offline.held(from.account)] : []),
       ]) {
         expect(result).toMatchObject({ ok: false, error: { kind: 'unavailable' } });
       }
     });
 
-    it('never shows a credential in an answer', async () => {
+    it.runIf(hasSecret)('never shows a credential in an answer', async () => {
       const from = setup();
       const payment = await approved(from);
       const answers = JSON.stringify([

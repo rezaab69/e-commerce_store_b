@@ -80,7 +80,21 @@
       "blogs": "Blogs",
       "redirects": "Redirects",
       "domains": "Domains",
-      "preferences": "Preferences"
+      "preferences": "Preferences",
+      "allCustomers": "All customers",
+      "segments": "Segments",
+      "subscribers": "Subscribers",
+      "allOrders": "All orders",
+      "abandonedCheckouts": "Abandoned checkouts",
+      "analytics": "Analytics",
+      "analyticsDashboard": "Dashboard",
+      "analyticsReports": "Reports",
+      "settingsTracking": "Tracking & consent",
+      "draftOrders": "Drafts",
+      "settingsInvoices": "Invoices",
+      "reviews": "Reviews",
+      "settingsReviews": "Reviews",
+      "settingsCustomData": "Custom data"
     },
     "home": {
       "title": "Home",
@@ -151,6 +165,10 @@
         "remove": "Remove sample data",
         "removed": "Sample data removed",
         "failed": "That did not work"
+      },
+      "figures": {
+        "title": "The last seven days",
+        "more": "Open the dashboard"
       }
     },
     "devTools": {
@@ -195,7 +213,12 @@
       "invalidWeight": "Enter a weight of zero or more.",
       "invalidQuantity": "Enter a whole number of zero or more.",
       "taken": "This is already in use. Choose another.",
-      "unitsLeft": "Enter a whole number within what is left."
+      "unitsLeft": "Enter a whole number within what is left.",
+      "invalidDays": "Enter a whole number of days, from 1 to 3650.",
+      "invalidUnits": "Enter a whole number, at least 1.",
+      "unavailable": "This is not for sale any more.",
+      "invalidNumber": "Enter a number.",
+      "invalidDate": "Enter a date and a time."
     },
     "unsavedChanges": {
       "title": "Leave without saving?",
@@ -406,11 +429,14 @@
         "settingsLocations": "Where the store keeps its stock.",
         "settingsCustomerAccounts": "Whether customers can sign in to see their details.",
         "settingsPayments": "How shoppers pay: online, on delivery or by bank transfer.",
-        "settingsShipping": "Where you ship and what it costs.",
+        "settingsShipping": "Where you ship and what it costs, pickup and local delivery.",
         "settingsTaxes": "Tax rates, and whether prices include tax.",
-        "settingsCheckout": "What shoppers are asked for when they place an order.",
+        "settingsCheckout": "What shoppers are asked for, and when payments are taken.",
         "settingsNotifications": "The emails shoppers and staff get, and who they come from.",
-        "settingsPolicies": "Refund, privacy, terms of service and shipping."
+        "settingsPolicies": "Refund, privacy, terms of service and shipping.",
+        "settingsInvoices": "How invoices are numbered and what is printed on them.",
+        "settingsReviews": "Whether shoppers are asked for reviews, and which wait for you.",
+        "settingsCustomData": "Fields of your own for products, collections, customers and orders."
       },
       "general": {
         "title": "General",
@@ -626,7 +652,8 @@
         "providers": {
           "zarinpal": "Zarinpal",
           "cashOnDelivery": "Cash on delivery",
-          "bankTransfer": "Bank transfer"
+          "bankTransfer": "Bank transfer",
+          "zibal": "Zibal"
         },
         "modes": {
           "test": "Test",
@@ -660,7 +687,8 @@
         "about": {
           "zarinpal": "Shoppers pay by bank card on their bank’s page and come back to your store.",
           "cashOnDelivery": "Shoppers pay when the order arrives.",
-          "bankTransfer": "Shoppers transfer the money themselves, by your instructions."
+          "bankTransfer": "Shoppers transfer the money themselves, by your instructions.",
+          "zibal": "Shoppers pay by bank card on their bank’s page and come back to your store. You make refunds in the Zibal panel."
         },
         "otherCurrency": "It takes {takes} only. This store sells in {store}.",
         "method": {
@@ -669,12 +697,14 @@
           "descriptions": {
             "zarinpal": "Connect your own Zarinpal gateway. Card details are entered on the bank’s page and never reach your store.",
             "cashOnDelivery": "The order stays unpaid until you mark it as paid.",
-            "bankTransfer": "The order stays unpaid until you mark it as paid."
+            "bankTransfer": "The order stays unpaid until you mark it as paid.",
+            "zibal": "Connect your own Zibal gateway. Card details are entered on the bank’s page and never reach your store. The gateway must be registered for your store’s address."
           },
           "suggested": {
             "zarinpal": "Pay online",
             "cashOnDelivery": "Cash on delivery",
-            "bankTransfer": "Bank transfer"
+            "bankTransfer": "Bank transfer",
+            "zibal": "Pay online with Zibal"
           },
           "save": "Save payment method",
           "saved": "Payment method saved",
@@ -686,9 +716,7 @@
             "enabled": "Offer it to shoppers"
           },
           "testTitle": "This is a test account",
-          "testDescription": "Payments go to Zarinpal’s sandbox and move no money. Any ID of the right form works there.",
           "displayNameHelp": "What shoppers read when they choose how to pay.",
-          "merchantIdHelp": "36 characters, from your gateway in the Zarinpal panel. It is stored encrypted and never shown again.",
           "merchantIdKeep": "The stored ID ends in {hint}. Leave this empty to keep it.",
           "instructionsHelp": "Shown to the shopper with the order, such as the account to transfer to.",
           "enabledHelp": "Turning this account on turns the other one off.",
@@ -697,15 +725,24 @@
               "tooSmall": "Give the method a name.",
               "tooBig": "Use at most 60 characters."
             },
-            "merchantId": {
-              "invalidFormat": "Enter the merchant ID: 36 characters, with its hyphens."
-            },
             "instructions": {
               "tooBig": "Use at most 1,000 characters."
             },
             "enabled": {
               "unsupportedCurrency": "This provider does not take your store’s currency."
             }
+          },
+          "testDescriptions": {
+            "zarinpal": "Payments go to Zarinpal’s sandbox and move no money. Any ID of the right form works there.",
+            "zibal": "Payments go to Zibal’s test gateway and move no money. It needs no ID."
+          },
+          "merchantIdHelps": {
+            "zarinpal": "36 characters, from your gateway in the Zarinpal panel. It is stored encrypted and never shown again.",
+            "zibal": "From your gateway in the Zibal panel. It is stored encrypted and never shown again."
+          },
+          "merchantIdErrors": {
+            "zarinpal": "Enter the merchant ID: 36 characters, with its hyphens.",
+            "zibal": "Enter the merchant ID as the Zibal panel shows it."
           }
         }
       },
@@ -819,7 +856,81 @@
         "deleteZoneTitle": "Delete the zone {name}?",
         "deleteZoneDescription": "Its rates are deleted too. Shoppers in its countries can no longer order products that need shipping.",
         "deleteRateTitle": "Delete the rate {name}?",
-        "deleteRateDescription": "Shoppers can no longer choose it."
+        "deleteRateDescription": "Shoppers can no longer choose it.",
+        "options": {
+          "pickup": "Pickup",
+          "localDelivery": "Local delivery"
+        },
+        "optionsHelp": {
+          "pickup": "Shoppers can collect their order themselves.",
+          "localDelivery": "You bring orders to addresses nearby yourself."
+        },
+        "noOptions": {
+          "pickup": "No place to collect orders yet.",
+          "localDelivery": "No area you deliver to yet."
+        },
+        "deleteOptionTitle": "Delete {name}?",
+        "deleteOptionDescription": "Shoppers can no longer choose it. Orders placed with it stay as they are.",
+        "postalPrefixes": "Postal codes beginning with {prefixes}",
+        "editOptionNamed": "Edit {name}",
+        "deleteOptionNamed": "Delete {name}",
+        "option": {
+          "add": {
+            "pickup": "Add pickup place",
+            "localDelivery": "Add delivery area"
+          },
+          "edit": {
+            "pickup": "Edit pickup place",
+            "localDelivery": "Edit delivery area"
+          },
+          "description": {
+            "pickup": "Every shopper can choose it at checkout.",
+            "localDelivery": "Offered at checkout to addresses in this area."
+          },
+          "save": "Save",
+          "saved": "Saved",
+          "anyRegion": "The whole country",
+          "fields": {
+            "name": "Name",
+            "price": "Price ({currency})",
+            "instructions": "Instructions (optional)",
+            "countryCode": "Country",
+            "regionCode": "Region",
+            "cities": "Cities (optional)",
+            "postalPrefixes": "Postal codes beginning with (optional)",
+            "minOrderAmount": "From order value ({currency}, optional)",
+            "isActive": "Offer this at checkout"
+          },
+          "nameHelp": {
+            "pickup": "What shoppers choose, such as Collect in our shop.",
+            "localDelivery": "What shoppers choose, such as Delivery by bicycle."
+          },
+          "priceHelp": "Enter 0 when it is free.",
+          "instructionsHelp": {
+            "pickup": "Where and when to collect the order. Shoppers see this at checkout, on their order and in its emails.",
+            "localDelivery": "When you deliver. Shoppers see this at checkout, on their order and in its emails."
+          },
+          "citiesHelp": "One in a line. Leave it empty for every city.",
+          "postalPrefixesHelp": "One in a line, such as 101 for every code that begins with it. Leave it empty for every code.",
+          "minOrderHelp": "Leave it empty to offer it for every order.",
+          "errors": {
+            "name": {
+              "tooSmall": "Give it a name."
+            },
+            "price": {
+              "required": "Enter a price, or 0 when it is free."
+            },
+            "cities": {
+              "tooBig": "Use at most 200 cities of 100 characters."
+            },
+            "postalPrefixes": {
+              "tooBig": "Use at most 500 beginnings of 100 characters."
+            },
+            "instructions": {
+              "tooBig": "Use at most 1,000 characters."
+            }
+          }
+        }
       },
       "taxes": {
         "title": "Taxes",
@@ -910,7 +1021,11 @@
           "company": "Company name",
           "orderNotes": "Let shoppers leave a note",
           "marketingOptIn": "Offer marketing emails",
-          "termsRequired": "Ask shoppers to accept your terms"
+          "termsRequired": "Ask shoppers to accept your terms",
+          "recoveryEnabled": "Remind shoppers of what they left",
+          "recoveryAfterHours": "Abandoned after",
+          "recoveryDiscountCode": "Discount code to offer",
+          "captureMode": "When payments are taken"
         },
         "rules": {
           "hidden": "Don’t ask",
@@ -926,7 +1041,22 @@
         "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
         "unsaved": "Unsaved changes",
         "discard": "Discard",
-        "save": "Save"
+        "save": "Save",
+        "recovery": "Abandoned checkouts",
+        "recoveryEnabledHelp": "One email with a link that brings their cart back. Only shoppers who agreed to marketing emails get it.",
+        "recoveryNotInPlan": "Your plan does not include these emails, so none are sent. Abandoned checkouts are still listed.",
+        "recoveryAfterHoursHelp": "Counted from the last time the shopper changed something or came back.",
+        "recoveryDiscountCodeHelp": "The link enters it for the shopper while it can be used.",
+        "recoveryHours": "{hours, plural, one {# hour} other {# hours}}",
+        "recoveryNoCode": "None",
+        "capture": "Taking payments",
+        "captureModes": {
+          "automatic": "At once, when the order is placed",
+          "manual": "Later, when you ask for it on the order"
+        },
+        "captureHelp": "Later is of use when you check orders before you accept them.",
+        "captureNobody": "None of your payment methods can hold a payment, so all are taken at once.",
+        "captureFor": "Payments with {methods} can wait. All other methods are taken at once."
       },
       "notifications": {
         "title": "Notifications",
@@ -939,11 +1069,17 @@
         "senderHelp": "Answers go to the store’s contact email, which you set under General.",
         "fields": {
           "senderName": "Sender name",
-          "newOrder": "Email me about new orders"
+          "newOrder": "Email me about new orders",
+          "lowStock": "Email me when products run low",
+          "subject": "Subject",
+          "title": "Heading",
+          "body": "Text",
+          "color": "Button color",
+          "footer": "Business details"
         },
         "senderNameHelp": "The name shoppers see. Leave it empty to use the store’s name.",
         "you": "Your notifications",
-        "newOrderHelp": "Only you are affected. Everyone who can see orders chooses for themselves.",
+        "newOrderHelp": "One email for every order.",
         "preferenceSaved": "Your choice is saved",
         "preferenceFailed": "Your choice was not saved",
         "emails": "Emails",
@@ -960,7 +1096,13 @@
           "orderRefunded": "Order refunded",
           "signInCode": "Sign-in code",
           "staffNewOrder": "New order",
-          "staffContactMessage": "Contact form message"
+          "staffContactMessage": "Contact form message",
+          "abandonedCheckout": "Abandoned checkout",
+          "orderInvoice": "Payment link of a draft order",
+          "readyForPickup": "Ready to collect",
+          "staffCaptureReminder": "Held payment to take",
+          "staffLowStock": "Products running low",
+          "reviewRequest": "Review request"
         },
         "preview": "Preview",
         "previewOf": "Preview: {email}",
@@ -1006,7 +1148,88 @@
         "conflictDescription": "Your choice was not saved yet. Save again to keep it.",
         "unsaved": "Unsaved changes",
         "discard": "Discard",
-        "save": "Save"
+        "save": "Save",
+        "lowStockHelp": "At most one email a day, with everything below its threshold.",
+        "onlyYou": "Only you are affected. Everyone who can see orders chooses for themselves.",
+        "customized": "Your words",
+        "edit": "Edit",
+        "editOf": "Edit: {email}",
+        "branding": {
+          "title": "Look",
+          "help": "Emails look like your theme. Choose something else here.",
+          "logo": "Logo",
+          "chooseLogo": "Choose a logo",
+          "replaceLogo": "Replace the logo",
+          "removeLogo": "Remove the logo",
+          "useLogo": "Use this logo",
+          "logoHelp": "Shown above every email. Without one, emails have your theme’s logo.",
+          "colorPicker": "Pick the button color",
+          "colorHelp": "Leave it empty to use your theme’s color. The text on the button turns black or white to stay readable.",
+          "footerHelp": "Shown under every email, such as your company’s name and address."
+        },
+        "editor": {
+          "description": "Your own words, in one language at a time. The items, totals and buttons are added for you.",
+          "language": "Language",
+          "customizedLanguage": "{language} · your words",
+          "words": "Words",
+          "customizedHelp": "These are your own words.",
+          "defaultHelp": "These are the standard words. Change them to use your own.",
+          "bodyHelp": "An empty line starts a new paragraph. A paragraph whose detail is missing is left out.",
+          "variables": "Insert a detail",
+          "insert": "Insert: {variable}",
+          "saved": "The email is saved",
+          "saveFailed": "The email was not saved",
+          "restore": "Restore the standard words",
+          "restored": "The standard words are back",
+          "restoreFailed": "The standard words could not be restored",
+          "restoreTitle": "Restore the standard words?",
+          "restoreDescription": "Your own words for this email in this language are deleted.",
+          "cancel": "Cancel",
+          "saveBeforeTest": "Save your changes to send a test.",
+          "previewRefused": "The preview shows the last words that can be used.",
+          "conflictTitle": "Someone else changed this email",
+          "conflictDescription": "Load their words, or replace them with yours.",
+          "conflictReload": "Load their words",
+          "conflictOverwrite": "Save mine"
+        },
+        "variables": {
+          "storeName": "Store name",
+          "orderName": "Order number",
+          "orderTotal": "Order total",
+          "customerName": "Customer’s name",
+          "trackingCompany": "Carrier",
+          "trackingNumber": "Tracking number",
+          "refundAmount": "Refunded amount",
+          "code": "Sign-in code",
+          "senderName": "Sender’s name",
+          "senderEmail": "Sender’s email",
+          "cartTotal": "Cart total",
+          "discountCode": "Discount code",
+          "pickupInstructions": "Pickup instructions",
+          "productCount": "Number of products"
+        },
+        "errors": {
+          "subject": {
+            "tooSmall": "Enter a subject.",
+            "unknownVariable": "This email has no such detail. Insert one from the list below.",
+            "malformedVariable": "A detail is not written correctly. Insert it from the list below.",
+            "invalidFormat": "Write the subject on one line."
+          },
+          "title": {
+            "tooSmall": "Enter a heading.",
+            "unknownVariable": "This email has no such detail. Insert one from the list below.",
+            "malformedVariable": "A detail is not written correctly. Insert it from the list below.",
+            "invalidFormat": "Write the heading on one line."
+          },
+          "body": {
+            "tooSmall": "Enter a text.",
+            "unknownVariable": "This email has no such detail. Insert one from the list below.",
+            "malformedVariable": "A detail is not written correctly. Insert it from the list below."
+          },
+          "color": {
+            "invalidFormat": "Enter a color like #1f4ed8."
+          }
+        }
       },
       "policies": {
         "title": "Policies",
@@ -1046,6 +1269,135 @@
         "unsaved": "Unsaved changes",
         "discard": "Discard",
         "save": "Save"
+      },
+      "form": {
+        "loading": "Loading the settings",
+        "loadFailed": "The settings could not be loaded",
+        "retry": "Try again",
+        "saved": "Settings saved",
+        "saveFailed": "The settings were not saved",
+        "conflictTitle": "The store’s settings changed while you were here",
+        "conflictDescription": "Your changes were not saved yet. Save again to keep them.",
+        "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "save": "Save"
+      },
+      "tracking": {
+        "title": "Tracking & consent",
+        "description": "What is measured on your storefront, and when visitors are asked first.",
+        "consent": {
+          "title": "Consent",
+          "description": "Visitors can always change their choice under “Privacy choices” at the foot of every page.",
+          "help": "Where consent is required, nothing but the necessary runs until a visitor agrees. Elsewhere visitors can refuse at any time.",
+          "modes": {
+            "whereRequired": "Ask where the law requires it, such as in the European Union",
+            "everywhere": "Ask every visitor"
+          },
+          "policy": "The question links to your privacy policy. <link>Write it under Policies.</link>"
+        },
+        "pixels": {
+          "title": "Pixels",
+          "description": "Connect a service by its ID, without code. Each is told of page views, viewed products, additions to the cart, checkouts and purchases, and only for visitors who may be tracked.",
+          "googleAnalyticsId": "Starts with G-. Runs when the visitor allows statistics.",
+          "metaPixelId": "A number of about 15 digits. Runs when the visitor allows marketing.",
+          "tagManagerId": "Starts with GTM-. Your tags can do anything, so it runs only when the visitor allows both statistics and marketing."
+        },
+        "fields": {
+          "consent": "Ask for consent",
+          "googleAnalyticsId": "Google Analytics measurement ID",
+          "metaPixelId": "Meta pixel ID",
+          "tagManagerId": "Google Tag Manager container ID"
+        },
+        "errors": {
+          "googleAnalyticsId": {
+            "invalidFormat": "Enter an ID such as G-ABC1234567, or leave it empty."
+          },
+          "metaPixelId": {
+            "invalidFormat": "Enter only the digits of the ID, or leave it empty."
+          },
+          "tagManagerId": {
+            "invalidFormat": "Enter an ID such as GTM-ABC1234, or leave it empty."
+          }
+        },
+        "feeds": {
+          "title": "Product feeds",
+          "description": "A file of the products shoppers can buy, made again every six hours. Give its address to the catalog of the channel.",
+          "loadFailed": "The feeds could not be loaded",
+          "failed": "The feed was not changed",
+          "channels": {
+            "google": "Google Merchant Center",
+            "meta": "Meta (Facebook and Instagram)"
+          },
+          "on": "On",
+          "off": "Off",
+          "turnOn": "Turn on {channel}",
+          "turnOff": "Turn off {channel}",
+          "address": "Feed address",
+          "soon": "The feed is being made. This takes a few minutes for many products.",
+          "made": "{items, plural, one {# item} other {# items}}, made {when}.",
+          "skipped": "{skipped, plural, one {# item was} other {# items were}} left out for want of an image.",
+          "notMade": "The last attempt to make the feed failed. The feed before is still served, and we try again within the hour."
+        }
+      },
+      "invoices": {
+        "title": "Invoices",
+        "description": "You make an invoice on the page of an order. One made before a change stays as it is.",
+        "numbers": "Numbers",
+        "contents": "On every invoice",
+        "numberings": {
+          "order": "The number of the order",
+          "own": "Their own, one after another"
+        },
+        "numberingHelp": "Choose their own when the law asks for invoices without gaps between their numbers.",
+        "prefixHelp": "Before invoices’ own numbers, such as INV-. Leave it empty for numbers alone.",
+        "taxIdHelp": "Your tax or economic number, as it should be printed.",
+        "footerHelp": "At the end of the invoice, such as how to pay or a word of thanks.",
+        "fields": {
+          "numbering": "Invoice numbers",
+          "prefix": "Prefix",
+          "taxId": "Tax number",
+          "footer": "Closing text"
+        },
+        "errors": {
+          "prefix": {
+            "tooBig": "Use at most 20 characters.",
+            "invalidFormat": "Use letters, digits and signs only."
+          },
+          "taxId": {
+            "tooBig": "Use at most 100 characters.",
+            "invalidFormat": "Use letters, digits and signs only."
+          },
+          "footer": {
+            "tooBig": "Use at most 1,000 characters."
+          }
+        }
+      },
+      "reviews": {
+        "title": "Reviews",
+        "description": "Only shoppers who bought a product can review it.",
+        "showing": "Showing reviews",
+        "asking": "Asking for reviews",
+        "moderations": {
+          "all": "After you publish them",
+          "suspicious": "At once, unless they look like spam"
+        },
+        "moderationHelp": "A review with a link, all in capitals or full of repetition waits for you either way.",
+        "viewReviews": "See the reviews",
+        "requestHelp": "One email for each order, to customers who agreed to marketing emails.",
+        "daysHelp": "Counted from when the last of the order was sent. From 1 to 60.",
+        "fields": {
+          "moderation": "New reviews appear in the store",
+          "requestEmails": "Ask shoppers for a review by email",
+          "requestAfterDays": "Days to wait"
+        },
+        "errors": {
+          "requestAfterDays": {
+            "tooSmall": "Enter a whole number of days, from 1 to 60.",
+            "tooBig": "Enter a whole number of days, from 1 to 60.",
+            "invalidType": "Enter a whole number of days, from 1 to 60."
+          }
+        }
       }
     },
     "lists": {
@@ -1156,7 +1508,6 @@
         "subtotal": "Subtotal",
         "discount": "Discount ({title})",
         "minus": "−{amount}",
-        "shipping": "Shipping ({title})",
         "tax": "{title} {rate}%",
         "taxIncluded": "{title} {rate}%, included",
         "total": "Total",
@@ -1202,7 +1553,9 @@
           "cancel": "Order cancelled",
           "archive": "Order archived",
           "unarchive": "Order is open again",
-          "markPaid": "Order marked as paid"
+          "markPaid": "Order marked as paid",
+          "capture": "The payment is being taken",
+          "void": "The payment is being given up"
         },
         "actionFailed": "The order was not changed",
         "changedMeanwhile": "Someone else changed this order.",
@@ -1232,7 +1585,28 @@
         "lineOfVariant": "{title}, {variant}",
         "unitsOf": "Up to {count}.",
         "refundNext": "Refund the payment next",
-        "refundNextDescription": "You choose the amount in the next step."
+        "refundNextDescription": "You choose the amount in the next step.",
+        "capture": "Take payment",
+        "captureTitle": "Take the payment of order {name}?",
+        "captureDescription": "The payment provider moves {total} to you now.",
+        "void": "Give payment up",
+        "voidTitle": "Give up the payment of order {name}?",
+        "voidDescription": "The customer keeps their {total}. You cannot take this payment later.",
+        "held": "The payment of {total} is held and not taken yet.",
+        "heldUntil": "Take it before {date}: after that, the bank gives it back.",
+        "capturePending": "The payment provider is taking the payment.",
+        "voidPending": "The payment provider is giving the payment up.",
+        "documents": "Documents",
+        "documentTypes": {
+          "invoice": "Invoice",
+          "packingSlip": "Packing slip"
+        },
+        "documentFailed": "The document was not made",
+        "delivery": {
+          "shipping": "Shipping ({title})",
+          "pickup": "Pickup ({title})",
+          "localDelivery": "Local delivery ({title})"
+        }
       },
       "timeline": {
         "title": "Timeline",
@@ -1263,7 +1637,14 @@
         "trackingChanged": "The tracking was changed",
         "refunded": "{amount} refunded through the payment provider",
         "refundedByHand": "{amount} paid back by staff",
-        "refundFailed": "The payment provider refused a refund of {amount}"
+        "refundFailed": "The payment provider refused a refund of {amount}",
+        "empty": "Nothing has happened yet.",
+        "authorized": "The payment is held",
+        "voided": "The payment was given up",
+        "captureRequested": "Taking the payment was asked for",
+        "captureFailed": "The payment provider did not do what was asked about the payment",
+        "voidRequested": "Giving the payment up was asked for",
+        "captureDue": "The bank gives the held payment back soon"
       },
       "fulfill": {
         "title": "Fulfill order {name}",
@@ -1315,7 +1696,8 @@
         "cannot": {
           "manualPayment": "The payment was not made through a payment provider.",
           "windowClosed": "The payment provider refunds only for a short time after the payment.",
-          "alreadyRefunded": "The payment provider refunds a payment only once."
+          "alreadyRefunded": "The payment provider refunds a payment only once.",
+          "notOffered": "This payment provider refunds only in its own panel."
         },
         "reason": "Reason",
         "reasons": {
@@ -1353,7 +1735,9 @@
             "wholeOnly": "The provider refunds only the whole payment. Enter the whole amount, or pay it back yourself."
           }
         }
-      }
+      },
+      "export": "Export",
+      "create": "Create order"
     },
     "products": {
       "title": "Products",
@@ -1469,7 +1853,9 @@
           "onHand": "Quantity on hand",
           "continueSelling": "Keep selling when out of stock",
           "requiresShipping": "This is a physical product that ships",
-          "weight": "Weight ({unit})"
+          "weight": "Weight ({unit})",
+          "publishAt": "Publish on",
+          "lowStockThreshold": "Tell me when it falls to"
         },
         "status": "Status",
         "statusHelp": {
@@ -1563,9 +1949,15 @@
           },
           "handle": {
             "taken": "Another product has this handle. Choose another."
+          },
+          "publishAt": {
+            "notFuture": "Choose a time that is still to come.",
+            "invalidDate": "Enter a date and a time."
           }
         },
-        "template": "Template"
+        "template": "Template",
+        "publishAtHelp": "Leave it empty to publish by hand. The time is that of the store ({timeZone}).",
+        "lowStockHelp": "You get an email when the quantity falls to this. Leave it empty for no email."
       }
     },
     "collections": {
@@ -1768,7 +2160,8 @@
         "account": "Account",
         "marketing": "Marketing emails",
         "orders": "Orders",
-        "spent": "Total spent"
+        "spent": "Total spent",
+        "agreed": "Agreed"
       },
       "subscribed": "Subscribed",
       "notSubscribed": "Not subscribed",
@@ -1804,7 +2197,8 @@
           "account": "in their account",
           "newsletter": "by newsletter form",
           "admin": "recorded by staff",
-          "import": "imported"
+          "import": "imported",
+          "emailLink": "with the link in an email"
         },
         "internal": "For your team",
         "internalDescription": "Customers never see these.",
@@ -1904,7 +2298,46 @@
           }
         },
         "chooseRegion": "Choose from the list"
-      }
+      },
+      "marketing": "Marketing emails",
+      "anyMarketing": "Any answer",
+      "tag": "Tag",
+      "taggedWith": "Tag: {tag}",
+      "inSegment": "Segment: {name}",
+      "more": "More",
+      "saveSegment": "Save as segment",
+      "subscribersTitle": "Subscribers",
+      "subscribersDescription": "Customers who agreed to marketing emails. Every such email ends with a link to unsubscribe.",
+      "subscribersEmptyTitle": "No subscribers yet",
+      "subscribersEmptyDescription": "People subscribe with the newsletter form, at checkout or in their account.",
+      "timeline": {
+        "title": "Timeline",
+        "loading": "Loading the timeline",
+        "failed": "The timeline could not be loaded",
+        "retry": "Try again",
+        "older": "Show older entries",
+        "empty": "Nothing has happened yet.",
+        "created": "Became a customer",
+        "registered": "Signed in for the first time",
+        "subscribed": "Agreed to marketing emails ({source})",
+        "unsubscribed": "Withdrew from marketing emails ({source})",
+        "accountDisabled": "The account was disabled",
+        "accountEnabled": "The account was enabled",
+        "orderPlaced": "Placed order {name}",
+        "orderCancelled": "Order {name} was cancelled",
+        "orderRefunded": "Order {name} was refunded",
+        "comment": "Note",
+        "commentLabel": "Add a note",
+        "commentHelp": "Only your team sees notes. They cannot be changed or deleted later.",
+        "addComment": "Add note",
+        "commentFailed": "The note was not added",
+        "errors": {
+          "message": {
+            "required": "Write the note first."
+          }
+        }
+      },
+      "agreedOn": "{date} ({source})"
     },
     "discounts": {
       "title": "Discounts",
@@ -1928,19 +2361,22 @@
       "noMatchTitle": "No discounts match",
       "noMatchDescription": "Try other words or fewer filters.",
       "emptyTitle": "Offer your first discount",
-      "emptyDescription": "Create a code that shoppers enter in their cart for a percentage or an amount off, or for free shipping.",
+      "emptyDescription": "Take a percentage or an amount off, give items for others bought, or make shipping free, with a code that shoppers enter or automatically.",
       "pages": "Discount pages",
       "columns": {
         "code": "Code",
         "discount": "Discount",
         "state": "Status",
         "used": "Used",
-        "dates": "Dates"
+        "dates": "Dates",
+        "method": "Method"
       },
       "values": {
         "percentage": "{percent} off",
         "fixedAmount": "{amount} off",
-        "freeShipping": "Free shipping"
+        "freeShipping": "Free shipping",
+        "buyXGetY": "Buy {buy}, get {get} at {percent} off",
+        "buyXGetYFree": "Buy {buy}, get {get} free"
       },
       "scopes": {
         "order": "the whole order",
@@ -1964,7 +2400,6 @@
         "conflictReload": "Reload theirs",
         "conflictOverwrite": "Save mine over it",
         "readOnly": "You can view this discount, but your role does not let you change it.",
-        "code": "Code",
         "codeDescription": "Shoppers enter the code in their cart, in upper or lower case. A cart takes one code.",
         "value": "Discount",
         "conditions": "Conditions",
@@ -1976,12 +2411,14 @@
         "kinds": {
           "percentage": "Percentage",
           "fixedAmount": "Fixed amount",
-          "freeShipping": "Free shipping"
+          "freeShipping": "Free shipping",
+          "buyXGetY": "Buy X, get Y"
         },
         "scopes": {
           "order": "The whole order",
           "products": "Chosen products",
-          "collections": "Chosen collections"
+          "collections": "Chosen collections",
+          "any": "Any product"
         },
         "fields": {
           "code": "Discount code",
@@ -1996,7 +2433,17 @@
           "usageLimit": "Uses in total",
           "usageLimitPerCustomer": "Uses per customer",
           "startsAt": "Starts",
-          "endsAt": "Ends"
+          "endsAt": "Ends",
+          "method": "Method",
+          "priority": "Order of trying",
+          "enabledAutomatic": "The discount is on",
+          "buyQuantity": "Shoppers buy (items)",
+          "buyScope": "Of",
+          "getQuantity": "They get (items)",
+          "getPercent": "Percentage off each",
+          "getScope": "They get",
+          "maxUsesPerOrder": "Times per order",
+          "audience": "For"
         },
         "titleHelp": "Optional. Shown beside the code, for example “Summer sale”.",
         "amountHelp": "Taken off once per order, and never more than the items cost.",
@@ -2007,10 +2454,23 @@
         "targets": {
           "products": "Products",
           "collections": "Collections",
-          "addProducts": "Add products",
-          "addCollections": "Add collections",
-          "emptyProducts": "Choose at least one product.",
-          "emptyCollections": "Choose at least one collection.",
+          "getProducts": "Products they get",
+          "getCollections": "Collections they get from",
+          "segments": "Segments",
+          "customers": "Customers",
+          "add": {
+            "products": "Add products",
+            "collections": "Add collections",
+            "segments": "Add segments",
+            "customers": "Add customers"
+          },
+          "empty": {
+            "products": "Choose at least one product.",
+            "collections": "Choose at least one collection.",
+            "segments": "Choose at least one segment.",
+            "customers": "Choose at least one customer."
+          },
+          "members": "{count, plural, one {# customer} other {# customers}}",
           "gone": "No longer in your catalog",
           "remove": "Remove {title}"
         },
@@ -2044,7 +2504,8 @@
             "taken": "Another discount has this code."
           },
           "title": {
-            "tooBig": "Use at most 100 characters."
+            "tooBig": "Use at most 100 characters.",
+            "required": "An automatic discount needs a name."
           },
           "percent": {
             "invalidPercent": "Enter a percentage above 0 and up to 100, such as 15."
@@ -2080,7 +2541,79 @@
             "tooSmall": "Choose at least one collection.",
             "tooBig": "Choose at most 100 collections.",
             "notFound": "One of these collections no longer exists."
+          },
+          "priority": {
+            "invalidNumber": "Enter a whole number of 0 or more.",
+            "tooBig": "Use at most 1,000."
+          },
+          "buyQuantity": {
+            "required": "Enter how many.",
+            "invalidNumber": "Enter a whole number above 0.",
+            "tooBig": "Use at most 1,000."
+          },
+          "getQuantity": {
+            "required": "Enter how many.",
+            "invalidNumber": "Enter a whole number above 0.",
+            "tooBig": "Use at most 1,000."
+          },
+          "maxUsesPerOrder": {
+            "invalidNumber": "Enter a whole number above 0, or leave it empty.",
+            "tooBig": "Use at most 1,000."
+          },
+          "enabled": {
+            "tooMany": "25 automatic discounts are on already. Turn one off first."
+          },
+          "segments": {
+            "tooSmall": "Choose at least one segment.",
+            "tooBig": "Choose at most 100 segments.",
+            "notFound": "One of these segments no longer exists."
+          },
+          "customers": {
+            "tooSmall": "Choose at least one customer.",
+            "tooBig": "Choose at most 100 customers.",
+            "notFound": "One of these customers no longer exists."
           }
+        },
+        "method": "How shoppers get it",
+        "methods": {
+          "code": "Code",
+          "automatic": "Automatic"
+        },
+        "automaticDescription": "It applies to every cart that meets the conditions. Shoppers enter nothing.",
+        "automaticTitleHelp": "Shoppers read it in their cart, for example “Summer sale”.",
+        "priorityHelp": "Automatic discounts are tried from the lowest number on. One that does not combine with those already applied is left out.",
+        "getPercentHelp": "100 gives them free.",
+        "getScopeHelp": "The cheapest that match are reduced. An item counts once, as bought or as got.",
+        "maxUsesHelp": "Leave it empty to repeat it for every full set in the cart.",
+        "audience": "Customers",
+        "audiences": {
+          "everyone": "Everyone",
+          "segments": "Customers in segments",
+          "customers": "Chosen customers"
+        },
+        "audienceHelp": "Shoppers have to sign in to get it, so turn on customer accounts.",
+        "combinations": "Combinations",
+        "combinationsDescription": "Two discounts apply together only when each allows the other. A cart takes one code, beside automatic discounts.",
+        "combines": {
+          "product": "Combines with discounts on products",
+          "order": "Combines with discounts on the whole order",
+          "shipping": "Combines with free shipping"
+        }
+      },
+      "report": {
+        "open": "Usage report",
+        "title": "Discount usage",
+        "description": "The orders placed in the period that have a discount. Cancelled orders and test orders are left out.",
+        "back": "Discounts",
+        "loading": "Loading the report",
+        "emptyTitle": "No order used a discount in this period",
+        "emptyDescription": "Choose other dates.",
+        "automatic": "Automatic",
+        "columns": {
+          "discount": "Discount",
+          "orders": "Orders",
+          "discounted": "Taken off",
+          "revenue": "Revenue of these orders"
         }
       }
     },
@@ -2221,14 +2754,14 @@
     },
     "bulk": {
       "title": "Imports & exports",
-      "description": "CSV files of products and stock, imported and exported in the last 7 days.",
+      "description": "CSV files of products, stock and customers, imported and exported in the last 7 days.",
       "importProducts": "Import",
       "exportProducts": "Export",
       "importStock": "Import",
       "exportStock": "Export",
       "loading": "Loading imports and exports",
       "emptyTitle": "No imports or exports yet",
-      "emptyDescription": "Import products or stock from a CSV file, or export them to one. Each job and its files are kept for 7 days.",
+      "emptyDescription": "Import products, stock or customers from a CSV file, or export them to one. Each job and its files are kept for 7 days.",
       "toProducts": "Go to products",
       "pages": "Pages of imports and exports",
       "columns": {
@@ -2242,7 +2775,10 @@
         "productImport": "Product import",
         "productExport": "Product export",
         "inventoryImport": "Stock import",
-        "inventoryExport": "Stock export"
+        "inventoryExport": "Stock export",
+        "customerImport": "Customer import",
+        "customerExport": "Customer export",
+        "orderExport": "Order export"
       },
       "dryRun": "Check only",
       "statuses": {
@@ -2266,7 +2802,7 @@
         "fileMissing": "The file did not arrive. Import it again.",
         "fileTooLarge": "The file is larger than {megabytes, number} MB. Split it and import each part.",
         "notCsv": "The file is not a CSV file in UTF-8. Save it as “CSV UTF-8” and import it again.",
-        "invalidHeader": "The first row is not a header this import knows. Start from the template.",
+        "invalidHeader": "The columns of the file cannot be read. The error report says why; start from the template, or say what the columns are.",
         "tooManyRows": "The file has more than {rows, number} rows. Split it and import each part.",
         "internalError": "Something went wrong on our side. Import the file again; if it fails again, contact support."
       },
@@ -2304,7 +2840,13 @@
         "started": "Import started",
         "startedDescription": "It continues if you leave this page.",
         "uploadFailed": "The file was not sent",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "customersTitle": "Import customers",
+        "customersDescription": "Add or update customers from a CSV file. Customers are matched by email. Whoever unsubscribed stays unsubscribed.",
+        "checkedNotes": "Every row can be imported. The report says what of the file is not carried over.",
+        "back": "Back",
+        "columnsTitle": "What the columns are",
+        "columnsDescription": "{filename} is read like this. Change what is not right."
       },
       "exportDialog": {
         "productsTitle": "Export products",
@@ -2318,7 +2860,152 @@
         "started": "Export started",
         "startedDescription": "Download the file here once it is ready.",
         "failed": "The export was not started",
-        "cancel": "Cancel"
+        "cancel": "Cancel",
+        "customersTitle": "Export customers",
+        "customersScope": "Customers",
+        "currentCustomers": "The customers in the current view",
+        "allCustomers": "All customers",
+        "ordersTitle": "Export orders",
+        "ordersScope": "Orders",
+        "currentOrders": "The orders in the current view",
+        "allOrders": "All orders"
+      },
+      "importCustomers": "Import",
+      "exportCustomers": "Export",
+      "customerExportSummary": "{created, plural, one {# customer} other {# customers}}",
+      "orderExportSummary": "{created, plural, one {# order} other {# orders}}",
+      "downloadRedirects": "Redirects",
+      "mapping": {
+        "unknown": "We do not know this file",
+        "unknownHelp": "It is not from a platform we recognize. Say where it comes from, or what each column is.",
+        "source": "Where the file comes from",
+        "sources": {
+          "storebuilder": "This platform, or a table of your own",
+          "shopify": "Shopify",
+          "woocommerce": "WooCommerce"
+        },
+        "productNotes": "{source, select, shopify {Gift cards and collections are not in what is carried over. Images are fetched from Shopify, so import before you close that shop.} other {Categories become tags, and the first one the product type. Groups of products and products sold elsewhere are left out. Images are fetched from your old site, so import before you close it.}}",
+        "customerNotes": "{source, select, shopify {Orders, passwords and consent to text messages are not carried over.} other {The customer report has no street and says nothing of marketing consent, so nobody is subscribed. An export with billing addresses can be imported too.}}",
+        "amounts": "The prices in the file are in",
+        "rials": "Rials",
+        "toman": "Toman (ten rials each)",
+        "column": "Column in the file",
+        "readAs": "Read as",
+        "readAsOf": "What “{column}” is read as",
+        "leftOut": "Not carried over",
+        "missing": "No column is read as “{field}”. Choose the one that is.",
+        "doubled": "Two columns are read as “{field}”. Leave one of them out.",
+        "attributes": "{count, plural, one {The columns of # attribute are} other {The columns of # attributes are}} read together: as options where variations differ by them, otherwise as a list in the description.",
+        "fields": {
+          "handle": "Handle (address)",
+          "title": "Title",
+          "description": "Description",
+          "shortDescription": "Short description",
+          "status": "Status",
+          "published": "Published",
+          "visibility": "Visibility in the catalog",
+          "featured": "Featured",
+          "vendor": "Vendor or brand",
+          "productType": "Product type",
+          "categories": "Categories",
+          "tags": "Tags",
+          "seoTitle": "Title for search engines",
+          "seoDescription": "Description for search engines",
+          "option1Name": "Option 1: name",
+          "option1Value": "Option 1: value",
+          "option2Name": "Option 2: name",
+          "option2Value": "Option 2: value",
+          "option3Name": "Option 3: name",
+          "option3Value": "Option 3: value",
+          "sku": "SKU",
+          "barcode": "Barcode",
+          "price": "Price",
+          "compareAtPrice": "Compare-at price",
+          "salePrice": "Sale price",
+          "saleStartsAt": "Sale starts",
+          "saleEndsAt": "Sale ends",
+          "cost": "Cost per item",
+          "taxable": "Charge tax",
+          "taxStatus": "Tax status",
+          "requiresShipping": "Needs shipping",
+          "weightGrams": "Weight in grams",
+          "weightKg": "Weight in kilograms",
+          "weightLb": "Weight in pounds",
+          "weightOz": "Weight in ounces",
+          "length": "Length",
+          "width": "Width",
+          "height": "Height",
+          "inventoryTracked": "Stock is counted",
+          "inventoryTracker": "Stock is counted by",
+          "inventoryQuantity": "Quantity on hand",
+          "inStock": "In stock",
+          "inventoryPolicy": "Sell when out of stock",
+          "lowStockThreshold": "Low stock threshold",
+          "variantImage": "Variant image (position)",
+          "variantImageUrl": "Variant image (address)",
+          "imageUrl": "Image (one address)",
+          "imageUrls": "Images (addresses)",
+          "imageIds": "Images (media IDs)",
+          "imagePosition": "Image position",
+          "imageAltText": "Alternative text of the image",
+          "giftCard": "Gift card",
+          "rowType": "Kind of product",
+          "rowId": "Product ID",
+          "parent": "Parent of the variation",
+          "email": "Email",
+          "firstName": "First name",
+          "lastName": "Last name",
+          "fullName": "Full name",
+          "phone": "Phone",
+          "language": "Language",
+          "acceptsMarketing": "Agreed to marketing emails",
+          "marketingConsentAt": "Agreed at",
+          "marketingConsentSource": "Agreed through",
+          "note": "Note",
+          "taxExempt": "Free of tax",
+          "customerSince": "Customer since",
+          "addressFirstName": "Address: first name",
+          "addressLastName": "Address: last name",
+          "company": "Address: company",
+          "address1": "Address: street",
+          "address2": "Address: apartment, unit",
+          "city": "Address: city",
+          "regionCode": "Address: region",
+          "postalCode": "Address: postal code",
+          "countryCode": "Address: country",
+          "addressPhone": "Address: phone"
+        }
+      },
+      "checklist": {
+        "open": "What to do next",
+        "title": "After the import",
+        "description": "What the file could not bring along, in the order most shops do it.",
+        "report": "Read the report",
+        "reportHelp": "{failed, plural, =0 {Everything came in. The report says what was not carried over exactly.} one {# item was left out. The report says why, and what was not carried over exactly.} other {# items were left out. The report says why, and what was not carried over exactly.}}",
+        "reportAction": "Download the report",
+        "products": "Look at a few products",
+        "productsHelp": "Compare prices, options and images with the old shop. Products that were not public there are drafts here.",
+        "productsAction": "Go to products",
+        "stock": "Check the stock",
+        "stockHelp": "Quantities of new products are on hand at your default location. Sales in the old shop since the export are not in them.",
+        "stockAction": "Go to inventory",
+        "collections": "Make collections",
+        "collectionsWoo": "Your categories are tags and product types now. An automated collection gathers the products of each.",
+        "collectionsShopify": "Shopify’s file does not say which collections a product was in. An automated collection can gather products by tag, type or vendor.",
+        "collectionsAction": "Go to collections",
+        "redirects": "Lead old addresses to the new ones",
+        "redirectsWoo": "The file of redirects leads /product/… to the new address of each product. If your old shop used another address than /product/, change it in the file first; then import it, at most 5,000 rows at a time. Add categories and pages by hand.",
+        "redirectsShopify": "Products have the same addresses as in Shopify, so their links keep working. Add redirects for collections and pages whose address changed.",
+        "redirectsDownload": "Download the redirects",
+        "redirectsAction": "Go to redirects",
+        "consent": "Marketing emails",
+        "consentShopify": "Whoever agreed in Shopify is subscribed here, and nobody else. When and where they agreed is not in the file: keep the old records.",
+        "consentWoo": "The file says nothing of consent, so nobody is subscribed. Import the list of your newsletter tool with the column “Accepts Marketing” to add those who agreed.",
+        "accounts": "Customer accounts",
+        "accountsHelp": "Customers sign in with a code sent to their email address. There is no password to carry over, and nothing they have to do.",
+        "addresses": "Addresses in notes",
+        "addressesHelp": "An address without a street or with a region we do not know is in the customer’s note. Complete it when they order.",
+        "addressesAction": "Go to customers"
       }
     },
     "links": {
@@ -2524,7 +3211,15 @@
         "systemSans": "The device’s sans-serif",
         "systemSerif": "The device’s serif",
         "videoPlaceholder": "https://www.youtube.com/watch?v=…",
-        "timeZone": "In the time zone {timeZone}."
+        "timeZone": "In the time zone {timeZone}.",
+        "source": {
+          "choose": "Show custom data",
+          "chooseOf": "Show custom data: {label}",
+          "shows": "Shows “{field}”",
+          "unknown": "The store has no such field that shoppers can see, so the default is shown.",
+          "disconnect": "Use a fixed value",
+          "disconnectOf": "Use a fixed value: {label}"
+        }
       },
       "customize": "Customize",
       "published": "Changes published",
@@ -3135,6 +3830,587 @@
       "continue": "Continue",
       "skip": "Skip",
       "failed": "Not everything worked"
+    },
+    "segments": {
+      "title": "Segments",
+      "description": "Groups of customers that keep themselves up to date.",
+      "add": "Create segment",
+      "search": "Search segments",
+      "loading": "Loading segments",
+      "noMatchTitle": "No segments match",
+      "noMatchDescription": "Try other words.",
+      "emptyTitle": "Group your customers",
+      "emptyDescription": "A segment is a saved filter, such as customers who spent a certain amount or have not ordered for a while. Use it to export customers or to limit a discount.",
+      "pages": "Segment pages",
+      "columns": {
+        "name": "Name",
+        "conditions": "Conditions",
+        "customers": "Customers"
+      },
+      "countedAt": "Counted {date}",
+      "editor": {
+        "loading": "Loading the segment",
+        "newTitle": "Create segment",
+        "back": "Segments",
+        "created": "Segment created",
+        "saved": "Segment saved",
+        "saveFailed": "The segment was not saved",
+        "conflictTitle": "Someone else changed this segment",
+        "conflictDescription": "It was saved elsewhere while you were editing. Reload their version, or save yours over it.",
+        "conflictReload": "Reload theirs",
+        "conflictOverwrite": "Save mine over it",
+        "readOnly": "You can view this segment, but your role does not let you change it.",
+        "details": "Details",
+        "name": "Name",
+        "match": "Customers must match",
+        "matches": {
+          "all": "Every condition",
+          "any": "Any condition"
+        },
+        "conditions": "Conditions",
+        "conditionsDescription": "Customers join and leave on their own as they change.",
+        "field": "Condition {position}",
+        "relation": "Condition {position} comparison",
+        "value": "Condition {position} value",
+        "country": "Condition {position} country",
+        "region": "Condition {position} region",
+        "anyRegion": "Any region",
+        "chooseCountry": "Choose a country",
+        "add": "Add condition",
+        "remove": "Remove condition {position}",
+        "fields": {
+          "totalSpent": "Total spent",
+          "ordersCount": "Number of orders",
+          "lastOrder": "Last order",
+          "joined": "Customer since",
+          "location": "Location",
+          "tag": "Tag",
+          "marketing": "Marketing emails",
+          "account": "Account"
+        },
+        "relations": {
+          "atLeast": "is at least",
+          "atMost": "is at most",
+          "equals": "is exactly",
+          "withinDays": "in the last days",
+          "beforeDays": "more days ago than",
+          "is": "is",
+          "isNot": "is not",
+          "has": "is",
+          "hasNot": "is not"
+        },
+        "marketing": {
+          "subscribed": "Subscribed",
+          "notSubscribed": "Not subscribed"
+        },
+        "incomplete": "Complete the conditions to see how many customers match.",
+        "unknown": "The number of customers is not available right now.",
+        "counting": "Counting customers…",
+        "count": "{count, plural, =0 {No customers match now} one {# customer matches now} other {# customers match now}}",
+        "viewCustomers": "View the customers",
+        "delete": "Delete segment",
+        "deleteTitle": "Delete the segment “{name}”?",
+        "deleteDescription": "The customers in it are kept.",
+        "deleteConfirm": "Delete segment",
+        "cancel": "Cancel",
+        "deleted": "Segment deleted",
+        "deleteFailed": "The segment was not deleted",
+        "deleteInUse": "A discount is limited to this segment. Change the discount first.",
+        "unsavedNew": "New segment, not saved",
+        "unsaved": "Unsaved changes",
+        "discard": "Discard",
+        "create": "Create segment",
+        "save": "Save",
+        "errors": {
+          "name": {
+            "required": "Give the segment a name.",
+            "taken": "Another segment has this name.",
+            "tooBig": "Use at most 100 characters."
+          }
+        }
+      }
+    },
+    "recordPicker": {
+      "search": "Search",
+      "cancel": "Cancel",
+      "empty": "Nothing to choose yet.",
+      "noMatch": "Nothing matches.",
+      "loading": "Loading",
+      "loadMore": "Show more",
+      "alreadyAdded": "Already added"
+    },
+    "dateRange": {
+      "period": "Period",
+      "lastDays": "{days, plural, one {Today} other {Last # days}}",
+      "custom": "Other dates",
+      "from": "From",
+      "to": "To"
+    },
+    "abandonedCheckouts": {
+      "title": "Abandoned checkouts",
+      "description": "Shoppers who gave their email and left without ordering. Whether they are sent a reminder is part of the <settings>checkout settings</settings>.",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "statuses": {
+        "open": "Not recovered",
+        "recovered": "Recovered",
+        "completed": "Came back by themselves"
+      },
+      "loading": "Loading abandoned checkouts",
+      "emptyTitle": "No abandoned checkouts",
+      "emptyDescription": "A checkout appears here when its shopper stays away for as long as the checkout settings say.",
+      "noMatchTitle": "No checkouts match",
+      "noMatchDescription": "Choose another status to see more.",
+      "pages": "Pages of abandoned checkouts",
+      "columns": {
+        "customer": "Customer",
+        "abandonedAt": "Abandoned",
+        "items": "Items",
+        "value": "Value",
+        "email": "Recovery email",
+        "status": "Status"
+      },
+      "item": "{title} × {quantity, number}",
+      "opened": "Link opened",
+      "emails": {
+        "pending": "Being decided",
+        "queued": "On its way",
+        "sent": "Sent",
+        "failed": "Not delivered",
+        "noConsent": "Not sent: no consent to marketing",
+        "notNeeded": "Not sent: they bought something since",
+        "off": "Not sent: turned off"
+      }
+    },
+    "analytics": {
+      "title": "Dashboard",
+      "description": "Sales come straight from your orders, less refunds. Visits are counted every hour, without cookies.",
+      "figures": {
+        "sales": "Sales",
+        "orders": "Orders",
+        "averageOrderValue": "Average order value",
+        "sessions": "Visits",
+        "conversionBps": "Conversion rate",
+        "none": "–"
+      },
+      "change": {
+        "up": "{share} more than before",
+        "down": "{share} less than before",
+        "same": "As before",
+        "nothingBefore": "Nothing before to compare with"
+      },
+      "charts": {
+        "sales": "Sales by day",
+        "sessions": "Visits by day"
+      },
+      "chart": {
+        "current": "This period",
+        "previous": "The days before",
+        "explore": "{title}: go through the days with the arrow keys",
+        "value": "{day}: {value}",
+        "asTable": "Show as a table",
+        "day": "Day"
+      },
+      "funnel": {
+        "title": "From visit to order",
+        "description": "How far visits came",
+        "empty": "No visits in this period.",
+        "sessions": "Visited",
+        "viewedProduct": "Viewed a product",
+        "addedToCart": "Added to the cart",
+        "startedCheckout": "Started the checkout",
+        "purchased": "Ordered"
+      },
+      "products": {
+        "title": "Top products",
+        "description": "Sales before refunds, without shipping",
+        "empty": "Nothing was sold in this period.",
+        "sold": "{quantity, plural, one {# sold} other {# sold}}"
+      },
+      "sources": {
+        "title": "Where visits came from",
+        "description": "Visits by site or campaign",
+        "empty": "No visits in this period.",
+        "direct": "Direct"
+      },
+      "reports": {
+        "title": "Reports",
+        "description": "Each report is a table of a period you choose, which you can download as a CSV file.",
+        "back": "Reports",
+        "loading": "Loading the report",
+        "download": "Download CSV",
+        "direct": "Direct",
+        "emptyTitle": "Nothing in this period",
+        "emptyDescription": "Choose other days to see the report.",
+        "truncated": "These are the first {count, number} rows. Choose fewer days to see all of them.",
+        "notIncluded": {
+          "title": "Your plan has no reports",
+          "description": "The dashboard is part of every plan. Reports with CSV downloads come with a larger one."
+        },
+        "nothing": {
+          "collection": "In no collection",
+          "other": "–"
+        },
+        "words": {
+          "returning": "Returning",
+          "new": "New",
+          "onlineStore": "Online store",
+          "draftOrder": "Draft order"
+        },
+        "names": {
+          "salesByDay": "Sales by day",
+          "salesByProduct": "Sales by product",
+          "salesByCollection": "Sales by collection",
+          "salesByDiscount": "Sales by discount",
+          "salesByCountry": "Sales by country",
+          "salesByChannel": "Sales by channel",
+          "salesBySource": "Sales by source",
+          "customers": "New and returning customers",
+          "sessionsBySource": "Visits by source",
+          "inventory": "Stock and units sold"
+        },
+        "descriptions": {
+          "salesByDay": "Orders and sales for each day.",
+          "salesByProduct": "What was sold of each product, before refunds and without shipping.",
+          "salesByCollection": "What was sold from each collection. A product in several counts in each of them.",
+          "salesByDiscount": "How often each discount was used, and what it took off.",
+          "salesByCountry": "Where orders were sent.",
+          "salesByChannel": "Where orders were placed.",
+          "salesBySource": "The site or campaign that brought the shoppers who ordered.",
+          "customers": "How much is bought by people who ordered before.",
+          "sessionsBySource": "The site or campaign that visits came from.",
+          "inventory": "The stock you have now, beside what was sold in the period."
+        },
+        "columns": {
+          "day": "Day",
+          "product": "Product",
+          "variant": "Variant",
+          "sku": "SKU",
+          "collection": "Collection",
+          "code": "Code",
+          "discount": "Discount",
+          "country": "Country",
+          "channel": "Channel",
+          "source": "Source",
+          "medium": "Medium",
+          "campaign": "Campaign",
+          "customerType": "Customers",
+          "customers": "Number of customers",
+          "orders": "Orders",
+          "quantity": "Sold",
+          "refundedQuantity": "Refunded",
+          "sessions": "Visits",
+          "onHand": "On hand",
+          "available": "Available",
+          "discountTotal": "Taken off",
+          "sales": "Sales"
+        }
+      }
+    },
+    "draftOrders": {
+      "title": "Drafts",
+      "description": "Orders you put together for a customer, by phone or by message. They pay through a link.",
+      "create": "Create order",
+      "search": "Search drafts",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "statuses": {
+        "open": "Open",
+        "sent": "Sent",
+        "completed": "Completed"
+      },
+      "columns": {
+        "draft": "Draft",
+        "createdAt": "Created",
+        "customer": "Customer",
+        "total": "Total"
+      },
+      "loading": "Loading drafts",
+      "loadingOne": "Loading the draft",
+      "pages": "Draft pages",
+      "noMatchTitle": "No drafts match",
+      "noMatchDescription": "Try other words or another status.",
+      "emptyTitle": "No drafts yet",
+      "emptyDescription": "Create an order for a customer who asks you directly, and send them a link to pay it.",
+      "sentAt": "Sent on {date}",
+      "openedAt": "Opened on {date}",
+      "completedTitle": "This draft became order {name}.",
+      "viewOrder": "View the order",
+      "link": "Payment link",
+      "linkHelp": "Anyone with this link sees the order and can pay for it.",
+      "copyLink": "Copy",
+      "linkCopied": "Link copied",
+      "saveFirst": "Save your changes first.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteTitle": "Delete draft {name}?",
+      "deleteDescription": "Its payment link stops working. This cannot be undone.",
+      "deleted": "Draft deleted",
+      "deleteFailed": "The draft was not deleted",
+      "beingPaid": "The customer is paying for it right now. Try again in a few minutes.",
+      "alreadyCompleted": "It is an order already. Reload the page to see it.",
+      "incomplete": "Something is missing: an email address, and an address and a shipping price when an item ships.",
+      "tooFew": "There is not enough stock of an item.",
+      "send": {
+        "action": "Send link",
+        "title": "Send draft {name}",
+        "description": "The payment link goes to {email}.",
+        "noEmail": "Add the customer’s email address to the draft first.",
+        "message": "Message (optional)",
+        "messageHelp": "Shown in the email above the items.",
+        "done": "The link is on its way to {email}",
+        "errors": {
+          "message": {
+            "tooBig": "Use at most 2,000 characters."
+          }
+        }
+      },
+      "complete": {
+        "action": "Make it an order",
+        "title": "Make draft {name} an order?",
+        "description": "For {total} that you get outside the store, such as in cash. The items are taken from your stock.",
+        "paid": "Has it been paid?",
+        "paidOptions": {
+          "yes": "Yes, I have the money",
+          "no": "No, it will be paid later"
+        },
+        "paymentName": "How it is paid",
+        "paymentNameHelp": "The customer reads this on the order.",
+        "suggested": "Bank transfer",
+        "done": "Order {name} was placed",
+        "errors": {
+          "paymentName": {
+            "required": "Say how it is paid."
+          }
+        }
+      },
+      "editor": {
+        "newTitle": "Create order",
+        "title": "Draft {name}",
+        "items": "Items",
+        "addProduct": "Add product",
+        "addOwn": "Add your own item",
+        "noItems": "Add products, or items that are not in your catalog.",
+        "ownItem": "Your own item",
+        "tooFew": "Not enough in stock.",
+        "remove": "Remove",
+        "removeNamed": "Remove {name}",
+        "chooseVariants": "Choose variants of {product}",
+        "searchVariants": "Search variants",
+        "addVariants": "{count, plural, =0 {Add variants} one {Add # variant} other {Add # variants}}",
+        "productFailed": "The product could not be loaded",
+        "priceHelp": "Leave it empty for the price in your catalog.",
+        "fields": {
+          "title": "Item",
+          "quantity": "Quantity",
+          "price": "Price of one ({currency})",
+          "ships": "Is shipped",
+          "taxable": "Charge tax",
+          "shipping": "Shipping price",
+          "shippingName": "Shipping method",
+          "shippingPrice": "Price ({currency})",
+          "email": "Email",
+          "phone": "Phone (optional)",
+          "note": "Note (optional)"
+        },
+        "shipping": "Shipping",
+        "shippings": {
+          "rates": "The customer chooses at checkout",
+          "agreed": "Agreed with the customer"
+        },
+        "totals": "Total",
+        "totalsLater": "These amounts are from before your changes. Save to see the new ones.",
+        "shippingLater": "Shipping is added when the customer chooses it.",
+        "amounts": {
+          "subtotal": "Subtotal",
+          "discount": "Discount",
+          "shippingTotal": "Shipping",
+          "tax": "Tax",
+          "taxIncluded": "Tax, included",
+          "total": "Total"
+        },
+        "customer": "Customer",
+        "chooseCustomer": "Choose customer",
+        "knownCustomer": "The order goes to this customer’s account.",
+        "forgetCustomer": "Someone else",
+        "customerFailed": "The customer could not be loaded",
+        "emailHelp": "The payment link goes there.",
+        "address": "Shipping address",
+        "noAddress": "The customer enters it at checkout.",
+        "addAddress": "Add address",
+        "editAddress": "Edit address",
+        "removeAddress": "Remove",
+        "addressTitle": "Shipping address",
+        "addressDescription": "Saved with the draft. The customer can correct it at checkout.",
+        "useAddress": "Use this address",
+        "note": "Note",
+        "noteHelp": "The customer sees it at checkout and on the order.",
+        "unsaved": "Unsaved changes",
+        "unsavedNew": "Not saved yet",
+        "discard": "Discard",
+        "save": "Save",
+        "saved": "Draft saved",
+        "saveFailed": "The draft was not saved",
+        "conflictTitle": "Someone else changed this draft",
+        "conflictDescription": "Your changes were not saved yet. Save again to keep yours.",
+        "errors": {
+          "lines": {
+            "tooSmall": "Add at least one item."
+          },
+          "email": {
+            "invalidFormat": "Enter a full email address, such as name@example.com."
+          },
+          "shippingName": {
+            "tooSmall": "Name the shipping method."
+          },
+          "shippingPrice": {
+            "required": "Enter a price, or 0 when it is free."
+          }
+        }
+      }
+    },
+    "metafields": {
+      "title": "Custom data",
+      "sectionHelp": "Saved apart from the rest of this page.",
+      "loading": "Loading custom data",
+      "loadFailed": "The custom data could not be loaded",
+      "retry": "Try again",
+      "saved": "Custom data saved",
+      "saveFailed": "The custom data was not saved",
+      "save": "Save",
+      "discard": "Discard changes",
+      "yes": "Yes",
+      "no": "No",
+      "nothing": "Not set",
+      "urlHelp": "An address that begins with https://.",
+      "colorHelp": "A color such as #1a2b3c.",
+      "chooseImage": "Choose image",
+      "replaceImage": "Replace",
+      "removeImage": "Remove",
+      "useImage": "Use this image",
+      "variant": "Variant",
+      "ofVariant": "Custom data of {variant}",
+      "ofTheVariant": "Custom data of the variant",
+      "pageTitle": "Custom data",
+      "pageDescription": "Add fields of your own to what the store keeps. You fill them in on the page of each product, collection, customer or order, and themes can show those that shoppers may see.",
+      "owners": {
+        "product": "Products",
+        "variant": "Variants",
+        "collection": "Collections",
+        "customer": "Customers",
+        "order": "Orders"
+      },
+      "types": {
+        "text": "Line of text",
+        "multilineText": "Text of several lines",
+        "richText": "Formatted text",
+        "number": "Number",
+        "boolean": "Yes or no",
+        "date": "Date",
+        "color": "Color",
+        "url": "Web address",
+        "image": "Image"
+      },
+      "none": "No fields yet.",
+      "shown": "Shown to shoppers",
+      "add": "Add field",
+      "addTo": "Add field: {owner}",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "delete": "Delete",
+      "deleteNamed": "Delete {name}",
+      "cancel": "Cancel",
+      "deleteTitle": "Delete the field {name}?",
+      "deleteDescription": "Its values are deleted from every record. This cannot be undone.",
+      "deleted": "Field deleted",
+      "deleteFailed": "The field was not deleted",
+      "definitionSaved": "Field saved",
+      "changedMeanwhile": "Someone else changed this field. Close this window and open it again.",
+      "dialogDescription": "A change does not touch values that are there already.",
+      "keyHelp": "What themes and apps call it, such as care_guide. It cannot be changed later.",
+      "typeHelp": "It cannot be changed later.",
+      "descriptionHelp": "Shown beside the field, for whoever fills it in.",
+      "choicesHelp": "One on each line. With choices, a value has to be one of them.",
+      "visibleHelp": "Themes can then show it, and anyone can read it.",
+      "fields": {
+        "name": "Name",
+        "key": "Key",
+        "type": "Type",
+        "description": "Help text",
+        "min": "Smallest number",
+        "max": "Largest number",
+        "minLength": "Fewest characters",
+        "maxLength": "Most characters",
+        "choices": "Choices",
+        "isVisible": "Show to shoppers"
+      },
+      "errors": {
+        "key": {
+          "invalidFormat": "Begin with a letter, and use small letters, digits and underscores.",
+          "taken": "Another field has this key."
+        },
+        "max": {
+          "belowMinimum": "This is below the smallest."
+        },
+        "min": {
+          "invalidValue": "This is not a length the field can have."
+        },
+        "choices": {
+          "duplicate": "A choice is there twice.",
+          "tooBig": "There are too many choices, or one is too long."
+        }
+      },
+      "saveValues": "Save custom data",
+      "valueErrors": {
+        "tooSmall": "This is less than the field allows.",
+        "tooBig": "This is more than the field allows.",
+        "unavailable": "Choose an image that is ready in the media library.",
+        "unknownKey": "This field is gone. Reload the page."
+      }
+    },
+    "reviews": {
+      "title": "Reviews",
+      "description": "What shoppers wrote about the products they bought.",
+      "settings": "Settings",
+      "search": "Search reviews",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "rating": "Rating",
+      "anyRating": "Any rating",
+      "statuses": {
+        "pending": "Waiting for you",
+        "published": "In the store",
+        "rejected": "Not shown"
+      },
+      "suspicions": {
+        "link": "Contains a link",
+        "shouting": "All in capitals",
+        "repeated": "Repeats itself"
+      },
+      "stars": "{rating, plural, one {# star} other {# stars}}",
+      "loading": "Loading reviews",
+      "pages": "Review pages",
+      "noMatchTitle": "No reviews match",
+      "noMatchDescription": "Try other words, another status or another rating.",
+      "emptyTitle": "No reviews yet",
+      "emptyDescription": "Shoppers can review a product from the page of their order, once it has reached them.",
+      "untitled": "Review by {name}",
+      "about": "{name} on <product>{title}</product>, bought with order <order>{orderName}</order>. {date}",
+      "publish": "Publish",
+      "publishNamed": "Publish: {title}",
+      "reject": "Do not show",
+      "rejectNamed": "Do not show: {title}",
+      "delete": "Delete",
+      "deleteNamed": "Delete: {title}",
+      "cancel": "Cancel",
+      "done": {
+        "published": "The review is in the store",
+        "rejected": "The review is not shown",
+        "delete": "Review deleted"
+      },
+      "failed": "That did not work",
+      "deleteTitle": "Delete this review?",
+      "deleteDescription": "It is gone for good. To take it out of the store only, choose not to show it."
     }
   },
   "email": {
@@ -3242,6 +4518,49 @@
       "body": "Answer this email to write to {email}.",
       "message": "Message",
       "footer": "You receive this email because {storeName} has a contact form. It goes to the store’s contact email, which you set under Settings → General."
+    },
+    "abandonedCheckout": {
+      "subject": "You left something behind at {storeName}",
+      "title": "Your cart is waiting",
+      "body": "You started checking out at {storeName} but did not finish. We kept your cart, so you can continue where you left off.",
+      "discount": "Use the code {code} for a discount. The button applies it for you.",
+      "action": "Continue to checkout",
+      "items": "In your cart",
+      "footer": "You receive this email because you agreed to news and offers from {storeName}.",
+      "unsubscribe": "Unsubscribe"
+    },
+    "orderInvoice": {
+      "subject": "Your order {name} from {storeName}",
+      "title": "Your order is ready to pay",
+      "body": "{storeName} put this order together for you. Check it and pay when it suits you.",
+      "action": "Check and pay",
+      "footer": "You receive this email because {storeName} prepared an order for this address. If you do not know why, ignore it: nothing is ordered until you pay."
+    },
+    "readyForPickup": {
+      "subject": "Your order {name} is ready to collect",
+      "title": "Your order is ready",
+      "body": "You can collect your order {name} at {storeName} now."
+    },
+    "staffCaptureReminder": {
+      "subject": "Take the payment of order {name} soon",
+      "title": "The payment of {name} is still waiting",
+      "body": "{total} is held for this order, but you have not taken it yet. Take it before the payment provider gives it back to the shopper, or give it up if you will not send the order."
+    },
+    "staffLowStock": {
+      "subject": "Products are running low at {storeName}",
+      "title": "Running low",
+      "body": "These products are at or below the level you set for them at {storeName}.",
+      "more": "{count, plural, one {One more is not listed here.} other {# more are not listed here.}}",
+      "action": "Open inventory",
+      "items": "What is left",
+      "left": "{available, number} left"
+    },
+    "reviewRequest": {
+      "subject": "How do you like what you bought at {storeName}?",
+      "title": "Tell others what you think",
+      "body": "You bought these at {storeName} with your order {name}. A few words help other shoppers choose.",
+      "action": "Write a review",
+      "items": "What you bought"
     }
   },
   "policies": {
@@ -3427,7 +4746,12 @@
         "noEligibleItems": "This code does not apply to anything in your cart.",
         "minimumSubtotal": "This code needs an order of at least {amount}.",
         "minimumQuantity": "{count, plural, one {This code needs at least # item in the cart.} other {This code needs at least # items in the cart.}}",
-        "notApplicable": "This code does not apply to your cart."
+        "notApplicable": "This code does not apply to your cart.",
+        "signInNeeded": "This code is for certain customers. Sign in to use it.",
+        "notEligible": "This code is for other customers.",
+        "itemsMissing": "Add everything this offer needs to your cart to use this code.",
+        "notCombinable": "This code does not combine with the discount you have.",
+        "betterDiscount": "Your cart already has a better discount, which this code does not combine with."
       }
     },
     "seo": {
@@ -3573,7 +4897,8 @@
       "checkAgain": "Check again",
       "lostTitle": "We cannot find this checkout",
       "lost": "It may have been started in another browser. If you paid, your order is placed as soon as the payment is confirmed. Contact the store if you are not sure.",
-      "failedTitle": "Checkout is not available right now"
+      "failedTitle": "Checkout is not available right now",
+      "prepared": "{storeName} put this order together for you."
     },
     "order": {
       "title": "Order {name}",
@@ -3608,7 +4933,11 @@
       "shipment": "Sent on {date}",
       "shipmentLine": "{quantity} × {title}",
       "track": "Follow the parcel",
-      "refundedAmount": "{amount} of this has been refunded."
+      "refundedAmount": "{amount} of this has been refunded.",
+      "ready": "Ready to collect",
+      "partlyReady": "Partly ready to collect",
+      "readySince": "Ready since {date}",
+      "review": "Write a review"
     },
     "policies": {
       "title": "Policies",
@@ -3627,6 +4956,54 @@
       "limited": "That is too many for the moment. Please try again later.",
       "failed": "It could not be sent. Please go back and try again.",
       "back": "Go back"
+    },
+    "preferences": {
+      "title": "Email preferences",
+      "isOn": "{store} sends marketing emails to {email}.",
+      "isOff": "{store} sends no marketing emails to {email}.",
+      "orders": "Emails about your orders come either way.",
+      "unsubscribe": "Unsubscribe",
+      "subscribe": "Subscribe again",
+      "unsubscribed": "You are unsubscribed. {store} will send you no more marketing emails.",
+      "subscribed": "You are subscribed to the emails of {store} again.",
+      "notFoundTitle": "This link does not work",
+      "notFound": "Open the link at the end of the email again, or copy all of its address."
+    },
+    "consent": {
+      "title": "Your privacy",
+      "description": "With your permission, we count visits to improve this store, and show our offers elsewhere. You can change your mind at any time.",
+      "acceptAll": "Accept all",
+      "refuseAll": "Refuse all",
+      "choose": "Choose",
+      "save": "Save my choice",
+      "close": "Close",
+      "reopen": "Privacy choices",
+      "necessary": "Necessary",
+      "necessaryHelp": "Your cart, signing in and paying. The store cannot work without them.",
+      "analytics": "Statistics",
+      "analyticsHelp": "Which pages are visited and what is bought, to improve the store.",
+      "marketing": "Marketing",
+      "marketingHelp": "Lets advertising services recognize your browser and show you our offers elsewhere.",
+      "policy": "Privacy policy"
+    },
+    "reviews": {
+      "title": "Review your order",
+      "intro": "Tell the store and other shoppers what you think. You can change your review here at any time.",
+      "nothing": "There is nothing to review yet. Come back once your order has arrived.",
+      "rating": "Your rating",
+      "stars": "{rating, plural, one {# star} other {# stars}}",
+      "body": "Your review (optional)",
+      "authorName": "Your name",
+      "nameHelp": "Your name is shown with your review. A first name is enough.",
+      "send": "Send review",
+      "change": "Change review",
+      "waits": "The store reads your review before others see it.",
+      "sent": "Thank you. The store has your review of {product}.",
+      "published": "Thank you. Your review of {product} is in the store.",
+      "chooseRating": "Choose a rating.",
+      "tooMany": "You sent many reviews in a short time. Wait a few minutes, and send it again.",
+      "backToOrder": "Back to your order",
+      "heading": "Title (optional)"
     }
   },
   "ui": {

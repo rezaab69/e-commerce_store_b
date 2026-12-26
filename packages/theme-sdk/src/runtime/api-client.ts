@@ -2,7 +2,7 @@
 // the API for. The caller makes the typed API client, with the address, the credential and the
 // caching of its requests, and wraps the result in `tagStorefrontClient`.
 import { type ApiClient, ApiError } from '@sb/api-client';
-import type { PolicyType, STOREFRONT_ROUTES } from '@sb/contracts';
+import type { PolicyType, THEME_DATA_ROUTES } from '@sb/contracts';
 
 import type {
   ArticleOptions,
@@ -16,7 +16,7 @@ import type {
 import { apiQueryOf, hasFilters, type ProductListing, withoutFilters } from '../data/listing.ts';
 import type { Shown } from '../data/types.ts';
 
-export type StorefrontApi = ApiClient<typeof STOREFRONT_ROUTES>;
+export type StorefrontApi = ApiClient<typeof THEME_DATA_ROUTES>;
 
 /**
  * Gives an answer the types themes know. Nothing changes at run time: the API client checked the
@@ -168,6 +168,12 @@ export function createStorefrontClient(api: StorefrontApi): StorefrontClient {
           }),
         );
         return answer?.data ?? [];
+      },
+      reviews: async (productId: string, options = {}) => {
+        const answer = await orNull(
+          api.listStorefrontReviews({ params: { productHandle: productId }, query: options }),
+        );
+        return { rating: answer?.rating ?? null, reviews: answer?.data ?? [] };
       },
     }),
     collections: Object.freeze({

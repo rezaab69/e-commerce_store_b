@@ -1,10 +1,15 @@
 // Orders over memory (unit tests), and a draft of one with everything in it.
-import { type ManualClock, manualClock, money, type Uuid } from '@sb/core';
+import { type AppError, err, type ManualClock, manualClock, money, ok, type Uuid } from '@sb/core';
 import { calculateTotals, sumMoney } from '@sb/pricing';
 
 import type { OrderTotals } from '../../customers/index.ts';
-import type { OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
+import type {
+  OrderTransactionRecord,
+  PaymentSession,
+  PaymentStanding,
+} from '../../payments/index.ts';
 import { FulfillOrders } from '../application/fulfilling.ts';
+import { HeldPayments } from '../application/holding.ts';
 import { ManageOrders } from '../application/managing.ts';
 import { PlaceOrder, type Placement } from '../application/placing.ts';
 import type {
@@ -45,6 +50,13 @@ export interface OrderTestbed {
   readonly clock: ManualClock;
   readonly orders: PlaceOrder;
   readonly managed: ManageOrders;
+  readonly holding: HeldPayments;
+  readonly bank: {
+    until: Date | null;
+    status: PaymentSession['status'];
+    readonly asked: string[];
+    refusal: AppError | null;
+  };
   readonly sending: FulfillOrders;
   readonly refunds: RefundOrders;
   readonly repository: OrderRepository;
@@ -86,8 +98,9 @@ export function orderTestbed(): OrderTestbed {
   const repository: OrderRepository = {
     list: ({ limit }) =>
       Promise.resolve(
-        stored.slice(0, limit).map(({ order, lines }) => ({
+        stored.slice(0, limit).map(({ order, lines, shipping }) => ({
           ...order,
+          deliveryMethod: shipping?.method ?? null,
           itemCount: lines.reduce((units, { quantity }) => units + quantity, 0),
         })),
       ),
@@ -150,6 +163,11 @@ export function orderTestbed(): OrderTestbed {
             ...entry,
           })),
       ),
+    held: () =>
+      Promise.resolve(
+        stored.map(({ order }) => order).filter((each) => each.financialStatus === 'authorized'),
+      ),
+    hasEvent: (_orderId, type) => Promise.resolve(timeline.some((entry) => entry.type === type)),
     totalsOf: () => Promise.resolve(totals),
     findByCart: (cartId) =>
       Promise.resolve(stored.find(({ order }) => order.cartId === cartId)?.order ?? null),
@@ -189,6 +207,20 @@ export function orderTestbed(): OrderTestbed {
     });
     return id;
   };
+  // The provider of a held payment: what it says next, and what it was asked.
+  const bank: OrderTestbed['bank'] = {
+    until: null,
+    status: 'authorized',
+    asked: [],
+    refusal: null,
+  };
+  const asked = (what: string, becomes: PaymentSession['status']) => {
+    bank.asked.push(what);
+    if (bank.refusal !== null) return Promise.resolve(err(bank.refusal));
+    if (what !== 'sync') bank.status = becomes;
+    // Verified boundary: the use cases read the identifier and the status alone.
+    return Promise.resolve(ok({ id: SESSION, status: bank.status } as PaymentSession));
+  };
   const deps: ManagingDependencies = {
     ...shared,
     stock: {
@@ -215,6 +247,8 @@ export function orderTestbed(): OrderTestbed {
         record({ kind: 'sale', provider: method, providerRef: orderId, amount });
         return Promise.resolve();
       },
+      heldFor: () =>
+        Promise.resolve(bank.until === null ? null : { sessionId: SESSION, until: bank.until }),
       returned: (_orderId, { id, amount }) =>
         Promise.resolve(record({ kind: 'refund', provider: 'manual', providerRef: id, amount })),
       standing: (_orderId, currency) =>
@@ -260,6 +294,22 @@ export function orderTestbed(): OrderTestbed {
     clock,
     orders,
     managed: new ManageOrders(deps),
+    bank,
+    holding: new HeldPayments({
+      ...deps,
+      units: { run: (_context, fn) => fn() },
+      sessions: {
+        capture: () => asked('capture', 'captured'),
+        cancel: () => asked('cancel', 'canceled'),
+        sync: () => {
+          const refusal = bank.refusal;
+          // Refusing to act on a payment, a provider still says what it is.
+          if (refusal?.code === 'payment_failed') bank.refusal = null;
+          return asked('sync', bank.status);
+        },
+        orderOf: () => Promise.resolve(stored[0]?.order.id ?? null),
+      },
+    }),
     sending: new FulfillOrders(deps),
     refunds: new RefundOrders(deps),
     repository,

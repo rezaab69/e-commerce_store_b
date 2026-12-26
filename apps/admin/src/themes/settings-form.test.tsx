@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { type JSX, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { COLLECTION, fakeApi, IDS, MEDIA, PRODUCT } from '../../test/fake-api.ts';
+import { CARE_FIELD, COLLECTION, fakeApi, IDS, MEDIA, PRODUCT } from '../../test/fake-api.ts';
 import { LocaleProvider } from '../i18n/locale-provider.tsx';
 import { SettingsForm } from './settings-form.tsx';
 import { effectiveValues, settingProblem, type SettingValues } from './settings-values.ts';
@@ -71,10 +71,24 @@ function Harness({
         messages: { help: { heading: 'Shown at the top.' }, colorSchemes: { inverse: 'Dark' } },
         colorSchemes: schemes,
         canUpload: false,
+        sources: SOURCES,
       }}
     />
   );
 }
+
+const definition = (key: string, name: string, type: (typeof CARE_FIELD)['type']) => ({
+  ...CARE_FIELD,
+  id: `mfd_${key}`,
+  key,
+  name,
+  type,
+});
+const SOURCES = [
+  CARE_FIELD,
+  definition('watts', 'Watts', 'number'),
+  { ...definition('secret', 'Secret', 'text'), isVisible: false },
+];
 
 const API = fakeApi({ getMedia: () => Promise.resolve(MEDIA) });
 
@@ -218,5 +232,34 @@ describe('the settings form (P3.6.3)', () => {
     await user.click(screen.getByRole('button', { name: 'Remove Image' }));
     expect(last()).toMatchObject({ image: null });
     expect(screen.getByRole('button', { name: 'Choose image' })).toBeTruthy();
+  });
+});
+
+describe('a setting that shows custom data (CAT-010, P6.8.1)', () => {
+  it('names one of the fields that fit, and goes back to a value of its own', async () => {
+    const { user, last } = renderForm({ heading: 'Hello' });
+    await user.click(screen.getByRole('button', { name: 'Show custom data: Heading' }));
+    // Text can show a number too; what shoppers cannot see is not offered.
+    expect((await screen.findAllByRole('menuitem')).map(({ textContent }) => textContent)).toEqual([
+      'Care',
+      'Watts',
+    ]);
+    await user.click(screen.getByRole('menuitem', { name: 'Care' }));
+    expect(last()).toMatchObject({ heading: { metafield: 'care' } });
+    const heading = screen.getByRole('group', { name: 'Heading' });
+    expect(within(heading).getByText('Shows “Care”')).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Heading' })).toBeNull();
+
+    await user.click(within(heading).getByRole('button', { name: 'Use a fixed value: Heading' }));
+    expect(last()).toMatchObject({ heading: '' });
+    expect(screen.getByRole('textbox', { name: 'Heading' })).toBeTruthy();
+  });
+
+  it('says when the field is gone, and offers none where none fits', () => {
+    renderForm({ columns: { metafield: 'gone' } });
+    const columns = screen.getByRole('group', { name: 'Columns' });
+    expect(within(columns).getByText('Shows “gone”')).toBeTruthy();
+    expect(within(columns).getByText(/no such field/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show custom data: Sticky' })).toBeNull();
   });
 });

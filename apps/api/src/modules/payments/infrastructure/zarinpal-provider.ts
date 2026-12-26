@@ -24,15 +24,14 @@ import type {
   ProviderPayment,
   ProviderPaymentRef,
 } from '../application/provider.ts';
+import type { PaymentMode } from '../domain/method.ts';
+import { type FetchLike, postJson, refused, unavailable } from './provider-http.ts';
 
 const HOSTS: { readonly live: string; readonly test: string } = Object.freeze({
   live: 'https://payment.zarinpal.com',
   test: 'https://sandbox.zarinpal.com',
 });
 
-const TIMEOUT_MS = 10_000;
-/** Its answers are a few hundred bytes. */
-const ANSWER_MAX_LENGTH = 65_536;
 /** The list of unverified payments has up to a hundred, each with its return address. */
 const LIST_MAX_LENGTH = 262_144;
 const DESCRIPTION_MAX_LENGTH = 500;
@@ -61,11 +60,6 @@ const Reversed = z.object({ data: z.object({ code: z.literal(100) }) });
 
 type Endpoint = 'request' | 'verify' | 'inquiry' | 'reverse' | 'unVerified';
 
-const refused = (code: string) => err<ProviderFailure>({ kind: 'refused', code });
-const unavailable = (code: string) => err<ProviderFailure>({ kind: 'unavailable', code });
-
-export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
-
 export class ZarinpalProvider implements PaymentProvider {
   readonly name = 'zarinpal';
   readonly currencies = PAYMENT_GATEWAY_CURRENCIES.zarinpal;
@@ -73,6 +67,9 @@ export class ZarinpalProvider implements PaymentProvider {
     flow: 'redirect',
     wallets: false,
     manualCapture: false,
+    holdHours: null,
+    cancels: true,
+    listsHeld: true,
     refunds: 'full',
     refundWindowMinutes: 30,
     notifications: false,
@@ -88,6 +85,11 @@ export class ZarinpalProvider implements PaymentProvider {
 
   identifierOf(credentials: ProviderCredentials): string {
     return ZarinpalCredentials.parse(credentials).merchantId;
+  }
+
+  /** Its sandbox takes any ID of the right form. */
+  accepts(_mode: PaymentMode, credentials: ProviderCredentials): boolean {
+    return ZarinpalCredentials.safeParse(credentials).success;
   }
 
   /** It knows no idempotency keys: a payment made twice is one nobody is sent to pay. */
@@ -232,26 +234,14 @@ export class ZarinpalProvider implements PaymentProvider {
     schema: T,
     body: Readonly<Record<string, unknown>>,
   ): Promise<Result<z.output<T>, ProviderFailure>> {
-    let answer: unknown;
-    try {
-      const response = await this.#fetch(`${this.#hosts[mode]}/pg/v4/payment/${endpoint}.json`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ ...body, merchant_id: this.identifierOf(credentials) }),
-        redirect: 'error',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (response.status >= 500 || response.status === 429) {
-        return unavailable(`http_${String(response.status)}`);
-      }
-      const text = await response.text();
-      const maximum = endpoint === 'unVerified' ? LIST_MAX_LENGTH : ANSWER_MAX_LENGTH;
-      if (text.length > maximum) return unavailable('answer_too_large');
-      answer = JSON.parse(text);
-    } catch (error) {
-      // The name only: a message could quote the request.
-      return unavailable(error instanceof Error ? error.name : 'unknown');
-    }
+    const answered = await postJson(
+      this.#fetch,
+      `${this.#hosts[mode]}/pg/v4/payment/${endpoint}.json`,
+      { ...body, merchant_id: this.identifierOf(credentials) },
+      endpoint === 'unVerified' ? { maxLength: LIST_MAX_LENGTH } : {},
+    );
+    if (!answered.ok) return answered;
+    const answer = answered.value;
     const parsed = schema.safeParse(answer);
     if (parsed.success) return ok(parsed.data);
     const failure = Failure.safeParse(answer);

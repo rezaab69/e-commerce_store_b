@@ -2,6 +2,7 @@
 // are logged and queued here and sent by the worker's own jobs, so a mail server that is away
 // neither holds the event nor touches the order.
 import {
+  captureDue,
   type EventEnvelope,
   fulfillmentUpdated,
   orderCancelled,
@@ -35,6 +36,12 @@ function newsOf(event: EventEnvelope): {
       return {
         what: 'placed',
         orderId: orderPlaced.data.parse(event.data).orderId,
+        detailId: null,
+      };
+    case captureDue.type:
+      return {
+        what: 'capture_due',
+        orderId: captureDue.data.parse(event.data).orderId,
         detailId: null,
       };
     case orderCancelled.type:
@@ -71,6 +78,7 @@ export class OrderEmailsSubscriber implements EventSubscriber {
     orderFulfilled,
     fulfillmentUpdated,
     orderRefunded,
+    captureDue,
   ];
   readonly #announce: AnnounceOrders;
   readonly #orders: Pick<OrderNotices, 'find'>;
@@ -96,6 +104,7 @@ export class OrderEmailsSubscriber implements EventSubscriber {
       eventId: uuidOf(ID_PREFIXES.event, event.id),
       orderId: id,
       shopperEmail: notice.order.email,
+      isPickup: notice.order.shipping?.method === 'pickup',
     });
   }
 }
