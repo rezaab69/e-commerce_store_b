@@ -38,6 +38,17 @@ admin.{$PLATFORM_DOMAIN} {
 	}
 }
 
+# The platform's own staff (P7-WP4), on an origin apart from the merchants'.
+console.{$PLATFORM_DOMAIN} {
+	import common
+	handle_path /api/* {
+		import live_api
+	}
+	handle {
+		import live_platform_admin
+	}
+}
+
 api.{$PLATFORM_DOMAIN} {
 	import common
 	import live_api

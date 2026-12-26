@@ -38,7 +38,9 @@ describe('what happens to the tables of a deleted store (TEN-009)', () => {
 
   it('is decided for every table of the control plane that names a store', () => {
     const kept = [
-      // What the platform itself has to keep, and what expires by itself.
+      // What the platform itself has to keep, and what expires by itself. A report of abuse says
+      // why a store was taken down, also once it is gone.
+      'abuse_reports',
       'audit_logs',
       'billing_invoices',
       'billing_payments',

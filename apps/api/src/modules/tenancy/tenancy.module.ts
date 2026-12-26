@@ -65,6 +65,7 @@ import {
   type ClosingDependencies,
   FollowSubscription,
   ReopenStore,
+  StaffStoreActions,
 } from './application/closing.ts';
 import { SendStoreNotice } from './application/notices.ts';
 import {
@@ -386,6 +387,11 @@ const closingProvider: Provider = {
       useFactory: (deps: ClosingDependencies) => new CloseStore(deps),
     },
     {
+      provide: StaffStoreActions,
+      inject: [CLOSING],
+      useFactory: (deps: ClosingDependencies) => new StaffStoreActions(deps),
+    },
+    {
       provide: ReopenStore,
       inject: [CLOSING],
       useFactory: (deps: ClosingDependencies) => new ReopenStore(deps),
@@ -471,6 +477,7 @@ const closingProvider: Provider = {
     GetTrackingSettings,
     OrderNumbers,
     GetTaxSettings,
+    StaffStoreActions,
     StoreSender,
     StoreStaff,
   ],

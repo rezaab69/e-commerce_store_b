@@ -6,6 +6,7 @@ import { ROUTE_CONTRACTS } from './routes.ts';
 describe('the Auth API', () => {
   it('has the routes of API design §10.1, all registered', () => {
     expect(AUTH_ROUTES.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      'POST /auth/v1/support-session',
       'POST /auth/v1/signup',
       'POST /auth/v1/verify-email',
       'POST /auth/v1/verify-email/resend',

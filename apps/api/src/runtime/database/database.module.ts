@@ -14,6 +14,7 @@ import {
   IDEMPOTENCY_STORE,
   LOGGER,
 } from '../tokens.ts';
+import { PlatformAuditTrail } from '../audit/platform-audit-trail.ts';
 import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
 import { PostgresIdempotencyStore } from './idempotency-store.ts';
 import { UnitOfWork } from './unit-of-work.ts';
@@ -75,6 +76,7 @@ class DatabaseCloser implements OnApplicationShutdown {
     DatabaseCloser,
     UnitOfWork,
     StoreAuditTrail,
+    PlatformAuditTrail,
     PostgresIdempotencyStore,
     { provide: IDEMPOTENCY_STORE, useExisting: PostgresIdempotencyStore },
   ],
@@ -83,6 +85,7 @@ class DatabaseCloser implements OnApplicationShutdown {
     DATABASE_POOL,
     UnitOfWork,
     StoreAuditTrail,
+    PlatformAuditTrail,
     PostgresIdempotencyStore,
     IDEMPOTENCY_STORE,
   ],

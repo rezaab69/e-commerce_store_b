@@ -9,6 +9,7 @@ import {
   type ClosingDependencies,
   FollowSubscription,
   ReopenStore,
+  StaffStoreActions,
   statusFollowing,
 } from './closing.ts';
 
@@ -148,5 +149,47 @@ describe('reopening a store (TEN-009)', () => {
     put('closed');
     bed.clock.advance(30 * DAY);
     expect(await reopen.execute(storeId)).toMatchObject({ ok: false, error: { code: 'conflict' } });
+  });
+});
+
+describe('what platform staff do to a store (PLT-003)', () => {
+  const actions = () => new StaffStoreActions(deps);
+
+  it('suspends it for good, also when it had stopped for want of a payment', async () => {
+    put('suspended', 'billing');
+    expect((await actions().suspend(storeId)).ok).toBe(true);
+    expect(store()).toMatchObject({ status: 'suspended', suspendedBy: 'platform' });
+    // It is so already.
+    expect((await actions().suspend(storeId)).ok).toBe(false);
+  });
+
+  it('reinstates it to where its subscription puts it', async () => {
+    put('suspended', 'platform');
+    expect(await actions().reinstate(storeId)).toMatchObject({ value: { status: 'active' } });
+    put('suspended', 'platform');
+    subscription = 'canceled';
+    expect(await actions().reinstate(storeId)).toMatchObject({
+      value: { status: 'suspended', suspendedBy: 'billing' },
+    });
+    // From there only a payment, or more trial, brings it back.
+    expect(await actions().reinstate(storeId)).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('closes it, and stops its subscription', async () => {
+    expect(await actions().close(storeId)).toMatchObject({ value: { status: 'closed' } });
+    expect(stopped).toBe(1);
+    expect((await actions().close(storeId)).ok).toBe(false);
+  });
+
+  it('does not close it while the bank takes a payment', async () => {
+    taking = true;
+    expect(await actions().close(storeId)).toMatchObject({ error: { code: 'conflict' } });
+  });
+
+  it('knows no store that is not there', async () => {
+    const nobody = '0193c0a0-0000-7000-8000-000000000009' as Uuid;
+    for (const act of ['suspend', 'reinstate', 'close'] as const) {
+      expect(await actions()[act](nobody)).toMatchObject({ error: { code: 'not_found' } });
+    }
   });
 });

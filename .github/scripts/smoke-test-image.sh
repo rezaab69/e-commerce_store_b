@@ -3,7 +3,7 @@
 # runs as an unprivileged user, starts with nothing but its documented settings, and answers.
 # Placeholder addresses point at closed ports: readiness would fail, liveness must not.
 #
-# Usage: smoke-test-image.sh <api|worker|storefront|admin> <image>
+# Usage: smoke-test-image.sh <api|worker|storefront|admin|platform-admin> <image>
 set -euo pipefail
 
 kind="$1"
@@ -124,6 +124,12 @@ case "$kind" in
       echo "a missing file answered ${status}, expected 404" >&2
       exit 1
     fi
+    ;;
+  platform-admin)
+    docker run --detach --name "$name" --publish 127.0.0.1:8080:8080 --cap-drop ALL "$image"
+    wait_for http://127.0.0.1:8080/healthz
+    curl --silent --fail http://127.0.0.1:8080/stores/any | grep -F '<div id="root">'
+    curl --silent --head http://127.0.0.1:8080/ | grep -i "^content-security-policy: default-src 'self'"
     ;;
   *)
     echo "unknown image kind: ${kind}" >&2

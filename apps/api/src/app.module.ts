@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 
 import type { ApiEnv } from './env.ts';
 import { BUSINESS_MODULES } from './modules/modules.ts';
+import { ConsoleModule } from './system/console/console.module.ts';
 import { CacheModule } from './runtime/cache/cache.module.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { HealthModule } from './runtime/health/health.module.ts';
@@ -28,6 +29,7 @@ export class AppModule {
         RateLimitModule,
         HealthModule,
         ...BUSINESS_MODULES,
+        ConsoleModule,
       ],
       providers: [
         // Every failure becomes problem details, and every handler is bound to its contract.

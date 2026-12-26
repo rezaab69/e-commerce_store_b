@@ -16,14 +16,14 @@ import {
   type RouteReplyBody,
   updateMember,
 } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid, notFoundError } from '@sb/core';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
-import { orProblem } from '../../../runtime/http/problem-filter.ts';
+import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { SessionAuthenticator } from '../../identity/index.ts';
 import { permissionsOf } from '../application/access.ts';
@@ -101,8 +101,13 @@ export class StaffController {
 
   @Endpoint(getMe)
   async getMe(@Req() request: FastifyRequest): Promise<RouteReplyBody<typeof getMe, 200>> {
-    const user = orProblem(await this.#sessions.authenticate(request.headers.cookie));
-    const me = await this.#useCases.getMe.execute(user.userId);
+    const user = orProblem(await this.#sessions.visitor(request.headers.cookie));
+    const { support } = user;
+    const me =
+      support === null
+        ? await this.#useCases.getMe.execute(user.userId)
+        : await this.#useCases.getMe.visit(support.storeId);
+    if (me === null) throw new AppErrorException(notFoundError('Store'));
     return {
       user: {
         id: encodeTypeId(ID_PREFIXES.user, user.userId),
@@ -132,6 +137,14 @@ export class StaffController {
         entitlements,
         flags,
       })),
+      support:
+        support === null
+          ? null
+          : {
+              storeId: encodeTypeId(ID_PREFIXES.store, support.storeId),
+              elevated: support.elevated,
+              expiresAt: support.expiresAt.toISOString(),
+            },
       flags: me.flags,
     };
   }

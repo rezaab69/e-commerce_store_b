@@ -272,12 +272,15 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
-            <Link to="/account/security">
-              <ShieldCheckIcon aria-hidden />
-              {t('accountSecurity')}
-            </Link>
-          </DropdownMenuItem>
+          {/* A visit of platform staff opens a store, not an account. */}
+          {(me.support ?? null) === null ? (
+            <DropdownMenuItem asChild>
+              <Link to="/account/security">
+                <ShieldCheckIcon aria-hidden />
+                {t('accountSecurity')}
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             disabled={signOut.isPending}
             onSelect={() => {

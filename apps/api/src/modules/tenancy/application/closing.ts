@@ -138,3 +138,50 @@ export class ReopenStore {
     return reopened === null ? { ok: false, error: notFoundError('Store') } : ok(reopened);
   }
 }
+
+/** What platform staff do to a store (PLT-003), each in the open unit of work of the store. */
+export class StaffStoreActions {
+  readonly #deps: ClosingDependencies;
+  readonly #change: ChangeStoreStatus;
+  readonly #follow: FollowSubscription;
+
+  constructor(deps: ClosingDependencies) {
+    this.#deps = deps;
+    this.#change = new ChangeStoreStatus(deps);
+    this.#follow = new FollowSubscription(deps);
+  }
+
+  /** Also a store that stopped for want of a payment: then a payment does not bring it back. */
+  suspend(storeId: Uuid): Promise<Result<Store, AppError>> {
+    return this.#change.execute(storeId, 'suspended', 'platform');
+  }
+
+  /** To where its subscription puts it: a store nobody pays for stays stopped, for that reason. */
+  async reinstate(storeId: Uuid): Promise<Result<Store, AppError>> {
+    const find = () =>
+      this.#deps.store.transaction(({ stores }) => stores.find(storeId, { lock: true }));
+    const found = await find();
+    if (found === null) return { ok: false, error: notFoundError('Store') };
+    if (found.status !== 'suspended' || found.suspendedBy !== 'platform') {
+      return {
+        ok: false,
+        error: appError('conflict', 'The store is not suspended by the platform.', {
+          meta: { status: found.status },
+        }),
+      };
+    }
+    const changed = await this.#change.execute(storeId, 'active');
+    if (!changed.ok) return changed;
+    await this.#follow.execute(storeId);
+    const now = await find();
+    return now === null ? { ok: false, error: notFoundError('Store') } : { ok: true, value: now };
+  }
+
+  /** As the owner's closing does, without asking for the handle. */
+  async close(storeId: Uuid): Promise<Result<Store, AppError>> {
+    const changed = await this.#change.execute(storeId, 'closed');
+    if (!changed.ok) return changed;
+    const stopped = await this.#deps.subscriptions.stop(storeId);
+    return stopped.ok ? changed : stopped;
+  }
+}

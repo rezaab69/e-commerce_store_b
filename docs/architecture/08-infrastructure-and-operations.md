@@ -28,7 +28,7 @@ Staging uses its own `PLATFORM_DOMAIN` and `STORES_DOMAIN`, so cookies, TLS and 
 | Capability | On the staging server |
 | --- | --- |
 | Edge | Caddy: certificates by itself, stores' on their first visit and only for stores that exist; HSTS, compression, routes. No CDN |
-| Application | Two slots of `api`, `worker`, `storefront` and `admin`; the edge points at one |
+| Application | Two slots of `api`, `worker`, `storefront`, `admin` and `platform-admin`; the edge points at one |
 | Data stores | PostgreSQL, Valkey, Meilisearch and RustFS on a network without a way out; no port published |
 | Images, email | imgproxy; Mailpit, which catches every email |
 | Secrets | Made on the server by the first deployment, in files only root reads; each process gets its own |
@@ -43,6 +43,7 @@ Application processes run on the host with hot reload; backing services run in c
 | --- | --- | --- |
 | `api` | `http://localhost:4000` | HTTP process; `worker` runs alongside |
 | `admin` | `http://localhost:5173` | Vite dev server |
+| `platform-admin` | `http://localhost:5174` | Vite dev server; an account becomes staff with `pnpm platform staff grant` |
 | `storefront` | `http://<handle>.stores.localhost:3000` | Any subdomain of `localhost` resolves locally in modern browsers |
 | PostgreSQL 18 | `localhost:5432` | Roles and extensions created by the bootstrap script |
 | Valkey | `localhost:6379` | — |
@@ -110,7 +111,7 @@ Network rules: only the edge reaches the load balancer; data stores have no publ
 | `<PLATFORM_DOMAIN>` | Marketing site (P7) | Edge certificate |
 | `admin.<PLATFORM_DOMAIN>` | Admin app | Edge certificate |
 | `api.<PLATFORM_DOMAIN>` | All APIs | Edge certificate |
-| `console.<separate internal domain>` | Platform console (P7) | Edge certificate; access-restricted |
+| `console.<separate internal domain>` | Platform console, and the Platform API for it under `/api`; the staging server uses `console.<PLATFORM_DOMAIN>` | Edge certificate; access-restricted |
 | `*.<STORES_DOMAIN>` | Every store's default address | Wildcard certificate |
 | `cdn.<STORES_DOMAIN>` | Media and transformed images | Wildcard certificate; cookieless |
 | Merchant custom domains | A store's own domain | Issued on the first visit and renewed per hostname by the edge, once ownership is proven |

@@ -124,7 +124,7 @@ export async function initHttpApp(
   installRequestPipeline(fastify, options.logger);
   installRequestPolicies(fastify, {
     contracts,
-    policy: crossOriginPolicy(options.env.ADMIN_URL),
+    policy: crossOriginPolicy(options.env.ADMIN_URL, options.env.CONSOLE_URL),
     // Verified boundary: what the application registers for each token.
     limiter: optional(app, RATE_LIMITER) as RateLimiter | undefined,
     storefront: optional(app, STOREFRONT_ACCESS) as StorefrontAccess | undefined,

@@ -38,6 +38,7 @@ import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.ts
 import { InProcessAttemptLimiter } from './infrastructure/in-process-attempt-limiter.ts';
 import { NoopBotChallenge, OfflineBreachedPasswordChecker } from './infrastructure/local-guards.ts';
 import { OidcProvider } from './infrastructure/oidc-provider.ts';
+import { UnitOfWorkMerchantLog } from './infrastructure/merchant-log.ts';
 import { PostgresIdentityStore } from './infrastructure/postgres-identity-store.ts';
 import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
@@ -46,13 +47,14 @@ import { AccountEmailProcessor } from './interface/account-email.processor.ts';
 import { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 import { IdentityAccounts } from './interface/accounts.ts';
 import { AuthController } from './interface/auth.controller.ts';
+import { ConsoleIdentity } from './interface/console-identity.ts';
 import { SessionAuthenticator } from './interface/session-authenticator.ts';
 
 const EMAIL_QUEUE = Symbol('EMAIL_QUEUE');
 
 type SharedDependencies = Omit<
   IdentityDependencies,
-  'limiter' | 'emailRequests' | 'emailSender' | 'external'
+  'limiter' | 'emailRequests' | 'emailSender' | 'external' | 'staffExternal'
 >;
 
 function sharedDependencies(
@@ -73,6 +75,7 @@ function sharedDependencies(
     bot: new NoopBotChallenge(),
     tokens: new RandomSecretTokens(),
     vault,
+    merchantLog: new UnitOfWorkMerchantLog(units),
     productName: MESSAGES[SOURCE_LOCALE].admin.shell.productName,
     links: adminAccountLinks(env.ADMIN_URL),
     sleep: async (milliseconds) => {
@@ -85,6 +88,7 @@ function sharedDependencies(
 /** The provider of the configuration; it is off unless all of it is there. */
 function externalProvider(
   env: ApiEnv,
+  redirectUri: string,
   clock: Clock,
   report: (error: unknown) => void,
 ): ExternalIdentityProvider | null {
@@ -96,7 +100,7 @@ function externalProvider(
       issuer,
       clientId,
       clientSecret: secret,
-      redirectUri: `${env.ADMIN_URL.replace(/\/+$/, '')}/sign-in/external`,
+      redirectUri,
     },
     { now: () => clock.now(), report },
   );
@@ -135,6 +139,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
     AccountCreationHooks,
     SessionAuthenticator,
     IdentityAccounts,
+    ConsoleIdentity,
     {
       provide: IDENTITY_USE_CASES,
       inject: [
@@ -162,15 +167,18 @@ class EmailQueueCloser implements OnApplicationShutdown {
         hooks: AccountCreationHooks,
         units: UnitOfWork,
         vault: SecretBox,
-      ): IdentityUseCases =>
-        createIdentityUseCases({
-          ...sharedDependencies(env, db, clock, ids, hooks, units, vault),
-          external: externalProvider(env, clock, (error) => {
+      ): IdentityUseCases => {
+        const providerFor = (app: string): ExternalIdentityProvider | null =>
+          externalProvider(env, `${app.replace(/\/+$/, '')}/sign-in/external`, clock, (error) => {
             logger.warn(
               { event: 'identity.external_sign_in_failed', err: error },
               'A sign-in at the external identity provider failed',
             );
-          }),
+          });
+        return createIdentityUseCases({
+          ...sharedDependencies(env, db, clock, ids, hooks, units, vault),
+          external: providerFor(env.ADMIN_URL),
+          staffExternal: env.CONSOLE_URL === undefined ? null : providerFor(env.CONSOLE_URL),
           limiter: new ValkeyAttemptLimiter(
             valkey,
             new InProcessAttemptLimiter(clock),
@@ -189,10 +197,11 @@ class EmailQueueCloser implements OnApplicationShutdown {
             errors.report(error);
           }),
           emailSender: { send: notInThisProcess('Sending email') },
-        }),
+        });
+      },
     },
   ],
-  exports: [AccountCreationHooks, SessionAuthenticator, IdentityAccounts],
+  exports: [AccountCreationHooks, ConsoleIdentity, SessionAuthenticator, IdentityAccounts],
 })
 export class IdentityModule {}
 
@@ -218,6 +227,7 @@ export class IdentityModule {}
           // Nobody signs up in the worker, so no hook is registered.
           ...sharedDependencies(env, db, clock, ids, new AccountCreationHooks(), units, vault),
           external: null,
+          staffExternal: null,
           limiter: new InProcessAttemptLimiter(clock),
           emailRequests: { request: notInThisProcess('Queueing email') },
           emailSender: new LocalizedAccountEmailSender(email),

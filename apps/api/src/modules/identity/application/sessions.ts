@@ -8,10 +8,12 @@ import {
   admitAttempt,
   CHALLENGE_REQUIRED,
   INVALID_CREDENTIALS,
+  NOT_FOR_VISITS,
   NOT_SIGNED_IN,
 } from './outcomes.ts';
 import type { AttemptSubject, IdentityDependencies, StoredSession, User } from './ports.ts';
 import { type SignedIn, type SignInRequest, startSession } from './session-start.ts';
+import { SupportVisits } from './support-visits.ts';
 
 /** The most sessions listed; far more than one person keeps open within the idle timeout. */
 const SESSION_LIST_LIMIT = 100;
@@ -28,6 +30,65 @@ export interface Authenticated {
   readonly session: StoredSession;
 }
 
+/**
+ * Whether the password is the account's (security §5.1), slowed down and limited for whoever keeps
+ * guessing: the same answer for an unknown address, a wrong password and a disabled account.
+ */
+export async function provePassword(
+  deps: IdentityDependencies,
+  input: Omit<SignInInput, 'presentedToken' | 'deviceToken'>,
+): Promise<Result<User, AppError>> {
+  const { limiter, sleep, bot, store, hasher } = deps;
+  const fromIp: AttemptSubject = { action: 'sign_in', scope: 'ip', value: input.ip };
+  const account: AttemptSubject = {
+    action: 'sign_in',
+    scope: 'account',
+    value: normalizeEmail(input.email),
+  };
+  const admitted = await admitAttempt(limiter, [fromIp, account]);
+  if (!admitted.ok) return admitted;
+  const failures = Math.max(await limiter.failures(account), await limiter.failures(fromIp));
+  await sleep(signInDelayMs(failures));
+  if (challengeRequired(failures) && !(await bot.verify(input.challengeToken, input.ip))) {
+    return { ok: false, error: CHALLENGE_REQUIRED };
+  }
+  const user = await store.transaction(({ users }) => users.findByEmail(account.value));
+  const matches = await hasher.verify(user?.passwordHash ?? null, input.password);
+  if (user === null || !matches || user.status !== 'active') {
+    const reason =
+      user === null ? 'unknown_account' : matches ? 'inactive_account' : 'wrong_password';
+    await Promise.all([
+      limiter.recordFailure(account, FAILURE_MEMORY_SECONDS),
+      limiter.recordFailure(fromIp, FAILURE_MEMORY_SECONDS),
+      // Attempts the limiter refused above are not recorded: an attack cannot flood the log.
+      store.transaction(async ({ audit, signIns }) => {
+        if (user !== null && !matches) {
+          await signIns.record({
+            id: deps.ids.next(),
+            userId: user.id,
+            outcome: 'wrong_password',
+            method: 'password',
+            ip: input.ip,
+            userAgent: input.userAgent,
+            occurredAt: deps.clock.now(),
+          });
+        }
+        await audit.record({
+          action: 'user.sign_in_failed',
+          actorId: null,
+          resourceType: 'user',
+          resourceId: user?.id ?? null,
+          summary: { reason },
+          occurredAt: deps.clock.now(),
+        });
+      }),
+    ]);
+    return { ok: false, error: INVALID_CREDENTIALS };
+  }
+  await limiter.clearFailures(account);
+  return ok(user);
+}
+
 export class SignIn {
   readonly #deps: IdentityDependencies;
 
@@ -36,54 +97,10 @@ export class SignIn {
   }
 
   async execute(input: SignInInput): Promise<Result<SignedIn, AppError>> {
-    const { limiter, sleep, bot, store, hasher } = this.#deps;
-    const fromIp: AttemptSubject = { action: 'sign_in', scope: 'ip', value: input.ip };
-    const account: AttemptSubject = {
-      action: 'sign_in',
-      scope: 'account',
-      value: normalizeEmail(input.email),
-    };
-    const admitted = await admitAttempt(limiter, [fromIp, account]);
-    if (!admitted.ok) return admitted;
-    const failures = Math.max(await limiter.failures(account), await limiter.failures(fromIp));
-    await sleep(signInDelayMs(failures));
-    if (challengeRequired(failures) && !(await bot.verify(input.challengeToken, input.ip))) {
-      return { ok: false, error: CHALLENGE_REQUIRED };
-    }
-    const user = await store.transaction(({ users }) => users.findByEmail(account.value));
-    const matches = await hasher.verify(user?.passwordHash ?? null, input.password);
-    if (user === null || !matches || user.status !== 'active') {
-      const reason =
-        user === null ? 'unknown_account' : matches ? 'inactive_account' : 'wrong_password';
-      await Promise.all([
-        limiter.recordFailure(account, FAILURE_MEMORY_SECONDS),
-        limiter.recordFailure(fromIp, FAILURE_MEMORY_SECONDS),
-        // Attempts the limiter refused above are not recorded: an attack cannot flood the log.
-        store.transaction(async ({ audit, signIns }) => {
-          if (user !== null && !matches) {
-            await signIns.record({
-              id: this.#deps.ids.next(),
-              userId: user.id,
-              outcome: 'wrong_password',
-              method: 'password',
-              ip: input.ip,
-              userAgent: input.userAgent,
-              occurredAt: this.#deps.clock.now(),
-            });
-          }
-          await audit.record({
-            action: 'user.sign_in_failed',
-            actorId: null,
-            resourceType: 'user',
-            resourceId: user?.id ?? null,
-            summary: { reason },
-            occurredAt: this.#deps.clock.now(),
-          });
-        }),
-      ]);
-      return { ok: false, error: INVALID_CREDENTIALS };
-    }
-    await limiter.clearFailures(account);
+    const { hasher } = this.#deps;
+    const proven = await provePassword(this.#deps, input);
+    if (!proven.ok) return proven;
+    const user = proven.value;
     const upgraded = hasher.needsRehash(user.passwordHash)
       ? await hasher.hash(input.password)
       : null;
@@ -110,11 +127,12 @@ export class SignOut {
     if (presentedToken === undefined) return;
     const { tokens, clock, store } = this.#deps;
     const tokenHash = tokens.hash(presentedToken);
-    await store.transaction(async ({ sessions, audit }) => {
+    const visitId = await store.transaction(async ({ sessions, audit }) => {
       const session = await sessions.findByTokenHash(tokenHash);
-      if (session === null) return;
+      if (session === null) return null;
+      if (session.support !== null) return session.support.visitId;
       const now = clock.now();
-      if (!(await sessions.revoke(session.userId, session.id, now))) return;
+      if (!(await sessions.revoke(session.userId, session.id, now))) return null;
       await audit.record({
         action: 'user.signed_out',
         actorId: session.userId,
@@ -122,7 +140,9 @@ export class SignOut {
         resourceId: session.id,
         occurredAt: now,
       });
+      return null;
     });
+    if (visitId !== null) await new SupportVisits(this.#deps).end(visitId, null);
   }
 }
 
@@ -133,7 +153,14 @@ export class AuthenticateSession {
     this.#deps = deps;
   }
 
-  async execute(presentedToken: string | undefined): Promise<Result<Authenticated, AppError>> {
+  /**
+   * The person of a request. A visit of platform staff is nobody's account: whatever acts on an
+   * account refuses it, and only who asks for `visits` gets one, with the store it is for.
+   */
+  async execute(
+    presentedToken: string | undefined,
+    { visits = false }: { readonly visits?: boolean } = {},
+  ): Promise<Result<Authenticated, AppError>> {
     if (presentedToken === undefined) return { ok: false, error: NOT_SIGNED_IN };
     const { tokens, clock, store } = this.#deps;
     const tokenHash = tokens.hash(presentedToken);
@@ -149,7 +176,10 @@ export class AuthenticateSession {
       await sessions.touch(session.id, now);
       return { user, session: { ...session, lastSeenAt: now } };
     });
-    return found === null ? { ok: false, error: NOT_SIGNED_IN } : ok(found);
+    if (found === null) return { ok: false, error: NOT_SIGNED_IN };
+    return found.session.support !== null && !visits
+      ? { ok: false, error: NOT_FOR_VISITS }
+      : ok(found);
   }
 }
 

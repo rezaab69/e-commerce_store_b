@@ -59,6 +59,11 @@ export const sessions = platformSchema.table(
     mfaAt: timestamp({ withTimezone: true }),
     /** The password was right and the code is awaited until then; such a session opens nothing. */
     pendingUntil: timestamp({ withTimezone: true }),
+    /**
+     * Set for a visit of platform staff to a store (`platform.impersonations`): the session opens
+     * that store alone. Without a foreign key: the platform module's tables reference this one's.
+     */
+    impersonationId: uuid(),
   },
   (table) => [index('sessions_user_id_idx').on(table.userId, table.lastSeenAt)],
 );

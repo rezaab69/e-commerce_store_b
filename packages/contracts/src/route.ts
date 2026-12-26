@@ -5,6 +5,7 @@ import { invariant } from '@sb/core';
 import type { z } from 'zod';
 
 import { ACCOUNT_PERMISSION, isPermission, type RoutePermission } from './permissions.ts';
+import type { PlatformRole } from './platform-roles.ts';
 import { isProblemSchema } from './problem-schemas.ts';
 import { type ApiSurface, surfaceOfPath } from './surfaces.ts';
 
@@ -46,9 +47,15 @@ export interface RouteDefinition {
   /**
    * The action an audit entry records for a successful call, `<resource>.<past-tense verb>` such
    * as `member.removed` (security §12; IDN-007). Required on every Admin API route that changes
-   * something (any method but `GET`), and only there.
+   * something (any method but `GET`), and on every route of the Platform API with `staff`, reads
+   * included: looking at a customer's data is an action too (security §13).
    */
   readonly audit?: string;
+  /**
+   * The roles of platform staff that may call a route of the Platform API (security §13). Only the
+   * routes of the console's own session have none.
+   */
+  readonly staff?: readonly [PlatformRole, ...PlatformRole[]];
   /**
    * An Admin API `POST` that only calculates, such as the preview of a refund: it has a body and
    * changes nothing, so it declares this in place of an audit action.
@@ -251,10 +258,18 @@ const AUDIT_ACTION = /^[a-z][a-z_]*\.[a-z][a-z_]*$/;
  */
 function checkAudit(name: string, definition: RouteDefinition): void {
   const { audit } = definition;
+  checkStaff(name, definition);
+  if (definition.surface === 'platform' && definition.staff !== undefined) {
+    invariant(
+      audit !== undefined && AUDIT_ACTION.test(audit),
+      `${name}: a Platform API route must declare its audit action, such as store.viewed`,
+    );
+    return;
+  }
   if (definition.surface !== 'admin') {
     invariant(
       audit === undefined && definition.changesNothing === undefined,
-      `${name}: only Admin API routes declare an audit action`,
+      `${name}: only Admin and Platform API routes declare an audit action`,
     );
     return;
   }
@@ -279,6 +294,32 @@ function checkAudit(name: string, definition: RouteDefinition): void {
   invariant(
     AUDIT_ACTION.test(audit),
     `${name}: the audit action must be <resource>.<past-tense verb>, such as member.removed`,
+  );
+}
+
+/** The console's own session, the only thing of the Platform API that needs no role. */
+const CONSOLE_SESSION_PATH = '/platform/v1/session';
+
+/** Deny by default: a route of the Platform API says which roles may call it (security §13). */
+function checkStaff(name: string, definition: RouteDefinition): void {
+  if (definition.surface !== 'platform') {
+    invariant(definition.staff === undefined, `${name}: only Platform API routes name staff roles`);
+    return;
+  }
+  if (
+    definition.path === CONSOLE_SESSION_PATH ||
+    definition.path.startsWith(`${CONSOLE_SESSION_PATH}/`)
+  ) {
+    invariant(definition.staff === undefined, `${name}: the console's session needs no role`);
+    return;
+  }
+  invariant(
+    definition.staff !== undefined,
+    `${name}: a Platform API route must name the staff roles that may call it`,
+  );
+  invariant(
+    definition.responses[401] !== undefined && definition.responses[403] !== undefined,
+    `${name}: a Platform API route declares 401 and 403, its answers to everybody else`,
   );
 }
 
@@ -362,8 +403,8 @@ function hasField(schema: z.ZodType | undefined, field: string): boolean {
   );
 }
 
-/** Methods whose requests the Auth and Admin APIs protect against request forgery. */
-const FORGERY_PROTECTED_SURFACES: ReadonlySet<ApiSurface> = new Set(['auth', 'admin']);
+/** The surfaces of signed-in people, whose changes are protected against request forgery. */
+const FORGERY_PROTECTED_SURFACES: ReadonlySet<ApiSurface> = new Set(['auth', 'admin', 'platform']);
 
 /** Whether a route's requests must carry an allowed `Origin` and the custom header (security §6.3). */
 export function isForgeryProtected(route: Pick<RouteDefinition, 'surface' | 'method'>): boolean {
@@ -452,11 +493,18 @@ function isSuccessStatus(status: number): status is SuccessStatus {
   return SUCCESS_STATUS_SET.has(status);
 }
 
+/** Whether a route changes something, rather than reading or calculating. */
+export function changesSomething(
+  route: Pick<RouteDefinition, 'method' | 'changesNothing'>,
+): boolean {
+  return route.method !== 'GET' && route.changesNothing !== true;
+}
+
 /** Whether an Admin API route of a store answers while the store is `suspended` or `closed`. */
 export function worksOutOfService(
   route: Pick<RouteDefinition, 'method' | 'changesNothing' | 'worksWhile'>,
   status: 'suspended' | 'closed',
 ): boolean {
-  if (route.method === 'GET' || route.changesNothing === true) return true;
+  if (!changesSomething(route)) return true;
   return route.worksWhile === 'closed' || route.worksWhile === status;
 }

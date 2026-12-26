@@ -11,7 +11,7 @@ The APIs are the product's primary interface: the admin and the storefront are o
 | **Auth API** | `/auth/v1` | Admin app | None, then session cookie | P1 |
 | **Admin API** | `/admin/v1` | Admin app; third-party apps and tokens (P8) | Session cookie; API token or OAuth (P8) | P1 |
 | **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
-| **Platform API** | `/platform/v1` | Platform console | Staff session with mandatory MFA | P7 |
+| **Platform API** | `/platform/v1` | Platform console | Staff session with a second factor, in a cookie of its own; a staff role per route (security §13) | P7 |
 | **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing and domain providers | Provider signature | P4 |
 | **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 |
 
@@ -351,7 +351,12 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 
 | Endpoints | Purpose | Phase |
 | --- | --- | --- |
-| `/platform/v1/organizations` · `/stores` · `/users` · `/stores/{id}/actions/*` · `/plans` · `/flags` · `/themes` · `/impersonations` · `/abuse-reports` · `/metrics` | Platform console back end | P7 |
+| `POST /platform/v1/session` · `/session/code` · `/session/external/start` · `/session/external/complete` · `GET` · `DELETE /session` | Signing in to the console in two steps, by password or single sign-on; who is signed in; signing out | P7 |
+| `GET /platform/v1/organizations` · `/stores` · `/users`, each with `/{id}` | Search and detail, for every role | P7 |
+| `POST /platform/v1/stores/{storeId}/actions/{suspend,reinstate,close,extend-trial}` · `PUT /stores/{storeId}/overrides/{key}` · `POST …/overrides/{key}/remove` · `POST /organizations/{orgId}/credits` · `POST /users/{userId}/actions/reset-mfa` | What staff do to a store, an organization or an account; every body carries `reason` | P7 |
+| `GET` · `POST /platform/v1/impersonations` · `POST /impersonations/{id}/end` | Visits to a store's admin. The admin exchanges the code of the address for a session with `POST /auth/v1/support-session` | P7 |
+| `GET` · `POST /platform/v1/abuse-reports` · `GET /abuse-reports/{id}` · `POST …/actions/{take,resolve}` | The abuse queue | P7 |
+| `/platform/v1/plans` · `/flags` · `/themes` · `GET /staff` · `/audit-log` · `/metrics` | Plans, feature flags and the theme catalog; who is staff; the platform's audit log; the figures by day | P7 |
 | `POST /webhooks/payments/{provider}/{storeId}/{paymentProviderId}` | Payment provider notifications (P4-WP6). The store is in the address because row-level security needs it before anything can be read; the payment method must be that store's and that provider's (`404` otherwise). The raw body is kept and its signature checked (`401`); a repeated event answers `202` like the first | P4 |
 | `POST /webhooks/billing/{provider}` · `/webhooks/domains/{provider}` | Subscription and domain notifications. Email has no webhook: returned email is read from a mailbox (ADR-022) | P7 |
 | `GET /healthz` · `GET /readyz` · `GET /version` | Liveness; readiness (`503` when the database is down or the process is draining; Valkey down only degrades it, because the API keeps serving without it, system architecture §15); version and Git commit | P0 |

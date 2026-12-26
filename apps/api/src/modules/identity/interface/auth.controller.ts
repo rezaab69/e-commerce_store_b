@@ -8,6 +8,7 @@ import {
   confirmMfa,
   disableMfa,
   enrollMfa,
+  enterSupportSession,
   getAccountSecurity,
   getExternalSignIn,
   listSessions,
@@ -147,6 +148,19 @@ export class AuthController {
       ...signInRequest(request),
     });
     return this.#signedIn(orProblem(signedIn), reply);
+  }
+
+  @Endpoint(enterSupportSession)
+  async enterSupportSession(
+    @ContractInput() { body }: RouteInput<typeof enterSupportSession>,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RouteReplyBody<typeof enterSupportSession, 200>> {
+    const { visit, token } = orProblem(
+      await this.#useCases.supportVisits.enter({ code: body.code, ...signInRequest(request) }),
+    );
+    void reply.header('set-cookie', sessionCookie(token, visit.expiresAt, this.#clock.now()));
+    return { storeId: encodeTypeId(ID_PREFIXES.store, visit.storeId) };
   }
 
   @Endpoint(getExternalSignIn)

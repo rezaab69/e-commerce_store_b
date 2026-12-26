@@ -17,6 +17,11 @@ type StoreActor =
       readonly storeRoleId: Uuid | null;
       /** What the user may do in the store: the union of both roles' permissions (P1-WP4). */
       readonly permissions: ReadonlySet<Permission>;
+      /**
+       * A visit of platform staff (PLT-002): the user is one of the platform's people, and what they
+       * do is recorded as the platform's.
+       */
+      readonly isSupport?: true;
     }
   /** A shopper's request to the Storefront API, through the platform's storefront or another. */
   | { readonly kind: 'storefront'; readonly client: 'first_party' | 'headless' }

@@ -5,6 +5,7 @@ import { featureFlags, platformStaff, type RuntimeDatabase } from '@sb/db';
 import { and, asc, eq } from 'drizzle-orm';
 
 import { recordPlatformAudit } from '../../../runtime/audit/audit-log.ts';
+import { operatorActor, operatorNote } from '../../../runtime/audit/operator.ts';
 import {
   asControlTransaction,
   type ControlTransaction,
@@ -80,10 +81,10 @@ function flagTransaction(tx: ControlTransaction): FlagTransaction {
     audit: (entry) =>
       recordPlatformAudit(tx, {
         action: entry.action,
-        actor: { type: 'system', id: null },
+        actor: operatorActor(entry.operator),
         resourceType: 'feature_flag',
         resourceId: entry.flagId,
-        summary: entry.summary,
+        summary: { ...entry.summary, ...operatorNote(entry.operator) },
         occurredAt: entry.occurredAt,
         organizationId: null,
         storeId: null,

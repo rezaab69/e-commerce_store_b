@@ -1,0 +1,40 @@
+# The platform console's static files, as its image serves them (P7-WP4). Whoever wants it out of
+# the public's reach puts it, and /platform/ of the API, behind a private network or an allow-list.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+
+:8080 {
+	root * /srv
+	encode zstd gzip
+
+	header {
+		# Everything comes from its own origin, the API too.
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		Referrer-Policy no-referrer
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		X-Robots-Tag noindex
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok"
+	}
+
+	# Named by their content: a file never changes, and one that is gone is not the app's page.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Every other address is a page of the app.
+	handle {
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}

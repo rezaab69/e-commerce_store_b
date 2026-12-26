@@ -24,6 +24,7 @@ Once per server, about half an hour of a person's time.
    | A (and AAAA, with IPv6) | `<PLATFORM_DOMAIN>` | the server's address |
    | A | `admin.<PLATFORM_DOMAIN>` | the same |
    | A | `api.<PLATFORM_DOMAIN>` | the same |
+   | A | `console.<PLATFORM_DOMAIN>` | the same |
    | A | `<STORES_DOMAIN>` | the same |
    | A | `*.<STORES_DOMAIN>` | the same |
 
@@ -52,8 +53,9 @@ Once per server, about half an hour of a person's time.
    | Repository variable | `STAGING_URL` | `https://admin.<PLATFORM_DOMAIN>`; optional, a link on GitHub |
 
 7. **Deploy**: run the workflow **Staging** by hand once (**Actions → Staging → Run workflow**). From then on every merge to `main` deploys.
-8. **Make the first backup**: `sudo storebuilder backup`. Until there is one, an alert says so.
-9. **Copy `secrets.env` to a safe place off the server**, such as a password manager. Without `CREDENTIAL_KEYS` the payment credentials in the database can never be read again.
+8. **Make the first member of staff**, for the platform console at `https://console.<PLATFORM_DOMAIN>`: they sign up in the admin and set up an authenticator app, then `sudo storebuilder platform staff grant <email> admin` ([runbook](platform-cli.md#the-platform-console)).
+9. **Make the first backup**: `sudo storebuilder backup`. Until there is one, an alert says so.
+10. **Copy `secrets.env` to a safe place off the server**, such as a password manager. Without `CREDENTIAL_KEYS` the payment credentials in the database can never be read again.
 
 ## Look around
 

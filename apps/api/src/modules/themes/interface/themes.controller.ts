@@ -596,6 +596,8 @@ export class ThemesController {
     const themeId = uuidOf('themeInstance', params.themeId);
     // The unit is over before Valkey is asked.
     orProblem(await this.#units.run(store, () => this.#useCases.get(themeId)));
+    // A visit of platform staff is in the audit log, not among the store's own people.
+    if (store.actor.isSupport === true) return { others: [] };
     const others = await this.#presence.announce(store.storeId, themeId, store.actor.userId);
     const accounts = await this.#accounts.byIds(others);
     return {

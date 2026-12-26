@@ -1,8 +1,10 @@
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import type { JSX } from 'react';
 
 import { meQuery } from '../api.ts';
 import { PageSkeleton } from '../components/route-states.tsx';
+import { SupportVisit } from '../shell/support-visit.tsx';
 import { isUnauthenticated } from '../errors.ts';
 
 /**
@@ -29,5 +31,15 @@ export const Route = createFileRoute('/_app')({
 });
 
 function SignedIn(): JSX.Element {
-  return <Outlet />;
+  const { api } = Route.useRouteContext();
+  const { data: me } = useSuspenseQuery(meQuery(api));
+  const support = me.support ?? null;
+  return (
+    <>
+      {support === null ? null : (
+        <SupportVisit api={api} support={support} storeName={me.stores[0]?.name ?? ''} />
+      )}
+      <Outlet />
+    </>
+  );
 }

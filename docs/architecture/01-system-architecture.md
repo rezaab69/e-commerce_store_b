@@ -92,7 +92,7 @@ flowchart TB
 | **worker** | Same codebase, BullMQ processors | Outbox relay, event subscribers, email, indexing, imports, scheduled jobs | Replicas; per-queue concurrency |
 | **storefront** | Next.js | Renders every store's storefront, checkout and account pages by host | Replicas; CDN in front |
 | **admin** | Vite + React, static files | Merchant dashboard and visual editor | CDN |
-| **platform-admin** (P7) | Vite + React, static files, separate origin | Internal console | CDN, access-restricted |
+| **platform-admin** | Vite + React, static files, separate origin | Internal console (P7-WP4) | CDN, access-restricted |
 | **web** (P7) | Next.js | Marketing site and sign-up entry | CDN |
 | **PostgreSQL** | Managed PostgreSQL 18 | System of record | Vertical, read replicas, partitioning, then cells |
 | **Valkey** | Managed Redis-protocol store | Queues, cache, rate limits, shared storefront cache | Vertical, then separate instances per use |
@@ -178,7 +178,7 @@ modules/catalog/
 - The **store** is the tenant. Every data-plane table has a non-null `store_id`.
 - All stores share one PostgreSQL database and schema ([ADR-002](../adr/0001-foundational-decisions.md)).
 - The application connects with a role that **cannot bypass row-level security**. Every data-plane table has a forced policy that only exposes rows whose `store_id` equals the transaction's tenant setting.
-- Cross-store work (scheduled jobs, the platform console) uses a separate system role through a separate, explicitly injected data source that application modules cannot import.
+- Cross-store work (scheduled jobs, the platform's figures, `pnpm platform`) uses a separate system role through a separate, explicitly injected data source that application modules cannot import.
 
 ### 7.2 How the tenant is determined
 
@@ -189,7 +189,7 @@ modules/catalog/
 | Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
 | Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
 | Background jobs | `storeId` in the job envelope | Written by a producer already inside a tenant context; validated by schema |
-| Platform console | Explicit store ID | Platform permission; system role; every access audited |
+| Platform console | Explicit store ID | Staff role per route; `sb_runtime` inside that store's tenant context, the system role never; every access audited |
 
 ### 7.3 Context propagation
 

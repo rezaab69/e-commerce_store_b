@@ -43,6 +43,8 @@ import { THEME_ROUTES } from './themes.ts';
 import { USAGE_ROUTES } from './usage.ts';
 import { AUDIT_ROUTES } from './audit.ts';
 import { BILLING_ROUTES } from './billing.ts';
+import { CONSOLE_ACCOUNT_ROUTES } from './console-account.ts';
+import { CONSOLE_ROUTES } from './console.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -101,4 +103,6 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...REVIEW_ROUTES,
   ...REVIEW_SETTINGS_ROUTES,
   ...SHOPPER_REVIEW_ROUTES,
+  ...CONSOLE_ACCOUNT_ROUTES,
+  ...CONSOLE_ROUTES,
 ]);

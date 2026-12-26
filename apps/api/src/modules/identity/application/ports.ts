@@ -40,6 +40,51 @@ export interface StoredSession extends SessionState {
   readonly mfaAt: Date | null;
   /** Set while the password was right and the code is awaited: such a session opens nothing. */
   readonly pendingUntil: Date | null;
+  /** Set for a visit of platform staff to a store, which the session opens and nothing else. */
+  readonly support: {
+    readonly visitId: Uuid;
+    readonly storeId: Uuid;
+    readonly elevated: boolean;
+  } | null;
+}
+
+/** A visit of platform staff to a store's admin (`platform.impersonations`). */
+export interface SupportVisit {
+  readonly id: Uuid;
+  readonly staffUserId: Uuid;
+  readonly storeId: Uuid;
+  readonly reason: string;
+  /** May change things, not only look. */
+  readonly elevated: boolean;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly codeExpiresAt: Date;
+  readonly codeUsedAt: Date | null;
+  readonly endedAt: Date | null;
+}
+
+export interface SupportVisitRepository {
+  insert(visit: SupportVisit & { readonly codeHash: string }): Promise<void>;
+  find(id: Uuid): Promise<SupportVisit | null>;
+  findByCode(codeHash: string): Promise<SupportVisit | null>;
+  /** False when another request used the code first. */
+  useCode(id: Uuid, now: Date): Promise<boolean>;
+  /** False when the visit had ended already. */
+  end(id: Uuid, now: Date): Promise<boolean>;
+}
+
+/** The store's own audit log, for what the merchant is to know of a visit. */
+export interface MerchantLog {
+  /** Runs `work` in one transaction of the store, which the identity store's transactions join. */
+  inStore<T>(storeId: Uuid, work: () => Promise<T>): Promise<T>;
+  /** Inside `inStore`. */
+  record(entry: {
+    readonly action: 'support_access.started' | 'support_access.ended';
+    readonly staffUserId: Uuid;
+    readonly visitId: Uuid;
+    readonly summary: Readonly<Record<string, string | boolean>>;
+    readonly occurredAt: Date;
+  }): Promise<void>;
 }
 
 export interface StoredEmailedToken {
@@ -73,6 +118,8 @@ export interface SessionRepository {
   /** Revokes the user's session `id` if it is active; false when there is none such. */
   revoke(userId: Uuid, id: Uuid, now: Date): Promise<boolean>;
   revokeAll(userId: Uuid, now: Date, except?: Uuid): Promise<void>;
+  /** The session of a support visit. */
+  revokeVisit(visitId: Uuid, now: Date): Promise<void>;
   /** Deletes every session that ended (revoked, idle or expired) before `cutoff`; how many. */
   deleteEndedBefore(cutoff: Date): Promise<number>;
 }
@@ -214,6 +261,7 @@ export interface IdentityRepositories {
   readonly signIns: SignInRepository;
   readonly devices: DeviceRepository;
   readonly externalAccounts: ExternalAccountRepository;
+  readonly visits: SupportVisitRepository;
   readonly audit: {
     record(entry: IdentityAuditEntry): Promise<void>;
   };
@@ -259,7 +307,8 @@ type AuthAction =
   | 'reauthenticate'
   | 'second_factor'
   | 'second_factor_hourly'
-  | 'external_sign_in';
+  | 'external_sign_in'
+  | 'support_visit';
 
 /** What attempts are counted for: an action from one IP, or on one account (its email). */
 export interface AttemptSubject {
@@ -379,6 +428,9 @@ export interface IdentityDependencies {
   readonly vault: SecretVault;
   /** Null when the platform has none. */
   readonly external: ExternalIdentityProvider | null;
+  /** The same for the platform console, which it sends people back to. */
+  readonly staffExternal: ExternalIdentityProvider | null;
+  readonly merchantLog: MerchantLog;
   /** The name authenticator apps show for the platform. */
   readonly productName: string;
   readonly emailRequests: AccountEmailRequests;

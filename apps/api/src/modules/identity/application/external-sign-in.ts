@@ -37,6 +37,43 @@ const UNVERIFIED_ADDRESS = appError(
   { meta: { reason: 'email_not_verified' } },
 );
 
+/** Where to send the browser, and what it has to bring back. */
+export interface ExternalVisit {
+  readonly redirectUrl: string;
+  readonly request: ExternalSignInRequest;
+}
+
+export async function startAt(
+  external: ExternalIdentityProvider | null,
+  tokens: IdentityDependencies['tokens'],
+): Promise<Result<ExternalVisit, AppError>> {
+  if (external === null) return { ok: false, error: NO_PROVIDER };
+  const request = {
+    state: tokens.create().token,
+    nonce: tokens.create().token,
+    codeVerifier: tokens.create().token,
+  };
+  try {
+    return ok({ redirectUrl: await external.authorizationUrl(request), request });
+  } catch {
+    return { ok: false, error: UNREACHABLE };
+  }
+}
+
+/** The visit this browser began: somebody else's does not sign it in to their account. */
+export function vouchedFor(
+  external: ExternalIdentityProvider | null,
+  input: { readonly state: string; readonly request: ExternalSignInRequest | null },
+): Result<
+  { readonly external: ExternalIdentityProvider; readonly request: ExternalSignInRequest },
+  AppError
+> {
+  if (external === null) return { ok: false, error: NO_PROVIDER };
+  const { request } = input;
+  if (request?.state !== input.state) return { ok: false, error: NOT_VOUCHED };
+  return ok({ external, request });
+}
+
 export class ExternalSignIn {
   readonly #deps: IdentityDependencies;
 
@@ -49,21 +86,8 @@ export class ExternalSignIn {
     return this.#deps.external?.name ?? null;
   }
 
-  async start(): Promise<
-    Result<{ readonly redirectUrl: string; readonly request: ExternalSignInRequest }, AppError>
-  > {
-    const { external, tokens } = this.#deps;
-    if (external === null) return { ok: false, error: NO_PROVIDER };
-    const request = {
-      state: tokens.create().token,
-      nonce: tokens.create().token,
-      codeVerifier: tokens.create().token,
-    };
-    try {
-      return ok({ redirectUrl: await external.authorizationUrl(request), request });
-    } catch {
-      return { ok: false, error: UNREACHABLE };
-    }
+  start(): Promise<Result<ExternalVisit, AppError>> {
+    return startAt(this.#deps.external, this.#deps.tokens);
   }
 
   /** `request` is the one of this browser's cookie; without it nothing began here. */
@@ -80,9 +104,9 @@ export class ExternalSignIn {
       { action: 'external_sign_in', scope: 'ip', value: input.ip },
     ]);
     if (!admitted.ok) return admitted;
-    // Somebody else's visit to the provider does not sign this browser in to their account.
-    if (input.request?.state !== input.state) return { ok: false, error: NOT_VOUCHED };
-    const profile = await redeemed(external, input.code, input.request);
+    const visit = vouchedFor(external, input);
+    if (!visit.ok) return visit;
+    const profile = await redeemed(visit.value.external, input.code, visit.value.request);
     if (!profile.ok) return profile;
     // For an account made or taken over here: a password nobody knows, until one is chosen.
     const passwordHash = await hasher.hash(tokens.create().token);
@@ -158,7 +182,7 @@ export class ExternalSignIn {
 }
 
 /** The adapter reports what went wrong; the person learns that they can try again. */
-async function redeemed(
+export async function redeemed(
   external: ExternalIdentityProvider,
   code: string,
   request: ExternalSignInRequest,

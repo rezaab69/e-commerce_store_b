@@ -63,6 +63,7 @@ pnpm api:diff           # breaking API changes against origin/main (Docker)
 | App | Address in `pnpm dev` | Notes |
 | --- | --- | --- |
 | Admin | `http://localhost:5173` | Calls the API at `/api`, which its server forwards to `http://127.0.0.1:4000`. In development, the header has a switch to the pseudo-locales `en-XA` (longer text) and `ar-XB` (right to left). See [`apps/admin/README.md`](apps/admin/README.md) |
+| Platform console | `http://localhost:5174` | For platform staff: an account with an authenticator app and a role from `pnpm platform staff grant <email> admin`. See [`apps/platform-admin/README.md`](apps/platform-admin/README.md) |
 | Storefront | `http://<handle>.stores.localhost:3000` | Any subdomain of `localhost` reaches this machine in current browsers. No store exists yet, so every store address shows "This store does not exist". See [`apps/storefront/README.md`](apps/storefront/README.md) |
 
 Shared front-end code: [`@sb/ui`](packages/ui/README.md) (design tokens and components), [`@sb/i18n`](packages/i18n/README.md) (message catalogs and formatters) and [`@sb/api-client`](packages/api-client/README.md) (the typed client).

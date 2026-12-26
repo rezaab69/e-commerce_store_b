@@ -22,7 +22,7 @@ This document fixes the structure of the user experience: which surfaces exist, 
 | **Storefront** | Shoppers | Mobile first | `apps/storefront` on store domains |
 | **Checkout & order status** | Shoppers | Mobile first | First-party pages in `apps/storefront` (not theme-controlled) |
 | **Transactional email** | Shoppers, staff | Mobile mail clients first | `packages/email` templates |
-| **Platform console** (P7) | Platform staff | Desktop | `apps/platform-admin` on a separate origin |
+| **Platform console** | Platform staff | Desktop | `apps/platform-admin` on a separate origin; in English |
 | **Marketing site** (P7) | Prospects | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
 
 ## 3. Admin information architecture

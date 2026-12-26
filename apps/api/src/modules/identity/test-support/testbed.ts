@@ -23,6 +23,9 @@ import type {
   SignInRepository,
   StoredEmailedToken,
   StoredSession,
+  MerchantLog,
+  SupportVisit,
+  SupportVisitRepository,
   User,
   UserRepository,
 } from '../application/ports.ts';
@@ -31,6 +34,7 @@ import { InProcessAttemptLimiter } from '../infrastructure/in-process-attempt-li
 
 type UserRow = User & { readonly lastSignInAt: Date | null; readonly updatedAt: Date };
 type SessionRow = StoredSession & { readonly tokenHash: string };
+type VisitRow = SupportVisit & { readonly codeHash: string };
 type FactorRow = SecondFactor & { readonly codes: Map<string, boolean> };
 type TokenRow = StoredEmailedToken & { readonly tokenHash: string; readonly createdAt: Date };
 
@@ -48,6 +52,7 @@ class InMemoryIdentityStore implements IdentityStore {
   /** `<user>:<token hash>` to when it was last seen. */
   readonly devices = new Map<string, Date>();
   readonly externalAccounts = new Map<Uuid, ExternalAccount>();
+  readonly visits = new Map<Uuid, VisitRow>();
   readonly announced: CreatedAccount[] = [];
   readonly audited: IdentityAuditEntry[] = [];
   readonly #repositories: IdentityRepositories;
@@ -61,6 +66,7 @@ class InMemoryIdentityStore implements IdentityStore {
       signIns: signInRepository(this.signIns),
       devices: deviceRepository(this.devices),
       externalAccounts: externalAccountRepository(this.externalAccounts),
+      visits: visitRepository(this.visits),
       announceAccountCreated: (account) => {
         this.announced.push(account);
         return Promise.resolve();
@@ -179,6 +185,14 @@ function sessionRepository(sessions: Map<Uuid, SessionRow>): SessionRepository {
     revokeAll: (userId, now, except) => {
       for (const row of sessions.values()) {
         if (row.userId === userId && row.id !== except && row.revokedAt === null) {
+          sessions.set(row.id, { ...row, revokedAt: now });
+        }
+      }
+      return Promise.resolve();
+    },
+    revokeVisit: (visitId, now) => {
+      for (const row of sessions.values()) {
+        if (row.support?.visitId === visitId && row.revokedAt === null) {
           sessions.set(row.id, { ...row, revokedAt: now });
         }
       }
@@ -335,6 +349,34 @@ function externalAccountRepository(
   };
 }
 
+function visitRepository(visits: Map<Uuid, VisitRow>): SupportVisitRepository {
+  return {
+    insert: (visit) => {
+      visits.set(visit.id, visit);
+      return Promise.resolve();
+    },
+    find: (id) => Promise.resolve(visits.get(id) ?? null),
+    findByCode: (codeHash) =>
+      Promise.resolve([...visits.values()].find((row) => row.codeHash === codeHash) ?? null),
+    useCode: (id, now) => {
+      const row = visits.get(id);
+      if (row?.codeUsedAt !== null || row.endedAt !== null) {
+        return Promise.resolve(false);
+      }
+      visits.set(id, { ...row, codeUsedAt: now });
+      return Promise.resolve(true);
+    },
+    end: (id, now) => {
+      const row = visits.get(id);
+      if (row?.endedAt !== null) return Promise.resolve(false);
+      visits.set(id, { ...row, endedAt: now });
+      return Promise.resolve(true);
+    },
+  };
+}
+
+type MerchantEntry = Parameters<MerchantLog['record']>[0];
+
 /** The ports and the recordings tests inspect. */
 export interface IdentityTestbed {
   readonly deps: IdentityDependencies;
@@ -344,6 +386,8 @@ export interface IdentityTestbed {
   /** Account emails the use cases asked for. */
   readonly emailRequests: { kind: AccountEmailKind; userId: Uuid; signInId?: Uuid }[];
   readonly sentEmails: AccountEmail[];
+  /** What the store's own audit log says of visits. */
+  readonly merchantEntries: (MerchantEntry & { readonly storeId: Uuid })[];
   /** Each delay the use cases waited. */
   readonly delays: number[];
   /** Each stored hash a password was verified against; `null` is the decoy. */
@@ -362,12 +406,15 @@ export const HUMAN = 'human';
 export function identityTestbed(
   start = '2026-11-22T10:00:00.000Z',
   external: ExternalIdentityProvider | null = null,
+  staffExternal: ExternalIdentityProvider | null = null,
 ): IdentityTestbed {
   const clock = manualClock(start);
   const store = new InMemoryIdentityStore();
   const limiter = new InProcessAttemptLimiter(clock);
   const emailRequests: { kind: AccountEmailKind; userId: Uuid; signInId?: Uuid }[] = [];
   const sentEmails: AccountEmail[] = [];
+  const merchantEntries: (MerchantEntry & { readonly storeId: Uuid })[] = [];
+  let openStore: Uuid | null = null;
   const delays: number[] = [];
   const verifications: (string | null)[] = [];
   let tokenCount = 0;
@@ -417,6 +464,22 @@ export function identityTestbed(
       return Promise.resolve();
     },
     locales: ['en'],
+    staffExternal,
+    merchantLog: {
+      inStore: async (storeId, work) => {
+        openStore = storeId;
+        try {
+          return await work();
+        } finally {
+          openStore = null;
+        }
+      },
+      record: (entry) => {
+        if (openStore === null) throw new Error('No store is open');
+        merchantEntries.push({ ...entry, storeId: openStore });
+        return Promise.resolve();
+      },
+    },
     vault: {
       seal: (plaintext, context) =>
         Promise.resolve({ ciphertext: Buffer.from(`${context}|${plaintext}`), keyId: 'test' }),
@@ -433,6 +496,7 @@ export function identityTestbed(
     limiter,
     emailRequests,
     sentEmails,
+    merchantEntries,
     delays,
     verifications,
     announcedAccounts: store.announced,

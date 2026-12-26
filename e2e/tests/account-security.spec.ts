@@ -1,36 +1,16 @@
 // P7-WP5 Verify, in the browser: an account gets a second factor, is then opened only with a code,
 // and by a recovery code when the phone is gone; and the store's audit log says who did what.
-import { createHmac } from 'node:crypto';
-
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
 import { submitPastRateLimit } from '../support/auth-screens.ts';
+import { appCode } from '../support/authenticator.ts';
 import { createStore, PASSWORD, signedUpMerchant } from '../support/merchant.ts';
 import { ADMIN_URL } from '../support/urls.ts';
 
-// Addresses and handles must be new on every run, and an authenticator app reads the clock.
-// eslint-disable-next-line no-restricted-syntax -- a suffix unique to the run, and the app's clock
-const now = (): number => Date.now();
-const RUN = now().toString(36);
-
-const STEP_MS = 30_000;
-const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-
-/** What an authenticator app shows for `secret`, `ahead` steps from now (RFC 6238). */
-function appCode(secret: string, ahead = 0): string {
-  const bits = Array.from(secret).map((letter) =>
-    BASE32.indexOf(letter).toString(2).padStart(5, '0'),
-  );
-  const key = Buffer.from(
-    (bits.join('').match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)),
-  );
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(now() / STEP_MS) + ahead));
-  const digest = createHmac('sha1', key).update(counter).digest();
-  const number = digest.readUInt32BE((digest.at(-1) ?? 0) & 15) & 0x7f_ff_ff_ff;
-  return String(number % 1_000_000).padStart(6, '0');
-}
+// Addresses and handles must be new on every run.
+// eslint-disable-next-line no-restricted-syntax -- a suffix unique to the run
+const RUN = Date.now().toString(36);
 
 async function givePassword(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email').fill(email);

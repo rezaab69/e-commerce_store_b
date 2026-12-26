@@ -22,10 +22,12 @@ import { BillingRounds } from './application/billing-rounds.ts';
 import { SubscriptionBilling } from './application/subscription-billing.ts';
 import { EntitlementsService } from './application/entitlements-service.ts';
 import { PlanCatalog } from './application/plan-catalog.ts';
+import { StaffBilling } from './application/staff-billing.ts';
 import { BillingSubscriptions } from './application/subscriptions.ts';
 import { UsageMeters } from './application/usage.ts';
 import { PostgresBillingRepository } from './infrastructure/postgres-billing-repository.ts';
 import { PostgresBillingLedger } from './infrastructure/postgres-billing-ledger.ts';
+import { staffBillingRecords } from './infrastructure/postgres-staff-billing.ts';
 import { PostgresPlanCatalog } from './infrastructure/postgres-plan-catalog.ts';
 import { BillingController } from './interface/billing.controller.ts';
 import {
@@ -93,6 +95,12 @@ function settingsOf(env: ApiEnv): BillingSettings {
       useFactory: (db: RuntimeDatabase, units: UnitOfWork) => new PostgresBillingLedger(db, units),
     },
     {
+      provide: StaffBilling,
+      inject: [PostgresBillingLedger, CLOCK],
+      useFactory: (ledger: PostgresBillingLedger, clock: Clock) =>
+        new StaffBilling(ledger, staffBillingRecords, clock),
+    },
+    {
       provide: SubscriptionBilling,
       inject: [
         API_ENV,
@@ -131,6 +139,7 @@ function settingsOf(env: ApiEnv): BillingSettings {
     EntitlementsService,
     PlanCatalog,
     PostgresBillingLedger,
+    StaffBilling,
     SubscriptionBilling,
     UsageMeters,
   ],

@@ -52,6 +52,7 @@ updates:
       - /apps/api
       - /apps/storefront
       - /apps/admin
+      - /apps/platform-admin
       - /tools/ci
     schedule:
       interval: weekly

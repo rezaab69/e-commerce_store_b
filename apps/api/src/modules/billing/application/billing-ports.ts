@@ -32,6 +32,7 @@ export interface SubscriptionRecord extends SubscriptionTerms {
 interface SubscriptionChanges {
   readonly planId?: Uuid;
   readonly status?: SubscriptionStatus;
+  readonly trialEndsAt?: Date;
   readonly interval?: BillingInterval;
   readonly periodStart?: Date;
   readonly periodEnd?: Date;

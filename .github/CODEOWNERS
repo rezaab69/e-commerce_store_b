@@ -37,5 +37,7 @@
 /apps/storefront/Dockerfile @rezaab69
 /apps/admin/Dockerfile @rezaab69
 /apps/admin/Caddyfile @rezaab69
+/apps/platform-admin/Dockerfile @rezaab69
+/apps/platform-admin/Caddyfile @rezaab69
 /infra/staging/ @rezaab69
 /tools/infra/src/deployed/ @rezaab69

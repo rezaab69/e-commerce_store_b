@@ -18,6 +18,10 @@
 // retry gets the stored response. A versioned resource's response carries its `ETag`; a change to
 // one receives `If-Match` as `expectedVersion`, and a `versionConflict` becomes 412.
 //
+// A route of the Platform API is admitted by the console's session and the role of its staff member
+// (security §13; `StaffAccess`), who is `@CurrentStaff()`. What it reads is recorded here before it is
+// answered; a change is recorded by its use case, in the transaction of the change.
+//
 // A route of the Storefront API is admitted by its credential instead (`StorefrontAccess`), and
 // gets `@CurrentStorefront()`. It opens its units of work itself: some of its reads ask the search
 // engine in between, and no transaction stays open across a network call. Its handler returns
@@ -70,6 +74,7 @@ import { defer, lastValueFrom, type Observable } from 'rxjs';
 
 import type { AuditActor, AuditSummary } from '../audit/audit-log.ts';
 import { collectAuditNotes } from '../audit/audit-notes.ts';
+import { PlatformAuditTrail } from '../audit/platform-audit-trail.ts';
 import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
 import { annotateCorrelation } from '../correlation.ts';
 import { UnitOfWork } from '../database/unit-of-work.ts';
@@ -79,8 +84,21 @@ import {
   type StoreAccess,
   type StoreContext,
 } from '../tenant/store-context.ts';
+import {
+  mayCall,
+  roleDenied,
+  type StaffAccess,
+  staffActor,
+  type StaffContext,
+} from '../tenant/staff-context.ts';
 import type { StorefrontAccess, StorefrontCaller } from '../tenant/storefront-context.ts';
-import { CLOCK, IDEMPOTENCY_STORE, STORE_ACCESS, STOREFRONT_ACCESS } from '../tokens.ts';
+import {
+  CLOCK,
+  IDEMPOTENCY_STORE,
+  STAFF_ACCESS,
+  STORE_ACCESS,
+  STOREFRONT_ACCESS,
+} from '../tokens.ts';
 import {
   type Cacheable,
   cachingHeaders,
@@ -115,6 +133,9 @@ const inputs = new WeakMap<FastifyRequest, unknown>();
 
 /** The store context of each request to a store route, for `@CurrentStore()`. */
 const stores = new WeakMap<FastifyRequest, StoreContext>();
+
+/** The staff member of each request to the Platform API, for `@CurrentStaff()`. */
+const staffMembers = new WeakMap<FastifyRequest, StaffContext>();
 
 /** The caller of each request to the Storefront API, for `@CurrentStorefront()`. */
 const callers = new WeakMap<FastifyRequest, StorefrontCaller>();
@@ -166,6 +187,13 @@ export const CurrentStore = createParamDecorator((_data: unknown, context: Execu
   const store = stores.get(request);
   invariant(store !== undefined, '@CurrentStore() is only available on a route of a store');
   return store;
+});
+
+/** The `StaffContext` of a request to a route of the Platform API that names roles. */
+export const CurrentStaff = createParamDecorator((_data: unknown, context: ExecutionContext) => {
+  const staff = staffMembers.get(context.switchToHttp().getRequest<FastifyRequest>());
+  invariant(staff !== undefined, '@CurrentStaff() is only available in the Platform API');
+  return staff;
 });
 
 /** The `StorefrontCaller` of a request to a route of the Storefront API. */
@@ -235,6 +263,8 @@ export class EndpointInterceptor implements NestInterceptor {
   readonly #clock: Clock | undefined;
   readonly #keys: IdempotencyStore | undefined;
   readonly #storefront: StorefrontAccess | undefined;
+  readonly #staff: StaffAccess | undefined;
+  readonly #platformAudit: Pick<PlatformAuditTrail, 'record'> | undefined;
 
   /**
    * An application without routes of a store, such as a module's test, needs no store access;
@@ -248,6 +278,8 @@ export class EndpointInterceptor implements NestInterceptor {
     @Optional() @Inject(CLOCK) clock?: Clock,
     @Optional() @Inject(IDEMPOTENCY_STORE) keys?: IdempotencyStore,
     @Optional() @Inject(STOREFRONT_ACCESS) storefront?: StorefrontAccess,
+    @Optional() @Inject(STAFF_ACCESS) staff?: StaffAccess,
+    @Optional() @Inject(PlatformAuditTrail) platformAudit?: Pick<PlatformAuditTrail, 'record'>,
   ) {
     this.#reflector = reflector;
     this.#access = access;
@@ -256,6 +288,8 @@ export class EndpointInterceptor implements NestInterceptor {
     this.#clock = clock;
     this.#keys = keys;
     this.#storefront = storefront;
+    this.#staff = staff;
+    this.#platformAudit = platformAudit;
   }
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -283,6 +317,7 @@ export class EndpointInterceptor implements NestInterceptor {
     const scope = storeScopeOf(route);
     const store = scope === 'store-path' ? await this.#admit(route, request) : undefined;
     if (scope === 'storefront') await this.#admitToStorefront(route, request);
+    if (route.staff !== undefined) await this.#admitStaff(route, request);
     const input = parseRouteInput(route, {
       params: request.params,
       query: request.query,
@@ -300,7 +335,7 @@ export class EndpointInterceptor implements NestInterceptor {
     try {
       const settled =
         store === undefined
-          ? await this.#complete(claim, await handle())
+          ? await this.#complete(claim, await this.#recordRead(route, request, await handle()))
           : await this.#runInStore(route, request, store, handle, claim, opensUnits);
       return render(route, request, response, settled, false);
     } catch (error) {
@@ -356,7 +391,7 @@ export class EndpointInterceptor implements NestInterceptor {
       ...(store === undefined ? {} : { storeId: store.storeId }),
       ...(store?.actor.kind === 'user' ? { userId: store.actor.userId } : {}),
       ...this.#shopperCaller(route, request),
-      ...withSession(sessionTokenOf(request.headers.cookie)),
+      ...withSession(sessionTokenOf(request.headers.cookie, route.surface)),
     });
     return scope === null ? null : { scope, key };
   }
@@ -459,6 +494,49 @@ export class EndpointInterceptor implements NestInterceptor {
     return context;
   }
 
+  /** Admits a request to the Platform API: a staff member whose role the route names. */
+  async #admitStaff(route: RouteContract, request: FastifyRequest): Promise<void> {
+    invariant(this.#staff !== undefined, 'The Platform API needs STAFF_ACCESS');
+    const staff = orProblem(await this.#staff.resolve(request));
+    annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.user, staff.userId) });
+    if (!mayCall(staff, route)) throw new AppErrorException(roleDenied(staff.role));
+    staffMembers.set(request, staff);
+  }
+
+  /**
+   * The audit entry of what a staff member read, with what they looked for (security §13); written
+   * before the answer leaves, which fails without it.
+   */
+  async #recordRead(
+    route: RouteContract,
+    request: FastifyRequest,
+    settled: Settled,
+  ): Promise<Settled> {
+    const staff = staffMembers.get(request);
+    if (staff === undefined || route.method !== 'GET') return settled;
+    invariant(
+      this.#platformAudit !== undefined && this.#clock !== undefined && route.audit !== undefined,
+      'A route of the Platform API needs the PlatformAuditTrail, the clock and its audit action',
+    );
+    const query = isRecord(request.query) ? request.query : {};
+    await this.#platformAudit.record({
+      action: route.audit,
+      actor: staffActor(staff),
+      resourceType: route.audit.slice(0, route.audit.indexOf('.')),
+      resourceId: lastIdentifierIn(request.params) ?? null,
+      summary: Object.fromEntries(
+        Object.entries(query).flatMap(([key, value]) =>
+          typeof value === 'string' && value !== '' && key !== 'cursor' ? [[key, value]] : [],
+        ),
+      ),
+      occurredAt: this.#clock.now(),
+      // The merchant reads of visits and of changes, not of every look at their account.
+      organizationId: null,
+      storeId: identifierOf(request.params, 'storeId') ?? identifierOf(query, 'storeId'),
+    });
+    return settled;
+  }
+
   /** Admits a request to the Storefront API by its credential, or throws its problem. */
   async #admitToStorefront(route: RouteContract, request: FastifyRequest): Promise<void> {
     invariant(this.#storefront !== undefined, 'The Storefront API needs STOREFRONT_ACCESS');
@@ -504,9 +582,13 @@ function lastIdentifierIn(params: unknown): Uuid | undefined {
     .findLast((id) => id !== undefined);
 }
 
-function auditActorOf(store: StoreContext): AuditActor {
-  const { actor } = store;
-  return actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null };
+function identifierOf(values: unknown, name: string): Uuid | null {
+  return isRecord(values) ? (uuidOfTypeId(values[name]) ?? null) : null;
+}
+
+function auditActorOf({ actor }: StoreContext): AuditActor {
+  if (actor.kind !== 'user') return { type: 'system', id: null };
+  return { type: actor.isSupport === true ? 'staff' : 'user', id: actor.userId };
 }
 
 /** The handler's result, serialized through the contract's schema of its status. */

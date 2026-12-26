@@ -44,7 +44,8 @@ beforeEach(async () => {
 });
 
 const AUDITED: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
-  (route) => route.audit !== undefined,
+  // The Platform API's are in console.int.test.ts.
+  (route) => route.audit !== undefined && route.surface === 'admin',
 );
 
 function as(cookie: string) {

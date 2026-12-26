@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 4 | In progress |
+| P7 | Billing, platform operations and launch | 10 | 5 | In progress |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **55** | |
+| | **Total** | **82** | **56** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2412,14 +2412,30 @@ Notes:
 
 **Covers:** PLT-001, PLT-002, PLT-003, PLT-004, PLT-006, PLT-007 · **Depends on:** P1-WP9 · **Spec:** [Security §13–14][sec]
 
-- [ ] P7.4.1 — `apps/platform-admin` on a separate origin: single sign-on, mandatory MFA, staff roles
-- [ ] P7.4.2 — Search and detail views for organizations, stores and users
-- [ ] P7.4.3 — Actions with recorded reasons: suspend, reinstate, close, extend trial, override entitlements, credits
-- [ ] P7.4.4 — Impersonation: reason, time limit, read-only by default, banner, excluded areas, a record visible to the merchant
-- [ ] P7.4.5 — Abuse-report queue and takedown workflow
-- [ ] P7.4.6 — Theme catalog management; feature-flag management
-- [ ] P7.4.7 — Business metrics dashboard
-- [ ] Verify — journey J10 passes end to end; every console action appears in the audit log
+- [x] P7.4.1 — `apps/platform-admin` on a separate origin: single sign-on, mandatory MFA, staff roles
+- [x] P7.4.2 — Search and detail views for organizations, stores and users
+- [x] P7.4.3 — Actions with recorded reasons: suspend, reinstate, close, extend trial, override entitlements, credits
+- [x] P7.4.4 — Impersonation: reason, time limit, read-only by default, banner, excluded areas, a record visible to the merchant
+- [x] P7.4.5 — Abuse-report queue and takedown workflow
+- [x] P7.4.6 — Theme catalog management; feature-flag management
+- [x] P7.4.7 — Business metrics dashboard
+- [x] Verify — journey J10 passes end to end; every console action appears in the audit log
+
+**Notes:**
+
+- **On an origin of its own:** `CONSOLE_URL`, `http://localhost:5174` in development and `https://console.<PLATFORM_DOMAIN>` on staging. Its image is `platform-admin`, built, scanned and deployed like the admin's. **The ruleset on GitHub must be imported again:** the required checks now include `Container image (platform-admin)`.
+- **Single sign-on** is the provider of P7-WP5 (`OIDC_*`), which has to be linked to the account already and then still needs the authenticator app. None is configured anywhere yet, so staff sign in with their password and code.
+- **The console runs with the rights the API has.** Data model §1.1 had planned the system role for it; no route needed it. Granting and revoking staff therefore stays a command, and the figures are the worker's.
+- **Who reads is on record too:** every route of the console names its audit action, so opening a list is an entry. Nothing is loaded before it is asked for, or the log would tell of pages nobody opened.
+- **An elevated visit** (one that may change things) is for admins only. The merchant reads of a visit, its reason and its end in Settings → Audit log, without the staff member's name.
+- **The abuse queue** is filled by staff. The public way to report, and the signals, are P7-WP8, which writes to the same table.
+- **Retired themes** can no longer be added, and stores that have them keep them; a withdrawn version is not installed any more.
+- **English only:** the console's texts are its own and not part of the language packs.
+- **The figures** are by UTC day, in each currency by itself, counted by the worker each hour for that day and the one before. Days before the first count, and days on which no worker ran, stay empty.
+- **From P7-WP5:** the audit log's export did not escape cells that a spreadsheet reads as formulas, and a browser's name is whatever its sender wrote; corrected here with a test.
+- **From P7-WP1 to P7-WP5:** the database adapters of this phase were missing from the list of files that only integration tests cover, so the unit tests' coverage was under its floor of 80%, which had not been noticed. They are listed now, as those of earlier phases are, and the logic has unit tests.
+- **The line chart** moved from the admin to `@sb/ui`, which both use.
+- **Verify, run on 2026-12-26:** API unit 2,713 tests with coverage over its floor; integration, 2,732 of 2,733 of the API and 58 of `packages/db`, the one failure being a plan that the console's test left behind, corrected and run again with its neighbours (234); admin 565; console 33; `packages/ui` 64. `console.int.test.ts` calls every route of the console and finds its audit entry. Journey J10 is `e2e/tests/console.spec.ts`, which passed on both viewports with axe, with `account-security.spec.ts` and `admin.spec.ts`; the other browser specs and `pnpm test:quality` were not run. The console's image was not built on this machine: its Caddyfile was run with the built files in the same Caddy image, and the staging edge's configuration validated, but the rehearsal of the staging server was not run.
 
 ### P7-WP5 — Account security
 

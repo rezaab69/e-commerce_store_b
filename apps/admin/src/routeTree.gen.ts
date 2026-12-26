@@ -17,6 +17,7 @@ import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-pa
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password';
 import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in';
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up';
+import { Route as AuthSupportRouteImport } from './routes/_auth/support';
 import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email';
 import { Route as AppAccountSecurityRouteImport } from './routes/_app/account/security';
 import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
@@ -126,6 +127,11 @@ const AuthSignInRoute = AuthSignInRouteImport.update({
 const AuthSignUpRoute = AuthSignUpRouteImport.update({
   id: '/sign-up',
   path: '/sign-up',
+  getParentRoute: () => AuthRoute,
+} as any);
+const AuthSupportRoute = AuthSupportRouteImport.update({
+  id: '/support',
+  path: '/support',
   getParentRoute: () => AuthRoute,
 } as any);
 const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
@@ -560,6 +566,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute;
   '/sign-in': typeof AuthSignInRoute;
   '/sign-up': typeof AuthSignUpRoute;
+  '/support': typeof AuthSupportRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/account/security': typeof AppAccountSecurityRoute;
@@ -640,6 +647,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof AuthResetPasswordRoute;
   '/sign-in': typeof AuthSignInRoute;
   '/sign-up': typeof AuthSignUpRoute;
+  '/support': typeof AuthSupportRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
   '/account/security': typeof AppAccountSecurityRoute;
   '/stores/new': typeof AppStoresNewRoute;
@@ -721,6 +729,7 @@ export interface FileRoutesById {
   '/_auth/reset-password': typeof AuthResetPasswordRoute;
   '/_auth/sign-in': typeof AuthSignInRoute;
   '/_auth/sign-up': typeof AuthSignUpRoute;
+  '/_auth/support': typeof AuthSupportRoute;
   '/_auth/verify-email': typeof AuthVerifyEmailRoute;
   '/_app/': typeof AppIndexRoute;
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
@@ -804,6 +813,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
+    | '/support'
     | '/verify-email'
     | '/stores/$storeId'
     | '/account/security'
@@ -884,6 +894,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/sign-in'
     | '/sign-up'
+    | '/support'
     | '/verify-email'
     | '/account/security'
     | '/stores/new'
@@ -964,6 +975,7 @@ export interface FileRouteTypes {
     | '/_auth/reset-password'
     | '/_auth/sign-in'
     | '/_auth/sign-up'
+    | '/_auth/support'
     | '/_auth/verify-email'
     | '/_app/'
     | '/_app/stores/$storeId'
@@ -1100,6 +1112,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-up';
       fullPath: '/sign-up';
       preLoaderRoute: typeof AuthSignUpRouteImport;
+      parentRoute: typeof AuthRoute;
+    };
+    '/_auth/support': {
+      id: '/_auth/support';
+      path: '/support';
+      fullPath: '/support';
+      preLoaderRoute: typeof AuthSupportRouteImport;
       parentRoute: typeof AuthRoute;
     };
     '/_auth/verify-email': {
@@ -1805,6 +1824,7 @@ interface AuthRouteChildren {
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute;
   AuthSignInRoute: typeof AuthSignInRoute;
   AuthSignUpRoute: typeof AuthSignUpRoute;
+  AuthSupportRoute: typeof AuthSupportRoute;
   AuthVerifyEmailRoute: typeof AuthVerifyEmailRoute;
   AuthSignInExternalRoute: typeof AuthSignInExternalRoute;
 }
@@ -1815,6 +1835,7 @@ const AuthRouteChildren: AuthRouteChildren = {
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignInRoute: AuthSignInRoute,
   AuthSignUpRoute: AuthSignUpRoute,
+  AuthSupportRoute: AuthSupportRoute,
   AuthVerifyEmailRoute: AuthVerifyEmailRoute,
   AuthSignInExternalRoute: AuthSignInExternalRoute,
 };

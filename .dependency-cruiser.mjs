@@ -101,6 +101,15 @@ export default {
       to: { path: '^packages/db/src/system\\.ts$' },
     },
     {
+      name: 'console-not-to-system-data-source',
+      comment:
+        'The console’s routes run in the API, which never has the system role: what they cannot do ' +
+        'as sb_runtime, the worker or `pnpm platform` does (P7-WP4).',
+      severity: 'error',
+      from: { path: '^apps/api/src/system/console/', pathNot: '\\.test\\.ts$' },
+      to: { path: '^packages/db/src/system\\.ts$' },
+    },
+    {
       name: 'api-runtime-not-to-modules',
       comment:
         'The runtime (HTTP pipeline, logging, connections, queues) sits below the business ' +
@@ -197,10 +206,10 @@ export default {
     {
       name: 'front-ends-use-only-the-public-api',
       comment:
-        'The admin and the storefront reach data only through the API and its contracts, never ' +
+        'The admin, the console and the storefront reach data only through the API and its contracts, never ' +
         'through the database or the test harness (CLAUDE.md, rules never broken).',
       severity: 'error',
-      from: { path: '^apps/(admin|storefront)/' },
+      from: { path: '^apps/(admin|platform-admin|storefront)/' },
       to: { path: '^packages/(db|testing)/' },
     },
     {
@@ -228,9 +237,10 @@ export default {
     },
     {
       name: 'admin-not-to-server-telemetry',
-      comment: 'The admin runs in browsers; @sb/telemetry is for Node.js server processes only.',
+      comment:
+        'The admin and the console run in browsers; @sb/telemetry is for Node.js server processes only.',
       severity: 'error',
-      from: { path: '^apps/admin/' },
+      from: { path: '^apps/(admin|platform-admin)/' },
       to: { path: '^packages/telemetry/' },
     },
     {

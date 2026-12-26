@@ -394,6 +394,7 @@ function catalogOf(
   return {
     entriesList,
     entries: () => Promise.resolve(entriesList),
+    offered: () => Promise.resolve(entriesList),
     entry: (themeId) => Promise.resolve(entriesList.find(({ id }) => id === themeId) ?? null),
     bySlug: (slug) => Promise.resolve(entriesList.find((entry) => entry.slug === slug) ?? null),
   };

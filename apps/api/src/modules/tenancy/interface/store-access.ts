@@ -12,7 +12,13 @@ import type {
   StoreContext,
   StoreRequest,
 } from '../../../runtime/tenant/store-context.ts';
-import { reauthenticationRequired, SessionAuthenticator } from '../../identity/index.ts';
+import {
+  reauthenticationRequired,
+  SessionAuthenticator,
+  type SignedInUser,
+} from '../../identity/index.ts';
+import { admitVisit, SUPPORT_PERMISSIONS } from '../application/support-visit.ts';
+import type { StoreStatus } from '../domain/lifecycle.ts';
 import { MFA_ENROLLMENT_REQUIRED } from '../application/organizations.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
@@ -24,14 +30,22 @@ const outOfService = (status: 'suspended' | 'closed'): AppError =>
     meta: { status },
   });
 
+/** Why a store in `status` refuses the route, or null when it does not (TEN-006). */
+function stoppedFor(route: RouteContract, status: StoreStatus): AppError | null {
+  const isStopped = status === 'suspended' || status === 'closed';
+  return isStopped && !worksOutOfService(route, status) ? outOfService(status) : null;
+}
+
+type Sessions = Pick<SessionAuthenticator, 'visitor'>;
+
 @Injectable()
 export class TenancyStoreAccess implements StoreAccess {
   readonly #useCases: TenancyUseCases;
-  readonly #sessions: Pick<SessionAuthenticator, 'authenticate'>;
+  readonly #sessions: Sessions;
 
   constructor(
     @Inject(TENANCY_USE_CASES) useCases: TenancyUseCases,
-    @Inject(SessionAuthenticator) sessions: Pick<SessionAuthenticator, 'authenticate'>,
+    @Inject(SessionAuthenticator) sessions: Sessions,
   ) {
     this.#useCases = useCases;
     this.#sessions = sessions;
@@ -42,8 +56,9 @@ export class TenancyStoreAccess implements StoreAccess {
     storeId: Uuid,
     route: RouteContract,
   ): Promise<Result<StoreContext, AppError>> {
-    const user = await this.#sessions.authenticate(request.headers.cookie);
+    const user = await this.#sessions.visitor(request.headers.cookie);
     if (!user.ok) return user;
+    if (user.value.support !== null) return this.#visit(user.value, storeId, route);
     const { userId } = user.value;
     const access = await this.#useCases.resolveStoreAccess.execute(userId, storeId);
     if (access === null) return err(STORE_NOT_FOUND);
@@ -54,9 +69,8 @@ export class TenancyStoreAccess implements StoreAccess {
     if (route.stepUp === true && mayAct && !user.value.recentlyProven) {
       return err(reauthenticationRequired(user.value));
     }
-    const { status } = access;
-    const isStopped = status === 'suspended' || status === 'closed';
-    if (isStopped && !worksOutOfService(route, status)) return err(outOfService(status));
+    const stopped = stoppedFor(route, access.status);
+    if (stopped !== null) return err(stopped);
     return ok({
       storeId,
       actor: {
@@ -65,6 +79,32 @@ export class TenancyStoreAccess implements StoreAccess {
         organizationRole: access.organizationRole,
         storeRoleId: access.storeRoleId,
         permissions: access.permissions,
+      },
+    });
+  }
+
+  /** Platform staff on a visit (PLT-002): the one store it is for, and only what a visit may do. */
+  async #visit(
+    { userId, support }: SignedInUser,
+    storeId: Uuid,
+    route: RouteContract,
+  ): Promise<Result<StoreContext, AppError>> {
+    if (support?.storeId !== storeId) return err(STORE_NOT_FOUND);
+    const store = await this.#useCases.getStore.execute(storeId);
+    if (!store.ok) return store;
+    const admitted = admitVisit(route, support);
+    if (!admitted.ok) return admitted;
+    const stopped = stoppedFor(route, store.value.status);
+    if (stopped !== null) return err(stopped);
+    return ok({
+      storeId,
+      actor: {
+        kind: 'user',
+        userId,
+        organizationRole: null,
+        storeRoleId: null,
+        permissions: new Set(SUPPORT_PERMISSIONS),
+        isSupport: true,
       },
     });
   }

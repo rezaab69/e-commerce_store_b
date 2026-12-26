@@ -87,6 +87,11 @@ const apiEnvSchema = z.object({
     .optional(),
   /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /**
+   * The platform console's origin (P7-WP4), on a domain of its own, apart from the admin's. Without
+   * it no browser can use the Platform API.
+   */
+  CONSOLE_URL: envUrl({ protocols: ['http', 'https'] }).optional(),
   /** The SMTP relay of the worker's emails, with credentials if it needs them. */
   SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
   /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
@@ -223,6 +228,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   SYSTEM_DATABASE_URL: 'postgres://sb_system:sb-system-local-only@127.0.0.1:5432/storebuilder',
   VALKEY_URL: 'redis://127.0.0.1:6379',
   ADMIN_URL: 'http://localhost:5173',
+  CONSOLE_URL: 'http://localhost:5174',
   STORES_DOMAIN: 'stores.localhost',
   DOMAIN_PROVIDER: 'local',
   // Mailpit catches every email; its inbox is http://localhost:8025.

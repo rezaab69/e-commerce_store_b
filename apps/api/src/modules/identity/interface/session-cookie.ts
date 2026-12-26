@@ -11,17 +11,22 @@ const ATTRIBUTES = 'HttpOnly; Secure; SameSite=Lax';
 const TOKEN = /^[A-Za-z0-9_-]{1,200}$/;
 
 export function sessionCookie(token: string, expiresAt: Date, now: Date): string {
-  return cookie(SESSION_COOKIE, token, expiresAt, now);
+  return cookieOf(SESSION_COOKIE, token, expiresAt, now);
 }
 
-function cookie(name: string, token: string, expiresAt: Date, now: Date): string {
+/** A cookie of this module's kind, which the platform console's session is too. */
+export function cookieOf(name: string, token: string, expiresAt: Date, now: Date): string {
   // Rounded up: the cookie ends with the session, not a second before it.
   const maxAge = Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1_000));
   return `${name}=${token}; Path=/; Max-Age=${String(maxAge)}; ${ATTRIBUTES}`;
 }
 
 export function clearedSessionCookie(): string {
-  return `${SESSION_COOKIE}=; Path=/; Max-Age=0; ${ATTRIBUTES}`;
+  return clearedCookie(SESSION_COOKIE);
+}
+
+export function clearedCookie(name: string): string {
+  return `${name}=; Path=/; Max-Age=0; ${ATTRIBUTES}`;
 }
 
 /** The session token in a `Cookie` header, if there is a well-formed one. */
@@ -33,7 +38,7 @@ export function readSessionToken(header: string | undefined): string | undefined
 const DEVICE_COOKIE = '__Host-sb_device';
 
 export function deviceCookie(token: string, expiresAt: Date, now: Date): string {
-  return cookie(DEVICE_COOKIE, token, expiresAt, now);
+  return cookieOf(DEVICE_COOKIE, token, expiresAt, now);
 }
 
 export function readDeviceToken(header: string | undefined): string | undefined {
@@ -50,7 +55,7 @@ export function externalCookie({ state, nonce, codeVerifier }: ExternalSignInReq
 }
 
 export function clearedExternalCookie(): string {
-  return `${EXTERNAL_COOKIE}=; Path=/; Max-Age=0; ${ATTRIBUTES}`;
+  return clearedCookie(EXTERNAL_COOKIE);
 }
 
 export function readExternalRequest(header: string | undefined): ExternalSignInRequest | null {
@@ -60,7 +65,7 @@ export function readExternalRequest(header: string | undefined): ExternalSignInR
   return { state, nonce, codeVerifier };
 }
 
-function readCookie(
+export function readCookie(
   header: string | undefined,
   name: string,
   form: RegExp = TOKEN,

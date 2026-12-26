@@ -70,6 +70,7 @@ export async function startSession(
     authenticatedAt: now,
     mfaAt: proof.secondFactor ? now : null,
     pendingUntil,
+    support: null,
   };
   const signInId = ids.next();
   const device = awaitsCode

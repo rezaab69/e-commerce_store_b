@@ -303,7 +303,7 @@ async function accountsCommand(
     print('reset-mfa needs --reason <text>: how you made sure of the person, for the audit log.');
     return 2;
   }
-  const result = await accounts.reset({ email, reason, operator });
+  const result = await accounts.reset({ account: { email }, reason, operator });
   print(result.ok ? `${email} signs in with the password alone now.` : result.error.message);
   return result.ok ? 0 : 1;
 }

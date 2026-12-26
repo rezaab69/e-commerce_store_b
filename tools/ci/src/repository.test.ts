@@ -56,8 +56,8 @@ function checkNames(workflow: string): string[] {
 }
 
 // Its files are served by Caddy: only the build stage is a Node.js image.
-describe('apps/admin/Dockerfile', () => {
-  const dockerfile = read('apps/admin/Dockerfile');
+describe.each(['admin', 'platform-admin'])('apps/%s/Dockerfile', (app) => {
+  const dockerfile = read(`apps/${app}/Dockerfile`);
 
   it('builds with the pnpm and Node.js versions of the repository', () => {
     const version = /^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
@@ -71,7 +71,9 @@ describe('apps/admin/Dockerfile', () => {
   });
 
   it('serves them from an image pinned by digest, as an unprivileged user', () => {
-    expect(dockerfile).toMatch(/^FROM caddy:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64} AS admin$/m);
+    expect(dockerfile).toMatch(
+      new RegExp(`^FROM caddy:\\d+\\.\\d+\\.\\d+-alpine@sha256:[0-9a-f]{64} AS ${app}$`, 'm'),
+    );
     expect(dockerfile).toMatch(/^USER 1000:1000$/m);
   });
 });

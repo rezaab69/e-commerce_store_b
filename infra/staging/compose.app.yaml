@@ -85,6 +85,16 @@ services:
       <<: *healthcheck
       test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8080/healthz']
 
+  platform-admin:
+    <<: *service
+    image: ${SB_IMAGE:?}-platform-admin:${SB_RELEASE:?}
+    mem_limit: 128m
+    networks:
+      edge: { aliases: ['platform-admin-${SB_SLOT:?}'] }
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8080/healthz']
+
 networks:
   edge: { name: '${SB_PREFIX:-sb}-edge', external: true }
   data: { name: '${SB_PREFIX:-sb}-data', external: true }

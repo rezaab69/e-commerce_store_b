@@ -212,6 +212,15 @@ export const Me = z
         }),
       }),
     ),
+    support: z
+      .object({
+        storeId: StoreId,
+        elevated: z.boolean().meta({ description: 'It may change things, not only look.' }),
+        expiresAt: z.iso.datetime(),
+      })
+      .nullable()
+      .optional()
+      .meta({ description: 'Set for a visit of platform staff, which opens this store alone.' }),
     flags: FeatureFlagValues.meta({
       description: 'The feature flags, evaluated for the caller outside any store.',
     }),

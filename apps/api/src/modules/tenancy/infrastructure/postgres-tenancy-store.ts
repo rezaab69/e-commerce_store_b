@@ -162,7 +162,8 @@ function asStore(
 }
 
 type EventActor =
-  { readonly type: 'user'; readonly id: Uuid } | { readonly type: 'system'; readonly id: null };
+  | { readonly type: 'user' | 'staff'; readonly id: Uuid }
+  | { readonly type: 'system'; readonly id: null };
 
 const SYSTEM: EventActor = { type: 'system', id: null };
 
@@ -174,7 +175,8 @@ function actorOf(units: JoinedUnits): EventActor {
   // Outside a unit of work there is no actor to read, and `context` would throw.
   if (units.controlTransaction() === undefined || units.context === undefined) return SYSTEM;
   const { actor } = units.context;
-  return actor.kind === 'user' ? { type: 'user', id: actor.userId } : SYSTEM;
+  if (actor.kind !== 'user') return SYSTEM;
+  return { type: actor.isSupport === true ? 'staff' : 'user', id: actor.userId };
 }
 
 /**

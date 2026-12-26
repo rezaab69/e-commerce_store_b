@@ -13,6 +13,7 @@ import { sumMoney } from '@sb/pricing';
 
 import {
   type BillingDetailsRecord,
+  type BillingLedger,
   type BillingPaymentRecord,
   type BillingProvider,
   type BillingProviderFailure,
@@ -80,6 +81,7 @@ export interface BillingTestbed {
   readonly clock: ManualClock;
   readonly credit: { readonly amount: number; readonly reason: string }[];
   readonly invoices: InvoiceRecord[];
+  readonly ledger: BillingLedger;
   readonly payments: BillingPaymentRecord[];
   readonly plans: Record<'starter' | 'growth' | 'pro', PlanRecord>;
   readonly provider: FakeBillingProvider;
@@ -90,9 +92,9 @@ export interface BillingTestbed {
   /** When the worker looks at the subscription next. */
   nextLook(): Date | null;
   details(): BillingDetailsRecord;
-  subscription(): SubscriptionRecord;
+  readonly subscription: () => SubscriptionRecord;
   /** Chooses a plan and pays its invoice, as a merchant does. */
-  subscribe(planId: Uuid, interval?: 'month' | 'year'): Promise<void>;
+  readonly subscribe: (planId: Uuid, interval?: 'month' | 'year') => Promise<void>;
 }
 
 export function billingTestbed(settings: Partial<BillingSettings> = {}): BillingTestbed {
@@ -273,17 +275,18 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
     },
   };
 
+  const ledger: BillingLedger = {
+    // One after the other, as the lock on the subscription makes them in the database.
+    transaction: (work) => {
+      const done = queue.then(() => work(records));
+      queue = done.catch(() => undefined);
+      return done;
+    },
+  };
   const billing = new SubscriptionBilling({
     clock,
     ids,
-    ledger: {
-      // One after the other, as the lock on the subscription makes them in the database.
-      transaction: (work) => {
-        const done = queue.then(() => work(records));
-        queue = done.catch(() => undefined);
-        return done;
-      },
-    },
+    ledger,
     provider: slot,
     settings: {
       seller: {
@@ -312,6 +315,7 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
     clock,
     credit,
     invoices,
+    ledger,
     payments,
     plans,
     provider,

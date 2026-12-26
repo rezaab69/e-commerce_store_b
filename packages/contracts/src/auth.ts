@@ -477,7 +477,27 @@ export const removeExternalAccount = defineRoute({
   responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
 });
 
+export const enterSupportSession = defineRoute({
+  operationId: 'enterSupportSession',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/support-session',
+  summary: 'Begin a visit of platform staff',
+  description:
+    'Exchanges the code of a visit begun in the platform console, once and within a minute, for a ' +
+    'session that opens that store alone and ends with the visit.',
+  tags: sessionTags,
+  body: z.object({ code: z.string().min(1).max(200) }).meta({ id: 'EnterSupportSessionRequest' }),
+  responses: {
+    200: z.object({ storeId: typeIdSchema('store') }).meta({ id: 'SupportSession' }),
+    401: Problem,
+    422: Problem,
+    429: Problem,
+  },
+});
+
 export const AUTH_ROUTES = Object.freeze([
+  enterSupportSession,
   signUp,
   verifyEmail,
   resendVerificationEmail,

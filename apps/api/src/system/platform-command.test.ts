@@ -16,6 +16,7 @@ import {
 } from './platform-command.ts';
 import { SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { StatusChange } from './store-status.ts';
+import type { SecondFactorResetRequest } from './second-factor-reset.ts';
 
 const orgId = '0193c0a0-0000-7000-8000-0000000000b1' as Uuid;
 const storeId = '0193c0a0-0000-7000-8000-0000000000c1' as Uuid;
@@ -148,9 +149,9 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
     },
     readFile: () => Promise.reject(new Error('not used')),
     accounts: {
-      reset: vi.fn(({ email }: { email: string }) =>
+      reset: vi.fn(({ account }: SecondFactorResetRequest) =>
         Promise.resolve(
-          email === 'ada@example.com'
+          'email' in account && account.email === 'ada@example.com'
             ? ok(null)
             : { ok: false as const, error: notFoundError('Account') },
         ),
@@ -513,7 +514,7 @@ describe('accounts reset-mfa (P7.5.1)', () => {
     ).toBe(1);
 
     expect(deps.accounts.reset).toHaveBeenCalledWith({
-      email: 'ada@example.com',
+      account: { email: 'ada@example.com' },
       reason: 'Called back, ID seen',
       operator: 'ops',
     });

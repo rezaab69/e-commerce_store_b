@@ -43,7 +43,8 @@ import type {
 } from './ports.ts';
 
 /** The theme every new store starts with (P3.2.3). */
-const DEFAULT_THEME_SLUG = 'base';
+/** What every new store starts with, so it cannot be retired (PLT-006). */
+export const DEFAULT_THEME_SLUG = 'base';
 
 /** An instance with its theme, and the version of the theme it renders with. */
 export interface InstanceView {
@@ -243,7 +244,7 @@ export class ThemeUseCases {
 
   /** The themes a store can install. */
   catalog(): Promise<readonly CatalogEntry[]> {
-    return this.#deps.catalog.entries();
+    return this.#deps.catalog.offered();
   }
 
   async list(after: CreatedPosition | null, limit: number): Promise<InstanceView[]> {
@@ -261,8 +262,9 @@ export class ThemeUseCases {
     storeId: Uuid,
     request: { readonly themeId: Uuid; readonly major?: number; readonly name?: string },
   ): Promise<Result<InstanceView, AppError>> {
-    const theme = await this.#deps.catalog.entry(request.themeId);
-    if (theme === null) return err(notFoundError(THEME));
+    const offered = await this.#deps.catalog.offered();
+    const theme = offered.find(({ id }) => id === request.themeId);
+    if (theme === undefined) return err(notFoundError(THEME));
     const major =
       request.major === undefined
         ? theme.majors.at(-1)

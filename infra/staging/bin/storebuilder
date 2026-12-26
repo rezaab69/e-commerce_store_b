@@ -11,7 +11,7 @@
 #   storebuilder platform <…>        the platform's command line (also: events, flags)
 #   storebuilder backup              a full copy of the database, the uploads and the settings
 #   storebuilder restore <…>         see restore --help
-#   storebuilder logs <service>      follow api, worker, storefront, admin, postgres, edge, …
+#   storebuilder logs <service>      follow api, worker, storefront, admin, platform-admin, postgres, edge, …
 set -euo pipefail
 
 ROOT=${SB_ROOT:-/opt/storebuilder}
@@ -230,6 +230,9 @@ live_routes() { # <slot>
 (live_admin) {
 	reverse_proxy admin-$1:8080
 }
+(live_platform_admin) {
+	reverse_proxy platform-admin-$1:8080
+}
 EOF
 }
 
@@ -245,6 +248,7 @@ HOST=0.0.0.0
 PLATFORM_DOMAIN=$SB_PLATFORM_DOMAIN
 STORES_DOMAIN=$SB_STORES_DOMAIN
 ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+CONSOLE_URL=https://console.$SB_PLATFORM_DOMAIN
 DATABASE_URL=postgres://sb_runtime:$(secret RUNTIME_PASSWORD)@postgres:5432/storebuilder
 VALKEY_URL=$valkey
 TRUST_PROXY_HOPS=1
@@ -511,7 +515,7 @@ one_at_a_time() {
 
 has_images() {
   local kind
-  for kind in api worker storefront admin; do
+  for kind in api worker storefront admin platform-admin; do
     docker image inspect "$SB_IMAGE-$kind:$1" >/dev/null 2>&1 || return 1
   done
 }
@@ -523,7 +527,7 @@ deploy() {
   load_site
   step "Images of $commit"
   if ! has_images "$commit"; then
-    for kind in api worker storefront admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
+    for kind in api worker storefront admin platform-admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
   fi
 
   step "Settings"
@@ -594,7 +598,7 @@ forget_old_releases() {
     kept=$((kept + 1))
     if [ "$kept" -le $((KEEP_RELEASES - 2)) ]; then continue; fi
     rm -rf "${ROOT:?}/releases/$release"
-    for kind in api worker storefront admin release; do
+    for kind in api worker storefront admin platform-admin release; do
       docker image rm "$SB_IMAGE-$kind:$release" >/dev/null 2>&1 || true
     done
     say "Removed $release"
@@ -639,7 +643,7 @@ logs() {
   local slot commit service=${1:-}
   read -r slot commit <<<"$(live)" || true
   case $service in
-    api | worker | storefront | admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
+    api | worker | storefront | admin | platform-admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
     '') fail "usage: storebuilder logs <service>" ;;
     *) platform logs --follow --tail 100 "$service" ;;
   esac

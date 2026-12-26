@@ -15,6 +15,8 @@ import {
   Reauthenticate,
   ReplaceRecoveryCodes,
 } from './second-factor.ts';
+import { StaffIdentity } from './staff-identity.ts';
+import { SupportVisits } from './support-visits.ts';
 import {
   AuthenticateSession,
   ListSessions,
@@ -50,6 +52,8 @@ export interface IdentityUseCases {
   readonly listSignIns: ListSignIns;
   readonly removeExternalAccount: RemoveExternalAccount;
   readonly externalSignIn: ExternalSignIn;
+  readonly staffIdentity: StaffIdentity;
+  readonly supportVisits: SupportVisits;
 }
 
 export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseCases {
@@ -79,5 +83,7 @@ export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseC
     listSignIns: new ListSignIns(deps),
     removeExternalAccount: new RemoveExternalAccount(deps),
     externalSignIn: new ExternalSignIn(deps),
+    staffIdentity: new StaffIdentity(deps),
+    supportVisits: new SupportVisits(deps),
   });
 }

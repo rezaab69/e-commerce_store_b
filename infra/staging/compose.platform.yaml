@@ -39,6 +39,7 @@ services:
         aliases:
           - admin.${SB_PLATFORM_DOMAIN:?}
           - api.${SB_PLATFORM_DOMAIN:?}
+          - console.${SB_PLATFORM_DOMAIN:?}
           - cdn.${SB_STORES_DOMAIN:?}
           - media.${SB_STORES_DOMAIN:?}
           - staging-check.${SB_STORES_DOMAIN:?}

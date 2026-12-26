@@ -17,7 +17,7 @@ PostgreSQL is the only system of record. This document fixes the conventions eve
 | --- | --- | --- |
 | `sb_migrator` | Migration job only | Owns all objects; DDL |
 | `sb_runtime` | API and worker for all request and tenant-job work | DML on `tenant.*` and on the `platform.*` tables it needs; **cannot bypass row-level security** |
-| `sb_system` | Cross-store system jobs and the platform console, through a separate data source | DML with `BYPASSRLS`; importable only by designated system code (enforced by lint rule) |
+| `sb_system` | Cross-store system jobs of the worker and `pnpm platform`, through a separate data source; never the API, the platform console's routes included | DML with `BYPASSRLS`; importable only by designated system code (enforced by lint rule) |
 
 The roles, both schemas, the extensions these conventions rely on (`citext`, `pg_trgm`, `btree_gin`) and the default privileges are created before the first migration runs. Default privileges give `sb_runtime` and `sb_system` DML on every table the migrator creates in `tenant`, and `sb_system` alone DML on those in `platform`; each migration that creates a `platform` table `sb_runtime` needs grants it explicitly. Locally, `pnpm infra:up` does all this with `infra/docker/postgres/bootstrap.sql`.
 
@@ -105,6 +105,7 @@ ALTER TABLE tenant.product_variants
 | Customer segment | `seg` | Draft order | `dord` | Pickup place / delivery area | `dopt` |
 | Field of custom data | `mfd` | Product review | `rev` | Invoice of the platform | `binv` |
 | Audit log entry | `aud` | Sign-in of the history | `sin` | External account | `xac` |
+| Visit to a store's admin | `imp` | Abuse report | `abr` | | |
 
 ## 3. Control plane (`platform` schema)
 
@@ -126,7 +127,7 @@ erDiagram
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
 | `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status` (`active`, `disabled`), `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers`. `password_hash` is an Argon2id PHC string carrying its parameters. Whether MFA is on follows from `user_mfa` |
-| `sessions` | `user_id`, `token_hash`, `ip` (inet), `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `authenticated_at`, `mfa_at`, `pending_until`, `impersonator_staff_id` | Unique `token_hash`: the hex SHA-256 of the cookie's token. `expires_at` is the absolute lifetime; the idle timeout is measured from `last_seen_at`, written at most every five minutes. `authenticated_at` is the last proof of who is there, for step-up; `mfa_at` when the second factor was given; a session with `pending_until` waits for it and opens nothing. `impersonator_staff_id` arrives with P7-WP4 |
+| `sessions` | `user_id`, `token_hash`, `ip` (inet), `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `authenticated_at`, `mfa_at`, `pending_until`, `impersonation_id` | Unique `token_hash`: the hex SHA-256 of the cookie's token. `expires_at` is the absolute lifetime; the idle timeout is measured from `last_seen_at`, written at most every five minutes. `authenticated_at` is the last proof of who is there, for step-up; `mfa_at` when the second factor was given; a session with `pending_until` waits for it and opens nothing. `impersonator_staff_id` arrives with P7-WP4 |
 | `user_mfa` | `user_id`, `secret_encrypted`, `secret_key_id`, `created_at`, `confirmed_at`, `last_step` | The authenticator app, one per account. Nothing is asked before `confirmed_at`. `last_step` rises with a conditional update, so no code works twice |
 | `mfa_recovery_codes` | `user_id`, `code_hash`, `created_at`, `used_at` | Unique `(user_id, code_hash)`: an HMAC under the app's secret. Used once, by a conditional update |
 | `user_identities` | `user_id`, `issuer`, `subject`, `email`, `created_at` | Unique `(issuer, subject)`. The runtime may not update a row |
@@ -150,9 +151,13 @@ erDiagram
 | `billing_counters` | `key` (`invoice_number`), `value` | One row, locked while an invoice is made, so that numbers have no gaps |
 | `entitlement_overrides` | `store_id`, `key`, `value jsonb`, `reason`, `expires_at`, `created_by` | Unique `(store_id, key)`. Applies until `expires_at` (none: until removed); a key or value outside the vocabulary is ignored |
 | `feature_flags` | `key`, `description`, `enabled`, `rules jsonb` | Unique `key` (`^[a-z][a-z0-9_.-]{1,63}$`). `rules` is null (everyone while enabled) or `{ stores?: uuid[], percentage?: 0–100, staff?: boolean }`; rules of another shape turn the flag off |
-| `themes` | `slug`, `name`, `author`, `status` (`available`, `retired`) | Unique `slug`. Written by the registry sync, the first time a process of the new build needs the catalog (P3-WP2): the runtime role may read and insert, never update or delete |
+| `themes` | `slug`, `name`, `author`, `status` (`available`, `retired`) | Unique `slug`. Written by the registry sync, the first time a process of the new build needs the catalog (P3-WP2): the runtime role may read, insert and change the status (P7-WP4), never delete |
 | `theme_versions` | `theme_id`, `version` (semver), `major`, `manifest jsonb`, `default_templates jsonb`, `status` (`released`, `withdrawn`), `released_at` | Unique `(theme_id, version)`. `default_templates` holds the document of every template type and section group, by key, that an install copies. A released version is never changed: the sync inserts the versions the build ships and reports, without overwriting, one recorded with another manifest. The runtime role may read and insert |
 | `platform_staff` | `user_id`, `role` (`support`, `finance`, `trust_safety`, `admin`), `is_active` | Unique `user_id`. Created in P1-WP7 for staff-only flags; `sb_runtime` only reads it, the platform CLI writes it (P1-WP9) |
+| `staff_sessions` | `user_id`, `token_hash`, `ip`, `user_agent`, `created_at`, `last_seen_at`, `expires_at`, `pending_until`, `ended_at` | Unique `token_hash`. Sessions of the platform console, apart from `sessions` (P7-WP4): 8 hours, 30 minutes idle. `pending_until` while the second factor is not given |
+| `impersonations` | `staff_user_id`, `store_id`, `reason`, `elevated`, `code_hash`, `code_expires_at`, `code_used_at`, `created_at`, `expires_at`, `ended_at` | A visit to a store's admin. Unique `code_hash`; at most 60 minutes, by a constraint. The runtime may only use the code and end the visit. Deleted with the store; the audit entries stay |
+| `abuse_reports` | `store_id` (null when unknown or deleted), `category`, `url`, `details`, `reporter_email`, `filed_by`, `status` (`open`, `reviewing`, `resolved`), `assigned_to`, `outcome` (`dismissed`, `warned`, `suspended`, `closed`), `resolution`, `resolved_at` | Resolved exactly when it has an outcome, a resolution and a time. What was reported never changes |
+| `daily_metrics` | `day`, `metric`, `currency_code` (empty for counts), `value`, `updated_at` | Primary key `(day, metric, currency_code)`. The platform's figures by UTC day, written by the worker; the runtime only reads them |
 | `audit_logs` | `organization_id`, `store_id`, `actor_type` (`user`, `staff`, `app`, `system`, `anonymous`), `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id`, `occurred_at` | Organization-, account- and platform-level events, among them sign-ins and invitation acceptances. Primary key `(id, occurred_at)`. Append-only: `sb_runtime` may only insert and read. Partitioned monthly |
 | `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `actor_type`, `actor_id`, `occurred_at`, `claimed_until`, `published_at`, `published_to text[]` | Partial index on unpublished rows. `claimed_until` is a relay's lease; `published_to` lists the subscribers it was published to (system architecture §10.1). Partitioned monthly |
 | `outbox_streams` | `subscriber`, `aggregate_type`, `aggregate_id`, `last_event_id`, `updated_at` | The last event of each aggregate published to each subscriber; deliveries follow it (system architecture §10.1). Primary key `(subscriber, aggregate_type, aggregate_id)` |

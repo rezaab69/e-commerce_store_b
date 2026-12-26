@@ -116,8 +116,8 @@ async function start(): Promise<World> {
   bed.accounts.add('bob@example.com', 'Bob');
   const proof = { hasSecondFactor: false, recentlyProven: true };
   // Signs requests in by cookie: `ada` is ada@example.com, and so on.
-  const sessions = {
-    authenticate: async (cookie: string | undefined) => {
+  const visitors = {
+    visitor: async (cookie: string | undefined) => {
       const account =
         cookie === undefined ? null : await bed.accounts.byEmail(`${cookie}@example.com`);
       return account === null
@@ -131,9 +131,12 @@ async function start(): Promise<World> {
             emailVerified: true,
             hasSecondFactor: proof.hasSecondFactor,
             recentlyProven: proof.recentlyProven,
+            support: null,
           });
     },
   };
+  /** Nobody visits a store here, so whoever may visit has an account. */
+  const sessions = { ...visitors, authenticate: visitors.visitor };
   const hooks = new AccountCreationHooks();
   const moduleRef = await Test.createTestingModule({
     imports: [RuntimeModule.forRoot(env, logger)],

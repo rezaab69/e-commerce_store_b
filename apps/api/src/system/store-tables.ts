@@ -96,6 +96,7 @@ export const EXPIRING_TABLES = Object.freeze(['audit_logs'] as const);
 export const DELETED_PLATFORM_TABLES = Object.freeze([
   'domains',
   'entitlement_overrides',
+  'impersonations',
   'invitations',
   'publishable_keys',
   'store_members',

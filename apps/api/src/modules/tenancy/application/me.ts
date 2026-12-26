@@ -7,6 +7,7 @@ import { invariant, type Uuid } from '@sb/core';
 import { type EffectiveAccess, effectiveAccess } from './access.ts';
 import { LIST_LIMIT, type OrganizationWithRole } from './organizations.ts';
 import type { Store, TenancyDependencies } from './ports.ts';
+import { SUPPORT_PERMISSIONS } from './support-visit.ts';
 
 type Flags = Readonly<Record<string, boolean>>;
 
@@ -58,6 +59,35 @@ export class GetMe {
         return { ...row, entitlements: values, flags: storeFlags[index] ?? {} };
       }),
       flags: await flags.evaluateAll({ userId }),
+    };
+  }
+
+  /**
+   * What a visit of platform staff opens (PLT-002): the one store, as its merchant sees it, flags
+   * included, with what a visit may do there. Null when the store is gone.
+   */
+  async visit(storeId: Uuid): Promise<MeView | null> {
+    const { store, entitlements, flags } = this.#deps;
+    const found = await store.transaction(async ({ stores, roles }) => {
+      const visited = await stores.find(storeId);
+      const role = (await roles.listShared()).find(({ key }) => key === 'admin');
+      return visited === null || role === undefined ? null : { visited, role };
+    });
+    const allowed = (await entitlements.forStores([storeId])).get(storeId);
+    if (found === null || allowed === undefined) return null;
+    return {
+      organizations: [],
+      stores: [
+        {
+          store: found.visited,
+          role: found.role,
+          permissions: SUPPORT_PERMISSIONS,
+          mfaRequired: false,
+          entitlements: allowed.values,
+          flags: await flags.evaluateAll({ storeId }),
+        },
+      ],
+      flags: await flags.evaluateAll({}),
     };
   }
 }

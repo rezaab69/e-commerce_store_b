@@ -63,16 +63,25 @@ const ada = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
 const eve = '0190f8a4-3b2c-7d6e-8f00-00000000000e' as Uuid;
 
 /** Signs requests in as Ada or Eve by their cookie; anything else is not signed in. */
-const sessions = {
-  authenticate: (cookie: string | undefined) => {
+const visitors = {
+  visitor: (cookie: string | undefined) => {
     const userId = cookie === 'ada' ? ada : cookie === 'eve' ? eve : undefined;
     return Promise.resolve(
       userId === undefined
         ? err(appError('unauthenticated', 'Sign in to continue.'))
-        : ok({ userId, sessionId: userId, email: 'x@example.com', name: 'X', ...proof }),
+        : ok({
+            userId,
+            sessionId: userId,
+            email: 'x@example.com',
+            name: 'X',
+            support: null,
+            ...proof,
+          }),
     );
   },
 };
+/** Nobody visits a store here, so whoever may visit has an account. */
+const sessions = { ...visitors, authenticate: visitors.visitor };
 
 const proof = { hasSecondFactor: false, recentlyProven: true };
 

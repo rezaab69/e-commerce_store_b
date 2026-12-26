@@ -188,6 +188,7 @@ export async function startHarness({
     const keys = [
       ...(await valkey.keys('ratelimit:auth:*')),
       ...(await valkey.keys('ratelimit:admin:*')),
+      ...(await valkey.keys('ratelimit:platform:*')),
       ...(await valkey.keys('ratelimit:storefront:*')),
       ...(await valkey.keys('ratelimit:customer-sign-in:*')),
       ...(await valkey.keys('ratelimit:webhooks:*')),

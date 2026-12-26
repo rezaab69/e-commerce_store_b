@@ -1,12 +1,33 @@
 # Runbook: platform operations CLI
 
-> **Status:** P1-WP9 · **Date:** 2026-12-08 · Covers the runbook "store suspension and reinstatement" of [infrastructure §12](../architecture/08-infrastructure-and-operations.md#12-runbooks), until the platform console exists (PLT-001…003, P7).
+> **Status:** P1-WP9 · **Date:** 2026-12-08 · Covers the runbook "store suspension and reinstatement" of [infrastructure §12](../architecture/08-infrastructure-and-operations.md#12-runbooks), beside the platform console (PLT-001…003, P7-WP4).
 
 `pnpm platform` is how platform staff find organizations and stores, look at one store, change a store's status and manage platform staff. Every command, a look-up included, is recorded in `platform.audit_logs` with the operator's name. Its code is in `apps/api/scripts/platform.ts` and `apps/api/src/system/`.
 
+## The platform console
+
+`https://console.<PLATFORM_DOMAIN>` (`CONSOLE_URL`; `http://localhost:5174` in development) does what these commands do, and more, for people with a staff role and an authenticator app.
+
+1. The person creates an ordinary account in the admin and sets up an authenticator app under **Account security**.
+2. Somebody with access to the server grants the role: `pnpm platform staff grant <email> <role>`. This stays a command on purpose: nobody can become staff from a browser.
+3. They sign in to the console with the same account, and their code each time.
+
+| Task | Console | Command |
+| --- | --- | --- |
+| Find and look at stores, organizations | Stores, Organizations, Users | `organizations find`, `stores find`, `stores show` |
+| Suspend, reinstate, close a store | The store's page | `stores set-status` |
+| Extend a trial, override a limit, give credit | The store's and the organization's page | none |
+| Visit a store's admin | The store's page | none |
+| Work on abuse reports | Abuse reports | none |
+| Plans, flags | Plans, Feature flags | `plans …`, `pnpm flags …` |
+| Retire a theme, withdraw a version | Themes | none |
+| Take a lost second factor off an account | The user's page | `accounts reset-mfa` |
+| Grant and revoke staff | The list only | `staff grant`, `staff revoke` |
+| Payments without an order, reindexing, collections | none | `payments …`, `search reindex`, `collections rebuild` |
+
 ## Before you start
 
-- **Who may run it.** The CLI has no sign-in. Its authority is the database credentials it runs with, so whoever runs it acts with every staff role. In staging and production it is run only under the just-in-time, approved and logged database access of [security §13](../architecture/07-security-and-compliance.md#13-platform-staff-access). The role a task needs is stated below; run only what your role allows. The platform console (P7) enforces the roles.
+- **Who may run it.** The CLI has no sign-in. Its authority is the database credentials it runs with, so whoever runs it acts with every staff role. In staging and production it is run only under the just-in-time, approved and logged database access of [security §13](../architecture/07-security-and-compliance.md#13-platform-staff-access). The role a task needs is stated below; run only what your role allows. For everyday work use the [platform console](#the-platform-console), which enforces the roles.
 - **Who you are.** The audit log names the operating-system user that runs the command (`summary.operator`, actor `system`). Use your own account, never a shared one.
 - **Settings.** The CLI reads `apps/api/.env` like the API, or the environment.
 
@@ -47,7 +68,7 @@ Audit actions: `organization.searched` and `store.searched` (query, number of re
 
 ## Store suspension and reinstatement
 
-**Role:** Trust & safety (security §14).
+**Role:** Trust & safety (security §14). In the console: **Abuse reports**, or **Suspend** on the store's page. The commands below are for when it is not available.
 
 **Symptoms.** An abuse report, a fraud or chargeback signal, a legal request, or a store breaching the acceptable-use policy.
 

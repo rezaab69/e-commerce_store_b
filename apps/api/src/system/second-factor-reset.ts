@@ -18,14 +18,15 @@ import { and, eq, isNull } from 'drizzle-orm';
 
 import { accountEmailJob } from '../modules/identity/infrastructure/account-email-queue.ts';
 import { recordPlatformAudit } from '../runtime/audit/audit-log.ts';
+import { type Operator, operatorActor, operatorNote } from '../runtime/audit/operator.ts';
 import { asControlTransaction } from '../runtime/database/control-transaction.ts';
 import { enqueueJob, type JobQueue } from '../runtime/queue/job.ts';
 
 export interface SecondFactorResetRequest {
-  readonly email: string;
+  readonly account: { readonly email: string } | { readonly userId: Uuid };
   /** How the operator made sure of the person; kept in the audit log. */
   readonly reason: string;
-  readonly operator: string;
+  readonly operator: Operator;
 }
 
 export class SecondFactorReset {
@@ -40,7 +41,7 @@ export class SecondFactorReset {
   }
 
   async reset({
-    email,
+    account,
     reason,
     operator,
   }: SecondFactorResetRequest): Promise<Result<null, AppError>> {
@@ -49,7 +50,11 @@ export class SecondFactorReset {
       const [user] = await tx
         .select({ id: users.id })
         .from(users)
-        .where(eq(users.email, email.trim()));
+        .where(
+          'userId' in account
+            ? eq(users.id, account.userId)
+            : eq(users.email, account.email.trim()),
+        );
       if (user === undefined) return err(notFoundError('Account'));
       const removed = await tx
         .delete(userMfa)
@@ -66,12 +71,12 @@ export class SecondFactorReset {
         .where(and(eq(sessions.userId, user.id), isNull(sessions.revokedAt)));
       await recordPlatformAudit(asControlTransaction(tx), {
         action: 'user.mfa_reset',
-        actor: { type: 'system', id: null },
+        actor: operatorActor(operator),
         organizationId: null,
         storeId: null,
         resourceType: 'user',
         resourceId: user.id as Uuid,
-        summary: { reason, operator },
+        summary: { reason, ...operatorNote(operator) },
         occurredAt: now,
       });
       return ok(user.id as Uuid);

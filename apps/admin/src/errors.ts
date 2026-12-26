@@ -145,6 +145,12 @@ const FAILURE_KEYS: Partial<
   mfa_enrollment_required: 'mfaEnrollment',
 };
 
+/** What a visit of platform staff is refused (P7.4.4): a role has nothing to do with it. */
+const VISIT_KEYS: Readonly<Record<string, 'supportReadOnly' | 'supportExcluded'>> = {
+  support_read_only: 'supportReadOnly',
+  support_excluded: 'supportExcluded',
+};
+
 /** A sentence for a failure that is not about one field: what happened and what to do. */
 export function useDescribeFailure(): (error: unknown) => string {
   const t = useTranslations('admin.failures');
@@ -153,6 +159,8 @@ export function useDescribeFailure(): (error: unknown) => string {
       if (!(error instanceof ApiError)) return t('unexpected');
       if (error.kind === 'network') return t('network');
       if (error.kind === 'contract') return t('unexpected');
+      const visit = VISIT_KEYS[String(problemMeta(error, 'reason'))];
+      if (visit !== undefined) return t(visit);
       const known = error.problem === null ? undefined : FAILURE_KEYS[error.problem.code];
       if (known !== undefined) return t(known);
       return error.status !== null && error.status >= 500

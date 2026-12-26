@@ -35,7 +35,7 @@ function openSecret({ vault }: IdentityDependencies, factor: SecondFactor): Prom
 }
 
 /** Uses up a code of the app or a recovery code; null when it is neither. */
-async function useCode(
+export async function useCode(
   deps: IdentityDependencies,
   userId: Uuid,
   code: string,

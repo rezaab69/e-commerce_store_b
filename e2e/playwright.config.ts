@@ -1,12 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { ADMIN_URL, API_URL, STOREFRONT_URL, TEST_BANK_URL } from './support/urls.ts';
+import { ADMIN_URL, API_URL, CONSOLE_URL, STOREFRONT_URL, TEST_BANK_URL } from './support/urls.ts';
 
 const CI = process.env.CI !== undefined && process.env.CI !== '';
 
 /**
  * End-to-end tests across the apps (testing strategy §6). Each test runs on a desktop and a
- * mobile viewport. Playwright starts the API, the admin and the storefront in development mode,
+ * mobile viewport. Playwright starts the API, the admin, the console and the storefront in development mode,
  * or uses the ones `pnpm dev` already runs. The API needs the local services (`pnpm infra:up`).
  */
 export default defineConfig({
@@ -51,6 +51,12 @@ export default defineConfig({
     {
       command: 'pnpm --filter @sb/admin dev',
       url: ADMIN_URL,
+      reuseExistingServer: !CI,
+      timeout: 120_000,
+    },
+    {
+      command: 'pnpm --filter @sb/platform-admin dev',
+      url: CONSOLE_URL,
       reuseExistingServer: !CI,
       timeout: 120_000,
     },

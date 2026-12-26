@@ -65,6 +65,20 @@ export class PostgresThemeCatalog implements ThemeCatalog {
     return this.sync();
   }
 
+  async offered(): Promise<readonly CatalogEntry[]> {
+    const shipped = await this.sync();
+    const rows = await this.#db
+      .select({ themeId: themeVersions.themeId, version: themeVersions.version })
+      .from(themeVersions)
+      .innerJoin(themes, eq(themes.id, themeVersions.themeId))
+      .where(and(eq(themes.status, 'available'), eq(themeVersions.status, 'released')));
+    const released = new Set(rows.map(({ themeId, version }) => `${themeId}@${version}`));
+    return shipped.flatMap((entry) => {
+      const majors = entry.majors.filter(({ version }) => released.has(`${entry.id}@${version}`));
+      return majors.length === 0 ? [] : [{ ...entry, majors }];
+    });
+  }
+
   async entry(themeId: Uuid): Promise<CatalogEntry | null> {
     return (await this.sync()).find(({ id }) => id === themeId) ?? null;
   }

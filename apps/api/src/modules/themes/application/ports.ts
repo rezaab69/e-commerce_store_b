@@ -229,6 +229,8 @@ export interface CatalogMajor {
 
 /** The theme catalog (`platform.themes`, `theme_versions`), as the API process knows it. */
 export interface ThemeCatalog {
+  /** What stores may add now: neither retired nor withdrawn by platform staff (PLT-006). */
+  offered(): Promise<readonly CatalogEntry[]>;
   entries(): Promise<readonly CatalogEntry[]>;
   entry(themeId: Uuid): Promise<CatalogEntry | null>;
   bySlug(slug: string): Promise<CatalogEntry | null>;

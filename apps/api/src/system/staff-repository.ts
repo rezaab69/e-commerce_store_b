@@ -2,9 +2,9 @@
 // `platform.platform_staff` (data model §3). Each change and its audit entry share a transaction.
 // The platform CLI (`pnpm platform staff …`) is its only user.
 import type { Uuid } from '@sb/core';
-import { platformAuditLogs, platformStaff, users } from '@sb/db';
+import { impersonations, platformAuditLogs, platformStaff, sessions, users } from '@sb/db';
 import type { SystemDatabase } from '@sb/db/system';
-import { asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import type {
   StaffAdminRepository,
@@ -64,6 +64,19 @@ function transactionOf(tx: SystemTransaction): StaffAdminTransaction {
           target: platformStaff.userId,
           set: { role, isActive, updatedAt: now },
         });
+      // The console asks for the role at every request; a visit to a store's admin was allowed by
+      // the role there was, so it ends here.
+      const ended = await tx
+        .update(impersonations)
+        .set({ endedAt: now })
+        .where(and(eq(impersonations.staffUserId, userId), isNull(impersonations.endedAt)))
+        .returning({ id: impersonations.id });
+      if (ended.length === 0) return;
+      const visits = ended.map(({ id }) => id);
+      await tx
+        .update(sessions)
+        .set({ revokedAt: now })
+        .where(and(inArray(sessions.impersonationId, visits), isNull(sessions.revokedAt)));
     },
     async audit({ action, userId, summary, occurredAt }) {
       // A command run from a terminal: no request, address or user agent to record.

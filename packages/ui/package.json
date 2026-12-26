@@ -9,6 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
+    "./line-chart": "./src/line-chart.tsx",
     "./rich-text": "./src/rich-text.ts",
     "./styles.css": "./src/styles.css"
   },

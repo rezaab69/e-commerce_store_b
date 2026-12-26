@@ -19,6 +19,12 @@ export const INVALID_CREDENTIALS = appError(
 
 export const NOT_SIGNED_IN = appError('unauthenticated', 'Sign in to continue.');
 
+/** A visit of platform staff opens its store, and nothing of anybody's account. */
+export const NOT_FOR_VISITS = appError(
+  'unauthenticated',
+  'A support visit opens its store alone, not accounts and organizations.',
+);
+
 /** The password was right; the browser has a cookie that waits for the code. */
 export const MFA_REQUIRED = appError(
   'mfa_required',

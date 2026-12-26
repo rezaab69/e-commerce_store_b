@@ -1,6 +1,7 @@
 // An in-memory `FlagRepository` for the use cases' tests; a failed transaction leaves nothing.
 import type { Uuid } from '@sb/core';
 
+import { operatorNote } from '../../../runtime/audit/operator.ts';
 import type { FlagRepository, FlagTransaction, StoredFlag } from '../application/ports.ts';
 
 export interface MemoryFlags extends FlagRepository {
@@ -41,7 +42,10 @@ export function memoryFlags(): MemoryFlags {
           return Promise.resolve(id);
         },
         audit: (entry) => {
-          entries.push({ action: entry.action, summary: entry.summary });
+          entries.push({
+            action: entry.action,
+            summary: { ...entry.summary, ...operatorNote(entry.operator) },
+          });
           return Promise.resolve();
         },
       };

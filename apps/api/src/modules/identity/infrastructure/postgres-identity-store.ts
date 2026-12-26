@@ -6,6 +6,7 @@ import {
   knownDevices,
   mfaRecoveryCodes,
   type RuntimeDatabase,
+  impersonations,
   sessions,
   signIns,
   userIdentities,
@@ -41,6 +42,8 @@ import type {
   SignInRepository,
   StoredEmailedToken,
   StoredSession,
+  SupportVisit,
+  SupportVisitRepository,
   User,
   UserRepository,
 } from '../application/ports.ts';
@@ -80,6 +83,22 @@ const sessionColumns = {
   authenticatedAt: sessions.authenticatedAt,
   mfaAt: sessions.mfaAt,
   pendingUntil: sessions.pendingUntil,
+  visitId: impersonations.id,
+  visitStoreId: impersonations.storeId,
+  visitElevated: impersonations.elevated,
+};
+
+const visitColumns = {
+  id: impersonations.id,
+  staffUserId: impersonations.staffUserId,
+  storeId: impersonations.storeId,
+  reason: impersonations.reason,
+  elevated: impersonations.elevated,
+  createdAt: impersonations.createdAt,
+  expiresAt: impersonations.expiresAt,
+  codeExpiresAt: impersonations.codeExpiresAt,
+  codeUsedAt: impersonations.codeUsedAt,
+  endedAt: impersonations.endedAt,
 };
 
 const tokenColumns = {
@@ -124,6 +143,7 @@ export class PostgresIdentityStore implements IdentityStore {
       signIns: signInRepository(tx),
       devices: deviceRepository(tx),
       externalAccounts: externalAccountRepository(tx),
+      visits: visitRepository(tx),
       announceAccountCreated: (account) => this.#hooks.run(asControlTransaction(tx), account),
       audit: {
         record: ({ actorId, ...entry }) =>
@@ -144,10 +164,82 @@ function asUser(row: Omit<User, 'id'> & { readonly id: string }): User {
   return { ...row, id: row.id as Uuid };
 }
 
-function asSession(
-  row: Omit<StoredSession, 'id' | 'userId'> & { readonly id: string; readonly userId: string },
-): StoredSession {
-  return { ...row, id: row.id as Uuid, userId: row.userId as Uuid };
+function asSession({
+  visitId,
+  visitStoreId,
+  visitElevated,
+  ...row
+}: Omit<StoredSession, 'id' | 'userId' | 'support'> & {
+  readonly id: string;
+  readonly userId: string;
+  readonly visitId: string | null;
+  readonly visitStoreId: string | null;
+  readonly visitElevated: boolean | null;
+}): StoredSession {
+  return {
+    ...row,
+    id: row.id as Uuid,
+    userId: row.userId as Uuid,
+    support:
+      visitId === null || visitStoreId === null
+        ? null
+        : {
+            visitId: visitId as Uuid,
+            storeId: visitStoreId as Uuid,
+            elevated: visitElevated === true,
+          },
+  };
+}
+
+function asVisit(
+  row: Omit<SupportVisit, 'id' | 'staffUserId' | 'storeId'> & {
+    readonly id: string;
+    readonly staffUserId: string;
+    readonly storeId: string;
+  },
+): SupportVisit {
+  return {
+    ...row,
+    id: row.id as Uuid,
+    staffUserId: row.staffUserId as Uuid,
+    storeId: row.storeId as Uuid,
+  };
+}
+
+function visitRepository(tx: Transaction): SupportVisitRepository {
+  const findOne = async (condition: SQL): Promise<SupportVisit | null> => {
+    const [row] = await tx.select(visitColumns).from(impersonations).where(condition).limit(1);
+    return row === undefined ? null : asVisit(row);
+  };
+  return {
+    insert: async (visit) => {
+      await tx.insert(impersonations).values({ ...visit });
+    },
+    find: (id) => findOne(eq(impersonations.id, id)),
+    findByCode: (codeHash) => findOne(eq(impersonations.codeHash, codeHash)),
+    useCode: async (id, now) => {
+      const used = await tx
+        .update(impersonations)
+        .set({ codeUsedAt: now })
+        .where(
+          and(
+            eq(impersonations.id, id),
+            isNull(impersonations.codeUsedAt),
+            isNull(impersonations.endedAt),
+          ),
+        )
+        .returning({ id: impersonations.id });
+      return used.length > 0;
+    },
+    end: async (id, now) => {
+      const ended = await tx
+        .update(impersonations)
+        .set({ endedAt: now })
+        .where(and(eq(impersonations.id, id), isNull(impersonations.endedAt)))
+        .returning({ id: impersonations.id });
+      return ended.length > 0;
+    },
+  };
 }
 
 function asToken(
@@ -249,12 +341,14 @@ function sessionRepository(tx: Transaction): SessionRepository {
         authenticatedAt: session.authenticatedAt,
         mfaAt: session.mfaAt,
         pendingUntil: session.pendingUntil,
+        impersonationId: session.support?.visitId ?? null,
       });
     },
     findByTokenHash: async (tokenHash) => {
       const [row] = await tx
         .select(sessionColumns)
         .from(sessions)
+        .leftJoin(impersonations, eq(impersonations.id, sessions.impersonationId))
         .where(eq(sessions.tokenHash, tokenHash))
         .limit(1);
       return row === undefined ? null : asSession(row);
@@ -263,6 +357,7 @@ function sessionRepository(tx: Transaction): SessionRepository {
       const rows = await tx
         .select(sessionColumns)
         .from(sessions)
+        .leftJoin(impersonations, eq(impersonations.id, sessions.impersonationId))
         .where(and(eq(sessions.userId, userId), isNull(sessions.pendingUntil), activeAt(now)))
         .orderBy(desc(sessions.lastSeenAt), desc(sessions.id))
         .limit(limit);
@@ -291,6 +386,12 @@ function sessionRepository(tx: Transaction): SessionRepository {
         .update(sessions)
         .set({ revokedAt: now })
         .where(except === undefined ? mine : and(mine, ne(sessions.id, except)));
+    },
+    revokeVisit: async (visitId, now) => {
+      await tx
+        .update(sessions)
+        .set({ revokedAt: now })
+        .where(and(eq(sessions.impersonationId, visitId), isNull(sessions.revokedAt)));
     },
   };
 }
