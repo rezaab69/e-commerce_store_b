@@ -780,6 +780,17 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateProductFeed: () =>
     as(merchant.cookie)('PUT', storePath('/product-feeds/google'), { enabled: true }),
   updateStorefrontSettings: () => changeSettings('storefront', { homeTitle: 'Lamps' }),
+  closeStore: async () => {
+    const closed = await as(merchant.cookie)('POST', storePath('/close'), {
+      confirmation: merchant.handle,
+    });
+    await as(merchant.cookie)('POST', storePath('/reopen'));
+    return closed;
+  },
+  reopenStore: async () => {
+    await as(merchant.cookie)('POST', storePath('/close'), { confirmation: merchant.handle });
+    return as(merchant.cookie)('POST', storePath('/reopen'));
+  },
   launchStore: async () => {
     // A store that was launched before answers as it is: getting one ready is another test's.
     await system.query('update platform.stores set launched_at = now() where id = $1', [

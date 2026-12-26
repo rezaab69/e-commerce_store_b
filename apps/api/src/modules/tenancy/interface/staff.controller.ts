@@ -33,7 +33,7 @@ import type { MemberView, StaffActor } from '../application/staff.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { roleKind } from '../domain/staff.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
-import { page, uuidOf } from './tenancy.controller.ts';
+import { deletesAt, page, uuidOf } from './tenancy.controller.ts';
 
 /** Open invitations are listed newest first; a cursor names the last one's time and id. */
 const INVITATION_SORT = 'createdAt:desc';
@@ -122,6 +122,8 @@ export class StaffController {
         name: store.name,
         handle: store.handle,
         status: store.status,
+        suspendedBy: store.suspendedBy,
+        deletesAt: deletesAt(store),
         role: roleSummaryBody(role),
         permissions: [...permissions],
         entitlements,

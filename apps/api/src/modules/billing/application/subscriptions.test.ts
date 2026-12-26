@@ -13,6 +13,8 @@ function repository(plans: Record<string, Uuid>) {
   const inserted: NewSubscription[] = [];
   const repo: BillingRepository = {
     entitlementsOf: () => Promise.resolve(new Map()),
+    subscriptionStatus: () => Promise.resolve('trialing'),
+    billingEmail: () => Promise.resolve('ada@example.com'),
     latestPlan: () => Promise.resolve(null),
     latestPlanIn: (_tx, code) =>
       Promise.resolve(plans[code] === undefined ? null : { id: plans[code], entitlements: {} }),

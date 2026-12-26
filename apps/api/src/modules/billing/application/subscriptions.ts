@@ -3,14 +3,26 @@
 import { invariant, type Uuid } from '@sb/core';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { SubscriptionStatus } from '../domain/subscription.ts';
 import { TRIAL_PLAN_CODE, trialEndsAt } from '../domain/trial.ts';
 import type { BillingRepository, PayingOrganization } from './ports.ts';
 
+/** A store's subscription for the modules that act on it. */
 export class BillingSubscriptions {
   readonly #repository: BillingRepository;
 
   constructor(repository: BillingRepository) {
     this.#repository = repository;
+  }
+
+  /** How the store's subscription stands; `null` for a store without one. */
+  statusOf(storeId: Uuid): Promise<SubscriptionStatus | null> {
+    return this.#repository.subscriptionStatus(storeId);
+  }
+
+  /** Where the invoices and reminders of the store go; `null` for a store without them. */
+  billingEmail(storeId: Uuid): Promise<string | null> {
+    return this.#repository.billingEmail(storeId);
   }
 
   /**

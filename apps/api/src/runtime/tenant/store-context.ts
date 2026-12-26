@@ -1,7 +1,7 @@
 // The tenant of a request or job (system architecture §7.3): the store it acts on and who acts.
 // The runtime cannot import modules, so it defines here what it needs from the tenancy module,
 // which provides `StoreAccess` under the STORE_ACCESS token.
-import type { ORGANIZATION_ROLES, Permission } from '@sb/contracts';
+import type { ORGANIZATION_ROLES, Permission, RouteContract } from '@sb/contracts';
 import { type AppError, appError, type Result, type Uuid } from '@sb/core';
 
 type OrganizationRole = (typeof ORGANIZATION_ROLES)[number];
@@ -58,7 +58,12 @@ export interface StoreAccess {
   /**
    * The context of the request's signed-in user in the store. `unauthenticated` without an active
    * session; `not_found` when the store does not exist or the user is not a member, the two
-   * indistinguishable (P1.3.6).
+   * indistinguishable (P1.3.6). `store_out_of_service` for a change that a suspended or closed
+   * store refuses (TEN-006).
    */
-  resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>>;
+  resolve(
+    request: StoreRequest,
+    storeId: Uuid,
+    route: RouteContract,
+  ): Promise<Result<StoreContext, AppError>>;
 }

@@ -55,6 +55,15 @@ export const UpdateOrganizationRequest = z
   })
   .meta({ id: 'UpdateOrganizationRequest', description: 'Omitted fields stay as they are.' });
 
+export const StoreSuspendedBy = z.enum(['billing', 'platform']).nullable().meta({
+  description:
+    'Who stopped the store: `billing` lets it go when somebody pays, `platform` only by staff.',
+});
+
+export const StoreDeletesAt = Timestamp.nullable().meta({
+  description: 'Of a closed store: until then it can be reopened, and then its data is deleted.',
+});
+
 export const Store = z
   .object({
     id: StoreId,
@@ -71,6 +80,8 @@ export const Store = z
     }),
     createdAt: Timestamp,
     launchedAt: Timestamp.nullable(),
+    suspendedBy: StoreSuspendedBy,
+    deletesAt: StoreDeletesAt,
   })
   .meta({ id: 'Store' });
 

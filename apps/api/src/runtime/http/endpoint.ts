@@ -448,7 +448,7 @@ export class EndpointInterceptor implements NestInterceptor {
   /** The context of a request to a route of a store, or the problem that refuses it. */
   async #admit(route: RouteContract, request: FastifyRequest): Promise<StoreContext> {
     invariant(this.#access !== undefined, 'A route of a store needs STORE_ACCESS');
-    const context = orProblem(await this.#access.resolve(request, storeIdOf(request)));
+    const context = orProblem(await this.#access.resolve(request, storeIdOf(request), route));
     const { permission } = route;
     // defineRoute guarantees a permission of the catalog; anything else is refused all the same.
     invariant(

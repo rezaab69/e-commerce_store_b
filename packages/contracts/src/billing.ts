@@ -48,6 +48,9 @@ const Subscription = z
     currentPeriodStart: moment.nullable(),
     currentPeriodEnd: moment.nullable(),
     cancelAtPeriodEnd: z.boolean(),
+    stopsAt: moment.nullable().meta({
+      description: 'While payment is overdue: when the store is suspended unless it is paid for.',
+    }),
     next: z
       .object({ plan: Plan, interval: z.enum(BILLING_INTERVALS) })
       .nullable()
@@ -179,6 +182,7 @@ export const changePlan = defineRoute({
   tags,
   permission: 'billing:manage',
   audit: 'subscription.plan_chosen',
+  worksWhile: 'suspended',
   params: storeParams,
   body: ChangePlanRequest,
   responses: { 200: Billing, ...refusals, 409: Problem, 422: Problem },
@@ -193,6 +197,7 @@ export const cancelSubscription = defineRoute({
   tags,
   permission: 'billing:manage',
   audit: 'subscription.cancellation_requested',
+  worksWhile: 'suspended',
   params: storeParams,
   responses: { 200: Billing, ...refusals, 409: Problem },
 });
@@ -206,6 +211,7 @@ export const resumeSubscription = defineRoute({
   tags,
   permission: 'billing:manage',
   audit: 'subscription.resumed',
+  worksWhile: 'suspended',
   params: storeParams,
   responses: { 200: Billing, ...refusals, 409: Problem },
 });
@@ -235,6 +241,7 @@ export const updateBillingDetails = defineRoute({
   tags,
   permission: 'billing:manage',
   audit: 'billing_details.updated',
+  worksWhile: 'suspended',
   versioned: true,
   params: storeParams,
   body: z

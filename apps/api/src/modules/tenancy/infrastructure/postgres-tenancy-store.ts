@@ -59,6 +59,7 @@ const storeColumns = {
   provisionedAt: stores.provisionedAt,
   launchedAt: stores.launchedAt,
   closedAt: stores.closedAt,
+  suspendedBy: stores.suspendedBy,
   statusChangedAt: stores.statusChangedAt,
   createdAt: stores.createdAt,
 };
@@ -416,6 +417,7 @@ export class PostgresTenancyStore implements TenancyStore {
           const [row] = await tx
             .select({
               organizationId: stores.organizationId,
+              storeStatus: stores.status,
               organizationRole: organizationMembers.role,
               ...roleColumns,
             })
@@ -432,11 +434,12 @@ export class PostgresTenancyStore implements TenancyStore {
               and(eq(storeMembers.storeId, stores.id), eq(storeMembers.userId, userId)),
             )
             .leftJoin(roles, eq(roles.id, storeMembers.roleId))
-            .where(eq(stores.id, storeId))
+            .where(and(eq(stores.id, storeId), isNull(stores.deletedAt)))
             .limit(1);
           if (row === undefined) return null;
           return {
             storeId,
+            storeStatus: row.storeStatus,
             organizationId: row.organizationId as Uuid,
             organizationRole: row.organizationRole,
             storeRole: asOptionalRole(row),
@@ -610,12 +613,13 @@ export class PostgresTenancyStore implements TenancyStore {
             .returning({ id: stores.id });
           return created === undefined ? 'handle_taken' : 'created';
         },
-        find: async (id) => {
-          const [row] = await tx
+        find: async (id, { lock = false } = {}) => {
+          const query = tx
             .select(storeColumns)
             .from(stores)
-            .where(eq(stores.id, id))
+            .where(and(eq(stores.id, id), isNull(stores.deletedAt)))
             .limit(1);
+          const [row] = await (lock ? query.for('update') : query);
           return row === undefined ? null : asStore(row);
         },
         listForUser: async (userId, limit) => {
@@ -636,7 +640,13 @@ export class PostgresTenancyStore implements TenancyStore {
             )
             .leftJoin(roles, eq(roles.id, storeMembers.roleId))
             .where(
-              or(inArray(organizationMembers.role, ['owner', 'admin']), isNotNull(storeMembers.id)),
+              and(
+                isNull(stores.deletedAt),
+                or(
+                  inArray(organizationMembers.role, ['owner', 'admin']),
+                  isNotNull(storeMembers.id),
+                ),
+              ),
             )
             .orderBy(asc(stores.createdAt), asc(stores.id))
             .limit(limit);
@@ -648,6 +658,7 @@ export class PostgresTenancyStore implements TenancyStore {
               organizationId: store.organizationId,
               organizationRole: row.organizationRole,
               storeRole: asOptionalRole(row),
+              storeStatus: store.status,
             };
           });
         },
@@ -670,6 +681,7 @@ export class PostgresTenancyStore implements TenancyStore {
             .set({
               status: change.status,
               closedAt: change.closedAt,
+              suspendedBy: change.suspendedBy,
               statusChangedAt: change.statusChangedAt,
               updatedAt: change.statusChangedAt,
             })

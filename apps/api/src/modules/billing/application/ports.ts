@@ -2,6 +2,7 @@
 import type { Uuid } from '@sb/core';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { SubscriptionStatus } from '../domain/subscription.ts';
 import type { StoredOverride } from './store-entitlements.ts';
 
 /** A store's plan entitlements as stored, and the overrides for the store. */
@@ -32,6 +33,8 @@ export interface NewSubscription {
 }
 
 export interface BillingRepository {
+  subscriptionStatus(storeId: Uuid): Promise<SubscriptionStatus | null>;
+  billingEmail(storeId: Uuid): Promise<string | null>;
   /** The stored entitlements of each store that has a subscription. */
   entitlementsOf(storeIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, StoredStoreEntitlements>>;
   /** The latest version of the plan, if the catalog has it. */

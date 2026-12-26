@@ -4,7 +4,8 @@
 // the permissions of both roles (P1-WP4); a store the user cannot enter answers exactly like one
 // that does not exist (P1.3.6).
 import { Inject, Injectable } from '@nestjs/common';
-import { type AppError, err, notFoundError, ok, type Result, type Uuid } from '@sb/core';
+import { type RouteContract, worksOutOfService } from '@sb/contracts';
+import { type AppError, appError, err, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
 import type {
   StoreAccess,
@@ -16,6 +17,11 @@ import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
 
 const STORE_NOT_FOUND = notFoundError('Store');
+
+const outOfService = (status: 'suspended' | 'closed'): AppError =>
+  appError('store_out_of_service', `The store is ${status}: it can be read, not changed.`, {
+    meta: { status },
+  });
 
 @Injectable()
 export class TenancyStoreAccess implements StoreAccess {
@@ -30,12 +36,19 @@ export class TenancyStoreAccess implements StoreAccess {
     this.#sessions = sessions;
   }
 
-  async resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>> {
+  async resolve(
+    request: StoreRequest,
+    storeId: Uuid,
+    route: RouteContract,
+  ): Promise<Result<StoreContext, AppError>> {
     const user = await this.#sessions.authenticate(request.headers.cookie);
     if (!user.ok) return user;
     const { userId } = user.value;
     const access = await this.#useCases.resolveStoreAccess.execute(userId, storeId);
     if (access === null) return err(STORE_NOT_FOUND);
+    const { status } = access;
+    const isStopped = status === 'suspended' || status === 'closed';
+    if (isStopped && !worksOutOfService(route, status)) return err(outOfService(status));
     return ok({
       storeId,
       actor: {

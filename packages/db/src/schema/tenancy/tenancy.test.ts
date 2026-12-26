@@ -92,7 +92,11 @@ describe('the tenancy and domains tables (data model §3, §7)', () => {
   });
 
   it('allow only the statuses of the lifecycle and the kinds of domain', () => {
-    expect(getTableConfig(stores).checks.map(({ name }) => name)).toEqual(['stores_status_check']);
+    expect(getTableConfig(stores).checks.map(({ name }) => name)).toEqual([
+      'stores_status_check',
+      'stores_suspended_by_check',
+      'stores_deleted_at_check',
+    ]);
     expect(getTableConfig(domains).checks.map(({ name }) => name)).toEqual([
       'domains_kind_check',
       'domains_verification_status_check',

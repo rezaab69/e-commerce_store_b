@@ -31,7 +31,9 @@ describe('the billing and platform tables (data model §3)', () => {
     expect(foreignKeys(plans)).toEqual([]);
     expect(foreignKeys(subscriptions)).toEqual([
       'storeId → stores (cascade)',
+      'organizationId → organizations (no action)',
       'planId → plans (no action)',
+      'nextPlanId → plans (no action)',
     ]);
     expect(foreignKeys(entitlementOverrides)).toEqual([
       'storeId → stores (cascade)',
@@ -55,6 +57,10 @@ describe('the billing and platform tables (data model §3)', () => {
     expect(getTableConfig(subscriptions).checks.map(({ name }) => name)).toEqual([
       'subscriptions_status_check',
       'subscriptions_billing_interval_check',
+      'subscriptions_next_check',
+      'subscriptions_past_due_check',
+      'subscriptions_anchor_day_check',
+      'subscriptions_period_check',
     ]);
     expect(getTableConfig(platformStaff).checks.map(({ name }) => name)).toEqual([
       'platform_staff_role_check',

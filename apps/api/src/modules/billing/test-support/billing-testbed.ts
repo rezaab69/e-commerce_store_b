@@ -83,8 +83,12 @@ export interface BillingTestbed {
   readonly payments: BillingPaymentRecord[];
   readonly plans: Record<'starter' | 'growth' | 'pro', PlanRecord>;
   readonly provider: FakeBillingProvider;
+  /** `<kind> <date>` for each reminder asked for. */
+  readonly reminded: string[];
   readonly slot: BillingProviderSlot;
   readonly storeId: Uuid;
+  /** When the worker looks at the subscription next. */
+  nextLook(): Date | null;
   details(): BillingDetailsRecord;
   subscription(): SubscriptionRecord;
   /** Chooses a plan and pays its invoice, as a merchant does. */
@@ -130,6 +134,8 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
     periodEnd: null,
     anchorDay: null,
     cancelAtPeriodEnd: false,
+    pastDueAt: null,
+    lastReminder: null,
     next: null,
   };
   let details: BillingDetailsRecord = {
@@ -147,6 +153,8 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
   let queue: Promise<unknown> = Promise.resolve();
   const audited: string[] = [];
   const announced: string[] = [];
+  const reminded: string[] = [];
+  let nextLook: Date | null = clock.now();
   const changed: Uuid[] = [];
 
   const planById = (id: Uuid): PlanRecord => {
@@ -164,7 +172,8 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
   const records: BillingRecords = {
     subscriptions: {
       find: (id) => Promise.resolve(id === storeId ? subscription : null),
-      update: (_id, { next, planId, ...changes }) => {
+      update: (_id, { next, nextLookAt = clock.now(), planId, ...changes }) => {
+        nextLook = nextLookAt;
         subscription = {
           ...subscription,
           ...changes,
@@ -254,6 +263,10 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
       announced.push(`${current.code} ${status}`);
       return Promise.resolve();
     },
+    remind: (_store, { date, kind }) => {
+      reminded.push(`${kind} ${date.toISOString().slice(0, 10)}`);
+      return Promise.resolve();
+    },
     audit: ({ action }) => {
       audited.push(action);
       return Promise.resolve();
@@ -302,8 +315,10 @@ export function billingTestbed(settings: Partial<BillingSettings> = {}): Billing
     payments,
     plans,
     provider,
+    reminded,
     slot,
     storeId,
+    nextLook: () => nextLook,
     details: () => details,
     subscription: () => subscription,
     async subscribe(planId, interval = 'month') {

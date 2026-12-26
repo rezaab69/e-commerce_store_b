@@ -236,13 +236,21 @@ The v1 deployment is one cell. These rules keep the option of many cells open at
 
 | From | To | Typically because |
 | --- | --- | --- |
-| `trial` | `active` · `past_due` · `suspended` · `closed` | Subscription started or unpaid (P7); suspended by staff; closed by the owner |
-| `active` | `past_due` · `suspended` · `closed` | Payment failed; suspended; closed |
-| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after dunning; closed |
-| `suspended` | `active` · `closed` | Reinstated; closed |
-| `closed` | `active` | Reopened by the owner within 30 days of closing (security §9); later, refused |
+| `trial` | `active` · `past_due` · `suspended` · `closed` | Paid for, or the trial ended unpaid; suspended by staff; closed by the owner |
+| `active` | `past_due` · `suspended` · `closed` | A period began that nobody paid for; suspended; closed |
+| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after seven days without payment; closed |
+| `suspended` | `active` · `closed` | Paid, when it was not paid for; reinstated by staff; closed |
+| `closed` | `active` · `suspended` | Reopened by the owner within 30 days of closing (security §9), to where its subscription puts it; later, refused |
 
 Entering `closed` records `closed_at`; reopening clears it.
+
+**Who suspended it.** `suspended_by` is `billing` or `platform`. A payment lifts the first only. A closed store keeps it, so closing and reopening is no way out, and staff can take over a suspension by `billing`.
+
+**Following the subscription (P7-WP3).** The billing module knows nothing of a store's status. The worker's subscriber `tenancy.follow_subscription` hears `subscription.changed`, reads the subscription as it is by then, and moves the store: `active` or `trialing` to a running store, `past_due` to `past_due`, `canceled` to `suspended`. An unpaid period has seven days of grace, counted from the day the platform noticed. While the platform has no way to be paid (no `BillingProvider`), no subscription ends.
+
+**Out of service.** A `suspended` or `closed` store has no storefront. In its admin everything can be read, and changes answer `403 store_out_of_service`, except those a route contract allows with `worksWhile`: paying, exports, closing and reopening. Work that writes to shoppers or publishes (abandoned checkouts, review requests, product feeds, scheduled publishing, low-stock alerts) leaves these stores out.
+
+**The end.** 30 days after closing, `scheduled.store_deletion` deletes the store's files, search documents and rows (security §9). `deleted_at` is set last, and from then on the store is not found by anybody.
 
 ## 8. Key flows
 
@@ -342,6 +350,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 
 A job definition may carry a schedule: a cron pattern in UTC. Every worker registers the schedules of its jobs at start (`upsertJobScheduler`, keyed by the job's name), and BullMQ keeps one of each. The first scheduled jobs are:
 
+- `scheduled.store_deletion` (daily at 02:35 UTC): runs as `sb_system` and deletes the data of stores that closed 30 days ago, and after ten years what had been kept of them (security §9). A new tenant table has to be placed in `system/store-tables.ts`, which a test checks.
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
 - `scheduled.returned_email` (every 5 minutes): reads what mail servers sent back to the bounce mailbox, when there is one (P4-WP10, ADR-022).
 - `scheduled.email_log_cleanup` (daily at 05:40 UTC): a job for each store deletes its emails of more than 90 days ago (security §9).

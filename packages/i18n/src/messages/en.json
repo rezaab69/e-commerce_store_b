@@ -108,7 +108,7 @@
         "closed": "Closed"
       },
       "address": "Store address:",
-      "trialNote": "Your store is on a free trial. Plans and billing come later; nothing is charged.",
+      "trialNote": "Your store is on a free trial, with everything in the Growth plan. Choose a plan in Settings → Plan when you are ready.",
       "guide": {
         "loading": "Loading the setup guide",
         "title": "Set up your store",
@@ -199,7 +199,8 @@
       "notFound": "This no longer exists. Reload the page to see what is there now.",
       "versionConflict": "Someone else changed this in the meantime. Reload the page and try again.",
       "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}.",
-      "planLimit": "Your plan does not allow this. See Settings → Plan for what it includes."
+      "planLimit": "Your plan does not allow this. See Settings → Plan for what it includes.",
+      "outOfService": "The store is out of service: it can be read and exported, not changed."
     },
     "fieldErrors": {
       "invalid": "Check this value.",
@@ -4499,7 +4500,8 @@
         "changes": "Changes to the {plan} plan on {date}.",
         "pastDue": "Paid until {date}.",
         "ended": "Ended on {date}.",
-        "credit": "Credit for your next invoices: {amount}"
+        "credit": "Credit for your next invoices: {amount}",
+        "stops": "Closes to shoppers on {date} unless it is paid for."
       },
       "cancel": {
         "action": "Cancel subscription",
@@ -4567,6 +4569,41 @@
         "download": "Download",
         "downloadNamed": "Download invoice {number}",
         "downloadFailed": "The invoice could not be made"
+      }
+    },
+    "storeNotice": {
+      "plan": "Go to your plan",
+      "pastDue": {
+        "title": "Your plan is not paid for",
+        "soon": "Pay for it to keep the store open.",
+        "until": "The store closes to shoppers on {date}, unless you pay before."
+      },
+      "suspended": {
+        "title": "This store is closed to shoppers",
+        "billing": "Its plan is not paid for. You can still read and export everything, but not change it. Paying brings the store back at once.",
+        "platform": "StoreBuilder suspended it. You can still read and export everything, but not change it. Contact support to learn more."
+      },
+      "closed": {
+        "title": "This store is closed",
+        "until": "You can reopen it, and read and export what is in it, until {date}. Then its data is deleted.",
+        "reopen": "Reopen the store",
+        "reopened": "Your store is open again",
+        "failed": "The store was not reopened"
+      }
+    },
+    "closeStore": {
+      "title": "Close this store",
+      "what": "Shoppers can no longer visit it, and you get no more invoices for its plan. For 30 days you can reopen it. Then its data is deleted, except the records of orders and payments that the law requires to be kept. Your own domains are released at once.",
+      "export": "Take along what you need first: <link>export your products, customers and orders</link>.",
+      "action": "Close the store",
+      "closed": "Your store is closed",
+      "failed": "The store was not closed",
+      "confirm": {
+        "title": "Close {name}?",
+        "description": "Shoppers can no longer buy in it from this moment on.",
+        "type": "Type {handle} to confirm",
+        "cancel": "Keep it open",
+        "close": "Close this dialog"
       }
     }
   },
@@ -4718,6 +4755,44 @@
       "body": "You bought these at {storeName} with your order {name}. A few words help other shoppers choose.",
       "action": "Write a review",
       "items": "What you bought"
+    },
+    "storeNotice": {
+      "trialEnding": {
+        "subject": "The trial of {storeName} ends on {date}",
+        "body": "Choose a plan by {date} and {storeName} goes on without a break. Without one, you have another week to decide before the store closes to shoppers. Nothing in it is deleted.",
+        "action": "Choose a plan"
+      },
+      "renewalReady": {
+        "subject": "The invoice for {storeName} is ready",
+        "body": "The next period of the {plan} plan starts on {date}. Pay the invoice by then to keep {storeName} running: nothing is charged by itself.",
+        "action": "Pay the invoice"
+      },
+      "renewalDue": {
+        "subject": "{storeName}: please pay by {date}",
+        "body": "The {plan} plan of {storeName} is paid until {date}, and the invoice for the next period is still open.",
+        "action": "Pay the invoice"
+      },
+      "overdue": {
+        "subject": "{storeName} is not paid for",
+        "body": "{storeName} goes on working until {date}. After that it closes to shoppers until its plan is paid for.",
+        "action": "Pay for the plan"
+      },
+      "lastWarning": {
+        "subject": "{storeName} closes to shoppers on {date}",
+        "body": "{storeName} is still not paid for. On {date} it closes to shoppers, and your staff can no longer change anything in it. Paying brings it back at once.",
+        "action": "Pay for the plan"
+      },
+      "stopped": {
+        "subject": "{storeName} is closed to shoppers",
+        "body": "{storeName} was not paid for, or its subscription ended. Shoppers see that it is unavailable. Everything in it is kept, and it is back as soon as you pay for a plan.",
+        "action": "Choose a plan"
+      },
+      "closed": {
+        "subject": "You closed {storeName}",
+        "body": "{storeName} is closed. Until {date} you can still read and export what is in it, and reopen it. After that its data is deleted, except the records of orders and payments that the law requires to be kept.",
+        "action": "Open the store"
+      },
+      "footer": "You receive this email because you run a store on {productName}."
     }
   },
   "policies": {

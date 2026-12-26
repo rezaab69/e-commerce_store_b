@@ -1,4 +1,10 @@
-import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/common';
+import {
+  Inject,
+  Injectable,
+  Module,
+  type OnApplicationShutdown,
+  type Provider,
+} from '@nestjs/common';
 import { type Clock, type IdGenerator, invariant, InvariantError } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 import type { ErrorReporter } from '@sb/telemetry';
@@ -24,6 +30,7 @@ import {
   BillingModule,
   BillingSubscriptions,
   EntitlementsService,
+  SubscriptionBilling,
   UsageMeters,
 } from '../billing/index.ts';
 import { DomainsModule, PlatformDomains } from '../domains/index.ts';
@@ -53,6 +60,22 @@ import { storeSettingsOf } from './infrastructure/postgres-store-settings.ts';
 import { StoreDirectory } from './infrastructure/store-directory.ts';
 import { PostgresTenancyStore } from './infrastructure/postgres-tenancy-store.ts';
 import { countersStep, settingsStep } from './infrastructure/provisioning-steps.ts';
+import {
+  CloseStore,
+  type ClosingDependencies,
+  FollowSubscription,
+  ReopenStore,
+} from './application/closing.ts';
+import { SendStoreNotice } from './application/notices.ts';
+import {
+  adminStoreLinks,
+  LocalizedStoreNoticeSender,
+} from './infrastructure/store-notice-emails.ts';
+import {
+  StoreNoticeProcessor,
+  StoreNoticeSubscriber,
+  SubscriptionStatusSubscriber,
+} from './interface/store-life.subscriber.ts';
 import { GetCheckoutSettings } from './application/checkout-settings.ts';
 import { GetInvoiceSettings } from './application/invoice-settings.ts';
 import { GetReviewSettings } from './application/review-settings.ts';
@@ -198,6 +221,39 @@ const notificationProviders = [
   },
 ];
 
+/** What closes a store, and what makes it follow its subscription, in the open unit of work. */
+const CLOSING = Symbol('CLOSING');
+
+const closingProvider: Provider = {
+  provide: CLOSING,
+  inject: [
+    DATABASE,
+    CLOCK,
+    PlatformDomains,
+    UnitOfWork,
+    BillingSubscriptions,
+    SubscriptionBilling,
+    EntitlementsService,
+  ],
+  useFactory: (
+    db: RuntimeDatabase,
+    clock: Clock,
+    domains: PlatformDomains,
+    units: UnitOfWork,
+    subscriptions: BillingSubscriptions,
+    billing: SubscriptionBilling,
+    entitlements: EntitlementsService,
+  ): ClosingDependencies => ({
+    clock,
+    entitlements,
+    store: new PostgresTenancyStore(db, domains, subscriptions, units),
+    subscriptions: {
+      statusOf: (storeId) => subscriptions.statusOf(storeId),
+      stop: (storeId) => billing.stop(storeId),
+    },
+  }),
+};
+
 /** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [IdentityModule, DomainsModule, BillingModule, PlatformModule],
@@ -323,6 +379,17 @@ const notificationProviders = [
           checks,
         ),
     },
+    closingProvider,
+    {
+      provide: CloseStore,
+      inject: [CLOSING],
+      useFactory: (deps: ClosingDependencies) => new CloseStore(deps),
+    },
+    {
+      provide: ReopenStore,
+      inject: [CLOSING],
+      useFactory: (deps: ClosingDependencies) => new ReopenStore(deps),
+    },
     {
       provide: StoreUsageCounts,
       inject: [DATABASE, PlatformDomains, BillingSubscriptions, UnitOfWork],
@@ -418,9 +485,9 @@ export class TenancyModule {
   }
 }
 
-/** The tenancy module of the worker process: it sends the invitation emails. */
+/** The tenancy module of the worker process: a store's status, and the emails about stores. */
 @Module({
-  imports: [IdentityWorkerModule, DomainsModule],
+  imports: [IdentityWorkerModule, DomainsModule, BillingModule],
   providers: [
     {
       provide: TENANCY_USE_CASES,
@@ -464,6 +531,45 @@ export class TenancyModule {
         ),
     },
     InvitationEmailProcessor,
+    closingProvider,
+    {
+      provide: SubscriptionStatusSubscriber,
+      inject: [CLOSING],
+      useFactory: (deps: ClosingDependencies) =>
+        new SubscriptionStatusSubscriber(new FollowSubscription(deps)),
+    },
+    {
+      provide: INVITATION_QUEUE,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): Queue =>
+        new Queue('email', producerQueueOptions(env, 'sb-worker-store-notices')),
+    },
+    InvitationQueueCloser,
+    {
+      provide: StoreNoticeSubscriber,
+      inject: [INVITATION_QUEUE],
+      useFactory: (queue: Queue) => new StoreNoticeSubscriber(queue),
+    },
+    {
+      provide: StoreNoticeProcessor,
+      inject: [API_ENV, CLOSING, StoreStaff, BillingSubscriptions, EMAIL_PROVIDER],
+      useFactory: (
+        env: ApiEnv,
+        { store }: ClosingDependencies,
+        staff: StoreStaff,
+        subscriptions: BillingSubscriptions,
+        email: EmailProvider,
+      ) =>
+        new StoreNoticeProcessor(
+          new SendStoreNotice({
+            store,
+            staff,
+            subscriptions,
+            sender: new LocalizedStoreNoticeSender(email),
+            links: adminStoreLinks(env.ADMIN_URL),
+          }),
+        ),
+    },
     checkoutSettingsProvider,
     reviewSettingsProvider,
     orderNumbersProvider,
@@ -480,8 +586,11 @@ export class TenancyModule {
     OrderNumbers,
     InvitationEmailProcessor,
     StoreDirectory,
+    StoreNoticeProcessor,
+    StoreNoticeSubscriber,
     StoreSender,
     StoreStaff,
+    SubscriptionStatusSubscriber,
   ],
 })
 export class TenancyWorkerModule {}

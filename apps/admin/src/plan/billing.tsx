@@ -293,6 +293,9 @@ function CurrentPlan({
     else if (next !== null) facts.push(t('current.changes', { date, plan: next.plan.name }));
     else facts.push(t('current.renews', { date }));
   }
+  if (subscription.stopsAt !== null) {
+    facts.push(t('current.stops', { date: day(subscription.stopsAt) }));
+  }
   if (credit !== null) {
     facts.push(t('current.credit', { amount: amount(credit.amount, credit.currency) }));
   }

@@ -89,6 +89,12 @@ export const subscriptions = platformSchema.table(
     /** What the next period changes to; both or neither. */
     nextPlanId: uuid().references(() => plans.id),
     nextInterval: text({ enum: BILLING_INTERVALS }),
+    /** When it became `past_due`: the grace period counts from here (BIL-005). */
+    pastDueAt: timestamp({ withTimezone: true }),
+    /** The last reminder that was sent, and the date it was about, so that each is sent once. */
+    lastReminder: text(),
+    /** When the worker looks at it next; null when nothing will happen by itself. */
+    nextLookAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
@@ -97,7 +103,7 @@ export const subscriptions = platformSchema.table(
     index('subscriptions_next_plan_id_idx').on(table.nextPlanId),
     index('subscriptions_organization_id_idx').on(table.organizationId),
     // What the worker looks at every few minutes.
-    index('subscriptions_current_period_end_idx').on(table.currentPeriodEnd),
+    index('subscriptions_next_look_at_idx').on(table.nextLookAt),
     check(
       'subscriptions_status_check',
       sql`status in ('trialing', 'active', 'past_due', 'canceled')`,
@@ -110,6 +116,7 @@ export const subscriptions = platformSchema.table(
       'subscriptions_next_check',
       sql`(next_plan_id is null) = (next_interval is null) and (next_interval is null or next_interval in ('month', 'year'))`,
     ),
+    check('subscriptions_past_due_check', sql`status <> 'past_due' or past_due_at is not null`),
     check('subscriptions_anchor_day_check', sql`anchor_day between 1 and 31`),
     check(
       'subscriptions_period_check',

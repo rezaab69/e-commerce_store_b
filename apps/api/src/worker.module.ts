@@ -123,7 +123,13 @@ import {
   REVIEW_REQUESTS_SCHEDULE,
   ReviewsWorkerModule,
 } from './modules/reviews/index.ts';
-import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
+import {
+  InvitationEmailProcessor,
+  StoreNoticeProcessor,
+  StoreNoticeSubscriber,
+  SubscriptionStatusSubscriber,
+  TenancyWorkerModule,
+} from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
 import { PostgresDeliveryStore } from './runtime/events/delivery-store.ts';
@@ -138,6 +144,7 @@ import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { PaymentIntegrityProcessor } from './system/payment-integrity.ts';
+import { StoreDeletionProcessor } from './system/store-deletion.ts';
 import { SystemWorkerModule } from './system/system.module.ts';
 
 /**
@@ -207,6 +214,8 @@ export class WorkerModule {
             AbandonedCheckoutsSubscriber,
             PurchasesSubscriber,
             ClosedStoreDomainsSubscriber,
+            SubscriptionStatusSubscriber,
+            StoreNoticeSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -225,6 +234,7 @@ export class WorkerModule {
             BillingCycleProcessor,
             BillingPaymentsProcessor,
             InvitationEmailProcessor,
+            StoreNoticeProcessor,
             MediaInspectionProcessor,
             MediaCleanupProcessor,
             MediaCleanupScheduleProcessor,
@@ -277,6 +287,7 @@ export class WorkerModule {
             REVIEW_REQUESTS_SCHEDULE,
             PartitionMaintenanceProcessor,
             PaymentIntegrityProcessor,
+            StoreDeletionProcessor,
           ],
           useFactory: (...processors: JobProcessor[]): JobProcessor[] => processors,
         },

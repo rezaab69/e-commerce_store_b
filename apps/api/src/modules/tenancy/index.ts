@@ -14,5 +14,10 @@ export { StoreStaff } from './application/store-staff.ts';
 export { GetTaxSettings } from './application/tax-settings.ts';
 export { ProvisioningSteps } from './application/provisioning-steps.ts';
 export { StoreDirectory } from './infrastructure/store-directory.ts';
+export {
+  StoreNoticeProcessor,
+  StoreNoticeSubscriber,
+  SubscriptionStatusSubscriber,
+} from './interface/store-life.subscriber.ts';
 export { InvitationEmailProcessor } from './interface/invitation-email.processor.ts';
 export { TenancyModule, TenancyWorkerModule } from './tenancy.module.ts';

@@ -401,7 +401,7 @@ class StorefrontWorkerResources implements OnApplicationShutdown {
       inject: [StoreDirectory, FEED_QUEUE, CLOCK],
       useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
         new EveryStoreProcessor(productFeedsScheduleJob, productFeedsJob, 'hour', {
-          stores,
+          stores: stores.inService,
           queue,
           clock,
         }),

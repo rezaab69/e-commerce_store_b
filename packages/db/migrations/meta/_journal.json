@@ -372,6 +372,20 @@
       "when": 1798293366537,
       "tag": "0052_subscriptions_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798299581258,
+      "tag": "0053_store_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798299597037,
+      "tag": "0054_subscriptions_next_look_index",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import {
   type RouteReplyBody,
   type RouteResponseBody,
   storeScopeOf,
+  worksOutOfService,
 } from './route.ts';
 
 const Product = z.object({ id: z.string(), title: z.string() });
@@ -201,6 +202,18 @@ describe('defineRoute', () => {
     });
 
     expect(route.audit).toBe('product.deleted');
+  });
+
+  it('knows what a store out of service still answers (TEN-006)', () => {
+    const change = { method: 'POST' } as const;
+
+    expect(worksOutOfService({ method: 'GET' }, 'closed')).toBe(true);
+    expect(worksOutOfService({ ...change, changesNothing: true }, 'closed')).toBe(true);
+    expect(worksOutOfService(change, 'suspended')).toBe(false);
+    expect(worksOutOfService({ ...change, worksWhile: 'suspended' }, 'suspended')).toBe(true);
+    expect(worksOutOfService({ ...change, worksWhile: 'suspended' }, 'closed')).toBe(false);
+    expect(worksOutOfService({ ...change, worksWhile: 'closed' }, 'suspended')).toBe(true);
+    expect(variant({ worksWhile: 'closed' })).toThrow(/always works/);
   });
 
   it('rejects placeholders without any parameter schema', () => {

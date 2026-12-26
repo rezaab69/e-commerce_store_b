@@ -359,6 +359,122 @@ describe('payments', () => {
   });
 });
 
+describe('what is not paid for (BIL-005)', () => {
+  it('ends a trial, waits a week, and then ends the subscription', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, storeId } = testbed;
+    clock.set(date('2027-01-15'));
+    await billing.tick(storeId);
+    expect(testbed.subscription()).toMatchObject({
+      status: 'past_due',
+      pastDueAt: date('2027-01-15'),
+    });
+
+    clock.set(date('2027-01-21'));
+    await billing.tick(storeId);
+    expect(testbed.subscription().status).toBe('past_due');
+    clock.set(date('2027-01-22'));
+    await billing.tick(storeId);
+
+    expect(testbed.subscription().status).toBe('canceled');
+    expect(testbed.nextLook()).toBeNull();
+    expect(testbed.announced).toEqual(['growth past_due', 'growth canceled']);
+  });
+
+  it('withdraws the renewal with the subscription, and paying again starts a new period', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, plans, storeId } = testbed;
+    clock.set(date('2027-01-31'));
+    await testbed.subscribe(plans.growth.id);
+    for (const day of ['2027-02-22', '2027-02-28', '2027-03-07']) {
+      clock.set(date(day));
+      await billing.tick(storeId);
+    }
+    expect(testbed.subscription().status).toBe('canceled');
+    expect(testbed.invoices.map(({ status }) => status)).toEqual(['paid', 'void']);
+
+    clock.set(date('2027-03-20'));
+    await testbed.subscribe(plans.starter.id);
+
+    expect(testbed.subscription()).toMatchObject({
+      status: 'active',
+      periodStart: date('2027-03-20'),
+      pastDueAt: null,
+    });
+  });
+
+  it('gives the whole grace period, however late the worker noticed', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, storeId } = testbed;
+    clock.set(date('2027-06-01'));
+    await billing.tick(storeId);
+    await billing.tick(storeId);
+    expect(testbed.subscription().status).toBe('past_due');
+    clock.set(date('2027-06-08'));
+    await billing.tick(storeId);
+    expect(testbed.subscription().status).toBe('canceled');
+  });
+
+  it('does not stop a store while the bank is taking its payment', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, plans, provider, storeId } = testbed;
+    await billing.choose(storeId, { planId: plans.growth.id, interval: 'month' });
+    clock.set(date('2027-01-14'));
+    await billing.tick(storeId);
+    const invoiceId = await payOpen(testbed);
+    provider.failures.push({ kind: 'unavailable', code: 'timeout', after: true });
+    expect(await billing.confirm(storeId, invoiceId)).toEqual({ ok: true, value: 'pending' });
+
+    clock.set(date('2027-01-15'));
+    await billing.tick(storeId);
+    clock.set(date('2027-01-22'));
+    await billing.tick(storeId);
+    expect(testbed.subscription().status).toBe('past_due');
+
+    expect(await billing.confirm(storeId, invoiceId)).toEqual({ ok: true, value: 'paid' });
+    expect(testbed.subscription().status).toBe('active');
+  });
+
+  it('ends nothing while the platform cannot be paid', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, slot, storeId } = testbed;
+    slot.set(null);
+    clock.set(date('2027-06-01'));
+    await billing.tick(storeId);
+
+    expect(testbed.subscription().status).toBe('trialing');
+    expect(testbed.reminded).toEqual([]);
+    expect(testbed.nextLook()).toEqual(date('2027-06-02'));
+  });
+
+  it('sends each reminder once, and only the latest', async () => {
+    const testbed = billingTestbed();
+    const { billing, clock, plans, storeId } = testbed;
+    const look = async (day: string): Promise<void> => {
+      clock.set(date(day));
+      await billing.tick(storeId);
+      await billing.tick(storeId);
+    };
+    await look('2027-01-11');
+    await look('2027-01-12');
+    expect(testbed.reminded).toEqual(['trial_ending 2027-01-15']);
+    await testbed.subscribe(plans.growth.id);
+    await look('2027-02-08');
+    await look('2027-02-14');
+    await look('2027-02-15');
+    await look('2027-02-20');
+    await look('2027-02-22');
+
+    expect(testbed.reminded.slice(1)).toEqual([
+      'renewal_ready 2027-02-15',
+      'renewal_due 2027-02-15',
+      'overdue 2027-02-22',
+      'last_warning 2027-02-22',
+      'stopped 2027-02-22',
+    ]);
+  });
+});
+
 describe('tax and credit (BIL-004)', () => {
   it('adds the tax of the seller’s country, and none for a buyer elsewhere', async () => {
     const testbed = billingTestbed({ taxPercent: '10' });

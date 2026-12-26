@@ -10,7 +10,7 @@ import type { InvoiceDocument } from '../domain/invoice-settings.ts';
 import type { ReviewDocument } from '../domain/review-settings.ts';
 import type { TrackingDocument } from '../domain/tracking-settings.ts';
 import type { GeneralDocument, WeightUnit } from '../domain/general-settings.ts';
-import type { StoreLifecycleChange, StoreStatus } from '../domain/lifecycle.ts';
+import type { StoreLifecycleChange, StoreStatus, StoreSuspender } from '../domain/lifecycle.ts';
 
 export type OrganizationRole = 'owner' | 'admin' | 'member';
 
@@ -42,6 +42,8 @@ export interface Store {
   readonly provisionedAt: Date | null;
   readonly launchedAt: Date | null;
   readonly closedAt: Date | null;
+  /** Who stopped it, while it is suspended; kept by a store that was closed then. */
+  readonly suspendedBy: StoreSuspender | null;
   readonly statusChangedAt: Date;
   readonly createdAt: Date;
 }
@@ -71,6 +73,7 @@ export interface StoreMembership {
   readonly organizationId: Uuid;
   readonly organizationRole: OrganizationRole | null;
   readonly storeRole: RoleRecord | null;
+  readonly storeStatus: StoreStatus;
 }
 
 /** A member of a store (`store_members`). */
@@ -246,7 +249,11 @@ export interface TenancyRepositories {
     insert(
       store: Store & { readonly cellId: string; readonly now: Date },
     ): Promise<'created' | 'handle_taken'>;
-    find(id: Uuid): Promise<Store | null>;
+    /**
+     * `null` also for one whose data was deleted. With `lock`, nobody else changes its status until
+     * the transaction ends.
+     */
+    find(id: Uuid, options?: { readonly lock?: boolean }): Promise<Store | null>;
     /**
      * The stores the user enters (`entersStore`), oldest first: those of the organizations they
      * own or administer and those they are a member of, with both of their roles.

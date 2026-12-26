@@ -2,6 +2,7 @@
 // other modules may import. Export the NestJS module and what other modules may call.
 export { EntitlementsService } from './application/entitlements-service.ts';
 export { type NewPlanVersion, PlanCatalog, type PlanRecord } from './application/plan-catalog.ts';
+export { SubscriptionBilling } from './application/subscription-billing.ts';
 export { BillingSubscriptions } from './application/subscriptions.ts';
 export {
   type BillingProvider,

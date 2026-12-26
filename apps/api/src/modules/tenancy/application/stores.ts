@@ -16,6 +16,7 @@ import {
 
 import { planLimitExceeded } from '../../billing/index.ts';
 import { handleIssues, normalizeHandle } from '../domain/handle.ts';
+import type { StoreStatus } from '../domain/lifecycle.ts';
 import { OWNER } from '../domain/staff.ts';
 import { storeProfileIssues } from '../domain/store-profile.ts';
 import { effectiveAccess } from './access.ts';
@@ -139,6 +140,7 @@ export class CreateStore {
           provisionedAt: null,
           launchedAt: null,
           closedAt: null,
+          suspendedBy: null,
           statusChangedAt: now,
           createdAt: now,
         };
@@ -200,6 +202,7 @@ export interface StoreAccessGrant {
   readonly storeId: Uuid;
   readonly organizationRole: OrganizationRole | null;
   readonly storeRoleId: Uuid | null;
+  readonly status: StoreStatus;
   readonly permissions: ReadonlySet<Permission>;
 }
 
@@ -225,6 +228,7 @@ export class ResolveStoreAccess {
         storeId,
         organizationRole,
         storeRoleId: storeRole?.id ?? null,
+        status: membership.storeStatus,
         permissions: new Set(access.permissions),
       };
     });

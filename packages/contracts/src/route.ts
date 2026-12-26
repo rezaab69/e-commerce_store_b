@@ -55,6 +55,12 @@ export interface RouteDefinition {
    */
   readonly changesNothing?: true;
   /**
+   * An Admin API route of a store that changes something and still works while the store is out of
+   * service (TEN-006): `suspended`, such as paying the platform, or `closed`, which means both. Any
+   * other change is then refused with `store_out_of_service`; what changes nothing always works.
+   */
+  readonly worksWhile?: 'suspended' | 'closed';
+  /**
    * `required`: the route refuses a request without an `Idempotency-Key` (API design §6.2), as
    * payment sessions, cart completion, refunds, order actions and bulk jobs do. Every other `POST`
    * route of the Admin and Storefront APIs accepts one; see `idempotencyOf`. `never`: the answer
@@ -254,6 +260,10 @@ function checkAudit(name: string, definition: RouteDefinition): void {
     );
   }
   if (definition.method === 'GET' || definition.changesNothing === true) {
+    invariant(
+      definition.worksWhile === undefined,
+      `${name}: what changes nothing always works, also while a store is out of service`,
+    );
     invariant(audit === undefined, `${name}: only changing routes declare an audit action`);
     return;
   }
@@ -435,4 +445,13 @@ const SUCCESS_STATUS_SET: ReadonlySet<number> = new Set(SUCCESS_STATUSES);
 
 function isSuccessStatus(status: number): status is SuccessStatus {
   return SUCCESS_STATUS_SET.has(status);
+}
+
+/** Whether an Admin API route of a store answers while the store is `suspended` or `closed`. */
+export function worksOutOfService(
+  route: Pick<RouteDefinition, 'method' | 'changesNothing' | 'worksWhile'>,
+  status: 'suspended' | 'closed',
+): boolean {
+  if (route.method === 'GET' || route.changesNothing === true) return true;
+  return route.worksWhile === 'closed' || route.worksWhile === status;
 }

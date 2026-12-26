@@ -59,6 +59,30 @@ export const subscriptionChanged = defineEvent({
   }),
 });
 
+/** Somebody should be told what happens to the store unless it is paid for (P7-WP3; BIL-005). */
+const SUBSCRIPTION_REMINDERS = [
+  'trial_ending',
+  'renewal_ready',
+  'renewal_due',
+  'overdue',
+  'last_warning',
+  'stopped',
+] as const;
+
+export const subscriptionReminderDue = defineEvent({
+  type: 'subscription.reminder_due',
+  version: 1,
+  aggregate: 'subscription',
+  data: z.object({
+    storeId: typeIdSchema('store'),
+    kind: z.enum(SUBSCRIPTION_REMINDERS),
+    /** The plan's name. */
+    plan: z.string(),
+    /** When the trial, the period or the grace period ends, or ended. */
+    date: z.iso.datetime(),
+  }),
+});
+
 const PRODUCT_STATUS = z.enum(PRODUCT_STATUSES);
 
 /** A product was created, also as a duplicate (P2-WP2). */
@@ -510,6 +534,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeStatusChanged,
   storeUpdated,
   subscriptionChanged,
+  subscriptionReminderDue,
   productCreated,
   productUpdated,
   productDeleted,

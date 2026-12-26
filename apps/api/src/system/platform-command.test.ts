@@ -106,6 +106,7 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
             provisionedAt: AT,
             launchedAt: null,
             closedAt: null,
+            suspendedBy: null,
             statusChangedAt: AT,
             createdAt: AT,
           }),

@@ -7,6 +7,7 @@ import type {
   SubscriptionStatus,
   SubscriptionTerms,
 } from '../domain/subscription.ts';
+import type { Reminder } from '../domain/dunning.ts';
 import type { PlanRecord } from './plan-catalog.ts';
 
 export type InvoiceKind = 'start' | 'renewal' | 'upgrade' | 'interval';
@@ -20,6 +21,10 @@ export interface SubscriptionRecord extends SubscriptionTerms {
   /** The day of the month its periods end on. */
   readonly anchorDay: number | null;
   readonly cancelAtPeriodEnd: boolean;
+  /** When it became `past_due`; kept after it ended. */
+  readonly pastDueAt: Date | null;
+  /** The key of the last reminder that was sent. */
+  readonly lastReminder: string | null;
   /** What the next period changes to. */
   readonly next: { readonly plan: PlanRecord; readonly interval: BillingInterval } | null;
 }
@@ -32,6 +37,10 @@ interface SubscriptionChanges {
   readonly periodEnd?: Date;
   readonly anchorDay?: number;
   readonly cancelAtPeriodEnd?: boolean;
+  readonly pastDueAt?: Date | null;
+  readonly lastReminder?: string;
+  /** Without it, the worker looks at the changed subscription in its next round. */
+  readonly nextLookAt?: Date | null;
   readonly next?: { readonly planId: Uuid; readonly interval: BillingInterval } | null;
 }
 
@@ -169,6 +178,8 @@ export interface BillingRecords {
   };
   /** Announces that the store's plan or the state of its subscription changed. */
   announce(storeId: Uuid, now: Date): Promise<void>;
+  /** Asks for the reminder's email, in the same transaction that remembers it was sent. */
+  remind(storeId: Uuid, reminder: Reminder, now: Date): Promise<void>;
   /** Into the platform's audit log, as whoever the unit of work acts for, or as the system. */
   audit(entry: {
     readonly action: string;
@@ -184,7 +195,7 @@ export interface BillingLedger {
 
 /** What the worker looks for, across stores. */
 export interface DueBilling {
-  /** Stores whose subscription needs a look at `now`: a renewal to invoice, a period that ended. */
+  /** Stores whose subscription needs a look at `now`, and those with an offer that ran out. */
   subscriptions(now: Date, limit: number): Promise<readonly Uuid[]>;
   /** Invoices with a payment that was made before `before` and is not settled. */
   payments(
@@ -225,7 +236,8 @@ export interface BillingProvider {
 export class BillingProviderSlot {
   #provider: BillingProvider | null = null;
 
-  set(provider: BillingProvider): void {
+  /** `null` where the platform cannot be paid. */
+  set(provider: BillingProvider | null): void {
     this.#provider = provider;
   }
 

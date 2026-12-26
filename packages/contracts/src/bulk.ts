@@ -435,6 +435,8 @@ export const createBulkJob = defineRoute({
   tags,
   permission: 'products:read',
   audit: 'bulk_job.created',
+  // An export, that is: an import waits for a start that is refused.
+  worksWhile: 'closed',
   idempotency: 'required',
   params: storeParams,
   body: CreateBulkJobRequest,
@@ -498,6 +500,7 @@ export const cancelBulkJob = defineRoute({
   tags,
   permission: 'products:read',
   audit: 'bulk_job.cancelled',
+  worksWhile: 'closed',
   params: jobParams,
   responses: { 202: BulkJob, 401: Problem, 403: Problem, 404: Problem, 409: Problem },
 });

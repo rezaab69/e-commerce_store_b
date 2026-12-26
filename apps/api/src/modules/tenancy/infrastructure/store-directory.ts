@@ -5,7 +5,7 @@
 // in that store's unit of work, under row-level security.
 import type { Uuid } from '@sb/core';
 import { type RuntimeDatabase, stores } from '@sb/db';
-import { and, asc, eq, gt, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL } from 'drizzle-orm';
 
 /** A store as shoppers may know it; its hostname is the domains module's. */
 export interface PublicStore {
@@ -27,11 +27,28 @@ export class StoreDirectory {
   }
 
   /** Up to `limit` store identifiers after `after` (from the first with `null`), ascending. */
-  async storeIdsAfter(after: Uuid | null, limit: number): Promise<readonly Uuid[]> {
+  storeIdsAfter(after: Uuid | null, limit: number): Promise<readonly Uuid[]> {
+    return this.#idsAfter(after, limit, isNull(stores.deletedAt));
+  }
+
+  /**
+   * Those that shoppers can use. For work that writes to people or publishes: a store that was
+   * suspended or closed does neither (TEN-006).
+   */
+  readonly inService: Pick<StoreDirectory, 'storeIdsAfter'> = {
+    storeIdsAfter: (after, limit) =>
+      this.#idsAfter(after, limit, inArray(stores.status, ['trial', 'active', 'past_due'])),
+  };
+
+  async #idsAfter(
+    after: Uuid | null,
+    limit: number,
+    among: SQL | undefined,
+  ): Promise<readonly Uuid[]> {
     const rows = await this.#db
       .select({ id: stores.id })
       .from(stores)
-      .where(after === null ? undefined : gt(stores.id, after))
+      .where(and(among, after === null ? undefined : gt(stores.id, after)))
       .orderBy(asc(stores.id))
       .limit(limit);
     // Verified boundary: store identifiers are UUIDs.

@@ -127,8 +127,7 @@ const DEMO_SHIPPING_RATES = Object.freeze([
   },
 ] as const);
 
-const TRIAL_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DEMO_PAID_UNTIL = new Date('2099-12-31T00:00:00.000Z');
 /** The single cell of v1 (system architecture §7.6). */
 const CELL_ID = 'cell-1';
 
@@ -308,8 +307,12 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
               storeId,
               organizationId,
               planId: plan.id,
-              status: 'trialing',
-              trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
+              // Paid for until after anybody uses the demo, so that it is never stopped (P7-WP3).
+              status: 'active',
+              billingInterval: 'year',
+              currentPeriodStart: now,
+              currentPeriodEnd: DEMO_PAID_UNTIL,
+              anchorDay: DEMO_PAID_UNTIL.getUTCDate(),
               cancelAtPeriodEnd: false,
               createdAt: now,
               updatedAt: now,

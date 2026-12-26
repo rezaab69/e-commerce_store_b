@@ -9,11 +9,14 @@ import { Queue } from 'bullmq';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../env.ts';
+import { MeilisearchEngine } from '../modules/search/infrastructure/meilisearch-engine.ts';
 import { producerQueueOptions } from '../runtime/queue/job.ts';
+import { S3ObjectStorage, storageSettingsOf } from '../runtime/storage/s3-object-storage.ts';
 import { API_ENV, LOGGER } from '../runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './partition-maintenance.ts';
 import { PaymentIntegrityGauges, PaymentIntegrityProcessor } from './payment-integrity.ts';
-import { SYSTEM_DATABASE, SYSTEM_PAYMENTS_QUEUE } from './system.tokens.ts';
+import { StoreDeletionProcessor, type StoreRemains } from './store-deletion.ts';
+import { STORE_REMAINS, SYSTEM_DATABASE, SYSTEM_PAYMENTS_QUEUE } from './system.tokens.ts';
 
 const SYSTEM_CONNECTION = Symbol('SYSTEM_CONNECTION');
 
@@ -79,10 +82,33 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
         new Queue('payments', producerQueueOptions(env, 'sb-worker-system')),
     },
     SystemPaymentsQueueCloser,
+    {
+      provide: STORE_REMAINS,
+      inject: [API_ENV],
+      useFactory: (env: ApiEnv): StoreRemains => {
+        const engine = new MeilisearchEngine({
+          url: env.MEILISEARCH_URL,
+          apiKey: env.MEILISEARCH_API_KEY,
+        });
+        return {
+          deleteFiles: async (storeId) => {
+            const storage = new S3ObjectStorage(storageSettingsOf(env));
+            try {
+              await storage.removeUnder(`stores/${storeId}/`);
+            } finally {
+              storage.close();
+            }
+          },
+          deleteSearchDocuments: (storeId) =>
+            engine.removeStore(`${env.SEARCH_INDEX_PREFIX}_products`, storeId),
+        };
+      },
+    },
     PartitionMaintenanceProcessor,
+    StoreDeletionProcessor,
     PaymentIntegrityProcessor,
     PaymentIntegrityGauges,
   ],
-  exports: [PartitionMaintenanceProcessor, PaymentIntegrityProcessor],
+  exports: [PartitionMaintenanceProcessor, PaymentIntegrityProcessor, StoreDeletionProcessor],
 })
 export class SystemWorkerModule {}

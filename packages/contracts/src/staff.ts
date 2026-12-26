@@ -13,7 +13,14 @@ import { typeIdSchema } from './ids.ts';
 import { PERMISSIONS, ROLE_KINDS } from './permissions.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
-import { ORGANIZATION_ROLES, OrganizationId, STORE_STATUSES, StoreId } from './tenancy.ts';
+import {
+  ORGANIZATION_ROLES,
+  OrganizationId,
+  STORE_STATUSES,
+  StoreDeletesAt,
+  StoreId,
+  StoreSuspendedBy,
+} from './tenancy.ts';
 import { listOf, pageQuery } from './list.ts';
 
 const staffTags = ['Staff'];
@@ -180,6 +187,8 @@ export const Me = z
         name: z.string(),
         handle: z.string(),
         status: z.enum(STORE_STATUSES),
+        suspendedBy: StoreSuspendedBy,
+        deletesAt: StoreDeletesAt,
         role: RoleSummary.meta({
           description: 'The highest of the caller’s roles in the store.',
         }),

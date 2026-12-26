@@ -176,6 +176,7 @@ New codes are additive (§9). A client handles a `code` it does not know by the 
 | 401 | `unauthenticated` | Missing or invalid credentials |
 | 403 | `forbidden` | Authenticated but not permitted |
 | 403 | `plan_limit_exceeded` | The store's plan does not allow this; `meta` names the `entitlement` and, for a limit, the `limit` |
+| 403 | `store_out_of_service` | The store is suspended or closed (`meta.status`): it can be read, exported and paid for, not changed (system architecture §7.7) |
 | 404 | `not_found` | Resource does not exist **or belongs to another store** — indistinguishable by design. Also an unknown route, and a path parameter no resource can have (a malformed identifier) |
 | 409 | `conflict` | Uniqueness or state conflict (for example a duplicate handle) |
 | 409 | `idempotency_conflict` | Idempotency key reused with a different payload |
@@ -275,6 +276,7 @@ Store level — all under `/stores/{storeId}`:
 | `GET /billing/invoices` · `GET /billing/invoices/{invoiceId}/document` | The store's invoices, the newest first, and one as a PDF file: the receipt once it is paid; `locale` is its language |
 | `POST /billing/invoices/{invoiceId}/payment` · `…/payment/confirm` | Answers the bank's page to send the browser to; then what became of the payment (`paid`, `pending`, `failed`), which it asks the gateway. Both open their own transactions and are safe to call again |
 | `GET /launch-readiness` | Whether the store can sell (`store:read`; P4-WP11): `isReady`, and `checks` with `products` (one is active), `payments` (a method is on that takes the store's currency, in test or live mode), `shipping` (a zone holds the store's country, or a region of it, and has an active rate) and `policies` (all four have text), each `passed` or not. Since P5-WP9 also `suggestions` (`theme`, `domain`), which launching does not need, whether the caller's email is verified, and `launchedAt` | P4 |
+| `POST /close` · `POST /reopen` | Closes the store with its handle as `confirmation`, and reopens it within 30 days (`store:close`; TEN-009, P7-WP3). Closing answers `409` while the bank takes a payment for the plan. Reopening answers `403 plan_limit_exceeded` when the organization has as many stores as its plan allows. A store tells `suspendedBy` and, once closed, `deletesAt` | P7 |
 | `POST /launch` | Launches the store (`store:manage`; P5-WP9): 409 with an issue for each check that does not pass, and for an unverified email address of the caller. Records `launchedAt` and turns the storefront's password off; again, it changes nothing | P5 |
 | `GET, PATCH /settings/storefront` | Online store → Preferences (P5-WP9): the home page's title and description, and the storefront's password, which is written only: the answer says `hasPassword` | P5 |
 | `GET, POST, DELETE /sample-data` | Sample products and collections (`products:read`, `products:write`, `products:delete`; P5-WP9), in the store's currency; removing takes exactly those that are left | P5 |

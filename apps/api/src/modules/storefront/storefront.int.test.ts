@@ -318,9 +318,10 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
   it('answers only its profile while it is out of service', async () => {
     const closed = await harness.merchantWithStore('suspended');
     const closedKey = String((await createKey(closed)).key);
-    await system.query(`update platform.stores set status = 'suspended' where id = $1`, [
-      closed.storeUuid,
-    ]);
+    await system.query(
+      `update platform.stores set status = 'suspended', suspended_by = 'platform' where id = $1`,
+      [closed.storeUuid],
+    );
 
     const profile = await shop('/store', {}, closedKey);
     const products = await shop('/products', {}, closedKey);

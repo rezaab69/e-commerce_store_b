@@ -312,7 +312,9 @@ export {
 } from './policies.ts';
 export {
   getLaunchReadiness,
+  closeStore,
   launchStore,
+  reopenStore,
   SETUP_SUGGESTIONS,
   type SetupSuggestion,
   getPaymentMode,
@@ -649,6 +651,7 @@ export {
   storeScopeOf,
   SUCCESS_STATUSES,
   type SuccessStatus,
+  worksOutOfService,
 } from './route.ts';
 export { ROUTE_CONTRACTS } from './routes.ts';
 export {
@@ -802,6 +805,7 @@ export {
   storeStatusChanged,
   storeUpdated,
   subscriptionChanged,
+  subscriptionReminderDue,
   themePublished,
 } from './events/index.ts';
 export {

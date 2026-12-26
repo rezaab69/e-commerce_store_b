@@ -26,6 +26,8 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | Paying | `BillingProvider`, `BillingProviderSlot` | `payments` hands its adapter over when the application starts; without one, nothing can be paid. The provider is asked outside any transaction. A payment is settled once: it is read again under the lock, and one that is `paid` never changes. Money for an invoice that no longer waits is not taken, or becomes credit if it was taken already |
 | Rounds | `application/billing-rounds.ts` | The worker makes renewals, ends periods and withdraws offers that ran out, and asks the provider about payments nobody came back from. A store that fails does not hold up the others |
 
-The subscription's status does not change the entitlements. What an unpaid subscription does to the store is P7-WP3.
+| Reminders and the end | `domain/dunning.ts`, `SubscriptionBilling.tick` | `next_look_at` says when the worker has to look at a subscription again. It renews, reminds (`subscription.reminder_due`, each once) and, seven days after a period nobody paid for, ends it. Without a `BillingProvider` nothing ends, because nobody could pay |
+
+The subscription's status does not change the entitlements. What it does to the store is the tenancy module's: it follows `subscription.changed` (`application/closing.ts` there) and writes the emails (`application/notices.ts`).
 
 Tests: `application/*.test.ts` against an in-memory repository; `src/entitlements-and-flags.int.test.ts` runs the seeded plans, trials, the store limit and overrides against PostgreSQL; `src/plan-changes.int.test.ts` moves a store between a large and a small plan and tries every limit in both; `src/subscription-billing.int.test.ts` pays, renews, changes and cancels plans, with several requests settling one payment at once.

@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 2 | In progress |
+| P7 | Billing, platform operations and launch | 10 | 3 | In progress |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **53** | |
+| | **Total** | **82** | **54** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2392,11 +2392,21 @@ Notes:
 
 **Covers:** BIL-005, TEN-006, TEN-009 · **Depends on:** P7-WP2 · **Spec:** [Security §9][sec]
 
-- [ ] P7.3.1 — Failed payments: retries, emails, banners, a grace period, then `past_due` and `suspended`
-- [ ] P7.3.2 — Suspended behavior: storefront unavailable page; admin limited to billing and export
-- [ ] P7.3.3 — Trial-expiry flow
-- [ ] P7.3.4 — Store closure: export offer, retention window, scheduled deletion, domain release
-- [ ] Verify — lifecycle tests cover every state and reactivation from each
+- [x] P7.3.1 — Failed payments: retries, emails, banners, a grace period, then `past_due` and `suspended`
+- [x] P7.3.2 — Suspended behavior: storefront unavailable page; admin limited to billing and export
+- [x] P7.3.3 — Trial-expiry flow
+- [x] P7.3.4 — Store closure: export offer, retention window, scheduled deletion, domain release
+- [x] Verify — lifecycle tests cover every state and reactivation from each
+
+**Notes:**
+
+- **There is nothing to retry:** decision D6 has no stored cards, so P7.3.1's retries are reminders with the open invoice: three days before a trial ends; a week and a day before a paid period ends; when it is overdue; two days before the store stops; and when it stopped. Each is sent once. A trial has the same grace period of seven days.
+- **Nobody loses a store for want of a way to pay:** while `BILLING_ZARINPAL_MERCHANT_ID` is not set, no subscription ends and nobody is reminded. Migration `0053` gives trials that are over or nearly over 14 new days. Stores that were suspended before it count as suspended by staff.
+- **A store follows its subscription** through `subscription.changed`, moments after a payment and not in its transaction.
+- **Limited to billing and export** (P7.3.2) means that everything can still be read: `worksWhile` on a route contract names the changes that still work, and a test lists them.
+- **What is kept after the deletion** is orders with their lines, payments, refunds, shipments and invoices, for ten years. That period, and which records it covers, needs legal advice with P7.6.1. The store's audit log expires after its 24 months as before.
+- **Domains** were already released on closing (P5-WP7).
+- **The unit tests of `packages/db`** had not been run with P7-WP2; two lists of constraints in them were out of date and are corrected here.
 
 ### P7-WP4 — Platform console
 

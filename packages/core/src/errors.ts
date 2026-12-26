@@ -8,6 +8,7 @@ export const ERROR_CODES = [
   'unauthenticated',
   'forbidden',
   'plan_limit_exceeded',
+  'store_out_of_service',
   'not_found',
   'conflict',
   'idempotency_conflict',

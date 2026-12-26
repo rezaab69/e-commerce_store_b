@@ -238,7 +238,8 @@ class CartWorkerResources implements OnApplicationShutdown {
           abandonedCheckoutsScheduleJob,
           abandonedCheckoutsJob,
           'tenMinutes',
-          { stores, queue, clock },
+          // Nobody is reminded of a cart in a store that is out of service.
+          { stores: stores.inService, queue, clock },
         ),
     },
   ],

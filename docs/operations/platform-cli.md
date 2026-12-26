@@ -62,9 +62,9 @@ Audit actions: `organization.searched` and `store.searched` (query, number of re
 - Reinstate after review or a successful appeal: `pnpm platform stores set-status <store> active --reason "<case reference and outcome>"`.
 - Close for good: `pnpm platform stores set-status <store> closed --reason "…"`. A closed store can be reopened within 30 days.
 
-The lifecycle (system architecture §7.7) decides what is allowed: `suspended` goes only to `active` or `closed`. A refused change prints, for example, `A suspended store cannot become past_due.`, exits with 1 and changes nothing.
+The lifecycle (system architecture §7.7) decides what is allowed: `suspended` goes only to `active` or `closed`. A store suspended here stays so whatever its owner pays, closes or reopens; one that is suspended because nobody paid can be suspended here as well, which makes it yours to lift. A refused change prints, for example, `A suspended store cannot become past_due.`, exits with 1 and changes nothing.
 
-**What it does today.** The status changes at once and `GET /admin/v1/me` shows it. Taking the storefront offline with an unavailable page (security §14) follows when the storefront serves stores (P2–P3); the `store.status_changed` event is what it will react to.
+**What it does.** The storefront answers with an unavailable page within 30 seconds. In the admin everything can be read and exported and the plan can be paid; nothing else can be changed. Reminders and other emails to shoppers stop.
 
 **Escalation.** A store suspended in error, or one whose suspension is contested by its owner, goes to the Trust & safety lead. Suspected cross-tenant exposure follows its own runbook instead.
 

@@ -29,6 +29,7 @@ describe('ERROR_CODES', () => {
       'precondition_required',
       'provider_unavailable',
       'rate_limited',
+      'store_out_of_service',
       'unauthenticated',
       'unsupported_media_type',
       'validation_error',

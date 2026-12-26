@@ -19,6 +19,7 @@ import {
 import { decodeTypeId, encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import { z } from 'zod';
 
+import { graceEndsAt } from '../domain/dunning.ts';
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
@@ -92,6 +93,7 @@ function billingBody({
       currentPeriodStart: instant(subscription.periodStart),
       currentPeriodEnd: instant(subscription.periodEnd),
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+      stopsAt: subscription.status === 'past_due' ? instant(graceEndsAt(subscription)) : null,
       next: next === null ? null : { plan: planBody(next.plan), interval: next.interval },
     },
     plans: plans.map(planBody),

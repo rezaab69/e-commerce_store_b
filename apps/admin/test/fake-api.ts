@@ -60,6 +60,7 @@ const OWNER_PERMISSIONS = [
   'store:manage',
   'domains:manage',
   'store:transfer',
+  'store:close',
   'settings:read',
   'settings:write',
   'orders:read',
@@ -115,6 +116,8 @@ export function storeOfMe(overrides: Partial<MeStore> = {}): MeStore {
     name: 'Northwind Lamps',
     handle: 'northwind',
     status: 'trial',
+    suspendedBy: null,
+    deletesAt: null,
     role: OWNER,
     permissions: [...OWNER_PERMISSIONS],
     entitlements: ENTITLEMENTS,
@@ -173,6 +176,8 @@ export const STORE: Answer<'getStore'> = {
   primaryDomain: 'northwind.stores.localhost',
   createdAt: '2026-12-01T09:00:00.000Z',
   launchedAt: null,
+  suspendedBy: null,
+  deletesAt: null,
 };
 
 export const MENU: Answer<'getMenu'> = {
@@ -318,6 +323,7 @@ export const BILLING: Answer<'getBilling'> = {
     currentPeriodStart: null,
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
+    stopsAt: null,
     next: null,
   },
   plans: [...PLANS],

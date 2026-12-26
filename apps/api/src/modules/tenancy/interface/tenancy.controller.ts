@@ -28,6 +28,7 @@ import { AppErrorException, orProblem } from '../../../runtime/http/problem-filt
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { SessionAuthenticator } from '../../identity/index.ts';
 import type { OrganizationWithRole } from '../application/organizations.ts';
+import { deletionAt } from '../domain/lifecycle.ts';
 import type { StoreView } from '../application/ports.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
@@ -47,6 +48,10 @@ function organizationBody(organization: OrganizationWithRole): OrganizationBody 
   };
 }
 
+/** When a closed store's data is deleted (security §9). */
+export const deletesAt = ({ closedAt }: Pick<StoreView, 'closedAt'>): string | null =>
+  closedAt === null ? null : deletionAt(closedAt).toISOString();
+
 export function storeBody(store: StoreView): StoreBody {
   return {
     id: encodeTypeId(ID_PREFIXES.store, store.id),
@@ -61,6 +66,8 @@ export function storeBody(store: StoreView): StoreBody {
     primaryDomain: store.primaryDomain,
     createdAt: store.createdAt.toISOString(),
     launchedAt: store.launchedAt?.toISOString() ?? null,
+    suspendedBy: store.suspendedBy,
+    deletesAt: deletesAt(store),
   };
 }
 

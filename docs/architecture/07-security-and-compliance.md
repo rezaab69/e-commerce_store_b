@@ -217,7 +217,8 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Import and export files | 7 days | Deleted |
 | Application logs · traces | 30 days · 14 days | Expired |
 | Database backups | 35 days | Expired |
-| Closed stores | 30 days in which the owner can reopen | All store data deleted; backups age out |
+| Closed stores | 30 days in which the owner can reopen | Files, search documents and rows deleted nightly (`scheduled.store_deletion`, P7-WP3), with its members, keys and domains; backups age out |
+| Orders, payments, refunds, shipments and invoices of a deleted store | 10 years after its deletion | Kept for tax and commercial law, without the customers' accounts, notes, visits, or the credentials of payment providers; then deleted by the same job. The periods need legal advice (P7-WP6) |
 
 ## 10. Privacy
 

@@ -431,6 +431,7 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       storeId,
       organizationRole: 'owner',
       storeRoleId: bed.store.role('owner').id,
+      status: 'trial',
       permissions: new Set(PERMISSIONS),
     });
     // An admin of the organization who is also an analyst of the store: the union is the Admin's.
@@ -438,12 +439,14 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       storeId,
       organizationRole: 'admin',
       storeRoleId: analyst.id,
+      status: 'trial',
       permissions: new Set(ROLE_DEFINITIONS.admin.permissions),
     });
     await expect(useCases.resolveStoreAccess.execute(carol, storeId)).resolves.toEqual({
       storeId,
       organizationRole: null,
       storeRoleId: analyst.id,
+      status: 'trial',
       permissions: new Set(ROLE_DEFINITIONS.analyst.permissions),
     });
   });

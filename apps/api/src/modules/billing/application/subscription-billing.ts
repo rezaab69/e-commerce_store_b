@@ -25,6 +25,7 @@ import {
   upgradeCharge,
 } from '@sb/pricing';
 
+import { graceEndsAt, nextLookAt, reminderAt, reminderKey } from '../domain/dunning.ts';
 import {
   type BillingInterval,
   type ChangeEffect,
@@ -193,6 +194,25 @@ export class SubscriptionBilling {
     });
   }
 
+  /**
+   * The store was closed: what waits to be paid is withdrawn and nothing more is asked for. An
+   * owner who reopens it in time has the rest of the period they paid for.
+   */
+  stop(storeId: Uuid): Promise<Result<void, AppError>> {
+    return this.#deps.ledger.transaction(async (records) => {
+      const subscription = await records.subscriptions.find(storeId, { lock: true });
+      if (subscription === null) return ok(undefined);
+      const now = this.#deps.clock.now();
+      const cleared = await this.#clearOpen(records, storeId, now);
+      if (!cleared.ok) return cleared;
+      if (subscription.status === 'active') {
+        const changes = { cancelAtPeriodEnd: true, next: null };
+        await records.subscriptions.update(subscription.id, changes, now);
+      }
+      return ok(undefined);
+    });
+  }
+
   resume(storeId: Uuid): Promise<Result<BillingView, AppError>> {
     return this.#deps.ledger.transaction(async (records) => {
       const subscription = await records.subscriptions.find(storeId, { lock: true });
@@ -322,15 +342,22 @@ export class SubscriptionBilling {
   async tick(storeId: Uuid): Promise<void> {
     const applied = await this.#deps.ledger.transaction(async (records) => {
       const now = this.#deps.clock.now();
+      const subscription = await records.subscriptions.find(storeId, { lock: true });
+      if (subscription === null) return false;
       const open = await records.invoices.findOpen(storeId);
       if (open !== null && open.kind !== 'renewal' && open.dueAt.getTime() <= now.getTime()) {
-        await records.subscriptions.find(storeId, { lock: true });
-        // Refused while the bank takes a payment: the next look will do.
-        const cleared = await this.#clearOpen(records, storeId, now);
-        if (!cleared.ok) return false;
+        // It stays while the bank takes a payment for it.
+        await this.#clearOpen(records, storeId, now);
+      }
+      if (this.#deps.provider.get() === null) {
+        // Nobody can pay, so nobody is asked to and nothing ends.
+        const later = new Date(now.getTime() + DAY);
+        await records.subscriptions.update(subscription.id, { nextLookAt: later }, now);
+        return false;
       }
       const renewed = await this.#renew(records, storeId, now);
-      await this.#endPeriod(records, storeId, now);
+      await this.#end(records, storeId, now);
+      await this.#remind(records, storeId, now);
       return renewed;
     });
     if (applied) await this.#deps.changed(storeId);
@@ -441,6 +468,7 @@ export class SubscriptionBilling {
             periodEnd: period.end,
             next: null,
             cancelAtPeriodEnd: false,
+            pastDueAt: null,
             ...(kind === 'renewal' ? {} : { anchorDay: period.start.getUTCDate() }),
           },
       now,
@@ -496,17 +524,49 @@ export class SubscriptionBilling {
     );
   }
 
-  /** A period that ended: the end of a canceled subscription, or a renewal that was not paid. */
-  async #endPeriod(records: BillingRecords, storeId: Uuid, now: Date): Promise<void> {
-    const subscription = await records.subscriptions.find(storeId, { lock: true });
-    if (subscription?.status !== 'active' || subscription.periodEnd === null) return;
-    if (subscription.periodEnd.getTime() > now.getTime()) return;
+  /**
+   * What ended without being paid for (BIL-005): a trial or a period, which starts the grace
+   * period, and the grace period, which ends the subscription.
+   */
+  async #end(records: BillingRecords, storeId: Uuid, now: Date): Promise<void> {
+    const subscription = await records.subscriptions.find(storeId);
+    if (subscription === null) return;
+    const { cancelAtPeriodEnd, id, periodEnd, status, trialEndsAt } = subscription;
+    const isOver = (date: Date | null): boolean => date !== null && date <= now;
+    if (status === 'active' && cancelAtPeriodEnd && isOver(periodEnd)) {
+      await records.subscriptions.update(id, { status: 'canceled' }, now);
+    } else if (
+      (status === 'trialing' && isOver(trialEndsAt)) ||
+      (status === 'active' && isOver(periodEnd))
+    ) {
+      await records.subscriptions.update(id, { status: 'past_due', pastDueAt: now }, now);
+    } else if (status === 'past_due' && isOver(graceEndsAt(subscription))) {
+      // While the bank takes a payment, the store is about to be paid for: the next look decides.
+      const cleared = await this.#clearOpen(records, storeId, now);
+      if (!cleared.ok) return;
+      await records.subscriptions.update(id, { status: 'canceled' }, now);
+    } else {
+      return;
+    }
+    await records.announce(storeId, now);
+  }
+
+  /** Sends the reminder that is right now, once, and says when to look again. */
+  async #remind(records: BillingRecords, storeId: Uuid, now: Date): Promise<void> {
+    const subscription = await records.subscriptions.find(storeId);
+    if (subscription === null) return;
+    const open = await records.invoices.findOpen(storeId);
+    const reminder = reminderAt(subscription, { hasRenewal: open?.kind === 'renewal', now });
+    const isNew = reminder !== null && reminderKey(reminder) !== subscription.lastReminder;
+    if (isNew) await records.remind(storeId, reminder, now);
     await records.subscriptions.update(
       subscription.id,
-      { status: subscription.cancelAtPeriodEnd ? 'canceled' : 'past_due' },
+      {
+        nextLookAt: nextLookAt(subscription, now),
+        ...(isNew ? { lastReminder: reminderKey(reminder) } : {}),
+      },
       now,
     );
-    await records.announce(storeId, now);
   }
 
   /** Withdraws the invoice that waits to be paid, and gives its credit back. */

@@ -110,6 +110,7 @@ class InMemoryTenancyStore implements TenancyStore {
       organizationId: store.organizationId,
       organizationRole: this.#roleOf(store.organizationId, userId),
       storeRole: this.roles.find((role) => role.id === roleId) ?? null,
+      storeStatus: store.status,
     };
   }
 

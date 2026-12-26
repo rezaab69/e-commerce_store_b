@@ -12,6 +12,7 @@ import {
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import type { SubscriptionStatus } from '../domain/subscription.ts';
 import type { StoredOverride } from '../application/store-entitlements.ts';
 import type {
   BillingRepository,
@@ -75,6 +76,23 @@ export class PostgresBillingRepository implements BillingRepository {
     );
   }
 
+  async subscriptionStatus(storeId: Uuid): Promise<SubscriptionStatus | null> {
+    const [row] = await this.#db
+      .select({ status: subscriptions.status })
+      .from(subscriptions)
+      .where(eq(subscriptions.storeId, storeId));
+    return row?.status ?? null;
+  }
+
+  async billingEmail(storeId: Uuid): Promise<string | null> {
+    const [row] = await this.#db
+      .select({ email: billingDetails.email })
+      .from(subscriptions)
+      .innerJoin(billingDetails, eq(billingDetails.organizationId, subscriptions.organizationId))
+      .where(eq(subscriptions.storeId, storeId));
+    return row?.email ?? null;
+  }
+
   latestPlan(code: string): Promise<StoredPlan | null> {
     return latestPlan(this.#db, code);
   }
@@ -111,6 +129,7 @@ export class PostgresBillingRepository implements BillingRepository {
         status: 'trialing',
         trialEndsAt: subscription.trialEndsAt,
         cancelAtPeriodEnd: false,
+        nextLookAt: subscription.now,
         createdAt: subscription.now,
         updatedAt: subscription.now,
       })

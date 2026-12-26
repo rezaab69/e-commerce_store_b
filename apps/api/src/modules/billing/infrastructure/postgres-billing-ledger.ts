@@ -1,6 +1,6 @@
 // The platform's subscriptions, invoices, payments and credit (data model §3). In a store's request
 // the work joins its unit of work, so the invoice and the request's audit entry commit together.
-import { subscriptionChanged } from '@sb/contracts';
+import { subscriptionChanged, subscriptionReminderDue } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import {
   billingCounters,
@@ -12,7 +12,7 @@ import {
   type RuntimeDatabase,
   subscriptions,
 } from '@sb/db';
-import { and, asc, desc, eq, inArray, isNotNull, lt, lte, ne, or, sql, sum } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, lte, ne, or, sql, sum } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import { recordPlatformAudit } from '../../../runtime/audit/audit-log.ts';
@@ -31,7 +31,6 @@ import type {
   InvoiceRecord,
   SubscriptionRecord,
 } from '../application/billing-ports.ts';
-import { RENEWAL_NOTICE_DAYS } from '../domain/subscription.ts';
 import { planOf } from './postgres-plan-catalog.ts';
 
 const nextPlans = alias(plans, 'next_plans');
@@ -132,6 +131,8 @@ function recordsIn(tx: ControlTransaction): BillingRecords {
           periodEnd: subscription.currentPeriodEnd,
           anchorDay: subscription.anchorDay,
           cancelAtPeriodEnd: subscription.cancelAtPeriodEnd,
+          pastDueAt: subscription.pastDueAt,
+          lastReminder: subscription.lastReminder,
           next:
             next === null || subscription.nextInterval === null
               ? null
@@ -142,6 +143,7 @@ function recordsIn(tx: ControlTransaction): BillingRecords {
         await tx
           .update(subscriptions)
           .set({
+            nextLookAt: now,
             ...changes,
             ...(interval === undefined ? {} : { billingInterval: interval }),
             ...(periodStart === undefined ? {} : { currentPeriodStart: periodStart }),
@@ -325,6 +327,26 @@ function recordsIn(tx: ControlTransaction): BillingRecords {
         },
       });
     },
+    async remind(storeId, { date, kind }, now) {
+      const [row] = await tx
+        .select({ id: subscriptions.id, plan: plans.name })
+        .from(subscriptions)
+        .innerJoin(plans, eq(plans.id, subscriptions.planId))
+        .where(eq(subscriptions.storeId, storeId));
+      invariant(row !== undefined, 'A reminder is about a subscription');
+      await recordEvent(tx, subscriptionReminderDue, {
+        storeId,
+        aggregateId: row.id as Uuid,
+        actor: { type: 'system', id: null },
+        occurredAt: now,
+        data: {
+          storeId: encodeTypeId(ID_PREFIXES.store, storeId),
+          kind,
+          plan: row.plan,
+          date: date.toISOString(),
+        },
+      });
+    },
     audit: ({ action, invoice, occurredAt }) =>
       recordPlatformAudit(tx, {
         action,
@@ -363,29 +385,12 @@ export class PostgresBillingLedger implements BillingLedger, DueBilling {
   }
 
   async subscriptions(now: Date, limit: number): Promise<readonly Uuid[]> {
-    const renewals = new Date(now.getTime() + RENEWAL_NOTICE_DAYS * 24 * 60 * 60 * 1_000);
-    const openRenewal = sql`exists (select 1 from ${billingInvoices} where ${billingInvoices.storeId} = ${subscriptions.storeId} and ${billingInvoices.status} = 'open')`;
     const [due, expired] = await Promise.all([
       this.#db
         .select({ storeId: subscriptions.storeId })
         .from(subscriptions)
-        .where(
-          and(
-            isNotNull(subscriptions.currentPeriodEnd),
-            or(
-              // Ended, and nobody has said so yet.
-              and(eq(subscriptions.status, 'active'), lte(subscriptions.currentPeriodEnd, now)),
-              // To be renewed soon, without an invoice for it.
-              and(
-                inArray(subscriptions.status, ['active', 'past_due']),
-                eq(subscriptions.cancelAtPeriodEnd, false),
-                lte(subscriptions.currentPeriodEnd, renewals),
-                sql`not ${openRenewal}`,
-              ),
-            ),
-          ),
-        )
-        .orderBy(asc(subscriptions.currentPeriodEnd))
+        .where(lte(subscriptions.nextLookAt, now))
+        .orderBy(asc(subscriptions.nextLookAt))
         .limit(limit),
       this.#db
         .select({ storeId: billingInvoices.storeId })

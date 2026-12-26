@@ -63,6 +63,22 @@ describe('ROUTE_CONTRACTS', () => {
     expect(new Set(actions).size).toBe(actions.length);
   });
 
+  it('names every change that a store out of service still takes (TEN-006)', () => {
+    const working = (state: 'suspended' | 'closed') =>
+      ROUTE_CONTRACTS.filter(({ worksWhile }) => worksWhile === state)
+        .map(({ operationId }) => operationId)
+        .toSorted();
+
+    expect(working('suspended')).toEqual([
+      'cancelSubscription',
+      'changePlan',
+      'closeStore',
+      'resumeSubscription',
+      'updateBillingDetails',
+    ]);
+    expect(working('closed')).toEqual(['cancelBulkJob', 'createBulkJob', 'reopenStore']);
+  });
+
   it('cannot be changed at run time', () => {
     expect(Object.isFrozen(ROUTE_CONTRACTS)).toBe(true);
   });
