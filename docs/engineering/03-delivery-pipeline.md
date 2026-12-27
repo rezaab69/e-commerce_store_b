@@ -16,6 +16,8 @@ How a change reaches `main`: the checks every pull request must pass, how to run
 
 A new push to a pull request cancels its runs in progress; runs on `main` always complete. Every job has a timeout, reads the repository with a read-only token and keeps no Git credentials in its checkout. Actions are pinned to a commit, images to a digest.
 
+Turborepo replays the result of a task whose files did not change. A unit test that reads a file outside its package names that file under `inputs` in `turbo.json`; otherwise a change to the file does not run the test.
+
 ## 2. Checks
 
 Each job is a required status check of `main` (§6). Its name below is the name GitHub shows.

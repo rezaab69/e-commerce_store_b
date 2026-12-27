@@ -28,6 +28,38 @@
       "dependsOn": ["transit"],
       "outputs": ["coverage/**"]
     },
+    "@sb/testing#test": {
+      "description": "Reads files outside its package: a change to them must run it again. So do the next three.",
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/infra/docker/compose.yaml"],
+      "outputs": ["coverage/**"]
+    },
+    "@sb/ci#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.github/**",
+        "$TURBO_ROOT$/.nvmrc",
+        "$TURBO_ROOT$/apps/*/Dockerfile",
+        "$TURBO_ROOT$/infra/**/*.yaml",
+        "$TURBO_ROOT$/package.json"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "@sb/infra#test": {
+      "dependsOn": ["transit"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.env.example",
+        "$TURBO_ROOT$/infra/docker/postgres/bootstrap.sql"
+      ],
+      "outputs": ["coverage/**"]
+    },
+    "@sb/generators#test": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/api/module-tiers.json"],
+      "outputs": ["coverage/**"]
+    },
     "test:integration": {
       "description": "Uses local backing services, whose state is not part of the task inputs.",
       "dependsOn": ["transit"],

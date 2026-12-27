@@ -160,7 +160,7 @@ P0-WP1 installs the tooling at the exact versions in the catalog of `pnpm-worksp
 
 ### 3.7 Findings when the local services were pinned (P0-WP2, 2026-11-16)
 
-The container images are pinned to exact versions in `infra/docker/compose.yaml`: PostgreSQL 18.7, Valkey 9.1.3, Meilisearch 1.56.2, RustFS 1.0.5, imgproxy 4.0.24 and Mailpit 1.33.1. The staging server runs the same versions (`infra/staging/compose.platform.yaml`; a test in `tools/ci` compares them), and besides Caddy 2.11.9, Prometheus 3.9.1, Alertmanager 0.35.1, node exporter 1.13.1 and Grafana 13.4.1 (AGPL, run unchanged as a tool of the operators).
+The container images are pinned to exact versions in `infra/docker/compose.yaml`: PostgreSQL 18.7, Valkey 9.1.3, Meilisearch 1.56.2, RustFS 1.1.0, imgproxy 4.0.27 and Mailpit 1.33.1. The staging server runs the same versions (`infra/staging/compose.platform.yaml`; a test in `tools/ci` compares them), and besides Caddy 2.11.9, Prometheus 3.9.1, Alertmanager 0.35.1, node exporter 1.13.1 and Grafana 13.4.1 (AGPL, run unchanged as a tool of the operators).
 
 | Finding | Consequence |
 | --- | --- |
