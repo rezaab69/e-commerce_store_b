@@ -8,7 +8,7 @@
 # APP_ENV=production, which requires the addresses in apps/web/.env.example.
 
 # ---- Build ----------------------------------------------------------------------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 
 # The version in package.json's packageManager field; tools/ci checks that they agree.
 ARG PNPM_VERSION=12.21.0
@@ -28,7 +28,7 @@ RUN pnpm install --frozen-lockfile --offline --ignore-scripts --filter @sb/web..
  && pnpm --filter @sb/web build
 
 # ---- Runtime --------------------------------------------------------------------------------
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS web
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 
 # HOSTNAME 0.0.0.0, not a specific address: Next.js 16.4 keeps proxy rewrites inside the server
 # only when started on localhost or 0.0.0.0 (tech stack §3.9).
