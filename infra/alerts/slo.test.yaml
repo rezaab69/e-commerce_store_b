@@ -2,6 +2,9 @@
 rule_files:
   - slo.yaml
 evaluation_interval: 1m
+# The alerts read what the groups before them record. Without an order, promtool picks one by chance,
+# and an alert may see the minute before.
+group_eval_order: [slo_budgets, slo_errors, slo_alerts]
 
 tests:
   - name: a storefront that fails one request in fifty pages within the hour, and stops when it recovers

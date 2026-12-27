@@ -107,7 +107,7 @@ services:
 
   storage:
     <<: *service
-    image: rustfs/rustfs:1.0.5
+    image: rustfs/rustfs:1.1.0
     env_file: [{ path: '${SB_RUN:?}/env/storage.env', format: raw }]
     # The edge sends browsers' pre-signed uploads here.
     networks: [data, edge]
@@ -119,7 +119,7 @@ services:
 
   imgproxy:
     <<: *service
-    image: darthsim/imgproxy:v4.0.24
+    image: darthsim/imgproxy:v4.0.27
     env_file: [{ path: '${SB_RUN:?}/env/imgproxy.env', format: raw }]
     mem_limit: 768m
     networks: [data, edge]

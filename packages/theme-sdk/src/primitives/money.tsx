@@ -59,9 +59,7 @@ export function Price({
   const amount = (value: MoneyValue) =>
     from ? labels.priceFrom(formatters.money(value)) : formatters.money(value);
   const onSale =
-    compareAtPrice !== null &&
-    compareAtPrice.currency === price.currency &&
-    compareAtPrice.amount > price.amount;
+    compareAtPrice?.currency === price.currency && compareAtPrice.amount > price.amount;
   return (
     <span
       {...(className === undefined ? {} : { className })}
