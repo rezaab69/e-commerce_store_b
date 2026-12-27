@@ -341,7 +341,7 @@ export function CollectionEditor({
           </div>
         </fieldset>
       </Form>
-      {collection !== null && collection.kind === 'manual' && products !== null ? (
+      {collection?.kind === 'manual' && products !== null ? (
         <ManualProducts
           api={api}
           store={store}
