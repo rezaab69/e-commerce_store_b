@@ -41,18 +41,23 @@ describe.each(DOCKERFILES)('%s', (path) => {
   });
 });
 
-/** The check names the jobs of a workflow report: their `name`, once per matrix image. */
+/** The check names the jobs of a workflow report: their `name`, once per entry of their matrix. */
 function checkNames(workflow: string): string[] {
-  const names: string[] = [];
-  const images = [...workflow.matchAll(/^ {10}- image: (\S+)$/gm)].map((match) => match[1]);
-  for (const [, name = ''] of workflow.matchAll(/^ {4}name: (.+)$/gm)) {
-    if (name.includes('${{ matrix.image }}')) {
-      for (const image of images) names.push(name.replace('${{ matrix.image }}', image ?? ''));
-    } else {
-      names.push(name);
-    }
+  // An axis is a list of its own (`project: [a, b]`) or the entries of `include` (`- image: a`).
+  const axes = new Map<string, string[]>();
+  for (const [, axis = '', entries = ''] of workflow.matchAll(/^ {8}(\w+): \[(.+)\]$/gm)) {
+    axes.set(axis, entries.split(', '));
   }
-  return names;
+  for (const [, axis = '', entry = ''] of workflow.matchAll(/^ {10}- (\w+): (\S+)$/gm)) {
+    axes.set(axis, [...(axes.get(axis) ?? []), entry]);
+  }
+  return [...workflow.matchAll(/^ {4}name: (.+)$/gm)].flatMap(([, name = '']) => {
+    const [expression = '', axis = ''] = /\$\{\{ matrix\.(\w+) \}\}/.exec(name) ?? [];
+    if (expression === '') return [name];
+    const entries = axes.get(axis) ?? [];
+    expect(entries.length, `the matrix of ${name}`).toBeGreaterThan(0);
+    return entries.map((entry) => name.replace(expression, entry));
+  });
 }
 
 // Its files are served by Caddy: only the build stage is a Node.js image.
