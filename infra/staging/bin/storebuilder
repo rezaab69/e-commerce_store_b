@@ -432,7 +432,7 @@ PROBLEM=
 slot_is_well() { # <slot> <commit>
   local ids id name state restarts health
   ids=$(app "$1" "$2" ps --all --quiet)
-  [ "$(wc -w <<<"$ids")" = 4 ] || { PROBLEM="not every service has a container"; return 1; }
+  [ "$(wc -w <<<"$ids")" = "$(app "$1" "$2" config --services | wc -w)" ] || { PROBLEM="not every service has a container"; return 1; }
   for id in $ids; do
     read -r name state restarts health < <(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}healthy{{end}}' "$id")

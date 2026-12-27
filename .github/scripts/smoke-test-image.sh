@@ -138,7 +138,7 @@ case "$kind" in
       --env DEMO_URL=https://stores.storebuilder.example "$image"
     wait_for http://127.0.0.1:3001/healthz
     # Without the API, the pages still answer; the help center's articles are in the image.
-    curl --silent --fail http://127.0.0.1:3001/pricing | grep -F '<html lang="en"'
+    curl --silent --fail http://127.0.0.1:3001/en/pricing | grep -F '<html lang="en"'
     curl --silent --fail http://127.0.0.1:3001/fa/help/products | grep -F 'dir="rtl"'
     ;;
   *)
