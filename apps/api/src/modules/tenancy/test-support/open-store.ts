@@ -10,6 +10,7 @@ export async function testbedWithStore(): Promise<{
   readonly storeId: Uuid;
 }> {
   const bed = tenancyTestbed();
+  // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_username -- the identifier of a test bed's user, not a credential
   const userId = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
   const useCases = createTenancyUseCases(bed.deps);
   await useCases.createAccountOrganization.execute(inertTransaction(), {

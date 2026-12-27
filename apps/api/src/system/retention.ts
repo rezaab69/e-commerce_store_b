@@ -44,6 +44,8 @@ const EXPIRING_ROWS = Object.freeze([
     since: 'coalesce(accepted_at, revoked_at, expires_at)',
     days: 90,
   },
+  // Those who were never invited, or never came, are not kept for ever.
+  { table: 'platform.waitlist', since: 'coalesce(invited_at, asked_at)', days: 365 },
   // Longer than an event can be delivered again, or a subscriber would handle it twice.
   { table: 'platform.processed_events', since: 'processed_at', days: 90 },
   { table: 'tenant.preview_links', since: 'coalesce(revoked_at, expires_at)', days: 30 },

@@ -5,7 +5,7 @@ import { type AppError, ok, type Result, validationError } from '@sb/core';
 import { normalizeEmail, preferredLocale } from '../domain/account.ts';
 import { newPasswordIssues } from '../domain/credentials.ts';
 import { isEmailedTokenUsable } from '../domain/sessions.ts';
-import { admitAttempt, INVALID_LINK } from './outcomes.ts';
+import { admitAttempt, BY_INVITATION, INVALID_LINK } from './outcomes.ts';
 import type { IdentityDependencies } from './ports.ts';
 
 export interface SignUpInput {
@@ -24,12 +24,15 @@ export class SignUp {
   }
 
   async execute(input: SignUpInput): Promise<Result<void, AppError>> {
-    const { limiter, breached, hasher, store, clock, ids, emailRequests, locales } = this.#deps;
+    const { admits, limiter, breached, hasher, store, clock, ids, emailRequests, locales } =
+      this.#deps;
     const admitted = await admitAttempt(limiter, [
       { action: 'sign_up', scope: 'ip', value: input.ip },
       { action: 'sign_up', scope: 'account', value: normalizeEmail(input.email) },
     ]);
     if (!admitted.ok) return admitted;
+    // Whether the address has an account is not looked at, so the answer does not tell.
+    if (!(await admits(normalizeEmail(input.email)))) return { ok: false, error: BY_INVITATION };
     const issues = newPasswordIssues(input.password, {
       breached: await breached.isBreached(input.password),
     });

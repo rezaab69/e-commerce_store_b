@@ -544,6 +544,14 @@ export {
   SITE_ROUTES,
 } from './site.ts';
 export {
+  CONSOLE_WAITLIST_ROUTES,
+  inviteFromWaitlist,
+  joinWaitlist,
+  listWaitlist,
+  SIGN_UP_BY_INVITATION_FLAG,
+  WAITLIST_ROUTES,
+} from './waitlist.ts';
+export {
   ANNOUNCEMENT_ROUTES,
   ANNOUNCEMENT_TONES,
   AnnouncementTexts,

@@ -65,6 +65,22 @@ describe('SignUp (IDN-001)', () => {
     ]);
   });
 
+  it('takes invited addresses alone while sign-up is by invitation (P7.10.2)', async () => {
+    const bed = identityTestbed();
+
+    const result = await new SignUp(bed.deps).execute({
+      ...signUpInput,
+      email: 'Uninvited@example.com',
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'forbidden', meta: { reason: 'by_invitation' } },
+    });
+    expect(bed.store.users.size).toBe(0);
+    expect(bed.emailRequests).toEqual([]);
+  });
+
   it('refuses a breached password before anything is stored', async () => {
     const bed = identityTestbed();
 

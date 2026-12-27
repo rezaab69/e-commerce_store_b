@@ -14,6 +14,7 @@ import { AuthCard } from '../../components/auth-layout.tsx';
 import {
   applyFieldIssues,
   problemCodeOf,
+  problemMeta,
   useDescribeError,
   useDescribeFailure,
 } from '../../errors.ts';
@@ -36,6 +37,7 @@ function SignUpPage(): JSX.Element {
   const describeError = useDescribeError('admin.signUp.errors');
   const describeFailure = useDescribeFailure();
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [uninvited, setUninvited] = useState<string | null>(null);
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', email: '', password: '' },
@@ -48,8 +50,10 @@ function SignUpPage(): JSX.Element {
     onSuccess: (_result, body) => {
       setSentTo(body.email);
     },
-    onError: (error) => {
-      if (problemCodeOf(error) === 'validation_error') {
+    onError: (error, body) => {
+      if (problemMeta(error, 'reason') === 'by_invitation') {
+        setUninvited(body.email);
+      } else if (problemCodeOf(error) === 'validation_error') {
         applyFieldIssues(error, form.setError, ['name', 'email', 'password']);
       } else {
         form.setError('root', { message: describeFailure(error) });
@@ -58,6 +62,7 @@ function SignUpPage(): JSX.Element {
   });
 
   if (sentTo !== null) return <CheckEmail email={sentTo} />;
+  if (uninvited !== null) return <JoinWaitlist email={uninvited} />;
 
   return (
     <AuthCard
@@ -107,6 +112,42 @@ function SignUpPage(): JSX.Element {
           })}
         </p>
       </Form>
+    </AuthCard>
+  );
+}
+
+/** While the platform opens by steps (P7.10.2): the address they gave, on the waiting list. */
+function JoinWaitlist({ email }: { readonly email: string }): JSX.Element {
+  const t = useTranslations('admin.signUp.waitlist');
+  const locale = useLocale();
+  const { api } = Route.useRouteContext();
+  const describeFailure = useDescribeFailure();
+  const join = useMutation({
+    mutationFn: () => api.joinWaitlist({ body: { email, locale } }),
+    meta: { failures: 'local' },
+  });
+  if (join.isSuccess) {
+    return (
+      <AuthCard title={t('joinedTitle')}>
+        <p role="status">{t('joinedDescription', { email })}</p>
+      </AuthCard>
+    );
+  }
+  return (
+    <AuthCard title={t('title')} description={t('description')}>
+      {join.isError ? <Banner tone="danger" title={describeFailure(join.error)} /> : null}
+      <p>
+        <bdi>{email}</bdi>
+      </p>
+      <Button
+        disabled={join.isPending}
+        aria-busy={join.isPending}
+        onClick={() => {
+          join.mutate();
+        }}
+      >
+        {t('submit')}
+      </Button>
     </AuthCard>
   );
 }

@@ -27,7 +27,7 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6, P7-WP8 and P7-WP9 are built; the legal texts, the reading of the Persian, the accessibility audit and the penetration test wait for people |
+| P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
 | | **Total** | **82** | **56** | |
 
@@ -2505,6 +2505,7 @@ Notes:
 - **What is open needs servers and people.** P7.7.1: the runs exist (`pnpm load:checkout`, `load:noisy`, `load:soak`, `load:storefront`), but the only machine measured is small and shared, so the design capacity is **not demonstrated**; the [capacity report](../operations/load-baseline.md#capacity-report) says what was. P7.7.4: restores are rehearsed on one machine (`infra/staging/rehearse.sh`), not on staging. P7.7.5: the tests cover the database, Valkey, search, payment providers and the mail server; storage and the worker, and the day itself, are drills on staging. P7.7.6: the dashboard, the burn-rate alerts and the incident process exist; who is on call and where the status page lives are for the owner. P7.7.7: every runbook is written; they are not exercised. All of it is in [go-live](../operations/go-live.md#2-drills-before-the-opening).
 - **A busy store took the others with it** (P7.7.2, found by the first run of `load:noisy`): the requests that its rate limit allows held every database connection. A store now holds at most half of a process's (`StoreShares`): beside a flood, another store's p95 went from 3.9 s to 0.24 s; 0.2 s is the target.
 - **A connection that PostgreSQL ends inside a transaction, between two queries, ended the whole process**, as a failover would. Every connection's errors are listened to now (`connection.int.test.ts`).
+- **Each failover could cost connections for good**: drizzle-orm 0.45 sends `begin` before the `try` that gives a connection back, so one that broke just then never returned to the pool. `drizzleOf` in `@sb/db` takes and gives back the connection itself.
 - **A search engine that is too slow could end the API's process**: its client aborts with a symbol, which the tracing SDK cannot put into a text. Every span now takes any thrown value (`SafeExceptionProcessor` in `@sb/telemetry`).
 - **Publishing the outbox again after the queues were lost** (infrastructure §10) did not work: each event waited for the one before it, which was lost too. `pnpm events republish <hours>` starts the streams again as well.
 - **P7.7.3 as built:** pools, a time limit on statements, `storebuilder slow-queries`, and the review of the indexes, which added none. Autoscaling, a pooler and a read replica are not built, with what would change that, in infrastructure §11 (one server, ADR-023).
@@ -2565,6 +2566,12 @@ Notes:
 - [ ] P7.10.3 — Launch watch for 72 hours; daily review for two weeks
 - [ ] P7.10.4 — Post-launch review; re-baseline P8 and P9
 - [ ] Verify — every M3 gate criterion is met and recorded
+
+**Notes:**
+
+- **Everything that opens the platform by steps is built; the opening itself is the owner's.** The flag `sign_up_by_invitation` closes sign-up to everybody but the invited, by password and by the identity provider alike; others join a waiting list on the admin's sign-up page; the console's Waitlist invites the next so many or one address, and each gets an email. Whom a merchant invites to a store gets in too.
+- [Go-live](../operations/go-live.md) holds the plan: what people have to do, the drills, the steps with their conditions, the kill switches, and the watch of the first weeks. The conditions and numbers in it are a proposal for the owner to agree to.
+- No task is ticked: the go-live checklist needs its evidence, the cohorts need merchants, and the watch and the review come after the opening. What the repository can show of the gate is in the [roadmap §4][roadmap].
 
 ---
 
@@ -2659,7 +2666,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 - [ ] Every must-have requirement of P1–P7 is done, or waived with a recorded reason
 - [ ] Journeys J1 to J10 pass end to end on the production configuration
 - [ ] Usability targets are met (NFR-USAB-01)
-- [ ] Three themes pass the quality matrix
+- [x] Three themes pass the quality matrix — `e2e/quality/themes.quality.ts`, in every pull request
 - [ ] Pricing, plans and trial length are configured (decision D5)
 
 ### Engineering
@@ -2673,7 +2680,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 
 - [ ] Penetration test: no open critical or high findings
 - [ ] Threat model reviewed; isolation suite complete for every tenant route
-- [ ] MFA is available to merchants and enforced for platform staff
+- [x] MFA is available to merchants and enforced for platform staff — P7-WP5; `apps/api/src/system/console/console.int.test.ts`
 - [ ] Legal documents are published, acceptance is tracked, sub-processors are listed
 - [ ] Privacy tooling works end to end; retention jobs are running
 - [ ] PCI evidence pack is complete

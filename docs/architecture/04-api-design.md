@@ -237,6 +237,7 @@ Paths are relative to the surface's base path. The phase is where each group fir
 | `GET /external` · `POST /external/start` · `POST /external/complete` | Sign-in at the external identity provider, where the platform has one | P7 |
 | `GET, PATCH /preferences` · `POST /preferences/stop-tips` | The language of the admin and of emails, and whether onboarding emails come; stopping them with the token of an emailed link, without a session (P7-WP9) | P7 |
 | `GET /plans` · `GET /themes` · `POST /funnel-steps` | For the platform's own site, without a session: the plans and themes on offer; counts a visit or an opened sign-up page and keeps nothing else (P7-WP9) | P7 |
+| `POST /waitlist` | An address for the waiting list, while sign-up is by invitation: `POST /signup` then answers `403 forbidden` with the reason `by_invitation`. The answer is the same for an address that waits already (P7-WP10) | P7 |
 
 ### 10.2 Admin API — `/admin/v1`
 
@@ -363,6 +364,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 | `GET` · `POST /platform/v1/impersonations` · `POST /impersonations/{id}/end` | Visits to a store's admin. The admin exchanges the code of the address for a session with `POST /auth/v1/support-session` | P7 |
 | `GET` · `POST /platform/v1/abuse-reports` · `GET /abuse-reports/{id}` · `POST …/actions/{take,resolve}` | The abuse queue | P7 |
 | `GET` · `POST /platform/v1/announcements` · `POST /announcements/{id}/end` | Announcements to everybody who runs a store | P7 |
+| `GET /platform/v1/waitlist` · `POST /waitlist/invitations` | Who waits, the longest first; invites the next so many, or one address | P7 |
 | `/platform/v1/plans` · `/flags` · `/themes` · `GET /staff` · `/audit-log` · `/metrics` | Plans, feature flags and the theme catalog; who is staff; the platform's audit log; the figures by day | P7 |
 | `POST /webhooks/payments/{provider}/{storeId}/{paymentProviderId}` | Payment provider notifications (P4-WP6). The store is in the address because row-level security needs it before anything can be read; the payment method must be that store's and that provider's (`404` otherwise). The raw body is kept and its signature checked (`401`); a repeated event answers `202` like the first | P4 |
 | `POST /webhooks/billing/{provider}` · `/webhooks/domains/{provider}` | Subscription and domain notifications. Email has no webhook: returned email is read from a mailbox (ADR-022) | P7 |

@@ -35,6 +35,7 @@ Not in a table: files of imports and exports, 7 days in object storage; answers 
 | Sessions | `platform.sessions.ip`, `platform.sessions.user_agent`, `platform.staff_sessions.ip`, `platform.staff_sessions.user_agent` | Security | 30 days after they end |
 | Sign-ins | `platform.sign_ins.ip`, `platform.sign_ins.user_agent` | Security | 90 days |
 | Invitations | `platform.invitations.email` | The contract | 90 days after they were accepted, revoked or expired |
+| Waiting list | `platform.waitlist.email` | The person asked for it | 365 days after they asked, or were invited |
 | Organizations | `platform.organizations.billing_email` | The contract | The life of the organization |
 | Billing | `platform.billing_details.legal_name`, `platform.billing_details.email`, `platform.billing_details.tax_id`, `platform.billing_details.address`, `platform.billing_invoices.buyer` | Tax law | 10 years |
 | Acceptances of legal documents | `platform.legal_acceptances.ip`, `platform.legal_acceptances.user_agent` | To prove the agreement | The life of the account and 10 years |

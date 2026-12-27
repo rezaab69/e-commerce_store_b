@@ -1,10 +1,10 @@
 // Every store of the platform, for the worker's nightly jobs that visit each store's own data
 // (data-plane modules such as media cleanup), a store's currency for its imports and exports, and
 // what the public may know of a store, for the Storefront API. It reads only the store registry
-// (`platform.stores`), in identifier order, a page at a time; what a job then does in a store runs
+// (`platform.stores`) and who is invited to a store, in identifier order, a page at a time; what a job then does in a store runs
 // in that store's unit of work, under row-level security.
 import type { Uuid } from '@sb/core';
-import { type RuntimeDatabase, stores } from '@sb/db';
+import { invitations, type RuntimeDatabase, stores } from '@sb/db';
 import { and, asc, eq, gt, inArray, isNotNull, isNull, type SQL } from 'drizzle-orm';
 
 /** A store as shoppers may know it; its hostname is the domains module's. */
@@ -62,6 +62,23 @@ export class StoreDirectory {
       .from(stores)
       .where(eq(stores.id, storeId));
     return row?.currencyCode ?? null;
+  }
+
+  /** Whether a store waits for this person to join its staff. */
+  async invitesStaff(email: string, now: Date): Promise<boolean> {
+    const [invitation] = await this.#db
+      .select({ id: invitations.id })
+      .from(invitations)
+      .where(
+        and(
+          eq(invitations.email, email),
+          isNull(invitations.acceptedAt),
+          isNull(invitations.revokedAt),
+          gt(invitations.expiresAt, now),
+        ),
+      )
+      .limit(1);
+    return invitation !== undefined;
   }
 
   /** The store's public profile; `null` for one that does not exist or is still being set up. */

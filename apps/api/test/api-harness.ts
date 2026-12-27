@@ -198,6 +198,7 @@ export async function startHarness({
       ...(await valkey.keys('ratelimit:customer-sign-in:*')),
       ...(await valkey.keys('ratelimit:webhooks:*')),
       ...(await valkey.keys('ratelimit:form:*')),
+      ...(await valkey.keys('ratelimit:waitlist:*')),
     ];
     if (keys.length > 0) await valkey.del(...keys);
   }

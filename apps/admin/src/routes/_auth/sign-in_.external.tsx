@@ -73,11 +73,13 @@ function ExternalSignInPage(): JSX.Element {
     ? t('refused')
     : problemMeta(complete.error, 'reason') === 'email_not_verified'
       ? t('emailNotVerified')
-      : problemCodeOf(complete.error) === 'validation_error'
-        ? t('expired')
-        : problemCodeOf(complete.error) === 'provider_unavailable'
-          ? t('unreachable')
-          : describeFailure(complete.error);
+      : problemMeta(complete.error, 'reason') === 'by_invitation'
+        ? t('byInvitation')
+        : problemCodeOf(complete.error) === 'validation_error'
+          ? t('expired')
+          : problemCodeOf(complete.error) === 'provider_unavailable'
+            ? t('unreachable')
+            : describeFailure(complete.error);
   return (
     <AuthCard title={t('title')}>
       <Banner tone="danger" title={t('failedTitle')} description={reason} />

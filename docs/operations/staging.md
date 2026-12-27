@@ -200,6 +200,10 @@ Every day, and after every deployment, the server opens its own checkout as a sh
 
 `sudo storebuilder logs worker`, then `sudo storebuilder events status` and `events dead-letters`. One queue: the service behind it is slow or away (email: the relay; `search-index`: Meilisearch; `payments`: [payment anomalies](payment-anomalies.md)). Every queue: the worker is stuck; `sudo storebuilder restart`.
 
+## The database is slow
+
+`sudo storebuilder slow-queries` lists where its time goes since the counters began; `slow-queries --reset` starts them again, before a release for example. Statements over a second are in `sudo storebuilder logs postgres`. More: [answers are slow](service-levels.md#answers-are-slow).
+
 ## The search index falls behind
 
 The hourly check found differences and repaired them, more than once in three hours, so events do not reach the index. Look for `search.` in the worker's log and for dead letters (`sudo storebuilder events dead-letters`). When the cause is fixed: `sudo storebuilder platform search reindex --all`.

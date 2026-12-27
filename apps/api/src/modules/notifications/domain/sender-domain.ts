@@ -75,6 +75,7 @@ export function senderAddress(
   /** The platform's own domains: they and every name under them are refused. */
   platformDomains: readonly string[],
 ): Result<SenderAddress, AppError> {
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- the length is checked first, at most 254, and every label is bounded
   const address = input.trim().toLowerCase();
   const match = ADDRESS.exec(address);
   const domain = match?.[2];

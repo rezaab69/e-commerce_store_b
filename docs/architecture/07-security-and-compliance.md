@@ -218,6 +218,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Provider notification payloads · email log | 90 days | Deleted nightly (`scheduled.payment_nightly`, `scheduled.email_log_cleanup`) |
 | Messages of the contact form | 30 days | Deleted nightly with the email log |
 | Invitations · preview links of themes · sessions of platform staff | 90 days after they were accepted, revoked or expired · 30 days after they end · 30 days after they end | Deleted nightly (`scheduled.retention`) |
+| Addresses on the waiting list | 365 days after they asked, or were invited | Deleted nightly (`scheduled.retention`) |
 | Analytics events (raw) | 14 months; aggregates are kept | A month's partition dropped (`scheduled.retention`) |
 | Records of cookie consent | 2 years | Deleted nightly (`scheduled.consent_cleanup`) |
 | Visits under way (Valkey) · the daily salt of visitor pseudonyms | 30 minutes after the last page · 2 days | Expired; nobody can then tell whose a pseudonym was |

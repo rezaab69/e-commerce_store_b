@@ -13,9 +13,11 @@ import {
   primaryKey,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { citext } from '../columns.ts';
 import { users } from '../identity/index.ts';
 import { platformSchema } from '../schemas.ts';
 import { stores } from '../tenancy/index.ts';
@@ -271,5 +273,28 @@ export const onboardingEmails = platformSchema.table(
       'onboarding_emails_step_check',
       sql`step in ('welcome', 'first_product', 'launch', 'first_order')`,
     ),
+  ],
+);
+
+/**
+ * Who asked to be let in while sign-up is by invitation (P7.10.2), and who was. The address is that
+ * of somebody who has no account yet.
+ */
+export const waitlist = platformSchema.table(
+  'waitlist',
+  {
+    id: uuid().primaryKey(),
+    /** `pii`. */
+    email: citext().notNull(),
+    locale: text().notNull(),
+    askedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Null while they wait. */
+    invitedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('waitlist_email_key').on(table.email),
+    index('waitlist_waiting_idx')
+      .on(table.askedAt, table.id)
+      .where(sql`invited_at IS NULL`),
   ],
 );

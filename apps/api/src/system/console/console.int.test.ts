@@ -287,6 +287,9 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const { id, version } = await aTheme();
     return admin('PATCH', `/themes/${id}/versions/${version}`, { status: 'released', reason });
   },
+  listWaitlist: () => admin('GET', '/waitlist'),
+  inviteFromWaitlist: () =>
+    admin('POST', '/waitlist/invitations', { email: 'invited@example.test' }),
   listConsoleFlags: () => admin('GET', '/flags'),
   setConsoleFlag: () =>
     admin('PUT', '/flags/console.test', {

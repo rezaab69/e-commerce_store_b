@@ -77,7 +77,8 @@
       "flags": "Feature flags",
       "staff": "Staff",
       "auditLog": "Audit log",
-      "announcements": "Announcements"
+      "announcements": "Announcements",
+      "waitlist": "Waitlist"
     }
   },
   "metrics": {
@@ -468,5 +469,26 @@
     "end": "End",
     "endTitle": "End this announcement?",
     "endHelp": "It disappears from the admin at once. It cannot be shown again."
+  },
+  "waitlist": {
+    "title": "Waitlist",
+    "counts": "{waiting, plural, =0 {Nobody waits} one {# person waits} other {# people wait}}, {invited, number} invited so far.",
+    "inviteOne": "Invite an address",
+    "inviteOneHelp": "Whether they asked or not. Somebody who was invited before gets the email again.",
+    "inviteNext": "Invite the next",
+    "inviteNextHelp": "The longest waiting first. Each gets an email in their language.",
+    "howMany": "How many",
+    "email": "Email",
+    "language": "Language",
+    "languages": {
+      "en": "English",
+      "fa": "Persian"
+    },
+    "asked": "Asked",
+    "none": "Nobody waits.",
+    "closed": "Sign-up is by invitation",
+    "closedHelp": "Only invited addresses make an account. Turn the flag sign_up_by_invitation off to open to everybody.",
+    "open": "Anybody can sign up",
+    "openHelp": "The list has no effect. Turn the flag sign_up_by_invitation on to let in invited addresses alone."
   }
 }

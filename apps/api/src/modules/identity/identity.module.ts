@@ -29,6 +29,7 @@ import type { ExternalIdentityProvider, IdentityDependencies } from './applicati
 import { createIdentityUseCases, type IdentityUseCases } from './application/use-cases.ts';
 import { IDENTITY_USE_CASES } from './identity.tokens.ts';
 import { AccountCreationHooks } from './infrastructure/account-creation-hooks.ts';
+import { SignUpAdmission } from './infrastructure/sign-up-admission.ts';
 import { QueuedAccountEmailRequests } from './infrastructure/account-email-queue.ts';
 import {
   adminAccountLinks,
@@ -55,7 +56,7 @@ const EMAIL_QUEUE = Symbol('EMAIL_QUEUE');
 
 type SharedDependencies = Omit<
   IdentityDependencies,
-  'limiter' | 'emailRequests' | 'emailSender' | 'external' | 'staffExternal'
+  'admits' | 'limiter' | 'emailRequests' | 'emailSender' | 'external' | 'staffExternal'
 >;
 
 function sharedDependencies(
@@ -138,6 +139,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
     },
     EmailQueueCloser,
     AccountCreationHooks,
+    SignUpAdmission,
     SessionAuthenticator,
     IdentityAccounts,
     ConsoleIdentity,
@@ -155,6 +157,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
         AccountCreationHooks,
         UnitOfWork,
         SECRET_BOX,
+        SignUpAdmission,
       ],
       useFactory: (
         env: ApiEnv,
@@ -168,6 +171,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
         hooks: AccountCreationHooks,
         units: UnitOfWork,
         vault: SecretBox,
+        admission: SignUpAdmission,
       ): IdentityUseCases => {
         const providerFor = (app: string): ExternalIdentityProvider | null =>
           externalProvider(env, `${app.replace(/\/+$/, '')}/sign-in/external`, clock, (error) => {
@@ -178,6 +182,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
           });
         return createIdentityUseCases({
           ...sharedDependencies(env, db, clock, ids, hooks, units, vault),
+          admits: (email) => admission.admits(email),
           external: providerFor(env.ADMIN_URL),
           staffExternal: env.CONSOLE_URL === undefined ? null : providerFor(env.CONSOLE_URL),
           limiter: new ValkeyAttemptLimiter(
@@ -202,7 +207,13 @@ class EmailQueueCloser implements OnApplicationShutdown {
       },
     },
   ],
-  exports: [AccountCreationHooks, ConsoleIdentity, SessionAuthenticator, IdentityAccounts],
+  exports: [
+    AccountCreationHooks,
+    ConsoleIdentity,
+    IdentityAccounts,
+    SessionAuthenticator,
+    SignUpAdmission,
+  ],
 })
 export class IdentityModule {}
 
@@ -227,6 +238,7 @@ export class IdentityModule {}
         createIdentityUseCases({
           // Nobody signs up in the worker, so no hook is registered.
           ...sharedDependencies(env, db, clock, ids, new AccountCreationHooks(), units, vault),
+          admits: () => Promise.resolve(false),
           external: null,
           staffExternal: null,
           limiter: new InProcessAttemptLimiter(clock),

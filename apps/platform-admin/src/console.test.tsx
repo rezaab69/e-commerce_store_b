@@ -39,7 +39,10 @@ const closed = () =>
 
 describe('what a role sees', () => {
   it.each([
-    ['support', ['Figures', 'Stores', 'Organizations', 'Users', 'Visits', 'Announcements']],
+    [
+      'support',
+      ['Figures', 'Stores', 'Organizations', 'Users', 'Visits', 'Waitlist', 'Announcements'],
+    ],
     ['finance', ['Figures', 'Stores', 'Organizations', 'Users', 'Plans']],
     ['trust_safety', ['Figures', 'Stores', 'Organizations', 'Users', 'Abuse reports']],
   ] as const)('%s', async (role, pages) => {
@@ -445,6 +448,27 @@ describe('announcements (P7.9.5)', () => {
     await closed();
     expect(api.endAnnouncement).toHaveBeenCalledWith({
       params: { announcementId: IDS.announcement },
+    });
+  });
+});
+
+describe('the waitlist (P7.10.2)', () => {
+  it('shows who waits, and invites the next of them', async () => {
+    const { api, user } = renderConsole('/waitlist');
+    expect(await screen.findByText('2 people wait, 10 invited so far.')).toBeTruthy();
+    expect(screen.getByText('Sign-up is by invitation')).toBeTruthy();
+    expect(screen.getByText('sara@example.com')).toBeTruthy();
+    await act(user, 'Invite the next', { 'How many': '2' });
+    await closed();
+    expect(api.inviteFromWaitlist).toHaveBeenCalledWith({ body: { next: 2 } });
+  });
+
+  it('invites one address in its language', async () => {
+    const { api, user } = renderConsole('/waitlist');
+    await act(user, 'Invite an address', { Email: 'new@example.com' });
+    await closed();
+    expect(api.inviteFromWaitlist).toHaveBeenCalledWith({
+      body: { email: 'new@example.com', locale: 'en' },
     });
   });
 });

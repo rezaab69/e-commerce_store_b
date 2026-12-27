@@ -11,6 +11,7 @@ import {
   listImpersonations,
   listPlatformAuditLog,
   listPlatformStaff,
+  listWaitlist,
 } from '@sb/contracts';
 import { Badge, Button } from '@sb/ui';
 import { useMutation } from '@tanstack/react-query';
@@ -29,6 +30,7 @@ const PAGES = [
   { to: '/users', label: 'users', route: listConsoleUsers },
   { to: '/visits', label: 'visits', route: listImpersonations },
   { to: '/abuse-reports', label: 'abuseReports', route: listAbuseReports },
+  { to: '/waitlist', label: 'waitlist', route: listWaitlist },
   { to: '/announcements', label: 'announcements', route: listConsoleAnnouncements },
   { to: '/plans', label: 'plans', route: listConsolePlans },
   { to: '/themes', label: 'themes', route: listConsoleThemes },

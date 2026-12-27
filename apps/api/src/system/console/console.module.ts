@@ -12,7 +12,7 @@ import type { ApiEnv } from '../../env.ts';
 import { BillingModule } from '../../modules/billing/index.ts';
 import { IdentityModule } from '../../modules/identity/index.ts';
 import { FlagAdmin } from '../../modules/platform/application/flag-admin.ts';
-import { ConsoleSessionModule } from '../../modules/platform/index.ts';
+import { ConsoleSessionModule, PlatformModule } from '../../modules/platform/index.ts';
 import { PostgresFlagRepository } from '../../modules/platform/infrastructure/postgres-platform-repositories.ts';
 import { TenancyModule } from '../../modules/tenancy/index.ts';
 import { DEFAULT_THEME_SLUG } from '../../modules/themes/index.ts';
@@ -22,25 +22,26 @@ import { API_ENV, CACHE_INVALIDATION, CLOCK, DATABASE, VALKEY } from '../../runt
 import { Announcements } from '../announcements.ts';
 import { FunnelCounter } from '../funnel.ts';
 import { SecondFactorReset } from '../second-factor-reset.ts';
+import { Waitlist } from '../waitlist.ts';
 import { AbuseReports } from './abuse-reports.ts';
 import { AnnouncementsController } from './announcements.controller.ts';
 import { ConsoleChanges } from './console-changes.ts';
 import { ConsoleDirectory } from './console-directory.ts';
 import { ConsoleCustomersController } from './customers.controller.ts';
 import { Oversight } from './oversight.ts';
+import { CONSOLE_EMAIL_QUEUE } from './console.tokens.ts';
 import { ConsolePlatformController } from './platform.controller.ts';
 import { ReportAbuseController } from './report-abuse.controller.ts';
 import { SiteController } from './site.controller.ts';
 import { ThemeShelf } from './theme-shelf.ts';
 import { ConsoleTrustController } from './trust.controller.ts';
-
-const EMAIL_QUEUE = Symbol('CONSOLE_EMAIL_QUEUE');
+import { WaitlistController } from './waitlist.controller.ts';
 
 @Injectable()
 class EmailQueueCloser implements OnApplicationShutdown {
   readonly #queue: Queue;
 
-  constructor(@Inject(EMAIL_QUEUE) queue: Queue) {
+  constructor(@Inject(CONSOLE_EMAIL_QUEUE) queue: Queue) {
     this.#queue = queue;
   }
 
@@ -50,7 +51,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
 }
 
 @Module({
-  imports: [BillingModule, ConsoleSessionModule, IdentityModule, TenancyModule],
+  imports: [BillingModule, ConsoleSessionModule, IdentityModule, PlatformModule, TenancyModule],
   controllers: [
     ConsoleCustomersController,
     ConsoleTrustController,
@@ -58,11 +59,12 @@ class EmailQueueCloser implements OnApplicationShutdown {
     ReportAbuseController,
     AnnouncementsController,
     SiteController,
+    WaitlistController,
   ],
   providers: [
     ConsoleChanges,
     {
-      provide: EMAIL_QUEUE,
+      provide: CONSOLE_EMAIL_QUEUE,
       inject: [API_ENV],
       useFactory: (env: ApiEnv): Queue =>
         new Queue('email', producerQueueOptions(env, 'sb-api-console-email')),
@@ -70,7 +72,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
     EmailQueueCloser,
     {
       provide: SecondFactorReset,
-      inject: [DATABASE, EMAIL_QUEUE, CLOCK],
+      inject: [DATABASE, CONSOLE_EMAIL_QUEUE, CLOCK],
       useFactory: (db: RuntimeDatabase, queue: Queue, clock: Clock) =>
         new SecondFactorReset(db, queue, clock),
     },
@@ -88,6 +90,11 @@ class EmailQueueCloser implements OnApplicationShutdown {
       provide: Announcements,
       inject: [DATABASE],
       useFactory: (db: RuntimeDatabase) => new Announcements(db),
+    },
+    {
+      provide: Waitlist,
+      inject: [DATABASE],
+      useFactory: (db: RuntimeDatabase) => new Waitlist(db),
     },
     {
       provide: FunnelCounter,

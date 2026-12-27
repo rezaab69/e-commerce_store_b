@@ -5,7 +5,7 @@
 import { type AppError, appError, notFoundError, ok, type Result, validationError } from '@sb/core';
 
 import { normalizeEmail } from '../domain/account.ts';
-import { admitAttempt, INVALID_CREDENTIALS } from './outcomes.ts';
+import { admitAttempt, INVALID_CREDENTIALS, BY_INVITATION } from './outcomes.ts';
 import type {
   ExternalIdentityProvider,
   ExternalProfile,
@@ -108,10 +108,12 @@ export class ExternalSignIn {
     if (!visit.ok) return visit;
     const profile = await redeemed(visit.value.external, input.code, visit.value.request);
     if (!profile.ok) return profile;
+    const { email } = profile.value;
+    const invited = email !== null && (await this.#deps.admits(normalizeEmail(email)));
     // For an account made or taken over here: a password nobody knows, until one is chosen.
     const passwordHash = await hasher.hash(tokens.create().token);
     const user = await store.transaction((repositories) =>
-      this.#accountOf(repositories, profile.value, passwordHash),
+      this.#accountOf(repositories, profile.value, { invited, passwordHash }),
     );
     if (!user.ok) return user;
     if (user.value.status !== 'active') return { ok: false, error: INVALID_CREDENTIALS };
@@ -126,7 +128,7 @@ export class ExternalSignIn {
   async #accountOf(
     repositories: IdentityRepositories,
     profile: ExternalProfile,
-    passwordHash: string,
+    { invited, passwordHash }: { readonly invited: boolean; readonly passwordHash: string },
   ): Promise<Result<User, AppError>> {
     const { clock, ids, locales } = this.#deps;
     const { users, externalAccounts, sessions, secondFactors, audit } = repositories;
@@ -140,6 +142,9 @@ export class ExternalSignIn {
     }
     const now = clock.now();
     const email = normalizeEmail(profile.email);
+    if (!invited && (await users.findByEmail(email)) === null) {
+      return { ok: false, error: BY_INVITATION };
+    }
     const name = (profile.name ?? '').trim().slice(0, 100) || (email.split('@')[0] ?? email);
     const account = await users.insertIfAbsent({
       id: ids.next(),

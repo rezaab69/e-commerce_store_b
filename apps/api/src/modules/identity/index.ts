@@ -3,6 +3,7 @@
 export { IdentityModule, IdentityWorkerModule } from './identity.module.ts';
 export { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.ts';
 export { AccountCreationHooks } from './infrastructure/account-creation-hooks.ts';
+export { SignUpAdmission } from './infrastructure/sign-up-admission.ts';
 export { AccountEmailProcessor } from './interface/account-email.processor.ts';
 export { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 export { IdentityAccounts } from './interface/accounts.ts';

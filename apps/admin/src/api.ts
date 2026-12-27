@@ -48,6 +48,7 @@ import {
   TENANCY_ROUTES,
   THEME_PRESENCE,
   THEME_ROUTES,
+  WAITLIST_ROUTES,
 } from '@sb/contracts';
 import {
   type DataTag,
@@ -64,6 +65,7 @@ export const ADMIN_ROUTES = [
   ...TRUST_ROUTES,
   ...SITE_ROUTES,
   ...ANNOUNCEMENT_ROUTES,
+  ...WAITLIST_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,

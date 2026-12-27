@@ -436,6 +436,7 @@ export function identityTestbed(
       needsRehash: (stored) => stored.startsWith('legacy:'),
     },
     breached: { isBreached: (password) => Promise.resolve(password === BREACHED_PASSWORD) },
+    admits: (email) => Promise.resolve(!email.startsWith('uninvited')),
     bot: { verify: (response) => Promise.resolve(response === HUMAN) },
     limiter,
     tokens: {

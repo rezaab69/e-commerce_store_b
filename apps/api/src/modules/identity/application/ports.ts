@@ -430,6 +430,8 @@ export interface IdentityDependencies {
   readonly hasher: PasswordHasher;
   readonly breached: BreachedPasswordChecker;
   readonly bot: BotChallenge;
+  /** Whether an address may make an account, while the platform opens by steps (P7.10.2). */
+  readonly admits: (email: string) => Promise<boolean>;
   readonly limiter: AttemptLimiter;
   readonly tokens: SecretTokens;
   readonly vault: SecretVault;

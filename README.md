@@ -2,7 +2,7 @@
 
 A multi-tenant platform for building and running professional online stores: merchants choose a theme, customize it visually, add products, connect payments and shipping, attach a domain, and sell. "StoreBuilder" is a working title.
 
-**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton), P0-WP4 (database foundation), P0-WP5 (front-end skeletons) and P0-WP6 (continuous integration and quality gates) are complete (2026-11-21). Next step: work package **P0-WP7**.
+**Status:** Phases 0 to 7 are built. What is still open in each, and what comes next, is in the [implementation checklist](docs/delivery/02-implementation-checklist.md); what has to happen before the platform opens to the public is in [go-live](docs/operations/go-live.md).
 
 ## Documentation
 

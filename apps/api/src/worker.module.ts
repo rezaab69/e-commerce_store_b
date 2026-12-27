@@ -144,6 +144,7 @@ import { RuntimeModule } from './runtime/runtime.module.ts';
 import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
 import { OnboardingEmailProcessor, OnboardingRoundProcessor } from './system/onboarding.ts';
+import { WaitlistInvitationProcessor } from './system/waitlist-emails.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { PaymentIntegrityProcessor } from './system/payment-integrity.ts';
 import { PlatformMetricsProcessor } from './system/platform-metrics.ts';
@@ -299,6 +300,7 @@ export class WorkerModule {
             RetentionProcessor,
             TrustSignalsProcessor,
             StoreDeletionProcessor,
+            WaitlistInvitationProcessor,
           ],
           useFactory: (...processors: JobProcessor[]): JobProcessor[] => processors,
         },

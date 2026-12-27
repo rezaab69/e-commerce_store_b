@@ -2,7 +2,12 @@
 // recorded in the platform's audit log, reads too, so nothing here fetches ahead or in the
 // background: a page asks when somebody opens it.
 import { type ApiClient, createApiClient } from '@sb/api-client';
-import { CONSOLE_ACCOUNT_ROUTES, CONSOLE_ANNOUNCEMENT_ROUTES, CONSOLE_ROUTES } from '@sb/contracts';
+import {
+  CONSOLE_ACCOUNT_ROUTES,
+  CONSOLE_ANNOUNCEMENT_ROUTES,
+  CONSOLE_ROUTES,
+  CONSOLE_WAITLIST_ROUTES,
+} from '@sb/contracts';
 import {
   type DataTag,
   type DefaultError,
@@ -14,6 +19,7 @@ export const PLATFORM_ROUTES = [
   ...CONSOLE_ACCOUNT_ROUTES,
   ...CONSOLE_ROUTES,
   ...CONSOLE_ANNOUNCEMENT_ROUTES,
+  ...CONSOLE_WAITLIST_ROUTES,
 ] as const;
 
 export type ConsoleApi = ApiClient<typeof PLATFORM_ROUTES>;

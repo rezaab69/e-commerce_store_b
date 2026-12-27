@@ -435,6 +435,13 @@
       "when": 1798343332601,
       "tag": "0061_announcements",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798363179975,
+      "tag": "0062_waitlist",
+      "breakpoints": true
     }
   ]
 }

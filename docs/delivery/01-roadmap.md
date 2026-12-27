@@ -114,6 +114,18 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 - [ ] Privacy tooling, legal documents and the PCI evidence pack are complete.
 - [ ] Decisions D4, D5 and D6 are final.
 
+**State on 2026-12-27 (end of P7's packages): not passed.** It follows M1 and M2, which are open too. What only people and servers can add is listed, with who does it, in [go-live](../operations/go-live.md).
+
+| Criterion | State |
+| --- | --- |
+| Go-live checklist | **Open:** most items need production or a signature |
+| Journeys J9 and J10 | `billing.spec.ts` and `console.spec.ts` run in every pull request; late payment, suspension and coming back in `store-lifecycle.int.test.ts`, with dates moved back |
+| Load, soak and fault tests | Fault tests run in every pull request. **Open:** the design capacity was not reached on the one small machine measured ([capacity report](../operations/load-baseline.md#capacity-report)) |
+| SLOs for 30 days | **Open:** measured and alerted on; needs the beta |
+| Penetration test, accessibility audit | **Open:** need people from outside |
+| Privacy tooling, legal documents, PCI evidence | The tooling and the evidence exist; **open:** counsel has not read the documents |
+| Decisions D4, D5, D6 | D6 is final. **Open:** the prices of D5 are placeholders; D4 needs the domains |
+
 ### M4 — Ecosystem (end of P8)
 
 - [ ] A third party has built a working integration using only public documentation.

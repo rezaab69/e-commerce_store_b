@@ -19,6 +19,7 @@ import { Route as ConsolePlansRouteImport } from './routes/_console/plans';
 import { Route as ConsoleStaffRouteImport } from './routes/_console/staff';
 import { Route as ConsoleThemesRouteImport } from './routes/_console/themes';
 import { Route as ConsoleVisitsRouteImport } from './routes/_console/visits';
+import { Route as ConsoleWaitlistRouteImport } from './routes/_console/waitlist';
 import { Route as SignInExternalRouteImport } from './routes/sign-in_.external';
 import { Route as ConsoleAbuseReportsIndexRouteImport } from './routes/_console/abuse-reports/index';
 import { Route as ConsoleAbuseReportsReportIdRouteImport } from './routes/_console/abuse-reports/$reportId';
@@ -76,6 +77,11 @@ const ConsoleThemesRoute = ConsoleThemesRouteImport.update({
 const ConsoleVisitsRoute = ConsoleVisitsRouteImport.update({
   id: '/visits',
   path: '/visits',
+  getParentRoute: () => ConsoleRoute,
+} as any);
+const ConsoleWaitlistRoute = ConsoleWaitlistRouteImport.update({
+  id: '/waitlist',
+  path: '/waitlist',
   getParentRoute: () => ConsoleRoute,
 } as any);
 const SignInExternalRoute = SignInExternalRouteImport.update({
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/staff': typeof ConsoleStaffRoute;
   '/themes': typeof ConsoleThemesRoute;
   '/visits': typeof ConsoleVisitsRoute;
+  '/waitlist': typeof ConsoleWaitlistRoute;
   '/sign-in/external': typeof SignInExternalRoute;
   '/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
   '/organizations/$orgId': typeof ConsoleOrganizationsOrgIdRoute;
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/staff': typeof ConsoleStaffRoute;
   '/themes': typeof ConsoleThemesRoute;
   '/visits': typeof ConsoleVisitsRoute;
+  '/waitlist': typeof ConsoleWaitlistRoute;
   '/sign-in/external': typeof SignInExternalRoute;
   '/': typeof ConsoleIndexRoute;
   '/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/_console/staff': typeof ConsoleStaffRoute;
   '/_console/themes': typeof ConsoleThemesRoute;
   '/_console/visits': typeof ConsoleVisitsRoute;
+  '/_console/waitlist': typeof ConsoleWaitlistRoute;
   '/sign-in_/external': typeof SignInExternalRoute;
   '/_console/': typeof ConsoleIndexRoute;
   '/_console/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/themes'
     | '/visits'
+    | '/waitlist'
     | '/sign-in/external'
     | '/abuse-reports/$reportId'
     | '/organizations/$orgId'
@@ -221,6 +231,7 @@ export interface FileRouteTypes {
     | '/staff'
     | '/themes'
     | '/visits'
+    | '/waitlist'
     | '/sign-in/external'
     | '/'
     | '/abuse-reports/$reportId'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/_console/staff'
     | '/_console/themes'
     | '/_console/visits'
+    | '/_console/waitlist'
     | '/sign-in_/external'
     | '/_console/'
     | '/_console/abuse-reports/$reportId'
@@ -332,6 +344,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleVisitsRouteImport;
       parentRoute: typeof ConsoleRoute;
     };
+    '/_console/waitlist': {
+      id: '/_console/waitlist';
+      path: '/waitlist';
+      fullPath: '/waitlist';
+      preLoaderRoute: typeof ConsoleWaitlistRouteImport;
+      parentRoute: typeof ConsoleRoute;
+    };
     '/sign-in_/external': {
       id: '/sign-in_/external';
       path: '/sign-in/external';
@@ -406,6 +425,7 @@ interface ConsoleRouteChildren {
   ConsoleStaffRoute: typeof ConsoleStaffRoute;
   ConsoleThemesRoute: typeof ConsoleThemesRoute;
   ConsoleVisitsRoute: typeof ConsoleVisitsRoute;
+  ConsoleWaitlistRoute: typeof ConsoleWaitlistRoute;
   ConsoleIndexRoute: typeof ConsoleIndexRoute;
   ConsoleAbuseReportsReportIdRoute: typeof ConsoleAbuseReportsReportIdRoute;
   ConsoleOrganizationsOrgIdRoute: typeof ConsoleOrganizationsOrgIdRoute;
@@ -425,6 +445,7 @@ const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleThemesRoute: ConsoleThemesRoute,
   ConsoleVisitsRoute: ConsoleVisitsRoute,
+  ConsoleWaitlistRoute: ConsoleWaitlistRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
   ConsoleAbuseReportsReportIdRoute: ConsoleAbuseReportsReportIdRoute,
   ConsoleOrganizationsOrgIdRoute: ConsoleOrganizationsOrgIdRoute,

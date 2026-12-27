@@ -1,0 +1,1 @@
+export const CONSOLE_EMAIL_QUEUE = Symbol('CONSOLE_EMAIL_QUEUE');

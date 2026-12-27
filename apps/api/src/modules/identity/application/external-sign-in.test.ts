@@ -58,6 +58,20 @@ describe('sign-in at an external identity provider (IDN-010)', () => {
     expect(w.store.externalAccounts.size).toBe(1);
   });
 
+  it('makes no account for an address without an invitation, and still knows those that have one', async () => {
+    profile = { ...ADA, email: 'uninvited@example.com' };
+    expect(await visit()).toMatchObject({
+      ok: false,
+      error: { code: 'forbidden', meta: { reason: 'by_invitation' } },
+    });
+    expect(w.store.users.size).toBe(0);
+
+    profile = ADA;
+    const { user } = unwrap(await visit());
+    profile = { ...ADA, email: 'uninvited@example.com' };
+    expect(unwrap(await visit()).user.id).toBe(user.id);
+  });
+
   it('knows the account by its subject, not by an address that changed hands', async () => {
     const { user } = unwrap(await visit());
     profile = { ...ADA, email: 'other@example.com' };

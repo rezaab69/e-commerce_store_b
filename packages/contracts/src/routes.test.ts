@@ -100,6 +100,7 @@ describe('ROUTE_CONTRACTS', () => {
       'endAnnouncement',
       'endImpersonation',
       'fileAbuseReport',
+      'inviteFromWaitlist',
       'publishAnnouncement',
       'resetUserMfa',
       'startImpersonation',

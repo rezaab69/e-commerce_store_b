@@ -31,6 +31,11 @@ export const MFA_REQUIRED = appError(
   'Enter the code of your authenticator app to finish signing in.',
 );
 
+/** While the platform opens by steps; the admin offers the waitlist (P7.10.2). */
+export const BY_INVITATION = appError('forbidden', 'New accounts are by invitation for now.', {
+  meta: { reason: 'by_invitation' },
+});
+
 /** Sensitive actions; `method` is what the person has to enter. */
 export function reauthenticationRequired(user: { readonly hasSecondFactor: boolean }): AppError {
   return appError('reauthentication_required', 'Confirm that it is you to do this.', {

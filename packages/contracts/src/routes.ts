@@ -49,6 +49,7 @@ import { LEGAL_ROUTES } from './legal.ts';
 import { BILLING_ROUTES } from './billing.ts';
 import { CONSOLE_ACCOUNT_ROUTES } from './console-account.ts';
 import { CONSOLE_ROUTES } from './console.ts';
+import { CONSOLE_WAITLIST_ROUTES, WAITLIST_ROUTES } from './waitlist.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -80,6 +81,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...TRUST_ROUTES,
   ...SITE_ROUTES,
   ...ANNOUNCEMENT_ROUTES,
+  ...WAITLIST_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,
@@ -114,4 +116,5 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CONSOLE_ACCOUNT_ROUTES,
   ...CONSOLE_ROUTES,
   ...CONSOLE_ANNOUNCEMENT_ROUTES,
+  ...CONSOLE_WAITLIST_ROUTES,
 ]);

@@ -6,7 +6,7 @@ import type { Exception, TimeInput } from '@opentelemetry/api';
 import type { Span, SpanProcessor } from '@opentelemetry/sdk-trace';
 
 /** What a span can record of any thrown value. */
-export function recordable(thrown: unknown): Exception {
+function recordable(thrown: unknown): Exception {
   if (typeof thrown === 'string' && thrown !== '') return thrown;
   if (thrown instanceof Error) return thrown;
   // Not its content, which nobody has checked for personal data.

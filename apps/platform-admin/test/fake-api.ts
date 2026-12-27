@@ -235,6 +235,27 @@ const DEFAULTS: Answers = {
     Promise.resolve({
       data: [ANNOUNCEMENT],
     }),
+  listWaitlist: () =>
+    Promise.resolve({
+      byInvitation: true,
+      waiting: 2,
+      invited: 10,
+      data: [
+        {
+          email: 'sara@example.com',
+          locale: 'fa',
+          askedAt: '2026-12-20T10:00:00.000Z',
+          invitedAt: null,
+        },
+        {
+          email: 'ada@example.com',
+          locale: 'en',
+          askedAt: '2026-12-21T10:00:00.000Z',
+          invitedAt: null,
+        },
+      ],
+    }),
+  inviteFromWaitlist: () => Promise.resolve({ invited: 2 }),
   publishAnnouncement: () => Promise.resolve(ANNOUNCEMENT),
   endAnnouncement: () => Promise.resolve(ANNOUNCEMENT),
   listImpersonations: () =>

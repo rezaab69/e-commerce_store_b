@@ -47,3 +47,16 @@ describe('a connection with a time limit', () => {
     expect(await answers()).toBe(1);
   });
 });
+
+describe('a transaction that cannot begin', () => {
+  it('gives its connection back: each failover would cost one for good', async () => {
+    // As when the connection ended just before; the database refuses this `begin` every time.
+    const refused = limited.db.transaction(() => Promise.resolve(), {
+      isolationLevel: 'nonsense' as 'serializable',
+    });
+    await expect(refused).rejects.toThrow();
+    // The pool has one connection.
+    expect(await answers()).toBe(1);
+    expect(limited.pool.idleCount).toBe(1);
+  });
+});
