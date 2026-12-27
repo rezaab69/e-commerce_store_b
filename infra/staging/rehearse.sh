@@ -96,7 +96,9 @@ title "The console of the platform's staff"
 echo ok
 
 title "The platform's own site"
-[ "$(ask staging.example.com /)" = 200 ]
+# An address without a language leads to one with it.
+[ "$(ask staging.example.com /)" = 307 ]
+[ "$(ask staging.example.com /en)" = 200 ]
 [ "$(ask staging.example.com /fa/pricing)" = 200 ]
 [ "$(ask staging.example.com /.well-known/security.txt)" = 200 ]
 echo ok
