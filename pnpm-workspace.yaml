@@ -112,7 +112,7 @@ catalog:
   imapflow: 2.15.1
   import-in-the-middle: 3.7.1
   image-size: 2.3.0
-  intl-messageformat: 12.2.1
+  intl-messageformat: 13.0.0
   ioredis: 6.1.1
   jsdom: 31.0.1
   knip: 6.53.0
