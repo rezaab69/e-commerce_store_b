@@ -78,7 +78,7 @@ services:
       test: [CMD, curl, --fail, --silent, http://localhost:9000/health/ready]
 
   imgproxy:
-    image: darthsim/imgproxy:v4.0.24
+    image: darthsim/imgproxy:v4.0.27
     environment:
       IMGPROXY_KEY: ${SB_IMGPROXY_KEY:?use the pnpm infra commands}
       IMGPROXY_SALT: ${SB_IMGPROXY_SALT:?use the pnpm infra commands}
