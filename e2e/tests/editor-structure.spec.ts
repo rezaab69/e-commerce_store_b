@@ -100,7 +100,9 @@ test('a home page is built from an empty template using only the keyboard', asyn
   await tabTo(page, 'Actions for Rich text');
   await page.keyboard.press('Enter');
   await chooseItem(page, 'Rename');
-  await expect(page.getByRole('dialog', { name: 'Rename Rich text' })).toBeVisible();
+  const rename = page.getByRole('dialog', { name: 'Rename Rich text' });
+  // Ready to type into: a letter typed before that is lost.
+  await expect(rename.getByRole('textbox')).toBeFocused();
   await page.keyboard.type('Our story');
   await page.keyboard.press('Enter');
   await expect(said).toHaveText('Now called Our story');

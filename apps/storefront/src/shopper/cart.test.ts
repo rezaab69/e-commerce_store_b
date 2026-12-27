@@ -250,7 +250,7 @@ describe('who may change a cart (security §6.3)', () => {
     [{ host: 'lamps.example' }, false],
     [{}, false],
   ])('%j: %s', (headers, allowed) => {
-    expect(isSameOrigin(new Headers(headers as Record<string, string>))).toBe(allowed);
+    expect(isSameOrigin(new Headers(headers))).toBe(allowed);
   });
 
   it('is no other origin’s page: the API is not asked', async () => {
