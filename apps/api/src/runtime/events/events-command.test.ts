@@ -41,6 +41,7 @@ function world(letters: (DeadLetter & { readonly id: string })[] = [letter]): {
         },
         discard: (id) => Promise.resolve(known(id)),
       },
+      republish: (hours) => Promise.resolve(hours * 10),
       print: (line) => lines.push(line),
     },
   };
@@ -80,6 +81,16 @@ describe('pnpm events', () => {
     expect(await runEventsCommand(['retry', 'nothing'], deps)).toBe(1);
     expect(retried).toEqual([letter.id, letter.id, 'nothing']);
     expect(lines.at(-1)).toBe('No dead letter nothing.');
+  });
+
+  it('publishes lost events again, of a week at most', async () => {
+    const { deps, lines } = world();
+
+    expect(await runEventsCommand(['republish', '2'], deps)).toBe(0);
+    expect(lines).toEqual(['20 events are published again.']);
+    for (const hours of [undefined, '0', '1.5', '169', 'all']) {
+      expect(await runEventsCommand(['republish', hours ?? ''], deps)).toBe(2);
+    }
   });
 
   it('discards a dead letter', async () => {

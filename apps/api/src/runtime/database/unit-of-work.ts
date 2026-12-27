@@ -7,10 +7,12 @@ import { Inject, Injectable } from '@nestjs/common';
 import { invariant } from '@sb/core';
 import { type RuntimeDatabase, type TenantTransaction, withStore } from '@sb/db';
 
+import type { ApiEnv } from '../../env.ts';
 import { annotateCorrelation } from '../correlation.ts';
 import type { StoreContext } from '../tenant/store-context.ts';
-import { DATABASE } from '../tokens.ts';
+import { API_ENV, DATABASE } from '../tokens.ts';
 import { asControlTransaction, type ControlTransaction } from './control-transaction.ts';
+import { StoreShares } from './store-shares.ts';
 import { createTenantScope, type TenantScope } from './tenant-repository.ts';
 
 interface OpenUnit {
@@ -25,9 +27,15 @@ const units = new AsyncLocalStorage<OpenUnit>();
 @Injectable()
 export class UnitOfWork {
   readonly #db: RuntimeDatabase;
+  readonly #shares: StoreShares;
 
-  constructor(@Inject(DATABASE) db: RuntimeDatabase) {
+  constructor(
+    @Inject(DATABASE) db: RuntimeDatabase,
+    @Inject(API_ENV) env: Pick<ApiEnv, 'DATABASE_POOL_MAX'>,
+  ) {
     this.#db = db;
+    // Half of the connections: whatever one store does, the others have the rest.
+    this.#shares = new StoreShares(Math.ceil(env.DATABASE_POOL_MAX / 2));
   }
 
   /**
@@ -47,8 +55,10 @@ export class UnitOfWork {
     // Logs, spans and error reports from here on name the store (system architecture §7.3).
     annotateCorrelation({ storeId: context.storeId });
     const afterCommit: (() => Promise<void>)[] = [];
-    const result = await withStore(this.#db, context.storeId, (transaction) =>
-      units.run({ scope: createTenantScope(context, transaction), transaction, afterCommit }, fn),
+    const result = await this.#shares.run(context.storeId, () =>
+      withStore(this.#db, context.storeId, (transaction) =>
+        units.run({ scope: createTenantScope(context, transaction), transaction, afterCommit }, fn),
+      ),
     );
     for (const work of afterCommit) await work();
     return result;

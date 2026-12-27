@@ -17,7 +17,9 @@ export interface ConnectionOptions {
   /** Shown in `pg_stat_activity`, for example `sb-api`. */
   readonly applicationName: string;
   readonly maxConnections?: number;
-  /** An idle connection that fails reports here; without a listener it would end the process. */
+  /** Ends a statement, or a transaction that does nothing, after so long: it holds a connection. */
+  readonly statementTimeoutMs?: number;
+  /** A connection that fails outside a query reports here, whether it is idle or in use. */
   readonly onIdleError: (error: Error) => void;
 }
 
@@ -34,8 +36,25 @@ export function openPool(options: ConnectionOptions): Pool {
     max: options.maxConnections ?? 10,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    ...(options.statementTimeoutMs === undefined
+      ? {}
+      : {
+          statement_timeout: options.statementTimeoutMs,
+          idle_in_transaction_session_timeout: options.statementTimeoutMs,
+        }),
   });
-  pool.on('error', options.onIdleError);
+  // Without a listener, the error of a connection ends the process. The pool listens to those that
+  // are idle; one that the server ends inside a transaction, between two queries, has nobody.
+  const reported = new WeakSet<Error>();
+  const report = (error: Error): void => {
+    if (reported.has(error)) return;
+    reported.add(error);
+    options.onIdleError(error);
+  };
+  pool.on('error', report);
+  pool.on('connect', (client) => {
+    client.on('error', report);
+  });
   return pool;
 }
 

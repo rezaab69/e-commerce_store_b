@@ -1,0 +1,101 @@
+# What each alert of slo.yaml fires on, and what it leaves alone (`pnpm alerts:check`).
+rule_files:
+  - slo.yaml
+evaluation_interval: 1m
+
+tests:
+  - name: a storefront that fails one request in fifty pages within the hour, and stops when it recovers
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/storefront", http_route="/products/[handle]", http_response_status_code="200"}'
+        values: '0+600x240'
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/storefront", http_route="/products/[handle]", http_response_status_code="500"}'
+        values: '0x60 0+12x60 720x120'
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/api", http_route="/admin/v1/me", http_response_status_code="200"}'
+        values: '0+100x240'
+    alert_rule_test:
+      - eval_time: 60m
+        alertname: ErrorBudgetBurnsFast
+        exp_alerts: []
+      - eval_time: 119m
+        alertname: ErrorBudgetBurnsFast
+        exp_alerts:
+          - exp_labels: { severity: page, slo: storefront }
+            exp_annotations:
+              summary: 1.897% of the requests of the storefront failed in the last hour.
+              runbook: docs/operations/service-levels.md#the-error-budget-burns
+      # Ten minutes after the last failure the short window is clean.
+      - eval_time: 131m
+        alertname: ErrorBudgetBurnsFast
+        exp_alerts: []
+
+  - name: a checkout that always fails a little is a ticket
+    interval: 5m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/api", http_route="/storefront/v1/checkout/complete", http_response_status_code="200"}'
+        values: '0+999x1000'
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/api", http_route="/storefront/v1/checkout/complete", http_response_status_code="503"}'
+        values: '0+1x1000'
+    alert_rule_test:
+      - eval_time: 80h
+        alertname: ErrorBudgetBurnsSlowly
+        exp_alerts:
+          - exp_labels: { severity: ticket, slo: checkout }
+            exp_annotations:
+              summary: At this pace the checkout misses its objective this month.
+              runbook: docs/operations/service-levels.md#the-error-budget-burns
+      - eval_time: 80h
+        alertname: ErrorBudgetBurnsFast
+        exp_alerts: []
+
+  - name: nothing is said of a server that nobody asks, or of one failure among a few requests
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/storefront", http_route="/", http_response_status_code="200"}'
+        values: '0+1x240'
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/storefront", http_route="/", http_response_status_code="500"}'
+        values: '0x100 1x140'
+    alert_rule_test:
+      - eval_time: 110m
+        alertname: ErrorBudgetBurnsFast
+        exp_alerts: []
+      - eval_time: 110m
+        alertname: PagesAreSlow
+        exp_alerts: []
+
+  - name: events that wait page
+    interval: 1m
+    input_series:
+      - series: 'sb_outbox_lag_seconds{instance="worker-1"}'
+        values: '2x10 90x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: EventsWait
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: EventsWait
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: 'An event has waited for 1m 30s: orders, emails and the search fall behind.'
+              runbook: docs/operations/service-levels.md#events-wait
+
+  - name: pages that take a second are a ticket
+    interval: 1m
+    input_series:
+      - series: 'http_server_request_duration_seconds_count{job="storebuilder/storefront", http_route="/", http_response_status_code="200"}'
+        values: '0+60x60'
+      - series: 'http_server_request_duration_seconds_bucket{job="storebuilder/storefront", http_route="/", http_response_status_code="200", le="0.5"}'
+        values: '0+30x60'
+      - series: 'http_server_request_duration_seconds_bucket{job="storebuilder/storefront", http_route="/", http_response_status_code="200", le="1"}'
+        values: '0+57x60'
+      - series: 'http_server_request_duration_seconds_bucket{job="storebuilder/storefront", http_route="/", http_response_status_code="200", le="+Inf"}'
+        values: '0+60x60'
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: PagesAreSlow
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: Storefront pages take 1000ms at the 95th percentile.
+              runbook: docs/operations/service-levels.md#answers-are-slow

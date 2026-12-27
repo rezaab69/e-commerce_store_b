@@ -45,6 +45,8 @@ const apiEnvSchema = z.object({
   /** Connects as `sb_runtime`, the role that cannot bypass row-level security (data model §1.1). */
   DATABASE_URL: envUrl({ protocols: ['postgres', 'postgresql'] }),
   DATABASE_POOL_MAX: envInteger({ min: 1, max: 100 }).default(10),
+  /** A query of the runtime role that takes longer is ended, before it takes every connection. */
+  DATABASE_STATEMENT_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(60_000),
   /**
    * Connects as `sb_system`, which bypasses row-level security, for the worker's system jobs such
    * as partition maintenance (data model §1.1). Only the worker needs it, and it refuses to start

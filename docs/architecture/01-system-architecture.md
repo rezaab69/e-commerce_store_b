@@ -214,6 +214,7 @@ modules/catalog/
 - Rate limits per store and per client on every API surface.
 - Per-store concurrency caps on background work (imports, exports, bulk edits, webhook deliveries).
 - Query timeouts and result limits; no unbounded list endpoints.
+- **Database connections:** a store holds at most half of a process's pool (`StoreShares` in the unit of work). What it asks beyond that waits up to five seconds for its own turn, and is then answered 429. A rate limit alone does not do this: requests within the limit filled the pool and made every other store wait (measured in [load baselines](../operations/load-baseline.md#noisy-neighbor)).
 - Per-store metrics (requests, queue time, database time) so a noisy store is visible.
 
 ### 7.6 Cell-ready rules

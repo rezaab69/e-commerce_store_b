@@ -55,10 +55,11 @@ class DatabaseCloser implements OnApplicationShutdown {
           url: env.DATABASE_URL,
           applicationName: 'sb-api',
           maxConnections: env.DATABASE_POOL_MAX,
+          statementTimeoutMs: env.DATABASE_STATEMENT_TIMEOUT_MS,
           onIdleError: (error) => {
             logger.error(
               { event: 'database.client_error', err: error },
-              'An idle database client failed',
+              'A database connection failed outside a query',
             );
           },
         }),

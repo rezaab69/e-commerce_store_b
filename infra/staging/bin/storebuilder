@@ -12,6 +12,7 @@
 #   storebuilder platform <…>        the platform's command line (also: events, flags)
 #   storebuilder backup              a full copy of the database, the uploads and the settings
 #   storebuilder restore <…>         see restore --help
+#   storebuilder slow-queries        where the database's time goes, since the last look with --reset
 #   storebuilder logs <service>      follow api, worker, storefront, web, admin, platform-admin, postgres, edge, …
 set -euo pipefail
 
@@ -680,6 +681,25 @@ checkout_page() {
   [ "$sound" = 1 ]
 }
 
+# Statements have no values in them: pg_stat_statements replaces each by a number.
+slow_queries() {
+  load_site
+  local ask=(platform exec -T postgres psql --username=postgres --dbname=storebuilder --no-psqlrc)
+  "${ask[@]}" --quiet --command 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
+  if [ "${1:-}" = --reset ]; then
+    "${ask[@]}" --quiet --command 'SELECT pg_stat_statements_reset()' >/dev/null
+    say "Counting from now"
+    return
+  fi
+  "${ask[@]}" --command "
+    SELECT round(total_exec_time / 1000) AS seconds,
+           round(100 * total_exec_time / sum(total_exec_time) OVER ()) AS percent,
+           calls, round(mean_exec_time::numeric, 1) AS mean_ms, round(max_exec_time) AS max_ms,
+           left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
+      FROM pg_stat_statements
+     ORDER BY total_exec_time DESC LIMIT 20"
+}
+
 logs() {
   load_site
   local slot commit service=${1:-}
@@ -699,6 +719,7 @@ if [ $# -gt 0 ]; then shift; fi
 case $command in
   deploy | rollback | restart | status | check | logs | backup | restore | watch) "$command" "$@" ;;
   checkout-page) checkout_page ;;
+  slow-queries) slow_queries "$@" ;;
   platform) in_worker platform "$@" ;;
   events | flags) in_worker "$command" "$@" ;;
   *)

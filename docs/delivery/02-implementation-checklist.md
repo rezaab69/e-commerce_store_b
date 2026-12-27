@@ -2492,13 +2492,22 @@ Notes:
 **Depends on:** P6 · **Spec:** [Infrastructure §9–12][infra] · [Testing §8][test]
 
 - [ ] P7.7.1 — Load and soak tests at design capacity (NFR-SCAL-01, NFR-SCAL-02); capacity report
-- [ ] P7.7.2 — Noisy-neighbor tests; per-store limits tuned
-- [ ] P7.7.3 — Autoscaling; connection pooling; index review; slow-query monitoring; read replica for reports
+- [x] P7.7.2 — Noisy-neighbor tests; per-store limits tuned
+- [x] P7.7.3 — Autoscaling; connection pooling; index review; slow-query monitoring; read replica for reports
 - [ ] P7.7.4 — Restore and disaster-recovery drills meeting the recovery objectives
 - [ ] P7.7.5 — Fault-injection day covering every dependency
 - [ ] P7.7.6 — SLO dashboards, burn-rate alerts, round-the-clock on-call, incident process, public status page
 - [ ] P7.7.7 — All runbooks written and exercised
 - [ ] Verify — SLOs are met for 30 consecutive days during the beta
+
+**Notes:**
+
+- **What is open needs servers and people.** P7.7.1: the runs exist (`pnpm load:checkout`, `load:noisy`, `load:soak`, `load:storefront`), but the only machine measured is small and shared, so the design capacity is **not demonstrated**; the [capacity report](../operations/load-baseline.md#capacity-report) says what was. P7.7.4: restores are rehearsed on one machine (`infra/staging/rehearse.sh`), not on staging. P7.7.5: the tests cover the database, Valkey, search, payment providers and the mail server; storage and the worker, and the day itself, are drills on staging. P7.7.6: the dashboard, the burn-rate alerts and the incident process exist; who is on call and where the status page lives are for the owner. P7.7.7: every runbook is written; they are not exercised. All of it is in [go-live](../operations/go-live.md#2-drills-before-the-opening).
+- **A busy store took the others with it** (P7.7.2, found by the first run of `load:noisy`): the requests that its rate limit allows held every database connection. A store now holds at most half of a process's (`StoreShares`): beside a flood, another store's p95 went from 3.9 s to 0.24 s; 0.2 s is the target.
+- **A connection that PostgreSQL ends inside a transaction, between two queries, ended the whole process**, as a failover would. Every connection's errors are listened to now (`connection.int.test.ts`).
+- **A search engine that is too slow could end the API's process**: its client aborts with a symbol, which the tracing SDK cannot put into a text. Every span now takes any thrown value (`SafeExceptionProcessor` in `@sb/telemetry`).
+- **Publishing the outbox again after the queues were lost** (infrastructure §10) did not work: each event waited for the one before it, which was lost too. `pnpm events republish <hours>` starts the streams again as well.
+- **P7.7.3 as built:** pools, a time limit on statements, `storebuilder slow-queries`, and the review of the indexes, which added none. Autoscaling, a pooler and a read replica are not built, with what would change that, in infrastructure §11 (one server, ADR-023).
 
 ### P7-WP8 — Security hardening and trust & safety
 

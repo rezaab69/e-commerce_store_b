@@ -1,9 +1,10 @@
-// Valkey as its clients see it when the network fails (P4.12.2): a TCP proxy in front of the test
-// container that can refuse connections, as when the server is down, or hold them without an answer,
-// as when packets are lost.
+// A service as its clients see it when the network fails (P4.12.2, P7.7.5): a TCP proxy in front of
+// a test container that can refuse connections, as when the server is down, or hold them without an
+// answer, as when packets are lost.
 import { connect, createServer, type Socket } from 'node:net';
 
-export interface ValkeyProxy {
+export interface FaultProxy {
+  /** The address of the service with the proxy's host and port. */
   readonly url: string;
   /** Ends every connection and refuses new ones. */
   cut(): Promise<void>;
@@ -13,7 +14,7 @@ export interface ValkeyProxy {
   close(): Promise<void>;
 }
 
-export async function startValkeyProxy(target: string): Promise<ValkeyProxy> {
+export async function startFaultProxy(target: string): Promise<FaultProxy> {
   const { hostname, port } = new URL(target);
   const sockets = new Set<Socket>();
   let isFrozen = false;
@@ -50,8 +51,11 @@ export async function startValkeyProxy(target: string): Promise<ValkeyProxy> {
   await listen(0);
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('The proxy has no port');
+  const proxied = new URL(target);
+  proxied.hostname = '127.0.0.1';
+  proxied.port = String(address.port);
   return {
-    url: `redis://127.0.0.1:${String(address.port)}`,
+    url: proxied.href,
     cut: stop,
     freeze: () => {
       isFrozen = true;

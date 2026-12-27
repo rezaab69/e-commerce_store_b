@@ -1,0 +1,172 @@
+# The service level objectives of infrastructure §9 (P7.7.6), as Prometheus rules: which share of the
+# requests failed over several windows, and how fast that uses up the errors a month may have. They
+# are measured where a request is answered; what never reaches a process is `ServiceDown` and
+# `RequestsFail` of platform.yaml. Checked and tested by `pnpm alerts:check`.
+#
+# A burn of 1 uses the month's budget in exactly a month. 14.4 for an hour is 2% of it, and the
+# whole within two days: that pages. Each alert also looks at a short window, so that it ends soon
+# after the failures do.
+groups:
+  - name: slo_budgets
+    rules:
+      - record: slo:error_budget:ratio
+        expr: vector(0.0005)
+        labels: { slo: storefront }
+      - record: slo:error_budget:ratio
+        expr: vector(0.0005)
+        labels: { slo: checkout }
+      - record: slo:error_budget:ratio
+        expr: vector(0.001)
+        labels: { slo: api }
+
+  - name: slo_errors
+    interval: 1m
+    rules:
+      - record: slo:errors:ratio_rate5m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*", http_response_status_code=~"5.."}[5m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[5m]))
+        labels: { slo: storefront }
+      - record: slo:errors:ratio_rate30m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*", http_response_status_code=~"5.."}[30m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[30m]))
+        labels: { slo: storefront }
+      - record: slo:errors:ratio_rate1h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*", http_response_status_code=~"5.."}[1h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[1h]))
+        labels: { slo: storefront }
+      - record: slo:errors:ratio_rate6h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*", http_response_status_code=~"5.."}[6h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[6h]))
+        labels: { slo: storefront }
+      - record: slo:errors:ratio_rate3d
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*", http_response_status_code=~"5.."}[3d])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[3d]))
+        labels: { slo: storefront }
+      - record: slo:errors:ratio_rate5m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*", http_response_status_code=~"5.."}[5m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*"}[5m]))
+        labels: { slo: checkout }
+      - record: slo:errors:ratio_rate30m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*", http_response_status_code=~"5.."}[30m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*"}[30m]))
+        labels: { slo: checkout }
+      - record: slo:errors:ratio_rate1h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*", http_response_status_code=~"5.."}[1h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*"}[1h]))
+        labels: { slo: checkout }
+      - record: slo:errors:ratio_rate6h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*", http_response_status_code=~"5.."}[6h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*"}[6h]))
+        labels: { slo: checkout }
+      - record: slo:errors:ratio_rate3d
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*", http_response_status_code=~"5.."}[3d])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/storefront/v1/(checkout|carts|orders).*"}[3d]))
+        labels: { slo: checkout }
+      - record: slo:errors:ratio_rate5m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*", http_response_status_code=~"5.."}[5m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*"}[5m]))
+        labels: { slo: api }
+      - record: slo:errors:ratio_rate30m
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*", http_response_status_code=~"5.."}[30m])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*"}[30m]))
+        labels: { slo: api }
+      - record: slo:errors:ratio_rate1h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*", http_response_status_code=~"5.."}[1h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*"}[1h]))
+        labels: { slo: api }
+      - record: slo:errors:ratio_rate6h
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*", http_response_status_code=~"5.."}[6h])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*"}[6h]))
+        labels: { slo: api }
+      - record: slo:errors:ratio_rate3d
+        expr: |
+          (sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*", http_response_status_code=~"5.."}[3d])) or vector(0))
+            / sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route!~"/(healthz|readyz|version|storefront/v1/(checkout|carts|orders)).*"}[3d]))
+        labels: { slo: api }
+
+  - name: slo_alerts
+    rules:
+      - alert: ErrorBudgetBurnsFast
+        # With a handful of requests one failure is a large share: ten have to have failed.
+        expr: |
+          (slo:errors:ratio_rate1h > on (slo) 14.4 * slo:error_budget:ratio
+            and on (slo) slo:errors:ratio_rate5m > on (slo) 14.4 * slo:error_budget:ratio)
+          and on () sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[1h])) > 10
+        for: 2m
+        labels:
+          severity: page
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the requests of the {{ $labels.slo }} failed in the last hour.'
+          runbook: docs/operations/service-levels.md#the-error-budget-burns
+
+      - alert: ErrorBudgetBurnsSteadily
+        expr: |
+          (slo:errors:ratio_rate6h > on (slo) 6 * slo:error_budget:ratio
+            and on (slo) slo:errors:ratio_rate30m > on (slo) 6 * slo:error_budget:ratio)
+          and on () sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[6h])) > 20
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the requests of the {{ $labels.slo }} failed in the last six hours.'
+          runbook: docs/operations/service-levels.md#the-error-budget-burns
+
+      - alert: ErrorBudgetBurnsSlowly
+        expr: |
+          (slo:errors:ratio_rate3d > on (slo) slo:error_budget:ratio
+            and on (slo) slo:errors:ratio_rate6h > on (slo) slo:error_budget:ratio)
+          and on () sum(increase(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[3d])) > 50
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'At this pace the {{ $labels.slo }} misses its objective this month.'
+          runbook: docs/operations/service-levels.md#the-error-budget-burns
+
+      - alert: PagesAreSlow
+        # NFR-PERF-02: 600 ms at the 95th percentile, read from the buckets at 500 and 750 ms.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[15m]))) > 0.6
+          and sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?storefront", http_route!~"/healthz.*"}[15m])) > 0.2
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Storefront pages take {{ $value | humanizeDuration }} at the 95th percentile.'
+          runbook: docs/operations/service-levels.md#answers-are-slow
+
+      - alert: ApiReadsAreSlow
+        # NFR-PERF-04: 300 ms at the 95th percentile for the admin's reads.
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket{job=~"(.+/)?api", http_route=~"/admin/v1/.*", http_request_method="GET"}[15m]))) > 0.3
+          and sum(rate(http_server_request_duration_seconds_count{job=~"(.+/)?api", http_route=~"/admin/v1/.*", http_request_method="GET"}[15m])) > 0.2
+        for: 30m
+        labels:
+          severity: ticket
+        annotations:
+          summary: 'Reads of the admin take {{ $value | humanizeDuration }} at the 95th percentile.'
+          runbook: docs/operations/service-levels.md#answers-are-slow
+
+      - alert: EventsWait
+        # Every relay reports how long the oldest event has waited: the objective is ten seconds.
+        expr: max(sb_outbox_lag_seconds) > 60
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: 'An event has waited for {{ $value | humanizeDuration }}: orders, emails and the search fall behind.'
+          runbook: docs/operations/service-levels.md#events-wait

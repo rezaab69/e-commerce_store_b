@@ -209,7 +209,7 @@ How the signals are produced (P0-WP7; package `@sb/telemetry`):
 
 **Alerting policy:** page on fast error-budget burn (the budget for the month would be gone within about two days) and on any order-integrity violation; open a ticket on slow burn; never page on a cause when a symptom alert already covers it. Every page links to a runbook.
 
-Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fires on and what it leaves alone. `pnpm alerts:check` runs both with promtool, and refuses an alert whose runbook section does not exist; the pipeline runs it with the workflow checks. The first file, `commerce.yaml` (P4-WP12), covers order integrity, payment providers, checkout success and the time to an order. The second, `platform.yaml` (P0-WP8), covers the server, its services, the queues, the search index and the backups. Prometheus evaluates both on staging.
+Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fires on and what it leaves alone. `pnpm alerts:check` runs both with promtool, and refuses an alert whose runbook section does not exist; the pipeline runs it with the workflow checks. The first file, `commerce.yaml` (P4-WP12), covers order integrity, payment providers, checkout success and the time to an order. The second, `platform.yaml` (P0-WP8), covers the server, its services, the queues, the search index and the backups. The third, `slo.yaml` (P7-WP7), turns the objectives above into alerts: it pages when an error budget burns so fast that a month's would be gone in about two days, measured over an hour and five minutes; it opens a ticket on a slow burn, on pages and reads over their time, and on events that wait. Prometheus evaluates all three on staging, and the dashboard "Service levels" shows what is left of each budget. What to do is in [service levels](../operations/service-levels.md).
 
 ## 10. Backups and disaster recovery
 
@@ -217,7 +217,7 @@ Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fire
 | --- | --- | --- |
 | PostgreSQL | Continuous log archiving for point-in-time recovery (35 days); daily snapshots; copy to a second region | Standby promotion for zone loss; point-in-time restore for corruption |
 | Object storage | Versioning; replication to a second region; lifecycle rules for temporary files | Restore previous versions |
-| Valkey | Replica and append-only persistence | Failover to replica. Queues can be repopulated by re-publishing outbox events from a point in time — safe because consumers are idempotent |
+| Valkey | Replica and append-only persistence | Failover to replica. Queues are filled again with `pnpm events republish <hours>`, which publishes the outbox's events of the last hours once more — safe because consumers are idempotent. The positions of their streams start again too: an event would otherwise wait for one before it that was lost with the queues |
 | Search index | None needed | Rebuilt from PostgreSQL |
 | Infrastructure | Defined as code | Re-created from the repository |
 
@@ -237,7 +237,18 @@ Alerts are Prometheus rules in `infra/alerts/`, each with a test of what it fire
 | Origin render p95 above target while CPU is low | Profile loaders; widen caching |
 | Stores above 70% of the cell's tested capacity (NFR-SCAL-01) | Plan the second cell |
 
-Capacity is re-tested before GA and after any change that could move these limits.
+Capacity is re-tested before GA and after any change that could move these limits. How: [load baselines](../operations/load-baseline.md).
+
+**What bounds a query.** Each process has a pool of `DATABASE_POOL_MAX` connections and ends a statement, or a transaction that does nothing, after `DATABASE_STATEMENT_TIMEOUT_MS` (a minute). One store holds at most half of a pool; its further requests wait for each other, not in front of other stores' (NFR-SCAL-04). `storebuilder slow-queries` lists where the database's time goes (`pg_stat_statements`), and statements over a second are in its log. The values that the platform passes are in neither; what somebody types into `psql` is in the log as typed.
+
+**Not built, and what would change that** (P7.7.3):
+
+| Left out | Built when |
+| --- | --- |
+| Autoscaling: staging and the first production are one server run by Docker Compose (ADR-023) | A second server is needed: the CPU signal above on the largest server that is sensible to rent |
+| A connection pooler in front of PostgreSQL | The pools of all processes together pass 70% of `max_connections` |
+| A read replica for reports | Reports are among the first five of `storebuilder slow-queries`, or the CPU signal above |
+| More indexes: a review of the foreign keys without one found only parents that are rarely deleted, or columns that a partial index covers | A statement in `storebuilder slow-queries` that reads far more rows than it answers |
 
 ## 12. Runbooks
 
@@ -245,7 +256,7 @@ Each runbook states symptoms, checks, actions and escalation. Required before GA
 
 Deploy and rollback · failed migration · database failover and point-in-time restore · Valkey loss and outbox re-publication · search rebuild · queue backlog · payment provider outage · email provider outage · custom-domain and certificate problems · traffic spike or denial of service · leaked credential · suspected cross-tenant exposure · store suspension and reinstatement.
 
-Runbooks live in `docs/operations/`. Written so far: [staging server](../operations/staging.md) — set-up, deploy, rollback, failed migration, restore, search rebuild, queues, leaked secrets; [payment anomalies](../operations/payment-anomalies.md); [incidents](../operations/incidents.md) — leaked credential, exposure between stores, compromised account, denial of service; [email delivery](../operations/email-delivery.md); [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
+Runbooks live in `docs/operations/`. Written so far: [staging server](../operations/staging.md) — set-up, deploy, rollback, failed migration, restore, search rebuild, queues, leaked secrets; [payment anomalies](../operations/payment-anomalies.md); [incidents](../operations/incidents.md) — leaked credential, exposure between stores, compromised account, denial of service; [email delivery](../operations/email-delivery.md); [service levels](../operations/service-levels.md) — a budget that burns, slow answers, events that wait; [dependencies](../operations/dependencies.md) — what to do without the database, Valkey, search, storage, a provider or the worker; [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
 
 ## 13. Cost management
 

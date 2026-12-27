@@ -32,7 +32,7 @@ import { createLogger } from '../logging/logger.ts';
 import { DEAD_LETTER_QUEUE, DeadLetterInspector } from '../queue/dead-letters.ts';
 import { QUEUE_NAMES, QUEUE_PREFIX, queueConnection } from '../queue/job.ts';
 import { DATABASE, EVENT_SUBSCRIBERS } from '../tokens.ts';
-import { outboxStatus } from './events-command.ts';
+import { outboxStatus, republishSince } from './events-command.ts';
 import { OutboxPublisher } from './outbox-publisher.ts';
 import { OutboxRelay } from './outbox-relay.ts';
 import { recordEvent } from './record-event.ts';
@@ -399,6 +399,35 @@ describe('the outbox to its consumers (P1-WP5 Verify)', () => {
       claimed: 0,
       oldestSeconds: 0,
     });
+  });
+
+  it('publishes again, in order and once, what Valkey lost with its queues (P7.7.5)', async () => {
+    const since = new Date(systemClock.now().getTime() - 1_000);
+    const handled = await storeIsCreated();
+    await publisher().publishBatch();
+    expect(await ledgerSettles([handled.eventId], 2)).toHaveLength(2);
+    // Two events of one store go to the queue, which is lost before a worker takes them.
+    const { storeId, eventId } = await storeIsCreated();
+    const changed = await statusChanges(storeId);
+    await events.pause();
+    await publisher().publishBatch();
+    await publisher().publishBatch();
+    await events.obliterate({ force: true });
+    await events.resume();
+
+    expect(await republishSince(db, since)).toBe(2);
+    await publisher().publishBatch();
+    await publisher().publishBatch();
+
+    const rows = await ledgerSettles([eventId, changed], 4);
+    for (const subscriber of ['test.ledger', 'test.copy']) {
+      expect(rows.filter((row) => row.subscriber === subscriber).map(({ type }) => type)).toEqual([
+        'store.created',
+        'store.status_changed',
+      ]);
+    }
+    expect(await ledgerOf([handled.eventId])).toHaveLength(2);
+    expect(await republishSince(db, since)).toBe(0);
   });
 
   it('publishes in the worker’s relay loop until it stops', async () => {

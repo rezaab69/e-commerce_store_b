@@ -37,6 +37,7 @@ import {
 } from '@opentelemetry/sdk-trace';
 
 import { RequestMetricsProcessor } from './request-metrics.ts';
+import { SafeExceptionProcessor } from './safe-exceptions.ts';
 import type { TelemetrySettings } from './settings.ts';
 import { RedactingSpanExporter } from './span-redaction.ts';
 
@@ -145,6 +146,7 @@ export function startTelemetry(options: TelemetryOptions): Telemetry {
       ? undefined
       : new OTLPTraceExporter({ url: signalUrl(endpoint, 'traces') }));
   const spanProcessors: SpanProcessor[] = [
+    new SafeExceptionProcessor(),
     new RequestMetricsProcessor(meterProvider.getMeter(TELEMETRY_SCOPE)),
   ];
   if (exporter !== undefined) {
