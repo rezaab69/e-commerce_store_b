@@ -11,7 +11,7 @@ Nothing in the repository can do these. Each needs a name, a date and evidence b
 | What | Who | Evidence |
 | --- | --- | --- |
 | Order the servers for staging and production, the domains, the email relay; keep the copy of the backups with another provider | Owner | `storebuilder status` and `storebuilder check` on both; [staging](staging.md) |
-| Import the GitHub ruleset of `.github/` again, with the images `platform-admin` and `web` among the required checks | Owner | A pull request that waits for them |
+| Import the GitHub ruleset of `.github/` again, with the images `platform-admin` and `web` and both end-to-end jobs among the required checks | Owner | A pull request that waits for them |
 | Lawyer: terms, privacy policy, data-processing agreement, retention periods, reminders of abandoned checkouts, the role under PCI DSS | Counsel | The texts without "draft", with a new version |
 | A tester from outside: penetration test of the API, the storefront, the admin and the console | Tester | The report, without open critical or high findings |
 | Accessibility audit by people who use assistive technology | Auditor | The report; [the statement](../compliance/accessibility-statement.md) |
