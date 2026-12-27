@@ -47,13 +47,16 @@
       "paymentMode": {
         "test": "Test payments",
         "live": "Live payments"
-      }
+      },
+      "accountSecurity": "Account security",
+      "language": "Language"
     },
     "navigation": {
       "home": "Home",
       "orders": "Orders",
       "settings": "Settings",
       "settingsGeneral": "General",
+      "settingsPlan": "Plan",
       "settingsStaff": "Staff & permissions",
       "upgrade": "Upgrade",
       "products": "Products",
@@ -94,7 +97,8 @@
       "settingsInvoices": "Invoices",
       "reviews": "Reviews",
       "settingsReviews": "Reviews",
-      "settingsCustomData": "Custom data"
+      "settingsCustomData": "Custom data",
+      "settingsAuditLog": "Audit log"
     },
     "home": {
       "title": "Home",
@@ -107,7 +111,7 @@
         "closed": "Closed"
       },
       "address": "Store address:",
-      "trialNote": "Your store is on a free trial. Plans and billing come later; nothing is charged.",
+      "trialNote": "Your store is on a free trial, with everything in the Growth plan. Choose a plan in Settings → Plan when you are ready.",
       "guide": {
         "loading": "Loading the setup guide",
         "title": "Set up your store",
@@ -171,9 +175,6 @@
         "more": "Open the dashboard"
       }
     },
-    "devTools": {
-      "language": "Language and direction"
-    },
     "errors": {
       "unexpectedTitle": "Something went wrong",
       "unexpectedDescription": "This page could not be shown. Try again, or reload the page.",
@@ -197,7 +198,13 @@
       "forbidden": "Your role does not allow this. Ask an owner or admin of the store.",
       "notFound": "This no longer exists. Reload the page to see what is there now.",
       "versionConflict": "Someone else changed this in the meantime. Reload the page and try again.",
-      "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}."
+      "server": "StoreBuilder had a problem. Try again; if it keeps happening, contact support and quote {requestId}.",
+      "planLimit": "Your plan does not allow this. See Settings → Plan for what it includes.",
+      "outOfService": "The store is out of service: it can be read and exported, not changed.",
+      "notConfirmed": "You did not confirm that it is you, so nothing was changed.",
+      "mfaEnrollment": "Set up two-step sign-in in Account security first.",
+      "supportReadOnly": "This visit only looks, so nothing was changed.",
+      "supportExcluded": "A support visit does not reach this. Only the merchant does."
     },
     "fieldErrors": {
       "invalid": "Check this value.",
@@ -235,7 +242,8 @@
         "verified": "Your email address is verified. Sign in to continue.",
         "passwordReset": "Your password has been changed. Sign in with the new one.",
         "accountCreated": "Your account is ready. Sign in to open the store.",
-        "signedOut": "You have signed out."
+        "signedOut": "You have signed out.",
+        "codeExpired": "The time to enter the code is over. Sign in again."
       },
       "failedTitle": "You could not be signed in",
       "email": "Email",
@@ -251,7 +259,10 @@
         "password": {
           "tooSmall": "Enter your password."
         }
-      }
+      },
+      "codeExpired": "The time to enter the code is over. Sign in again.",
+      "withProvider": "Continue with {name}",
+      "providerUnreachable": "{name} does not answer. Try again in a moment, or sign in with your password."
     },
     "signUp": {
       "title": "Create your account",
@@ -280,6 +291,14 @@
           "tooBig": "Use at most 256 characters.",
           "breachedPassword": "This password appears in known data breaches. Choose another one."
         }
+      },
+      "legal": "Our <terms>terms of service</terms> and <privacy>privacy policy</privacy> apply. You accept them when you first sign in.",
+      "waitlist": {
+        "title": "New accounts are by invitation for now",
+        "description": "We are opening step by step. Leave your address, and we email you when it is your turn.",
+        "submit": "Join the waiting list",
+        "joinedTitle": "You are on the list",
+        "joinedDescription": "We write to {email} when it is your turn. There is nothing else to do."
       }
     },
     "emailedLink": {
@@ -375,7 +394,7 @@
       },
       "limitNearTitle": "Your organization has {limit, plural, one {# store} other {# stores}}, the most its plan allows",
       "limitReachedTitle": "Your plan allows {limit, plural, one {# store} other {# stores}}",
-      "limitDescription": "A new store cannot be created now. Choosing a larger plan will be possible in Settings → Plan & billing.",
+      "limitDescription": "A new store cannot be created now. A larger plan allows more: see Settings → Plan of one of your stores.",
       "organization": "Organization",
       "name": "Store name",
       "nameHelp": "Shoppers see it in your storefront and emails.",
@@ -425,6 +444,7 @@
       "title": "Settings",
       "summaries": {
         "settingsGeneral": "Name, contact details, business address, units and order numbers.",
+        "settingsPlan": "What your plan includes, and how much of it you use.",
         "settingsStaff": "Who can open this store, and what each person may do.",
         "settingsLocations": "Where the store keeps its stock.",
         "settingsCustomerAccounts": "Whether customers can sign in to see their details.",
@@ -436,7 +456,8 @@
         "settingsPolicies": "Refund, privacy, terms of service and shipping.",
         "settingsInvoices": "How invoices are numbered and what is printed on them.",
         "settingsReviews": "Whether shoppers are asked for reviews, and which wait for you.",
-        "settingsCustomData": "Fields of your own for products, collections, customers and orders."
+        "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
+        "settingsAuditLog": "Who did what in this store, when and from where."
       },
       "general": {
         "title": "General",
@@ -530,7 +551,7 @@
         "invite": "Invite staff",
         "limitReached": "Your plan includes {max, plural, one {# staff account} other {# staff accounts}}, and all are in use",
         "limitNear": "{used} of {max, plural, one {# staff account} other {# staff accounts}} in use",
-        "limitDescription": "Invitations count until they are accepted or revoked. Larger plans come with billing.",
+        "limitDescription": "Invitations count until they are accepted or revoked.",
         "membersTitle": "Members",
         "loadingMembers": "Loading members",
         "loadFailed": "This list could not be loaded",
@@ -594,7 +615,19 @@
           }
         },
         "removeWho": "{name} from the store",
-        "invitationTo": "invitation to {email}"
+        "invitationTo": "invitation to {email}",
+        "mfa": {
+          "title": "Two-step sign-in for everyone",
+          "description": "Applies to all stores of {organization}.",
+          "on": "Everyone who works in these stores needs two-step sign-in. Whoever has not set it up is asked to before a store opens.",
+          "off": "Each person decides for themselves whether to use two-step sign-in.",
+          "turnOn": "Require it from everyone",
+          "turnOff": "Stop requiring it",
+          "turnedOn": "Two-step sign-in is now required",
+          "turnedOff": "Two-step sign-in is no longer required",
+          "failed": "The setting was not changed",
+          "ownFirst": "To require it from others, <link>set it up for yourself</link> first."
+        }
       },
       "locations": {
         "title": "Locations",
@@ -1228,6 +1261,50 @@
           },
           "color": {
             "invalidFormat": "Enter a color like #1f4ed8."
+          }
+        },
+        "ownAddress": {
+          "title": "Your own address",
+          "description": "Emails to shoppers come from your address instead of ours. That takes one record where your domain is managed.",
+          "address": "Email address",
+          "addressHelp": "At a domain of your own, such as hello@brand.com. Emails to staff keep coming from us.",
+          "use": "Use this address",
+          "change": "Change the address",
+          "check": "Look again",
+          "remove": "Use our address again",
+          "conditions": {
+            "pending": "Waiting for the record",
+            "verified": "In use",
+            "failed": "Not in use"
+          },
+          "statuses": {
+            "none": "Emails to shoppers come from our address.",
+            "pending": "We look for the record every few minutes. Until it is there, emails come from our address.",
+            "verified": "Emails to shoppers come from {address}.",
+            "failed": "The record is not there, so emails come from our address. Create it, then look again."
+          },
+          "problems": {
+            "missing": "There is no record with this name yet. New records can take an hour to appear.",
+            "mismatch": "There is a record with this name, but its value is another one. Copy it again.",
+            "dnsUnavailable": "The servers of your domain do not answer at the moment. We go on trying."
+          },
+          "failingSoon": "The record is gone. Unless it comes back within a few hours, emails come from our address again.",
+          "record": "Create this TXT record where your domain is managed:",
+          "advised": "We also advise this record. Large mailbox providers put emails from domains without one into spam more often.",
+          "removeTitle": "Stop using {address}?",
+          "removeDescription": "Emails come from our address again. To use yours later, you create a new record.",
+          "removeConfirm": "Stop using it",
+          "cancel": "Cancel",
+          "done": {
+            "set": "The address is saved",
+            "check": "We are looking for the record",
+            "remove": "Emails come from our address again"
+          },
+          "failed": "That did not work",
+          "refusals": {
+            "invalidAddress": "Enter an email address, such as hello@brand.com.",
+            "mailboxProvider": "An address at a mailbox provider cannot be used. It takes a domain of your own.",
+            "addressNotAllowed": "This address cannot be used."
           }
         }
       },
@@ -2198,7 +2275,8 @@
           "newsletter": "by newsletter form",
           "admin": "recorded by staff",
           "import": "imported",
-          "emailLink": "with the link in an email"
+          "emailLink": "with the link in an email",
+          "complaint": "by calling an email spam"
         },
         "internal": "For your team",
         "internalDescription": "Customers never see these.",
@@ -2337,7 +2415,25 @@
           }
         }
       },
-      "agreedOn": "{date} ({source})"
+      "agreedOn": "{date} ({source})",
+      "personalData": {
+        "title": "Personal data",
+        "description": "For a customer who asks what you know about them, or asks to be forgotten.",
+        "copy": "Download their data",
+        "copied": "The data was downloaded",
+        "copyFailed": "The data could not be downloaded",
+        "erase": "Erase personal data",
+        "erased": "The personal data was erased",
+        "eraseFailed": "Nothing was erased",
+        "obstacles": {
+          "openOrders": "An order of theirs is not finished. Send, refund or cancel it first.",
+          "paymentInProgress": "They are paying at this moment. Try again in a few minutes."
+        },
+        "confirmTitle": "Erase the personal data of {name}?",
+        "confirmDescription": "Their account, addresses, notes, messages, reviews and open carts are deleted. Their orders stay in your accounts without a name, contact or address. This cannot be undone. Files that you exported earlier are not changed.",
+        "confirmType": "Type {email} to confirm",
+        "cancel": "Cancel"
+      }
     },
     "discounts": {
       "title": "Discounts",
@@ -2778,7 +2874,9 @@
         "inventoryExport": "Stock export",
         "customerImport": "Customer import",
         "customerExport": "Customer export",
-        "orderExport": "Order export"
+        "orderExport": "Order export",
+        "auditExport": "Audit log export",
+        "storeExport": "Everything in the store"
       },
       "dryRun": "Check only",
       "statuses": {
@@ -2868,7 +2966,11 @@
         "ordersTitle": "Export orders",
         "ordersScope": "Orders",
         "currentOrders": "The orders in the current view",
-        "allOrders": "All orders"
+        "allOrders": "All orders",
+        "auditTitle": "Export the audit log",
+        "auditScope": "Entries",
+        "currentAudit": "The entries in the current view",
+        "allAudit": "All entries"
       },
       "importCustomers": "Import",
       "exportCustomers": "Export",
@@ -3006,6 +3108,20 @@
         "addresses": "Addresses in notes",
         "addressesHelp": "An address without a street or with a region we do not know is in the customer’s note. Complete it when they order.",
         "addressesAction": "Go to customers"
+      },
+      "auditExportSummary": "{created, plural, one {# entry} other {# entries}}",
+      "storeExportSummary": "{created, plural, one {# record or file} other {# records and files}}",
+      "exportStore": "Export everything",
+      "storeExport": {
+        "title": "Export everything in the store",
+        "description": "One ZIP file with all that your store holds: products, stock, customers, orders and the audit log as CSV files, every other record as JSON, and your original pictures and files.",
+        "leftOut": "Passwords, sign-ins and the credentials of payment providers are left out.",
+        "private": "The file holds personal data of your customers. Keep it safe, and delete it when you no longer need it.",
+        "start": "Start the export",
+        "cancel": "Cancel",
+        "started": "The export has started",
+        "startedDescription": "It can take a while. You can download it from this page for 7 days.",
+        "failed": "The export did not start"
       }
     },
     "links": {
@@ -4411,6 +4527,605 @@
       "failed": "That did not work",
       "deleteTitle": "Delete this review?",
       "deleteDescription": "It is gone for good. To take it out of the store only, choose not to show it."
+    },
+    "plan": {
+      "title": "Plan & billing",
+      "description": "Your plan, what it includes, and what you pay for it.",
+      "usage": {
+        "title": "Usage",
+        "description": "You are warned at 80% of a limit. Reaching or passing one deletes nothing: only adding more stops.",
+        "loading": "Loading usage",
+        "loadFailed": "The usage could not be loaded",
+        "ofLimit": "{used} of {limit}",
+        "unlimited": "{used}, no limit",
+        "seePlan": "See your plan",
+        "limits": {
+          "products": "Products",
+          "storage": "File storage",
+          "staff": "Staff accounts",
+          "themes": "Themes",
+          "stores": "Stores of your organization"
+        },
+        "levels": {
+          "near": "Almost full",
+          "reached": "Full",
+          "over": "Over the limit"
+        },
+        "notices": {
+          "near": "{limit}: almost at your plan’s limit",
+          "reached": "{limit}: your plan’s limit is reached",
+          "over": "{limit}: more than your plan allows"
+        },
+        "consequences": {
+          "near": "Once it is full, nothing more can be added.",
+          "reached": "Nothing more can be added until something is removed or the plan is changed.",
+          "over": "Everything stays as it is, but nothing can be added until there is room or the plan is changed."
+        }
+      }
+    },
+    "billing": {
+      "loading": "Loading the subscription",
+      "loadFailed": "The subscription could not be loaded",
+      "changeFailed": "The plan was not changed",
+      "statuses": {
+        "trialing": "Trial",
+        "active": "Active",
+        "pastDue": "Payment overdue",
+        "canceled": "Ended"
+      },
+      "prices": {
+        "month": "{amount} per month",
+        "year": "{amount} per year"
+      },
+      "pay": {
+        "action": "Pay now",
+        "failed": "The bank’s page could not be opened"
+      },
+      "open": {
+        "title": "Invoice {number}: {amount} to pay",
+        "cannotPay": "Payments are not possible at the moment. Your store stays as it is.",
+        "kinds": {
+          "start": "The {plan} plan starts once this is paid. The offer holds until {date}.",
+          "upgrade": "Your store changes to the {plan} plan once this is paid. The offer holds until {date}.",
+          "interval": "Your year on the {plan} plan starts once this is paid. The offer holds until {date}.",
+          "renewal": "For the next period of the {plan} plan. Pay by {date} to keep your store running."
+        }
+      },
+      "returned": {
+        "asking": "Checking your payment with the bank",
+        "askingHelp": "This takes a few seconds.",
+        "paid": "Your payment has arrived",
+        "paidHelp": "The receipt is under Invoices.",
+        "pending": "The bank has not confirmed your payment yet",
+        "pendingHelp": "You can close this page: we keep asking, and your plan changes as soon as the bank answers.",
+        "failed": "Nothing was paid",
+        "failedHelp": "If money left your account, your bank gives it back by itself, usually within a day. You can try again.",
+        "unknown": "We could not check your payment",
+        "askAgain": "Check again",
+        "close": "Close"
+      },
+      "current": {
+        "title": "Your plan",
+        "trialEnds": "Your trial ends on {date}.",
+        "renews": "Renews on {date}. You get an invoice a week before.",
+        "ends": "Ends on {date} and will not renew.",
+        "changes": "Changes to the {plan} plan on {date}.",
+        "pastDue": "Paid until {date}.",
+        "ended": "Ended on {date}.",
+        "credit": "Credit for your next invoices: {amount}",
+        "stops": "Closes to shoppers on {date} unless it is paid for."
+      },
+      "cancel": {
+        "action": "Cancel subscription",
+        "title": "Cancel the {plan} plan?",
+        "description": "Your store keeps everything until {date}, and closes to shoppers after that. Nothing more is charged, and you can change your mind until then.",
+        "confirm": "Cancel subscription",
+        "keep": "Keep the plan"
+      },
+      "resume": {
+        "action": "Keep the subscription"
+      },
+      "plans": {
+        "title": "Plans",
+        "description": "A year costs as much as ten months.",
+        "interval": "How often you pay",
+        "intervals": {
+          "month": "Monthly",
+          "year": "Yearly"
+        },
+        "current": "Your plan",
+        "limit": "{name}: {limit}",
+        "unlimited": "no limit",
+        "choose": "Choose",
+        "chooseNamed": "Choose the {plan} plan"
+      },
+      "choose": {
+        "title": "Choose the {plan} plan?",
+        "loading": "Working out what it costs",
+        "onPayment": "It starts on {date}, once it is paid. You pay on the bank’s page.",
+        "atPeriodEnd": "It starts on {date}, when the period you paid for is over. Until then nothing changes.",
+        "amounts": "{subtotal}{hasTax, select, yes { and {tax} tax} other {}}{hasCredit, select, yes {, less {credit} of credit} other {}}.",
+        "due": "To pay now: {amount}",
+        "exceeded": "Your store has more than this plan allows of: {limits}. Nothing is deleted, but nothing can be added there.",
+        "pay": "Continue to payment",
+        "confirm": "Change plan",
+        "done": "Your plan is changed",
+        "paymentUnderWay": "The bank is still taking a payment for your last choice. Try again in a few minutes."
+      },
+      "details": {
+        "title": "Billing details",
+        "description": "Whom invoices are made out to, for every store of your organization. Invoices made before stay as they are.",
+        "loadFailed": "The billing details could not be loaded",
+        "legalName": "Name of the business or person",
+        "email": "Email for invoices",
+        "emailHelp": "Invoices and reminders go here.",
+        "country": "Country",
+        "address": "Address",
+        "taxId": "Tax or economic number",
+        "errors": {
+          "required": "This is needed on the invoice.",
+          "invalidFormat": "Enter an email address like name@example.com."
+        }
+      },
+      "invoices": {
+        "title": "Invoices",
+        "description": "Each one is a receipt once it is paid.",
+        "loading": "Loading invoices",
+        "none": "There are no invoices yet.",
+        "line": "{date} · {plan} · {amount}",
+        "statuses": {
+          "open": "To pay",
+          "paid": "Paid",
+          "void": "Withdrawn"
+        },
+        "download": "Download",
+        "downloadNamed": "Download invoice {number}",
+        "downloadFailed": "The invoice could not be made"
+      }
+    },
+    "storeNotice": {
+      "plan": "Go to your plan",
+      "pastDue": {
+        "title": "Your plan is not paid for",
+        "soon": "Pay for it to keep the store open.",
+        "until": "The store closes to shoppers on {date}, unless you pay before."
+      },
+      "suspended": {
+        "title": "This store is closed to shoppers",
+        "billing": "Its plan is not paid for. You can still read and export everything, but not change it. Paying brings the store back at once.",
+        "platform": "StoreBuilder suspended it. You can still read and export everything, but not change it. Contact support to learn more."
+      },
+      "closed": {
+        "title": "This store is closed",
+        "until": "You can reopen it, and read and export what is in it, until {date}. Then its data is deleted.",
+        "reopen": "Reopen the store",
+        "reopened": "Your store is open again",
+        "failed": "The store was not reopened"
+      }
+    },
+    "closeStore": {
+      "title": "Close this store",
+      "what": "Shoppers can no longer visit it, and you get no more invoices for its plan. For 30 days you can reopen it. Then its data is deleted, except the records of orders and payments that the law requires to be kept. Your own domains are released at once.",
+      "export": "Take along what you need first: <link>export everything in the store</link>.",
+      "action": "Close the store",
+      "closed": "Your store is closed",
+      "failed": "The store was not closed",
+      "confirm": {
+        "title": "Close {name}?",
+        "description": "Shoppers can no longer buy in it from this moment on.",
+        "type": "Type {handle} to confirm",
+        "cancel": "Keep it open",
+        "close": "Close this dialog"
+      }
+    },
+    "secondStep": {
+      "title": "Enter your code",
+      "description": "Your account has two-step sign-in.",
+      "code": "Code",
+      "codeHelp": "The 6 digits in your authenticator app. Without your phone, enter one of your recovery codes.",
+      "submit": "Continue",
+      "startAgain": "Sign in with another account",
+      "failedTitle": "You could not be signed in",
+      "errors": {
+        "code": {
+          "tooSmall": "Enter the 6 digits, or a recovery code.",
+          "incorrect": "This code is wrong or was already used. Enter the newest one."
+        }
+      }
+    },
+    "externalSignIn": {
+      "title": "Sign in",
+      "loading": "Signing you in",
+      "failedTitle": "You could not be signed in",
+      "refused": "The sign-in was stopped before it was finished.",
+      "emailNotVerified": "Your email address is not verified there. Verify it with the provider, or sign in with your password.",
+      "expired": "This sign-in has expired or was already used. Start again.",
+      "unreachable": "The provider does not answer. Try again in a moment, or sign in with your password.",
+      "back": "Back to sign in",
+      "byInvitation": "New accounts are by invitation for now. Join the waiting list on the sign-up page, and we email you when it is your turn."
+    },
+    "stepUp": {
+      "title": "Confirm it is you",
+      "withPassword": "This action is protected. Enter your password to go on; you are not asked again for 15 minutes.",
+      "withCode": "This action is protected. Enter a code from your authenticator app to go on; you are not asked again for 15 minutes.",
+      "password": "Password",
+      "code": "Code",
+      "codeHelp": "The 6 digits in your authenticator app, or a recovery code.",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "errors": {
+        "password": {
+          "tooSmall": "Enter your password.",
+          "incorrect": "This password is incorrect."
+        },
+        "code": {
+          "tooSmall": "Enter the 6 digits, or a recovery code.",
+          "incorrect": "This code is wrong or was already used. Enter the newest one."
+        }
+      }
+    },
+    "browser": {
+      "both": "{browser} on {system}",
+      "unknown": "Unknown browser"
+    },
+    "needsMfa": {
+      "title": "Two-step sign-in is required",
+      "what": "{store} can be opened only with two-step sign-in",
+      "how": "The organization asks this of everyone who works in its stores. Set it up once, with an authenticator app on your phone.",
+      "action": "Set it up"
+    },
+    "accountSecurity": {
+      "title": "Account security",
+      "authenticator": {
+        "title": "Two-step sign-in",
+        "description": "After your password, you enter a code from an app on your phone. Whoever learns your password still cannot sign in.",
+        "on": "On",
+        "off": "Off",
+        "loading": "Loading two-step sign-in",
+        "setUp": "Set up",
+        "since": "On since {date}.",
+        "codesLeft": "{count, plural, one {# recovery code} other {# recovery codes}} left.",
+        "fewCodes": "{count, plural, =0 {No recovery codes left} one {# recovery code left} other {# recovery codes left}}",
+        "fewCodesDescription": "Without your phone and without a recovery code you cannot sign in. Make new ones.",
+        "newCodes": "Make new recovery codes",
+        "remove": "Turn off",
+        "removed": "Two-step sign-in is off",
+        "removeTitle": "Turn off two-step sign-in?",
+        "removeDescription": "Your password alone will open your account, and your recovery codes stop working. Stores that require two-step sign-in will not open.",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "That did not work"
+      },
+      "enroll": {
+        "title": "Set up two-step sign-in",
+        "description": "Scan this with an authenticator app, then enter the code that it shows. You are signed out everywhere else.",
+        "qrCode": "QR code for your authenticator app",
+        "byHand": "Or type this key into the app:",
+        "code": "Code from the app",
+        "confirm": "Turn on",
+        "cancel": "Cancel",
+        "errors": {
+          "code": {
+            "tooSmall": "Enter the 6 digits that the app shows.",
+            "incorrect": "This code is wrong. Enter the newest one, and check that your phone’s clock is right."
+          }
+        }
+      },
+      "codes": {
+        "title": "Keep these recovery codes",
+        "description": "Each one signs you in once when you do not have your phone. They are shown only now, so store them somewhere safe.",
+        "copy": "Copy",
+        "copied": "Recovery codes copied",
+        "notCopied": "The codes could not be copied. Select them and copy them yourself.",
+        "saved": "I have stored them"
+      },
+      "external": {
+        "title": "Other ways to sign in",
+        "unnamed": "an external provider",
+        "none": "You can also sign in with {name}, if your account there has the same email address.",
+        "linked": "Linked with {name} as {email} since {date}.",
+        "unlink": "Unlink",
+        "unlinked": "The account was unlinked",
+        "failed": "The account was not unlinked"
+      },
+      "sessions": {
+        "title": "Where you are signed in",
+        "description": "End a session that you do not recognize, then change your password.",
+        "loading": "Loading sessions",
+        "current": "This browser",
+        "lastSeen": "Last used {date} from {ip}",
+        "end": "Sign out",
+        "endOthers": "Sign out everywhere else",
+        "ended": "Signed out",
+        "failed": "The session was not ended"
+      },
+      "signIns": {
+        "title": "Recent sign-ins",
+        "description": "The last 90 days, also attempts that failed.",
+        "loading": "Loading sign-ins",
+        "none": "No sign-ins yet.",
+        "columns": {
+          "when": "When",
+          "outcome": "Result",
+          "browser": "Browser",
+          "ip": "IP address"
+        },
+        "methods": {
+          "password": "With password",
+          "appCode": "With app code",
+          "recoveryCode": "With recovery code",
+          "external": "With external account"
+        },
+        "outcomes": {
+          "wrongPassword": "Wrong password",
+          "wrongCode": "Wrong code"
+        }
+      }
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "Who did what in this store and its organization, when and from where.",
+      "export": "Export",
+      "person": "Person",
+      "anyone": "Everyone",
+      "onePerson": "One person",
+      "area": "What",
+      "everything": "Everything",
+      "from": "From",
+      "to": "To",
+      "loading": "Loading the audit log",
+      "emptyTitle": "Nothing recorded yet",
+      "emptyDescription": "Every change that you and your staff make is recorded here.",
+      "noMatchTitle": "No entries match",
+      "noMatchDescription": "Change or clear the filters to see more.",
+      "pages": "Pages of the audit log",
+      "details": "Details",
+      "columns": {
+        "when": "When",
+        "who": "Who",
+        "what": "What",
+        "where": "From"
+      },
+      "action": "{area}: {verb}",
+      "actors": {
+        "platform": "StoreBuilder",
+        "anonymous": "Not signed in",
+        "gone": "Deleted account"
+      },
+      "areas": {
+        "agreement": "Legal document",
+        "article": "Article",
+        "billingDetails": "Billing details",
+        "billingInvoice": "Subscription invoice",
+        "blog": "Blog",
+        "bulkJob": "Import or export",
+        "collection": "Collection",
+        "collectionMetafields": "Custom data of a collection",
+        "credit": "Credit",
+        "customer": "Customer",
+        "customerMetafields": "Custom data of a customer",
+        "deliveryOption": "Delivery option",
+        "discount": "Discount",
+        "domain": "Domain",
+        "draftOrder": "Draft order",
+        "entitlementOverride": "Exception to the plan",
+        "inventory": "Inventory",
+        "invitation": "Invitation",
+        "media": "File",
+        "member": "Staff member",
+        "menu": "Menu",
+        "metafieldDefinition": "Custom field",
+        "notification": "Notification",
+        "notificationPreferences": "Notification choices",
+        "notificationTemplate": "Email template",
+        "order": "Order",
+        "orderMetafields": "Custom data of an order",
+        "organization": "Organization",
+        "page": "Page",
+        "payment": "Payment",
+        "paymentProvider": "Payment method",
+        "policy": "Policy",
+        "product": "Product",
+        "productMetafields": "Custom data of a product",
+        "publishableKey": "Storefront key",
+        "redirect": "Redirect",
+        "review": "Review",
+        "sampleData": "Sample data",
+        "segment": "Segment",
+        "settings": "Settings",
+        "shippingRate": "Shipping rate",
+        "shippingZone": "Shipping zone",
+        "store": "Store",
+        "subscription": "Subscription",
+        "supportAccess": "Visit by StoreBuilder’s support",
+        "taxRate": "Tax rate",
+        "theme": "Theme",
+        "variantMetafields": "Custom data of a variant",
+        "senderAddress": "Sender address"
+      },
+      "verbs": {
+        "accepted": "accepted",
+        "added": "added",
+        "addressAdded": "address added",
+        "addressDeleted": "address deleted",
+        "addressUpdated": "address changed",
+        "adjusted": "adjusted",
+        "archived": "archived",
+        "cancellationRequested": "cancellation requested",
+        "cancelled": "cancelled",
+        "captureRequested": "payment capture requested",
+        "changesDiscarded": "changes discarded",
+        "checkRequested": "check requested",
+        "checkoutUpdated": "checkout changed",
+        "closed": "closed",
+        "commented": "commented on",
+        "completed": "completed",
+        "created": "created",
+        "customerAccountsUpdated": "customer accounts changed",
+        "dataDeleted": "data deleted",
+        "dataExported": "data exported",
+        "deleted": "deleted",
+        "documentMade": "document made",
+        "duplicated": "duplicated",
+        "ended": "ended",
+        "erased": "personal data erased",
+        "fulfilled": "fulfilled",
+        "fulfillmentUpdated": "fulfillment changed",
+        "granted": "granted",
+        "imported": "imported",
+        "installed": "installed",
+        "invoicesUpdated": "invoices changed",
+        "launched": "launched",
+        "markedPaid": "marked as paid",
+        "markedReturned": "marked as paid back",
+        "moderated": "approved or rejected",
+        "notificationsUpdated": "notifications changed",
+        "paid": "paid",
+        "planChosen": "plan chosen",
+        "previewLinkCreated": "preview link made",
+        "previewLinkRevoked": "preview link revoked",
+        "primaryChanged": "main domain changed",
+        "productFeedUpdated": "product feed changed",
+        "productsSet": "products changed",
+        "published": "published",
+        "refundRequested": "refund requested",
+        "reinstated": "reinstated",
+        "removed": "removed",
+        "renamed": "renamed",
+        "reopened": "reopened",
+        "resent": "sent again",
+        "restored": "restored",
+        "resumed": "resumed",
+        "reviewsUpdated": "reviews changed",
+        "revisionRestored": "earlier version restored",
+        "revoked": "revoked",
+        "roleChanged": "role changed",
+        "sent": "sent",
+        "set": "set",
+        "settingsChanged": "settings changed",
+        "settingsUpdated": "settings changed",
+        "started": "started",
+        "statusChanged": "status changed",
+        "storefrontUpdated": "online store preferences changed",
+        "suspended": "suspended",
+        "taxesUpdated": "taxes changed",
+        "templateChanged": "template changed",
+        "templateCreated": "template created",
+        "templateDeleted": "template deleted",
+        "templateUpdated": "template changed",
+        "testSent": "test sent",
+        "trackingUpdated": "tracking and consent changed",
+        "trialExtended": "trial extended",
+        "unarchived": "taken out of the archive",
+        "updated": "changed",
+        "uploaded": "uploaded",
+        "viewed": "viewed",
+        "voidRequested": "payment release requested"
+      }
+    },
+    "support": {
+      "title": "Support visit",
+      "opening": "Opening the store",
+      "failedTitle": "The visit did not open",
+      "codeUsed": "The link from the console works once and for one minute. Begin another visit there.",
+      "endedTitle": "The visit has ended",
+      "endedDescription": "You can close this page. To visit a store again, begin in the platform console.",
+      "visit": "Support visit",
+      "visiting": "You are visiting {store}.",
+      "looksOnly": "You can look, but not change anything.",
+      "mayChange": "You can change things. The merchant sees each change in their audit log.",
+      "until": "The visit ends at {time}.",
+      "end": "End the visit"
+    },
+    "agreements": {
+      "title": "Before you go on",
+      "description": "These texts are the basis on which you and {productName} work together. You find them in your account at any time.",
+      "personal": "For you",
+      "organization": "For {name}, as its owner",
+      "version": "Version of {date}",
+      "confirm": "I have read these texts and accept them.",
+      "required": "Please confirm that you accept them.",
+      "accept": "Accept and continue",
+      "failed": "Your answer was not saved",
+      "outdated": "There is a newer version by now. Please read it and accept again.",
+      "signOut": "Sign out"
+    },
+    "legal": {
+      "documents": {
+        "terms": "Terms of service",
+        "privacy": "Privacy policy",
+        "dpa": "Data-processing agreement",
+        "acceptableUse": "Acceptable use policy",
+        "cookies": "Cookie policy",
+        "subProcessors": "Sub-processors"
+      },
+      "version": "Version of {date}",
+      "draft": "This text is a draft. It has not been reviewed by counsel yet.",
+      "all": "Legal documents",
+      "report": "Report a store"
+    },
+    "reportAbuse": {
+      "title": "Report a store",
+      "description": "Tell us about a store that deceives people, sells what is not allowed, or uses what is yours. A person reads every report.",
+      "url": "Address of the page",
+      "urlHelp": "Copy it from the address bar of your browser.",
+      "category": "What is wrong?",
+      "categories": {
+        "fraud": "I paid and got nothing, or was deceived",
+        "phishing": "It pretends to be somebody else",
+        "counterfeit": "It sells copies of a brand",
+        "intellectualProperty": "It uses my texts, pictures or name",
+        "prohibitedGoods": "It sells what is forbidden",
+        "illegalContent": "It shows something illegal",
+        "spam": "It sends unwanted emails",
+        "other": "Something else"
+      },
+      "details": "What happened?",
+      "detailsHelp": "Whatever helps us to see it for ourselves. For an order, its number and the date. No card numbers or passwords.",
+      "email": "Your email (optional)",
+      "emailHelp": "Only for questions about this report. The store does not see it.",
+      "submit": "Send the report",
+      "sentTitle": "Thank you. We have your report.",
+      "sentDescription": "We look at it within a few working days. If you paid by card or bank and got nothing, also tell your bank: we cannot return the money.",
+      "failed": "The report was not sent",
+      "errors": {
+        "url": {
+          "required": "Enter the address of the page, beginning with https://."
+        },
+        "details": {
+          "tooSmall": "Tell us what happened."
+        },
+        "reporterEmail": {
+          "invalidFormat": "Enter an email address, or leave it empty."
+        }
+      }
+    },
+    "help": {
+      "open": "Help",
+      "page": "Help with this page",
+      "center": "Help center",
+      "write": "Write to support",
+      "status": "Platform status"
+    },
+    "announcements": {
+      "label": "Announcements",
+      "more": "Read more",
+      "close": "Close",
+      "closeOne": "Close “{title}”"
+    },
+    "accountPreferences": {
+      "title": "Preferences",
+      "language": "Language",
+      "languageHelp": "For the admin, and for the emails that the platform sends you. Your stores keep their own language.",
+      "tips": "Send me emails that help me set up a new store",
+      "failed": "Your preferences were not saved"
+    },
+    "stopEmails": {
+      "title": "Stop these emails?",
+      "description": "They help you set up a new store. You still get the emails about your account, your orders and your invoices.",
+      "stop": "Stop these emails",
+      "done": "These emails have stopped",
+      "incomplete": "This link is incomplete. Open it again from the email."
     }
   },
   "email": {
@@ -4438,6 +5153,34 @@
       "body": "Choose a new password for your {productName} account. The link works once, for 60 minutes. Resetting signs you out everywhere.",
       "action": "Choose a new password",
       "ignore": "If you did not ask for this, ignore this email: your password stays as it is."
+    },
+    "newDevice": {
+      "subject": "New sign-in to your account",
+      "greeting": "Hello {name},",
+      "body": "Somebody signed in to your {productName} account from a browser it was not used in before: {device}, address {ip}, on {time}.",
+      "action": "Look at my account",
+      "ignore": "If that was you, there is nothing to do. If not, change your password at once and sign out the other sessions."
+    },
+    "mfaEnabled": {
+      "subject": "Two-step sign-in is on",
+      "greeting": "Hello {name},",
+      "body": "From now on, signing in to your {productName} account needs a code of your authenticator app as well. Keep the recovery codes in a safe place: they let you in without the app.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, reset your password at once and write to support."
+    },
+    "mfaDisabled": {
+      "subject": "Two-step sign-in is off",
+      "greeting": "Hello {name},",
+      "body": "The authenticator app was removed from your {productName} account. Your password alone now opens it.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, reset your password at once and set up two-step sign-in again."
+    },
+    "recoveryCodeUsed": {
+      "subject": "A recovery code was used",
+      "greeting": "Hello {name},",
+      "body": "A recovery code was used to sign in to your {productName} account. It does not work again. If few are left, make new ones.",
+      "action": "Look at my account",
+      "ignore": "If that was not you, reset your password at once and make new recovery codes."
     },
     "invitation": {
       "subject": "{hasInviter, select, yes {{inviterName} invited you to {storeName}} other {You are invited to {storeName}}}",
@@ -4561,6 +5304,74 @@
       "body": "You bought these at {storeName} with your order {name}. A few words help other shoppers choose.",
       "action": "Write a review",
       "items": "What you bought"
+    },
+    "storeNotice": {
+      "trialEnding": {
+        "subject": "The trial of {storeName} ends on {date}",
+        "body": "Choose a plan by {date} and {storeName} goes on without a break. Without one, you have another week to decide before the store closes to shoppers. Nothing in it is deleted.",
+        "action": "Choose a plan"
+      },
+      "renewalReady": {
+        "subject": "The invoice for {storeName} is ready",
+        "body": "The next period of the {plan} plan starts on {date}. Pay the invoice by then to keep {storeName} running: nothing is charged by itself.",
+        "action": "Pay the invoice"
+      },
+      "renewalDue": {
+        "subject": "{storeName}: please pay by {date}",
+        "body": "The {plan} plan of {storeName} is paid until {date}, and the invoice for the next period is still open.",
+        "action": "Pay the invoice"
+      },
+      "overdue": {
+        "subject": "{storeName} is not paid for",
+        "body": "{storeName} goes on working until {date}. After that it closes to shoppers until its plan is paid for.",
+        "action": "Pay for the plan"
+      },
+      "lastWarning": {
+        "subject": "{storeName} closes to shoppers on {date}",
+        "body": "{storeName} is still not paid for. On {date} it closes to shoppers, and your staff can no longer change anything in it. Paying brings it back at once.",
+        "action": "Pay for the plan"
+      },
+      "stopped": {
+        "subject": "{storeName} is closed to shoppers",
+        "body": "{storeName} was not paid for, or its subscription ended. Shoppers see that it is unavailable. Everything in it is kept, and it is back as soon as you pay for a plan.",
+        "action": "Choose a plan"
+      },
+      "closed": {
+        "subject": "You closed {storeName}",
+        "body": "{storeName} is closed. Until {date} you can still read and export what is in it, and reopen it. After that its data is deleted, except the records of orders and payments that the law requires to be kept.",
+        "action": "Open the store"
+      },
+      "footer": "You receive this email because you run a store on {productName}."
+    },
+    "onboarding": {
+      "footer": "You get this email because you created a store with {productName}.",
+      "stop": "Stop these emails",
+      "welcome": {
+        "subject": "Welcome to {productName}",
+        "body": "Hello {name},\n\n{storeName} is ready for you. The setup guide on its home page takes you from here to your first sale: products, payments, shipping, and the look of your store.\n\nNobody sees the store until you launch it, so try whatever you like.",
+        "action": "Open the setup guide"
+      },
+      "firstProduct": {
+        "subject": "Add the first product to {storeName}",
+        "body": "Hello {name},\n\n{storeName} has no products of its own yet. One is enough to start with: a name, a price and a photo.\n\nIf you have a list of products already, you can import it from a CSV file, or from Shopify or WooCommerce.",
+        "action": "Add a product"
+      },
+      "launch": {
+        "subject": "What is left before {storeName} opens",
+        "body": "Hello {name},\n\n{storeName} is not open to shoppers yet. The setup guide on its home page shows what is left, and what can wait.\n\nBefore you launch, place a test order yourself: it shows you what your customers will see.",
+        "action": "See what is left"
+      },
+      "firstOrder": {
+        "subject": "Bring the first customers to {storeName}",
+        "body": "Hello {name},\n\n{storeName} is open, and its first order is still to come. Most stores get it from people they know already: send them the address, and give them a discount code for being the first.",
+        "action": "Create a discount"
+      }
+    },
+    "waitlistInvitation": {
+      "subject": "Your invitation to {productName}",
+      "body": "Hello,\n\nYou asked to be told when you can open a store with {productName}. You can now.\n\nCreate your account with this address, {email}: the invitation is for it alone.",
+      "action": "Create your account",
+      "footer": "You get this email because this address was put on the waiting list of {productName}. If that was not you, ignore it: no account was made."
     }
   },
   "policies": {
@@ -5004,6 +5815,10 @@
       "tooMany": "You sent many reviews in a short time. Wait a few minutes, and send it again.",
       "backToOrder": "Back to your order",
       "heading": "Title (optional)"
+    },
+    "badge": {
+      "label": "About this store’s platform",
+      "text": "Powered by StoreBuilder"
     }
   },
   "ui": {

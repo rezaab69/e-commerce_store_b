@@ -13,12 +13,12 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 
 ## How it works
 
-| Concern | Where | Rule |
-| --- | --- | --- |
-| What can be reviewed | `domain/review.ts` (`reviewableLines`) | A product of an order that reached its shopper, or was paid for when nothing is sent; none of a test, cancelled or refunded order. One review for each product and order; writing again replaces it |
-| What waits | `domain/review.ts` (`suspicionsOf`, `statusOf`) | Everything, or only text with a link, in capitals or repeating itself, as the store chose. What staff turned down waits again when it is rewritten |
-| The rating | `infrastructure/postgres-reviews.ts` | `product_ratings` is written in the unit of work that changes what is shown, so it never disagrees with the reviews |
-| Asking for one | `interface/review-requests.processor.ts` | Daily: orders sent as many days ago as the store chose, each once (`review_requests`). The notifications module decides whom to write to |
-| Limits | `interface/reviews.controller.ts` | Per shopper's address and per store, as every form of a shopper (security §5.2) |
+| Concern              | Where                                           | Rule                                                                                                                                                                                                |
+| -------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What can be reviewed | `domain/review.ts` (`reviewableLines`)          | A product of an order that reached its shopper, or was paid for when nothing is sent; none of a test, cancelled or refunded order. One review for each product and order; writing again replaces it |
+| What waits           | `domain/review.ts` (`suspicionsOf`, `statusOf`) | Everything, or only text with a link, in capitals or repeating itself, as the store chose. What staff turned down waits again when it is rewritten                                                  |
+| The rating           | `infrastructure/postgres-reviews.ts`            | `product_ratings` is written in the unit of work that changes what is shown, so it never disagrees with the reviews                                                                                 |
+| Asking for one       | `interface/review-requests.processor.ts`        | Daily: orders sent as many days ago as the store chose, each once (`review_requests`). The notifications module decides whom to write to                                                            |
+| Limits               | `interface/reviews.controller.ts`               | Per shopper's address and per store, as every form of a shopper (security §5.2)                                                                                                                     |
 
 Tests: `domain/review.test.ts` holds the rules against spam (P6-WP8 Verify); `application/reviews.test.ts` runs the use cases in memory; `src/catalog-enrichment.int.test.ts` runs purchase, review, moderation, limits and the email against PostgreSQL.

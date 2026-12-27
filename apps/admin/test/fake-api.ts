@@ -60,6 +60,7 @@ const OWNER_PERMISSIONS = [
   'store:manage',
   'domains:manage',
   'store:transfer',
+  'store:close',
   'settings:read',
   'settings:write',
   'orders:read',
@@ -69,6 +70,7 @@ const OWNER_PERMISSIONS = [
   'customers:read',
   'customers:write',
   'customers:export',
+  'customers:erase',
   'analytics:read',
   'discounts:read',
   'discounts:write',
@@ -89,6 +91,8 @@ const OWNER_PERMISSIONS = [
   'themes:read',
   'themes:write',
   'themes:publish',
+  'billing:manage',
+  'audit:read',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {
@@ -114,6 +118,9 @@ export function storeOfMe(overrides: Partial<MeStore> = {}): MeStore {
     name: 'Northwind Lamps',
     handle: 'northwind',
     status: 'trial',
+    suspendedBy: null,
+    deletesAt: null,
+    needsMfa: false,
     role: OWNER,
     permissions: [...OWNER_PERMISSIONS],
     entitlements: ENTITLEMENTS,
@@ -130,8 +137,9 @@ export function me(overrides: Partial<Me> = {}): Me {
       name: 'Ada Lovelace',
       locale: 'en',
       emailVerified: true,
+      hasMfa: false,
     },
-    organizations: [{ id: IDS.organization, name: 'Northwind', role: 'owner' }],
+    organizations: [{ id: IDS.organization, name: 'Northwind', role: 'owner', mfaRequired: false }],
     stores: [storeOfMe()],
     flags: {},
     ...overrides,
@@ -172,6 +180,8 @@ export const STORE: Answer<'getStore'> = {
   primaryDomain: 'northwind.stores.localhost',
   createdAt: '2026-12-01T09:00:00.000Z',
   launchedAt: null,
+  suspendedBy: null,
+  deletesAt: null,
 };
 
 export const MENU: Answer<'getMenu'> = {
@@ -261,6 +271,100 @@ export const CATALOG: Answer<'getThemeCatalog'>['data'] = [
     styles: [{ slug: 'market', name: 'Market', colors: ['#ffffff', '#9a3412'] }],
   },
 ];
+
+/** A store well within its plan. */
+export const USAGE: Answer<'getUsage'> = {
+  meters: [
+    { entitlement: 'products.max', used: 120, limit: 10_000, level: 'ok' },
+    { entitlement: 'storage.max_bytes', used: 1_200_000_000, limit: 10_737_418_240, level: 'ok' },
+    { entitlement: 'staff.max', used: 3, limit: 3, level: 'reached' },
+    { entitlement: 'themes.max_instances', used: 2, limit: 10, level: 'ok' },
+    { entitlement: 'stores.max', used: 2, limit: null, level: 'ok' },
+  ],
+};
+
+const planOf = (
+  suffix: string,
+  code: string,
+  priceMonthly: number,
+): Answer<'getBilling'>['plans'][number] => ({
+  id: `plan_01h455vb4pex5vsknk084sn0${suffix}`,
+  code: code.toLowerCase(),
+  name: code,
+  currency: 'IRR',
+  priceMonthly,
+  priceAnnual: priceMonthly * 10,
+  entitlements: {
+    'stores.max': 1,
+    'staff.max': 5,
+    'products.max': 1_000,
+    'storage.max_bytes': 10_000_000_000,
+    'themes.max_instances': 5,
+    'domains.custom': true,
+    'discounts.automatic': true,
+    'checkout.abandoned_recovery': true,
+    'analytics.reports': true,
+    'api.access': false,
+    'branding.remove_badge': false,
+    transaction_fee_bps: 0,
+    'support.level': 'standard',
+  },
+});
+
+const PLANS = [
+  planOf('1q', 'Starter', 490_000_000),
+  planOf('2q', 'Growth', 1_290_000_000),
+  planOf('3q', 'Pro', 3_900_000_000),
+] as const;
+
+/** A store in its trial that has not chosen a plan. */
+export const BILLING: Answer<'getBilling'> = {
+  subscription: {
+    status: 'trialing',
+    plan: PLANS[1],
+    interval: null,
+    trialEndsAt: '2027-01-15T09:00:00.000Z',
+    currentPeriodStart: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    stopsAt: null,
+    next: null,
+  },
+  plans: [...PLANS],
+  openInvoice: null,
+  credit: null,
+  canPay: true,
+};
+
+export const BILLING_INVOICE: Answer<'listBillingInvoices'>['data'][number] = {
+  id: 'binv_01h455vb4pex5vsknk084sn02q',
+  number: 'SB-2027-000001',
+  kind: 'start',
+  status: 'open',
+  planName: 'Pro',
+  interval: 'month',
+  periodStart: '2027-01-15T09:00:00.000Z',
+  periodEnd: '2027-02-15T09:00:00.000Z',
+  currency: 'IRR',
+  subtotal: 3_900_000_000,
+  taxPercent: null,
+  tax: 0,
+  total: 3_900_000_000,
+  credit: 0,
+  due: 3_900_000_000,
+  issuedAt: '2027-01-01T09:00:00.000Z',
+  dueAt: '2027-01-15T09:00:00.000Z',
+  paidAt: null,
+};
+
+const BILLING_DETAILS: Answer<'getBillingDetails'> = {
+  legalName: 'Northwind',
+  email: 'ada@example.com',
+  taxId: '',
+  address: '',
+  countryCode: 'IR',
+  version: 1,
+};
 
 /** A store that has a product and a theme of its own, and lacks the rest. */
 export const READINESS: Answer<'getLaunchReadiness'> = {
@@ -1395,6 +1499,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
     getNotificationSettings: () => Promise.resolve(NOTIFICATION_SETTINGS),
     getNotificationPreferences: () => Promise.resolve({ newOrder: true, lowStock: true }),
+    getSenderAddress: () => Promise.resolve({ sender: null }),
     listNotificationTemplates: () =>
       Promise.resolve({
         data: [
@@ -1404,6 +1509,10 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       }),
     listEmailMessages: () => Promise.resolve(page([EMAIL_MESSAGE])),
     getTaxSettings: () => Promise.resolve(TAX_SETTINGS),
+    listAnnouncements: () => Promise.resolve({ data: [] }),
+    joinWaitlist: () => Promise.resolve(undefined),
+    recordFunnelStep: () => Promise.resolve(undefined),
+    getMyPreferences: () => Promise.resolve({ locale: 'en', tips: true }),
     getPaymentMode: () => Promise.resolve({ mode: null }),
     listPaymentProviders: () =>
       Promise.resolve({ data: [PAYMENT_METHODS.zarinpal, PAYMENT_METHODS.cash] }),
@@ -1499,6 +1608,41 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
     getThemeChanges: () => Promise.resolve(NO_CHANGES),
     getThemeCatalog: () => Promise.resolve({ data: [...CATALOG] }),
+    getUsage: () => Promise.resolve(USAGE),
+    getBilling: () => Promise.resolve(BILLING),
+    previewPlanChange: () =>
+      Promise.resolve({
+        effect: 'on_payment',
+        startsAt: '2027-01-15T09:00:00.000Z',
+        currency: 'IRR',
+        subtotal: 3_900_000_000,
+        tax: 0,
+        credit: 0,
+        due: 3_900_000_000,
+        exceeded: [],
+      }),
+    changePlan: () => Promise.resolve(BILLING),
+    cancelSubscription: () => Promise.resolve(BILLING),
+    resumeSubscription: () => Promise.resolve(BILLING),
+    getBillingDetails: () => Promise.resolve(BILLING_DETAILS),
+    updateBillingDetails: ({ body }) =>
+      Promise.resolve({
+        legalName: body.legalName ?? BILLING_DETAILS.legalName,
+        email: body.email ?? BILLING_DETAILS.email,
+        taxId: body.taxId ?? BILLING_DETAILS.taxId,
+        address: body.address ?? BILLING_DETAILS.address,
+        countryCode: body.countryCode ?? BILLING_DETAILS.countryCode,
+        version: 2,
+      }),
+    listBillingInvoices: () => Promise.resolve(page([BILLING_INVOICE])),
+    getBillingInvoiceDocument: () =>
+      Promise.resolve({
+        filename: 'SB-2027-000001.pdf',
+        contentType: 'application/pdf',
+        content: 'JVBERi0=',
+      }),
+    payBillingInvoice: () => Promise.resolve({ redirectUrl: 'https://bank.test/pay' }),
+    confirmBillingPayment: () => Promise.resolve({ outcome: 'paid', billing: BILLING }),
     getLaunchReadiness: () => Promise.resolve(READINESS),
     getSampleData: () => Promise.resolve({ products: 0, collections: 0 }),
     getStorefrontSettings: () => Promise.resolve(STOREFRONT_SETTINGS),
@@ -1543,6 +1687,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       themeSettings = { settings, version: themeSettings.version + 1 };
       return Promise.resolve(themeSettings);
     },
+    getExternalSignIn: () => Promise.resolve({ provider: null }),
     createThemePreviewSession: () =>
       Promise.resolve({ token: 'v1.test.token.mac', expiresAt: '2026-12-01T10:00:00.000Z' }),
   };

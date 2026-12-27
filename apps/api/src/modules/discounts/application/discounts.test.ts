@@ -144,6 +144,20 @@ describe('a merchant’s discounts', () => {
     value(await useCases.create(TEN_PERCENT));
   });
 
+  it('are automatic only when the plan includes it; those there stay and turn off', async () => {
+    const { useCases, plan } = discountTestbed();
+    const automatic = { ...TEN_PERCENT, code: '', title: 'Ten off' };
+    const { id } = value(await useCases.create(automatic)).discount;
+    plan.advanced = false;
+    const refused = { error: { code: 'plan_limit_exceeded' } };
+
+    expect(await useCases.create({ ...automatic, title: 'Another' })).toMatchObject(refused);
+    expect(await useCases.create(TEN_PERCENT)).toMatchObject({ ok: true });
+    expect(await useCases.update(id, 1, { title: 'Renamed' })).toMatchObject({ ok: true });
+    expect(await useCases.update(id, 2, { enabled: false })).toMatchObject({ ok: true });
+    expect(await useCases.update(id, 3, { enabled: true })).toMatchObject(refused);
+  });
+
   it('name segments, customers and what is got that the store has', async () => {
     const { useCases, segments, customers, products, ids } = discountTestbed();
     const [vip, ada, mug] = [ids.next(), ids.next(), ids.next()];

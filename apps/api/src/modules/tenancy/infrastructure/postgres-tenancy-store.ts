@@ -1,8 +1,9 @@
 // The tenancy tables of the control plane (data model §3), through the runtime role. Domains are
 // written by the domains module and events by the outbox, both in the same transaction.
 import { storeCreated, storeStatusChanged, storeUpdated } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import {
+  legalAcceptances,
   invitations,
   organizationMembers,
   organizations,
@@ -35,12 +36,14 @@ import type {
   TenancyRepositories,
   TenancyStore,
 } from '../application/ports.ts';
+import type { AgreementKey } from '../application/pending-agreements.ts';
 import { OWNER } from '../domain/staff.ts';
 
 const organizationColumns = {
   id: organizations.id,
   name: organizations.name,
   billingEmail: organizations.billingEmail,
+  mfaRequired: organizations.mfaRequired,
   countryCode: organizations.countryCode,
   status: organizations.status,
   createdAt: organizations.createdAt,
@@ -59,6 +62,7 @@ const storeColumns = {
   provisionedAt: stores.provisionedAt,
   launchedAt: stores.launchedAt,
   closedAt: stores.closedAt,
+  suspendedBy: stores.suspendedBy,
   statusChangedAt: stores.statusChangedAt,
   createdAt: stores.createdAt,
 };
@@ -160,7 +164,8 @@ function asStore(
 }
 
 type EventActor =
-  { readonly type: 'user'; readonly id: Uuid } | { readonly type: 'system'; readonly id: null };
+  | { readonly type: 'user' | 'staff'; readonly id: Uuid }
+  | { readonly type: 'system'; readonly id: null };
 
 const SYSTEM: EventActor = { type: 'system', id: null };
 
@@ -172,7 +177,8 @@ function actorOf(units: JoinedUnits): EventActor {
   // Outside a unit of work there is no actor to read, and `context` would throw.
   if (units.controlTransaction() === undefined || units.context === undefined) return SYSTEM;
   const { actor } = units.context;
-  return actor.kind === 'user' ? { type: 'user', id: actor.userId } : SYSTEM;
+  if (actor.kind !== 'user') return SYSTEM;
+  return { type: actor.isSupport === true ? 'staff' : 'user', id: actor.userId };
 }
 
 /**
@@ -311,6 +317,7 @@ export class PostgresTenancyStore implements TenancyStore {
             name: organization.name,
             ownerUserId: organization.ownerUserId,
             billingEmail: organization.billingEmail,
+            mfaRequired: organization.mfaRequired,
             countryCode: organization.countryCode,
             status: organization.status,
             createdAt: organization.now,
@@ -341,6 +348,7 @@ export class PostgresTenancyStore implements TenancyStore {
             .set({
               ...(changes.name === undefined ? {} : { name: changes.name }),
               ...(changes.billingEmail === undefined ? {} : { billingEmail: changes.billingEmail }),
+              ...(changes.mfaRequired === undefined ? {} : { mfaRequired: changes.mfaRequired }),
               ...(changes.countryCode === undefined ? {} : { countryCode: changes.countryCode }),
               updatedAt: now,
             })
@@ -416,10 +424,13 @@ export class PostgresTenancyStore implements TenancyStore {
           const [row] = await tx
             .select({
               organizationId: stores.organizationId,
+              storeStatus: stores.status,
               organizationRole: organizationMembers.role,
+              mfaRequired: organizations.mfaRequired,
               ...roleColumns,
             })
             .from(stores)
+            .innerJoin(organizations, eq(organizations.id, stores.organizationId))
             .leftJoin(
               organizationMembers,
               and(
@@ -432,13 +443,15 @@ export class PostgresTenancyStore implements TenancyStore {
               and(eq(storeMembers.storeId, stores.id), eq(storeMembers.userId, userId)),
             )
             .leftJoin(roles, eq(roles.id, storeMembers.roleId))
-            .where(eq(stores.id, storeId))
+            .where(and(eq(stores.id, storeId), isNull(stores.deletedAt)))
             .limit(1);
           if (row === undefined) return null;
           return {
             storeId,
+            storeStatus: row.storeStatus,
             organizationId: row.organizationId as Uuid,
             organizationRole: row.organizationRole,
+            mfaRequired: row.mfaRequired,
             storeRole: asOptionalRole(row),
           };
         },
@@ -493,6 +506,13 @@ export class PostgresTenancyStore implements TenancyStore {
         },
         list: (storeId, limit) =>
           this.#storeMembersOf(tx, eq(storeMembers.storeId, storeId), limit),
+        count: async (storeId) => {
+          const [row] = await tx
+            .select({ total: count() })
+            .from(storeMembers)
+            .where(eq(storeMembers.storeId, storeId));
+          return row?.total ?? 0;
+        },
         lockOwners: async (storeId) => {
           // `FOR UPDATE OF` takes an unqualified name: the alias, not "platform"."store_members".
           // A concurrent change waits here, then counts the owners as they are after it.
@@ -566,6 +586,13 @@ export class PostgresTenancyStore implements TenancyStore {
             .limit(limit);
           return rows.map(asInvitation);
         },
+        countOpen: async (storeId) => {
+          const [row] = await tx
+            .select({ total: count() })
+            .from(invitations)
+            .where(and(eq(invitations.storeId, storeId), isOpen));
+          return row?.total ?? 0;
+        },
         renew: (id, expiresAt, now) => this.#updateOpen(tx, id, { expiresAt, updatedAt: now }),
         setToken: (id, tokenHash, sentAt) =>
           this.#updateOpen(tx, id, { tokenHash, sentAt, updatedAt: sentAt }),
@@ -596,19 +623,26 @@ export class PostgresTenancyStore implements TenancyStore {
             .returning({ id: stores.id });
           return created === undefined ? 'handle_taken' : 'created';
         },
-        find: async (id) => {
-          const [row] = await tx
+        find: async (id, { lock = false } = {}) => {
+          const query = tx
             .select(storeColumns)
             .from(stores)
-            .where(eq(stores.id, id))
+            .where(and(eq(stores.id, id), isNull(stores.deletedAt)))
             .limit(1);
+          const [row] = await (lock ? query.for('update') : query);
           return row === undefined ? null : asStore(row);
         },
         listForUser: async (userId, limit) => {
           // `entersStore` of the domain: owners and admins of the organization, and members.
           const rows = await tx
-            .select({ ...storeColumns, organizationRole: organizationMembers.role, ...roleColumns })
+            .select({
+              ...storeColumns,
+              organizationRole: organizationMembers.role,
+              mfaRequired: organizations.mfaRequired,
+              ...roleColumns,
+            })
             .from(stores)
+            .innerJoin(organizations, eq(organizations.id, stores.organizationId))
             .leftJoin(
               organizationMembers,
               and(
@@ -622,7 +656,13 @@ export class PostgresTenancyStore implements TenancyStore {
             )
             .leftJoin(roles, eq(roles.id, storeMembers.roleId))
             .where(
-              or(inArray(organizationMembers.role, ['owner', 'admin']), isNotNull(storeMembers.id)),
+              and(
+                isNull(stores.deletedAt),
+                or(
+                  inArray(organizationMembers.role, ['owner', 'admin']),
+                  isNotNull(storeMembers.id),
+                ),
+              ),
             )
             .orderBy(asc(stores.createdAt), asc(stores.id))
             .limit(limit);
@@ -633,7 +673,9 @@ export class PostgresTenancyStore implements TenancyStore {
               storeId: store.id,
               organizationId: store.organizationId,
               organizationRole: row.organizationRole,
+              mfaRequired: row.mfaRequired,
               storeRole: asOptionalRole(row),
+              storeStatus: store.status,
             };
           });
         },
@@ -656,6 +698,7 @@ export class PostgresTenancyStore implements TenancyStore {
             .set({
               status: change.status,
               closedAt: change.closedAt,
+              suspendedBy: change.suspendedBy,
               statusChangedAt: change.statusChangedAt,
               updatedAt: change.statusChangedAt,
             })
@@ -686,7 +729,26 @@ export class PostgresTenancyStore implements TenancyStore {
         },
       },
       billing: {
-        startTrial: (storeId, now) => this.#subscriptions.startTrial(tx, { storeId, now }),
+        startTrial: async ({ id, organizationId, countryCode }, now) => {
+          const [organization] = await tx
+            .select({
+              name: organizations.name,
+              email: organizations.billingEmail,
+              countryCode: organizations.countryCode,
+            })
+            .from(organizations)
+            .where(eq(organizations.id, organizationId));
+          invariant(organization !== undefined, 'A store has its organization');
+          await this.#subscriptions.startTrial(tx, {
+            storeId: id,
+            organization: {
+              ...organization,
+              id: organizationId,
+              countryCode: organization.countryCode ?? countryCode,
+            },
+            now,
+          });
+        },
       },
       domains: {
         registerPlatform: (storeId, handle, now) => domains.register(tx, { storeId, handle, now }),
@@ -694,6 +756,30 @@ export class PostgresTenancyStore implements TenancyStore {
       },
       events: {
         record: (event) => recordTenancyEvent(tx, event, this.#units),
+      },
+      agreements: {
+        listAccepted: async (userId, organizationIds) => {
+          const { document, organizationId, version } = legalAcceptances;
+          const rows = await tx
+            .selectDistinct({ document, organizationId, version })
+            .from(legalAcceptances)
+            .where(
+              or(
+                and(eq(legalAcceptances.userId, userId), isNull(organizationId)),
+                inArray(organizationId, [...organizationIds]),
+              ),
+            );
+          // Verified boundary: UUID columns.
+          return rows as readonly AgreementKey[];
+        },
+        accept: async ({ now, ...agreement }) => {
+          const added = await tx
+            .insert(legalAcceptances)
+            .values({ ...agreement, acceptedAt: now })
+            .onConflictDoNothing()
+            .returning({ id: legalAcceptances.id });
+          return added.length > 0;
+        },
       },
       audit: {
         record: (entry) =>

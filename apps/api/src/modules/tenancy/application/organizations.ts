@@ -60,6 +60,7 @@ export class CreateAccountOrganization {
         billingEmail: account.email,
         countryCode: null,
         status: 'active',
+        mfaRequired: false,
         createdAt: account.now,
         ownerUserId: account.userId,
         now: account.now,
@@ -85,6 +86,36 @@ export class ListOrganizations {
     return this.#deps.store.transaction(({ organizations }) =>
       organizations.listForUser(userId, LIST_LIMIT),
     );
+  }
+}
+
+/** `403`, in every place of an organization that requires a second factor of its people. */
+export const MFA_ENROLLMENT_REQUIRED = appError(
+  'mfa_enrollment_required',
+  'This organization requires two-step sign-in. Set it up for your account first.',
+);
+
+/** What is known of the person beside who they are. */
+export interface AccountProof {
+  readonly userId: Uuid;
+  readonly hasSecondFactor: boolean;
+}
+
+export class AdmitToOrganization {
+  readonly #deps: TenancyDependencies;
+
+  constructor(deps: TenancyDependencies) {
+    this.#deps = deps;
+  }
+
+  /** Whether the person's sign-in is what the organization asks for; not whether they belong. */
+  async execute(user: AccountProof, organizationId: Uuid): Promise<Result<void, AppError>> {
+    if (user.hasSecondFactor) return ok(undefined);
+    const refused = await this.#deps.store.transaction(async ({ organizations, members }) => {
+      if ((await members.roleOf(organizationId, user.userId)) === null) return false;
+      return (await organizations.find(organizationId))?.mfaRequired === true;
+    });
+    return refused ? { ok: false, error: MFA_ENROLLMENT_REQUIRED } : ok(undefined);
   }
 }
 

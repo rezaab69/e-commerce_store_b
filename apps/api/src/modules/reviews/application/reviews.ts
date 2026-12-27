@@ -136,6 +136,33 @@ export class Reviews {
     return ok(current);
   }
 
+  /** What a person wrote about what they bought, for their copy of their data (P7.6.1). */
+  async writtenFor(orderIds: readonly Uuid[]): Promise<readonly Record<string, unknown>[]> {
+    return (await this.#ofOrders(orderIds)).map(
+      ({ authorName, body, createdAt, rating, status, title }) => ({
+        authorName,
+        rating,
+        title,
+        body,
+        status,
+        createdAt,
+      }),
+    );
+  }
+
+  /** Deletes them: they are the person's own words, and the ratings are counted without them. */
+  async forget(orderIds: readonly Uuid[]): Promise<void> {
+    for (const { id } of await this.#ofOrders(orderIds)) await this.delete(id);
+  }
+
+  async #ofOrders(orderIds: readonly Uuid[]): Promise<readonly ReviewRecord[]> {
+    const written: ReviewRecord[] = [];
+    for (const orderId of orderIds) {
+      written.push(...(await this.#deps.reviews().ofOrder(orderId, { lock: true })));
+    }
+    return written;
+  }
+
   /** What shoppers see of a product's reviews. */
   published(
     productId: Uuid,

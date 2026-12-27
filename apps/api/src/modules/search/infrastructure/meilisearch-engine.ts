@@ -101,6 +101,14 @@ export class MeilisearchEngine implements SearchEngine {
     await this.#applied(this.#client.index(index).deleteDocuments([...ids]));
   }
 
+  /** Every document of a store whose data is deleted; an index that is not there has none. */
+  async removeStore(index: string, storeId: Uuid): Promise<void> {
+    if (!(await this.indexNames(index)).includes(index)) return;
+    await this.#applied(
+      this.#client.index(index).deleteDocuments({ filter: productFilter(storeId, {}) }),
+    );
+  }
+
   async documentIds(
     index: string,
     storeId: Uuid,

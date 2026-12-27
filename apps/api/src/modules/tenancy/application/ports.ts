@@ -1,5 +1,6 @@
 // What the tenancy use cases need (engineering standards §4.1). The adapters are in
 // infrastructure/; unit tests use the in-memory ones of test-support/.
+import type { AgreementKey } from './pending-agreements.ts';
 import type { Entitlements } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
@@ -10,7 +11,7 @@ import type { InvoiceDocument } from '../domain/invoice-settings.ts';
 import type { ReviewDocument } from '../domain/review-settings.ts';
 import type { TrackingDocument } from '../domain/tracking-settings.ts';
 import type { GeneralDocument, WeightUnit } from '../domain/general-settings.ts';
-import type { StoreLifecycleChange, StoreStatus } from '../domain/lifecycle.ts';
+import type { StoreLifecycleChange, StoreStatus, StoreSuspender } from '../domain/lifecycle.ts';
 
 export type OrganizationRole = 'owner' | 'admin' | 'member';
 
@@ -20,6 +21,8 @@ export interface Organization {
   readonly billingEmail: string;
   readonly countryCode: string | null;
   readonly status: 'active' | 'suspended' | 'closed';
+  /** Whoever works in its stores signs in with a second factor (IDN-009). */
+  readonly mfaRequired: boolean;
   readonly createdAt: Date;
 }
 
@@ -27,6 +30,7 @@ export interface OrganizationChanges {
   readonly name?: string | undefined;
   readonly billingEmail?: string | undefined;
   readonly countryCode?: string | null | undefined;
+  readonly mfaRequired?: boolean | undefined;
 }
 
 export interface Store {
@@ -42,6 +46,8 @@ export interface Store {
   readonly provisionedAt: Date | null;
   readonly launchedAt: Date | null;
   readonly closedAt: Date | null;
+  /** Who stopped it, while it is suspended; kept by a store that was closed then. */
+  readonly suspendedBy: StoreSuspender | null;
   readonly statusChangedAt: Date;
   readonly createdAt: Date;
 }
@@ -71,6 +77,8 @@ export interface StoreMembership {
   readonly organizationId: Uuid;
   readonly organizationRole: OrganizationRole | null;
   readonly storeRole: RoleRecord | null;
+  readonly storeStatus: StoreStatus;
+  readonly mfaRequired: boolean;
 }
 
 /** A member of a store (`store_members`). */
@@ -144,10 +152,12 @@ export type TenancyEvent =
  * change. Store routes are audited by the endpoint interceptor instead (API design §5).
  */
 export interface TenancyAuditEntry {
-  readonly action: 'organization.updated' | 'store.created' | 'invitation.accepted';
+  readonly action:
+    'organization.updated' | 'store.created' | 'invitation.accepted' | 'agreement.accepted';
   /** The user who acted. */
   readonly userId: Uuid;
-  readonly organizationId: Uuid;
+  /** `null` for what concerns the user alone. */
+  readonly organizationId: Uuid | null;
   readonly storeId: Uuid | null;
   readonly resourceId: Uuid;
   /** What changed, never a secret nor an email address. */
@@ -210,6 +220,7 @@ export interface TenancyRepositories {
     find(storeId: Uuid, userId: Uuid): Promise<StoreMemberRecord | null>;
     /** The store's members, oldest first. */
     list(storeId: Uuid, limit: number): Promise<readonly StoreMemberRecord[]>;
+    count(storeId: Uuid): Promise<number>;
     /**
      * How many members hold the Owner role, their rows locked until the transaction ends, so
      * that concurrent changes cannot leave a store without an owner.
@@ -230,6 +241,8 @@ export interface TenancyRepositories {
     findByTokenHash(tokenHash: string): Promise<InvitationRecord | null>;
     /** Neither accepted nor revoked, newest first; `limit` of them after `page.after`. */
     listOpen(storeId: Uuid, page: InvitationPage): Promise<readonly InvitationRecord[]>;
+    /** How many invitations are neither accepted nor revoked; expired ones can be resent. */
+    countOpen(storeId: Uuid): Promise<number>;
     /** Sets a new expiry on an open invitation; false when it is not open. */
     renew(id: Uuid, expiresAt: Date, now: Date): Promise<boolean>;
     /** Replaces the link's token of an open invitation; false when it is not open. */
@@ -243,7 +256,11 @@ export interface TenancyRepositories {
     insert(
       store: Store & { readonly cellId: string; readonly now: Date },
     ): Promise<'created' | 'handle_taken'>;
-    find(id: Uuid): Promise<Store | null>;
+    /**
+     * `null` also for one whose data was deleted. With `lock`, nobody else changes its status until
+     * the transaction ends.
+     */
+    find(id: Uuid, options?: { readonly lock?: boolean }): Promise<Store | null>;
     /**
      * The stores the user enters (`entersStore`), oldest first: those of the organizations they
      * own or administer and those they are a member of, with both of their roles.
@@ -263,8 +280,11 @@ export interface TenancyRepositories {
   };
   /** The billing module, through its public interface (system architecture §6.3). */
   readonly billing: {
-    /** Starts the new store's trial (BIL-002). */
-    startTrial(storeId: Uuid, now: Date): Promise<void>;
+    /** Starts the new store's trial (BIL-002); its organization will pay. */
+    startTrial(
+      store: Pick<Store, 'id' | 'organizationId' | 'countryCode'>,
+      now: Date,
+    ): Promise<void>;
   };
   /** The domains module, through its public interface (system architecture §6.3). */
   readonly domains: {
@@ -273,6 +293,20 @@ export interface TenancyRepositories {
   };
   readonly events: {
     record(event: TenancyEvent): Promise<void>;
+  };
+  readonly agreements: {
+    /** What the user accepted for themselves, and anybody for the organizations. */
+    listAccepted(userId: Uuid, organizationIds: readonly Uuid[]): Promise<readonly AgreementKey[]>;
+    /** Records it; false when it was accepted already. */
+    accept(
+      agreement: AgreementKey & {
+        readonly id: Uuid;
+        readonly userId: Uuid;
+        readonly ip: string;
+        readonly userAgent: string | null;
+        readonly now: Date;
+      },
+    ): Promise<boolean>;
   };
   readonly audit: {
     record(entry: TenancyAuditEntry): Promise<void>;
@@ -357,6 +391,13 @@ export interface InvitationLinks {
 export interface StoreEntitlementsReader {
   /** `stores.max` of an organization with these open stores. */
   organizationStoreLimit(openStoreIds: readonly Uuid[]): Promise<number | null>;
+  /** `plan_limit_exceeded` when `adding` more would pass what the store's plan allows. */
+  assertWithinLimit(
+    storeId: Uuid,
+    key: 'staff.max',
+    used: number,
+    adding?: number,
+  ): Promise<Result<void, AppError>>;
   forStores(
     storeIds: readonly Uuid[],
   ): Promise<ReadonlyMap<Uuid, { readonly values: Entitlements }>>;

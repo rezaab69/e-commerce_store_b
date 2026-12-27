@@ -1,6 +1,6 @@
 // Entry point of the pipeline's gates, run through the root package.json: pnpm coverage:report,
 // check:budgets, security:audit, security:licenses, security:secrets, security:code,
-// security:workflows, alerts:check and api:diff.
+// security:workflows, alerts:check, api:diff and i18n:changed.
 // The decisions are made by the tested modules next to this file; this one only connects them to
 // pnpm, Docker, Git and the file system. Node.js runs it directly through type stripping.
 import {
@@ -37,6 +37,7 @@ import { env } from './env.ts';
 import { checkLicenses, formatLicenseReport, parsePnpmLicenses } from './licenses.ts';
 import { AUDIT_POLICY, BUDGETS, CONTRACT_DIFF_POLICY, LICENSE_POLICY } from './policy.ts';
 import { type RunOptions, type RunResult, run } from './process.ts';
+import { outdatedTranslations } from './translations.ts';
 import {
   SEVERITY_LEVELS_FILE,
   type Scanner,
@@ -64,6 +65,7 @@ Commands (each has a root script):
   workflows        Correctness and security of the workflows      pnpm security:workflows
   alerts           Alert rules, their tests and runbooks          pnpm alerts:check
   contracts [ref]  Breaking API changes against ref (origin/main) pnpm api:diff [ref]
+  translations [ref]  Texts whose English alone changed since ref pnpm i18n:changed [ref]
 `;
 
 function print(text: string): void {
@@ -279,6 +281,51 @@ function contracts(args: readonly string[]): number {
   }
 }
 
+/** The folders that hold one file per language; English is the source (docs/engineering/05). */
+const TRANSLATED = [
+  'packages/i18n/src/messages',
+  'packages/i18n/src/legal',
+  'packages/i18n/src/documents',
+  'themes/base/locales',
+  'themes/atelier/locales',
+  'themes/bazaar/locales',
+  'apps/web/src/messages',
+] as const;
+
+/** For a person to read: it never fails a pipeline. */
+function translations(args: readonly string[]): number {
+  const ref = args[0] ?? 'origin/main';
+  if (
+    run('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: ROOT, capture: true }).code !== 0
+  ) {
+    throw new Error(`There is no ${ref}`);
+  }
+  // A folder that did not exist at `ref` has nothing that could have changed.
+  const then = (path: string): unknown => {
+    const shown = run('git', ['show', `${ref}:${path}`], { cwd: ROOT, capture: true });
+    return shown.code === 0 ? JSON.parse(shown.stdout) : null;
+  };
+  const outdated = TRANSLATED.flatMap((folder) =>
+    readdirSync(join(ROOT, folder))
+      .filter((file) => file.endsWith('.json') && file !== 'en.json')
+      .flatMap((file) =>
+        outdatedTranslations(
+          { source: then(`${folder}/en.json`), translated: then(`${folder}/${file}`) },
+          {
+            source: readJson(join(ROOT, folder, 'en.json')),
+            translated: readJson(join(ROOT, folder, file)),
+          },
+        ).map((key) => `${folder}/${file}: ${key}`),
+      ),
+  );
+  print(
+    outdated.length === 0
+      ? `No English text changed since ${ref} without its translation.`
+      : `The English of these changed since ${ref}, and the translation did not:\n${outdated.join('\n')}`,
+  );
+  return 0;
+}
+
 const COMMANDS: Readonly<Record<string, (args: readonly string[]) => number | Promise<number>>> = {
   coverage,
   budgets,
@@ -289,6 +336,7 @@ const COMMANDS: Readonly<Record<string, (args: readonly string[]) => number | Pr
   workflows,
   alerts,
   contracts,
+  translations,
 };
 
 const [command, ...args] = process.argv.slice(2);

@@ -47,13 +47,19 @@ describe('DeleteSpentCredentials (security §9)', () => {
     bed.clock.advance(28 * DAY);
     const monthLater = await cleanup.execute();
 
-    expect(now).toEqual({ sessions: 0, tokens: 0 });
+    expect(now).toEqual({ sessions: 0, tokens: 0, signIns: 0, devices: 0 });
     // The verification link of sign-up (24 h) and the reset link (60 min) are spent.
-    expect(daysLater).toEqual({ sessions: 0, tokens: 2 });
+    expect(daysLater).toEqual({ sessions: 0, tokens: 2, signIns: 0, devices: 0 });
     // Signed out on day 0: deleted. Idle since day 7: kept until day 37.
-    expect(monthLater).toEqual({ sessions: 1, tokens: 0 });
+    expect(monthLater).toEqual({ sessions: 1, tokens: 0, signIns: 0, devices: 0 });
     expect([...bed.store.sessions.values()]).toEqual([
       expect.objectContaining({ tokenHash: `hash(${kept})` }),
     ]);
+
+    // Sign-ins are kept for 90 days, and the browsers they came from for 180.
+    bed.clock.advance(60 * DAY);
+    await expect(cleanup.execute()).resolves.toMatchObject({ signIns: 2, devices: 0 });
+    bed.clock.advance(90 * DAY);
+    await expect(cleanup.execute()).resolves.toMatchObject({ signIns: 0, devices: 2 });
   });
 });

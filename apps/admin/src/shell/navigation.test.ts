@@ -47,6 +47,7 @@ describe('visibleNavigation', () => {
         locked: false,
         children: [
           'settingsGeneral',
+          'settingsPlan',
           'settingsStaff',
           'settingsLocations',
           'settingsCustomerAccounts',
@@ -60,6 +61,7 @@ describe('visibleNavigation', () => {
           'settingsReviews',
           'settingsCustomData',
           'settingsPolicies',
+          'settingsAuditLog',
         ],
       },
     ]);
@@ -94,6 +96,7 @@ describe('visibleNavigation', () => {
       locked: false,
       children: [
         'settingsGeneral',
+        'settingsPlan',
         'settingsCustomerAccounts',
         'settingsCheckout',
         'settingsInvoices',

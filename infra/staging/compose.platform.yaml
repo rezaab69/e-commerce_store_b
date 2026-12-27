@@ -39,6 +39,7 @@ services:
         aliases:
           - admin.${SB_PLATFORM_DOMAIN:?}
           - api.${SB_PLATFORM_DOMAIN:?}
+          - console.${SB_PLATFORM_DOMAIN:?}
           - cdn.${SB_STORES_DOMAIN:?}
           - media.${SB_STORES_DOMAIN:?}
           - staging-check.${SB_STORES_DOMAIN:?}
@@ -59,6 +60,10 @@ services:
     command:
       - postgres
       - --shared_buffers=512MB
+      # `storebuilder slow-queries`; statements over a second are also in the log, without values.
+      - --shared_preload_libraries=pg_stat_statements
+      - --log_min_duration_statement=1000
+      - --log_parameter_max_length=0
       - --archive_mode=on
       - --archive_timeout=240
       - --archive_command=sh /etc/storebuilder/archive-wal.sh %p %f

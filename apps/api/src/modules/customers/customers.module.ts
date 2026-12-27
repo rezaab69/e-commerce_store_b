@@ -6,6 +6,8 @@ import type { Redis } from 'ioredis';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
+import { PostgresIdempotencyStore } from '../../runtime/database/idempotency-store.ts';
+import { erasingPersonalData } from '../../runtime/database/personal-data-lock.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { InProcessRateLimiter, ValkeyRateLimiter } from '../../runtime/http/rate-limit.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
@@ -32,6 +34,7 @@ import { EmailPreferences, MarketingAudience } from './application/email-prefere
 import { NewsletterSignUp } from './application/newsletter.ts';
 import { CustomerNames } from './application/names.ts';
 import { OrderCustomers } from './application/order-customers.ts';
+import { PersonalData, PersonalDataUseCases } from './application/personal-data.ts';
 import type { CustomerDependencies, SignInCodeRequests } from './application/ports.ts';
 import { CustomerSegments, SegmentUseCases } from './application/segments.ts';
 import { SignInCodes } from './application/sign-in-codes.ts';
@@ -43,6 +46,7 @@ import {
   SIGN_IN_LIMITER,
 } from './customers.tokens.ts';
 import { BucketSignInLimiter } from './infrastructure/bucket-sign-in-limiter.ts';
+import { customerPersonalData } from './infrastructure/customer-personal-data.ts';
 import {
   QueuedSignInCodes,
   segmentCountsJob,
@@ -216,8 +220,36 @@ class EmailQueueCloser implements OnApplicationShutdown {
         new ShopperSessions(signIn, accounts),
     },
     orderCustomersProvider,
+    {
+      provide: PersonalData,
+      inject: [UnitOfWork, CLOCK],
+      useFactory: (units: UnitOfWork, clock: Clock): PersonalData => {
+        const data = new PersonalData();
+        data.register('customer', customerPersonalData(units, clock));
+        return data;
+      },
+    },
+    {
+      provide: PersonalDataUseCases,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork, PersonalData, PostgresIdempotencyStore],
+      useFactory: (
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        data: PersonalData,
+        responses: PostgresIdempotencyStore,
+      ) =>
+        new PersonalDataUseCases(
+          {
+            ...dependencies(clock, ids, units),
+            holdCopies: erasingPersonalData(units),
+            forgetResponses: (email) => responses.emptyResponsesAbout(units.context.storeId, email),
+          },
+          data,
+        ),
+    },
   ],
-  exports: [CustomerNames, CustomerSegments, OrderCustomers, ShopperSessions],
+  exports: [CustomerNames, CustomerSegments, OrderCustomers, PersonalData, ShopperSessions],
 })
 export class CustomersModule {}
 

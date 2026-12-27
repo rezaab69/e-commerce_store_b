@@ -23,9 +23,12 @@ import { RuntimeModule } from '../../../runtime/runtime.module.ts';
 import { CLOCK } from '../../../runtime/tokens.ts';
 import { createIdentityUseCases } from '../application/use-cases.ts';
 import { IDENTITY_USE_CASES } from '../identity.tokens.ts';
+import type { ExternalIdentityProvider } from '../application/ports.ts';
+import { totpCode, totpStep } from '../application/totp.ts';
 import { identityTestbed, type IdentityTestbed } from '../test-support/testbed.ts';
 import { AccountEmailProcessor } from './account-email.processor.ts';
 import { AuthController } from './auth.controller.ts';
+import { PreferencesController } from './preferences.controller.ts';
 
 import { BROWSER_HEADERS } from '../../../../test/browser.ts';
 
@@ -54,11 +57,11 @@ interface Harness {
   readonly processor: AccountEmailProcessor;
 }
 
-async function start(): Promise<Harness> {
-  const bed = identityTestbed();
+async function start(external: ExternalIdentityProvider | null = null): Promise<Harness> {
+  const bed = identityTestbed(undefined, external);
   const moduleRef = await Test.createTestingModule({
     imports: [RuntimeModule.forRoot(env, logger)],
-    controllers: [AuthController],
+    controllers: [AuthController, PreferencesController],
     providers: [
       { provide: IDENTITY_USE_CASES, useValue: createIdentityUseCases(bed.deps) },
       { provide: APP_FILTER, useClass: ProblemFilter },
@@ -104,12 +107,13 @@ async function call(
       ...(options.cookie === undefined ? {} : { cookie: options.cookie }),
     },
   });
-  const setCookie = response.headers['set-cookie'];
+  // Several cookies arrive as a list; tests look at them as one text.
+  const setCookie = [response.headers['set-cookie'] ?? []].flat().join('\n');
   const retryAfter = response.headers['retry-after'];
   return {
     status: response.statusCode,
     body: response.body === '' ? undefined : (JSON.parse(response.body) as unknown),
-    cookie: typeof setCookie === 'string' ? setCookie : undefined,
+    cookie: setCookie === '' ? undefined : setCookie,
     retryAfter: typeof retryAfter === 'string' ? retryAfter : undefined,
   };
 }
@@ -270,5 +274,108 @@ describe('AccountEmailProcessor', () => {
     await expect(processor.process({ kind: 'verify_email', userId })).resolves.toEqual({
       outcome: 'skipped',
     });
+  });
+
+  it('asks for a second factor, and opens nothing before it (IDN-009)', async () => {
+    const { app, bed } = await start();
+    await call(app, 'POST', '/auth/v1/signup', { body: account });
+    const cookie = cookiePair(await call(app, 'POST', '/auth/v1/login', { body: account }));
+    const enrolled = await call(app, 'POST', '/auth/v1/mfa/enroll', { cookie });
+    const { secret } = enrolled.body as { secret: string };
+    const code = (): string => totpCode(secret, totpStep(bed.clock.now()));
+    const confirmed = await call(app, 'POST', '/auth/v1/mfa/verify', {
+      cookie,
+      body: { code: code() },
+    });
+    expect((confirmed.body as { recoveryCodes: string[] }).recoveryCodes).toHaveLength(10);
+    bed.clock.advance(60_000);
+
+    const first = await call(app, 'POST', '/auth/v1/login', { body: account });
+    expect(first).toMatchObject({ status: 401, body: { code: 'mfa_required' } });
+    expect(first.cookie).toMatch(/^__Host-sb_session=\S+; Path=\/; Max-Age=600; /);
+    const pending = cookiePair(first);
+    for (const [method, path] of [
+      ['GET', '/auth/v1/sessions'],
+      ['GET', '/auth/v1/security'],
+      ['POST', '/auth/v1/mfa/recovery-codes'],
+      ['DELETE', '/auth/v1/mfa'],
+    ] as const) {
+      const answer = await call(app, method, path, { cookie: pending });
+      expect(answer).toMatchObject({ status: 401, body: { code: 'unauthenticated' } });
+    }
+
+    const second = await call(app, 'POST', '/auth/v1/mfa/challenge', {
+      cookie: pending,
+      body: { code: code() },
+    });
+    expect(second).toMatchObject({ status: 200, body: { user: { email: account.email } } });
+    expect(second.cookie).toContain('Max-Age=2592000');
+    expect(second.cookie).toContain('__Host-sb_device=');
+    const history = await call(app, 'GET', '/auth/v1/sign-ins', { cookie: cookiePair(second) });
+    expect(history).toMatchObject({
+      status: 200,
+      body: { data: [{ method: 'app_code', outcome: 'succeeded' }, { method: 'password' }] },
+    });
+  });
+
+  it('confirms who it is for sensitive changes, some minutes after signing in', async () => {
+    const { app, bed } = await start();
+    await call(app, 'POST', '/auth/v1/signup', { body: account });
+    const cookie = cookiePair(await call(app, 'POST', '/auth/v1/login', { body: account }));
+    bed.clock.advance(16 * 60_000);
+
+    const refused = await call(app, 'POST', '/auth/v1/mfa/enroll', { cookie });
+    const wrong = await call(app, 'POST', '/auth/v1/reauthenticate', {
+      cookie,
+      body: { password: 'wrong' },
+    });
+    const right = await call(app, 'POST', '/auth/v1/reauthenticate', {
+      cookie,
+      body: { password: account.password },
+    });
+
+    expect(refused).toMatchObject({
+      status: 403,
+      body: { code: 'reauthentication_required', meta: { method: 'password' } },
+    });
+    expect(wrong).toMatchObject({ status: 422, body: { errors: [{ code: 'incorrect' }] } });
+    expect(right.status).toBe(204);
+    expect((await call(app, 'POST', '/auth/v1/mfa/enroll', { cookie })).status).toBe(200);
+  });
+
+  it('signs in through the external provider of the browser that began it (IDN-010)', async () => {
+    const { app } = await start({
+      name: 'Example',
+      authorizationUrl: ({ state }) =>
+        Promise.resolve(`https://id.example.com/authorize?state=${state}`),
+      redeem: () =>
+        Promise.resolve({
+          issuer: 'https://id.example.com',
+          subject: 'ada-1',
+          email: account.email,
+          emailVerified: true,
+          name: 'Ada',
+        }),
+    });
+    const offered = await call(app, 'GET', '/auth/v1/external');
+    const started = await call(app, 'POST', '/auth/v1/external/start');
+    const { redirectUrl } = started.body as { redirectUrl: string };
+    const state = new URL(redirectUrl).searchParams.get('state') ?? '';
+    const body = { code: 'the-code', state };
+
+    const elsewhere = await call(app, 'POST', '/auth/v1/external/complete', { body });
+    const here = await call(app, 'POST', '/auth/v1/external/complete', {
+      cookie: cookiePair(started),
+      body,
+    });
+
+    expect(offered.body).toEqual({ provider: { name: 'Example' } });
+    expect(started.cookie).toMatch(/^__Host-sb_external=\S+; Path=\/; Max-Age=600; HttpOnly; /);
+    expect(elsewhere).toMatchObject({ status: 422 });
+    expect(here).toMatchObject({ status: 200, body: { user: { emailVerified: true } } });
+    expect(here.cookie).toContain('__Host-sb_external=; Path=/; Max-Age=0');
+    const none = await start();
+    expect((await call(none.app, 'GET', '/auth/v1/external')).body).toEqual({ provider: null });
+    expect((await call(none.app, 'POST', '/auth/v1/external/start')).status).toBe(404);
   });
 });

@@ -2,6 +2,7 @@
 // and administers platform staff (P1-WP9; runbook: docs/operations/platform-cli.md). It reads
 // apps/api/.env like the processes; after a staff change it tells every running process to drop
 // its cached answer over Valkey. Node.js runs this file directly.
+import { readFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 
 import { Redis } from 'ioredis';
@@ -34,6 +35,7 @@ const cli = openPlatformCli(env, async (topic, key) => {
 try {
   process.exitCode = await runPlatformCommand(process.argv.slice(2), {
     ...cli.dependencies,
+    readFile: (path) => readFile(path, 'utf8'),
     operator: userInfo().username,
     print,
   });

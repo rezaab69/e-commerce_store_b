@@ -16,6 +16,7 @@ import {
 } from './platform-command.ts';
 import { SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { StatusChange } from './store-status.ts';
+import type { SecondFactorResetRequest } from './second-factor-reset.ts';
 
 const orgId = '0193c0a0-0000-7000-8000-0000000000b1' as Uuid;
 const storeId = '0193c0a0-0000-7000-8000-0000000000c1' as Uuid;
@@ -106,6 +107,7 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
             provisionedAt: AT,
             launchedAt: null,
             closedAt: null,
+            suspendedBy: null,
             statusChangedAt: AT,
             createdAt: AT,
           }),
@@ -138,6 +140,27 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
       ),
       refunds: vi.fn(() =>
         Promise.resolve([{ storeId, orderId: orgId, refundId: ada, since: AT }]),
+      ),
+    },
+    plans: {
+      list: vi.fn(() => Promise.resolve([])),
+      publish: vi.fn(() => Promise.reject(new Error('not used'))),
+      setVisibility: vi.fn(() => Promise.reject(new Error('not used'))),
+    },
+    readFile: () => Promise.reject(new Error('not used')),
+    keys: {
+      rotate: vi.fn(() =>
+        Promise.resolve({ keyId: 'k2', sealed: { 'tenant.sender_domains': 3 }, unopened: 0 }),
+      ),
+      inUse: vi.fn(() => Promise.resolve(new Map([['k2', 3]]))),
+    },
+    accounts: {
+      reset: vi.fn(({ account }: SecondFactorResetRequest) =>
+        Promise.resolve(
+          'email' in account && account.email === 'ada@example.com'
+            ? ok(null)
+            : { ok: false as const, error: notFoundError('Account') },
+        ),
       ),
     },
     returned: { markReturned: vi.fn(() => Promise.resolve(ok(null))) },
@@ -188,6 +211,31 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
   };
   return { deps, lines };
 }
+
+describe('secrets rotate (P7.8.5)', () => {
+  it('says what was sealed again and whether an old key is still needed', async () => {
+    const { deps, lines } = setup();
+    expect(await runPlatformCommand(['secrets', 'rotate'], deps)).toBe(0);
+    expect(deps.keys?.rotate).toHaveBeenCalledWith('ops');
+    expect(lines).toEqual([
+      'tenant.sender_domains: 3 sealed again with k2.',
+      'Key k2 seals 3 secret(s).',
+      'No other key is needed by this database. A backup from before still needs the old one.',
+    ]);
+  });
+
+  it('fails while a secret does not open, and without the system role', async () => {
+    const left = setup();
+    if (left.deps.keys === undefined) throw new Error('No keys');
+    vi.mocked(left.deps.keys.rotate).mockResolvedValue({ keyId: 'k2', sealed: {}, unopened: 1 });
+    vi.mocked(left.deps.keys.inUse).mockResolvedValue(new Map([['k1', 1]]));
+    expect(await runPlatformCommand(['secrets', 'rotate'], left.deps)).toBe(1);
+    expect(left.lines).toContain('1 secret(s) do not open with any configured key and were left.');
+    const without = setup({ keys: undefined });
+    expect(await runPlatformCommand(['secrets', 'rotate'], without.deps)).toBe(1);
+    expect(await runPlatformCommand(['secrets', 'burn'], without.deps)).toBe(2);
+  });
+});
 
 describe('runPlatformCommand', () => {
   it('finds organizations, naming the operator for the audit log', async () => {
@@ -482,5 +530,25 @@ describe('runPlatformCommand', () => {
     expect(await runPlatformCommand(['staff', 'grant', 'ada@example.com'], deps)).toBe(2);
 
     expect(lines).toEqual([PLATFORM_USAGE, PLATFORM_USAGE, PLATFORM_USAGE]);
+  });
+});
+
+describe('accounts reset-mfa (P7.5.1)', () => {
+  it('takes the second factor off, with a reason', async () => {
+    const { deps, lines } = setup();
+    const args = ['accounts', 'reset-mfa', 'ada@example.com'];
+
+    expect(await runPlatformCommand(args, deps)).toBe(2);
+    expect(await runPlatformCommand([...args, '--reason', 'Called back, ID seen'], deps)).toBe(0);
+    expect(
+      await runPlatformCommand(['accounts', 'reset-mfa', 'x@example.com', '--reason', 'r'], deps),
+    ).toBe(1);
+
+    expect(deps.accounts.reset).toHaveBeenCalledWith({
+      account: { email: 'ada@example.com' },
+      reason: 'Called back, ID seen',
+      operator: 'ops',
+    });
+    expect(lines.at(-1)).toContain('not found');
   });
 });

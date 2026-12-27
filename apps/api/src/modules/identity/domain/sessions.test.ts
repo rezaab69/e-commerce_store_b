@@ -94,6 +94,8 @@ describe('retention of ended sessions and spent tokens (security §9)', () => {
     expect(retentionCutoffs(now)).toEqual({
       sessionsEndedBefore: later(-30 * DAY),
       tokensSpentBefore: later(-DAY),
+      signInsBefore: later(-90 * DAY),
+      devicesSeenBefore: later(-180 * DAY),
     });
   });
 });

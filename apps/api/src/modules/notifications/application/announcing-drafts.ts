@@ -6,11 +6,14 @@ import type { DraftInvoices } from '../../checkout/index.ts';
 import type { NotificationDependencies } from './ports.ts';
 
 export class AnnounceDrafts {
-  readonly #deps: Pick<NotificationDependencies, 'clock' | 'emails' | 'ids' | 'requests'>;
+  readonly #deps: Pick<
+    NotificationDependencies,
+    'clock' | 'copying' | 'emails' | 'ids' | 'requests'
+  >;
   readonly #drafts: Pick<DraftInvoices, 'recipientOf'>;
 
   constructor(
-    deps: Pick<NotificationDependencies, 'clock' | 'emails' | 'ids' | 'requests'>,
+    deps: Pick<NotificationDependencies, 'clock' | 'copying' | 'emails' | 'ids' | 'requests'>,
     drafts: Pick<DraftInvoices, 'recipientOf'>,
   ) {
     this.#deps = deps;
@@ -19,6 +22,7 @@ export class AnnounceDrafts {
 
   async execute(news: { readonly eventId: Uuid; readonly cartId: Uuid }): Promise<number> {
     const { clock, emails, ids, requests } = this.#deps;
+    await this.#deps.copying();
     const toEmail = await this.#drafts.recipientOf(news.cartId);
     if (toEmail === null) return 0;
     const id = ids.next();

@@ -20,6 +20,7 @@ import { createHttpApp } from '../../runtime/http/http-app.ts';
 import { createLogger } from '../../runtime/logging/logger.ts';
 import { EMAIL_PROVIDER } from '../../runtime/tokens.ts';
 import { WorkerModule } from '../../worker.module.ts';
+import { totpCode, totpStep } from './application/totp.ts';
 import { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 import { apiFetch } from '../../../test/contract-check.ts';
 
@@ -190,7 +191,7 @@ describe('the Auth API with its services', () => {
     const signIn = await post('/auth/v1/login', account);
     expect(signIn.status).toBe(200);
     expect(signIn.headers.get('set-cookie')).toMatch(
-      /^__Host-sb_session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/,
+      /^__Host-sb_session=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax, __Host-sb_device=[A-Za-z0-9_-]{43}; Path=\/; Max-Age=15552000; HttpOnly; Secure; SameSite=Lax$/,
     );
     await expect(signIn.json()).resolves.toMatchObject({
       user: { email: account.email, name: 'Ada', locale: 'en', emailVerified: true },
@@ -355,6 +356,113 @@ describe('the audit log of accounts (security §12)', () => {
       expect.objectContaining({ actor_type: 'anonymous', summary: { reason: 'unknown_account' } }),
     );
     expect(JSON.stringify(entries)).not.toContain(address);
+  });
+});
+
+describe('a second factor (IDN-009; P7-WP5 Verify)', () => {
+  /** An account with an authenticator app: its session, secret and recovery codes. */
+  async function protectedAccount() {
+    const account = newAccount();
+    await post('/auth/v1/signup', account);
+    const cookie = sessionOf(await post('/auth/v1/login', account));
+    const enrolled = await post('/auth/v1/mfa/enroll', {}, cookie);
+    expect(enrolled.status).toBe(200);
+    const { secret } = (await enrolled.json()) as { secret: string };
+    // The step before this one, so that the code of the current step is still unused.
+    const first = totpCode(secret, totpStep(systemClock.now()) - 1);
+    const confirmed = await post('/auth/v1/mfa/verify', { code: first }, cookie);
+    expect(confirmed.status).toBe(200);
+    const { recoveryCodes } = (await confirmed.json()) as { recoveryCodes: string[] };
+    return { account, cookie, secret, recoveryCodes, userId: await userIdOf(account.email) };
+  }
+
+  /** The cookie of a sign-in that waits for its code. */
+  async function passwordStep(account: { email: string; password: string }): Promise<string> {
+    const answer = await post('/auth/v1/login', account);
+    expect(answer.status).toBe(401);
+    await expect(answer.json()).resolves.toMatchObject({ code: 'mfa_required' });
+    return sessionOf(answer);
+  }
+
+  const challenge = (cookie: string, code: string): Promise<Response> =>
+    post('/auth/v1/mfa/challenge', { code }, cookie);
+
+  it('keeps out a thief who has the password', async () => {
+    const { account, secret } = await protectedAccount();
+    const pending = await passwordStep(account);
+
+    // Neither API takes the waiting session, whatever is asked of it.
+    for (const path of ['/admin/v1/me', '/admin/v1/stores', '/auth/v1/sessions']) {
+      expect((await withSession(path, pending)).status).toBe(401);
+    }
+    expect((await post('/auth/v1/mfa/recovery-codes', {}, pending)).status).toBe(401);
+    const again = await post('/auth/v1/reauthenticate', { password: account.password }, pending);
+    expect(again.status).toBe(401);
+    expect((await challenge(pending, '000000')).status).toBe(422);
+    // A code of ten minutes ago, and one of the future.
+    const step = totpStep(systemClock.now());
+    expect((await challenge(pending, totpCode(secret, step - 20))).status).toBe(422);
+    expect((await challenge(pending, totpCode(secret, step + 5))).status).toBe(422);
+
+    const { rows } = await db.query<{ secret: Buffer }>(
+      'select secret_encrypted as secret from platform.user_mfa where user_id = $1',
+      [await userIdOf(account.email)],
+    );
+    expect(rows[0]?.secret.toString('latin1')).not.toContain(secret);
+  });
+
+  it('takes a code once, though two requests bring it at the same moment', async () => {
+    const { account, secret } = await protectedAccount();
+    const [one, two] = [await passwordStep(account), await passwordStep(account)];
+    const code = totpCode(secret, totpStep(systemClock.now()) + 1);
+
+    const answers = await Promise.all([challenge(one, code), challenge(two, code)]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 422]);
+  });
+
+  it('lets the owner in with a recovery code, once, and tells them', async () => {
+    const { account, recoveryCodes } = await protectedAccount();
+    const code = recoveryCodes[0] ?? '';
+    const [one, two] = [await passwordStep(account), await passwordStep(account)];
+
+    const answers = await Promise.all([challenge(one, code), challenge(two, code)]);
+
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 422]);
+    const inside = answers.find(({ status }) => status === 200);
+    const cookie = inside === undefined ? '' : sessionOf(inside);
+    const security = await withSession('/auth/v1/security', cookie);
+    await expect(security.json()).resolves.toMatchObject({ mfa: { recoveryCodesLeft: 9 } });
+    await emailTo(account.email, 'A recovery code was used');
+    const history = await withSession('/auth/v1/sign-ins', cookie);
+    const { data } = (await history.json()) as { data: { outcome: string; method: string }[] };
+    expect(data.map(({ outcome, method }) => `${outcome} ${method}`).sort()).toEqual([
+      'succeeded password',
+      'succeeded recovery_code',
+      'wrong_code recovery_code',
+    ]);
+  });
+
+  it('is asked for again after a password reset, and gone once removed', async () => {
+    const { account, cookie } = await protectedAccount();
+    await post('/auth/v1/password/forgot', { email: account.email });
+    const token = await emailedToken(account.email, 'Reset your password');
+    const password = 'another horse battery';
+    expect((await post('/auth/v1/password/reset', { token, password })).status).toBe(204);
+    expect((await withSession('/auth/v1/sessions', cookie)).status).toBe(401);
+    await passwordStep({ email: account.email, password });
+  });
+
+  it('tells the owner of a sign-in from another browser', async () => {
+    const account = newAccount();
+    await post('/auth/v1/signup', account);
+    await post('/auth/v1/login', account);
+    await post('/auth/v1/login', account);
+
+    const email = await emailTo(account.email, 'New sign-in to your account');
+
+    expect(email.text).toContain('address 127.0.0.1');
+    expect(email.text).toContain('/account/security');
   });
 });
 

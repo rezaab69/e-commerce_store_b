@@ -1,23 +1,34 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module } from '@nestjs/common';
 import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
+import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { CatalogModule, CatalogProducts, CatalogWorkerModule } from '../catalog/index.ts';
 import {
   CustomerNames,
   CustomerSegments,
   CustomersModule,
   CustomersWorkerModule,
+  PersonalData,
 } from '../customers/index.ts';
 import { TenancyModule } from '../tenancy/index.ts';
 import { DiscountUseCases } from './application/discounts.ts';
 import type { DiscountDependencies } from './application/ports.ts';
 import { CartDiscounts, DiscountRedemptions } from './application/redeeming.ts';
+import { discountPersonalData } from './infrastructure/discount-personal-data.ts';
 import { discountRepositoryOf } from './infrastructure/postgres-discount-repository.ts';
 import { DiscountsController } from './interface/discounts.controller.ts';
 
-const inject = [CLOCK, ID_GENERATOR, UnitOfWork, CatalogProducts, CustomerSegments, CustomerNames];
+const inject = [
+  CLOCK,
+  ID_GENERATOR,
+  UnitOfWork,
+  CatalogProducts,
+  CustomerSegments,
+  CustomerNames,
+  EntitlementsService,
+];
 
 function dependencies(
   clock: Clock,
@@ -26,8 +37,10 @@ function dependencies(
   catalog: CatalogProducts,
   segments: CustomerSegments,
   names: CustomerNames,
+  entitlements: EntitlementsService,
 ): DiscountDependencies {
   return {
+    advanced: () => entitlements.assertFeature(units.context.storeId, 'discounts.automatic'),
     clock,
     ids,
     discounts: discountRepositoryOf(units),
@@ -50,7 +63,7 @@ const redemptionsProvider = {
 
 /** The discounts module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, CustomersModule, TenancyModule],
+  imports: [BillingModule, CatalogModule, CustomersModule, TenancyModule],
   controllers: [DiscountsController],
   providers: [
     {
@@ -70,11 +83,15 @@ const redemptionsProvider = {
   ],
   exports: [CartDiscounts, DiscountRedemptions],
 })
-export class DiscountsModule {}
+export class DiscountsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('discounts', discountPersonalData(units));
+  }
+}
 
 /** The discounts module of the worker, where payments whose shopper never returned complete. */
 @Module({
-  imports: [CatalogWorkerModule, CustomersWorkerModule],
+  imports: [BillingModule, CatalogWorkerModule, CustomersWorkerModule],
   providers: [redemptionsProvider],
   exports: [DiscountRedemptions],
 })

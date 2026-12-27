@@ -45,6 +45,8 @@ const apiEnvSchema = z.object({
   /** Connects as `sb_runtime`, the role that cannot bypass row-level security (data model §1.1). */
   DATABASE_URL: envUrl({ protocols: ['postgres', 'postgresql'] }),
   DATABASE_POOL_MAX: envInteger({ min: 1, max: 100 }).default(10),
+  /** A query of the runtime role that takes longer is ended, before it takes every connection. */
+  DATABASE_STATEMENT_TIMEOUT_MS: envInteger({ min: 1_000, max: 600_000 }).default(60_000),
   /**
    * Connects as `sb_system`, which bypasses row-level security, for the worker's system jobs such
    * as partition maintenance (data model §1.1). Only the worker needs it, and it refuses to start
@@ -87,6 +89,11 @@ const apiEnvSchema = z.object({
     .optional(),
   /** The admin's origin, which account emails link to: `https://admin.<domain>`. */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /**
+   * The platform console's origin (P7-WP4), on a domain of its own, apart from the admin's. Without
+   * it no browser can use the Platform API.
+   */
+  CONSOLE_URL: envUrl({ protocols: ['http', 'https'] }).optional(),
   /** The SMTP relay of the worker's emails, with credentials if it needs them. */
   SMTP_URL: envUrl({ protocols: ['smtp', 'smtps'] }),
   /** The `From` of every email, for example `StoreBuilder <no-reply@example.com>`. */
@@ -164,6 +171,37 @@ const apiEnvSchema = z.object({
   ZARINPAL_SANDBOX_URL: envUrl({ protocols: ['http'] }).optional(),
   /** The same for the payments of Zibal's test account. */
   ZIBAL_TEST_URL: envUrl({ protocols: ['http'] }).optional(),
+  /**
+   * The platform's own merchant ID at Zarinpal, to which stores pay their plans (P7-WP2; ADR-025).
+   * Without it nobody can pay, and no store is asked to.
+   */
+  BILLING_ZARINPAL_MERCHANT_ID: z.uuid().optional(),
+  /** `test`: Zarinpal's sandbox, where no money moves. */
+  BILLING_ZARINPAL_MODE: z.enum(['live', 'test']).default('live'),
+  /** Who sells the plans, as invoices print it; the address with `|` between its lines. */
+  BILLING_SELLER_NAME: z.string().min(1).max(200).default('StoreBuilder'),
+  BILLING_SELLER_EMAIL: z.email().optional(),
+  BILLING_SELLER_TAX_ID: z.string().max(100).default(''),
+  BILLING_SELLER_ADDRESS: z.string().max(500).default(''),
+  BILLING_SELLER_COUNTRY: z
+    .string()
+    .regex(/^[A-Z]{2}$/, { error: 'must be a country code such as IR' })
+    .default('IR'),
+  /** The tax on plans for buyers in the seller's country, in percent, such as `10`. */
+  BILLING_TAX_PERCENT: z
+    .string()
+    .regex(/^\d{1,2}(\.\d{1,4})?$/, { error: 'must be a percentage such as 10 or 9.5' })
+    .optional(),
+  /**
+   * An external identity provider merchants may sign in at (P7-WP5, IDN-010), any that speaks OpenID
+   * Connect; off unless the first three are set. Its redirect address is
+   * `<ADMIN_URL>/sign-in/external`.
+   */
+  OIDC_ISSUER: envUrl({ protocols: ['http', 'https'] }).optional(),
+  OIDC_CLIENT_ID: z.string().min(1).max(200).optional(),
+  OIDC_CLIENT_SECRET: envSecret({ minLength: 8 }).optional(),
+  /** On the button: "Continue with …". */
+  OIDC_NAME: z.string().min(1).max(50).default('single sign-on'),
   // Telemetry export, error tracking and `RELEASE_COMMIT` (reported by `GET /version`).
   ...TELEMETRY_ENV_SHAPE,
 });
@@ -192,6 +230,7 @@ export const LOCAL_DEFAULTS = Object.freeze({
   SYSTEM_DATABASE_URL: 'postgres://sb_system:sb-system-local-only@127.0.0.1:5432/storebuilder',
   VALKEY_URL: 'redis://127.0.0.1:6379',
   ADMIN_URL: 'http://localhost:5173',
+  CONSOLE_URL: 'http://localhost:5174',
   STORES_DOMAIN: 'stores.localhost',
   DOMAIN_PROVIDER: 'local',
   // Mailpit catches every email; its inbox is http://localhost:8025.

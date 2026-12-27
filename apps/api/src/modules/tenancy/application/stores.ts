@@ -16,6 +16,7 @@ import {
 
 import { planLimitExceeded } from '../../billing/index.ts';
 import { handleIssues, normalizeHandle } from '../domain/handle.ts';
+import type { StoreStatus } from '../domain/lifecycle.ts';
 import { OWNER } from '../domain/staff.ts';
 import { storeProfileIssues } from '../domain/store-profile.ts';
 import { effectiveAccess } from './access.ts';
@@ -139,6 +140,7 @@ export class CreateStore {
           provisionedAt: null,
           launchedAt: null,
           closedAt: null,
+          suspendedBy: null,
           statusChangedAt: now,
           createdAt: now,
         };
@@ -147,7 +149,7 @@ export class CreateStore {
         }
         await domains.registerPlatform(id, handle, now);
         // Every store starts trialing (BIL-002), in the transaction that creates it.
-        await billing.startTrial(id, now);
+        await billing.startTrial(record, now);
         // The creator is the store's first owner (P1-WP4), whatever their organization role.
         const owner = (await roles.listShared()).find((role) => role.key === OWNER);
         invariant(owner !== undefined, 'The Owner role is not seeded');
@@ -200,6 +202,9 @@ export interface StoreAccessGrant {
   readonly storeId: Uuid;
   readonly organizationRole: OrganizationRole | null;
   readonly storeRoleId: Uuid | null;
+  readonly status: StoreStatus;
+  /** Its organization requires a second factor of everybody. */
+  readonly mfaRequired: boolean;
   readonly permissions: ReadonlySet<Permission>;
 }
 
@@ -225,6 +230,8 @@ export class ResolveStoreAccess {
         storeId,
         organizationRole,
         storeRoleId: storeRole?.id ?? null,
+        status: membership.storeStatus,
+        mfaRequired: membership.mfaRequired,
         permissions: new Set(access.permissions),
       };
     });

@@ -1,0 +1,40 @@
+{
+  "name": "@sb/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The platform's own site: what it offers, plans, themes, the help center and the legal pages.",
+  "type": "module",
+  "scripts": {
+    "build": "next build",
+    "dev": "next dev --port 3001",
+    "lint": "eslint .",
+    "start": "next start --port 3001",
+    "test": "vitest run --coverage",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@fontsource-variable/vazirmatn": "catalog:",
+    "@sb/api-client": "workspace:*",
+    "@sb/config": "workspace:*",
+    "@sb/contracts": "workspace:*",
+    "@sb/core": "workspace:*",
+    "@sb/i18n": "workspace:*",
+    "next": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "use-intl": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@next/eslint-plugin-next": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

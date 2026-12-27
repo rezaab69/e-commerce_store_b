@@ -3,6 +3,7 @@
 // behind the tenant interceptor, which has checked `staff:manage`.
 import { Controller, Inject, Req } from '@nestjs/common';
 import {
+  acceptAgreements,
   createInvitation,
   getMe,
   listInvitations,
@@ -16,14 +17,14 @@ import {
   type RouteReplyBody,
   updateMember,
 } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid, notFoundError } from '@sb/core';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
-import { orProblem } from '../../../runtime/http/problem-filter.ts';
+import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { SessionAuthenticator } from '../../identity/index.ts';
 import { permissionsOf } from '../application/access.ts';
@@ -33,7 +34,7 @@ import type { MemberView, StaffActor } from '../application/staff.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { roleKind } from '../domain/staff.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
-import { page, uuidOf } from './tenancy.controller.ts';
+import { deletesAt, page, uuidOf } from './tenancy.controller.ts';
 
 /** Open invitations are listed newest first; a cursor names the last one's time and id. */
 const INVITATION_SORT = 'createdAt:desc';
@@ -101,8 +102,13 @@ export class StaffController {
 
   @Endpoint(getMe)
   async getMe(@Req() request: FastifyRequest): Promise<RouteReplyBody<typeof getMe, 200>> {
-    const user = orProblem(await this.#sessions.authenticate(request.headers.cookie));
-    const me = await this.#useCases.getMe.execute(user.userId);
+    const user = orProblem(await this.#sessions.visitor(request.headers.cookie));
+    const { support } = user;
+    const me =
+      support === null
+        ? await this.#useCases.getMe.execute(user.userId)
+        : await this.#useCases.getMe.visit(support.storeId);
+    if (me === null) throw new AppErrorException(notFoundError('Store'));
     return {
       user: {
         id: encodeTypeId(ID_PREFIXES.user, user.userId),
@@ -110,25 +116,64 @@ export class StaffController {
         name: user.name,
         locale: user.locale,
         emailVerified: user.emailVerified,
+        hasMfa: user.hasSecondFactor,
       },
       organizations: me.organizations.map((organization) => ({
         id: encodeTypeId(ID_PREFIXES.organization, organization.id),
         name: organization.name,
         role: organization.role,
+        mfaRequired: organization.mfaRequired,
       })),
-      stores: me.stores.map(({ store, role, permissions, entitlements, flags }) => ({
+      stores: me.stores.map(({ store, role, permissions, entitlements, flags, mfaRequired }) => ({
         id: encodeTypeId(ID_PREFIXES.store, store.id),
         organizationId: encodeTypeId(ID_PREFIXES.organization, store.organizationId),
         name: store.name,
         handle: store.handle,
         status: store.status,
+        suspendedBy: store.suspendedBy,
+        deletesAt: deletesAt(store),
+        needsMfa: mfaRequired && !user.hasSecondFactor,
         role: roleSummaryBody(role),
         permissions: [...permissions],
         entitlements,
         flags,
       })),
+      support:
+        support === null
+          ? null
+          : {
+              storeId: encodeTypeId(ID_PREFIXES.store, support.storeId),
+              elevated: support.elevated,
+              expiresAt: support.expiresAt.toISOString(),
+            },
+      agreements: me.agreements.map(({ document, organizationId, version }) => ({
+        document,
+        version,
+        organizationId:
+          organizationId === null ? null : encodeTypeId(ID_PREFIXES.organization, organizationId),
+      })),
       flags: me.flags,
     };
+  }
+
+  @Endpoint(acceptAgreements)
+  async acceptAgreements(
+    @ContractInput() { body }: RouteInput<typeof acceptAgreements>,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    const { userId } = orProblem(await this.#sessions.authenticate(request.headers.cookie));
+    const asked = body.agreements.map(({ document, organizationId, version }) => ({
+      document,
+      version,
+      organizationId:
+        organizationId === null
+          ? null
+          : uuidOf(ID_PREFIXES.organization, organizationId, 'Organization'),
+    }));
+    const userAgent = request.headers['user-agent']?.slice(0, 512) ?? null;
+    orProblem(
+      await this.#useCases.acceptAgreements.execute(userId, asked, { ip: request.ip, userAgent }),
+    );
   }
 
   @Endpoint(listOrganizationMembers)
@@ -138,6 +183,7 @@ export class StaffController {
   ): Promise<RouteReplyBody<typeof listOrganizationMembers, 200>> {
     const user = orProblem(await this.#sessions.authenticate(request.headers.cookie));
     const organizationId = uuidOf(ID_PREFIXES.organization, params.orgId, 'Organization');
+    orProblem(await this.#useCases.admitToOrganization.execute(user, organizationId));
     const members = orProblem(
       await this.#useCases.listOrganizationMembers.execute(user.userId, organizationId),
     );

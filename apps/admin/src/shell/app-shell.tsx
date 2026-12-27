@@ -17,13 +17,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@sb/ui';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MenuIcon,
   PlusIcon,
+  ShieldCheckIcon,
   StoreIcon,
   UserIcon,
 } from 'lucide-react';
@@ -31,8 +32,11 @@ import { type JSX, type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
-import { DevLocaleSwitch } from '../components/dev-locale-switch.tsx';
+import { LanguageSwitch } from '../components/language-switch.tsx';
+import { AnnouncementBar } from '../announcements/announcement-bar.tsx';
+import { HelpMenu } from '../help/help-menu.tsx';
 import { visibleNavigation, type VisibleEntry } from './navigation.ts';
+import { useSignOut } from './use-sign-out.ts';
 
 export interface AppShellProps {
   readonly api: AdminApi;
@@ -82,10 +86,12 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         <StoreSwitcher me={me} store={store} />
         {store === null ? null : <PaymentMode api={api} storeId={store.id} />}
         <div className="ms-auto flex items-center gap-2">
-          {import.meta.env.DEV ? <DevLocaleSwitch /> : null}
+          {import.meta.env.DEV ? <LanguageSwitch /> : null}
+          <HelpMenu />
           <UserMenu api={api} me={me} />
         </div>
       </header>
+      <AnnouncementBar api={api} />
       <div className="flex flex-1">
         {store === null ? null : (
           <nav
@@ -247,15 +253,8 @@ function StoreSwitcher({
 /** The signed-in user, and signing out (IDN-002). */
 function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX.Element {
   const t = useTranslations('admin.shell');
-  const router = useRouter();
   const version = useQuery(versionQuery(api));
-  const signOut = useMutation({
-    mutationFn: () => api.signOut(),
-    onSuccess: async () => {
-      await router.navigate({ to: '/sign-in', search: { notice: 'signedOut' }, replace: true });
-      router.options.context.queryClient.clear();
-    },
-  });
+  const signOut = useSignOut(api);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -271,6 +270,15 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
+          {/* A visit of platform staff opens a store, not an account. */}
+          {(me.support ?? null) === null ? (
+            <DropdownMenuItem asChild>
+              <Link to="/account/security">
+                <ShieldCheckIcon aria-hidden />
+                {t('accountSecurity')}
+              </Link>
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuItem
             disabled={signOut.isPending}
             onSelect={() => {

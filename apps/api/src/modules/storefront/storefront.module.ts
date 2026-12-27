@@ -28,6 +28,7 @@ import {
   VALKEY,
 } from '../../runtime/tokens.ts';
 import type { StorefrontAccess } from '../../runtime/tenant/storefront-context.ts';
+import { BillingModule } from '../billing/index.ts';
 import {
   CatalogModule,
   CatalogVariants,
@@ -140,6 +141,7 @@ class FeedResources implements OnApplicationShutdown {
 /** The storefront module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [
+    BillingModule,
     TenancyModule,
     DomainsModule,
     CatalogModule,
@@ -399,7 +401,7 @@ class StorefrontWorkerResources implements OnApplicationShutdown {
       inject: [StoreDirectory, FEED_QUEUE, CLOCK],
       useFactory: (stores: StoreDirectory, queue: Queue, clock: Clock) =>
         new EveryStoreProcessor(productFeedsScheduleJob, productFeedsJob, 'hour', {
-          stores,
+          stores: stores.inService,
           queue,
           clock,
         }),

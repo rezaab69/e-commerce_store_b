@@ -21,6 +21,14 @@ function address(who: string, project: string): string {
   return `${who}-${project}-${RUN}@example.test`;
 }
 
+/** The legal documents, which come before everything else (DAT-003). */
+async function acceptAgreements(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Before you go on' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('checkbox').click();
+  await page.getByRole('button', { name: 'Accept and continue' }).click();
+}
+
 async function signIn(page: Page, email: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
@@ -152,6 +160,8 @@ test.describe.serial('journeys', () => {
     ).toBeVisible();
     await signIn(page, email);
 
+    await acceptAgreements(page);
+
     // Without a store, the admin opens the wizard.
     await expect(page.getByRole('heading', { level: 1, name: 'Create a store' })).toBeVisible();
     await expectAccessible(page);
@@ -195,7 +205,7 @@ test.describe.serial('journeys', () => {
 
   test('J1: the admin shell lays out right to left', async ({ isMobile }) => {
     const page = owner;
-    await page.getByRole('combobox', { name: 'Language and direction' }).click();
+    await page.getByRole('combobox', { name: 'Language' }).click();
     await page.getByRole('option', { name: /Pseudo-Bidi/ }).click();
 
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -214,7 +224,7 @@ test.describe.serial('journeys', () => {
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('admin-shell-rtl.png'), fullPage: true });
 
-    await page.getByRole('combobox', { name: /Language and direction|‮/ }).click();
+    await page.getByRole('combobox', { name: /Language|‮/ }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });
@@ -434,7 +444,7 @@ test.describe.serial('journeys', () => {
       await leave(screen);
     }
 
-    await page.getByRole('combobox', { name: 'Language and direction' }).click();
+    await page.getByRole('combobox', { name: 'Language' }).click();
     await page.getByRole('option', { name: /Pseudo-Bidi/ }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     for (const screen of CATALOG_SCREENS) {
@@ -455,7 +465,7 @@ test.describe.serial('journeys', () => {
       await leave(screen);
     }
 
-    await page.getByRole('combobox', { name: bidi('Language and direction') }).click();
+    await page.getByRole('combobox', { name: bidi('Language') }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });
@@ -505,6 +515,7 @@ test.describe.serial('journeys', () => {
     ).toBeVisible();
     await expect(invitee.getByLabel('Email')).toHaveValue(email);
     await signIn(invitee, email);
+    await acceptAgreements(invitee);
 
     // The store opens with only what the Analyst role permits.
     await expect(invitee.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();

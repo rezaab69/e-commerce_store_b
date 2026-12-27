@@ -3,7 +3,7 @@
 // its contract does not document. A request to no route is not checked.
 import { checkResponse, findRouteContract, ROUTE_CONTRACTS } from '@sb/contracts';
 
-import { BROWSER_HEADERS } from './browser.ts';
+import { BROWSER_HEADERS, CONSOLE_HEADERS } from './browser.ts';
 
 /** Throws, failing the test, when the response does not match its route's contract. */
 function assertContract(
@@ -26,15 +26,16 @@ function assertContract(
 }
 
 /**
- * `fetch` as the admin's browser calls the API: a change carries the admin's origin and the
- * request-forgery header (unless the caller set its own). Every response is checked against its
- * contract before it is returned, unread.
+ * `fetch` as the browser of the admin, or of the platform console, calls the API: a change carries
+ * its origin and the request-forgery header (unless the caller set its own). Every response is
+ * checked against its contract before it is returned, unread.
  */
 export async function apiFetch(url: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const headers = new Headers(init.headers);
   if (method !== 'GET' && method !== 'HEAD') {
-    for (const [name, value] of Object.entries(BROWSER_HEADERS)) {
+    const isConsole = new URL(url).pathname.startsWith('/platform/');
+    for (const [name, value] of Object.entries(isConsole ? CONSOLE_HEADERS : BROWSER_HEADERS)) {
       if (!headers.has(name)) headers.set(name, value);
     }
   }

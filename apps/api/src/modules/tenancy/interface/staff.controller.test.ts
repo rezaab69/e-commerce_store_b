@@ -11,6 +11,7 @@ import {
   PERMISSIONS,
   ROLE_DEFINITIONS,
   ROLE_KEYS,
+  LEGAL_ROUTES,
   STAFF_ROUTES,
   TENANCY_ROUTES,
 } from '@sb/contracts';
@@ -42,7 +43,7 @@ import { TenancyStoreAccess } from './store-access.ts';
 import { TenancyController } from './tenancy.controller.ts';
 
 import { BROWSER_HEADERS } from '../../../../test/browser.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const env = loadApiEnv({ overrides: { APP_ENV: 'test' } });
 const logger = createLogger({
@@ -83,6 +84,8 @@ interface World {
   readonly useCases: TenancyUseCases;
   readonly organizationId: string;
   readonly storeId: string;
+  /** How everybody signed in. */
+  readonly proof: { hasSecondFactor: boolean; recentlyProven: boolean };
 }
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
@@ -112,9 +115,10 @@ async function start(): Promise<World> {
   const useCases = createTenancyUseCases(bed.deps);
   const ada = bed.accounts.add('ada@example.com', 'Ada');
   bed.accounts.add('bob@example.com', 'Bob');
+  const proof = { hasSecondFactor: false, recentlyProven: true };
   // Signs requests in by cookie: `ada` is ada@example.com, and so on.
-  const sessions = {
-    authenticate: async (cookie: string | undefined) => {
+  const visitors = {
+    visitor: async (cookie: string | undefined) => {
       const account =
         cookie === undefined ? null : await bed.accounts.byEmail(`${cookie}@example.com`);
       return account === null
@@ -126,9 +130,14 @@ async function start(): Promise<World> {
             name: account.name,
             locale: account.locale,
             emailVerified: true,
+            hasSecondFactor: proof.hasSecondFactor,
+            recentlyProven: proof.recentlyProven,
+            support: null,
           });
     },
   };
+  /** Nobody visits a store here, so whoever may visit has an account. */
+  const sessions = { ...visitors, authenticate: visitors.visitor };
   const hooks = new AccountCreationHooks();
   const moduleRef = await Test.createTestingModule({
     imports: [RuntimeModule.forRoot(env, logger)],
@@ -151,7 +160,12 @@ async function start(): Promise<World> {
     ...NEST_HTTP_OPTIONS,
     logger: false,
   });
-  await initHttpApp(app, { env, logger, ids, contracts: [...TENANCY_ROUTES, ...STAFF_ROUTES] });
+  await initHttpApp(app, {
+    env,
+    logger,
+    ids,
+    contracts: [...TENANCY_ROUTES, ...STAFF_ROUTES, ...LEGAL_ROUTES],
+  });
   running.push(app);
   await hooks.run(inertTransaction(), {
     userId: ada,
@@ -176,7 +190,7 @@ async function start(): Promise<World> {
       defaultLocale: 'de',
     },
   );
-  return { app, bed, useCases, organizationId, storeId: String(created.body.id) };
+  return { app, bed, useCases, organizationId, storeId: String(created.body.id), proof };
 }
 
 async function roleId({ app, storeId }: World, key: string): Promise<string> {
@@ -233,6 +247,22 @@ describe('GET /admin/v1/me (P1.4.5)', () => {
       },
     });
     expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('POST /admin/v1/agreements (P7.6.4)', () => {
+  it('takes what GET /me asks for, and answers 409 for an old text', async () => {
+    const { app } = await start();
+    const { body } = await call(app, 'GET', '/admin/v1/me', 'ada');
+    const { agreements } = body as { agreements: object[] };
+    const old = { agreements: [{ ...agreements[0], version: '2020-01-01' }] };
+
+    expect((await call(app, 'POST', '/admin/v1/agreements', 'ada', old)).status).toBe(409);
+    expect((await call(app, 'POST', '/admin/v1/agreements', undefined, old)).status).toBe(401);
+    const accepted = await call(app, 'POST', '/admin/v1/agreements', 'ada', { agreements });
+    expect(accepted.status).toBe(204);
+    const after = await call(app, 'GET', '/admin/v1/me', 'ada');
+    expect(after.body).toMatchObject({ agreements: [] });
   });
 });
 
@@ -426,5 +456,77 @@ describe('staff over HTTP (P1.4.3, P1.4.4)', () => {
       body: { data: [{ email: 'ada@example.com', name: 'Ada', role: 'owner' }] },
     });
     expect(stranger.status).toBe(404);
+  });
+});
+
+describe('how people of an organization sign in (IDN-009)', () => {
+  it('asks for a recent proof before a role changes, unless the role may not', async () => {
+    const world = await start();
+    const { app, storeId, proof } = world;
+    const { token } = await inviteBob(world, 'designer');
+    await call(app, 'POST', '/auth/v1/invitations/accept', 'bob', { token });
+    const members = await call(app, 'GET', `/admin/v1/stores/${storeId}/members`, 'ada');
+    const bob = (members.body.data as { userId: string; email: string }[]).find(
+      ({ email }) => email === 'bob@example.com',
+    );
+    const path = `/admin/v1/stores/${storeId}/members/${bob?.userId ?? ''}`;
+    const change = { roleId: await roleId(world, 'admin') };
+    proof.recentlyProven = false;
+
+    const byAda = await call(app, 'PATCH', path, 'ada', change);
+    const byBob = await call(app, 'PATCH', path, 'bob', change);
+
+    expect(byAda).toMatchObject({
+      status: 403,
+      body: { code: 'reauthentication_required', meta: { method: 'password' } },
+    });
+    expect(byBob).toMatchObject({ status: 403, body: { code: 'forbidden' } });
+    // What is not sensitive goes on.
+    expect((await call(app, 'GET', `/admin/v1/stores/${storeId}/members`, 'ada')).status).toBe(200);
+  });
+
+  it('keeps out whoever has no second factor where the organization requires one', async () => {
+    const world = await start();
+    const { app, storeId, organizationId, proof } = world;
+    const { token } = await inviteBob(world, 'designer');
+    await call(app, 'POST', '/auth/v1/invitations/accept', 'bob', { token });
+    const organization = `/admin/v1/organizations/${organizationId}`;
+
+    const without = await call(app, 'PATCH', organization, 'ada', { mfaRequired: true });
+    proof.hasSecondFactor = true;
+    proof.recentlyProven = false;
+    const long = await call(app, 'PATCH', organization, 'ada', { mfaRequired: true });
+    proof.recentlyProven = true;
+    const required = await call(app, 'PATCH', organization, 'ada', { mfaRequired: true });
+    proof.hasSecondFactor = false;
+
+    expect(without).toMatchObject({ status: 403, body: { code: 'mfa_enrollment_required' } });
+    expect(long).toMatchObject({ body: { code: 'reauthentication_required' } });
+    expect(required).toMatchObject({ status: 200, body: { mfaRequired: true } });
+    const refused = [
+      await call(app, 'GET', organization, 'ada'),
+      await call(app, 'PATCH', organization, 'ada', { mfaRequired: false }),
+      await call(app, 'GET', `${organization}/members`, 'ada'),
+      await call(app, 'POST', `${organization}/stores`, 'ada', {
+        name: 'Another',
+        handle: 'another',
+        countryCode: 'DE',
+        currencyCode: 'EUR',
+        timezone: 'Europe/Berlin',
+        defaultLocale: 'de',
+      }),
+      await call(app, 'GET', `/admin/v1/stores/${storeId}`, 'ada'),
+      await call(app, 'GET', `/admin/v1/stores/${storeId}`, 'bob'),
+    ];
+    for (const answer of refused) {
+      expect(answer).toMatchObject({ status: 403, body: { code: 'mfa_enrollment_required' } });
+    }
+    const me = await call(app, 'GET', '/admin/v1/me', 'bob');
+    expect(me).toMatchObject({
+      status: 200,
+      body: { user: { hasMfa: false }, stores: [{ id: storeId, needsMfa: true }] },
+    });
+    proof.hasSecondFactor = true;
+    expect((await call(app, 'GET', `/admin/v1/stores/${storeId}`, 'bob')).status).toBe(200);
   });
 });

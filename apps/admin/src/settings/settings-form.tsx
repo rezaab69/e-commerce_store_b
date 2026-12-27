@@ -2,6 +2,7 @@
 // what happens when the group changed meanwhile. The groups share one version, so a save elsewhere
 // is met often: what is on the screen stays, and saving again takes it.
 import { ApiError } from '@sb/api-client';
+import type { Permission } from '@sb/contracts';
 import { Banner, type DescribeError, Form, SaveBar, useToast } from '@sb/ui';
 import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 import { type JSX, type ReactNode, useState } from 'react';
@@ -28,6 +29,8 @@ export interface SettingsFormProps<S extends Versioned, V extends FieldValues> {
   /** The fields the API may refuse, by the names the form has them under. */
   readonly fields?: readonly FieldPath<V>[];
   readonly describeError: DescribeError;
+  /** What it takes to change the group. */
+  readonly permission?: Permission;
   readonly children: ReactNode;
 }
 
@@ -48,13 +51,14 @@ export function SettingsForm<S extends Versioned, V extends FieldValues>({
   save,
   fields = [],
   describeError,
+  permission = 'settings:write',
   children,
 }: SettingsFormProps<S, V>): JSX.Element {
   const t = useTranslations('admin.settings.form');
   const queryClient = useQueryClient();
   const toast = useToast();
   const describeFailure = useDescribeFailure();
-  const editable = can(store, 'settings:write');
+  const editable = can(store, permission);
   const [version, setVersion] = useState(settings.version);
   // Verified boundary: a whole set of values is a set of default values.
   const form = useForm<V>({ defaultValues: valuesOf(settings) as DefaultValues<V> });

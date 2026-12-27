@@ -28,7 +28,7 @@ There is no email vendor. The production adapter of `EmailProvider` is SMTP, to 
 - A deployment works with any mail server, and changing it is a change of settings.
 - Reputation, SPF, DKIM and DMARC of the sending domain are the operator's work ([infrastructure §4](../architecture/08-infrastructure-and-operations.md#4-production-topology)).
 - Bounces are known within minutes, not seconds, and only as far as other servers send standard reports. Many large mailbox providers send complaints only to registered senders.
-- A bounce or complaint is recorded on the email. Nothing stops the next email to that address yet.
+- A bounce or complaint is recorded on the email. A bounce stops nothing; whoever complained gets no more marketing from the store (P7-WP8).
 - New dependency: `imapflow` (MIT).
 
 **Revisit when** a hosted provider is allowed or email volume makes reputation a daily concern: it needs another adapter, and a webhook route beside the mailbox, not a new model.

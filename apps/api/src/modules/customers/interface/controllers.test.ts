@@ -10,6 +10,8 @@ import {
   listCustomerEvents,
   listCustomers,
   listSegments,
+  exportCustomerData,
+  PERSONAL_DATA_SECTION_VALUES,
 } from '@sb/contracts';
 import { createUuidV7Generator, encodeTypeId, ID_PREFIXES, manualClock } from '@sb/core';
 import { describe, expect, it } from 'vitest';
@@ -132,6 +134,7 @@ function world({ enabled = true } = {}) {
           ),
         ),
     },
+    bed.personalData,
   );
   const segments = new SegmentsController(bed.segments);
   const preferences = new EmailPreferencesController(units, bed.preferences);
@@ -375,6 +378,28 @@ describe('customers for staff', () => {
         problem('not_found'),
       );
     }
+  });
+});
+
+describe('a customer’s personal data (CUS-006)', () => {
+  it('is answered as the contract says, and erased', async () => {
+    const { admin, bed } = world();
+    for (const section of PERSONAL_DATA_SECTION_VALUES) {
+      bed.holders.register(section, {
+        read: () => Promise.resolve([{ of: section }]),
+        erase: () => Promise.resolve(),
+      });
+    }
+    bed.holders.findOrdersWith(() => Promise.resolve([]));
+    const { id } = await admin.create(staff, input({ body: CUSTOMER }));
+    const params = { customerId: id };
+
+    const copy = await admin.exportData(input({ params }));
+    expect(exportCustomerData.responses[200].parse(copy).sections).toHaveLength(
+      PERSONAL_DATA_SECTION_VALUES.length,
+    );
+    await admin.erase(input({ params }));
+    expect(bed.events.at(-1)).toBe('updated by context');
   });
 });
 

@@ -44,6 +44,55 @@ groups:
           summary: The search index keeps falling behind the catalog.
           runbook: docs/operations/staging.md#the-search-index-falls-behind
 
+  - name: security
+    rules:
+      - alert: CheckoutPageChanged
+        # A script, a header or a form that is not ours, or nobody looked for a day (PCI DSS 11.6.1).
+        expr: |
+          max(sb_checkout_page_sound) == 0
+          or time() - max(sb_checkout_page_checked_timestamp_seconds) > 50 * 3600
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: The live checkout is not the page we made, or was not looked at.
+          runbook: docs/operations/staging.md#the-checkout-changed
+
+      - alert: SecurityContactExpires
+        expr: min(sb_security_contact_expires_timestamp_seconds) - time() < 30 * 86400
+        for: 1h
+        labels:
+          severity: ticket
+        annotations:
+          summary: security.txt expires within a month.
+          runbook: docs/operations/staging.md#the-security-contact-expires
+
+  - name: email
+    rules:
+      - alert: EmailComesBack
+        expr: |
+          sum(increase(sb_notifications_emails_total{outcome=~"refused|bounced"}[1d]))
+            / sum(increase(sb_notifications_emails_total{outcome="sent"}[1d])) > 0.1
+          and sum(increase(sb_notifications_emails_total{outcome=~"refused|bounced"}[1d])) > 20
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the emails of a day came back.'
+          runbook: docs/operations/email-delivery.md#many-emails-come-back
+
+      - alert: EmailComplaints
+        expr: |
+          sum(increase(sb_notifications_emails_total{outcome="complained"}[7d]))
+            / sum(increase(sb_notifications_emails_total{outcome="sent"}[7d])) > 0.001
+          and sum(increase(sb_notifications_emails_total{outcome="complained"}[7d])) > 5
+        for: 15m
+        labels:
+          severity: ticket
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of the emails of a week were called spam.'
+          runbook: docs/operations/email-delivery.md#people-call-our-email-spam
+
   - name: backups
     rules:
       - alert: BackupMissing

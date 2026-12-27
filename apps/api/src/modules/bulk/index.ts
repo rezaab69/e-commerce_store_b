@@ -6,3 +6,8 @@ export {
   BulkCleanupScheduleProcessor,
   BulkRunProcessor,
 } from './interface/bulk-jobs.processor.ts';
+export {
+  type ArchivedPage,
+  type ArchivedTables,
+  StoreArchive,
+} from './application/archived-tables.ts';

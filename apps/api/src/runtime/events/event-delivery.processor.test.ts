@@ -7,7 +7,7 @@ import type { JobContext } from '../queue/worker-host.ts';
 import type { DeliveryStore, OutboxRow } from './delivery-store.ts';
 import { EventDeliveryProcessor } from './event-delivery.processor.ts';
 import type { EventSubscriber } from './subscriber.ts';
-import { inertTransaction } from '../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../test-support/inert-transaction.ts';
 
 const ids = createUuidV7Generator();
 const storeUuid = ids.next();

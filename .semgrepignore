@@ -11,6 +11,7 @@ playwright-report/
 
 # Generated code and lockfiles.
 apps/admin/src/routeTree.gen.ts
+apps/platform-admin/src/routeTree.gen.ts
 pnpm-lock.yaml
 
 # Tests build hostile inputs on purpose; the code they exercise is scanned.

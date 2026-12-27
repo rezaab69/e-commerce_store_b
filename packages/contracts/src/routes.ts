@@ -5,6 +5,7 @@ import {
   STOREFRONT_TRACKING_ROUTES,
   TRACKING_SETTINGS_ROUTES,
 } from './tracking.ts';
+import { ANNOUNCEMENT_ROUTES, CONSOLE_ANNOUNCEMENT_ROUTES } from './announcements.ts';
 import { AUTH_ROUTES } from './auth.ts';
 import { BULK_ROUTES } from './bulk.ts';
 import { CART_ROUTES } from './carts.ts';
@@ -27,12 +28,14 @@ import { PAYMENT_ROUTES } from './payments.ts';
 import { POLICY_ROUTES } from './policies.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import { DOMAIN_ROUTES } from './domains.ts';
+import { TRUST_ROUTES } from './trust.ts';
 import { REDIRECT_ROUTES } from './redirects.ts';
 import { REVIEW_ROUTES, REVIEW_SETTINGS_ROUTES, SHOPPER_REVIEW_ROUTES } from './reviews.ts';
 import { SAMPLE_DATA_ROUTES } from './sample-data.ts';
 import { SEGMENT_ROUTES } from './segments.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
+import { SITE_ROUTES } from './site.ts';
 import { SHIPPING_ROUTES } from './shipping.ts';
 import { STAFF_ROUTES } from './staff.ts';
 import { STOREFRONT_FORM_ROUTES, STOREFRONT_ROUTES } from './storefront.ts';
@@ -40,6 +43,13 @@ import { SYSTEM_ROUTES } from './system.ts';
 import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
 import { THEME_ROUTES } from './themes.ts';
+import { USAGE_ROUTES } from './usage.ts';
+import { AUDIT_ROUTES } from './audit.ts';
+import { LEGAL_ROUTES } from './legal.ts';
+import { BILLING_ROUTES } from './billing.ts';
+import { CONSOLE_ACCOUNT_ROUTES } from './console-account.ts';
+import { CONSOLE_ROUTES } from './console.ts';
+import { CONSOLE_WAITLIST_ROUTES, WAITLIST_ROUTES } from './waitlist.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -64,6 +74,14 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...DOMAIN_ROUTES,
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
+  ...USAGE_ROUTES,
+  ...BILLING_ROUTES,
+  ...AUDIT_ROUTES,
+  ...LEGAL_ROUTES,
+  ...TRUST_ROUTES,
+  ...SITE_ROUTES,
+  ...ANNOUNCEMENT_ROUTES,
+  ...WAITLIST_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,
@@ -95,4 +113,8 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...REVIEW_ROUTES,
   ...REVIEW_SETTINGS_ROUTES,
   ...SHOPPER_REVIEW_ROUTES,
+  ...CONSOLE_ACCOUNT_ROUTES,
+  ...CONSOLE_ROUTES,
+  ...CONSOLE_ANNOUNCEMENT_ROUTES,
+  ...CONSOLE_WAITLIST_ROUTES,
 ]);

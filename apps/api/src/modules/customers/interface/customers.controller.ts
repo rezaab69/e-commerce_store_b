@@ -8,6 +8,8 @@ import {
   createCustomerAddress,
   createCustomerComment,
   deleteCustomerAddress,
+  eraseCustomer,
+  exportCustomerData,
   getCustomer,
   listCustomerEvents,
   listCustomers,
@@ -34,6 +36,7 @@ import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { IdentityAccounts } from '../../identity/index.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
 import { CustomerUseCases } from '../application/customers.ts';
+import { PersonalDataUseCases } from '../application/personal-data.ts';
 import type { TimelineEntry } from '../application/ports.ts';
 import { definedFields } from './defined-fields.ts';
 import {
@@ -75,15 +78,18 @@ export class CustomersController {
   readonly #customers: CustomerUseCases;
   readonly #stores: StoreDirectory;
   readonly #accounts: Pick<IdentityAccounts, 'byIds'>;
+  readonly #personalData: PersonalDataUseCases;
 
   constructor(
     @Inject(CustomerUseCases) customers: CustomerUseCases,
     @Inject(StoreDirectory) stores: StoreDirectory,
     @Inject(IdentityAccounts) accounts: Pick<IdentityAccounts, 'byIds'>,
+    @Inject(PersonalDataUseCases) personalData: PersonalDataUseCases,
   ) {
     this.#customers = customers;
     this.#stores = stores;
     this.#accounts = accounts;
+    this.#personalData = personalData;
   }
 
   async #currency({ storeId }: StoreContext): Promise<string> {
@@ -246,5 +252,24 @@ export class CustomersController {
         'context',
       ),
     );
+  }
+
+  @Endpoint(exportCustomerData)
+  async exportData(
+    @ContractInput() { params }: RouteInput<typeof exportCustomerData>,
+  ): Promise<RouteReplyBody<typeof exportCustomerData, 200>> {
+    const { email, exportedAt, sections } = orProblem(
+      await this.#personalData.copy(customerUuid(params.customerId)),
+    );
+    return {
+      email,
+      exportedAt: exportedAt.toISOString(),
+      sections: sections.map(({ section, records }) => ({ section, records: [...records] })),
+    };
+  }
+
+  @Endpoint(eraseCustomer)
+  async erase(@ContractInput() { params }: RouteInput<typeof eraseCustomer>): Promise<void> {
+    orProblem(await this.#personalData.erase(customerUuid(params.customerId)));
   }
 }

@@ -93,6 +93,7 @@ describe('SignIn (IDN-002)', () => {
         actorId: user.id,
         resourceType: 'session',
         resourceId: session.id,
+        summary: { method: 'password' },
         occurredAt: now,
       },
       {

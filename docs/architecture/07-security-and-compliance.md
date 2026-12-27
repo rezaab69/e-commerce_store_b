@@ -73,8 +73,11 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Email verification | Single-use token, valid 24 hours; required before a store can launch |
 | Password reset | Single-use token, valid 60 minutes; response never reveals whether the email exists |
 | Invitations | Single-use token, valid 7 days; bound to the invited email; only its SHA-256 stored; it travels in the link's fragment and the request body, never in a URL the server sees; resending replaces it |
-| MFA (P7) | Authenticator-app codes plus single-use recovery codes stored hashed; can be required per organization; passkeys in P8 |
-| Step-up | Payment settings, ownership transfer, store closure, API tokens and MFA changes require authentication within the last 15 minutes |
+| MFA (P7-WP5) | Codes of an authenticator app (RFC 6238; one step of clock drift either way), its secret sealed like payment credentials (§11), and ten recovery codes, stored as an HMAC under that secret. Every code works once. After the right password the session waits ten minutes for the code and opens nothing before it. 5 codes a minute and 20 an hour per account. A password reset keeps the second factor; whoever lost both the app and the codes is helped by an operator ([platform CLI](../operations/platform-cli.md)). Passkeys in P8 |
+| MFA per organization | Its owners and admins, who need a second factor themselves, can require one: the organization's stores then answer `mfa_enrollment_required` to anyone without, and show nothing. The account itself still opens, so that one can be set up |
+| External sign-in (P7-WP5) | One OpenID Connect provider of the platform's choice (`OIDC_*`): authorization code with PKCE, `state` and `nonce`, tied to the browser by a cookie of ten minutes. Accounts are linked by the provider's `sub`, the first time by an address the provider has verified. When the account's own address was never verified, linking replaces its password, ends its sessions and removes its second factor, since a stranger may have made it. A second factor set up here is asked for as well |
+| Sign-in history and new browsers | Every attempt on an account is kept for 90 days for its owner. A browser is known by a random cookie of 180 days (stored hashed); signing in from an unknown one, and changes to the second factor, are told by email |
+| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, API tokens (P8) and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found |
 | Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
 
 ### 5.2 Shoppers
@@ -114,7 +117,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | Transport | HTTPS only; HSTS on all platform and store domains |
 | Content-security policy | Strict, nonce-based for the admin and for checkout, order-status and account pages; a baseline policy for themed storefront pages |
 | Framing | Admin: not frameable. Storefront: frameable only by the admin origin, and only in draft mode. Live store pages send `Content-Security-Policy: frame-ancestors 'none'` and `X-Frame-Options: DENY`; draft pages send `frame-ancestors <ADMIN_URL>` and `Referrer-Policy: no-referrer`, which keeps the preview token in the URL from leaking; the storefront's platform pages (unknown store, unavailable) send `default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'` (P3-WP4) |
-| Cross-origin requests | The Auth, Admin and System APIs accept only the admin origin (`ADMIN_URL`), with credentials; any other origin gets no CORS headers, so browsers withhold the response. Preflights are answered for the admin origin with the methods and the headers it may send (`Content-Type`, `X-Requested-With`, `Idempotency-Key`, `If-Match`, trace context), cached 10 minutes; responses expose `X-Request-Id`, `ETag`, `Idempotent-Replayed`, `RateLimit-*` and `Retry-After`. The Storefront API answers pages of every origin (`Access-Control-Allow-Origin: *`) and never allows credentials: it reads no cookie. Its preflights allow `X-Publishable-Key`, `X-Preview-Token`, `If-None-Match`, `Idempotency-Key`, `Content-Type` and trace context, not `Authorization`, and responses also expose `X-Cache-Tags`. A publishable key may be limited to origins; that keeps other sites from using it, and is no access control, since a server sends any `Origin` |
+| Cross-origin requests | The Auth, Admin and System APIs accept only the admin origin (`ADMIN_URL`), with credentials; the Platform API accepts only the console's (`CONSOLE_URL`), and none while it is not set; any other origin gets no CORS headers, so browsers withhold the response. Preflights are answered for the admin origin with the methods and the headers it may send (`Content-Type`, `X-Requested-With`, `Idempotency-Key`, `If-Match`, trace context), cached 10 minutes; responses expose `X-Request-Id`, `ETag`, `Idempotent-Replayed`, `RateLimit-*` and `Retry-After`. The Storefront API answers pages of every origin (`Access-Control-Allow-Origin: *`) and never allows credentials: it reads no cookie. Its preflights allow `X-Publishable-Key`, `X-Preview-Token`, `If-None-Match`, `Idempotency-Key`, `Content-Type` and trace context, not `Authorization`, and responses also expose `X-Cache-Tags`. A publishable key may be limited to origins; that keeps other sites from using it, and is no access control, since a server sends any `Origin` |
 | API responses | Every API response sends HSTS (`max-age=63072000; includeSubDomains`), `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `X-Frame-Options: DENY`: it is JSON that no page may run or frame. The API reference page outside production keeps every header but the policy |
 | Other headers | `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` |
 
@@ -122,7 +125,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 
 Cookie-authenticated, state-changing requests must present an `Origin` on the allow-list **and** a custom header that browsers will not send cross-site without a successful preflight. Stores being on a different registrable domain means no merchant-controlled page is ever same-site with the admin.
 
-The API applies this to every request other than `GET` to the Auth and Admin APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an API token (P8) carry no cookie and will be exempt. The typed client (`packages/api-client`) sends the header.
+The API applies this to every request other than `GET` to the Auth, Admin and Platform APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` (the console's for the Platform API) and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an API token (P8) carry no cookie and will be exempt. The typed client (`packages/api-client`) sends the header.
 
 The storefront's own endpoints that change a shopper's cart (P4-WP2) are on each store's host, and stores are siblings under one domain, where `SameSite` does not help. They accept a change only when the browser says it comes from the same origin: `Sec-Fetch-Site: same-origin`, or, from a browser that does not send it, an `Origin` that names the request's own host. Anything else is refused with 403 before its body is read.
 
@@ -170,10 +173,10 @@ Error responses carry a stable code and a request identifier — never stack tra
 ## 8. Payment security and PCI scope
 
 - Card details are entered only on pages of the payment provider or the bank, or into fields the provider hosts. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
-- Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change.
+- Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change: each night, and after every release, the server fetches the checkout as a shopper's browser would and compares its policy and scripts (`checkout-page`, alert `CheckoutPageChanged`, P7-WP8).
 - As built in P4-WP7, the store's checkout, order and account pages run no script but one of the platform's own, allowed by its hash (`default-src 'none'`, no other origin but that of the pictures shown), and the shopper pays on the provider's page.
 - Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI: an answer has only the last four characters of the account's identifier.
-- As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when no `credentials_key_id` names it. Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
+- As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when nothing is sealed with it any more, which `platform secrets rotate` brings about: it seals every secret of the database again with the first key (P7-WP8; `key-rotation.int.test.ts` is the drill). Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
 - Test and live credentials are stored and used separately; test mode can never touch live credentials.
 - Checkout and payment paths were reviewed against §4 in P4-WP12:
 
@@ -192,7 +195,7 @@ Error responses carry a stable code and a request identifier — never stack tra
   | T20 | Guessing carts, payments and order pages | Covered: random or keyed tokens of 256 bits, stored as hashes, compared in constant time |
   | SAQ A | Card data on any page or in any table | Covered by design: Zarinpal's own page takes the card. The platform reads neither the card number nor its hash from the answers |
 
-- Open point for legal review in P7-WP6: the platform's own PCI obligations as a service provider to merchants.
+- Evidence for the self-assessment: [PCI evidence](../compliance/pci-evidence.md). Open for legal review: the platform's own obligations as a service provider to merchants.
 
 ## 9. Data retention
 
@@ -205,28 +208,35 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Carts without an email | 30 days after last activity | Deleted |
 | Carts with an email (abandoned checkouts) | 90 days | Deleted |
 | Merchant sessions | 30 days after they end (revoked, idle or expired) | Deleted nightly (`scheduled.identity_cleanup`) |
+| Sign-ins of an account · browsers it was used from | 90 days · 180 days after their last use | Deleted nightly (`scheduled.identity_cleanup`) |
 | Emailed account tokens (email verification, password reset) | 1 day after they were used or expired | Deleted nightly (`scheduled.identity_cleanup`) |
 | Shopper sign-in codes and sessions | 1 day after they end | Deleted nightly (`scheduled.customer_sign_in_cleanup`) |
 | Idempotency keys | 24 hours | Deleted |
-| Store audit log | 24 months (minimum 12) | Partition dropped |
-| Outbox events | 30 days after publication | Partition dropped |
-| Provider notification payloads · email log · form submissions | 90 days | Deleted; the email log nightly (`scheduled.email_log_cleanup`) |
-| Analytics events (raw) | 14 months; aggregates are kept | Partition dropped |
+| Audit logs, of stores and of the platform | 24 months (minimum 12) | A month's partition dropped once all of it is older (`scheduled.retention`, P7-WP6). The database refuses to drop the last 12 months, whoever asks |
+| Outbox events | 30 days | A month's partition dropped once all of it is older (`scheduled.retention`); a month with an event that was never published stays |
+| Record of the events a subscriber has handled | 90 days | Deleted nightly (`scheduled.retention`) |
+| Provider notification payloads · email log | 90 days | Deleted nightly (`scheduled.payment_nightly`, `scheduled.email_log_cleanup`) |
+| Messages of the contact form | 30 days | Deleted nightly with the email log |
+| Invitations · preview links of themes · sessions of platform staff | 90 days after they were accepted, revoked or expired · 30 days after they end · 30 days after they end | Deleted nightly (`scheduled.retention`) |
+| Addresses on the waiting list | 365 days after they asked, or were invited | Deleted nightly (`scheduled.retention`) |
+| Analytics events (raw) | 14 months; aggregates are kept | A month's partition dropped (`scheduled.retention`) |
 | Records of cookie consent | 2 years | Deleted nightly (`scheduled.consent_cleanup`) |
 | Visits under way (Valkey) · the daily salt of visitor pseudonyms | 30 minutes after the last page · 2 days | Expired; nobody can then tell whose a pseudonym was |
 | Import and export files | 7 days | Deleted |
 | Application logs · traces | 30 days · 14 days | Expired |
 | Database backups | 35 days | Expired |
-| Closed stores | 30 days in which the owner can reopen | All store data deleted; backups age out |
+| Closed stores | 30 days in which the owner can reopen | Files, search documents and rows deleted nightly (`scheduled.store_deletion`, P7-WP3), with its members, keys and domains; backups age out |
+| Orders, payments, refunds, shipments and invoices of a deleted store | 10 years after its deletion | Kept for tax and commercial law, without the customers' accounts, notes, visits, or the credentials of payment providers; then deleted by the same job. The periods need legal advice |
 
 ## 10. Privacy
 
 | Topic | Position |
 | --- | --- |
 | **Roles** | For shopper data the merchant is the controller and the platform is the processor. For merchant account data the platform is the controller |
-| **Agreements** | Terms of service, privacy policy, data-processing agreement, acceptable-use policy and cookie policy, with versioned acceptance records (DAT-003) |
-| **Sub-processors** | A published list (hosting, email, payments, error tracking), updated before a new one is used |
-| **Data-subject rights** | Merchants fulfil shopper requests with built-in export and erasure tools (CUS-006). Erasure anonymizes order records that must legally be kept, and propagates to the search index and analytics |
+| **Agreements** | Terms of service, privacy policy, data-processing agreement, acceptable-use policy, cookie policy and the list of sub-processors: texts in `packages/i18n/src/legal/`, versions in `LEGAL_VERSIONS` of the contracts, pages at `/legal/…` of the admin. Everybody accepts the terms and the privacy policy for themselves, and an owner the data-processing agreement for the organization, before anything else of the admin opens; a new version is asked for again. `platform.legal_acceptances` keeps the document, version, person, time, address and browser, and can only be added to. The texts are drafts, and say so, until counsel has read them |
+| **Sub-processors** | A published list (hosting, email, payments), updated before a new one is used: [sub-processors](../compliance/sub-processors.md) |
+| **Taking data along** (DAT-002) | “Export everything” gives a store as one ZIP: CSV files, every other record as JSON, original media. It needs the permission to read each part, works in a closed store too, and leaves out passwords, tokens and credentials (`system/store-archive.ts`, where a test has every table decided) |
+| **Data-subject rights** | Merchants fulfil shopper requests on the customer's page: a copy of everything the store holds, as JSON, and an erasure (CUS-006; P7-WP6). Each module registers what it holds with `PersonalData` of the customers module, and the erasure is one transaction over all of them, orders placed with the same email included. It is refused while an order is not finished or a payment is under way, asks for the password again, and is audited. Orders, their amounts, taxes and lines stay without the person; a visit is cut from the order it led to; answers kept for retries are emptied. Work that copies an address, such as writing an email into the log, shares a lock of the store with it (`personal-data-lock.ts`), so nothing is written back afterwards. Backups age out in 35 days, and export files in 7. The search index holds products alone. What is held where: [data map](../compliance/data-map.md) |
 | **Consent** | Marketing consent is stored with time and source; every marketing email has one-click unsubscribe (RFC 8058) through a link whose token is an HMAC over the store and the customer: opening it changes nothing, and a request from elsewhere can only withdraw (P6-WP1). Cookie consent has two categories, statistics and marketing, and is recorded per visitor (SFR-011; P6-WP5). Where the law asks for consent first, nothing that is not necessary leaves a page before a yes, the platform's own counting included; elsewhere visitors can refuse at any time, and a browser with Global Privacy Control has refused. The region is read from the browser's time zone, so that every visitor gets the same cached page and no address is looked up; a zone that is not known to be elsewhere counts as one where consent comes first. Refusing is as easy as accepting, and “Privacy choices” is at the foot of every page |
 | **Analytics** | First-party and pseudonymous: no raw IP addresses stored, no cross-site identifiers, no third-party cookies set by the platform, and no cookie at all for counting (P6-WP4). A visitor is an HMAC of the store, their address and their browser under a salt that is made anew each day and gone after two; a visit lives in Valkey for half an hour. Crawlers are not counted |
 | **Pixels of merchants** (SFR-012) | Chosen by identifier, never as code; loaded in the browser only with the consent of their category (Tag Manager, whose tags can be anything, needs both). Never on the checkout or an account page. An order's page, whose address is a secret, frames a page of the store with an address that says nothing, sends no referrer, and tells it once what was bought, without the shopper's details |
@@ -256,7 +266,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 
 Failed sign-ins that the attempt limits refuse are not recorded, so an attack cannot flood the log; the limits themselves are logged.
 
-**Integrity:** the runtime role can insert and read audit rows but not update or delete them, and has no privilege on the partitions themselves. Entries are retained per §9 and exposed to merchants in the admin (IDN-008).
+**Integrity:** the runtime role can insert and read audit rows but not update or delete them, and has no privilege on the partitions themselves. Entries are retained per §9 and exposed to merchants under Settings → Audit log (IDN-008, P7-WP5): the store's own entries and those of the platform's log about the store or its organization, filtered and exported as CSV. What the platform's staff did is shown as the platform's, without their names, addresses or notes.
 
 ## 13. Platform staff access
 
@@ -265,18 +275,27 @@ Failed sign-ins that the attempt limits refuse are not recorded, so an attack ca
 | Support | View organizations and stores; impersonate read-only with a reason |
 | Finance | View and adjust subscriptions, credits and invoices |
 | Trust & safety | Review abuse reports; suspend and reinstate stores |
-| Admin | Manage staff, flags, plans and the theme catalog |
+| Admin | All of the above; close stores; manage flags, plans and the theme catalog; elevated visits; read the staff list and the platform's audit log |
 
 Rules: least privilege by default; single sign-on and MFA; no shared accounts; production database access is just-in-time, approved and logged. **Impersonation** requires a reason, lasts at most 60 minutes, is read-only unless explicitly elevated, shows a persistent banner, cannot reach billing payment methods, provider credentials or security settings, and is visible to the merchant in their audit log (PLT-002).
 
-Until the platform console (P7), staff are granted, changed and revoked, and stores suspended and reinstated, with `pnpm platform` ([runbook](../operations/platform-cli.md)). It has no sign-in: its authority is the database credentials it runs with, so it runs only under the access above, and every command is audited with the operator's name.
+**The console (P7-WP4)** is `apps/platform-admin`, on an origin of its own (`CONSOLE_URL`); only that origin's pages may use the Platform API, and they may use nothing else.
+
+- **Signing in** takes the staff member's own account and its second factor, always: with the password, or at the single sign-on provider of §5, which must already be linked to the account. Somebody who is not staff, or has no authenticator app, gets the answer of a wrong password. The session has its own cookie (`__Host-sb_console`), ends after 8 hours or 30 minutes without use, and opens nothing in the admin; the admin's session opens nothing here.
+- **Roles** are in the route contracts (`staff`), checked by the API on every request against `platform_staff`, so that a revocation counts at once. The console only hides what the role may not do. The role × route table of the tests reads the same contracts.
+- **Every route names its audit action**, those that only read too, and a test fails when a call leaves no entry. Changes carry a reason. What happens to a store is also in the store's own audit log, without the staff member's name.
+- **The API has no more database rights for it.** The console's routes run as `sb_runtime`. What only `sb_system` can do stays with the worker (the figures) and `pnpm platform` (granting and revoking staff): nobody can make themselves staff from a browser.
+- **A visit** is a session of the staff member in the merchant admin that is bound to one store. The console gets an address that works once, within a minute; the code in it is after the `#`, where no server log sees it. A visit without elevation is refused every change (`support_read_only`). None reaches the permissions of `SUPPORT_EXCLUDED_PERMISSIONS` (`support_excluded`): staff, plan and billing, payment credentials, apps, exports and erasure, transfer and closing. The account's own routes, other stores and organizations are closed to it. Whoever began it, or an admin, ends it from the console at once, and revoking a staff member, or changing their role, ends their visits.
+
+Staff are granted, changed and revoked with `pnpm platform`, which also does most of what the console does, for the day the console is not there ([runbook](../operations/platform-cli.md)). It has no sign-in: its authority is the database credentials it runs with, so it runs only under the access above, and every command is audited with the operator's name.
 
 ## 14. Trust and safety
 
 - An acceptable-use policy defines prohibited stores and products.
 - Signals: sign-up velocity, disposable email domains, brand-impersonation keywords in handles and domains, payment-failure anomalies, abuse reports, spam complaints.
-- Workflow: report → review queue → warn, restrict or suspend → appeal. Suspension takes the storefront offline with an unavailable page and is recorded with its reason (PLT-003).
-- Legal and law-enforcement requests follow a documented, logged process.
+- Workflow: report → review queue → warn, restrict or suspend → appeal. The queue is **Abuse reports** in the console (P7-WP4): staff enter a report, take it, and resolve it with an outcome (dismissed, warned, suspended, closed) and a reason; suspending or closing the store is part of resolving. Everybody else reports at `/report-abuse` of the admin (`POST /auth/v1/abuse-reports`), a few an hour from one address. Suspension takes the storefront offline with an unavailable page and is recorded with its reason (PLT-003).
+- **Signals are looked for each hour** by the worker (`scheduled.trust_signals`, P7-WP8): a store's name, handle or domain that borrows a known one; an owner with a throwaway mailbox; five new accounts from one address in a day; 20 live payments in a day of which 70% fail; emails that are called spam (3 and over 0.3%) or come back (20 and over 10%). Each becomes one report with the source `signal`, once for good or once a week, and stops nobody: a person decides.
+- Legal and law-enforcement requests follow a documented, logged process: [incidents](../operations/incidents.md).
 
 ## 15. Secure development lifecycle
 
@@ -287,7 +306,7 @@ Until the platform console (P7), staff are granted, changed and revoked, and sto
 | Build | Static analysis, dependency scanning, secret scanning and license checks on every change |
 | Test | Isolation suite; authorization matrix; XSS and SSRF test corpora; fault injection on payment paths |
 | Release | Dynamic scan before each milestone; independent penetration test before GA and annually |
-| Operate | Vulnerability response times of NFR-SEC-08; published disclosure policy and `security.txt` |
+| Operate | Vulnerability response times of NFR-SEC-08; [disclosure policy](../compliance/disclosure-policy.md) and `security.txt`; [least-privilege review](../compliance/access-review.md) twice a year |
 
 ## 16. Incident response
 
@@ -298,7 +317,7 @@ Until the platform console (P7), staff are granted, changed and revoked, and sto
 5. **Notify** — affected merchants, and regulators within legal deadlines when personal data is involved.
 6. **Review** — blameless write-up with actions, within five working days.
 
-Runbooks exist before GA for: leaked credential, suspected cross-tenant exposure, payment anomaly, compromised staff account, and denial-of-service.
+Runbooks exist before GA for: leaked credential, suspected cross-tenant exposure, payment anomaly, compromised staff account, and denial-of-service. They are in [incidents](../operations/incidents.md) (P7-WP8).
 
 ## 17. Compliance roadmap
 

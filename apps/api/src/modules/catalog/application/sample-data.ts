@@ -11,7 +11,7 @@ import {
   type Result,
   type Uuid,
 } from '@sb/core';
-import { MESSAGES, parseAmountInput, SOURCE_LOCALE, SUPPORTED_LOCALES } from '@sb/i18n';
+import { MESSAGES, parseAmountInput, supportedLocale } from '@sb/i18n';
 
 import type { CollectionUseCases } from './collections.ts';
 import type { CatalogUseCases } from './products.ts';
@@ -99,7 +99,7 @@ export class SampleData {
     const records = this.#deps.records();
     // Samples the merchant deleted one by one.
     await records.clear();
-    const locale = SUPPORTED_LOCALES.find((known) => known === store.locale) ?? SOURCE_LOCALE;
+    const locale = supportedLocale(store.locale);
     const texts = MESSAGES[locale].samples;
     const amount = (units: string) => parseAmountInput(units, store.currency, 'en') ?? 0;
     const made: SampleRecord[] = [];

@@ -109,7 +109,7 @@ describe('plans and entitlements (P1.7.1, P1.7.2)', () => {
       [merchant.storeUuid],
     );
     const growth = await system.query<{ entitlements: Entitlements }>(
-      "select entitlements from platform.plans where code = 'growth' and version = 1",
+      "select entitlements from platform.plans where code = 'growth' and version = 2",
     );
 
     expect(rows).toEqual([{ status: 'trialing', code: 'growth', days: '14.0000000000000000' }]);

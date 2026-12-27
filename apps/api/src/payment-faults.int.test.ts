@@ -18,8 +18,8 @@ import {
 } from 'vitest';
 
 import { type Harness, startHarness } from '../test/api-harness.ts';
+import { type FaultProxy, startFaultProxy } from '../test/fault-proxy.ts';
 import { openTestShop, type ShopCart, type ShopPayment, type TestShop } from '../test/test-shop.ts';
-import { startValkeyProxy, type ValkeyProxy } from '../test/valkey-proxy.ts';
 import { CartLocks } from './modules/cart/index.ts';
 import { CompleteCheckout } from './modules/checkout/application/completing.ts';
 import { OrderCustomers } from './modules/customers/index.ts';
@@ -35,10 +35,10 @@ const { database, valkeyUrl } = inject('testServices');
 let harness: Harness;
 let system: Pool;
 let shop: TestShop;
-let proxy: ValkeyProxy;
+let proxy: FaultProxy;
 
 beforeAll(async () => {
-  proxy = await startValkeyProxy(valkeyUrl);
+  proxy = await startFaultProxy(valkeyUrl);
   harness = await startHarness({ valkeyUrl: proxy.url });
   system = new Pool({ connectionString: database.system });
   shop = await openTestShop(harness, system, 'faults');

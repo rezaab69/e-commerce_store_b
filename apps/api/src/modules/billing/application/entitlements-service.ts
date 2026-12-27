@@ -8,13 +8,19 @@ import {
   type Clock,
   InvariantError,
   invariant,
+  ok,
   type Result,
   type Uuid,
 } from '@sb/core';
 
 import { EVERY_KEY } from '../../../runtime/cache/cache-invalidation.ts';
 import { ExpiringCache } from '../../../runtime/cache/expiring-cache.ts';
-import { effectiveEntitlements, highestLimit, StoreEntitlements } from './store-entitlements.ts';
+import {
+  effectiveEntitlements,
+  featureNotIncluded,
+  highestLimit,
+  StoreEntitlements,
+} from './store-entitlements.ts';
 import { TRIAL_PLAN_CODE } from '../domain/trial.ts';
 import type { BillingRepository } from './ports.ts';
 
@@ -95,6 +101,13 @@ export class EntitlementsService {
 
   async has(storeId: Uuid, key: FeatureKey): Promise<boolean> {
     return (await this.forStore(storeId)).has(key);
+  }
+
+  /** `plan_limit_exceeded` when the plan does not include the feature. */
+  async assertFeature(storeId: Uuid, key: FeatureKey): Promise<Result<void, AppError>> {
+    return (await this.has(storeId, key))
+      ? ok(undefined)
+      : { ok: false, error: featureNotIncluded(key) };
   }
 
   async limit(storeId: Uuid, key: LimitKey): Promise<number | null> {

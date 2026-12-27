@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { meQuery } from '../../../../../api.ts';
 import { ThemeEditor } from '../../../../../editor/theme-editor.tsx';
+import { NeedsMfa } from '../../../../../stores/needs-mfa.tsx';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 
 /**
@@ -27,6 +28,7 @@ function EditorRoute(): JSX.Element {
   // The route's guard has checked it; it can vanish only when `GET /me` changes, as on removal.
   // eslint-disable-next-line @typescript-eslint/only-throw-error -- the router's not-found
   if (store === undefined) throw notFound();
+  if (store.needsMfa) return <NeedsMfa store={store} />;
   return (
     <RequirePermission store={store} permission="themes:read">
       <ThemeEditor key={themeId} api={api} store={store} themeId={themeId} ids={ids} />

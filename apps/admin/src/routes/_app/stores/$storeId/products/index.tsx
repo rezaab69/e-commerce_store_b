@@ -54,6 +54,7 @@ import {
   useStoreCurrency,
   useStoreFormatters,
 } from '../../../../../stores/use-store-formatters.ts';
+import { LimitNotice } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
 
 const SORTS = ['-updatedAt', 'updatedAt', '-createdAt', 'createdAt', 'title', '-title'] as const;
@@ -207,6 +208,7 @@ function Products(): JSX.Element {
           </>
         }
       />
+      <LimitNotice api={api} store={store} entitlement="products.max" />
       <ImportWizard
         store={store}
         kind="product_import"

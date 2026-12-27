@@ -7,7 +7,8 @@
 #
 # One build serves every environment. Its settings, which are public, are the container's
 # environment (apps/admin/.env.example): VITE_STORES_DOMAIN is required, VITE_API_BASE_URL and
-# VITE_STOREFRONT_URL have defaults.
+# VITE_STOREFRONT_URL have defaults; VITE_WEB_URL, VITE_SUPPORT_EMAIL and VITE_STATUS_URL are
+# optional.
 
 # ---- Build ----------------------------------------------------------------------------------
 FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS build

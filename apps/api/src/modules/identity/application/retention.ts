@@ -1,5 +1,6 @@
 // Retention of credentials (security §9): the worker deletes, every night, the sessions that ended
-// more than 30 days ago and the emailed tokens spent more than a day ago. Accounts themselves and
+// more than 30 days ago, the emailed tokens spent more than a day ago, the sign-ins of more than 90
+// days ago and the browsers not used for 180. Accounts themselves and
 // their audit entries follow their own retention.
 import { retentionCutoffs } from '../domain/sessions.ts';
 import type { IdentityDependencies } from './ports.ts';
@@ -7,6 +8,8 @@ import type { IdentityDependencies } from './ports.ts';
 export interface DeletedCredentials {
   readonly sessions: number;
   readonly tokens: number;
+  readonly signIns: number;
+  readonly devices: number;
 }
 
 export class DeleteSpentCredentials {
@@ -18,9 +21,11 @@ export class DeleteSpentCredentials {
 
   execute(): Promise<DeletedCredentials> {
     const cutoffs = retentionCutoffs(this.#deps.clock.now());
-    return this.#deps.store.transaction(async ({ sessions, tokens }) => ({
+    return this.#deps.store.transaction(async ({ sessions, tokens, signIns, devices }) => ({
       sessions: await sessions.deleteEndedBefore(cutoffs.sessionsEndedBefore),
       tokens: await tokens.deleteSpentBefore(cutoffs.tokensSpentBefore),
+      signIns: await signIns.deleteBefore(cutoffs.signInsBefore),
+      devices: await devices.forgetSeenBefore(cutoffs.devicesSeenBefore),
     }));
   }
 }

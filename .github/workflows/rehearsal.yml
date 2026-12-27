@@ -8,7 +8,7 @@ on:
     paths:
       - .github/workflows/rehearsal.yml
       - apps/*/Dockerfile
-      - apps/admin/Caddyfile
+      - apps/*/Caddyfile
       - infra/**
       - tools/infra/**
   workflow_dispatch:
@@ -36,6 +36,8 @@ jobs:
           build worker apps/api/Dockerfile
           build storefront apps/storefront/Dockerfile
           build admin apps/admin/Dockerfile
+          build platform-admin apps/platform-admin/Dockerfile
+          build web apps/web/Dockerfile
           build release infra/staging/Dockerfile
       - name: Rehearse
         run: sudo infra/staging/rehearse.sh storebuilder

@@ -41,25 +41,29 @@ export class EmailPreferences {
   ): Promise<Result<PreferencesView, AppError>> {
     const customer = await this.#customerOf(storeId, token, true);
     if (customer === null) return err(LINK_NOT_FOUND);
-    const now = this.#deps.clock.now();
-    const consent = answerConsent(customer.consent, marketing, 'email_link', now);
-    if (consent === customer.consent) return ok(viewOf(customer));
-    const next = { ...customer, consent, version: customer.version + 1, updatedAt: now };
-    await this.#deps.customers().update(next);
-    await this.#deps.events.record(
-      'updated',
-      customer.id,
-      'shopper',
-      now,
-      happeningsOf(customer, next),
-    );
-    return ok(viewOf(next));
+    return ok(viewOf(await answered(this.#deps, customer, marketing, 'email_link')));
   }
 
   async #customerOf(storeId: Uuid, token: string, lock: boolean): Promise<CustomerRecord | null> {
     const id = this.#deps.tokens.read(storeId, token);
     return id === null ? null : this.#deps.customers().find(id, { lock });
   }
+}
+
+/** Records the answer of a shopper, who is read under a lock; the same answer changes nothing. */
+async function answered(
+  { clock, customers, events }: CustomerDependencies,
+  customer: CustomerRecord,
+  marketing: boolean,
+  source: 'email_link' | 'complaint',
+): Promise<CustomerRecord> {
+  const now = clock.now();
+  const consent = answerConsent(customer.consent, marketing, source, now);
+  if (consent === customer.consent) return customer;
+  const next = { ...customer, consent, version: customer.version + 1, updatedAt: now };
+  await customers().update(next);
+  await events.record('updated', customer.id, 'shopper', now, happeningsOf(customer, next));
+  return next;
 }
 
 function viewOf({ email, consent }: CustomerRecord): PreferencesView {
@@ -82,6 +86,14 @@ export class MarketingAudience {
     const customer = await this.#deps.customers().findByEmail(email);
     if (customer?.consent.accepted !== true || customer.state === 'erased') return null;
     return { customerId: customer.id, token: this.#deps.tokens.create(storeId, customer.id) };
+  }
+
+  /** They called an email of the store spam: that is a “no” to the next one (P7.8.4). */
+  async complained(email: string): Promise<void> {
+    const found = await this.#deps.customers().findByEmail(email);
+    if (found?.consent.accepted !== true) return;
+    const customer = await this.#deps.customers().find(found.id, { lock: true });
+    if (customer !== null) await answered(this.#deps, customer, false, 'complaint');
   }
 
   /**

@@ -74,6 +74,25 @@ services:
         - >-
           fetch('http://127.0.0.1:3000/healthz/api').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
 
+  # The platform's own site (P7-WP9).
+  web:
+    <<: *service
+    image: ${SB_IMAGE:?}-web:${SB_RELEASE:?}
+    env_file: [{ path: '${SB_APP_ENV:?}/web.env', format: raw }]
+    environment:
+      API_URL: http://api-${SB_SLOT:?}:4000
+    mem_limit: 512m
+    networks:
+      edge: { aliases: ['web-${SB_SLOT:?}'] }
+    healthcheck:
+      <<: *healthcheck
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3001/healthz').then((r) => process.exit(r.ok ? 0: 1), () => process.exit(1))
+
   admin:
     <<: *service
     image: ${SB_IMAGE:?}-admin:${SB_RELEASE:?}
@@ -81,6 +100,16 @@ services:
     mem_limit: 128m
     networks:
       edge: { aliases: ['admin-${SB_SLOT:?}'] }
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8080/healthz']
+
+  platform-admin:
+    <<: *service
+    image: ${SB_IMAGE:?}-platform-admin:${SB_RELEASE:?}
+    mem_limit: 128m
+    networks:
+      edge: { aliases: ['platform-admin-${SB_SLOT:?}'] }
     healthcheck:
       <<: *healthcheck
       test: [CMD, wget, --quiet, --spider, 'http://127.0.0.1:8080/healthz']

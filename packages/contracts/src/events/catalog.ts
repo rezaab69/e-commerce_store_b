@@ -44,6 +44,45 @@ export const storeUpdated = defineEvent({
   data: z.object({ storeId: typeIdSchema('store') }),
 });
 
+/**
+ * A store has another plan, or its subscription another state (P7-WP2): what it may do, and whether
+ * its storefront shows the platform's badge, follow from it.
+ */
+export const subscriptionChanged = defineEvent({
+  type: 'subscription.changed',
+  version: 1,
+  aggregate: 'subscription',
+  data: z.object({
+    storeId: typeIdSchema('store'),
+    plan: z.string(),
+    status: z.enum(['trialing', 'active', 'past_due', 'canceled']),
+  }),
+});
+
+/** Somebody should be told what happens to the store unless it is paid for (P7-WP3; BIL-005). */
+const SUBSCRIPTION_REMINDERS = [
+  'trial_ending',
+  'renewal_ready',
+  'renewal_due',
+  'overdue',
+  'last_warning',
+  'stopped',
+] as const;
+
+export const subscriptionReminderDue = defineEvent({
+  type: 'subscription.reminder_due',
+  version: 1,
+  aggregate: 'subscription',
+  data: z.object({
+    storeId: typeIdSchema('store'),
+    kind: z.enum(SUBSCRIPTION_REMINDERS),
+    /** The plan's name. */
+    plan: z.string(),
+    /** When the trial, the period or the grace period ends, or ended. */
+    date: z.iso.datetime(),
+  }),
+});
+
 const PRODUCT_STATUS = z.enum(PRODUCT_STATUSES);
 
 /** A product was created, also as a duplicate (P2-WP2). */
@@ -494,6 +533,8 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
+  subscriptionReminderDue,
   productCreated,
   productUpdated,
   productDeleted,

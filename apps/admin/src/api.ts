@@ -3,6 +3,10 @@
 // the store, so that switching stores never shows another store's data.
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
+  ANNOUNCEMENT_ROUTES,
+  SITE_ROUTES,
+  AUDIT_ROUTES,
+  BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
   ANALYTICS_ROUTES,
   PRODUCT_FEED_ROUTES,
@@ -26,6 +30,9 @@ import {
   TAX_ROUTES,
   INVENTORY_ROUTES,
   LAUNCH_ROUTES,
+  LEGAL_ROUTES,
+  TRUST_ROUTES,
+  USAGE_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
   PAGE_ROUTES,
@@ -41,6 +48,7 @@ import {
   TENANCY_ROUTES,
   THEME_PRESENCE,
   THEME_ROUTES,
+  WAITLIST_ROUTES,
 } from '@sb/contracts';
 import {
   type DataTag,
@@ -51,8 +59,13 @@ import {
 } from '@tanstack/react-query';
 
 /** The routes the admin calls; later work packages add theirs. */
-const ADMIN_ROUTES = [
+export const ADMIN_ROUTES = [
   ...SYSTEM_ROUTES,
+  ...LEGAL_ROUTES,
+  ...TRUST_ROUTES,
+  ...SITE_ROUTES,
+  ...ANNOUNCEMENT_ROUTES,
+  ...WAITLIST_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,
@@ -87,6 +100,9 @@ const ADMIN_ROUTES = [
   ...DOMAIN_ROUTES,
   ...SAMPLE_DATA_ROUTES,
   ...LAUNCH_ROUTES,
+  ...USAGE_ROUTES,
+  ...AUDIT_ROUTES,
+  ...BILLING_ROUTES,
   ...THEME_ROUTES,
 ] as const;
 
@@ -133,6 +149,82 @@ export function meQuery(api: AdminApi): AdminQuery<Me, typeof ME_QUERY_KEY> {
     queryKey: ME_QUERY_KEY,
     queryFn: ({ signal }) => api.getMe(undefined, { signal }),
     staleTime: 30_000,
+  });
+}
+
+/** The external identity provider that the platform offers, if it offers one. */
+export function externalSignInQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getExternalSignIn'>, readonly ['external-sign-in']> {
+  return queryOptions({
+    queryKey: ['external-sign-in'] as const,
+    queryFn: ({ signal }) => api.getExternalSignIn(undefined, { signal }),
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function preferencesQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getMyPreferences'>, readonly ['account', 'preferences']> {
+  return queryOptions({
+    queryKey: ['account', 'preferences'] as const,
+    queryFn: ({ signal }) => api.getMyPreferences(undefined, { signal }),
+  });
+}
+
+/** What the platform announces; asked again every ten minutes, as pages stay open for days. */
+export function announcementsQuery(
+  api: AdminApi,
+  locale: string,
+): AdminQuery<Answer<'listAnnouncements'>, readonly ['announcements', string]> {
+  return queryOptions({
+    queryKey: ['announcements', locale] as const,
+    queryFn: ({ signal }) => api.listAnnouncements({ query: { locale } }, { signal }),
+    staleTime: 600_000,
+    refetchInterval: 600_000,
+    retry: false,
+  });
+}
+
+export function accountSecurityQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getAccountSecurity'>, readonly ['account', 'security']> {
+  return queryOptions({
+    queryKey: ['account', 'security'] as const,
+    queryFn: ({ signal }) => api.getAccountSecurity(undefined, { signal }),
+  });
+}
+
+export function sessionsQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'listSessions'>, readonly ['account', 'sessions']> {
+  return queryOptions({
+    queryKey: ['account', 'sessions'] as const,
+    queryFn: ({ signal }) => api.listSessions(undefined, { signal }),
+  });
+}
+
+export function signInsQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'listSignIns'>, readonly ['account', 'sign-ins']> {
+  return queryOptions({
+    queryKey: ['account', 'sign-ins'] as const,
+    queryFn: ({ signal }) => api.listSignIns(undefined, { signal }),
+  });
+}
+
+type AuditLogRequest = NonNullable<Parameters<AdminApi['listAuditLog']>[0]['query']>;
+
+export type AuditLogEntry = Answer<'listAuditLog'>['data'][number];
+
+export function auditLogQuery(
+  api: AdminApi,
+  storeId: string,
+  query: AuditLogRequest,
+): AdminQuery<Answer<'listAuditLog'>, readonly ['stores', string, 'audit-log', AuditLogRequest]> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'audit-log', query] as const,
+    queryFn: ({ signal }) => api.listAuditLog({ params: { storeId }, query }, { signal }),
   });
 }
 
@@ -199,6 +291,41 @@ export function storefrontSettingsQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'settings', 'storefront'] as const,
     queryFn: ({ signal }) => api.getStorefrontSettings({ params: { storeId } }, { signal }),
+  });
+}
+
+/** The store's subscription and the plans it can have. */
+export function billingQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getBilling'>, readonly ['stores', string, 'billing']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'billing'] as const,
+    queryFn: ({ signal }) => api.getBilling({ params: { storeId } }, { signal }),
+    staleTime: 0,
+  });
+}
+
+/** Whom the invoices of the store's organization are made out to. */
+export function billingDetailsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getBillingDetails'>, readonly ['stores', string, 'billing-details']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'billing-details'] as const,
+    queryFn: ({ signal }) => api.getBillingDetails({ params: { storeId } }, { signal }),
+  });
+}
+
+/** How much of its plan the store uses; every screen that adds something asks again. */
+export function usageQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getUsage'>, readonly ['stores', string, 'usage']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'usage'] as const,
+    queryFn: ({ signal }) => api.getUsage({ params: { storeId } }, { signal }),
+    staleTime: 0,
   });
 }
 
@@ -917,6 +1044,16 @@ export function articleQuery(
 }
 
 export type Domain = Answer<'getDomain'>;
+
+export function senderAddressQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getSenderAddress'>, readonly ['stores', string, 'sender-address']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'sender-address'] as const,
+    queryFn: ({ signal }) => api.getSenderAddress({ params: { storeId } }, { signal }),
+  });
+}
 
 /** While a domain waits for its records or its certificate, the worker looks every minute. */
 const DOMAINS_AGAIN_MS = 5_000;

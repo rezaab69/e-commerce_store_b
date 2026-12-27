@@ -8,7 +8,7 @@ import { LaunchChecks } from './launch-checks.ts';
 import { StoreSender } from './notification-settings.ts';
 import { StorefrontDoor } from './storefront-settings.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const ada = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
 const nowhere = '0190f8a4-3b2c-7d6e-8f00-0000000000ff' as Uuid;

@@ -270,12 +270,12 @@ describe('organizations and stores with their services', () => {
 
   it('takes every lifecycle transition, and refuses the rest (P1.2.5)', async () => {
     const { cookie, organizationId } = await merchant();
-    // All thirteen allowed transitions, walked in five stores that each start in `trial`.
+    // All fourteen allowed transitions, walked in five stores that each start in `trial`.
     const walks: StoreStatus[][] = [
       ['active', 'past_due', 'active', 'suspended', 'active', 'closed', 'active'],
       ['past_due', 'suspended', 'closed'],
       ['suspended'],
-      ['closed'],
+      ['closed', 'suspended', 'closed'],
       ['past_due', 'closed'],
     ];
     const taken = new Set<string>();
@@ -299,7 +299,7 @@ describe('organizations and stores with their services', () => {
       expect(rows[0]).toEqual({ status: walk.at(-1), closed: walk.at(-1) === 'closed' });
       await expect(count(STATUS_EVENTS, storeId)).resolves.toBe(walk.length);
     }
-    expect(taken.size).toBe(13);
+    expect(taken.size).toBe(14);
 
     const created = await call('POST', `/admin/v1/organizations/${organizationId}/stores`, {
       cookie,

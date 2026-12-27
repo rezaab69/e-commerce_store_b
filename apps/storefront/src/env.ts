@@ -33,6 +33,8 @@ const storefrontEnvSchema = z.object({
   VALKEY_URL: envUrl({ protocols: ['redis', 'rediss'] }),
   /** The admin's origin, the only one that may frame a preview (storefront §11; security §6). */
   ADMIN_URL: envUrl({ protocols: ['http', 'https'] }),
+  /** The platform's own site, where the badge under a store's footer leads; without it, nowhere. */
+  WEB_URL: envUrl({ protocols: ['http', 'https'] }).optional(),
   /**
    * How shoppers reach stores, for the absolute addresses pages give, as canonical URLs: the
    * scheme, and the port when it is not the scheme's own (P3.7.4).

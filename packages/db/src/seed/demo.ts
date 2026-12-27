@@ -1,7 +1,7 @@
 // The demo organization (P1.9.2): two stores and a user for each store role, all signing in with
 // DEMO_PASSWORD. It writes what creating an organization and its stores, inviting staff and
 // provisioning would write (tenancy, domains, billing, inventory): a platform domain, a trial on the
-// latest growth plan, the store's settings and counters, its default location, and its
+// latest pro plan, the store's settings and counters, its default location, and its
 // shipping rates and taxes. No events are recorded: nothing subscribes to
 // them in P1, and a seed has no request to answer. For local development and end-to-end tests only.
 import type { Uuid } from '@sb/core';
@@ -127,8 +127,7 @@ const DEMO_SHIPPING_RATES = Object.freeze([
   },
 ] as const);
 
-const TRIAL_DAYS = 14;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const DEMO_PAID_UNTIL = new Date('2099-12-31T00:00:00.000Z');
 /** The single cell of v1 (system architecture §7.6). */
 const CELL_ID = 'cell-1';
 
@@ -217,13 +216,14 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
           if (found === undefined) throw new Error(`The ${key} role is not seeded: run db:migrate`);
           return found.id as Uuid;
         };
-        const [growth] = await tx
+        // One with room for a member of staff of every role.
+        const [plan] = await tx
           .select({ id: plans.id })
           .from(plans)
-          .where(eq(plans.code, 'growth'))
+          .where(eq(plans.code, 'pro'))
           .orderBy(desc(plans.version))
           .limit(1);
-        if (growth === undefined) throw new Error('The growth plan is not seeded: run db:migrate');
+        if (plan === undefined) throw new Error('The pro plan is not seeded: run db:migrate');
 
         await tx
           .insert(users)
@@ -305,9 +305,14 @@ export function demoSeed({ storesDomain }: DemoSeedSettings): SeedStep {
             .insert(subscriptions)
             .values({
               storeId,
-              planId: growth.id,
-              status: 'trialing',
-              trialEndsAt: new Date(now.getTime() + TRIAL_DAYS * DAY_MS),
+              organizationId,
+              planId: plan.id,
+              // Paid for until after anybody uses the demo, so that it is never stopped (P7-WP3).
+              status: 'active',
+              billingInterval: 'year',
+              currentPeriodStart: now,
+              currentPeriodEnd: DEMO_PAID_UNTIL,
+              anchorDay: DEMO_PAID_UNTIL.getUTCDate(),
               cancelAtPeriodEnd: false,
               createdAt: now,
               updatedAt: now,

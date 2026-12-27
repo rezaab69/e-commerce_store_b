@@ -156,6 +156,8 @@ function operation(
     tags,
     // The permission the caller needs in the store (API design §5), for SDKs and reviewers.
     ...(route.permission === undefined ? {} : { 'x-permission': route.permission }),
+    // The roles of platform staff that may call it (security §13).
+    ...(route.staff === undefined ? {} : { 'x-staff-roles': [...route.staff] }),
     // The action the audit log records for a successful call (security §12).
     ...(route.audit === undefined ? {} : { 'x-audit': route.audit }),
     ...(parameters.length === 0 ? {} : { parameters }),

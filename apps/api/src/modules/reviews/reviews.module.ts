@@ -1,10 +1,11 @@
-import { type FactoryProvider, Module } from '@nestjs/common';
+import { Inject, type FactoryProvider, Module } from '@nestjs/common';
 import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { everyStoreSchedule } from '../../runtime/queue/every-store-schedule.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, CatalogProducts, CatalogWorkerModule } from '../catalog/index.ts';
+import { CustomersModule, PersonalData } from '../customers/index.ts';
 import { MediaAccess, MediaModule, MediaWorkerModule } from '../media/index.ts';
 import { OrderLookups, OrdersModule, OrdersWorkerModule, PlaceOrder } from '../orders/index.ts';
 import {
@@ -61,12 +62,19 @@ const reviewsProvider: FactoryProvider<Reviews> = {
 
 /** The reviews module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [CatalogModule, MediaModule, OrdersModule, TenancyModule],
+  imports: [CatalogModule, CustomersModule, MediaModule, OrdersModule, TenancyModule],
   controllers: [ReviewsController, ShopperReviewsController],
   providers: [reviewsProvider],
   exports: [Reviews],
 })
-export class ReviewsModule {}
+export class ReviewsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(Reviews) reviews: Reviews) {
+    data.register('reviews', {
+      read: ({ orderIds }) => reviews.writtenFor(orderIds),
+      erase: ({ orderIds }) => reviews.forget(orderIds),
+    });
+  }
+}
 
 /** The reviews module of the worker: it finds the orders whose shoppers are asked for a review. */
 @Module({

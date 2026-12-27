@@ -9,8 +9,7 @@ import {
   type Formatters,
   type Messages,
   MESSAGES,
-  SOURCE_LOCALE,
-  SUPPORTED_LOCALES,
+  supportedLocale,
 } from '@sb/i18n';
 import { IntlMessageFormat } from 'intl-messageformat';
 
@@ -38,7 +37,7 @@ export interface EmailLanguage {
 
 /** The catalog of `locale`, or the source language's where there is none. */
 export function emailLanguage(locale: string): EmailLanguage {
-  const known = SUPPORTED_LOCALES.find((candidate) => candidate === locale) ?? SOURCE_LOCALE;
+  const known = supportedLocale(locale);
   return { locale: known, messages: MESSAGES[known] };
 }
 

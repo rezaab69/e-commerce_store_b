@@ -36,6 +36,7 @@ function subscriber() {
     new AnnounceOrders(bed.deps),
     { find: () => Promise.resolve(bed.store.notice) },
     { context: { storeId: STORE, actor: { kind: 'system', task: 'test' } } },
+    bed.deps.copying,
   );
   return { ...bed, subject };
 }

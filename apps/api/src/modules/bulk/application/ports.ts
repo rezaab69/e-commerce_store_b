@@ -6,6 +6,7 @@ import type { ImportMapping, ImportSource } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { CustomerTransfer } from '../../customers/index.ts';
+import type { AuditTrail } from '../../audit/index.ts';
 import type { OrderTransfer } from '../../orders/index.ts';
 import type {
   ExportedProduct,
@@ -13,7 +14,8 @@ import type {
   ImportOutcome,
   ProductImport,
 } from '../../catalog/index.ts';
-import type { ImageRefusal, ImportedImage } from '../../media/index.ts';
+import type { ImageRefusal, ImportedImage, MediaFile } from '../../media/index.ts';
+import type { StoreArchive } from './archived-tables.ts';
 
 export type BulkJobKind =
   | 'product_import'
@@ -22,7 +24,9 @@ export type BulkJobKind =
   | 'inventory_export'
   | 'customer_import'
   | 'customer_export'
-  | 'order_export';
+  | 'order_export'
+  | 'audit_export'
+  | 'store_export';
 
 export type BulkJobStatus =
   'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -221,6 +225,11 @@ export interface BulkMedia {
   findByContent(bytes: Uint8Array): Promise<Uuid | null>;
   /** In a unit: those of `ids` that are ready images of the store. */
   readyImages(ids: readonly Uuid[]): Promise<ReadonlySet<Uuid>>;
+  /** In a unit: the files of the library that are ready, after `after`, in the order of their ids. */
+  filesPage(
+    after: Uuid | null,
+    limit: number,
+  ): Promise<{ readonly files: readonly MediaFile[]; readonly last: Uuid | null }>;
   /** Outside a unit: opens its own. */
   importImage(
     storeId: Uuid,
@@ -294,5 +303,7 @@ export interface BulkDependencies {
   /** Customers, through their public interface; in the open unit. */
   readonly customers: Pick<CustomerTransfer, 'importCustomer' | 'exportPage'>;
   readonly orders: Pick<OrderTransfer, 'exportPage'>;
+  readonly audit: Pick<AuditTrail, 'page'>;
   readonly currency: StoreCurrency;
+  readonly archive: Pick<StoreArchive, 'tables'>;
 }

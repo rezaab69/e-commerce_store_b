@@ -10,6 +10,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
+import { liftStaffLimit } from '../../../test/staff-limit.ts';
 import { PostgresIdempotencyStore } from '../database/idempotency-store.ts';
 import { IDEMPOTENCY_LEASE_MS, IDEMPOTENCY_TTL_MS } from './idempotency.ts';
 import { InProcessRateLimiter, ValkeyRateLimiter } from './rate-limit.ts';
@@ -24,6 +25,7 @@ let valkey: Redis;
 beforeAll(async () => {
   harness = await startHarness();
   merchant = await harness.merchantWithStore('keys');
+  await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
   valkey = new Redis(services.valkeyUrl);
 });
 
@@ -286,6 +288,7 @@ describe('the idempotency store', () => {
 describe('cursor pagination (API design §6.1)', () => {
   it('pages through the open invitations, newest first, each once', async () => {
     const shop = await harness.merchantWithStore('pages');
+    await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', shop.storeUuid);
     const admin = await harness.call('GET', `/admin/v1/stores/${shop.storeId}/roles`, {
       cookie: shop.cookie,
     });

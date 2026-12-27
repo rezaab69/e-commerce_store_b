@@ -9,10 +9,13 @@
     "lint": "eslint .",
     "test:e2e": "playwright test",
     "test:visual": "node visual/run.ts",
+    "theme-pictures": "node visual/theme-pictures.ts",
     "typecheck": "tsc --noEmit",
     "test:quality": "playwright test --config playwright.quality.config.ts && node quality/lighthouse.ts",
     "load:storefront": "node load/run.ts",
-    "load:checkout": "node load/checkout.ts"
+    "load:checkout": "node load/checkout.ts",
+    "load:noisy": "node load/noisy.ts",
+    "load:soak": "node load/soak.ts"
   },
   "devDependencies": {
     "@adobe/structured-data-validator": "catalog:",

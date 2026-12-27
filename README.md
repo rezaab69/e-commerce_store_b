@@ -2,7 +2,7 @@
 
 A multi-tenant platform for building and running professional online stores: merchants choose a theme, customize it visually, add products, connect payments and shipping, attach a domain, and sell. "StoreBuilder" is a working title.
 
-**Status:** Phase 0 in progress. Work packages P0-WP1 (repository and tooling), P0-WP2 (local infrastructure), P0-WP3 (API skeleton), P0-WP4 (database foundation), P0-WP5 (front-end skeletons) and P0-WP6 (continuous integration and quality gates) are complete (2026-11-21). Next step: work package **P0-WP7**.
+**Status:** Phases 0 to 7 are built. What is still open in each, and what comes next, is in the [implementation checklist](docs/delivery/02-implementation-checklist.md); what has to happen before the platform opens to the public is in [go-live](docs/operations/go-live.md).
 
 ## Documentation
 
@@ -62,7 +62,9 @@ pnpm api:diff           # breaking API changes against origin/main (Docker)
 
 | App | Address in `pnpm dev` | Notes |
 | --- | --- | --- |
-| Admin | `http://localhost:5173` | Calls the API at `/api`, which its server forwards to `http://127.0.0.1:4000`. In development, the header has a switch to the pseudo-locales `en-XA` (longer text) and `ar-XB` (right to left). See [`apps/admin/README.md`](apps/admin/README.md) |
+| Admin | `http://localhost:5173` | Calls the API at `/api`, which its server forwards to `http://127.0.0.1:4000`. In English and Persian. In development, the header has a switch that also has the pseudo-locales `en-XA` (longer text) and `ar-XB` (right to left). See [`apps/admin/README.md`](apps/admin/README.md) |
+| Platform console | `http://localhost:5174` | For platform staff: an account with an authenticator app and a role from `pnpm platform staff grant <email> admin`. See [`apps/platform-admin/README.md`](apps/platform-admin/README.md) |
+| The platform's site | `http://localhost:3001` | The offer, prices, themes and the help center, in English and Persian. See [`apps/web/README.md`](apps/web/README.md) |
 | Storefront | `http://<handle>.stores.localhost:3000` | Any subdomain of `localhost` reaches this machine in current browsers. No store exists yet, so every store address shows "This store does not exist". See [`apps/storefront/README.md`](apps/storefront/README.md) |
 
 Shared front-end code: [`@sb/ui`](packages/ui/README.md) (design tokens and components), [`@sb/i18n`](packages/i18n/README.md) (message catalogs and formatters) and [`@sb/api-client`](packages/api-client/README.md) (the typed client).

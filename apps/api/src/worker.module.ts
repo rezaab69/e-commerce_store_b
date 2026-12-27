@@ -12,6 +12,11 @@ import {
   PurchasesSubscriber,
 } from './modules/analytics/index.ts';
 import {
+  BillingCycleProcessor,
+  BillingPaymentsProcessor,
+  BillingWorkerModule,
+} from './modules/billing/index.ts';
+import {
   BulkCleanupProcessor,
   BulkCleanupScheduleProcessor,
   BulkRunProcessor,
@@ -77,6 +82,7 @@ import {
   OrderEmailsSubscriber,
   ReturnedEmailProcessor,
   ReviewRequestsSubscriber,
+  SenderLookProcessor,
   SignInCodeEmailProcessor,
 } from './modules/notifications/index.ts';
 import {
@@ -118,7 +124,13 @@ import {
   REVIEW_REQUESTS_SCHEDULE,
   ReviewsWorkerModule,
 } from './modules/reviews/index.ts';
-import { InvitationEmailProcessor, TenancyWorkerModule } from './modules/tenancy/index.ts';
+import {
+  InvitationEmailProcessor,
+  StoreNoticeProcessor,
+  StoreNoticeSubscriber,
+  SubscriptionStatusSubscriber,
+  TenancyWorkerModule,
+} from './modules/tenancy/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
 import { PostgresDeliveryStore } from './runtime/events/delivery-store.ts';
@@ -131,8 +143,14 @@ import { CacheModule } from './runtime/cache/cache.module.ts';
 import { RuntimeModule } from './runtime/runtime.module.ts';
 import { ValkeyModule } from './runtime/valkey/valkey.module.ts';
 import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
+import { OnboardingEmailProcessor, OnboardingRoundProcessor } from './system/onboarding.ts';
+import { WaitlistInvitationProcessor } from './system/waitlist-emails.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { PaymentIntegrityProcessor } from './system/payment-integrity.ts';
+import { PlatformMetricsProcessor } from './system/platform-metrics.ts';
+import { RetentionProcessor } from './system/retention.ts';
+import { TrustSignalsProcessor } from './system/trust-signals.ts';
+import { StoreDeletionProcessor } from './system/store-deletion.ts';
 import { SystemWorkerModule } from './system/system.module.ts';
 
 /**
@@ -156,6 +174,7 @@ export class WorkerModule {
         TenancyWorkerModule,
         // The DNS records and certificates of stores' own domains (P5-WP7).
         DomainsWorkerModule,
+        BillingWorkerModule,
         MediaWorkerModule,
         CatalogWorkerModule,
         InventoryWorkerModule,
@@ -201,6 +220,8 @@ export class WorkerModule {
             AbandonedCheckoutsSubscriber,
             PurchasesSubscriber,
             ClosedStoreDomainsSubscriber,
+            SubscriptionStatusSubscriber,
+            StoreNoticeSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -216,7 +237,10 @@ export class WorkerModule {
             CredentialCleanupProcessor,
             IdempotencyCleanupProcessor,
             DomainChecksProcessor,
+            BillingCycleProcessor,
+            BillingPaymentsProcessor,
             InvitationEmailProcessor,
+            StoreNoticeProcessor,
             MediaInspectionProcessor,
             MediaCleanupProcessor,
             MediaCleanupScheduleProcessor,
@@ -258,6 +282,7 @@ export class WorkerModule {
             HELD_PAYMENTS_SCHEDULE,
             NotificationProcessor,
             ReturnedEmailProcessor,
+            SenderLookProcessor,
             EmailLogCleanupProcessor,
             EmailLogCleanupScheduleProcessor,
             EventDeliveryProcessor,
@@ -269,6 +294,13 @@ export class WorkerModule {
             REVIEW_REQUESTS_SCHEDULE,
             PartitionMaintenanceProcessor,
             PaymentIntegrityProcessor,
+            PlatformMetricsProcessor,
+            OnboardingRoundProcessor,
+            OnboardingEmailProcessor,
+            RetentionProcessor,
+            TrustSignalsProcessor,
+            StoreDeletionProcessor,
+            WaitlistInvitationProcessor,
           ],
           useFactory: (...processors: JobProcessor[]): JobProcessor[] => processors,
         },

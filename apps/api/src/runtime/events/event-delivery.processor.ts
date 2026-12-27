@@ -25,6 +25,8 @@ const MAX_FOLLOW_WAITS = 150;
 
 const ACTOR_PREFIXES: Partial<Readonly<Record<EventActorType, IdPrefix>>> = {
   user: ID_PREFIXES.user,
+  // Platform staff act with their own accounts.
+  staff: ID_PREFIXES.user,
   shopper: ID_PREFIXES.customer,
   app: ID_PREFIXES.app,
 };

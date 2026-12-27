@@ -10,6 +10,7 @@ import { type Clock, type IdGenerator, invariant, type Uuid } from '@sb/core';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
+import { CustomersModule, PersonalData } from '../customers/index.ts';
 import {
   MediaAccess,
   MediaModule,
@@ -35,6 +36,7 @@ import {
 import { ShownContent } from './application/shown-content.ts';
 import { MENU_USE_CASES } from './content.tokens.ts';
 import { POLICY_TYPES } from './domain/policies.ts';
+import { messagePersonalData } from './infrastructure/message-personal-data.ts';
 import {
   outboxContactEvents,
   outboxContentEvents,
@@ -149,7 +151,7 @@ class ArticleImages implements OnModuleInit, MediaReferenceCounter {
 
 /** The content module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [TenancyModule, MediaModule],
+  imports: [CustomersModule, TenancyModule, MediaModule],
   controllers: [
     MenusController,
     PoliciesController,
@@ -259,7 +261,10 @@ export class ContentModule {
   constructor(
     @Inject(LaunchChecks) checks: LaunchChecks,
     @Inject(ShownPolicies) policies: ShownPolicies,
+    @Inject(PersonalData) personalData: PersonalData,
+    @Inject(UnitOfWork) units: UnitOfWork,
   ) {
+    personalData.register('messages', messagePersonalData(units));
     checks.register(
       'policies',
       async () => (await policies.types()).length === POLICY_TYPES.length,

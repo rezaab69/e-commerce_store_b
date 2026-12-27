@@ -1,0 +1,212 @@
+{
+  "site": {
+    "name": "StoreBuilder",
+    "skip": "Skip to main content",
+    "navigation": "Main",
+    "footer": "About the site",
+    "language": "Language",
+    "signIn": "Sign in",
+    "signUp": "Start free",
+    "menu": {
+      "features": "Features",
+      "pricing": "Pricing",
+      "themes": "Themes",
+      "help": "Help"
+    },
+    "support": "Write to support",
+    "status": "Status of the platform",
+    "report": "Report a store",
+    "rights": "© {year} {name}"
+  },
+  "home": {
+    "metaTitle": "{name}: your own online store",
+    "metaDescription": "Build an online store, take payments into your own account and run orders, stock and customers in one place. In English and Persian.",
+    "title": "Your own store, on your own terms",
+    "lead": "Build a store that looks like yours, take payments straight into your own account, and run orders, stock and customers in one place.",
+    "trial": "{days, plural, one {# day} other {# days}} free. No card needed.",
+    "seeThemes": "See the themes",
+    "pictureAlt": "A store made with the {theme} theme",
+    "stepsTitle": "From nothing to open in three steps",
+    "steps": {
+      "look": {
+        "title": "Choose a look",
+        "text": "Start from a theme, add your logo and colors, and arrange each page by dragging. You see every change at once."
+      },
+      "fill": {
+        "title": "Add what you sell",
+        "text": "One product at a time, or all of them from a file. Bring them from Shopify or WooCommerce with their pictures and options."
+      },
+      "open": {
+        "title": "Open the doors",
+        "text": "Connect your payment account, say where you ship, and launch. The setup guide says what is still missing."
+      }
+    },
+    "whyTitle": "Made for how you sell",
+    "why": {
+      "money": {
+        "title": "The money is yours",
+        "text": "Shoppers pay into your own Zarinpal or Zibal account. It never passes through ours, and we take no share of a sale."
+      },
+      "direction": {
+        "title": "Persian from right to left",
+        "text": "Stores, emails, invoices and the admin are laid out for Persian, and just as well for English."
+      },
+      "data": {
+        "title": "Your data goes with you",
+        "text": "Export everything in the store whenever you like: products, customers, orders and pictures."
+      },
+      "fast": {
+        "title": "Quick on every phone",
+        "text": "Pages carry little code and pictures in the right size, so that they open fast on slow connections too."
+      }
+    },
+    "endTitle": "Try it with your own products",
+    "endText": "Nobody sees your store until you launch it."
+  },
+  "features": {
+    "metaTitle": "Features",
+    "metaDescription": "Store design, checkout, orders, stock, discounts, customers and reports: everything that comes with a store.",
+    "title": "Everything a store needs",
+    "lead": "Every plan has all that you need to sell. Larger plans add room and tools for growing.",
+    "more": "How it works: {title}",
+    "groups": {
+      "design": {
+        "title": "Your store, your look",
+        "items": {
+          "editor": "A visual editor: drag sections, change words and colors, and see the page as shoppers will",
+          "themes": "Three themes with styles of their own, for phones first",
+          "content": "Pages, blogs, menus and a contact form",
+          "domain": "Your own domain, with its certificate taken care of",
+          "search": "Search engines understand your products: sitemaps, structured data and clean addresses"
+        }
+      },
+      "sell": {
+        "title": "Selling",
+        "items": {
+          "checkout": "A checkout without an account, in your colors",
+          "payments": "Bank cards through Zarinpal or Zibal, cash on delivery and bank transfer",
+          "shipping": "Shipping by region, weight or order value, pickup and local delivery",
+          "discounts": "Codes and automatic discounts, also buy one and get one",
+          "drafts": "Orders that you make yourself, with a payment link to send"
+        }
+      },
+      "run": {
+        "title": "Running it",
+        "items": {
+          "orders": "Orders, shipments in parts, tracking and refunds on one page",
+          "stock": "Stock at several places, with its history, and an email when something runs low",
+          "invoices": "Numbered invoices and packing slips",
+          "bulk": "Import and export of products, stock and customers",
+          "staff": "Staff with roles, two-step sign-in and a log of every change"
+        }
+      },
+      "grow": {
+        "title": "Growing",
+        "items": {
+          "analytics": "Sales and visits, counted without cookies",
+          "segments": "Customer groups that keep themselves up to date",
+          "recovery": "A reminder for shoppers who left their cart",
+          "reviews": "Reviews from people who really bought",
+          "channels": "Product feeds for Google and Meta, and consent where the law asks for it"
+        }
+      }
+    }
+  },
+  "pricing": {
+    "metaTitle": "Pricing",
+    "metaDescription": "Plans for every size of store. We take no share of your sales.",
+    "title": "Plans",
+    "lead": "Start free, and choose when you are ready. We take no share of your sales.",
+    "trial": "Every store begins with {days, plural, one {# day} other {# days}} with all that is in {plan}, without a card.",
+    "perMonth": "{amount} per month",
+    "perYear": "or {amount} per year",
+    "includes": "Included in {plan}",
+    "limits": {
+      "products": "{count, plural, one {# product} other {# products}}",
+      "productsUnlimited": "As many products as you like",
+      "staff": "{count, plural, one {# staff account} other {# staff accounts}}",
+      "staffUnlimited": "As many staff accounts as you like",
+      "storage": "{gigabytes, number} GB for pictures and files",
+      "storageUnlimited": "Room for every picture"
+    },
+    "features": {
+      "domain": "Your own domain",
+      "automaticDiscounts": "Automatic discounts",
+      "recovery": "Emails about abandoned carts",
+      "reports": "Detailed reports",
+      "noBadge": "A footer without our name"
+    },
+    "notIncluded": "Not included: {feature}",
+    "start": "Start free",
+    "startWith": "Start free, then {plan}",
+    "away": "The plans cannot be shown at the moment. You see them in your store, under Settings → Plan.",
+    "tax": "Tax may be added. Your payment provider has fees of its own.",
+    "questionsTitle": "Questions",
+    "questions": {
+      "change": {
+        "question": "Can I change my plan later?",
+        "answer": "At any time. A bigger plan starts at once and you pay the difference. A smaller one starts with the next period."
+      },
+      "pay": {
+        "question": "How do I pay?",
+        "answer": "By bank card through Zarinpal, with an invoice for each period. We do not take money from your card by ourselves."
+      },
+      "late": {
+        "question": "What if I pay late?",
+        "answer": "Your store stays open for seven days after the due date, and we remind you. Then it is unavailable to shoppers until you pay. Nothing is deleted."
+      },
+      "leave": {
+        "question": "What if I want to leave?",
+        "answer": "Export everything, then close the store. There is no notice period and nothing more to pay."
+      }
+    }
+  },
+  "themes": {
+    "metaTitle": "Themes",
+    "metaDescription": "Themes to start from, each with styles of its own and a live demo.",
+    "title": "Themes",
+    "lead": "Pick one to start with. You can change it at any time, and your products and pages stay.",
+    "demo": "Look at the demo",
+    "demoOf": "Look at the demo of {name}",
+    "styles": "{count, plural, one {# style} other {# styles}}",
+    "away": "The themes cannot be shown at the moment. You see them when you create a store."
+  },
+  "help": {
+    "metaTitle": "Help center",
+    "metaDescription": "How to set up and run your store.",
+    "title": "How can we help?",
+    "searchLabel": "Search the help center",
+    "search": "Search",
+    "results": "{count, plural, =0 {Nothing found for “{query}”} one {# article for “{query}”} other {# articles for “{query}”}}",
+    "noResults": "Try fewer or other words, or write to support.",
+    "all": "All articles",
+    "path": "Where you are",
+    "inCategory": "More about this",
+    "contactTitle": "Did not find it?",
+    "contactText": "Write to us. Say which store it is about, what you did and what happened.",
+    "categories": {
+      "start": "Getting started",
+      "products": "Products",
+      "store": "Design and content",
+      "selling": "Selling and orders",
+      "customers": "Customers and reports",
+      "account": "Staff, account and data"
+    }
+  },
+  "legal": {
+    "title": "Legal",
+    "metaDescription": "The terms, policies and agreements of {name}.",
+    "draft": "This text is a draft that a lawyer has not read yet.",
+    "version": "Version of {date}"
+  },
+  "notFound": {
+    "title": "This page does not exist",
+    "text": "The address may be mistyped, or the page has moved.",
+    "home": "To the home page"
+  },
+  "failed": {
+    "title": "Something went wrong",
+    "text": "It is not your fault. Try again in a moment.",
+    "retry": "Try again"
+  }
+}

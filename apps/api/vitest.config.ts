@@ -89,6 +89,38 @@ export default defineConfig({
         'src/modules/orders/infrastructure/postgres-invoices.ts',
         'src/modules/orders/infrastructure/postgres-order-reports.ts',
         'src/modules/storefront/infrastructure/postgres-product-feeds.ts',
+        // The databases of Phase 7: plans, invoices and credit (plan-changes.int.test.ts and
+        // subscription-billing.int.test.ts), the audit log (audit.int.test.ts), the platform
+        // console (system/console/console.int.test.ts), the end of closed stores
+        // (store-lifecycle.int.test.ts) and a lost second factor (platform-cli.int.test.ts).
+        'src/modules/billing/infrastructure/postgres-billing-ledger.ts',
+        'src/modules/billing/infrastructure/postgres-plan-catalog.ts',
+        'src/modules/billing/infrastructure/postgres-staff-billing.ts',
+        'src/modules/audit/infrastructure/postgres-audit-trail.ts',
+        'src/modules/platform/infrastructure/postgres-staff-sessions.ts',
+        'src/system/console/abuse-reports.ts',
+        'src/system/console/console-directory.ts',
+        'src/system/console/oversight.ts',
+        'src/system/console/theme-shelf.ts',
+        'src/system/platform-metrics.ts',
+        // The onboarding emails and the announcements (onboarding.int.test.ts,
+        // console.int.test.ts).
+        'src/system/onboarding.ts',
+        'src/system/announcements.ts',
+        'src/system/funnel.ts',
+        'src/system/second-factor-reset.ts',
+        'src/system/store-deletion.ts',
+        // Privacy (P7-WP6): what each module holds of a person (personal-data.int.test.ts), what a
+        // store's archive reads (store-archive.int.test.ts), and retention (retention.int.test.ts).
+        'src/modules/*/infrastructure/*-personal-data.ts',
+        'src/runtime/database/personal-data-lock.ts',
+        'src/system/retention.ts',
+        // Trust and safety (P7-WP8): the signals of misuse (trust-signals.int.test.ts), new keys for
+        // what is sealed (key-rotation.int.test.ts) and the stores' own sender addresses
+        // (notifications.int.test.ts, key-rotation.int.test.ts).
+        'src/system/trust-signals.ts',
+        'src/system/key-rotation.ts',
+        'src/modules/notifications/infrastructure/postgres-sender-domains.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

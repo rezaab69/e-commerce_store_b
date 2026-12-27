@@ -26,8 +26,16 @@ import type { FastifyRequest } from 'fastify';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
-import { SessionAuthenticator } from '../../identity/index.ts';
-import type { OrganizationWithRole } from '../application/organizations.ts';
+import {
+  reauthenticationRequired,
+  SessionAuthenticator,
+  type SignedInUser,
+} from '../../identity/index.ts';
+import {
+  MFA_ENROLLMENT_REQUIRED,
+  type OrganizationWithRole,
+} from '../application/organizations.ts';
+import { deletionAt } from '../domain/lifecycle.ts';
 import type { StoreView } from '../application/ports.ts';
 import type { TenancyUseCases } from '../application/use-cases.ts';
 import { TENANCY_USE_CASES } from '../tenancy.tokens.ts';
@@ -42,10 +50,15 @@ function organizationBody(organization: OrganizationWithRole): OrganizationBody 
     billingEmail: organization.billingEmail,
     countryCode: organization.countryCode,
     status: organization.status,
+    mfaRequired: organization.mfaRequired,
     role: organization.role,
     createdAt: organization.createdAt.toISOString(),
   };
 }
+
+/** When a closed store's data is deleted (security §9). */
+export const deletesAt = ({ closedAt }: Pick<StoreView, 'closedAt'>): string | null =>
+  closedAt === null ? null : deletionAt(closedAt).toISOString();
 
 export function storeBody(store: StoreView): StoreBody {
   return {
@@ -61,6 +74,8 @@ export function storeBody(store: StoreView): StoreBody {
     primaryDomain: store.primaryDomain,
     createdAt: store.createdAt.toISOString(),
     launchedAt: store.launchedAt?.toISOString() ?? null,
+    suspendedBy: store.suspendedBy,
+    deletesAt: deletesAt(store),
   };
 }
 
@@ -100,8 +115,10 @@ export class TenancyController {
     @ContractInput() { params }: RouteInput<typeof getOrganization>,
     @Req() request: FastifyRequest,
   ): Promise<OrganizationBody> {
-    const userId = await this.#userId(request);
+    const user = await this.#user(request);
     const organizationId = uuidOf(ID_PREFIXES.organization, params.orgId, 'Organization');
+    await this.#admit(user, organizationId);
+    const { userId } = user;
     return organizationBody(
       orProblem(await this.#useCases.getOrganization.execute(userId, organizationId)),
     );
@@ -112,8 +129,17 @@ export class TenancyController {
     @ContractInput() { params, body }: RouteInput<typeof updateOrganization>,
     @Req() request: FastifyRequest,
   ): Promise<OrganizationBody> {
-    const userId = await this.#userId(request);
+    const user = await this.#user(request);
     const organizationId = uuidOf(ID_PREFIXES.organization, params.orgId, 'Organization');
+    await this.#admit(user, organizationId);
+    if (body.mfaRequired !== undefined && !user.recentlyProven) {
+      throw new AppErrorException(reauthenticationRequired(user));
+    }
+    // Whoever asks it of others has it: nobody locks themselves out.
+    if (body.mfaRequired === true && !user.hasSecondFactor) {
+      throw new AppErrorException(MFA_ENROLLMENT_REQUIRED);
+    }
+    const { userId } = user;
     return organizationBody(
       orProblem(await this.#useCases.updateOrganization.execute(userId, organizationId, body)),
     );
@@ -133,8 +159,10 @@ export class TenancyController {
     @ContractInput() { params, body }: RouteInput<typeof createStore>,
     @Req() request: FastifyRequest,
   ): Promise<StoreBody> {
-    const userId = await this.#userId(request);
+    const user = await this.#user(request);
     const organizationId = uuidOf(ID_PREFIXES.organization, params.orgId, 'Organization');
+    await this.#admit(user, organizationId);
+    const { userId } = user;
     return storeBody(
       orProblem(await this.#useCases.createStore.execute(userId, organizationId, body)),
     );
@@ -155,7 +183,15 @@ export class TenancyController {
     return storeBody(orProblem(await this.#useCases.updateStore.execute(store.storeId, body)));
   }
 
+  async #user(request: FastifyRequest): Promise<SignedInUser> {
+    return orProblem(await this.#sessions.authenticate(request.headers.cookie));
+  }
+
   async #userId(request: FastifyRequest): Promise<Uuid> {
-    return orProblem(await this.#sessions.authenticate(request.headers.cookie)).userId;
+    return (await this.#user(request)).userId;
+  }
+
+  async #admit(user: SignedInUser, organizationId: Uuid): Promise<void> {
+    orProblem(await this.#useCases.admitToOrganization.execute(user, organizationId));
   }
 }

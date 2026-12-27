@@ -20,6 +20,19 @@ export function parseTaxRate(decimal: string): Result<TaxRate, 'invalid_rate'> {
   return ok(Object.freeze({ millionths }) as TaxRate);
 }
 
+const PERCENT = /^(\d{1,2}|100)(?:\.(\d{1,4}))?$/;
+
+/** Reads a percentage as people write it, such as `10` or `9.5`: at most 100, four decimals. */
+export function parseTaxPercent(percent: string): Result<TaxRate, 'invalid_rate'> {
+  const match = PERCENT.exec(percent);
+  if (match === null) return err('invalid_rate');
+  const [, whole = '0', fraction = ''] = match;
+  const millionths = Number(whole) * 10_000 + Number(fraction.padEnd(4, '0'));
+  return millionths > 1_000_000
+    ? err('invalid_rate')
+    : ok(Object.freeze({ millionths }) as TaxRate);
+}
+
 /** The rate as numeric(9,6) writes it: `0.200000`. */
 export function taxRateDecimal({ millionths }: TaxRate): string {
   const digits = String(millionths).padStart(7, '0');

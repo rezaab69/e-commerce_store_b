@@ -48,6 +48,8 @@ export {
   storeCreated,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
+  subscriptionReminderDue,
   themePublished,
 } from './catalog.ts';
 export {

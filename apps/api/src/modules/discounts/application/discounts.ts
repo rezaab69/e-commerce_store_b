@@ -80,6 +80,11 @@ const OFFER_NEEDS_PERCENTAGE = validationError([
   },
 ]);
 
+/** Turned on, and of the kind some plans do not include. */
+function isAdvanced(fields: DiscountFields): boolean {
+  return fields.enabled && (isAutomatic(fields) || fields.value.kind === 'buy_x_get_y');
+}
+
 export class DiscountUseCases {
   readonly #deps: DiscountDependencies;
 
@@ -185,6 +190,12 @@ export class DiscountUseCases {
       ...(await this.#unknownAudience(fields)),
     ];
     if (issues.length > 0) return err(validationError(issues));
+    // One the plan no longer includes stays as it is, and can be changed and turned off: only
+    // another cannot be turned on (BIL-006).
+    if (isAdvanced(fields) && !(before !== null && isAdvanced(before))) {
+      const included = await this.#deps.advanced();
+      if (!included.ok) return included;
+    }
     const isTried = isAutomatic(fields) && fields.enabled;
     return isTried &&
       (await this.#deps.discounts().countAutomatic(before?.id ?? null)) >= AUTOMATIC_MAX

@@ -96,16 +96,28 @@ const ENDED_SESSION_RETENTION_MS = 30 * DAY_MS;
 /** A used or expired emailed token is kept this long: it serves nothing once spent. */
 const SPENT_TOKEN_RETENTION_MS = DAY_MS;
 
+/** Sign-ins are shown to the account's owner for this long. */
+export const SIGN_IN_HISTORY_MS = 90 * DAY_MS;
+
+/** A browser not used for this long counts as new again. */
+export const DEVICE_MEMORY_MS = 180 * DAY_MS;
+
 export interface RetentionCutoffs {
   /** Sessions that ended before this moment are deleted. */
   readonly sessionsEndedBefore: Date;
   /** Emailed tokens spent before this moment are deleted. */
   readonly tokensSpentBefore: Date;
+  /** Sign-ins before this moment are deleted. */
+  readonly signInsBefore: Date;
+  /** Browsers last seen before this moment are forgotten. */
+  readonly devicesSeenBefore: Date;
 }
 
 export function retentionCutoffs(now: Date): RetentionCutoffs {
   return {
     sessionsEndedBefore: new Date(now.getTime() - ENDED_SESSION_RETENTION_MS),
     tokensSpentBefore: new Date(now.getTime() - SPENT_TOKEN_RETENTION_MS),
+    signInsBefore: new Date(now.getTime() - SIGN_IN_HISTORY_MS),
+    devicesSeenBefore: new Date(now.getTime() - DEVICE_MEMORY_MS),
   };
 }

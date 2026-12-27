@@ -14,7 +14,7 @@ const connection = createDatabase({
   applicationName: 'sb-test',
   onIdleError: () => undefined,
 });
-const unitOfWork = new UnitOfWork(connection.db);
+const unitOfWork = new UnitOfWork(connection.db, { DATABASE_POOL_MAX: 10 });
 const ids = createUuidV7Generator();
 const store: Uuid = ids.next();
 const context: StoreContext = { storeId: store, actor: { kind: 'system', task: 'test' } };

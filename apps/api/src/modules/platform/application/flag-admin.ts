@@ -4,6 +4,7 @@
 import { FEATURE_FLAG_KEY_PATTERN } from '@sb/contracts';
 import { type AppError, type Clock, ok, type Result, validationError } from '@sb/core';
 
+import type { Operator } from '../../../runtime/audit/operator.ts';
 import { EVERY_KEY } from '../../../runtime/cache/cache-invalidation.ts';
 import type { FlagRules } from '../domain/flag-rules.ts';
 import { FLAGS_TOPIC, FlagRulesSchema, parseRules } from './flag-definitions.ts';
@@ -27,7 +28,7 @@ export interface FlagChange {
   /** Replaces the rules; null for everyone; absent to keep them (none for a new flag). */
   readonly rules?: FlagRules | null;
   /** Who changes it, for the audit log. */
-  readonly operator: string;
+  readonly operator: Operator;
 }
 
 function view(flag: StoredFlag): FlagView {
@@ -105,8 +106,8 @@ export class FlagAdmin {
             key: change.key,
             enabled,
             rules: rules === null ? null : JSON.stringify(rules),
-            operator: change.operator,
           },
+          operator: change.operator,
           occurredAt: now,
         });
         return ok(view({ id, key: change.key, description, enabled, rules, updatedAt: now }));
@@ -117,7 +118,7 @@ export class FlagAdmin {
   }
 
   /** Removes a released flag; whether it existed. */
-  async remove(key: string, operator: string): Promise<boolean> {
+  async remove(key: string, operator: Operator): Promise<boolean> {
     const now = this.#clock.now();
     const removed = await this.#repository.transaction(async (tx) => {
       const id = await tx.remove(key);
@@ -125,7 +126,8 @@ export class FlagAdmin {
       await tx.audit({
         action: 'feature_flag.removed',
         flagId: id,
-        summary: { key, operator },
+        summary: { key },
+        operator,
         occurredAt: now,
       });
       return true;

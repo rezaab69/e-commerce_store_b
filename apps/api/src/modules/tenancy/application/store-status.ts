@@ -3,7 +3,7 @@
 // file of its own so that the platform CLI, which Node.js runs directly, loads no NestJS module.
 import { type AppError, appError, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
-import { type StoreStatus, transitionStore } from '../domain/lifecycle.ts';
+import { type StoreStatus, type StoreSuspender, transitionStore } from '../domain/lifecycle.ts';
 import type { Store, TenancyDependencies } from './ports.ts';
 
 export class ChangeStoreStatus {
@@ -13,13 +13,17 @@ export class ChangeStoreStatus {
     this.#deps = deps;
   }
 
-  /** For billing (P7), platform staff and store closure; announces `store.status_changed`. */
-  execute(storeId: Uuid, to: StoreStatus): Promise<Result<Store, AppError>> {
+  /** Announces `store.status_changed`. `by`: who suspends the store, when it is suspended. */
+  execute(
+    storeId: Uuid,
+    to: StoreStatus,
+    by: StoreSuspender = 'platform',
+  ): Promise<Result<Store, AppError>> {
     const now = this.#deps.clock.now();
     return this.#deps.store.transaction(async ({ stores, events }) => {
-      const found = await stores.find(storeId);
+      const found = await stores.find(storeId, { lock: true });
       if (found === null) return { ok: false, error: notFoundError('Store') };
-      const change = transitionStore(found, to, now);
+      const change = transitionStore(found, to, now, by);
       if (!change.ok) {
         return {
           ok: false,
@@ -30,12 +34,14 @@ export class ChangeStoreStatus {
       }
       await stores.setLifecycle(storeId, change.value);
       const updated: Store = { ...found, ...change.value };
-      await events.record({
-        type: 'store.status_changed',
-        store: updated,
-        from: found.status,
-        occurredAt: now,
-      });
+      if (found.status !== to) {
+        await events.record({
+          type: 'store.status_changed',
+          store: updated,
+          from: found.status,
+          occurredAt: now,
+        });
+      }
       return ok(updated);
     });
   }

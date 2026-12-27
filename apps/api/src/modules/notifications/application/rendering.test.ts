@@ -42,7 +42,8 @@ describe('the emails of a store (NTF-001)', () => {
   });
 
   it('fall back to English in a language without a catalog', () => {
-    expect(emailLanguage('fa')).toEqual(emailLanguage('en'));
+    expect(emailLanguage('de')).toEqual(emailLanguage('en'));
+    expect(emailLanguage('fa-IR').locale).toBe('fa');
   });
 
   it('say that they are a test', () => {

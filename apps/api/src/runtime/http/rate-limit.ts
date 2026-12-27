@@ -37,6 +37,7 @@ export const RATE_LIMIT_RULES: Readonly<Partial<Record<ApiSurface, TokenBucketRu
   Object.freeze({
     auth: { ratePerSecond: 20, burst: 40 },
     admin: { ratePerSecond: 20, burst: 40 },
+    platform: { ratePerSecond: 20, burst: 40 },
     storefront: { ratePerSecond: 50, burst: 100 },
     // A provider's notifications of every store come from its few addresses.
     webhooks: { ratePerSecond: 50, burst: 200 },
@@ -104,7 +105,7 @@ export function bucketOf(
     const subject = storefront === null ? '' : `store:${storefront.storeId}|`;
     return { key: bucketKey(route, `${subject}ip:${request.ip}`), rule };
   }
-  const token = sessionTokenOf(request.headers.cookie);
+  const token = sessionTokenOf(request.headers.cookie, route.surface);
   const client = token === undefined ? `ip:${request.ip}` : `session:${token}`;
   const storeId =
     storeScopeOf(route) === 'store-path' && typeof request.params === 'object'

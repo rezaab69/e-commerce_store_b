@@ -10,6 +10,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
   S3Client,
@@ -17,6 +18,7 @@ import {
   UploadPartCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { invariant } from '@sb/core';
 
 export interface S3StorageSettings {
   /** Where the processes reach the service. */
@@ -281,6 +283,20 @@ export class S3ObjectStorage {
           `Object storage did not delete ${String(result.Errors?.length)} object(s): ${String(failed.Code)}`,
         );
       }
+    }
+  }
+
+  /** Deletes every object whose key starts with `prefix`, which ends with a slash. */
+  async removeUnder(prefix: string): Promise<void> {
+    invariant(/^stores\/[^/]+\/$/.test(prefix), 'Only the folder of a store is deleted whole');
+    for (;;) {
+      const page = await this.#client.send(
+        new ListObjectsV2Command({ Bucket: this.#bucket, Prefix: prefix, MaxKeys: DELETE_BATCH }),
+      );
+      const keys = (page.Contents ?? []).flatMap(({ Key }) => (Key === undefined ? [] : [Key]));
+      if (keys.length === 0) return;
+      // From the start again: what was listed is gone.
+      await this.remove(keys);
     }
   }
 

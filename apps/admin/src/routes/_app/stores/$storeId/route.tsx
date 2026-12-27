@@ -4,6 +4,8 @@ import { type JSX, useEffect } from 'react';
 
 import { meQuery, type MeStore } from '../../../../api.ts';
 import { AppShell } from '../../../../shell/app-shell.tsx';
+import { NeedsMfa } from '../../../../stores/needs-mfa.tsx';
+import { StoreNotice } from '../../../../stores/store-notice.tsx';
 import { rememberStore } from '../../../../shell/last-store.ts';
 
 /**
@@ -31,7 +33,8 @@ function StoreAdmin(): JSX.Element {
 
   return (
     <AppShell api={api} me={me} store={store}>
-      <Outlet />
+      {store === null ? null : <StoreNotice api={api} store={store} />}
+      {store?.needsMfa === true ? <NeedsMfa store={store} /> : <Outlet />}
     </AppShell>
   );
 }

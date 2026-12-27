@@ -1,7 +1,15 @@
 // In-memory adapters of the media ports, for the use-case unit tests (testing strategy §7). The
 // probe and the SVG sanitizer are the real ones: inspection is tested on real bytes. Atomicity,
 // constraints and row-level security are proven by the integration tests against PostgreSQL.
-import { createUuidV7Generator, type ManualClock, manualClock, type Uuid } from '@sb/core';
+import {
+  appError,
+  createUuidV7Generator,
+  err,
+  type ManualClock,
+  manualClock,
+  ok,
+  type Uuid,
+} from '@sb/core';
 
 import type {
   ImageTransformer,
@@ -59,6 +67,16 @@ class InMemoryMediaRepository implements MediaRepository {
     return this.find(id);
   }
 
+  usedBytes(): Promise<number> {
+    const underWay = [...this.rows.values()].filter(
+      ({ status, deletedAt }) =>
+        deletedAt === null && (status === 'pending' || status === 'processing'),
+    );
+    return Promise.resolve(
+      underWay.reduce((sum, { byteSize }) => sum + byteSize, this.usage.byteSize),
+    );
+  }
+
   findMany(ids: readonly Uuid[]): Promise<readonly MediaRecord[]> {
     return Promise.resolve(
       ids.flatMap((id) => {
@@ -104,6 +122,16 @@ class InMemoryMediaRepository implements MediaRepository {
       .sort(compare)
       .slice(0, query.limit);
     return Promise.resolve(rows);
+  }
+
+  readyAfter(after: Uuid | null, limit: number): Promise<readonly MediaRecord[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(({ deletedAt, status }) => deletedAt === null && status === 'ready')
+        .filter(({ id }) => after === null || id > after)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, limit),
+    );
   }
 
   findReadyByChecksum(checksum: string): Promise<MediaRecord | null> {
@@ -255,6 +283,8 @@ export interface MediaTestbed {
   readonly storage: InMemoryObjectStorage;
   /** Media whose inspection was asked for, in order. */
   readonly inspections: Uuid[];
+  /** The plan's room for media. */
+  readonly plan: { bytes: number };
   /** How many uses the references report for each media. */
   readonly uses: Map<Uuid, number>;
   /** Media whose references were released, in order. */
@@ -272,6 +302,7 @@ export function mediaTestbed(): MediaTestbed {
   const repository = new InMemoryMediaRepository();
   const storage = new InMemoryObjectStorage();
   const inspections: Uuid[] = [];
+  const plan = { bytes: Number.MAX_SAFE_INTEGER };
   const uses = new Map<Uuid, number>();
   const released: Uuid[] = [];
   const sampledColor: { value: string | null } = { value: '#7f6a55' };
@@ -284,8 +315,17 @@ export function mediaTestbed(): MediaTestbed {
     uses,
     released,
     inStore: (fn) => fn(),
+    plan,
     deps: {
       clock,
+      limits: {
+        allowsMore: (_storeId, used, adding) =>
+          Promise.resolve(
+            used + adding <= plan.bytes
+              ? ok(undefined)
+              : err(appError('plan_limit_exceeded', 'The plan has no more room.')),
+          ),
+      },
       ids: createUuidV7Generator(),
       media: () => repository,
       storage,

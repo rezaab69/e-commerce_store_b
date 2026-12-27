@@ -74,6 +74,15 @@ const pages = {
   [`POST ${STORE}/checkout/information`]: seeOther('/checkout?step=shipping'),
   [`GET ${STORE}/checkout?step=shipping`]: new Response(
     '<input type="radio" name="rate" value="rate_1" required checked>',
+    {
+      headers: {
+        'content-security-policy':
+          "default-src 'none'; style-src 'sha256-a='; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+        'cache-control': 'private, no-store',
+        'strict-transport-security': 'max-age=63072000',
+        'x-content-type-options': 'nosniff',
+      },
+    },
   ),
   [`POST ${STORE}/checkout/shipping`]: seeOther('/checkout'),
   [`GET ${STORE}/checkout`]: new Response(
@@ -153,6 +162,11 @@ describe('checkRelease', () => {
     ],
     ['the admin is of another environment', `GET ${ADMIN}/config.js`, new Response('{}')],
     ['a page fails', `GET ${STORE}/products/check-lamp`, new Response('', { status: 500 })],
+    [
+      'the checkout lost its policy',
+      `GET ${STORE}/checkout?step=shipping`,
+      new Response('<input type="radio" name="rate" value="rate_1">'),
+    ],
   ])('fails when %s', async (_case, route, answer) => {
     await expect(check({ [route]: answer })).rejects.toThrow();
   });

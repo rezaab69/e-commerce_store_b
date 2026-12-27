@@ -40,6 +40,10 @@ jobs:
             dockerfile: apps/storefront/Dockerfile
           - image: admin
             dockerfile: apps/admin/Dockerfile
+          - image: platform-admin
+            dockerfile: apps/platform-admin/Dockerfile
+          - image: web
+            dockerfile: apps/web/Dockerfile
           - image: release
             dockerfile: infra/staging/Dockerfile
     steps:

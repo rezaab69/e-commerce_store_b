@@ -8,6 +8,10 @@ Message catalogs, formatters and locale utilities shared by the admin and the st
 | `createFormatters({ locale, timeZone })` | `money`, `number`, `date` and `dateTime` for one locale and time zone. `money` formats integer minor units exactly, through a decimal string, never a float |
 | `textDirection(locale)` | `ltr` or `rtl`, from the locale's script (`az` is left-to-right, `az-Arab` right-to-left) |
 | `canonicalLocale(tag)`, `languageName(locale, inLocale?)` | Validate a language tag; name a language |
+| `supportedLocale(locale)` | The language of the catalogs for a locale: `fa` for `fa-IR`, English where there is none |
+| `@sb/i18n/translations`: `differencesOf` | For tests: what a translation lacks, has too much, or says with other arguments |
+| `@sb/i18n/help`: `HELP_ARTICLES` | The articles of the help center, which the admin links to and `apps/web` has |
+| `@sb/i18n/legal` | The platform's legal documents, per language |
 | `@sb/i18n/pseudo`: `pseudoLocalize`, `PSEUDO_LOCALES` | Catalogs generated from the source for `en-XA` (accented, bracketed, 40% longer) and `ar-XB` (each word right to left, in a right-to-left locale). Arguments, plurals, selects and tags keep working |
 
 ## Rules

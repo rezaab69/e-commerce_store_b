@@ -5,6 +5,7 @@ export {
   EmailLogCleanupScheduleProcessor,
   NotificationProcessor,
   ReturnedEmailProcessor,
+  SenderLookProcessor,
   SignInCodeEmailProcessor,
 } from './interface/email-jobs.processor.ts';
 export { AbandonedCheckoutsSubscriber } from './interface/abandoned-checkouts.subscriber.ts';

@@ -2,6 +2,7 @@
 import type { Uuid } from '@sb/core';
 
 import type { AuditSummary } from '../../../runtime/audit/audit-log.ts';
+import type { Operator } from '../../../runtime/audit/operator.ts';
 import type { StaffRole } from '../domain/staff-roles.ts';
 
 /** A row of `platform.feature_flags`; its rules are checked when they are read. */
@@ -29,6 +30,7 @@ export interface FlagTransaction {
   remove(key: string): Promise<Uuid | null>;
   audit(entry: {
     readonly action: string;
+    readonly operator: Operator;
     readonly flagId: Uuid;
     readonly summary: AuditSummary;
     readonly occurredAt: Date;

@@ -6,7 +6,7 @@ export {
   MediaInspectionProcessor,
 } from './interface/media-jobs.processor.ts';
 export { type ImageRefusal, type ImportedImage, MediaImports } from './application/imports.ts';
-export { MediaAccess } from './application/media-access.ts';
+export { MediaAccess, type MediaFile } from './application/media-access.ts';
 export type { MediaView } from './application/views.ts';
 export { storefrontImageOf } from './interface/storefront-image.ts';
 export { type MediaReferenceCounter, MediaReferenceRegistry } from './application/references.ts';

@@ -1,4 +1,4 @@
-// `pnpm events <command>`: inspects the outbox and the dead letters, and retries or discards them
+// `pnpm events <command>`: inspects the outbox and the dead letters, and retries or discards them, and publishes lost events again
 // (system architecture §10.3). It reads apps/api/.env like the processes; `pnpm events` without a
 // command prints the status. Node.js runs this file directly.
 import { systemClock } from '@sb/core';
@@ -6,7 +6,11 @@ import { createDatabase } from '@sb/db';
 import { Queue } from 'bullmq';
 
 import { loadApiEnv } from '../src/env.ts';
-import { outboxStatus, runEventsCommand } from '../src/runtime/events/events-command.ts';
+import {
+  outboxStatus,
+  republishSince,
+  runEventsCommand,
+} from '../src/runtime/events/events-command.ts';
 import { DEAD_LETTER_QUEUE, DeadLetterInspector } from '../src/runtime/queue/dead-letters.ts';
 import { QUEUE_PREFIX, queueConnection } from '../src/runtime/queue/job.ts';
 
@@ -42,6 +46,8 @@ try {
         ),
       ),
     deadLetters,
+    republish: (hours) =>
+      republishSince(connection.db, new Date(systemClock.now().getTime() - hours * 3_600_000)),
     print: (line) => {
       process.stdout.write(`${line}\n`);
     },

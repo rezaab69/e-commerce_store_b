@@ -3,12 +3,13 @@ export {
   allocateMoney,
   averageMoney,
   multiplyMoney,
+  negateMoney,
   subtractMoney,
   sumMoney,
   wholeUnitsOf,
 } from './money.ts';
 export { type BuyXGetY, unitsGot, type UnitPool } from './buy-x-get-y.ts';
-export { parseTaxRate, type TaxRate, taxRateDecimal } from './rates.ts';
+export { parseTaxPercent, parseTaxRate, type TaxRate, taxRateDecimal } from './rates.ts';
 export {
   type BuyXGetYDiscount,
   CALCULATION_VERSION,
@@ -37,3 +38,11 @@ export {
   type RefundError,
   type RefundInput,
 } from './refunds.ts';
+export {
+  type BillingPeriod,
+  invoiceAmounts,
+  type InvoiceAmounts,
+  newPeriodCharge,
+  unusedPart,
+  upgradeCharge,
+} from './subscriptions.ts';

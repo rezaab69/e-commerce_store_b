@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 import { boolean, check, index, integer, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
 
 import { tenantTable } from '../../tenant-table.ts';
-import { citext } from '../columns.ts';
+import { bytea, citext } from '../columns.ts';
 
 export const NOTIFICATION_TYPES = [
   'order_confirmation',
@@ -82,6 +82,41 @@ export const emailMessages = tenantTable(
       'email_messages_related_check',
       sql`(related_type is null) = (related_id is null) and (detail_id is null or related_type = 'order')`,
     ),
+  ],
+);
+
+export const SENDER_STATUSES = ['pending', 'verified', 'failed'] as const;
+export const SENDER_PROBLEMS = ['missing', 'mismatch', 'dns_unavailable'] as const;
+
+/** The merchant's own address that emails to shoppers come from (NTF-003), one per store. */
+export const senderDomains = tenantTable(
+  'sender_domains',
+  {
+    address: text().notNull(),
+    /** What the address ends with; where the DNS record is. */
+    domain: text().notNull(),
+    selector: text().notNull(),
+    publicKey: text().notNull(),
+    /** Sealed with a data key of its own (security §8). */
+    privateKeyEncrypted: bytea().notNull(),
+    privateKeyId: text().notNull(),
+    status: text({ enum: SENDER_STATUSES }).notNull(),
+    problem: text({ enum: SENDER_PROBLEMS }),
+    hasDmarc: boolean(),
+    failingSince: timestamp({ withTimezone: true }),
+    verifiedAt: timestamp({ withTimezone: true }),
+    requestedAt: timestamp({ withTimezone: true }).notNull(),
+    lastCheckedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    unique('sender_domains_store_id_key').on(table.storeId),
+    check('sender_domains_status_check', sql`status in ('pending', 'verified', 'failed')`),
+    check(
+      'sender_domains_problem_check',
+      sql`problem in ('missing', 'mismatch', 'dns_unavailable')`,
+    ),
+    check('sender_domains_verified_check', sql`status <> 'verified' or verified_at is not null`),
   ],
 );
 

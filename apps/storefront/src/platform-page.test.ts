@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { catalogLocale } from './i18n.ts';
 import { escapeHtml, platformPage } from './platform-page.ts';
 
 describe('platformPage', () => {
@@ -28,9 +27,8 @@ describe('platformPage', () => {
 
   it('says which language its text is in: the store’s when translated, the source otherwise', () => {
     expect(platformPage('suspended', 'de-DE').body).toContain('<html lang="en" dir="ltr">');
-    expect(catalogLocale('en-GB')).toBe('en');
-    expect(catalogLocale('fa')).toBe('en');
-    expect(catalogLocale(null)).toBe('en');
+    expect(platformPage('suspended', 'fa-IR').body).toContain('<html lang="fa" dir="rtl">');
+    expect(platformPage('suspended', 'en-GB').body).toContain('<html lang="en" dir="ltr">');
   });
 
   it('escapes what it puts into markup', () => {

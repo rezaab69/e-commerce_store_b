@@ -351,6 +351,97 @@
       "when": 1798189702388,
       "tag": "0049_products_publish_at_index",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798288519283,
+      "tag": "0050_plan_catalog",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798293152626,
+      "tag": "0051_subscription_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798293366537,
+      "tag": "0052_subscriptions_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798299581258,
+      "tag": "0053_store_lifecycle",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798299597037,
+      "tag": "0054_subscriptions_next_look_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798304779266,
+      "tag": "0055_account_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798306611321,
+      "tag": "0056_audit_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1798313830803,
+      "tag": "0057_platform_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798327458110,
+      "tag": "0058_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798330649316,
+      "tag": "0059_agreements_and_store_export",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798335920007,
+      "tag": "0060_sender_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798343332601,
+      "tag": "0061_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798363179975,
+      "tag": "0062_waitlist",
+      "breakpoints": true
     }
   ]
 }

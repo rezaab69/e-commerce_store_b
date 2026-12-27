@@ -9,6 +9,7 @@ import {
   type RouteReplyBody,
   type RouteResponseBody,
   storeScopeOf,
+  worksOutOfService,
 } from './route.ts';
 
 const Product = z.object({ id: z.string(), title: z.string() });
@@ -175,7 +176,7 @@ describe('defineRoute', () => {
         audit: 'user.signed_in',
         responses: { 200: Product },
       },
-      /only Admin API routes/,
+      /only Admin and Platform API routes/,
     ],
     [
       'a permission on a route outside the Admin API',
@@ -191,6 +192,37 @@ describe('defineRoute', () => {
     expect(variant(changes)).toThrow(message);
   });
 
+  it.each<
+    [string, { readonly [K in keyof RouteDefinition]?: RouteDefinition[K] | undefined }, RegExp]
+  >([
+    ['without the roles that may call it', { staff: undefined }, /staff roles/],
+    ['that is read without a record', { audit: undefined }, /audit action/],
+    ['that does not declare 401', { responses: { 200: Product, 403: Problem } }, /401 and 403/],
+    ['that does not declare 403', { responses: { 200: Product, 401: Problem } }, /401 and 403/],
+    [
+      'of another surface',
+      { surface: 'system', path: '/things' },
+      /only Platform API routes name staff roles/,
+    ],
+  ])('rejects a route of the Platform API %s (security §13)', (_, changes, message) => {
+    const define = () =>
+      defineRoute({
+        operationId: 'getConsoleThing',
+        surface: 'platform',
+        method: 'GET',
+        path: '/platform/v1/things',
+        summary: 'Get a thing',
+        tags: ['Things'],
+        staff: ['admin'],
+        audit: 'thing.viewed',
+        responses: { 200: Product, 401: Problem, 403: Problem },
+        ...(changes as Partial<RouteDefinition>),
+      });
+
+    expect(define).toThrow(InvariantError);
+    expect(define).toThrow(message);
+  });
+
   it('accepts a changing Admin API route that names its audit action', () => {
     const route = defineRoute({
       ...getProduct,
@@ -201,6 +233,18 @@ describe('defineRoute', () => {
     });
 
     expect(route.audit).toBe('product.deleted');
+  });
+
+  it('knows what a store out of service still answers (TEN-006)', () => {
+    const change = { method: 'POST' } as const;
+
+    expect(worksOutOfService({ method: 'GET' }, 'closed')).toBe(true);
+    expect(worksOutOfService({ ...change, changesNothing: true }, 'closed')).toBe(true);
+    expect(worksOutOfService(change, 'suspended')).toBe(false);
+    expect(worksOutOfService({ ...change, worksWhile: 'suspended' }, 'suspended')).toBe(true);
+    expect(worksOutOfService({ ...change, worksWhile: 'suspended' }, 'closed')).toBe(false);
+    expect(worksOutOfService({ ...change, worksWhile: 'closed' }, 'suspended')).toBe(true);
+    expect(variant({ worksWhile: 'closed' })).toThrow(/always works/);
   });
 
   it('rejects placeholders without any parameter schema', () => {

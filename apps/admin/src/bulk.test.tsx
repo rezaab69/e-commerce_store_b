@@ -7,7 +7,9 @@ import {
   fakeApi,
   IDS,
   IMPORT_JOB,
+  me,
   STORE as STORE_BODY,
+  storeOfMe,
 } from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 
@@ -327,5 +329,31 @@ describe('importing from another platform (P6.10.2)', () => {
     expect(
       within(dialog).getByRole('link', { name: 'Go to redirects' }).getAttribute('href'),
     ).toContain(`${STORE}/content/redirects`);
+  });
+});
+
+describe('exporting everything (DAT-002)', () => {
+  it('says what the file holds, and starts the job', async () => {
+    const api = fakeApi({
+      createBulkJob: () =>
+        Promise.resolve({ job: { ...EXPORT_JOB, kind: 'store_export' }, upload: null }),
+    });
+    const { user } = renderAdmin(`${STORE}/bulk-jobs`, api);
+    await user.click(await screen.findByRole('button', { name: 'Export everything' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Export everything in the store' });
+    expect(within(dialog).getByText(/personal data of your customers/)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Start the export' }));
+    expect(await screen.findByText('The export has started')).toBeTruthy();
+    expect(api.createBulkJob.mock.lastCall?.[0].body).toEqual({ kind: 'store_export' });
+  });
+
+  it('is offered only to who may read all of it', async () => {
+    const permissions = storeOfMe().permissions.filter((name) => name !== 'customers:export');
+    const api = fakeApi({
+      getMe: () => Promise.resolve(me({ stores: [storeOfMe({ permissions })] })),
+    });
+    renderAdmin(`/stores/${IDS.store}/bulk-jobs`, api);
+    await screen.findByRole('heading', { name: 'Imports & exports' });
+    expect(screen.queryByRole('button', { name: 'Export everything' })).toBeNull();
   });
 });

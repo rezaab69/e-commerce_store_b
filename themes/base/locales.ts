@@ -1,8 +1,9 @@
 // `@sb/theme-base/locales`: the base theme's text, which the themes that share its sections extend
 // with their own (P5.8.2). Without React: a theme's package reads it too.
 import en from './locales/en.json' with { type: 'json' };
+import fa from './locales/fa.json' with { type: 'json' };
 
-export { en as baseEnglish };
+export { en as baseEnglish, fa as basePersian };
 
 interface Tree {
   readonly [key: string]: string | Tree;

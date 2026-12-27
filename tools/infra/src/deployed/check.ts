@@ -3,7 +3,8 @@
 import { bootstrapSearch } from '../search.ts';
 import { bootstrapStorage, type StorageClient } from '../storage.ts';
 import type { DeployedEnv } from './env.ts';
-import { ensureCheckStore, purchase } from './purchase.ts';
+import { checkoutProblems } from './checkout-page.ts';
+import { CHECK_STORE_HANDLE, checkoutPage, ensureCheckStore, purchase } from './purchase.ts';
 
 /** The media bucket, open to uploads from the admin alone, and the search engine's application key. */
 export async function prepare(
@@ -22,6 +23,18 @@ export async function prepare(
   );
   // The key itself stays out of the log.
   return [`storage: ${bucket}`, `meilisearch: application key ${outcome}`];
+}
+
+/** Whether the live checkout is the page we made; buys nothing. */
+export async function checkCheckoutPage(
+  settings: DeployedEnv,
+  fetchFn: typeof fetch,
+  print: (line: string) => void,
+): Promise<void> {
+  const store = `https://${CHECK_STORE_HANDLE}.${settings.STORES_DOMAIN}`;
+  const problems = checkoutProblems(await checkoutPage(store, fetchFn));
+  if (problems.length > 0) throw new Error(`The checkout changed: ${problems.join('; ')}`);
+  print('ok  the checkout has its own scripts and headers, and no others');
 }
 
 /** The live release as a browser, a headless client and a shopper find it. */
@@ -61,6 +74,7 @@ export async function checkRelease(
     fetch: fetchFn,
   });
   if (store.created) print('ok  a store for this check was made');
+  await checkCheckoutPage(settings, fetchFn, print);
   const order = await purchase(`https://${store.handle}.${settings.STORES_DOMAIN}`, fetchFn);
   print(`ok  a shopper bought something: ${order}`);
 }

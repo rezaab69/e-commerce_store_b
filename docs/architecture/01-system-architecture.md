@@ -92,8 +92,8 @@ flowchart TB
 | **worker** | Same codebase, BullMQ processors | Outbox relay, event subscribers, email, indexing, imports, scheduled jobs | Replicas; per-queue concurrency |
 | **storefront** | Next.js | Renders every store's storefront, checkout and account pages by host | Replicas; CDN in front |
 | **admin** | Vite + React, static files | Merchant dashboard and visual editor | CDN |
-| **platform-admin** (P7) | Vite + React, static files, separate origin | Internal console | CDN, access-restricted |
-| **web** (P7) | Next.js | Marketing site and sign-up entry | CDN |
+| **platform-admin** | Vite + React, static files, separate origin | Internal console (P7-WP4) | CDN, access-restricted |
+| **web** | Next.js, one process, no session and no cookie | The platform's own site (P7-WP9): offer, prices, themes, help center, legal documents, in English and Persian | CDN |
 | **PostgreSQL** | Managed PostgreSQL 18 | System of record | Vertical, read replicas, partitioning, then cells |
 | **Valkey** | Managed Redis-protocol store | Queues, cache, rate limits, shared storefront cache | Vertical, then separate instances per use |
 | **Meilisearch** | Search engine | Storefront search and faceted filtering | Vertical, then per-cell instances |
@@ -109,12 +109,12 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 
 | Module | Plane | Responsibility | Publishes |
 | --- | --- | --- | --- |
-| `identity` | Control | Users, credentials, sessions, MFA; shopper sign-in primitives | `user.registered` |
+| `identity` | Control | Users, credentials, sessions, MFA, external sign-in, sign-in history; shopper sign-in primitives | `user.registered` |
 | `tenancy` | Control | Organizations, memberships, roles, invitations, store registry, lifecycle, provisioning, launch readiness | `store.created`, `store.status_changed` |
 | `domains` | Control | Hostnames, verification, TLS state, host-to-store map | `domain.verified`, `domain.removed` |
 | `billing` | Control | Plans, entitlements, subscriptions, dunning | `subscription.changed` |
 | `platform` | Control | Feature flags, platform staff, impersonation, console operations | — |
-| `audit` | Both | Append-only audit log | — |
+| `audit` | Both | Reading the append-only audit log, which `runtime/audit` writes | — |
 | `themes` | Both | Theme catalog and versions (control); theme instances, templates, revisions (data) | `theme.published` |
 | `media` | Data | Uploads, media records, image URLs | — |
 | `catalog` | Data | Products, options, variants, collections | `product.*`, `collection.*` |
@@ -134,7 +134,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `search` | Data | Index documents, query interface | — |
 | `analytics` | Data | Event ingestion, rollups, reports, records of cookie consent | — |
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
-| `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces | `bulk_job.finished` (planned) |
+| `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces, and the audit log through the audit module's | `bulk_job.finished` (planned) |
 | `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
@@ -178,7 +178,7 @@ modules/catalog/
 - The **store** is the tenant. Every data-plane table has a non-null `store_id`.
 - All stores share one PostgreSQL database and schema ([ADR-002](../adr/0001-foundational-decisions.md)).
 - The application connects with a role that **cannot bypass row-level security**. Every data-plane table has a forced policy that only exposes rows whose `store_id` equals the transaction's tenant setting.
-- Cross-store work (scheduled jobs, the platform console) uses a separate system role through a separate, explicitly injected data source that application modules cannot import.
+- Cross-store work (scheduled jobs, the platform's figures, `pnpm platform`) uses a separate system role through a separate, explicitly injected data source that application modules cannot import.
 
 ### 7.2 How the tenant is determined
 
@@ -189,7 +189,7 @@ modules/catalog/
 | Storefront API for headless clients | Publishable key | Key belongs to the store; optional origin allow-list |
 | Inbound provider webhooks | Provider configuration ID in the path, or provider account ID in the payload | Signature checked with that configuration's secret |
 | Background jobs | `storeId` in the job envelope | Written by a producer already inside a tenant context; validated by schema |
-| Platform console | Explicit store ID | Platform permission; system role; every access audited |
+| Platform console | Explicit store ID | Staff role per route; `sb_runtime` inside that store's tenant context, the system role never; every access audited |
 
 ### 7.3 Context propagation
 
@@ -214,6 +214,7 @@ modules/catalog/
 - Rate limits per store and per client on every API surface.
 - Per-store concurrency caps on background work (imports, exports, bulk edits, webhook deliveries).
 - Query timeouts and result limits; no unbounded list endpoints.
+- **Database connections:** a store holds at most half of a process's pool (`StoreShares` in the unit of work). What it asks beyond that waits up to five seconds for its own turn, and is then answered 429. A rate limit alone does not do this: requests within the limit filled the pool and made every other store wait (measured in [load baselines](../operations/load-baseline.md#noisy-neighbor)).
 - Per-store metrics (requests, queue time, database time) so a noisy store is visible.
 
 ### 7.6 Cell-ready rules
@@ -236,13 +237,21 @@ The v1 deployment is one cell. These rules keep the option of many cells open at
 
 | From | To | Typically because |
 | --- | --- | --- |
-| `trial` | `active` · `past_due` · `suspended` · `closed` | Subscription started or unpaid (P7); suspended by staff; closed by the owner |
-| `active` | `past_due` · `suspended` · `closed` | Payment failed; suspended; closed |
-| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after dunning; closed |
-| `suspended` | `active` · `closed` | Reinstated; closed |
-| `closed` | `active` | Reopened by the owner within 30 days of closing (security §9); later, refused |
+| `trial` | `active` · `past_due` · `suspended` · `closed` | Paid for, or the trial ended unpaid; suspended by staff; closed by the owner |
+| `active` | `past_due` · `suspended` · `closed` | A period began that nobody paid for; suspended; closed |
+| `past_due` | `active` · `suspended` · `closed` | Paid; suspended after seven days without payment; closed |
+| `suspended` | `active` · `closed` | Paid, when it was not paid for; reinstated by staff; closed |
+| `closed` | `active` · `suspended` | Reopened by the owner within 30 days of closing (security §9), to where its subscription puts it; later, refused |
 
 Entering `closed` records `closed_at`; reopening clears it.
+
+**Who suspended it.** `suspended_by` is `billing` or `platform`. A payment lifts the first only. A closed store keeps it, so closing and reopening is no way out, and staff can take over a suspension by `billing`.
+
+**Following the subscription (P7-WP3).** The billing module knows nothing of a store's status. The worker's subscriber `tenancy.follow_subscription` hears `subscription.changed`, reads the subscription as it is by then, and moves the store: `active` or `trialing` to a running store, `past_due` to `past_due`, `canceled` to `suspended`. An unpaid period has seven days of grace, counted from the day the platform noticed. While the platform has no way to be paid (no `BillingProvider`), no subscription ends.
+
+**Out of service.** A `suspended` or `closed` store has no storefront. In its admin everything can be read, and changes answer `403 store_out_of_service`, except those a route contract allows with `worksWhile`: paying, exports, closing and reopening. Work that writes to shoppers or publishes (abandoned checkouts, review requests, product feeds, scheduled publishing, low-stock alerts) leaves these stores out.
+
+**The end.** 30 days after closing, `scheduled.store_deletion` deletes the store's files, search documents and rows (security §9). `deleted_at` is set last, and from then on the store is not found by anybody.
 
 ## 8. Key flows
 
@@ -342,9 +351,11 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 
 A job definition may carry a schedule: a cron pattern in UTC. Every worker registers the schedules of its jobs at start (`upsertJobScheduler`, keyed by the job's name), and BullMQ keeps one of each. The first scheduled jobs are:
 
+- `scheduled.store_deletion` (daily at 02:35 UTC): runs as `sb_system` and deletes the data of stores that closed 30 days ago, and after ten years what had been kept of them (security §9). A new tenant table has to be placed in `system/store-tables.ts`, which a test checks.
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
 - `scheduled.returned_email` (every 5 minutes): reads what mail servers sent back to the bounce mailbox, when there is one (P4-WP10, ADR-022).
 - `scheduled.email_log_cleanup` (daily at 05:40 UTC): a job for each store deletes its emails of more than 90 days ago (security §9).
+- `scheduled.retention` (daily at 04:05 UTC): drops the months of the audit logs, the outbox and the visits that are past security §9, and deletes rows that expired in tables of no single store.
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 - `scheduled.segment_counts` (hourly at :25): a job for each store counts its segments' customers again (P6-WP1). It and later work of every store on a timetable use `EveryStoreProcessor`, which makes one job per store and period however often the tick is tried.
 - `scheduled.count_visits` (hourly at :05): a job for each store counts the visits of its last three days again (P6-WP4).
@@ -398,7 +409,7 @@ Every external capability is an interface owned by a module, with one or more ad
 | Port | Owner | First adapter | Later adapters |
 | --- | --- | --- | --- |
 | `PaymentProvider` | `payments` | Zarinpal (reference, [ADR-021](../adr/0021-zarinpal-reference-gateway.md)) and Zibal ([ADR-024](../adr/0024-zibal-second-gateway.md)); a fake one in tests. Manual methods need no adapter | Further gateways, with hosted fields or a redirect |
-| `BillingProvider` | `billing` | Stripe Billing (reference) | Market-specific |
+| `BillingProvider` | `billing` | Zarinpal with the platform's own merchant ID, one payment per invoice ([ADR-025](../adr/0025-platform-keeps-subscriptions.md)); a fake one in tests | Direct debit; a hosted subscription service where one may be used |
 | `TaxProvider` | `tax` | Manual rate tables | Automated tax services |
 | `ShippingRateProvider` | `shipping` | Zone and rate tables | Carrier APIs |
 | `EmailProvider` | Runtime (`apps/api/src/runtime/email`); `notifications` adds templates, the delivery log and the reading of returned email (P4-WP10) | SMTP: Mailpit locally, any relay elsewhere (ADR-022) | A hosted provider |
@@ -408,8 +419,9 @@ Every external capability is an interface owned by a module, with one or more ad
 | `ImageTransformer` | `media` | imgproxy | CDN image services |
 | `DomainProvider` | `domains` | Edge custom-hostname API | Self-hosted on-demand TLS |
 | `CdnProvider` | `storefront` (its invalidation worker, P3-WP9) | None: purges nothing until a CDN is chosen (D3, D4) | Edge purge API, others |
-| `KeyManagement` | Runtime (`apps/api/src/runtime/security/key-management.ts`), used by `payments` and later `identity` | A key ring in the process's settings (`CREDENTIAL_KEYS`, P4-WP6); a cloud key service with P0-WP8 | Others |
+| `KeyManagement` | Runtime (`apps/api/src/runtime/security/key-management.ts`), used by `payments` and `identity` | A key ring in the process's settings (`CREDENTIAL_KEYS`, P4-WP6); a cloud key service with P0-WP8 | Others |
 | `BotChallenge` | `identity` | No-op (until a hosted provider is chosen, P0-WP8) | Edge challenge widget, others |
+| `ExternalIdentityProvider` | `identity` | Any OpenID Connect provider, by its discovery document (`OIDC_*`); off unless set (P7-WP5) | Several at once, SAML |
 | `BreachedPasswordChecker` | `identity` | Offline list of common passwords (until a hosted provider is chosen, P0-WP8) | k-anonymity range API |
 | `AnalyticsStore` | `analytics` | PostgreSQL rollups | Columnar database |
 | `FeatureFlags` | `platform` | Database-backed, via OpenFeature | Dedicated flag service |

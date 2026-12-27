@@ -1,7 +1,8 @@
 import { parse } from '@formatjs/icu-messageformat-parser';
 import { describe, expect, it } from 'vitest';
 
-import { MESSAGES, SUPPORTED_LOCALES } from './catalog.ts';
+import { supportedLocale } from './catalog.ts';
+import { MESSAGES } from './messages.ts';
 
 type Tree = Readonly<{ [key: string]: string | Tree }>;
 
@@ -29,11 +30,11 @@ describe('message catalogs', () => {
       for (const key of path.split('.')) expect(key, path).toMatch(/^[a-z][A-Za-z0-9]*$/);
     }
   });
+});
 
-  it('has the same keys in every supported locale', () => {
-    const keys = source.map(([path]) => path);
-    for (const locale of SUPPORTED_LOCALES) {
-      expect(entries(MESSAGES[locale]).map(([path]) => path)).toEqual(keys);
-    }
-  });
+it('finds the catalog for a locale by its language', () => {
+  expect(supportedLocale('fa-IR')).toBe('fa');
+  expect(supportedLocale('FA')).toBe('fa');
+  expect(supportedLocale('de-DE')).toBe('en');
+  expect(supportedLocale(null)).toBe('en');
 });

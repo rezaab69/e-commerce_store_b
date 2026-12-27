@@ -105,24 +105,29 @@ export interface HarnessOptions {
   readonly onLog?: (line: string) => void;
   /** Where the API and the worker find Valkey, such as a proxy in front of the container. */
   readonly valkeyUrl?: string;
+  /** The same for the runtime role's database, and for the search engine. */
+  readonly databaseUrl?: string;
+  readonly searchUrl?: string;
 }
 
 export async function startHarness({
   onLog,
   valkeyUrl: proxied,
+  databaseUrl,
+  searchUrl,
 }: HarnessOptions = {}): Promise<Harness> {
   const { database, valkeyUrl, media, search } = inject('testServices');
   const env = loadApiEnv({
     overrides: {
       APP_ENV: 'test',
-      DATABASE_URL: database.runtime,
+      DATABASE_URL: databaseUrl ?? database.runtime,
       SYSTEM_DATABASE_URL: database.system,
       VALKEY_URL: proxied ?? valkeyUrl,
       ...(media === undefined ? {} : mediaSettings(media)),
       // The master key: the test container has no application key.
       ...(search === undefined
         ? {}
-        : { MEILISEARCH_URL: search.url, MEILISEARCH_API_KEY: search.masterKey }),
+        : { MEILISEARCH_URL: searchUrl ?? search.url, MEILISEARCH_API_KEY: search.masterKey }),
     },
   });
   const logger = createLogger({
@@ -188,10 +193,12 @@ export async function startHarness({
     const keys = [
       ...(await valkey.keys('ratelimit:auth:*')),
       ...(await valkey.keys('ratelimit:admin:*')),
+      ...(await valkey.keys('ratelimit:platform:*')),
       ...(await valkey.keys('ratelimit:storefront:*')),
       ...(await valkey.keys('ratelimit:customer-sign-in:*')),
       ...(await valkey.keys('ratelimit:webhooks:*')),
       ...(await valkey.keys('ratelimit:form:*')),
+      ...(await valkey.keys('ratelimit:waitlist:*')),
     ];
     if (keys.length > 0) await valkey.del(...keys);
   }

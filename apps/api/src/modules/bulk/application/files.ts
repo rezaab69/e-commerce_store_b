@@ -102,6 +102,11 @@ export function jobFileKey(
   return `stores/${storeId}/bulk/${jobId}/${file}.csv`;
 }
 
+/** Where the archive of a whole store is kept (P7.6.2). */
+export function archiveKey(storeId: Uuid, jobId: Uuid): string {
+  return `stores/${storeId}/bulk/${jobId}/result.zip`;
+}
+
 /** The redirects from the old addresses of products, as the redirects' import takes them. */
 export async function writeRedirects(
   writer: FileWriter,

@@ -38,6 +38,7 @@ type NavigationLabel =
   | 'preferences'
   | 'settings'
   | 'settingsGeneral'
+  | 'settingsPlan'
   | 'settingsStaff'
   | 'settingsLocations'
   | 'settingsCustomerAccounts'
@@ -50,7 +51,8 @@ type NavigationLabel =
   | 'settingsReviews'
   | 'settingsShipping'
   | 'settingsTaxes'
-  | 'settingsTracking';
+  | 'settingsTracking'
+  | 'settingsAuditLog';
 
 export type NavigationPath =
   | '/stores/$storeId'
@@ -78,6 +80,7 @@ export type NavigationPath =
   | '/stores/$storeId/online-store/preferences'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
+  | '/stores/$storeId/settings/plan'
   | '/stores/$storeId/settings/staff'
   | '/stores/$storeId/settings/locations'
   | '/stores/$storeId/settings/customer-accounts'
@@ -90,7 +93,8 @@ export type NavigationPath =
   | '/stores/$storeId/settings/reviews'
   | '/stores/$storeId/settings/shipping'
   | '/stores/$storeId/settings/taxes'
-  | '/stores/$storeId/settings/tracking';
+  | '/stores/$storeId/settings/tracking'
+  | '/stores/$storeId/settings/audit-log';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -117,9 +121,9 @@ export interface VisibleEntry {
  * All products, Collections, Inventory, Reviews and Imports & exports; Customers with All customers, Segments
  * and Subscribers; Discounts; Analytics with the Dashboard and Reports; Content with Pages, Blogs,
  * Menus, the Media library and Redirects; Online store with Themes, Domains and Preferences;
- * Settings with General, Staff & permissions, Locations, Customer accounts, Checkout, Invoices,
- * Notifications, Payments, Shipping & delivery, Taxes, Tracking & consent, Reviews, Custom data and
- * Policies.
+ * Settings with General, Plan, Staff & permissions, Locations, Customer accounts, Checkout, Invoices,
+ * Notifications, Payments, Shipping & delivery, Taxes, Tracking & consent, Reviews, Custom data,
+ * Policies and the Audit log.
  */
 const NAVIGATION: readonly NavigationEntry[] = [
   { label: 'home', to: '/stores/$storeId', permission: 'store:read' },
@@ -234,6 +238,7 @@ const NAVIGATION: readonly NavigationEntry[] = [
         to: '/stores/$storeId/settings/general',
         permission: 'settings:read',
       },
+      { label: 'settingsPlan', to: '/stores/$storeId/settings/plan', permission: 'settings:read' },
       { label: 'settingsStaff', to: '/stores/$storeId/settings/staff', permission: 'staff:manage' },
       {
         label: 'settingsLocations',
@@ -295,6 +300,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         label: 'settingsPolicies',
         to: '/stores/$storeId/settings/policies',
         permission: 'content:read',
+      },
+      {
+        label: 'settingsAuditLog',
+        to: '/stores/$storeId/settings/audit-log',
+        permission: 'audit:read',
       },
     ],
   },

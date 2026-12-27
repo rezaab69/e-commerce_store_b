@@ -10,10 +10,18 @@ import { z } from 'zod';
 import { EmailAddress, NewPassword, UserId } from './auth.ts';
 import { Entitlements, FeatureFlagValues } from './entitlements.ts';
 import { typeIdSchema } from './ids.ts';
+import { Agreement } from './legal.ts';
 import { PERMISSIONS, ROLE_KINDS } from './permissions.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
-import { ORGANIZATION_ROLES, OrganizationId, STORE_STATUSES, StoreId } from './tenancy.ts';
+import {
+  ORGANIZATION_ROLES,
+  OrganizationId,
+  STORE_STATUSES,
+  StoreDeletesAt,
+  StoreId,
+  StoreSuspendedBy,
+} from './tenancy.ts';
 import { listOf, pageQuery } from './list.ts';
 
 const staffTags = ['Staff'];
@@ -169,9 +177,15 @@ export const Me = z
       name: z.string(),
       locale: z.string(),
       emailVerified: z.boolean(),
+      hasMfa: z.boolean().meta({ description: 'Whether a second factor is set up.' }),
     }),
     organizations: z.array(
-      z.object({ id: OrganizationId, name: z.string(), role: z.enum(ORGANIZATION_ROLES) }),
+      z.object({
+        id: OrganizationId,
+        name: z.string(),
+        role: z.enum(ORGANIZATION_ROLES),
+        mfaRequired: z.boolean(),
+      }),
     ),
     stores: z.array(
       z.object({
@@ -180,6 +194,13 @@ export const Me = z
         name: z.string(),
         handle: z.string(),
         status: z.enum(STORE_STATUSES),
+        suspendedBy: StoreSuspendedBy,
+        deletesAt: StoreDeletesAt,
+        needsMfa: z.boolean().meta({
+          description:
+            'Its organization requires a second factor that this account lacks: everything of the ' +
+            'store answers `403 mfa_enrollment_required` until one is set up.',
+        }),
         role: RoleSummary.meta({
           description: 'The highest of the caller’s roles in the store.',
         }),
@@ -192,6 +213,23 @@ export const Me = z
         }),
       }),
     ),
+    support: z
+      .object({
+        storeId: StoreId,
+        elevated: z.boolean().meta({ description: 'It may change things, not only look.' }),
+        expiresAt: z.iso.datetime(),
+      })
+      .nullable()
+      .optional()
+      .meta({ description: 'Set for a visit of platform staff, which opens this store alone.' }),
+    agreements: z
+      .array(Agreement)
+      .optional()
+      .meta({
+        description:
+          'The legal documents the caller has still to accept, for themselves and for the ' +
+          'organizations they own; `acceptAgreements` takes them as they are.',
+      }),
     flags: FeatureFlagValues.meta({
       description: 'The feature flags, evaluated for the caller outside any store.',
     }),
@@ -265,6 +303,7 @@ export const updateMember = defineRoute({
   tags: staffTags,
   permission: 'staff:manage',
   audit: 'member.role_changed',
+  stepUp: true,
   params: memberParams,
   body: UpdateMemberRequest,
   responses: { 200: Member, 401: Problem, 403: Problem, 404: Problem, 409: Problem, 422: Problem },
@@ -307,7 +346,7 @@ export const createInvitation = defineRoute({
   summary: 'Invite someone to the store',
   description:
     'Emails a link valid for 7 days, bound to the address. Inviting an owner needs ' +
-    '`store:transfer`. 409 with `meta.reason` `already_member` when the address can already ' +
+    '`store:transfer`. An open invitation counts towards `staff.max`. 409 with `meta.reason` `already_member` when the address can already ' +
     'open the store, `invitation_open` when it has an open invitation (resend it instead).',
   tags: invitationTags,
   permission: 'staff:manage',
@@ -375,7 +414,8 @@ export const acceptInvitation = defineRoute({
     'Makes the invited account a member of the store with the invitation’s role. 401 without ' +
     '`account` and without a session; 403 with `meta.reason` `email_mismatch` when the session ' +
     'is another account’s; 409 with `meta.reason` `account_exists` when `account` is given for ' +
-    'an address that has one, `expired` when the link is too old.',
+    'an address that has one, `expired` when the link is too old. `plan_limit_exceeded` when ' +
+    'the plan now allows fewer people than when the invitation was sent.',
   tags: invitationTags,
   body: AcceptInvitationRequest,
   responses: {

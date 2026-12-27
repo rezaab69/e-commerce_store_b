@@ -8,6 +8,7 @@ import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import { BillingModule, EntitlementsService, UsageMeters } from '../billing/index.ts';
 import { TenancyWorkerModule } from '../tenancy/index.ts';
 import { MediaImports } from './application/imports.ts';
 import { MediaAccess } from './application/media-access.ts';
@@ -63,6 +64,7 @@ const useCasesProvider = {
     LOGGER,
     ERROR_REPORTER,
     MediaReferenceRegistry,
+    EntitlementsService,
   ],
   useFactory: (
     env: ApiEnv,
@@ -74,6 +76,7 @@ const useCasesProvider = {
     logger: Logger,
     errors: ErrorReporter,
     references: MediaReferenceRegistry,
+    entitlements: EntitlementsService,
   ): MediaUseCases => {
     const images = new ImgproxyImageTransformer({
       baseUrl: env.IMGPROXY_URL,
@@ -82,6 +85,10 @@ const useCasesProvider = {
       bucket: env.STORAGE_BUCKET,
     });
     const deps: MediaDependencies = {
+      limits: {
+        allowsMore: (storeId, used, adding) =>
+          entitlements.assertWithinLimit(storeId, 'storage.max_bytes', used, adding),
+      },
       clock,
       ids,
       media: mediaRepositoryOf(units),
@@ -153,6 +160,7 @@ class MediaResources implements OnApplicationShutdown {
  * `MediaReferenceRegistry`.
  */
 @Module({
+  imports: [BillingModule],
   controllers: [MediaController],
   providers: [
     queueProvider('sb-api-media'),
@@ -164,11 +172,16 @@ class MediaResources implements OnApplicationShutdown {
   ],
   exports: [MediaAccess, MediaReferenceRegistry],
 })
-export class MediaModule {}
+export class MediaModule {
+  constructor(@Inject(UsageMeters) meters: UsageMeters, @Inject(UnitOfWork) units: UnitOfWork) {
+    const media = mediaRepositoryOf(units);
+    meters.register('storage.max_bytes', () => media().usedBytes());
+  }
+}
 
 /** The media module of the worker: inspection, and the nightly cleanup of every store. */
 @Module({
-  imports: [TenancyWorkerModule],
+  imports: [BillingModule, TenancyWorkerModule],
   providers: [
     queueProvider('sb-worker-media'),
     storageProvider,

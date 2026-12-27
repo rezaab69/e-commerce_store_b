@@ -8,7 +8,7 @@ function read(path: string): string {
   return readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 }
 
-const DOCKERFILES = ['apps/api/Dockerfile', 'apps/storefront/Dockerfile'];
+const DOCKERFILES = ['apps/api/Dockerfile', 'apps/storefront/Dockerfile', 'apps/web/Dockerfile'];
 
 const packageManager = (JSON.parse(read('package.json')) as { packageManager: string })
   .packageManager;
@@ -41,23 +41,28 @@ describe.each(DOCKERFILES)('%s', (path) => {
   });
 });
 
-/** The check names the jobs of a workflow report: their `name`, once per matrix image. */
+/** The check names the jobs of a workflow report: their `name`, once per entry of their matrix. */
 function checkNames(workflow: string): string[] {
-  const names: string[] = [];
-  const images = [...workflow.matchAll(/^ {10}- image: (\S+)$/gm)].map((match) => match[1]);
-  for (const [, name = ''] of workflow.matchAll(/^ {4}name: (.+)$/gm)) {
-    if (name.includes('${{ matrix.image }}')) {
-      for (const image of images) names.push(name.replace('${{ matrix.image }}', image ?? ''));
-    } else {
-      names.push(name);
-    }
+  // An axis is a list of its own (`project: [a, b]`) or the entries of `include` (`- image: a`).
+  const axes = new Map<string, string[]>();
+  for (const [, axis = '', entries = ''] of workflow.matchAll(/^ {8}(\w+): \[(.+)\]$/gm)) {
+    axes.set(axis, entries.split(', '));
   }
-  return names;
+  for (const [, axis = '', entry = ''] of workflow.matchAll(/^ {10}- (\w+): (\S+)$/gm)) {
+    axes.set(axis, [...(axes.get(axis) ?? []), entry]);
+  }
+  return [...workflow.matchAll(/^ {4}name: (.+)$/gm)].flatMap(([, name = '']) => {
+    const [expression = '', axis = ''] = /\$\{\{ matrix\.(\w+) \}\}/.exec(name) ?? [];
+    if (expression === '') return [name];
+    const entries = axes.get(axis) ?? [];
+    expect(entries.length, `the matrix of ${name}`).toBeGreaterThan(0);
+    return entries.map((entry) => name.replace(expression, entry));
+  });
 }
 
 // Its files are served by Caddy: only the build stage is a Node.js image.
-describe('apps/admin/Dockerfile', () => {
-  const dockerfile = read('apps/admin/Dockerfile');
+describe.each(['admin', 'platform-admin'])('apps/%s/Dockerfile', (app) => {
+  const dockerfile = read(`apps/${app}/Dockerfile`);
 
   it('builds with the pnpm and Node.js versions of the repository', () => {
     const version = /^ARG PNPM_VERSION=(\S+)$/m.exec(dockerfile)?.[1];
@@ -71,7 +76,9 @@ describe('apps/admin/Dockerfile', () => {
   });
 
   it('serves them from an image pinned by digest, as an unprivileged user', () => {
-    expect(dockerfile).toMatch(/^FROM caddy:\d+\.\d+\.\d+-alpine@sha256:[0-9a-f]{64} AS admin$/m);
+    expect(dockerfile).toMatch(
+      new RegExp(`^FROM caddy:\\d+\\.\\d+\\.\\d+-alpine@sha256:[0-9a-f]{64} AS ${app}$`, 'm'),
+    );
     expect(dockerfile).toMatch(/^USER 1000:1000$/m);
   });
 });

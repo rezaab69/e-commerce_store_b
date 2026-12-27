@@ -16,6 +16,7 @@ import {
   LOGGER,
   SECRET_BOX,
 } from '../../runtime/tokens.ts';
+import { BillingModule, BillingProviderSlot } from '../billing/index.ts';
 import { LaunchChecks, TenancyModule, TenancyWorkerModule } from '../tenancy/index.ts';
 import { ProviderHealth } from './application/health.ts';
 import { PaymentMethods } from './application/methods.ts';
@@ -26,6 +27,7 @@ import { PaymentReconciliation } from './application/reconciling.ts';
 import type { PaymentProviders } from './application/provider.ts';
 import { PaymentSessions } from './application/sessions.ts';
 import {
+  billingProvider,
   OutboxPaymentEvents,
   paymentProviders,
   paymentUnits,
@@ -121,6 +123,19 @@ const providers = [
   },
 ];
 
+/** Gives the billing module the platform's own account at the gateway (P7-WP2). */
+@Injectable()
+class PlatformPayments {
+  constructor(
+    @Inject(BillingProviderSlot) slot: BillingProviderSlot,
+    @Inject(PAYMENT_PROVIDER_ADAPTERS) adapters: PaymentProviders,
+    @Inject(API_ENV) env: ApiEnv,
+  ) {
+    const provider = billingProvider(adapters, env);
+    if (provider !== null) slot.set(provider);
+  }
+}
+
 @Injectable()
 class PaymentsQueueCloser implements OnApplicationShutdown {
   readonly #queue: Queue;
@@ -136,10 +151,11 @@ class PaymentsQueueCloser implements OnApplicationShutdown {
 
 /** The payments module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [TenancyModule],
+  imports: [BillingModule, TenancyModule],
   controllers: [PaymentProvidersController, PaymentNotificationsController],
   providers: [
     ...providers,
+    PlatformPayments,
     PaymentsQueueCloser,
     {
       provide: PaymentMethods,
@@ -173,9 +189,10 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
 
 /** The payments module of the worker: checks, notifications and the nightly round (P4.6.6). */
 @Module({
-  imports: [TenancyWorkerModule],
+  imports: [BillingModule, TenancyWorkerModule],
   providers: [
     ...providers,
+    PlatformPayments,
     PaymentsQueueCloser,
     {
       provide: PAYMENTS_SCHEDULED_QUEUE,

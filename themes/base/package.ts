@@ -19,6 +19,7 @@ import notFoundTemplate from './templates/404.json' with { type: 'json' };
 import groupHeaderTemplate from './templates/group.header.json' with { type: 'json' };
 import groupFooterTemplate from './templates/group.footer.json' with { type: 'json' };
 import en from './locales/en.json' with { type: 'json' };
+import fa from './locales/fa.json' with { type: 'json' };
 
 export const BASE_THEME: ThemePackage = Object.freeze({
   slug: 'base',
@@ -42,6 +43,6 @@ export const BASE_THEME: ThemePackage = Object.freeze({
     'group.header': groupHeaderTemplate,
     'group.footer': groupFooterTemplate,
   }),
-  locales: Object.freeze({ en }),
+  locales: Object.freeze({ en, fa }),
   defaultLocale: 'en',
 });

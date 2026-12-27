@@ -12,7 +12,7 @@ import type { NotificationDependencies } from './ports.ts';
 
 export interface ReviewInvitationDependencies extends Pick<
   NotificationDependencies,
-  'clock' | 'emails' | 'ids' | 'requests'
+  'clock' | 'copying' | 'emails' | 'ids' | 'requests'
 > {
   readonly orders: { find(orderId: Uuid): Promise<OrderNotice | null> };
   readonly reviews: Pick<Reviews, 'itemsOf'>;
@@ -46,6 +46,7 @@ export class InviteReviews {
   /** From `review.requested`, in the event's unit of work; how many emails were asked for. */
   async announce(storeId: Uuid, orderId: Uuid): Promise<number> {
     const { clock, emails, ids, requests } = this.#deps;
+    await this.#deps.copying();
     const decision = await this.#decide(storeId, orderId);
     if (decision === null) return 0;
     const id = ids.next();

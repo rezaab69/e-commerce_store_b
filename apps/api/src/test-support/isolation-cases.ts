@@ -85,6 +85,7 @@ const FIXTURE_IDENTIFIERS = [
   'channel',
   'locale',
   'draftOrderId',
+  'invoiceId',
   'deliveryOptionId',
   'documentType',
   'metafieldDefinitionId',

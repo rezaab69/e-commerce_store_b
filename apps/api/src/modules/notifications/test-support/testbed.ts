@@ -10,6 +10,7 @@ import type { OrderNotice } from '../../orders/index.ts';
 import type { StoreLook } from '../domain/notification.ts';
 import { sampleNotification } from '../application/sample.ts';
 import type { SavedTemplate } from '../application/templates.ts';
+import type { EmailMeasures } from '../application/delivering.ts';
 import type {
   Choices,
   EmailLog,
@@ -203,6 +204,9 @@ interface NotificationTestbed {
   /** What the mail server answers next, before it accepts again. */
   readonly failures: Error[];
   readonly deps: NotificationDependencies;
+  /** What was counted, in order. */
+  readonly counted: Parameters<EmailMeasures['count']>[0][];
+  readonly measures: EmailMeasures;
   readonly inStore: StoreStep;
   readonly provider: Pick<EmailProvider, 'name' | 'send'>;
 }
@@ -225,6 +229,7 @@ export function notificationTestbed(): NotificationTestbed {
   let open = false;
   const sent: (EmailMessage & { readonly inTransaction: boolean })[] = [];
   const failures: Error[] = [];
+  const counted: Parameters<EmailMeasures['count']>[0][] = [];
   let next = 0;
   const deps: NotificationDependencies = {
     clock,
@@ -234,6 +239,7 @@ export function notificationTestbed(): NotificationTestbed {
         return `0193a9c4-1a2b-7c3d-8e4f-${String(next).padStart(12, '0')}` as Uuid;
       },
     },
+    copying: () => Promise.resolve(),
     emails: () => log,
     preferences: () => ({
       all: () => Promise.resolve(chosen),
@@ -285,6 +291,12 @@ export function notificationTestbed(): NotificationTestbed {
     sent,
     failures,
     deps,
+    counted,
+    measures: {
+      count: (outcome) => {
+        counted.push(outcome);
+      },
+    },
     inStore: async <T>(fn: () => Promise<T>): Promise<T> => {
       open = true;
       try {

@@ -4,9 +4,12 @@ import { decodeTypeId, encodeTypeId, ID_PREFIXES } from '@sb/core';
 
 import type { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import type { CollectionRebuilder } from './collection-rebuild.ts';
+import type { KeyRotation } from './key-rotation.ts';
 import type { SearchReindexer } from './search-reindex.ts';
+import type { SecondFactorReset } from './second-factor-reset.ts';
 import type { ThemeBackfill } from './theme-backfill.ts';
 import { STORE_TRANSITIONS, type StoreStatus } from '../modules/tenancy/domain/lifecycle.ts';
+import { plansCommand, type PlansCommandDependencies } from './plans-command.ts';
 import { type PlatformDirectory, SEARCH_LIMIT, type StoreDetails } from './platform-directory.ts';
 import type { ReturnedPayments } from './returned-payments.ts';
 import type { StoreStatusChanger } from './store-status.ts';
@@ -30,13 +33,24 @@ export const PLATFORM_USAGE = `Usage: pnpm platform <command>
   payments mark-returned <store> <payment> --reason <text>
                                    records that the money of a payment without an order went
                                    back to the shopper outside the platform
+  plans list                       every version of every plan, with its price
+  plans show <code>                the newest version of a plan, as the JSON publish takes
+  plans publish <file>             publishes a plan, or a new version of one, from a JSON file;
+                                   stores keep the version they have
+  plans set-visibility <code> <version> <visibility>
+                                   public (offered), hidden (given by staff) or legacy
+  accounts reset-mfa <email> --reason <text>
+                                   takes the second factor off an account whose owner lost
+                                   it, and ends its sessions
+  secrets rotate                   seals every stored secret with the newest of
+                                   CREDENTIAL_KEYS and says what each key still seals
   staff list                       platform staff, revoked members included
   staff grant <email> <role>       makes an existing account staff: support, finance,
                                    trust_safety or admin; also changes the role
   staff revoke <email>             ends an account's staff access
 Every command is recorded in the platform audit log with your name.`;
 
-export interface PlatformCommandDependencies {
+export interface PlatformCommandDependencies extends PlansCommandDependencies {
   readonly directory: Pick<
     PlatformDirectory,
     'findOrganizations' | 'findStores' | 'resolveStore' | 'showStore'
@@ -49,10 +63,10 @@ export interface PlatformCommandDependencies {
   readonly staff: Pick<StaffAdmin, 'list' | 'grant' | 'revoke'> | undefined;
   /** Absent without the system data source, which alone reads across stores. */
   readonly stuck: Pick<StuckPayments, 'payments' | 'refunds'> | undefined;
+  /** Absent without the system data source, which alone reads across stores. */
+  readonly keys: Pick<KeyRotation, 'rotate' | 'inUse'> | undefined;
+  readonly accounts: Pick<SecondFactorReset, 'reset'>;
   readonly returned: Pick<ReturnedPayments, 'markReturned'>;
-  /** Who runs the command, for the audit log. */
-  readonly operator: string;
-  readonly print: (line: string) => void;
 }
 
 const STATUSES = Object.keys(STORE_TRANSITIONS) as StoreStatus[];
@@ -284,6 +298,47 @@ async function paymentsCommand(
   return marked.ok ? 0 : 1;
 }
 
+async function accountsCommand(
+  [action, email, ...options]: readonly string[],
+  { accounts, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'reset-mfa' || email === undefined) return undefined;
+  const reason = reasonOf(options);
+  if (reason === undefined) {
+    print('reset-mfa needs --reason <text>: how you made sure of the person, for the audit log.');
+    return 2;
+  }
+  const result = await accounts.reset({ account: { email }, reason, operator });
+  print(result.ok ? `${email} signs in with the password alone now.` : result.error.message);
+  return result.ok ? 0 : 1;
+}
+
+async function secretsCommand(
+  [action, ...rest]: readonly string[],
+  { keys, operator, print }: PlatformCommandDependencies,
+): Promise<number | undefined> {
+  if (action !== 'rotate' || rest.length > 0) return undefined;
+  if (keys === undefined) {
+    print('secrets rotate needs SYSTEM_DATABASE_URL, the address of the sb_system role.');
+    return 1;
+  }
+  const { keyId, sealed, unopened } = await keys.rotate(operator);
+  for (const [table, count] of Object.entries(sealed)) {
+    print(`${table}: ${String(count)} sealed again with ${keyId}.`);
+  }
+  if (unopened > 0) {
+    print(`${String(unopened)} secret(s) do not open with any configured key and were left.`);
+  }
+  const inUse = [...(await keys.inUse())];
+  for (const [key, count] of inUse) print(`Key ${key} seals ${String(count)} secret(s).`);
+  print(
+    inUse.every(([key]) => key === keyId)
+      ? 'No other key is needed by this database. A backup from before still needs the old one.'
+      : 'Some secrets were changed meanwhile: run it again.',
+  );
+  return unopened === 0 ? 0 : 1;
+}
+
 async function staffCommand(
   [action, email, ...rest]: readonly string[],
   deps: PlatformCommandDependencies,
@@ -358,6 +413,12 @@ export async function runPlatformCommand(
     code = await themesCommand(rest, deps);
   } else if (group === 'payments') {
     code = await paymentsCommand(rest, deps);
+  } else if (group === 'plans') {
+    code = await plansCommand(rest, deps);
+  } else if (group === 'accounts') {
+    code = await accountsCommand(rest, deps);
+  } else if (group === 'secrets') {
+    code = await secretsCommand(rest, deps);
   } else if (group === 'staff') {
     code = await staffCommand(rest, deps);
   }

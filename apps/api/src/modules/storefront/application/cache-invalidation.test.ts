@@ -27,6 +27,7 @@ import {
   storeCreated,
   storeStatusChanged,
   storeUpdated,
+  subscriptionChanged,
   themePublished,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
@@ -82,6 +83,12 @@ describe('what an event invalidates (storefront §8)', () => {
     ]);
     await expect(
       tagsOf(event(storeStatusChanged, { storeId: store, from: 'active', to: 'suspended' })),
+    ).resolves.toEqual([`store:${store}`]);
+  });
+
+  it('drops everything of a store whose plan changed: it decides about the badge (P7-WP2)', async () => {
+    await expect(
+      tagsOf(event(subscriptionChanged, { storeId: store, plan: 'pro', status: 'active' })),
     ).resolves.toEqual([`store:${store}`]);
   });
 
@@ -194,6 +201,7 @@ describe('what an event invalidates (storefront §8)', () => {
     expect(INVALIDATING_EVENTS.map(({ type }) => type)).not.toContain(storeCreated.type);
     expect(INVALIDATING_EVENTS.map(({ type }) => type)).toEqual([
       'store.updated',
+      'subscription.changed',
       'store.status_changed',
       'product.created',
       'product.updated',

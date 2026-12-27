@@ -50,7 +50,7 @@ TLS=internal
 HTTP_PORT=18080
 HTTPS_PORT=18443
 EOF
-for kind in api worker storefront admin release; do
+for kind in api worker storefront web admin platform-admin release; do
   for release in "$first" "$second" "$stops" "$misbehaves"; do
     docker tag "$image-$kind:rehearsal" "$image-$kind:$release"
   done
@@ -88,6 +88,20 @@ if grep -qv '^200 200$' "$root/visits"; then
   exit 1
 fi
 echo "ok  $(wc -l <"$root/visits") visits during the deployment, all answered"
+
+title "The console of the platform's staff"
+[ "$(ask console.staging.example.com /)" = 200 ]
+# Nobody is signed in: the API answers there, and refuses.
+[ "$(ask console.staging.example.com /api/platform/v1/session)" = 401 ]
+echo ok
+
+title "The platform's own site"
+# An address without a language leads to one with it.
+[ "$(ask staging.example.com /)" = 307 ]
+[ "$(ask staging.example.com /en)" = 200 ]
+[ "$(ask staging.example.com /fa/pricing)" = 200 ]
+[ "$(ask staging.example.com /.well-known/security.txt)" = 200 ]
+echo ok
 
 title "Certificates are made for stores that exist, and for no other name"
 [ "$(ask "cdn.$site" /)" != 000 ]

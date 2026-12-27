@@ -170,7 +170,10 @@ export const signIn = defineRoute({
   summary: 'Sign in',
   description:
     'Starts a session and sets its cookie, replacing the session the request carried. A wrong ' +
-    'email and a wrong password get the same answer. Failures slow down further attempts.',
+    'email and a wrong password get the same answer. Failures slow down further attempts. An ' +
+    'account with a second factor answers `401 mfa_required`: the cookie then waits for the code, ' +
+    'ten minutes long, and opens nothing before `POST /auth/v1/mfa/challenge`. A browser the ' +
+    'account was not used from before is told to its owner by email.',
   tags,
   body: SignInRequest,
   responses: { 200: SignedIn, 401: Problem, 422: Problem, 429: Problem },
@@ -244,7 +247,303 @@ export const revokeOtherSessions = defineRoute({
   responses: { 204: null, 401: Problem },
 });
 
+const securityTags = ['Account security'];
+
+const Code = z
+  .string()
+  .min(6)
+  .max(40)
+  .meta({
+    description: 'Six digits from the authenticator app, or a recovery code, which works once.',
+    examples: ['123456'],
+  });
+
+export const CodeRequest = z.strictObject({ code: Code }).meta({ id: 'CodeRequest' });
+
+export const completeSignIn = defineRoute({
+  operationId: 'completeSignIn',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/mfa/challenge',
+  summary: 'Give the second factor',
+  description:
+    'Finishes a sign-in that answered `mfa_required`, with a new session token in the cookie. ' +
+    'Attempts are limited per account, also over an hour.',
+  tags,
+  body: CodeRequest,
+  responses: { 200: SignedIn, 401: Problem, 422: Problem, 429: Problem },
+});
+
+export const ReauthenticateRequest = z
+  .strictObject({
+    password: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
+    code: Code.optional(),
+  })
+  .meta({
+    id: 'ReauthenticateRequest',
+    description: '`code` for an account with a second factor, `password` for any other.',
+  });
+
+export const reauthenticate = defineRoute({
+  operationId: 'reauthenticate',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/reauthenticate',
+  summary: 'Confirm who I am',
+  description:
+    'For the actions that answer `reauthentication_required`: they work for the next 15 minutes ' +
+    'in this session.',
+  tags: securityTags,
+  body: ReauthenticateRequest,
+  responses: { 204: null, 401: Problem, 422: Problem, 429: Problem },
+});
+
+const AccountSecurity = z
+  .object({
+    mfa: z.object({
+      enabledAt: Timestamp.nullable(),
+      recoveryCodesLeft: z.int(),
+    }),
+    externalAccounts: z.array(
+      z.object({ id: typeIdSchema('externalAccount'), email: z.string(), createdAt: Timestamp }),
+    ),
+  })
+  .meta({ id: 'AccountSecurity' });
+
+export const getAccountSecurity = defineRoute({
+  operationId: 'getAccountSecurity',
+  surface: 'auth',
+  method: 'GET',
+  path: '/auth/v1/security',
+  summary: 'How my account is protected',
+  tags: securityTags,
+  responses: { 200: AccountSecurity, 401: Problem },
+});
+
+export const enrollMfa = defineRoute({
+  operationId: 'enrollMfa',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/mfa/enroll',
+  summary: 'Start to set up an authenticator app',
+  description:
+    'A new secret for the app, shown this once. Nothing is asked at sign-in until a first code ' +
+    'confirmed it; starting again replaces it. 409 when an app is set up already.',
+  tags: securityTags,
+  stepUp: true,
+  responses: {
+    200: z
+      .object({
+        secret: z.string().meta({ description: 'Base32, to type in by hand.' }),
+        uri: z.string().meta({ description: '`otpauth://…`, for a QR code.' }),
+      })
+      .meta({ id: 'MfaEnrollment' }),
+    401: Problem,
+    403: Problem,
+    409: Problem,
+  },
+});
+
+const RecoveryCodes = z
+  .object({ recoveryCodes: z.array(z.string()) })
+  .meta({ id: 'RecoveryCodes', description: 'Ten codes that work once each, shown only now.' });
+
+export const confirmMfa = defineRoute({
+  operationId: 'confirmMfa',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/mfa/verify',
+  summary: 'Finish setting up the authenticator app',
+  description: 'With a first code of the app. Every other session of the account ends.',
+  tags: securityTags,
+  body: CodeRequest,
+  responses: { 200: RecoveryCodes, 401: Problem, 409: Problem, 422: Problem, 429: Problem },
+});
+
+export const disableMfa = defineRoute({
+  operationId: 'disableMfa',
+  surface: 'auth',
+  method: 'DELETE',
+  path: '/auth/v1/mfa',
+  summary: 'Remove the authenticator app',
+  description: 'And its recovery codes. The owner of the account is told by email.',
+  tags: securityTags,
+  stepUp: true,
+  responses: { 204: null, 401: Problem, 403: Problem, 409: Problem },
+});
+
+export const replaceRecoveryCodes = defineRoute({
+  operationId: 'replaceRecoveryCodes',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/mfa/recovery-codes',
+  summary: 'Make new recovery codes',
+  description: 'The ones before stop working.',
+  tags: securityTags,
+  stepUp: true,
+  responses: { 200: RecoveryCodes, 401: Problem, 403: Problem, 409: Problem },
+});
+
+const SIGN_IN_OUTCOMES = ['succeeded', 'wrong_password', 'wrong_code'] as const;
+
+const SIGN_IN_METHODS = ['password', 'app_code', 'recovery_code', 'external'] as const;
+
+const SignInRecord = z
+  .object({
+    id: typeIdSchema('signIn'),
+    outcome: z.enum(SIGN_IN_OUTCOMES),
+    method: z.enum(SIGN_IN_METHODS),
+    ip: z.string().nullable(),
+    userAgent: z.string().nullable(),
+    occurredAt: Timestamp,
+  })
+  .meta({ id: 'SignInRecord' });
+
+export const listSignIns = defineRoute({
+  operationId: 'listSignIns',
+  surface: 'auth',
+  method: 'GET',
+  path: '/auth/v1/sign-ins',
+  summary: 'List the sign-ins to my account',
+  description: 'The last 100 of the last 90 days, newest first, also those that failed.',
+  tags: securityTags,
+  responses: { 200: listOf(SignInRecord).meta({ id: 'SignInRecordList' }), 401: Problem },
+});
+
+export const getExternalSignIn = defineRoute({
+  operationId: 'getExternalSignIn',
+  surface: 'auth',
+  method: 'GET',
+  path: '/auth/v1/external',
+  summary: 'The external identity provider, if there is one',
+  tags,
+  responses: {
+    200: z
+      .object({ provider: z.object({ name: z.string() }).nullable() })
+      .meta({ id: 'ExternalSignIn' }),
+  },
+});
+
+export const startExternalSignIn = defineRoute({
+  operationId: 'startExternalSignIn',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/external/start',
+  summary: 'Sign in at the external identity provider',
+  description:
+    'Where to send the browser (OpenID Connect, authorization code with PKCE). It comes back to ' +
+    'the admin with `code` and `state`; a cookie of ten minutes ties them to this browser.',
+  tags,
+  responses: {
+    200: z.object({ redirectUrl: z.url() }).meta({ id: 'ExternalSignInStart' }),
+    404: Problem,
+    503: Problem,
+  },
+});
+
+export const completeExternalSignIn = defineRoute({
+  operationId: 'completeExternalSignIn',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/external/complete',
+  summary: 'Come back from the external identity provider',
+  description:
+    'Signs in to the account that is linked to the one there, or that has its verified email ' +
+    'address, and otherwise creates one. A second factor set up here is asked for as well.',
+  tags,
+  body: z
+    .strictObject({ code: z.string().min(1).max(4_096), state: z.string().min(1).max(200) })
+    .meta({ id: 'CompleteExternalSignInRequest' }),
+  responses: {
+    200: SignedIn,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    422: Problem,
+    429: Problem,
+    503: Problem,
+  },
+});
+
+export const removeExternalAccount = defineRoute({
+  operationId: 'removeExternalAccount',
+  surface: 'auth',
+  method: 'DELETE',
+  path: '/auth/v1/external-accounts/{externalAccountId}',
+  summary: 'Unlink an external account',
+  tags: securityTags,
+  stepUp: true,
+  params: z.object({ externalAccountId: typeIdSchema('externalAccount') }),
+  responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
+});
+
+export const enterSupportSession = defineRoute({
+  operationId: 'enterSupportSession',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/support-session',
+  summary: 'Begin a visit of platform staff',
+  description:
+    'Exchanges the code of a visit begun in the platform console, once and within a minute, for a ' +
+    'session that opens that store alone and ends with the visit.',
+  tags: sessionTags,
+  body: z.object({ code: z.string().min(1).max(200) }).meta({ id: 'EnterSupportSessionRequest' }),
+  responses: {
+    200: z.object({ storeId: typeIdSchema('store') }).meta({ id: 'SupportSession' }),
+    401: Problem,
+    422: Problem,
+    429: Problem,
+  },
+});
+
+const preferenceTags = ['Account preferences'];
+
+const Preferences = z
+  .object({
+    locale: z.string().meta({ description: 'The language of the admin and of emails, BCP 47.' }),
+    tips: z.boolean().meta({ description: 'Whether emails help them along with a new store.' }),
+  })
+  .meta({ id: 'AccountPreferences' });
+
+export const getMyPreferences = defineRoute({
+  operationId: 'getMyPreferences',
+  surface: 'auth',
+  method: 'GET',
+  path: '/auth/v1/preferences',
+  summary: 'What I chose for my account',
+  tags: preferenceTags,
+  responses: { 200: Preferences, 401: Problem },
+});
+
+export const updateMyPreferences = defineRoute({
+  operationId: 'updateMyPreferences',
+  surface: 'auth',
+  method: 'PATCH',
+  path: '/auth/v1/preferences',
+  summary: 'Change what I chose for my account',
+  tags: preferenceTags,
+  body: z
+    .strictObject({ locale: z.enum(['en', 'fa']).optional(), tips: z.boolean().optional() })
+    .meta({ id: 'UpdateAccountPreferencesRequest' }),
+  responses: { 200: Preferences, 401: Problem, 422: Problem },
+});
+
+export const stopOnboardingEmails = defineRoute({
+  operationId: 'stopOnboardingEmails',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/preferences/stop-tips',
+  summary: 'Stop the onboarding emails',
+  description: 'With the token of the link in such an email, and no session.',
+  tags: preferenceTags,
+  body: z
+    .strictObject({ token: z.string().min(1).max(200) })
+    .meta({ id: 'StopOnboardingEmailsRequest' }),
+  responses: { 204: null, 404: Problem, 422: Problem },
+});
+
 export const AUTH_ROUTES = Object.freeze([
+  enterSupportSession,
   signUp,
   verifyEmail,
   resendVerificationEmail,
@@ -255,4 +554,19 @@ export const AUTH_ROUTES = Object.freeze([
   listSessions,
   revokeSession,
   revokeOtherSessions,
+  completeSignIn,
+  reauthenticate,
+  getAccountSecurity,
+  enrollMfa,
+  confirmMfa,
+  disableMfa,
+  replaceRecoveryCodes,
+  listSignIns,
+  getExternalSignIn,
+  startExternalSignIn,
+  completeExternalSignIn,
+  removeExternalAccount,
+  getMyPreferences,
+  updateMyPreferences,
+  stopOnboardingEmails,
 ] as const);

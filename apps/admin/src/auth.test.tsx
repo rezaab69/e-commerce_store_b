@@ -30,10 +30,29 @@ describe('signing up', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeTruthy();
     expect(api.signUp).toHaveBeenCalledWith({
-      body: { name: 'Ada Lovelace', email: 'ada@example.com', password: PASSWORD },
+      body: { name: 'Ada Lovelace', email: 'ada@example.com', password: PASSWORD, locale: 'en' },
     });
     await user.click(screen.getByRole('button', { name: 'Send the link again' }));
     expect(await screen.findByText('A new link is on its way')).toBeTruthy();
+  });
+
+  it('offers the waiting list while sign-up is by invitation (P7.10.2)', async () => {
+    const api = fakeApi({
+      getMe: signedOut,
+      signUp: () => Promise.reject(problem(403, { meta: { reason: 'by_invitation' } })),
+    });
+    const { user } = renderAdmin('/sign-up', api);
+    await user.type(await screen.findByLabelText('Your name'), 'Ada');
+    await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Create account' }));
+
+    await user.click(await screen.findByRole('button', { name: 'Join the waiting list' }));
+
+    expect(await screen.findByRole('heading', { name: 'You are on the list' })).toBeTruthy();
+    expect(api.joinWaitlist).toHaveBeenCalledWith({
+      body: { email: 'ada@example.com', locale: 'en' },
+    });
   });
 
   it('explains a password found in breaches', async () => {

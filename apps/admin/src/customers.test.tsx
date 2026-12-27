@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   CUSTOMER,
@@ -360,5 +360,66 @@ describe('Settings → Customer accounts (IDN-013)', () => {
     await user.click(retry);
     expect(await screen.findByText(/You can view these settings/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+});
+
+describe('a customer’s personal data (CUS-006)', () => {
+  it('is downloaded as one file', async () => {
+    const files: Blob[] = [];
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (file: Blob) => {
+          files.push(file);
+          return 'blob:file';
+        },
+        revokeObjectURL: () => undefined,
+      }),
+    );
+    const copy = { email: CUSTOMER.email, exportedAt: '2026-12-26T10:00:00.000Z', sections: [] };
+    const api = fakeApi({ exportCustomerData: () => Promise.resolve(copy) });
+    const { user } = renderAdmin(PAGE, api);
+
+    await user.click(await screen.findByRole('button', { name: 'Download their data' }));
+    expect(await screen.findByText('The data was downloaded')).toBeTruthy();
+    expect(JSON.parse(await (files[0] ?? new Blob()).text())).toEqual(copy);
+  });
+
+  it('is erased once the email is typed, and the page is left', async () => {
+    const api = fakeApi({ eraseCustomer: () => Promise.resolve(undefined) });
+    const { router, user } = renderAdmin(PAGE, api);
+
+    await user.click(await screen.findByRole('button', { name: 'Erase personal data' }));
+    const dialog = await screen.findByRole('alertdialog');
+    const confirm = within(dialog).getByRole('button', { name: 'Erase personal data' });
+    expect(confirm).toHaveProperty('disabled', true);
+    await user.type(within(dialog).getByRole('textbox'), CUSTOMER.email);
+    await user.click(confirm);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(CUSTOMERS);
+    });
+    expect(api.eraseCustomer).toHaveBeenCalledWith({
+      params: { storeId: IDS.store, customerId: CUSTOMER.id },
+    });
+  });
+
+  it('says why it cannot be erased yet', async () => {
+    const api = fakeApi({
+      eraseCustomer: () =>
+        Promise.reject(problem(409, { code: 'conflict', meta: { reason: 'open_orders' } })),
+    });
+    const { user } = renderAdmin(PAGE, api);
+    await user.click(await screen.findByRole('button', { name: 'Erase personal data' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.type(within(dialog).getByRole('textbox'), CUSTOMER.email);
+    await user.click(within(dialog).getByRole('button', { name: 'Erase personal data' }));
+    expect(await screen.findByText(/An order of theirs is not finished/)).toBeTruthy();
+  });
+
+  it('is not offered to staff who may do neither', async () => {
+    renderAdmin(PAGE, fakeApi({ getMe: readOnly }));
+    await screen.findByRole('heading', { name: 'Ada Byron' });
+    expect(screen.queryByText('Personal data')).toBeNull();
   });
 });

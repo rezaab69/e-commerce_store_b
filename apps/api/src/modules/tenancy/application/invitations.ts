@@ -131,13 +131,13 @@ export class CreateInvitation {
     storeId: Uuid,
     input: { readonly email: string; readonly roleId: Uuid },
   ): Promise<Result<InvitationView, AppError>> {
-    const { store, clock, ids, accounts, invitationEmails } = this.#deps;
+    const { store, clock, ids, accounts, invitationEmails, entitlements } = this.#deps;
     const email = input.email.trim();
     const existing = await accounts.byEmail(email);
     const now = clock.now();
     const created = await store.transaction(
       async (repositories): Promise<Result<[InvitationRecord, RoleRecord[]], AppError>> => {
-        const { roles, stores, invitations } = repositories;
+        const { roles, stores, invitations, storeMembers } = repositories;
         const found = await stores.find(storeId);
         if (found === null) return { ok: false, error: notFoundError('Store') };
         const role = await roles.findAssignable(storeId, input.roleId);
@@ -147,6 +147,10 @@ export class CreateInvitation {
         if (existing !== null && (await canEnter(repositories, storeId, existing.id))) {
           return { ok: false, error: ALREADY_MEMBER };
         }
+        // An open invitation holds a place, so that accepting it does not pass the plan's limit.
+        const staff = (await storeMembers.count(storeId)) + (await invitations.countOpen(storeId));
+        const room = await entitlements.assertWithinLimit(storeId, 'staff.max', staff);
+        if (!room.ok) return room;
         const invitation: InvitationRecord = {
           id: ids.next(),
           organizationId: found.organizationId,
@@ -302,6 +306,17 @@ export class AcceptInvitation {
     const open = await this.#open(tokenHash, clock.now());
     if (!open.ok) return open;
     const invitation = open.value;
+    // The plan may allow fewer people than when the invitation was sent. Asked before an account
+    // is made for nothing.
+    const members = await store.transaction(({ storeMembers }) =>
+      storeMembers.count(invitation.storeId),
+    );
+    const room = await this.#deps.entitlements.assertWithinLimit(
+      invitation.storeId,
+      'staff.max',
+      members,
+    );
+    if (!room.ok) return room;
     let userId: Uuid;
     let accountCreated = false;
     if (input.signedIn !== null) {

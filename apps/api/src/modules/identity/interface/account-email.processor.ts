@@ -23,6 +23,7 @@ export class AccountEmailProcessor implements JobProcessor<typeof accountEmailJo
       kind: payload.kind,
       // Verified boundary: the payload schema requires a UUID.
       userId: payload.userId as Uuid,
+      signInId: payload.signInId as Uuid | undefined,
     });
     return { outcome };
   }

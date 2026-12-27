@@ -11,8 +11,8 @@ import { cleanFilename, type FailureReason, storageKeyOf } from '../domain/uploa
 import { checksumOf, judgeImage } from './judgement.ts';
 import type { InStore, MediaDependencies } from './ports.ts';
 
-/** Why an image was refused: what inspection would have answered. */
-export type ImageRefusal = Exclude<FailureReason, 'missing' | 'size_mismatch'>;
+/** Why an image was refused: what inspection would have answered, or no room in the plan. */
+export type ImageRefusal = Exclude<FailureReason, 'missing' | 'size_mismatch'> | 'storage_full';
 
 export interface ImportedImage {
   readonly id: Uuid;
@@ -60,6 +60,14 @@ export class MediaImports {
     const existing = await inStore(() => this.#deps.media().findReadyByChecksum(facts.checksum));
     if (existing !== null) return ok({ id: existing.id, reused: true });
 
+    const room = await inStore(async () =>
+      this.#deps.limits.allowsMore(
+        storeId,
+        await this.#deps.media().usedBytes(),
+        verdict.bytes.byteLength,
+      ),
+    );
+    if (!room.ok) return err('storage_full');
     const id = this.#deps.ids.next();
     const storageKey = storageKeyOf(storeId, id);
     await inStore(() =>

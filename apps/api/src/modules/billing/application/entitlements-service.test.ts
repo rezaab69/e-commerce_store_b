@@ -42,6 +42,8 @@ function repository(stores: Map<Uuid, StoredStoreEntitlements>) {
       Promise.resolve(code === 'growth' ? { id: storeA, entitlements: growth } : null),
     latestPlanIn: () => Promise.reject(new Error('not used')),
     insertTrial: () => Promise.reject(new Error('not used')),
+    subscriptionStatus: () => Promise.reject(new Error('not used')),
+    billingEmail: () => Promise.reject(new Error('not used')),
   };
   return { repo, calls };
 }

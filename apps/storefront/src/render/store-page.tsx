@@ -4,6 +4,7 @@
 // and, in draft mode, the preview token from their path; nothing reads a cookie or a header.
 import type { FontId, FontScript } from '@sb/contracts';
 import { decimalAmount, isCurrencyCode, money } from '@sb/core';
+import { supportedLocale } from '@sb/i18n';
 import type { StorefrontClient, StorefrontProduct, ThemeDefinition } from '@sb/theme-sdk';
 import { EDITOR_ATTRIBUTES, TEMPLATE_PARAMETER } from '@sb/theme-sdk/runtime';
 import type { Metadata } from 'next';
@@ -12,7 +13,7 @@ import type { JSX, ReactNode } from 'react';
 
 import { env, storeOrigin } from '../env.ts';
 import { fontFaceCss, fontPreloads, fontsInUse, scriptOf } from '../fonts/faces.ts';
-import { catalogLocale, translatorFor } from '../i18n.ts';
+import { translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
 import { cssVariables, fontSettings } from './css-variables.ts';
 import { CustomStyles } from './custom-styles.tsx';
@@ -28,6 +29,7 @@ import {
   storeRequest,
   storeSnapshot,
 } from './request.ts';
+import { PlatformBadge } from './platform-badge.tsx';
 import { policyTypeOf } from './resources.ts';
 import { matchRoute, type RouteMatch } from './routes.ts';
 import { askEarlyScript } from '../tracking/ask-early.ts';
@@ -223,7 +225,7 @@ export function ThemeStyles({ theme }: { readonly theme: ThemeDefinition }): JSX
 /** Where a draft is asked for with a token that is invalid or expired (storefront §11). */
 function PreviewRefused(): JSX.Element {
   const t = translatorFor(null);
-  const lang = catalogLocale(null);
+  const lang = supportedLocale(null);
   return (
     <html lang={lang} dir="ltr">
       <body>
@@ -467,6 +469,7 @@ async function renderPage(
       {footer === null ? null : (
         <TemplateSections template={footer} templateKey="group.footer" options={options} />
       )}
+      {snapshot.store.showsPlatformBadge ? <PlatformBadge t={t} site={env.WEB_URL} /> : null}
     </>
   );
 }

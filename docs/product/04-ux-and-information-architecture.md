@@ -22,8 +22,8 @@ This document fixes the structure of the user experience: which surfaces exist, 
 | **Storefront** | Shoppers | Mobile first | `apps/storefront` on store domains |
 | **Checkout & order status** | Shoppers | Mobile first | First-party pages in `apps/storefront` (not theme-controlled) |
 | **Transactional email** | Shoppers, staff | Mobile mail clients first | `packages/email` templates |
-| **Platform console** (P7) | Platform staff | Desktop | `apps/platform-admin` on a separate origin |
-| **Marketing site** (P7) | Prospects | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
+| **Platform console** | Platform staff | Desktop | `apps/platform-admin` on a separate origin; in English |
+| **The platform's site** | Prospects, and merchants who look for help | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
 
 ## 3. Admin information architecture
 
@@ -76,7 +76,6 @@ Settings
   ├─ Reviews                          [P6]
   ├─ Custom data                      [P6]
   ├─ Plan & billing                   [P7]
-  ├─ Security                         [P7]  MFA, sessions, sign-in history
   ├─ Audit log                        [P7]
   └─ API & webhooks                   [P8]
 ```
@@ -86,6 +85,7 @@ Settings
 | Area | Screens | Phase |
 | --- | --- | --- |
 | **Authentication** | Sign up · verify email · sign in · forgot / reset password · accept invitation · MFA challenge (P7) | P1 |
+| **Account** (user menu, outside every store) | Account security: two-step sign-in and recovery codes, linked accounts, sessions, sign-in history (P7) | P7 |
 | **Onboarding** | Create-store wizard (name → handle → country, currency, language) → welcome page with the theme picker and sample data (P5) · setup guide with the launch on Home (P5) | P1 |
 | **Products** | Product list · product editor (details, media, pricing, inventory, shipping, options and variants, SEO) · collection list · collection editor (manual picker / rule builder) · inventory table · import wizard, with a step that maps the columns of another platform's file and a checklist of what to do after it (P6-WP10) · export dialog · bulk-job list | P2 |
 | **Media** | Media library · media picker (dialog used by every image field) | P2 |
@@ -114,7 +114,7 @@ Every screen is built from these patterns. They are implemented once in `package
 | **Loading** | Skeletons that match the final layout. Previously loaded data stays visible while refreshing. |
 | **Permissions** | Actions the user may not perform are hidden; screens they may not open show a clear "no access" page with who to ask. |
 | **Plan limits** | Features outside the plan are visible but marked, with an explanation and an upgrade path at the point of use. Approaching a limit shows a warning before the limit blocks. |
-| **Help** | Field-level help text for anything non-obvious; a "learn more" link to the help center from each screen (P7). |
+| **Help** | Field-level help text for anything non-obvious; the help menu in the top bar of every screen opens the article about that screen, the help center, the support address and the status page (`src/help/` of the admin). |
 
 ## 6. Layouts
 

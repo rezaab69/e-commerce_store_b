@@ -1,0 +1,240 @@
+{
+  "terms": {
+    "title": "Terms of service",
+    "intro": "These terms are the agreement between you and StoreBuilder about using the platform. Please read them before you accept.",
+    "sections": [
+      {
+        "heading": "What you get",
+        "paragraphs": [
+          "StoreBuilder is software to build and run an online store. What your store can do and how much it can hold depends on its plan, which you see under Settings → Plan & billing.",
+          "You sell to your shoppers in your own name. We are not a party to those sales, and never hold the money of your shoppers: it goes through the payment provider that you connect."
+        ]
+      },
+      {
+        "heading": "Your account",
+        "paragraphs": [
+          "Give correct details, keep your password to yourself and tell us at once if somebody else used your account. You are responsible for what the members of staff that you invite do in your store.",
+          "You must be of legal age and allowed to run a business where you live."
+        ]
+      },
+      {
+        "heading": "Your store and its content",
+        "paragraphs": [
+          "What you put into your store stays yours. You allow us to store it, copy it and show it as far as running the platform needs that.",
+          "You are responsible for your products, prices, texts and pictures, for the taxes you owe, and for the laws that apply to your sales. The Acceptable use policy is part of these terms."
+        ]
+      },
+      {
+        "heading": "Plans and payment",
+        "paragraphs": [
+          "A plan is paid in advance for each period, by an invoice that you pay yourself. Prices are shown before you choose. When you change to a bigger plan you pay the difference for the rest of the period; when you change to a smaller one, it begins with the next period.",
+          "If an invoice is not paid, we remind you. Seven days after it was due the store goes out of service until it is paid. Nothing is deleted then."
+        ]
+      },
+      {
+        "heading": "Ending it",
+        "paragraphs": [
+          "You can close your store at any time under Settings → General, and take all its data with you before and after. For 30 days you can open it again. Then its data is deleted, except the records of orders and payments that the law has us keep.",
+          "We may suspend a store that breaks these terms or the law. Unless there is danger or the law forbids it, we tell you first and give you time to put it right."
+        ]
+      },
+      {
+        "heading": "How well it works",
+        "paragraphs": [
+          "We work to keep the platform available and your data safe, and make backups. We do not promise that it is never interrupted. We are liable for damage that we cause on purpose or through gross negligence, and otherwise as far as the law requires."
+        ]
+      },
+      {
+        "heading": "Changes",
+        "paragraphs": [
+          "When we change these terms in a way that matters, we show you the new text and ask you to accept it before you go on. If you do not, you can close your store and take your data with you."
+        ]
+      },
+      {
+        "heading": "Law",
+        "paragraphs": [
+          "The law of the place where StoreBuilder is established applies, and its courts decide. Rights that the law of your own country gives you and that cannot be given up remain."
+        ]
+      }
+    ]
+  },
+  "privacy": {
+    "title": "Privacy policy",
+    "intro": "This says what StoreBuilder knows about you as a merchant or a member of staff, and why. For the shoppers of a store, the store itself is responsible: read its own privacy policy.",
+    "sections": [
+      {
+        "heading": "What we keep",
+        "paragraphs": [
+          "Your name, email address and language; your password in a form that nobody can read back; the sign-in at another provider if you connect one.",
+          "Your sign-ins, with the time, the address on the internet and the browser. What you changed in your stores, in the audit log. Your organization’s billing details, invoices and payments. Reports and messages that you send us."
+        ]
+      },
+      {
+        "heading": "Why",
+        "paragraphs": [
+          "To give you the service you signed up for. To keep accounts safe, which is our legitimate interest and yours. To keep the records that tax law asks for. We do not sell data, and show no advertising."
+        ]
+      },
+      {
+        "heading": "How long",
+        "paragraphs": [
+          "Your account for as long as you have it. Sessions for 30 days after they end, sign-ins for 90 days, audit logs for 24 months, invoices for 10 years. Backups for 35 days."
+        ]
+      },
+      {
+        "heading": "Who else sees it",
+        "paragraphs": [
+          "The companies that help us run the platform, on the page about sub-processors. The payment provider, when you pay an invoice. Authorities, when the law compels us.",
+          "Our support staff can visit your store’s admin to help you. Each visit needs a reason, lasts an hour at most, and is in your audit log."
+        ]
+      },
+      {
+        "heading": "Your rights",
+        "paragraphs": [
+          "You can see and correct your details in your account. You can ask us for a copy of them, or to delete them, limit their use, or object to it. You can also complain to the data protection authority of your country."
+        ]
+      },
+      {
+        "heading": "Shoppers",
+        "paragraphs": [
+          "For your shoppers’ data you decide and we act for you, under the data-processing agreement. A shopper who writes to us is sent to the store."
+        ]
+      }
+    ]
+  },
+  "dpa": {
+    "title": "Data-processing agreement",
+    "intro": "Your store keeps personal data of your shoppers. You decide what for, and StoreBuilder processes it for you. This agreement says how. An owner accepts it for the organization.",
+    "sections": [
+      {
+        "heading": "What is processed",
+        "paragraphs": [
+          "The data of people who visit your store, order, write to you or have an account there: names, contact details, addresses, orders, messages, reviews, choices about marketing, and visits under a pseudonym.",
+          "For as long as your store exists, and afterwards as the section about the end says."
+        ]
+      },
+      {
+        "heading": "On your instructions",
+        "paragraphs": [
+          "We process the data only to run your store as you set it up, and as the law compels us. If we think that an instruction breaks the law, we tell you."
+        ]
+      },
+      {
+        "heading": "People and security",
+        "paragraphs": [
+          "Who works with the data is bound to secrecy. Data is encrypted on its way; each store’s data is kept apart from every other’s; access by our staff needs a reason and is recorded; backups are encrypted. We may improve these measures, never weaken them."
+        ]
+      },
+      {
+        "heading": "Sub-processors",
+        "paragraphs": [
+          "You allow the sub-processors on our list. We tell you 30 days before we add or replace one, and you may object. We bind them to the same duties and answer for them."
+        ]
+      },
+      {
+        "heading": "Helping you",
+        "paragraphs": [
+          "On a customer’s page you can download everything your store holds about them, and erase it. We help you answer other requests, and with assessments and authorities, as far as you need us for it."
+        ]
+      },
+      {
+        "heading": "If something goes wrong",
+        "paragraphs": [
+          "If personal data of your store is lost, or seen by somebody who should not have, we tell you without undue delay and within 48 hours after we know, with what you need to tell the authority and the people."
+        ]
+      },
+      {
+        "heading": "At the end",
+        "paragraphs": [
+          "You can export everything at any time. 30 days after you close the store its data is deleted, and backups 35 days later. Records of orders and payments that the law has us keep stay, without the shoppers’ accounts, for as long as it asks."
+        ]
+      },
+      {
+        "heading": "Checking",
+        "paragraphs": [
+          "We give you what you need to see that we keep to this agreement, and allow an audit once a year, by you or somebody you name who keeps it secret."
+        ]
+      }
+    ]
+  },
+  "acceptable_use": {
+    "title": "Acceptable use policy",
+    "intro": "What a store on StoreBuilder must not be used for. It protects shoppers, other merchants and the platform.",
+    "sections": [
+      {
+        "heading": "Not to be sold",
+        "paragraphs": [
+          "Anything that is illegal where you sell it or where it is sent. Weapons, drugs, stolen and counterfeit goods. Medicines and other goods that need a license, without one. People, their organs or their data."
+        ]
+      },
+      {
+        "heading": "Not to be shown",
+        "paragraphs": [
+          "Sexual content that involves children, of any kind: we report it. Calls to violence, and hatred against people for who they are. Pictures and texts that belong to others, without their permission."
+        ]
+      },
+      {
+        "heading": "Not to be done",
+        "paragraphs": [
+          "Deceiving shoppers: a false identity, false prices, goods that are never sent. Asking for passwords or card details on your pages. Sending marketing to people who did not agree. Laundering money.",
+          "Attacking the platform or others from it, looking for weaknesses without our consent, spreading malware, or getting around the limits of a plan."
+        ]
+      },
+      {
+        "heading": "Reporting a store",
+        "paragraphs": [
+          "Anybody can report a store. We look at each report, and may ask the merchant about it. Depending on how serious it is, we ask them to put it right, or suspend the store. A merchant can object, and somebody else then looks at it again."
+        ]
+      }
+    ]
+  },
+  "cookies": {
+    "title": "Cookie policy",
+    "intro": "Which cookies StoreBuilder sets in its admin, and which in the stores it runs.",
+    "sections": [
+      {
+        "heading": "In the admin",
+        "paragraphs": [
+          "A cookie that keeps you signed in, and one that lets us recognize your browser, so that we can tell you of a sign-in from a new one. Without them it does not work. There are no others."
+        ]
+      },
+      {
+        "heading": "In stores",
+        "paragraphs": [
+          "Cookies for the cart, for a shopper’s account, for the storefront’s password and for the choice about cookies. We count visits without a cookie.",
+          "A merchant can add services for statistics and marketing, which set their own. They are loaded only after the shopper agreed where the law asks for that, and a shopper can change their mind under “Privacy choices” on every page."
+        ]
+      }
+    ]
+  },
+  "sub_processors": {
+    "title": "Sub-processors",
+    "intro": "The companies that process personal data for StoreBuilder. The database, files, search and monitoring run on our own rented servers, so the list is short. It is changed here before a new one is used.",
+    "sections": [
+      {
+        "heading": "Hosting",
+        "paragraphs": [
+          "The provider of our servers, which hold all data. Its name and country are added here before the launch."
+        ]
+      },
+      {
+        "heading": "Email",
+        "paragraphs": [
+          "The relay that sends our emails and those of stores. It sees addresses and texts. Its name and country are added here before the launch."
+        ]
+      },
+      {
+        "heading": "Payments of plans",
+        "paragraphs": [
+          "Zarinpal, Iran: the amount of an invoice and your email address, when you pay it."
+        ]
+      },
+      {
+        "heading": "What is not on the list",
+        "paragraphs": [
+          "Payment providers, carriers and advertising services that a merchant connects themselves work for the merchant, under their own agreement."
+        ]
+      }
+    ]
+  }
+}

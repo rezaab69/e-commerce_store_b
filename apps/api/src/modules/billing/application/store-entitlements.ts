@@ -49,6 +49,13 @@ export function planLimitExceeded(key: LimitKey, limit: number): AppError {
   );
 }
 
+/** The answer when the plan does not include a feature. */
+export function featureNotIncluded(key: FeatureKey): AppError {
+  return appError('plan_limit_exceeded', `The store's plan does not include this (${key}).`, {
+    meta: { entitlement: key },
+  });
+}
+
 export class StoreEntitlements {
   readonly values: Entitlements;
 

@@ -16,6 +16,7 @@ import {
 import type { NotificationType } from '../domain/notification.ts';
 import { sampleNotification } from './sample.ts';
 import { DeliverEmails } from './delivering.ts';
+import type { SenderDomain } from './sender-domains.ts';
 
 const EMAIL = '0193a9c4-1a2b-7c3d-8e4f-0000000000f1' as Uuid;
 const UNSUBSCRIBE = 'https://lamps.example.com/email-preferences/token';
@@ -35,8 +36,18 @@ function delivering() {
   const settled: string[] = [];
   const recovery = { wanted: true };
   const low = [{ title: 'Lamp', variantTitle: 'Blue', available: 2 }];
+  const own: { sender: SenderDomain | null } = { sender: null };
   const deliver = new DeliverEmails({
     ...bed.deps,
+    measures: bed.measures,
+    senders: () => ({
+      current: () => Promise.resolve(own.sender),
+      privateKey: () => Promise.resolve({ ciphertext: Buffer.from('sealed'), keyId: 'k1' }),
+    }),
+    vault: {
+      open: (storeId, senderId, { ciphertext }) =>
+        Promise.resolve(`${storeId}/${senderId}/${ciphertext.toString()}`),
+    },
     provider: bed.provider,
     orders: { find: () => Promise.resolve(bed.store.notice) },
     codes: { issue: (id) => Promise.resolve(codes.get(id) ?? null) },
@@ -67,6 +78,7 @@ function delivering() {
   const store = { storeId: STORE, inStore: bed.inStore };
   return {
     ...bed,
+    own,
     recovery,
     low,
     settled,
@@ -92,6 +104,56 @@ function delivering() {
     sendCode: (last = false) => deliver.deliverCode(store, CODE, last),
   };
 }
+
+const SENDER: SenderDomain = {
+  id: '0193a9c4-1a2b-7c3d-8e4f-0000000000f9' as Uuid,
+  address: 'hello@lamps.example',
+  domain: 'lamps.example',
+  selector: 'sb1',
+  publicKey: 'public',
+  hasDmarc: true,
+  status: 'verified',
+  problem: null,
+  failingSince: null,
+  verifiedAt: NOW,
+  requestedAt: NOW,
+  lastCheckedAt: NOW,
+};
+
+describe('the store’s own address (P7.8.4)', () => {
+  it('is what shoppers’ emails come from, signed with its key', async () => {
+    const { add, counted, own, send, sent } = delivering();
+    own.sender = SENDER;
+    await add('order_confirmation');
+    await send();
+    expect(sent[0]?.sender).toEqual({
+      address: 'hello@lamps.example',
+      domain: 'lamps.example',
+      selector: 'sb1',
+      privateKey: `${STORE}/${SENDER.id}/sealed`,
+    });
+    expect(counted).toEqual(['sent']);
+  });
+
+  it('is not used for staff, nor before it is verified or once its record is gone', async () => {
+    const staff = delivering();
+    staff.own.sender = SENDER;
+    staff.store.staff = [person('ada@example.com', true)];
+    await staff.add('staff_new_order');
+    await staff.send();
+    expect(staff.sent).toHaveLength(1);
+    expect(staff.sent[0]?.sender).toBeUndefined();
+
+    for (const status of ['pending', 'failed'] as const) {
+      const { add, own, send, sent } = delivering();
+      own.sender = { ...SENDER, status };
+      await add('order_confirmation');
+      await send();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.sender).toBeUndefined();
+    }
+  });
+});
 
 describe('sending an email of the log (P4.10.1, P4.10.3)', () => {
   it('happens outside every transaction, under the store’s name, and is recorded', async () => {

@@ -39,6 +39,7 @@ import {
 import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { timeZoneOptions } from '../../../../../stores/regional.ts';
+import { CloseStore } from '../../../../../stores/close-store.tsx';
 import { useCurrentStore } from '../route.tsx';
 
 /** Settings → General (TEN-005, P1.8.5). */
@@ -128,6 +129,7 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
           editable={can(store, 'settings:write')}
         />
       )}
+      <CloseStore api={api} store={store} />
     </div>
   );
 }

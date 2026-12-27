@@ -20,6 +20,7 @@ describe('the public interface of @sb/core', () => {
       'currencyExponent',
       'decimalAmount',
       'decodeTypeId',
+      'describeUserAgent',
       'encodeTypeId',
       'err',
       'handleFromTitle',

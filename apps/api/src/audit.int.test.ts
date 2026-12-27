@@ -17,6 +17,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
+import { liftStaffLimit } from '../test/staff-limit.ts';
 
 type Reply = Awaited<ReturnType<Harness['call']>>;
 
@@ -28,6 +29,7 @@ const system = new pg.Pool({ connectionString: inject('testServices').database.s
 beforeAll(async () => {
   harness = await startHarness();
   merchant = await harness.merchantWithStore('audited');
+  await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
 });
 
 afterAll(async () => {
@@ -42,7 +44,8 @@ beforeEach(async () => {
 });
 
 const AUDITED: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
-  (route) => route.audit !== undefined,
+  // The Platform API's are in console.int.test.ts.
+  (route) => route.audit !== undefined && route.surface === 'admin',
 );
 
 function as(cookie: string) {
@@ -241,6 +244,18 @@ async function customerAddress(): Promise<{ reply: Reply; path: string }> {
     countryCode: 'DE',
   });
   return { reply, path: `${addresses}/${String(reply.body.id)}` };
+}
+
+/** The store on a plan it paid for, which a test cannot do at a bank. */
+async function onPaidPlan(cancelAtPeriodEnd = false): Promise<void> {
+  await system.query(
+    `update platform.subscriptions
+        set status = 'active', billing_interval = 'month', anchor_day = 1,
+            current_period_start = now(), current_period_end = now() + interval '1 month',
+            cancel_at_period_end = $2
+      where store_id = $1`,
+    [merchant.storeUuid, cancelAtPeriodEnd],
+  );
 }
 
 /** Settings of the merchant's store below `/settings` are changed at the version read. */
@@ -604,6 +619,27 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateTaxRate: async () =>
     as(merchant.cookie)('PATCH', (await createTax('BE')).path, { rate: '0.21' }),
   deleteTaxRate: async () => as(merchant.cookie)('DELETE', (await createTax('CZ')).path),
+  changePlan: async () => {
+    const { body } = await as(merchant.cookie)('GET', storePath('/billing'));
+    const planId = (body.plans as { id: string }[]).at(-1)?.id;
+    return as(merchant.cookie)('POST', storePath('/billing/plan'), { planId, interval: 'month' });
+  },
+  cancelSubscription: async () => {
+    await onPaidPlan();
+    return as(merchant.cookie)('POST', storePath('/billing/cancel'));
+  },
+  resumeSubscription: async () => {
+    await onPaidPlan(true);
+    return as(merchant.cookie)('POST', storePath('/billing/resume'));
+  },
+  updateBillingDetails: async () => {
+    const { body } = await as(merchant.cookie)('GET', storePath('/billing/details'));
+    return harness.call('PATCH', storePath('/billing/details'), {
+      cookie: merchant.cookie,
+      headers: { 'if-match': `"${String(body.version)}"` },
+      body: { legalName: 'Audited Lamps GmbH' },
+    });
+  },
   updateTaxSettings: () => changeSettings('taxes', { taxShipping: true }),
   updateInvoiceSettings: () => changeSettings('invoices', { prefix: 'A-' }),
   updateReviewSettings: () => changeSettings('reviews', { requestAfterDays: 10 }),
@@ -724,6 +760,11 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       `/admin/v1/stores/${merchant.storeId}/publishable-keys/${String(body.id)}`,
     );
   },
+  acceptAgreements: async () => {
+    const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
+    const [agreement] = body.agreements as object[];
+    return as(merchant.cookie)('POST', '/admin/v1/agreements', { agreements: [agreement] });
+  },
   updateOrganization: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/organizations/${merchant.organizationId}`, {
       name: 'Audited Lamps Ltd',
@@ -745,6 +786,17 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateProductFeed: () =>
     as(merchant.cookie)('PUT', storePath('/product-feeds/google'), { enabled: true }),
   updateStorefrontSettings: () => changeSettings('storefront', { homeTitle: 'Lamps' }),
+  closeStore: async () => {
+    const closed = await as(merchant.cookie)('POST', storePath('/close'), {
+      confirmation: merchant.handle,
+    });
+    await as(merchant.cookie)('POST', storePath('/reopen'));
+    return closed;
+  },
+  reopenStore: async () => {
+    await as(merchant.cookie)('POST', storePath('/close'), { confirmation: merchant.handle });
+    return as(merchant.cookie)('POST', storePath('/reopen'));
+  },
   launchStore: async () => {
     // A store that was launched before answers as it is: getting one ready is another test's.
     await system.query('update platform.stores set launched_at = now() where id = $1', [
@@ -777,6 +829,14 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const path = customersPath(`/${String(body.id)}/events`);
     return as(merchant.cookie)('POST', path, { message: 'Called about the order' });
   },
+  exportCustomerData: async () => {
+    const { body } = await createAuditedCustomer();
+    return as(merchant.cookie)('POST', customersPath(`/${String(body.id)}/actions/export-data`));
+  },
+  eraseCustomer: async () => {
+    const { body } = await createAuditedCustomer();
+    return as(merchant.cookie)('POST', customersPath(`/${String(body.id)}/actions/erase`));
+  },
   createSegment: () => createAuditedSegment(),
   updateSegment: async () => {
     const { body } = await createAuditedSegment();
@@ -789,6 +849,16 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   deleteSegment: async () => {
     const { body } = await createAuditedSegment();
     return as(merchant.cookie)('DELETE', storePath(`/segments/${String(body.id)}`));
+  },
+  setSenderAddress: () =>
+    as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'hello@lamps.example' }),
+  checkSenderAddress: async () => {
+    await as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'a@lamps.example' });
+    return as(merchant.cookie)('POST', storePath('/sender-address/actions/check'));
+  },
+  removeSenderAddress: async () => {
+    await as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'a@lamps.example' });
+    return as(merchant.cookie)('DELETE', storePath('/sender-address'));
   },
   updateNotificationPreferences: () =>
     as(merchant.cookie)('PUT', storePath('/notifications/preferences'), { newOrder: false }),

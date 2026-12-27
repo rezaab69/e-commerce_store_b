@@ -70,6 +70,61 @@ export const launchStore = defineRoute({
   responses: { 200: Store, 401: Problem, 403: Problem, 404: Problem, 409: Problem },
 });
 
+const CloseStoreRequest = z
+  .strictObject({
+    confirmation: z
+      .string()
+      .min(1)
+      .max(100)
+      .meta({ description: 'The handle of the store, typed by the owner.' }),
+  })
+  .meta({ id: 'CloseStoreRequest' });
+
+export const closeStore = defineRoute({
+  operationId: 'closeStore',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/close',
+  summary: 'Close the store',
+  description:
+    'Takes the storefront offline and asks for no more payments. For 30 days the store can be ' +
+    'reopened and its data read and exported; then its data is deleted, except what the law ' +
+    'requires to be kept. Domains are released at once. 409 while the bank takes a payment for ' +
+    'the plan.',
+  tags: ['Stores'],
+  permission: 'store:close',
+  audit: 'store.closed',
+  stepUp: true,
+  worksWhile: 'suspended',
+  params: z.object({ storeId: StoreId }),
+  body: CloseStoreRequest,
+  responses: {
+    200: Store,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    422: Problem,
+  },
+});
+
+export const reopenStore = defineRoute({
+  operationId: 'reopenStore',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/reopen',
+  summary: 'Reopen a closed store',
+  description:
+    'Within 30 days of closing. The store is `suspended` again when it was, or when it is not ' +
+    'paid for. Domains that were connected must be added again.',
+  tags: ['Stores'],
+  permission: 'store:close',
+  audit: 'store.reopened',
+  worksWhile: 'closed',
+  params: z.object({ storeId: StoreId }),
+  responses: { 200: Store, 401: Problem, 403: Problem, 404: Problem, 409: Problem },
+});
+
 export const getPaymentMode = defineRoute({
   operationId: 'getPaymentMode',
   surface: 'admin',
@@ -99,4 +154,10 @@ export const getPaymentMode = defineRoute({
   },
 });
 
-export const LAUNCH_ROUTES = Object.freeze([getLaunchReadiness, launchStore, getPaymentMode]);
+export const LAUNCH_ROUTES = Object.freeze([
+  getLaunchReadiness,
+  launchStore,
+  closeStore,
+  reopenStore,
+  getPaymentMode,
+]);

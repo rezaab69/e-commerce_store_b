@@ -1,7 +1,7 @@
 // What the discount use cases need (engineering standards §4): the store's discounts and their
 // redemptions through a repository of the open unit of work, and what the catalog knows of the
 // products and collections a discount names, and customers of the segments and customers it is for.
-import type { Clock, IdGenerator, Uuid } from '@sb/core';
+import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { Discount, DiscountState } from '../domain/discount.ts';
 
@@ -85,6 +85,8 @@ interface DiscountAudience {
 }
 
 export interface DiscountDependencies {
+  /** Whether the store's plan has automatic and "buy X, get Y" discounts (`discounts.automatic`). */
+  readonly advanced: () => Promise<Result<void, AppError>>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly discounts: () => DiscountRepository;

@@ -8,6 +8,7 @@ import { userEvent } from '@testing-library/user-event';
 import { App } from '../src/app.tsx';
 import { createAdminQueryClient } from '../src/query-client.ts';
 import { type AppRouter, createAppRouter } from '../src/router.ts';
+import { createStepUp } from '../src/step-up.ts';
 import { type FakeApi, fakeApi } from './fake-api.ts';
 
 export interface RenderedAdmin {
@@ -18,9 +19,16 @@ export interface RenderedAdmin {
 
 export function renderAdmin(path: string, api: FakeApi = fakeApi()): RenderedAdmin {
   const { queryClient, setHandlers } = createAdminQueryClient();
+  const stepUp = createStepUp();
   const history = createMemoryHistory({ initialEntries: [path] });
   const router = createAppRouter(
-    { queryClient, api, setApiErrorHandlers: setHandlers, ids: createUuidV7Generator() },
+    {
+      queryClient,
+      api: stepUp.wrap(api),
+      stepUp,
+      setApiErrorHandlers: setHandlers,
+      ids: createUuidV7Generator(),
+    },
     { history },
   );
   const user = userEvent.setup();

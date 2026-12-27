@@ -8,10 +8,12 @@
 #   storebuilder restart             the live release again, with settings changed in site.env
 #   storebuilder status              what runs, since when, and the last backup
 #   storebuilder check               ask the live release as a shopper and a browser do
+#   storebuilder checkout-page       whether the live checkout has our scripts and headers alone
 #   storebuilder platform <…>        the platform's command line (also: events, flags)
 #   storebuilder backup              a full copy of the database, the uploads and the settings
 #   storebuilder restore <…>         see restore --help
-#   storebuilder logs <service>      follow api, worker, storefront, admin, postgres, edge, …
+#   storebuilder slow-queries        where the database's time goes, since the last look with --reset
+#   storebuilder logs <service>      follow api, worker, storefront, web, admin, platform-admin, postgres, edge, …
 set -euo pipefail
 
 ROOT=${SB_ROOT:-/opt/storebuilder}
@@ -172,6 +174,8 @@ EOF
   put "$run/postgres/archive-wal.sh" 444 <"$HERE/postgres/archive-wal.sh"
 
   put "$run/edge/Caddyfile" 444 <"$HERE/caddy/Caddyfile"
+  open_folder "$run/edge/well-known"
+  security_txt | put "$run/edge/well-known/security.txt" 444
   if [ "$TLS" = internal ]; then
     # Its own authority, for a rehearsal without public names: no browser trusts it.
     printf 'local_certs\nskip_install_trust\n'
@@ -190,6 +194,17 @@ EOF
   done
   chmod -R a+rX,u+w "$run/monitoring"
   alert_routes | put "$run/alertmanager/alertmanager.yaml" 400 65534:65534
+}
+
+# RFC 9116 wants a date within a year. Every deployment and restart moves it on; an alert fires
+# when neither came for ten months (SecurityContactExpires).
+security_txt() {
+  local contact
+  contact=$(site SECURITY_CONTACT "security@$SB_PLATFORM_DOMAIN")
+  printf 'Contact: mailto:%s\n' "$contact"
+  printf 'Expires: %s\n' "$(date -u -d '+11 months' +%Y-%m-%dT%H:%M:%SZ)"
+  printf 'Preferred-Languages: en, fa\n'
+  printf 'Canonical: https://%s/.well-known/security.txt\n' "$SB_PLATFORM_DOMAIN"
 }
 
 # Who hears of an alert: a mailbox through a relay, or, until one is set, the server's own inbox.
@@ -227,8 +242,14 @@ live_routes() { # <slot>
 (live_storefront) {
 	reverse_proxy storefront-$1:3000
 }
+(live_web) {
+	reverse_proxy web-$1:3001
+}
 (live_admin) {
 	reverse_proxy admin-$1:8080
+}
+(live_platform_admin) {
+	reverse_proxy platform-admin-$1:8080
 }
 EOF
 }
@@ -245,6 +266,7 @@ HOST=0.0.0.0
 PLATFORM_DOMAIN=$SB_PLATFORM_DOMAIN
 STORES_DOMAIN=$SB_STORES_DOMAIN
 ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+CONSOLE_URL=https://console.$SB_PLATFORM_DOMAIN
 DATABASE_URL=postgres://sb_runtime:$(secret RUNTIME_PASSWORD)@postgres:5432/storebuilder
 VALKEY_URL=$valkey
 TRUST_PROXY_HOPS=1
@@ -266,7 +288,10 @@ PREVIEW_TOKEN_KEYS=$(secret PREVIEW_TOKEN_KEYS)
 CREDENTIAL_KEYS=$(secret CREDENTIAL_KEYS)
 OTEL_EXPORTER_OTLP_ENDPOINT=http://telemetry:4318
 EOF
-    for name in BOUNCE_ADDRESS BOUNCE_MAILBOX_URL ERROR_TRACKING_DSN; do
+    for name in BOUNCE_ADDRESS BOUNCE_MAILBOX_URL ERROR_TRACKING_DSN BILLING_ZARINPAL_MERCHANT_ID \
+      BILLING_ZARINPAL_MODE BILLING_SELLER_NAME BILLING_SELLER_EMAIL BILLING_SELLER_TAX_ID \
+      BILLING_SELLER_ADDRESS BILLING_SELLER_COUNTRY BILLING_TAX_PERCENT \
+      OIDC_ISSUER OIDC_CLIENT_ID OIDC_CLIENT_SECRET OIDC_NAME; do
       optional=$(site "$name")
       if [ -n "$optional" ]; then printf '%s=%s\n' "$name" "$optional"; fi
     done
@@ -281,6 +306,7 @@ EOF
 APP_ENV=staging
 STORES_DOMAIN=$SB_STORES_DOMAIN
 ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+WEB_URL=https://$SB_PLATFORM_DOMAIN
 STORES_SCHEME=https
 VALKEY_URL=$valkey
 STOREFRONT_SERVICE_KEYS=$(secret STOREFRONT_SERVICE_KEYS)
@@ -294,6 +320,18 @@ EOF
 VITE_API_BASE_URL=/api
 VITE_STORES_DOMAIN=$SB_STORES_DOMAIN
 VITE_STOREFRONT_URL=https://{domain}
+VITE_WEB_URL=https://$SB_PLATFORM_DOMAIN
+VITE_SUPPORT_EMAIL=$(site SUPPORT_EMAIL)
+VITE_STATUS_URL=$(site STATUS_URL)
+EOF
+  put "$env/web.env" <<EOF
+APP_ENV=staging
+WEB_URL=https://$SB_PLATFORM_DOMAIN
+ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+DEMO_URL=https://$SB_STORES_DOMAIN
+TRUST_PROXY_HOPS=1
+SUPPORT_EMAIL=$(site SUPPORT_EMAIL)
+STATUS_URL=$(site STATUS_URL)
 EOF
   put "$env/migrate.env" <<EOF
 MIGRATOR_DATABASE_URL=postgres://sb_migrator:$(secret MIGRATOR_PASSWORD)@postgres:5432/storebuilder
@@ -394,7 +432,7 @@ PROBLEM=
 slot_is_well() { # <slot> <commit>
   local ids id name state restarts health
   ids=$(app "$1" "$2" ps --all --quiet)
-  [ "$(wc -w <<<"$ids")" = 4 ] || { PROBLEM="not every service has a container"; return 1; }
+  [ "$(wc -w <<<"$ids")" = "$(app "$1" "$2" config --services | wc -w)" ] || { PROBLEM="not every service has a container"; return 1; }
   for id in $ids; do
     read -r name state restarts health < <(docker inspect --format \
       '{{index .Config.Labels "com.docker.compose.service"}} {{.State.Status}} {{.RestartCount}} {{if .State.Health}}{{.State.Health.Status}}{{else}}healthy{{end}}' "$id")
@@ -508,7 +546,7 @@ one_at_a_time() {
 
 has_images() {
   local kind
-  for kind in api worker storefront admin; do
+  for kind in api worker storefront web admin platform-admin; do
     docker image inspect "$SB_IMAGE-$kind:$1" >/dev/null 2>&1 || return 1
   done
 }
@@ -520,7 +558,7 @@ deploy() {
   load_site
   step "Images of $commit"
   if ! has_images "$commit"; then
-    for kind in api worker storefront admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
+    for kind in api worker storefront web admin platform-admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
   fi
 
   step "Settings"
@@ -591,7 +629,7 @@ forget_old_releases() {
     kept=$((kept + 1))
     if [ "$kept" -le $((KEEP_RELEASES - 2)) ]; then continue; fi
     rm -rf "${ROOT:?}/releases/$release"
-    for kind in api worker storefront admin release; do
+    for kind in api worker storefront web admin platform-admin release; do
       docker image rm "$SB_IMAGE-$kind:$release" >/dev/null 2>&1 || true
     done
     say "Removed $release"
@@ -631,12 +669,43 @@ in_worker() { # the operators' commands of the live release
   app "$slot" "$commit" exec -T worker node "scripts/$script.ts" "$@"
 }
 
+# Every day, by the timer: the alert reads the answer (PCI DSS 11.6.1).
+checkout_page() {
+  load_site
+  local commit sound=0
+  read -r _ commit <<<"$(live)" || true
+  [ -n "$commit" ] || fail "nothing is live"
+  if task "$commit" tasks.env node tasks/deployed/cli.ts checkout-page; then sound=1; fi
+  printf '%s %s\n' "$sound" "$(date +%s)" >"$STATE/checkout-page"
+  measure
+  [ "$sound" = 1 ]
+}
+
+# Statements have no values in them: pg_stat_statements replaces each by a number.
+slow_queries() {
+  load_site
+  local ask=(platform exec -T postgres psql --username=postgres --dbname=storebuilder --no-psqlrc)
+  "${ask[@]}" --quiet --command 'CREATE EXTENSION IF NOT EXISTS pg_stat_statements'
+  if [ "${1:-}" = --reset ]; then
+    "${ask[@]}" --quiet --command 'SELECT pg_stat_statements_reset()' >/dev/null
+    say "Counting from now"
+    return
+  fi
+  "${ask[@]}" --command "
+    SELECT round(total_exec_time / 1000) AS seconds,
+           round(100 * total_exec_time / sum(total_exec_time) OVER ()) AS percent,
+           calls, round(mean_exec_time::numeric, 1) AS mean_ms, round(max_exec_time) AS max_ms,
+           left(regexp_replace(query, '\\s+', ' ', 'g'), 160) AS query
+      FROM pg_stat_statements
+     ORDER BY total_exec_time DESC LIMIT 20"
+}
+
 logs() {
   load_site
   local slot commit service=${1:-}
   read -r slot commit <<<"$(live)" || true
   case $service in
-    api | worker | storefront | admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
+    api | worker | storefront | web | admin | platform-admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
     '') fail "usage: storebuilder logs <service>" ;;
     *) platform logs --follow --tail 100 "$service" ;;
   esac
@@ -649,6 +718,8 @@ command=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case $command in
   deploy | rollback | restart | status | check | logs | backup | restore | watch) "$command" "$@" ;;
+  checkout-page) checkout_page ;;
+  slow-queries) slow_queries "$@" ;;
   platform) in_worker platform "$@" ;;
   events | flags) in_worker "$command" "$@" ;;
   *)

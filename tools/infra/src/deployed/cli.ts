@@ -1,12 +1,12 @@
 // Entry point of the tasks of a deployment (infra/staging/bin/storebuilder), which runs it in the
-// API's image: `prepare`, `check <commit>`, and `search-key`, which reads the master key from
+// API's image: `prepare`, `check <commit>`, `checkout-page`, and `search-key`, which reads the master key from
 // standard input and says the application key.
 import { text } from 'node:stream/consumers';
 
 import { S3Client } from '@aws-sdk/client-s3';
 
 import { searchKeyValue } from '../search.ts';
-import { checkRelease, prepare } from './check.ts';
+import { checkCheckoutPage, checkRelease, prepare } from './check.ts';
 import { readDeployedEnv } from './env.ts';
 
 const print = (line: string): void => {
@@ -38,7 +38,11 @@ async function main([command, commit]: readonly string[]): Promise<number> {
     await checkRelease(settings, commit, fetch, print);
     return 0;
   }
-  process.stderr.write('Usage: cli.ts prepare | check <commit> | search-key\n');
+  if (command === 'checkout-page') {
+    await checkCheckoutPage(settings, fetch, print);
+    return 0;
+  }
+  process.stderr.write('Usage: cli.ts prepare | check <commit> | checkout-page | search-key\n');
   return 2;
 }
 

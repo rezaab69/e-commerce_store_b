@@ -19,10 +19,11 @@ import { z } from 'zod';
 
 import { type BulkJob, bulkJobsQuery, isBulkJobActive } from '../../../../api.ts';
 import { ExportDialog } from '../../../../bulk/export-dialog.tsx';
+import { StoreExportDialog } from '../../../../bulk/store-export-dialog.tsx';
 import { ImportWizard } from '../../../../bulk/import-wizard.tsx';
 import { isMigration, MigrationChecklist } from '../../../../bulk/migration-checklist.tsx';
 import { STATUS_TONES, useJobText } from '../../../../bulk/job-text.ts';
-import { PERMISSION_OF } from '../../../../bulk/transfer.ts';
+import { mayRun } from '../../../../bulk/transfer.ts';
 import { useDescribeFailure } from '../../../../errors.ts';
 import { ListFailed } from '../../../../lists/list-failed.tsx';
 import { cursorSearchFields, nextPage, previousPage } from '../../../../lists/pages.ts';
@@ -66,6 +67,7 @@ function BulkJobs(): JSX.Element {
   );
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportingAll, setExportingAll] = useState(false);
 
   return (
     <div className="flex flex-col gap-4">
@@ -74,6 +76,16 @@ function BulkJobs(): JSX.Element {
         description={t('description')}
         actions={
           <>
+            {mayRun(store, 'store_export') ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setExportingAll(true);
+                }}
+              >
+                {t('exportStore')}
+              </Button>
+            ) : null}
             <Button
               variant="secondary"
               onClick={() => {
@@ -94,6 +106,7 @@ function BulkJobs(): JSX.Element {
           </>
         }
       />
+      <StoreExportDialog store={store} open={exportingAll} onOpenChange={setExportingAll} />
       <ImportWizard
         store={store}
         kind="product_import"
@@ -274,7 +287,7 @@ function JobActions({ job }: { readonly job: BulkJob }): JSX.Element {
           </a>
         </Button>
       )}
-      {isBulkJobActive(job) && !job.cancelRequested && can(store, PERMISSION_OF[job.kind]) ? (
+      {isBulkJobActive(job) && !job.cancelRequested && mayRun(store, job.kind) ? (
         <Button
           size="sm"
           variant="ghost"

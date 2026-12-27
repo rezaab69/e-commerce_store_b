@@ -18,6 +18,10 @@ describe('the notifications contracts (P4-WP10)', () => {
         permission,
       ]),
     ).toEqual([
+      ['getSenderAddress', 'GET', 'settings:read'],
+      ['setSenderAddress', 'PUT', 'settings:write'],
+      ['checkSenderAddress', 'POST', 'settings:write'],
+      ['removeSenderAddress', 'DELETE', 'settings:write'],
       ['listNotificationTemplates', 'GET', 'settings:read'],
       ['previewNotification', 'GET', 'settings:read'],
       ['previewEmailTemplate', 'POST', 'settings:read'],

@@ -1,12 +1,23 @@
 import { getTableConfig } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vitest';
 
-import { authTokens, sessions, users } from './index.ts';
+import {
+  authTokens,
+  knownDevices,
+  mfaRecoveryCodes,
+  sessions,
+  signIns,
+  userIdentities,
+  userMfa,
+  users,
+} from './index.ts';
+
+const ofAccounts = [knownDevices, mfaRecoveryCodes, signIns, userIdentities, userMfa];
 
 // Column names are the schema's keys; the database's snake_case comes from the connection.
 describe('the identity tables (data model §3)', () => {
   it('are control-plane tables: in the platform schema, with no store column', () => {
-    for (const table of [users, sessions, authTokens]) {
+    for (const table of [users, sessions, authTokens, ...ofAccounts]) {
       const config = getTableConfig(table);
       expect(config.schema).toBe('platform');
       expect(config.columns.map(({ name }) => name)).not.toContain('storeId');
@@ -38,6 +49,25 @@ describe('the identity tables (data model §3)', () => {
   it('allow only the two kinds of emailed token', () => {
     expect(getTableConfig(authTokens).checks.map(({ name }) => name)).toEqual([
       'auth_tokens_kind_check',
+    ]);
+  });
+
+  it('delete what protects an account with the account', () => {
+    for (const table of ofAccounts) {
+      const { foreignKeys } = getTableConfig(table);
+      expect(foreignKeys.map(({ onDelete }) => onDelete)).toEqual(['cascade']);
+    }
+  });
+
+  it('know a browser, a recovery code and an external account once', () => {
+    expect(getTableConfig(knownDevices).uniqueConstraints.map(({ name }) => name)).toEqual([
+      'known_devices_user_id_token_hash_key',
+    ]);
+    expect(getTableConfig(mfaRecoveryCodes).uniqueConstraints.map(({ name }) => name)).toEqual([
+      'mfa_recovery_codes_user_id_code_hash_key',
+    ]);
+    expect(getTableConfig(userIdentities).uniqueConstraints.map(({ name }) => name)).toEqual([
+      'user_identities_issuer_subject_key',
     ]);
   });
 });

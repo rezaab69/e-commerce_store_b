@@ -8,7 +8,7 @@ import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, StorefrontCatalog } from '../catalog/index.ts';
-import { CustomersModule } from '../customers/index.ts';
+import { CustomersModule, PersonalData } from '../customers/index.ts';
 import {
   CartDiscounts,
   DiscountRedemptions,
@@ -32,6 +32,7 @@ import { CartCleanup } from './application/cleanup.ts';
 import { CartLocks } from './application/locks.ts';
 import { PreparedCartLinks, PreparedCarts } from './application/prepared.ts';
 import { ABANDONED_CHECKOUTS_SCHEDULE, CART_SCHEDULED_QUEUE } from './cart.tokens.ts';
+import { cartPersonalData } from './infrastructure/cart-personal-data.ts';
 import { CartAttributions } from './infrastructure/cart-attributions.ts';
 import { OutboxCartEvents } from './infrastructure/cart-events.ts';
 import {
@@ -183,7 +184,11 @@ const linksProvider = {
     PreparedCarts,
   ],
 })
-export class CartModule {}
+export class CartModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('carts', cartPersonalData(units));
+  }
+}
 
 @Injectable()
 class CartWorkerResources implements OnApplicationShutdown {
@@ -238,7 +243,8 @@ class CartWorkerResources implements OnApplicationShutdown {
           abandonedCheckoutsScheduleJob,
           abandonedCheckoutsJob,
           'tenMinutes',
-          { stores, queue, clock },
+          // Nobody is reminded of a cart in a store that is out of service.
+          { stores: stores.inService, queue, clock },
         ),
     },
   ],

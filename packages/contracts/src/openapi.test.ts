@@ -266,6 +266,13 @@ describe('buildOpenApiDocuments', { timeout: 30_000 }, () => {
     const documents = buildOpenApiDocuments([...ROUTE_CONTRACTS, updateSettings], options);
 
     // The registered system and auth routes, plus the admin route of this test.
-    expect(Object.keys(documents)).toEqual(['system', 'auth', 'admin', 'storefront', 'webhooks']);
+    expect(Object.keys(documents)).toEqual([
+      'system',
+      'auth',
+      'admin',
+      'storefront',
+      'platform',
+      'webhooks',
+    ]);
   });
 });

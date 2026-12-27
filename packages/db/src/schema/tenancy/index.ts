@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   index,
+  inet,
   integer,
   jsonb,
   text,
@@ -29,6 +30,8 @@ export const ORGANIZATION_STATUSES = ['active', 'suspended', 'closed'] as const;
 
 /** TEN-006; transitions in system architecture §7.7. */
 export const STORE_STATUSES = ['trial', 'active', 'past_due', 'suspended', 'closed'] as const;
+/** Who can take a store out of service. */
+const STORE_SUSPENDERS = ['billing', 'platform'] as const;
 
 export const STORE_COUNTER_KEYS = ['order_number', 'invoice_number', 'draft_number'] as const;
 
@@ -47,6 +50,8 @@ export const organizations = platformSchema.table(
     billingEmail: citext().notNull(),
     countryCode: text(),
     status: text({ enum: ORGANIZATION_STATUSES }).notNull(),
+    /** Whoever works in its stores has to sign in with a second factor (IDN-009). */
+    mfaRequired: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
@@ -101,6 +106,13 @@ export const stores = platformSchema.table(
     launchedAt: timestamp({ withTimezone: true }),
     closedAt: timestamp({ withTimezone: true }),
     statusChangedAt: timestamp({ withTimezone: true }).notNull(),
+    /**
+     * Who stopped the store: `billing` ends when somebody pays, `platform` only by staff. A store
+     * that was closed keeps it, so that closing and reopening does not lift a suspension.
+     */
+    suspendedBy: text({ enum: STORE_SUSPENDERS }),
+    /** When the data of a closed store was deleted; what the law requires is kept (security §9). */
+    deletedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
@@ -110,6 +122,11 @@ export const stores = platformSchema.table(
       'stores_status_check',
       sql`status in ('trial', 'active', 'past_due', 'suspended', 'closed')`,
     ),
+    check(
+      'stores_suspended_by_check',
+      sql`(suspended_by is null or (suspended_by in ('billing', 'platform') and status in ('suspended', 'closed'))) and (status <> 'suspended' or suspended_by is not null)`,
+    ),
+    check('stores_deleted_at_check', sql`deleted_at is null or status = 'closed'`),
   ],
 );
 
@@ -245,6 +262,41 @@ export const storeCounters = tenantTable(
     check(
       'store_counters_key_check',
       sql`key in ('order_number', 'invoice_number', 'draft_number')`,
+    ),
+  ],
+);
+
+export const LEGAL_AGREEMENTS = ['terms', 'privacy', 'dpa'] as const;
+
+/**
+ * Who accepted which version of a legal document, when and from where (DAT-003): a record for the
+ * platform to show, so it can only be added to, and it outlives nobody's account by accident.
+ */
+export const legalAcceptances = platformSchema.table(
+  'legal_acceptances',
+  {
+    id: uuid().primaryKey(),
+    document: text({ enum: LEGAL_AGREEMENTS }).notNull(),
+    /** The day the text is from. */
+    version: text().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id),
+    /** For whom an owner accepted; `null` for what a person accepts themselves. */
+    organizationId: uuid().references(() => organizations.id),
+    acceptedAt: timestamp({ withTimezone: true }).notNull(),
+    ip: inet(),
+    userAgent: text(),
+  },
+  (table) => [
+    unique('legal_acceptances_user_id_document_version_organization_id_key')
+      .on(table.userId, table.document, table.version, table.organizationId)
+      .nullsNotDistinct(),
+    index('legal_acceptances_organization_id_idx').on(table.organizationId),
+    check('legal_acceptances_document_check', sql`document in ('terms', 'privacy', 'dpa')`),
+    check(
+      'legal_acceptances_organization_check',
+      sql`(document = 'dpa') = (organization_id is not null)`,
     ),
   ],
 );

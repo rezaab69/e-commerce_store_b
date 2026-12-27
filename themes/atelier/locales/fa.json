@@ -1,0 +1,43 @@
+{
+  "stylePresets": {
+    "ivory": "عاج",
+    "ink": "مرکب",
+    "rose": "رز"
+  },
+  "sections": {
+    "splitHero": {
+      "name": "بنر دوبخشی",
+      "settings": {
+        "firstImage": "تصویر اول",
+        "secondImage": "تصویر دوم",
+        "kicker": "سطر بالای عنوان"
+      }
+    },
+    "lookbook": {
+      "name": "لوک‌بوک",
+      "settings": {
+        "products": "محصولات داخل تصویر",
+        "mirrored": "تصویر در سوی دیگر"
+      }
+    },
+    "statement": {
+      "name": "بیانیه",
+      "settings": {
+        "source": "گوینده"
+      }
+    }
+  },
+  "presets": {
+    "season": "فصل تازه",
+    "lookbook": "خرید از روی تصویر"
+  },
+  "placeholders": {
+    "seasonKicker": "فصل تازه",
+    "lookbookHeading": "این استایل را بخرید",
+    "lookbookText": "یک تصویر و محصولاتی را که خریدار در آن می‌بیند انتخاب کنید.",
+    "statement": "یک جمله که بگوید به چه پایبندید."
+  },
+  "theme": {
+    "description": "برای چند محصولِ باداستان، مانند پوشاک، سفال یا زیورآلات: عنوان‌های سریف‌دار، فضای باز و تصویرهای بلند."
+  }
+}

@@ -8,6 +8,7 @@ import type { ApiEnv } from '../../../env.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { SecretBox } from '../../../runtime/security/key-management.ts';
+import { paymentCredentialsContext } from '../../../runtime/security/sealed-contexts.ts';
 import type {
   CredentialVault,
   PaymentEventKind,
@@ -21,6 +22,8 @@ import type {
   PaymentProviders,
   ProviderCredentials,
 } from '../application/provider.ts';
+import type { BillingProvider } from '../../billing/index.ts';
+import { AccountBillingProvider } from './billing-provider.ts';
 import { fakeBank, FakePaymentProvider } from './fake-provider.ts';
 import { ZarinpalProvider } from './zarinpal-provider.ts';
 import { ZibalProvider } from './zibal-provider.ts';
@@ -39,6 +42,28 @@ export function paymentProviders({
   return new Map(providers.map((provider) => [provider.name, provider]));
 }
 
+/** The platform's own account, for what stores pay it (ADR-025); `null` where it has none. */
+export function billingProvider(
+  providers: PaymentProviders,
+  {
+    APP_ENV,
+    BILLING_ZARINPAL_MERCHANT_ID: merchantId,
+    BILLING_ZARINPAL_MODE: mode,
+  }: Pick<ApiEnv, 'APP_ENV' | 'BILLING_ZARINPAL_MERCHANT_ID' | 'BILLING_ZARINPAL_MODE'>,
+): BillingProvider | null {
+  const fake = providers.get('fake');
+  if (APP_ENV === 'test' && fake !== undefined) {
+    return new AccountBillingProvider(fake, {
+      mode: 'test',
+      credentials: { apiKey: 'platform', webhookSecret: 'platform' },
+    });
+  }
+  const zarinpal = providers.get('zarinpal');
+  return zarinpal === undefined || merchantId === undefined
+    ? null
+    : new AccountBillingProvider(zarinpal, { mode, credentials: { merchantId } });
+}
+
 const Credentials = z.record(z.string(), z.string());
 
 /** Sealed for one method of one store: a row's ciphertext opens nowhere else. */
@@ -54,7 +79,10 @@ export class SecretBoxVault implements CredentialVault {
     methodId: Uuid,
     credentials: ProviderCredentials,
   ): Promise<SealedCredentials> {
-    return this.#box.seal(JSON.stringify(credentials), contextOf(storeId, methodId));
+    return this.#box.seal(
+      JSON.stringify(credentials),
+      paymentCredentialsContext(storeId, methodId),
+    );
   }
 
   async open(
@@ -63,13 +91,9 @@ export class SecretBoxVault implements CredentialVault {
     sealed: SealedCredentials,
   ): Promise<ProviderCredentials> {
     return Credentials.parse(
-      JSON.parse(await this.#box.open(sealed, contextOf(storeId, methodId))),
+      JSON.parse(await this.#box.open(sealed, paymentCredentialsContext(storeId, methodId))),
     );
   }
-}
-
-function contextOf(storeId: Uuid, methodId: Uuid): string {
-  return `payment_provider_configs/${storeId}/${methodId}`;
 }
 
 const DEFINITIONS = {

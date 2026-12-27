@@ -126,6 +126,7 @@ export const createPaymentProvider = defineRoute({
   tags,
   permission: 'payments:manage',
   audit: 'payment_provider.created',
+  stepUp: true,
   params: storeParams,
   body: z
     .discriminatedUnion('provider', [
@@ -179,6 +180,7 @@ export const updatePaymentProvider = defineRoute({
   tags,
   permission: 'payments:manage',
   audit: 'payment_provider.updated',
+  stepUp: true,
   params: providerParams,
   body: z
     .strictObject({
@@ -204,6 +206,7 @@ export const deletePaymentProvider = defineRoute({
   tags,
   permission: 'payments:manage',
   audit: 'payment_provider.deleted',
+  stepUp: true,
   params: providerParams,
   responses: { 204: null, ...refusals, 409: Problem },
 });

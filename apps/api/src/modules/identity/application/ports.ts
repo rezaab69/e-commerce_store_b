@@ -16,6 +16,10 @@ export interface User {
   /** PHC string (domain/credentials.ts). */
   readonly passwordHash: string;
   readonly emailVerifiedAt: Date | null;
+  /** Whether an authenticator app is set up and confirmed. */
+  readonly hasSecondFactor: boolean;
+  /** Whether emails may help them along with a new store (P7.9.2). */
+  readonly wantsTips: boolean;
 }
 
 interface NewUser {
@@ -32,6 +36,57 @@ export interface StoredSession extends SessionState {
   readonly userId: Uuid;
   readonly ip: string | null;
   readonly userAgent: string | null;
+  /** The last time the person proved who they are; null for sessions from before it was kept. */
+  readonly authenticatedAt: Date | null;
+  /** When the second factor was given. */
+  readonly mfaAt: Date | null;
+  /** Set while the password was right and the code is awaited: such a session opens nothing. */
+  readonly pendingUntil: Date | null;
+  /** Set for a visit of platform staff to a store, which the session opens and nothing else. */
+  readonly support: {
+    readonly visitId: Uuid;
+    readonly storeId: Uuid;
+    readonly elevated: boolean;
+  } | null;
+}
+
+/** A visit of platform staff to a store's admin (`platform.impersonations`). */
+export interface SupportVisit {
+  readonly id: Uuid;
+  readonly staffUserId: Uuid;
+  readonly storeId: Uuid;
+  readonly reason: string;
+  /** May change things, not only look. */
+  readonly elevated: boolean;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+  readonly codeExpiresAt: Date;
+  readonly codeUsedAt: Date | null;
+  readonly endedAt: Date | null;
+}
+
+export interface SupportVisitRepository {
+  insert(visit: SupportVisit & { readonly codeHash: string }): Promise<void>;
+  find(id: Uuid): Promise<SupportVisit | null>;
+  findByCode(codeHash: string): Promise<SupportVisit | null>;
+  /** False when another request used the code first. */
+  useCode(id: Uuid, now: Date): Promise<boolean>;
+  /** False when the visit had ended already. */
+  end(id: Uuid, now: Date): Promise<boolean>;
+}
+
+/** The store's own audit log, for what the merchant is to know of a visit. */
+export interface MerchantLog {
+  /** Runs `work` in one transaction of the store, which the identity store's transactions join. */
+  inStore<T>(storeId: Uuid, work: () => Promise<T>): Promise<T>;
+  /** Inside `inStore`. */
+  record(entry: {
+    readonly action: 'support_access.started' | 'support_access.ended';
+    readonly staffUserId: Uuid;
+    readonly visitId: Uuid;
+    readonly summary: Readonly<Record<string, string | boolean>>;
+    readonly occurredAt: Date;
+  }): Promise<void>;
 }
 
 export interface StoredEmailedToken {
@@ -52,6 +107,11 @@ export interface UserRepository {
   /** Sets `email_verified_at` unless it is set already. */
   markEmailVerified(id: Uuid, now: Date): Promise<void>;
   recordSignIn(id: Uuid, now: Date): Promise<void>;
+  setPreferences(
+    id: Uuid,
+    preferences: { readonly locale: string; readonly tips: boolean },
+    now: Date,
+  ): Promise<void>;
 }
 
 export interface SessionRepository {
@@ -60,9 +120,13 @@ export interface SessionRepository {
   /** The user's active sessions, most recently used first. */
   listActive(userId: Uuid, now: Date, limit: number): Promise<readonly StoredSession[]>;
   touch(id: Uuid, now: Date): Promise<void>;
+  /** The person proved who they are again, in this session. */
+  confirm(id: Uuid, now: Date, secondFactor: boolean): Promise<void>;
   /** Revokes the user's session `id` if it is active; false when there is none such. */
   revoke(userId: Uuid, id: Uuid, now: Date): Promise<boolean>;
   revokeAll(userId: Uuid, now: Date, except?: Uuid): Promise<void>;
+  /** The session of a support visit. */
+  revokeVisit(visitId: Uuid, now: Date): Promise<void>;
   /** Deletes every session that ended (revoked, idle or expired) before `cutoff`; how many. */
   deleteEndedBefore(cutoff: Date): Promise<number>;
 }
@@ -78,6 +142,88 @@ export interface EmailedTokenRepository {
   retireUnused(userId: Uuid, kind: EmailedTokenKind, now: Date): Promise<void>;
   /** Deletes every token used or expired before `cutoff`; how many. */
   deleteSpentBefore(cutoff: Date): Promise<number>;
+}
+
+/** An authenticator app, set up or waiting for its first code. */
+export interface SecondFactor {
+  readonly userId: Uuid;
+  readonly sealed: SealedSecret;
+  readonly createdAt: Date;
+  readonly confirmedAt: Date | null;
+  readonly lastStep: number | null;
+}
+
+export interface SecondFactorRepository {
+  find(userId: Uuid): Promise<SecondFactor | null>;
+  /** Starts over with a new secret; false when a confirmed one is there. */
+  enroll(factor: Pick<SecondFactor, 'userId' | 'sealed' | 'createdAt'>): Promise<boolean>;
+  /** False when the enrollment of `createdAt` is confirmed already, or was replaced. */
+  confirm(userId: Uuid, createdAt: Date, step: number, now: Date): Promise<boolean>;
+  /** Remembers the step of an accepted code; false when it, or a later one, was used already. */
+  useStep(userId: Uuid, step: number): Promise<boolean>;
+  /** With the recovery codes; false when there was none. */
+  remove(userId: Uuid): Promise<boolean>;
+  replaceRecoveryCodes(
+    userId: Uuid,
+    codes: readonly { readonly id: Uuid; readonly hash: string }[],
+    now: Date,
+  ): Promise<void>;
+  /** False when there is no such unused code. */
+  useRecoveryCode(userId: Uuid, hash: string, now: Date): Promise<boolean>;
+  recoveryCodesLeft(userId: Uuid): Promise<number>;
+}
+
+type SignInOutcome = 'succeeded' | 'wrong_password' | 'wrong_code';
+
+export type SignInMethod = 'password' | 'app_code' | 'recovery_code' | 'external';
+
+export interface SignInRecord {
+  readonly id: Uuid;
+  readonly userId: Uuid;
+  readonly outcome: SignInOutcome;
+  readonly method: SignInMethod;
+  readonly ip: string | null;
+  readonly userAgent: string | null;
+  readonly occurredAt: Date;
+}
+
+export interface SignInRepository {
+  record(signIn: SignInRecord): Promise<void>;
+  find(id: Uuid): Promise<SignInRecord | null>;
+  /** Newest first. */
+  listSince(userId: Uuid, since: Date, limit: number): Promise<readonly SignInRecord[]>;
+  deleteBefore(cutoff: Date): Promise<number>;
+}
+
+export interface DeviceRepository {
+  /** Marks the browser seen now; false when the account was not used from it. */
+  touch(userId: Uuid, tokenHash: string, now: Date): Promise<boolean>;
+  remember(device: {
+    readonly id: Uuid;
+    readonly userId: Uuid;
+    readonly tokenHash: string;
+    readonly now: Date;
+  }): Promise<void>;
+  count(userId: Uuid): Promise<number>;
+  forgetSeenBefore(cutoff: Date): Promise<number>;
+}
+
+/** An account at the external identity provider that opens one here. */
+export interface ExternalAccount {
+  readonly id: Uuid;
+  readonly userId: Uuid;
+  readonly issuer: string;
+  readonly subject: string;
+  readonly email: string;
+  readonly createdAt: Date;
+}
+
+export interface ExternalAccountRepository {
+  find(issuer: string, subject: string): Promise<ExternalAccount | null>;
+  link(account: ExternalAccount): Promise<void>;
+  listFor(userId: Uuid): Promise<readonly ExternalAccount[]>;
+  /** False when it is not the user's. */
+  remove(userId: Uuid, id: Uuid): Promise<boolean>;
 }
 
 /** An account that sign-up has just created. */
@@ -99,7 +245,12 @@ export interface IdentityAuditEntry {
     | 'user.signed_out'
     | 'user.password_reset'
     | 'session.revoked'
-    | 'user.other_sessions_revoked';
+    | 'user.other_sessions_revoked'
+    | 'user.mfa_enabled'
+    | 'user.mfa_disabled'
+    | 'user.recovery_codes_replaced'
+    | 'user.external_account_linked'
+    | 'user.external_account_removed';
   /** The user who acted; null when nobody proved who they are, as in a failed sign-in. */
   readonly actorId: Uuid | null;
   readonly resourceType: 'user' | 'session';
@@ -113,6 +264,11 @@ export interface IdentityRepositories {
   readonly users: UserRepository;
   readonly sessions: SessionRepository;
   readonly tokens: EmailedTokenRepository;
+  readonly secondFactors: SecondFactorRepository;
+  readonly signIns: SignInRepository;
+  readonly devices: DeviceRepository;
+  readonly externalAccounts: ExternalAccountRepository;
+  readonly visits: SupportVisitRepository;
   readonly audit: {
     record(entry: IdentityAuditEntry): Promise<void>;
   };
@@ -154,7 +310,12 @@ type AuthAction =
   | 'verify_email'
   | 'resend_verification'
   | 'forgot_password'
-  | 'reset_password';
+  | 'reset_password'
+  | 'reauthenticate'
+  | 'second_factor'
+  | 'second_factor_hourly'
+  | 'external_sign_in'
+  | 'support_visit';
 
 /** What attempts are counted for: an action from one IP, or on one account (its email). */
 export interface AttemptSubject {
@@ -183,11 +344,59 @@ interface SecretTokens {
   hash(token: string): string;
 }
 
-export type AccountEmailKind = 'verify_email' | 'account_exists' | 'password_reset';
+/** Seals the secrets of authenticator apps (security §8). */
+interface SecretVault {
+  seal(plaintext: string, context: string): Promise<SealedSecret>;
+  open(sealed: SealedSecret, context: string): Promise<string>;
+}
+
+interface SealedSecret {
+  readonly ciphertext: Buffer;
+  readonly keyId: string;
+}
+
+/** What ties a visit to the provider to the browser that began it. */
+export interface ExternalSignInRequest {
+  readonly state: string;
+  readonly nonce: string;
+  readonly codeVerifier: string;
+}
+
+/** What the provider says about the person, its signature checked. */
+export interface ExternalProfile {
+  readonly issuer: string;
+  readonly subject: string;
+  readonly email: string | null;
+  readonly emailVerified: boolean;
+  readonly name: string | null;
+}
+
+/** `ExternalIdentityProvider` of system architecture §13 (IDN-010). */
+export interface ExternalIdentityProvider {
+  /** As the sign-in button names it. */
+  readonly name: string;
+  /** Where to send the browser. */
+  authorizationUrl(request: ExternalSignInRequest): Promise<string>;
+  /** Null when the provider does not vouch for the code. */
+  redeem(
+    code: string,
+    request: Pick<ExternalSignInRequest, 'nonce' | 'codeVerifier'>,
+  ): Promise<ExternalProfile | null>;
+}
+
+export type AccountEmailKind =
+  | 'verify_email'
+  | 'account_exists'
+  | 'password_reset'
+  | 'new_device'
+  | 'mfa_enabled'
+  | 'mfa_disabled'
+  | 'recovery_code_used';
 
 /** Asks the worker to send an account email; the request carries identifiers only. */
 export interface AccountEmailRequests {
-  request(kind: AccountEmailKind, userId: Uuid): Promise<void>;
+  /** `signInId` for the emails that say where and when somebody signed in. */
+  request(kind: AccountEmailKind, userId: Uuid, signInId?: Uuid): Promise<void>;
 }
 
 export interface AccountEmail {
@@ -196,6 +405,7 @@ export interface AccountEmail {
   readonly name: string;
   readonly locale: string;
   readonly link: string;
+  readonly signIn: SignInRecord | null;
 }
 
 export interface AccountEmailSender {
@@ -207,6 +417,7 @@ export interface AccountLinks {
   verifyEmail(token: string): string;
   resetPassword(token: string): string;
   signIn(): string;
+  security(): string;
 }
 
 type Sleep = (milliseconds: number) => Promise<void>;
@@ -219,8 +430,18 @@ export interface IdentityDependencies {
   readonly hasher: PasswordHasher;
   readonly breached: BreachedPasswordChecker;
   readonly bot: BotChallenge;
+  /** Whether an address may make an account, while the platform opens by steps (P7.10.2). */
+  readonly admits: (email: string) => Promise<boolean>;
   readonly limiter: AttemptLimiter;
   readonly tokens: SecretTokens;
+  readonly vault: SecretVault;
+  /** Null when the platform has none. */
+  readonly external: ExternalIdentityProvider | null;
+  /** The same for the platform console, which it sends people back to. */
+  readonly staffExternal: ExternalIdentityProvider | null;
+  readonly merchantLog: MerchantLog;
+  /** The name authenticator apps show for the platform. */
+  readonly productName: string;
   readonly emailRequests: AccountEmailRequests;
   readonly emailSender: AccountEmailSender;
   readonly links: AccountLinks;

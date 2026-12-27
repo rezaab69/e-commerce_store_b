@@ -3,9 +3,9 @@
 // itself, because only a response it makes can carry their status codes (404, 410, 503); a page
 // of the app always answers 200 unless it is not found. They read no cookie, are the same for
 // every visitor, and are kept out of search engines.
-import { textDirection } from '@sb/i18n';
+import { supportedLocale, textDirection } from '@sb/i18n';
 
-import { catalogLocale, translatorFor } from './i18n.ts';
+import { translatorFor } from './i18n.ts';
 import { PLATFORM_PAGE_STATUS, type PlatformPage } from './stores/routing.ts';
 
 const MESSAGE_KEYS = {
@@ -47,7 +47,7 @@ export interface PlatformPageResponse {
 /** The page as a complete response; `locale` is the store's language, `null` for the platform's. */
 export function platformPage(page: PlatformPage, locale: string | null): PlatformPageResponse {
   const t = translatorFor(locale);
-  const lang = catalogLocale(locale);
+  const lang = supportedLocale(locale);
   const title = escapeHtml(t(`${MESSAGE_KEYS[page]}.title`));
   const description = escapeHtml(t(`${MESSAGE_KEYS[page]}.description`));
   const body = `<!doctype html>

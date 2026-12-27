@@ -27,9 +27,9 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 0 | Not started |
+| P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
-| | **Total** | **82** | **51** | |
+| | **Total** | **82** | **56** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2346,82 +2346,169 @@ Goal: the platform charges for itself, is operated safely, and opens to the publ
 
 **Covers:** BIL-001, BIL-006, MED-004 · **Depends on:** P1-WP7 · **Needs decision:** D5 · **Spec:** [Product vision §9][vision]
 
-- [ ] P7.1.1 — Versioned plan catalog managed without a release
-- [ ] P7.1.2 — Enforcement audit: every limit and feature gate wired and tested
-- [ ] P7.1.3 — Usage metering and meters in the admin for storage, staff and products
-- [ ] P7.1.4 — Warnings at 80% and 100%; upgrade prompts at the point of need
-- [ ] Verify — in an upgrade and downgrade matrix, over-limit resources are never deleted
+- [x] P7.1.1 — Versioned plan catalog managed without a release
+- [x] P7.1.2 — Enforcement audit: every limit and feature gate wired and tested
+- [x] P7.1.3 — Usage metering and meters in the admin for storage, staff and products
+- [x] P7.1.4 — Warnings at 80% and 100%; upgrade prompts at the point of need
+- [x] Verify — in an upgrade and downgrade matrix, over-limit resources are never deleted
+
+Notes:
+
+- **The catalog** is `platform.plans`, versioned. `PlanCatalog` publishes a change as a new version, retires the ones before it and tells every process; stores keep the version they have. The database refuses the runtime role any change to a version's price or entitlements. Staff use `pnpm platform plans` until the console (P7-WP4).
+- **Decisions D5 and D6 (2026-12-26):** version 2 of the four plans is in rials, at placeholder prices. Every store was still trialing, so migration `0050` moved the trials to the new version.
+- **Enforcement audit.** Wired before: `stores.max`, `products.max`, `themes.max_instances`, `domains.custom`, `checkout.abandoned_recovery`, `analytics.reports`. Wired here:
+  - `staff.max`: an open invitation holds a place; accepting one is refused, before an account is made, if the plan has shrunk since.
+  - `storage.max_bytes`: uploads under way count from the moment they are announced; an import says that an image does not fit.
+  - `discounts.automatic`: automatic and "buy X, get Y" discounts cannot be created or turned on; those that are on stay, and can be edited and turned off.
+  - `branding.remove_badge`: the storefront, not the theme, shows "Powered by StoreBuilder" under the footer of every other store. It is text; the link comes with the marketing site (P7-WP9).
+  - Nothing to enforce yet: `api.access` (P8 builds what it gates). `support.level` and `transaction_fee_bps` are information.
+- **Meters** cover the five limits, not only storage, staff and products. Each module registers its counter with `UsageMeters`, as with `LaunchChecks`, and counts as its limit does. Limits are checked before the write without a lock, so requests at the same instant can pass one by the few that were under way.
+- **Tests and the demo.** The staff limit is five on the trial's plan. Suites that need more members give their store an override (`test/staff-limit.ts`), and the demo stores, with a member of every role, are seeded on `pro`.
+- **Warnings** show from 80% where something is added (products, media, themes, staff), and the meters are in Settings → Plan, which P7-WP2 extends with billing.
 
 ### P7-WP2 — Subscription billing
 
 **Covers:** BIL-002, BIL-003, BIL-004 · **Depends on:** P7-WP1 · **Needs decision:** D6 · **Spec:** [Architecture §13][arch]
 
-- [ ] P7.2.1 — `BillingProvider` port and reference adapter; plan catalog synchronized to the provider
-- [ ] P7.2.2 — Trial to paid: plan choice and hosted capture of the payment method
-- [ ] P7.2.3 — Upgrade, downgrade with proration, interval change, cancel at period end, reactivate
-- [ ] P7.2.4 — Invoices, receipts, billing details and tax ID; tax on subscription invoices
-- [ ] P7.2.5 — Subscription state from provider notifications (idempotent), with reconciliation
-- [ ] P7.2.6 — Settings → Plan & billing
-- [ ] Verify — journey J9 passes end to end in the provider's test environment
+- [x] P7.2.1 — `BillingProvider` port and reference adapter; plan catalog synchronized to the provider
+- [x] P7.2.2 — Trial to paid: plan choice and hosted capture of the payment method
+- [x] P7.2.3 — Upgrade, downgrade with proration, interval change, cancel at period end, reactivate
+- [x] P7.2.4 — Invoices, receipts, billing details and tax ID; tax on subscription invoices
+- [x] P7.2.5 — Subscription state from provider notifications (idempotent), with reconciliation
+- [x] P7.2.6 — Settings → Plan & billing
+- [x] Verify — journey J9 passes end to end in the provider's test environment
+
+Notes:
+
+- **Decision D6 (2026-12-26, ADR-025):** the platform keeps subscriptions and invoices itself. A renewal is an invoice, made seven days before the period ends and paid by hand on the bank's page through the platform's own Zarinpal merchant ID. No card is stored and nothing is charged by itself.
+- **What the decision changes in the tasks.** P7.2.1: there is no catalog at the provider to synchronize. P7.2.2: the merchant pays the first invoice instead of leaving a payment method. P7.2.5: Zarinpal sends no notifications, so the API asks it when the merchant returns and the worker asks about every payment still open.
+- **Without `BILLING_ZARINPAL_MERCHANT_ID`** the admin shows plans and invoices and says that payments are not possible; nothing changes for the store.
+- **Paid once.** Two requests that settle the same payment are serialized by the subscription's lock, and a payment that is `paid` never changes. A payment for an invoice withdrawn meanwhile is not taken, so the gateway returns it; if it was taken already, it becomes credit.
+- **Tax** is one rate, a setting, for merchants in the platform's own country. **Billing details** belong to the organization; an invoice keeps both sides as they were when it was made. Invoices and receipts are PDFs in English or Persian.
+- **The Verify** ran `e2e/tests/billing.spec.ts` on desktop and mobile against the stand-in for Zarinpal's sandbox (`pnpm --filter @sb/api test-bank`), not Zarinpal's own sandbox.
+- **What follows an unpaid period** is P7-WP3: here a subscription only becomes `past_due`, and the store goes on working.
 
 ### P7-WP3 — Dunning and store lifecycle
 
 **Covers:** BIL-005, TEN-006, TEN-009 · **Depends on:** P7-WP2 · **Spec:** [Security §9][sec]
 
-- [ ] P7.3.1 — Failed payments: retries, emails, banners, a grace period, then `past_due` and `suspended`
-- [ ] P7.3.2 — Suspended behavior: storefront unavailable page; admin limited to billing and export
-- [ ] P7.3.3 — Trial-expiry flow
-- [ ] P7.3.4 — Store closure: export offer, retention window, scheduled deletion, domain release
-- [ ] Verify — lifecycle tests cover every state and reactivation from each
+- [x] P7.3.1 — Failed payments: retries, emails, banners, a grace period, then `past_due` and `suspended`
+- [x] P7.3.2 — Suspended behavior: storefront unavailable page; admin limited to billing and export
+- [x] P7.3.3 — Trial-expiry flow
+- [x] P7.3.4 — Store closure: export offer, retention window, scheduled deletion, domain release
+- [x] Verify — lifecycle tests cover every state and reactivation from each
+
+**Notes:**
+
+- **There is nothing to retry:** decision D6 has no stored cards, so P7.3.1's retries are reminders with the open invoice: three days before a trial ends; a week and a day before a paid period ends; when it is overdue; two days before the store stops; and when it stopped. Each is sent once. A trial has the same grace period of seven days.
+- **Nobody loses a store for want of a way to pay:** while `BILLING_ZARINPAL_MERCHANT_ID` is not set, no subscription ends and nobody is reminded. Migration `0053` gives trials that are over or nearly over 14 new days. Stores that were suspended before it count as suspended by staff.
+- **A store follows its subscription** through `subscription.changed`, moments after a payment and not in its transaction.
+- **Limited to billing and export** (P7.3.2) means that everything can still be read: `worksWhile` on a route contract names the changes that still work, and a test lists them.
+- **What is kept after the deletion** is orders with their lines, payments, refunds, shipments and invoices, for ten years. That period, and which records it covers, needs legal advice with P7.6.1. The store's audit log expires after its 24 months as before.
+- **Domains** were already released on closing (P5-WP7).
+- **The unit tests of `packages/db`** had not been run with P7-WP2; two lists of constraints in them were out of date and are corrected here.
 
 ### P7-WP4 — Platform console
 
 **Covers:** PLT-001, PLT-002, PLT-003, PLT-004, PLT-006, PLT-007 · **Depends on:** P1-WP9 · **Spec:** [Security §13–14][sec]
 
-- [ ] P7.4.1 — `apps/platform-admin` on a separate origin: single sign-on, mandatory MFA, staff roles
-- [ ] P7.4.2 — Search and detail views for organizations, stores and users
-- [ ] P7.4.3 — Actions with recorded reasons: suspend, reinstate, close, extend trial, override entitlements, credits
-- [ ] P7.4.4 — Impersonation: reason, time limit, read-only by default, banner, excluded areas, a record visible to the merchant
-- [ ] P7.4.5 — Abuse-report queue and takedown workflow
-- [ ] P7.4.6 — Theme catalog management; feature-flag management
-- [ ] P7.4.7 — Business metrics dashboard
-- [ ] Verify — journey J10 passes end to end; every console action appears in the audit log
+- [x] P7.4.1 — `apps/platform-admin` on a separate origin: single sign-on, mandatory MFA, staff roles
+- [x] P7.4.2 — Search and detail views for organizations, stores and users
+- [x] P7.4.3 — Actions with recorded reasons: suspend, reinstate, close, extend trial, override entitlements, credits
+- [x] P7.4.4 — Impersonation: reason, time limit, read-only by default, banner, excluded areas, a record visible to the merchant
+- [x] P7.4.5 — Abuse-report queue and takedown workflow
+- [x] P7.4.6 — Theme catalog management; feature-flag management
+- [x] P7.4.7 — Business metrics dashboard
+- [x] Verify — journey J10 passes end to end; every console action appears in the audit log
+
+**Notes:**
+
+- **On an origin of its own:** `CONSOLE_URL`, `http://localhost:5174` in development and `https://console.<PLATFORM_DOMAIN>` on staging. Its image is `platform-admin`, built, scanned and deployed like the admin's. **The ruleset on GitHub must be imported again:** the required checks now include `Container image (platform-admin)`.
+- **Single sign-on** is the provider of P7-WP5 (`OIDC_*`), which has to be linked to the account already and then still needs the authenticator app. None is configured anywhere yet, so staff sign in with their password and code.
+- **The console runs with the rights the API has.** Data model §1.1 had planned the system role for it; no route needed it. Granting and revoking staff therefore stays a command, and the figures are the worker's.
+- **Who reads is on record too:** every route of the console names its audit action, so opening a list is an entry. Nothing is loaded before it is asked for, or the log would tell of pages nobody opened.
+- **An elevated visit** (one that may change things) is for admins only. The merchant reads of a visit, its reason and its end in Settings → Audit log, without the staff member's name.
+- **The abuse queue** is filled by staff. The public way to report, and the signals, are P7-WP8, which writes to the same table.
+- **Retired themes** can no longer be added, and stores that have them keep them; a withdrawn version is not installed any more.
+- **English only:** the console's texts are its own and not part of the language packs.
+- **The figures** are by UTC day, in each currency by itself, counted by the worker each hour for that day and the one before. Days before the first count, and days on which no worker ran, stay empty.
+- **From P7-WP5:** the audit log's export did not escape cells that a spreadsheet reads as formulas, and a browser's name is whatever its sender wrote; corrected here with a test.
+- **From P7-WP1 to P7-WP5:** the database adapters of this phase were missing from the list of files that only integration tests cover, so the unit tests' coverage was under its floor of 80%, which had not been noticed. They are listed now, as those of earlier phases are, and the logic has unit tests.
+- **The line chart** moved from the admin to `@sb/ui`, which both use.
+- **Verify, run on 2026-12-26:** API unit 2,713 tests with coverage over its floor; integration, 2,732 of 2,733 of the API and 58 of `packages/db`, the one failure being a plan that the console's test left behind, corrected and run again with its neighbours (234); admin 565; console 33; `packages/ui` 64. `console.int.test.ts` calls every route of the console and finds its audit entry. Journey J10 is `e2e/tests/console.spec.ts`, which passed on both viewports with axe, with `account-security.spec.ts` and `admin.spec.ts`; the other browser specs and `pnpm test:quality` were not run. The console's image was not built on this machine: its Caddyfile was run with the built files in the same Caddy image, and the staging edge's configuration validated, but the rehearsal of the staging server was not run.
 
 ### P7-WP5 — Account security
 
 **Covers:** IDN-008, IDN-009, IDN-010 · **Depends on:** P1-WP1 · **Spec:** [Security §5][sec]
 
-- [ ] P7.5.1 — Authenticator-app MFA with recovery codes; step-up authentication for sensitive actions
-- [ ] P7.5.2 — Organization-wide MFA requirement
-- [ ] P7.5.3 — Sign-in with an external identity provider
-- [ ] P7.5.4 — Settings → Security: sessions, sign-in history, new-device alerts
-- [ ] P7.5.5 — Settings → Audit log, with filters and export
-- [ ] Verify — MFA bypass attempts fail; the recovery flow is tested
+- [x] P7.5.1 — Authenticator-app MFA with recovery codes; step-up authentication for sensitive actions
+- [x] P7.5.2 — Organization-wide MFA requirement
+- [x] P7.5.3 — Sign-in with an external identity provider
+- [x] P7.5.4 — Settings → Security: sessions, sign-in history, new-device alerts
+- [x] P7.5.5 — Settings → Audit log, with filters and export
+- [x] Verify — MFA bypass attempts fail; the recovery flow is tested
+
+**Notes:**
+
+- **Account security is a page of its own**, opened from the user menu, and not Settings → Security: it belongs to a person, who may work in several stores or in none that is open to them (UX §4). What belongs to the organization, requiring a second factor of everyone, is on Settings → Staff & permissions.
+- **Step-up** is `stepUp` on a route contract. The admin asks for the password or the code once and sends the refused request again (`step-up.ts`), so no screen knows which of its actions these are.
+- **An organization's requirement** closes its stores to whoever has no second factor; it does not sign them out, so that they can set one up.
+- **A password reset keeps the second factor.** Whoever lost the app and the recovery codes is helped by `pnpm platform accounts reset-mfa`, after somebody has checked who they are.
+- **One external provider** for the whole platform, any that speaks OpenID Connect, set with `OIDC_*`; none is set anywhere yet. It was tested against a stand-in that signs its own tokens, not against a real provider. Organizations with providers of their own, and SAML, are not planned before P8.
+- **The bot challenge and the breached-password check** are still the offline ones of P1-WP1.
+- **The first browser** an account is used from after this release is remembered without an email, or everybody would get one.
+- **The audit log** shows the store's own entries and the platform's about the store or its organization. That the platform's staff did something is shown; who of them, from where and their notes are not. Sign-ins are in the account's own history and not in a store's log.
+- **From P7-WP3:** the integration test of the demo seed had not been run with it, and expected trials where the demo stores are now paid for; corrected here with the runbook. Its test helper also broke `pnpm build` of the API; moved to `src/test-support`.
+- **Verify, run on 2026-12-26:** API unit 2,664 and integration 2,648 tests, `packages/db` 214 and 58, admin 568, all passed; the bypass attempts, the simultaneous use of one code and the recovery are in `identity.int.test.ts`. `e2e/tests/account-security.spec.ts` passed on both viewports with axe, and `journeys.spec.ts` on desktop (with a longer time limit on this machine). The other browser specs, `pnpm test:quality` and the storefront were not run.
 
 ### P7-WP6 — Privacy and compliance
 
 **Covers:** CUS-006, DAT-002, DAT-003 · **Depends on:** P6 · **Spec:** [Security §8–10, §17][sec]
 
-- [ ] P7.6.1 — Customer data export and erasure, propagated to search and analytics, audited
-- [ ] P7.6.2 — Full store export as a downloadable archive
-- [ ] P7.6.3 — Retention jobs for every category in the retention table
+- [x] P7.6.1 — Customer data export and erasure, propagated to search and analytics, audited
+- [x] P7.6.2 — Full store export as a downloadable archive
+- [x] P7.6.3 — Retention jobs for every category in the retention table
 - [ ] P7.6.4 — Legal documents with versioned acceptance tracking; sub-processor list
 - [ ] P7.6.5 — PCI evidence pack; data map; legal review of the platform's PCI role
 - [ ] P7.6.6 — Manual accessibility audit of admin, checkout and themes; remediation; accessibility statement
-- [ ] Verify — after erasure, no personal data of the customer remains in the database, the search index or analytics
+- [x] Verify — after erasure, no personal data of the customer remains in the database, the search index or analytics
+
+**Notes:**
+
+- **What a store holds of a person** is registered by each module with `PersonalData` of the customers module, ten sections in all, and one transaction empties or deletes them. Orders placed with the same email without an account are included. The erasure is refused while an order is open or a payment under way, asks for a proof of who asks (`stepUp`) and is audited.
+- **Found by the test that searches every table after an erasure:** answers kept for retries still named the customer (emptied now), and the worker could write an address into the email log while an erasure ran (both hold a lock of the store now, `personal-data-lock.ts`; the interleaving is forced in a test).
+- **Left as they are:** tags that a merchant put on an order, what a payment provider sent (90 days; no adapter in production receives any), import and export files (7 days) and backups (35 days).
+- **Search and analytics:** the search index holds products alone. Visits are kept under a pseudonym that means nothing after two days; the erasure cuts the visit from the order it led to.
+- **`docs/compliance/data-map.md` is tested:** every column tagged `pii` is in it, and nothing else. 31 columns got the tag that they lacked.
+- **The archive of a store** is a kind of bulk job, so it has the cap, the progress, the links and the 7 days of every export. It is no snapshot: each page is read in a transaction of its own. The tables of all modules are read in one place, `system/store-archive.ts`, where a test has every tenant table decided and no secret in it.
+- **Retention** (`scheduled.retention`): the months of the audit logs, the outbox and the visits, which were made but never dropped, and sessions of staff, invitations, handled events and preview links. The table of security §9 said 90 days for messages of the contact form; 30 days is what the contract and P5-WP6 have, and the document was wrong.
+- **P7.6.4 is built, and open for its texts:** six documents in English, drafts that say so on every page (`legalTextsAreDrafts`). Everybody accepts the terms and the privacy policy, an owner the data-processing agreement, before the admin opens; records can only be added. Open: counsel, the name and address of the operator, the names of the hosting provider and the email relay.
+- **P7.6.5 is written, and open for its review:** [PCI evidence](../compliance/pci-evidence.md) with three questions for counsel, [data map](../compliance/data-map.md). Open too: scans by an approved vendor, which need a public staging.
+- **P7.6.6 is not done:** the audit needs people with assistive technology. The list of what they have to do and a draft of the statement are in [the accessibility statement](../compliance/accessibility-statement.md).
+- **Verify, run on 2026-12-27:** API unit 2,741 tests with coverage over its floor and integration 2,771 in 55 files, `packages/db` 214 and 58, contracts 350, i18n 4,495, all passed; admin 578 of 581, the three corrected and run again with their files (38). The erasure's search through every table, the index and the visits is `personal-data.int.test.ts`. API and admin builds passed; the admin's initial JavaScript is 287.2 of 300 kB. The browser specs, `pnpm test:quality`, the storefront's tests and the console's were not run.
 
 ### P7-WP7 — Reliability and performance hardening
 
 **Depends on:** P6 · **Spec:** [Infrastructure §9–12][infra] · [Testing §8][test]
 
 - [ ] P7.7.1 — Load and soak tests at design capacity (NFR-SCAL-01, NFR-SCAL-02); capacity report
-- [ ] P7.7.2 — Noisy-neighbor tests; per-store limits tuned
-- [ ] P7.7.3 — Autoscaling; connection pooling; index review; slow-query monitoring; read replica for reports
+- [x] P7.7.2 — Noisy-neighbor tests; per-store limits tuned
+- [x] P7.7.3 — Autoscaling; connection pooling; index review; slow-query monitoring; read replica for reports
 - [ ] P7.7.4 — Restore and disaster-recovery drills meeting the recovery objectives
 - [ ] P7.7.5 — Fault-injection day covering every dependency
 - [ ] P7.7.6 — SLO dashboards, burn-rate alerts, round-the-clock on-call, incident process, public status page
 - [ ] P7.7.7 — All runbooks written and exercised
 - [ ] Verify — SLOs are met for 30 consecutive days during the beta
+
+**Notes:**
+
+- **What is open needs servers and people.** P7.7.1: the runs exist (`pnpm load:checkout`, `load:noisy`, `load:soak`, `load:storefront`), but the only machine measured is small and shared, so the design capacity is **not demonstrated**; the [capacity report](../operations/load-baseline.md#capacity-report) says what was. P7.7.4: restores are rehearsed on one machine (`infra/staging/rehearse.sh`), not on staging. P7.7.5: the tests cover the database, Valkey, search, payment providers and the mail server; storage and the worker, and the day itself, are drills on staging. P7.7.6: the dashboard, the burn-rate alerts and the incident process exist; who is on call and where the status page lives are for the owner. P7.7.7: every runbook is written; they are not exercised. All of it is in [go-live](../operations/go-live.md#2-drills-before-the-opening).
+- **A busy store took the others with it** (P7.7.2, found by the first run of `load:noisy`): the requests that its rate limit allows held every database connection. A store now holds at most half of a process's (`StoreShares`): beside a flood, another store's p95 went from 3.9 s to 0.24 s; 0.2 s is the target.
+- **A connection that PostgreSQL ends inside a transaction, between two queries, ended the whole process**, as a failover would. Every connection's errors are listened to now (`connection.int.test.ts`).
+- **Each failover could cost connections for good**: drizzle-orm 0.45 sends `begin` before the `try` that gives a connection back, so one that broke just then never returned to the pool. `drizzleOf` in `@sb/db` takes and gives back the connection itself.
+- **A search engine that is too slow could end the API's process**: its client aborts with a symbol, which the tracing SDK cannot put into a text. Every span now takes any thrown value (`SafeExceptionProcessor` in `@sb/telemetry`).
+- **Publishing the outbox again after the queues were lost** (infrastructure §10) did not work: each event waited for the one before it, which was lost too. `pnpm events republish <hours>` starts the streams again as well.
+- **P7.7.3 as built:** pools, a time limit on statements, `storebuilder slow-queries`, and the review of the indexes, which added none. Autoscaling, a pooler and a read replica are not built, with what would change that, in infrastructure §11 (one server, ADR-023).
 
 ### P7-WP8 — Security hardening and trust & safety
 
@@ -2429,21 +2516,46 @@ Goal: the platform charges for itself, is operated safely, and opens to the publ
 
 - [ ] P7.8.1 — Independent penetration test; critical and high findings fixed
 - [ ] P7.8.2 — WAF and bot rules tuned from beta data; denial-of-service runbook
-- [ ] P7.8.3 — Acceptable-use policy, abuse signals and a report channel
-- [ ] P7.8.4 — Email deliverability: SPF, DKIM and DMARC for platform domains; custom sender domains with verification; bounce and complaint monitoring
-- [ ] P7.8.5 — Secret-rotation drill; least-privilege review; disclosure policy and `security.txt`
+- [x] P7.8.3 — Acceptable-use policy, abuse signals and a report channel
+- [x] P7.8.4 — Email deliverability: SPF, DKIM and DMARC for platform domains; custom sender domains with verification; bounce and complaint monitoring
+- [x] P7.8.5 — Secret-rotation drill; least-privilege review; disclosure policy and `security.txt`
 - [ ] Verify — the penetration-test report has no open critical or high findings
+
+**Notes:**
+
+- **P7.8.1 is not done:** it needs a tester from outside and a staging that they can reach. What they should look at first is security §4 and the open findings of its §8.
+- **P7.8.2:** the runbook for a flood of requests is written ([incidents](../operations/incidents.md)). The limits are those of the application and the edge; there is no hosted firewall (decision of 2026-11-22). Tuning needs the traffic of a beta.
+- **Reports** come from three places into one queue, which says which: staff, everybody (`/report-abuse` of the admin) and the platform's own hourly signals. A signal is never proof and stops nobody. The lists of borrowed names and throwaway mailboxes are short ones of ours, in `system/suspicion.ts`.
+- **A sender address of one's own asks for one DNS record**, not for SPF: the record of the DKIM key proves the domain and signs the email, and the envelope stays the platform's, where returned emails are read. The advised DMARC record is not required.
+- **It was tested without the internet:** the signature is checked against the published key as a mail server does it, and DNS answers are made up. No email was sent from a real domain yet; that is part of going live.
+- **A complaint withdraws the consent to marketing** (`complaint`, a new source of consent). Many large providers send complaints only to senders who registered with them.
+- **The rotation of `CREDENTIAL_KEYS` had no middle step:** nothing sealed old secrets again, so the old key could never go. `pnpm platform secrets rotate` does, and `key-rotation.int.test.ts` is the drill: a new key, everything sealed again, and the old one not needed. On the server it was not run.
+- **The payment page's alert** that the PCI evidence left open (11.6.1) is `checkout-page` in `tools/infra`, run each night and after a release.
+- **The [least-privilege review](../compliance/access-review.md)** has two open findings before launch: a credential of its own for imgproxy, and the names of the people with access.
+- **Checked (2026-12-27):** the API's whole integration suite 2,815 of 2,815, the database's 58 of 58; unit tests of the API 2,789 of 2,789 (coverage: functions 80.09%, lines 86.1%), the admin 585, the storefront 536, the console 33, contracts 350, i18n 4,554, db 215, `tools/infra` 90, `tools/ci` 107; the type check of every package, the dependency rules, knip, ESLint and Prettier; the API's build; the alert rules with their tests; the admin's initial JavaScript at 291.8 kB of 300. The jobs `scheduled.trust_signals` and the key rotation are covered by integration tests alone, so they are left out of the unit floor like the other system jobs.
+- **Not run:** the browser specs, `pnpm test:quality`, and `checkout-page` against a deployed storefront. **Open:** P7.8.1, P7.8.2 and the Verify, which need a tester from outside and the traffic of a beta.
 
 ### P7-WP9 — Marketing site, help center and language packs
 
 **Covers:** I18N-003, PLT-008 · **Depends on:** P5 · **Needs decision:** D1, D4, D5 · **Spec:** [UX §2][ux]
 
-- [ ] P7.9.1 — `apps/web`: home, features, pricing, themes, legal pages
-- [ ] P7.9.2 — Sign-up funnel instrumentation; onboarding email sequence
-- [ ] P7.9.3 — Help center covering every GA feature; contextual help links; support channel
-- [ ] P7.9.4 — Language packs for admin, themes and emails for the launch market; translation workflow
-- [ ] P7.9.5 — Announcements in the admin; public status page linked
+- [x] P7.9.1 — `apps/web`: home, features, pricing, themes, legal pages
+- [x] P7.9.2 — Sign-up funnel instrumentation; onboarding email sequence
+- [x] P7.9.3 — Help center covering every GA feature; contextual help links; support channel
+- [x] P7.9.4 — Language packs for admin, themes and emails for the launch market; translation workflow
+- [x] P7.9.5 — Announcements in the admin; public status page linked
 - [ ] Verify — the funnel dashboard is live; documentation covers all GA features
+
+**Notes:**
+
+- **The site** (`apps/web`, port 3001) is a Next.js process of its own without a session, a cookie or a script from elsewhere. Plans and themes come from the API (`GET /auth/v1/plans`, `/auth/v1/themes`), kept for five minutes and longer while the API is away, so the prices are those of `pnpm platform plans publish`. The badge under a store's footer leads to it (`WEB_URL` of the storefront).
+- **The funnel** counts visits and opened sign-up pages by day in Valkey, without anything about who it was; from the account on, it is read from the database. The console's first page shows it, with the cohort of the last 30 days.
+- **Onboarding emails** are four (`welcome`, `first_product`, `launch`, `first_order`), each once per store, only while it is still true, only to a verified owner who did not say no. A link at their end stops them without signing in; Account security starts them again.
+- **The help center** has 41 articles, in English and Persian (`apps/web/content/help/`). The list is in `@sb/i18n/help`: a page of a store in the admin without an article, or an article in one language alone, fails a test. The support address and the status page are settings (`VITE_SUPPORT_EMAIL`, `VITE_STATUS_URL`): without them the help menu leaves them out.
+- **Persian** covers the admin, the storefront's pages, emails, policies, sample data, the three themes (`base` 1.14.0, `atelier` and `bazaar` 1.2.0), the legal drafts, the site and the help center. The console stays in English. It was written by the developer and not read by a native speaker: that review is in [go-live](../operations/go-live.md). How translations are kept: [translation workflow](../engineering/05-translation.md), `pnpm i18n:changed`.
+- **An account's language** is what it chose, and wins over the browser's. A locale such as `fa-IR` now finds the catalog of its language everywhere (`supportedLocale`); before, emails compared the whole tag.
+- **Checks** (2026-12-27): API unit 2,808 and integration 2,829, database integration 58, admin 602, storefront 536, site 34, console 36, texts 4,594, all passing; the admin's first load is 294.1 of 300 kB, with Persian fetched only when it is asked for; the storefront within its JavaScript budget on every template; every theme's templates and sections through axe in both directions. The browser specs pass on desktop; on a phone's size those of the site, the admin and the journeys were run. **Not run:** the visual baselines, Lighthouse, the editor's timings, and the build of the site's image, which the pipeline does.
+- **Verify is open** for one thing: the documentation covers every feature, but nobody who speaks Persian natively has read it. The funnel is live in the console and is tested; it has no real visitors yet.
 
 ### P7-WP10 — General availability
 
@@ -2454,6 +2566,12 @@ Goal: the platform charges for itself, is operated safely, and opens to the publ
 - [ ] P7.10.3 — Launch watch for 72 hours; daily review for two weeks
 - [ ] P7.10.4 — Post-launch review; re-baseline P8 and P9
 - [ ] Verify — every M3 gate criterion is met and recorded
+
+**Notes:**
+
+- **Everything that opens the platform by steps is built; the opening itself is the owner's.** The flag `sign_up_by_invitation` closes sign-up to everybody but the invited, by password and by the identity provider alike; others join a waiting list on the admin's sign-up page; the console's Waitlist invites the next so many or one address, and each gets an email. Whom a merchant invites to a store gets in too.
+- [Go-live](../operations/go-live.md) holds the plan: what people have to do, the drills, the steps with their conditions, the kill switches, and the watch of the first weeks. The conditions and numbers in it are a proposal for the owner to agree to.
+- No task is ticked: the go-live checklist needs its evidence, the cohorts need merchants, and the watch and the review come after the opening. What the repository can show of the gate is in the [roadmap §4][roadmap].
 
 ---
 
@@ -2548,7 +2666,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 - [ ] Every must-have requirement of P1–P7 is done, or waived with a recorded reason
 - [ ] Journeys J1 to J10 pass end to end on the production configuration
 - [ ] Usability targets are met (NFR-USAB-01)
-- [ ] Three themes pass the quality matrix
+- [x] Three themes pass the quality matrix — `e2e/quality/themes.quality.ts`, in every pull request
 - [ ] Pricing, plans and trial length are configured (decision D5)
 
 ### Engineering
@@ -2562,7 +2680,7 @@ Completed in P7-WP10. Every item needs evidence — a link to a report, a dashbo
 
 - [ ] Penetration test: no open critical or high findings
 - [ ] Threat model reviewed; isolation suite complete for every tenant route
-- [ ] MFA is available to merchants and enforced for platform staff
+- [x] MFA is available to merchants and enforced for platform staff — P7-WP5; `apps/api/src/system/console/console.int.test.ts`
 - [ ] Legal documents are published, acceptance is tracked, sub-processors are listed
 - [ ] Privacy tooling works end to end; retention jobs are running
 - [ ] PCI evidence pack is complete

@@ -3,7 +3,7 @@
 # runs as an unprivileged user, starts with nothing but its documented settings, and answers.
 # Placeholder addresses point at closed ports: readiness would fail, liveness must not.
 #
-# Usage: smoke-test-image.sh <api|worker|storefront|admin> <image>
+# Usage: smoke-test-image.sh <api|worker|storefront|admin|platform-admin|web> <image>
 set -euo pipefail
 
 kind="$1"
@@ -124,6 +124,22 @@ case "$kind" in
       echo "a missing file answered ${status}, expected 404" >&2
       exit 1
     fi
+    ;;
+  platform-admin)
+    docker run --detach --name "$name" --publish 127.0.0.1:8080:8080 --cap-drop ALL "$image"
+    wait_for http://127.0.0.1:8080/healthz
+    curl --silent --fail http://127.0.0.1:8080/stores/any | grep -F '<div id="root">'
+    curl --silent --head http://127.0.0.1:8080/ | grep -i "^content-security-policy: default-src 'self'"
+    ;;
+  web)
+    docker run --detach --name "$name" --publish 127.0.0.1:3001:3001 --cap-drop ALL \
+      --env WEB_URL=https://storebuilder.example --env API_URL=http://127.0.0.1:1 \
+      --env ADMIN_URL=https://admin.storebuilder.example \
+      --env DEMO_URL=https://stores.storebuilder.example "$image"
+    wait_for http://127.0.0.1:3001/healthz
+    # Without the API, the pages still answer; the help center's articles are in the image.
+    curl --silent --fail http://127.0.0.1:3001/en/pricing | grep -F '<html lang="en"'
+    curl --silent --fail http://127.0.0.1:3001/fa/help/products | grep -F 'dir="rtl"'
     ;;
   *)
     echo "unknown image kind: ${kind}" >&2

@@ -7,6 +7,7 @@ import { type Entitlements, ROLE_DEFINITIONS, ROLE_KEYS } from '@sb/contracts';
 import {
   appError,
   createUuidV7Generator,
+  err,
   type IdGenerator,
   type ManualClock,
   manualClock,
@@ -79,6 +80,7 @@ class InMemoryTenancyStore implements TenancyStore {
   readonly trials: Uuid[] = [];
   readonly events: TenancyEvent[] = [];
   readonly audited: TenancyAuditEntry[] = [];
+  readonly accepted: Parameters<TenancyRepositories['agreements']['accept']>[0][] = [];
   readonly #repositories: TenancyRepositories;
 
   constructor(ids: IdGenerator) {
@@ -108,7 +110,9 @@ class InMemoryTenancyStore implements TenancyStore {
       storeId,
       organizationId: store.organizationId,
       organizationRole: this.#roleOf(store.organizationId, userId),
+      mfaRequired: this.organizations.get(store.organizationId)?.mfaRequired ?? false,
       storeRole: this.roles.find((role) => role.id === roleId) ?? null,
+      storeStatus: store.status,
     };
   }
 
@@ -176,6 +180,7 @@ class InMemoryTenancyStore implements TenancyStore {
               ...row,
               ...(changes.name === undefined ? {} : { name: changes.name }),
               ...(changes.billingEmail === undefined ? {} : { billingEmail: changes.billingEmail }),
+              ...(changes.mfaRequired === undefined ? {} : { mfaRequired: changes.mfaRequired }),
               ...(changes.countryCode === undefined ? {} : { countryCode: changes.countryCode }),
             });
           }
@@ -232,6 +237,8 @@ class InMemoryTenancyStore implements TenancyStore {
           this.storeMembers.push({ storeId, userId, roleId, joinedAt: now });
           return Promise.resolve(true);
         },
+        count: (storeId) =>
+          Promise.resolve(this.storeMembers.filter((row) => row.storeId === storeId).length),
         find: (storeId, userId) => {
           const row = this.storeMembers.find(
             (member) => member.storeId === storeId && member.userId === userId,
@@ -299,6 +306,11 @@ class InMemoryTenancyStore implements TenancyStore {
               .toSorted(newestFirst)
               .filter((row) => after === null || newestFirst(row, after) > 0)
               .slice(0, limit),
+          ),
+        countOpen: (storeId) =>
+          Promise.resolve(
+            [...this.invitations.values()].filter((row) => row.storeId === storeId && isOpen(row))
+              .length,
           ),
         renew: (id, expiresAt) => this.#updateOpen(id, (row) => ({ ...row, expiresAt })),
         setToken: (id, tokenHash, sentAt) =>
@@ -368,8 +380,8 @@ class InMemoryTenancyStore implements TenancyStore {
           ),
       },
       billing: {
-        startTrial: (storeId) => {
-          if (!trials.includes(storeId)) trials.push(storeId);
+        startTrial: ({ id }) => {
+          if (!trials.includes(id)) trials.push(id);
           return Promise.resolve();
         },
       },
@@ -393,6 +405,26 @@ class InMemoryTenancyStore implements TenancyStore {
         record: (event) => {
           events.push(event);
           return Promise.resolve();
+        },
+      },
+      agreements: {
+        listAccepted: (userId, organizationIds) =>
+          Promise.resolve(
+            this.accepted.filter(({ organizationId, userId: by }) =>
+              organizationId === null ? by === userId : organizationIds.includes(organizationId),
+            ),
+          ),
+        accept: (agreement) => {
+          const { accepted } = this;
+          const isNew = !accepted.some(
+            ({ document, organizationId, userId, version }) =>
+              document === agreement.document &&
+              version === agreement.version &&
+              organizationId === agreement.organizationId &&
+              userId === agreement.userId,
+          );
+          if (isNew) accepted.push(agreement);
+          return Promise.resolve(isNew);
         },
       },
       audit: {
@@ -707,7 +739,7 @@ export interface TenancyTestbed {
   /** Invitation emails sent. */
   readonly sent: InvitationEmail[];
   /** What the fake billing module answers: `stores.max` of every organization. */
-  readonly plan: { storesMax: number | null };
+  readonly plan: { storesMax: number | null; staffMax: number };
 }
 
 /** The entitlements the fake billing module gives every store. */
@@ -745,13 +777,22 @@ export function tenancyTestbed(start = '2026-11-22T10:00:00.000Z'): TenancyTestb
   const settings = new InMemoryStoreSettings();
   const requested: Uuid[] = [];
   const sent: InvitationEmail[] = [];
-  const plan: { storesMax: number | null } = { storesMax: 3 };
+  const plan: { storesMax: number | null; staffMax: number } = {
+    storesMax: 3,
+    staffMax: 5,
+  };
   return {
     deps: {
       store,
       settings: () => settings.repository(),
       entitlements: {
         organizationStoreLimit: () => Promise.resolve(plan.storesMax),
+        assertWithinLimit: (_storeId, _key, used, adding = 1) =>
+          Promise.resolve(
+            used + adding <= plan.staffMax
+              ? ok(undefined)
+              : err(appError('plan_limit_exceeded', 'The plan has no room for more staff.')),
+          ),
         forStores: (storeIds) =>
           Promise.resolve(new Map(storeIds.map((id) => [id, { values: TEST_ENTITLEMENTS }]))),
       },

@@ -131,3 +131,81 @@ tests:
             exp_annotations:
               summary: Only 5% of the memory is free.
               runbook: docs/operations/staging.md#something-does-not-answer
+
+  - name: a checkout that changed pages, and so does one that nobody looked at
+    interval: 5m
+    input_series:
+      - { series: 'sb_checkout_page_sound', values: '1x108 0x200' }
+      - { series: 'sb_checkout_page_checked_timestamp_seconds', values: '0x108 36000x200' }
+    alert_rule_test:
+      - eval_time: 8h
+        alertname: CheckoutPageChanged
+      - eval_time: 12h
+        alertname: CheckoutPageChanged
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The live checkout is not the page we made, or was not looked at.
+              runbook: docs/operations/staging.md#the-checkout-changed
+
+  - name: a checkout that was sound two days ago and not looked at since
+    interval: 5m
+    input_series:
+      - { series: 'sb_checkout_page_sound', values: '1x720' }
+      - { series: 'sb_checkout_page_checked_timestamp_seconds', values: '0x720' }
+    alert_rule_test:
+      - eval_time: 48h
+        alertname: CheckoutPageChanged
+      - eval_time: 55h
+        alertname: CheckoutPageChanged
+        exp_alerts:
+          - exp_labels: { severity: page }
+            exp_annotations:
+              summary: The live checkout is not the page we made, or was not looked at.
+              runbook: docs/operations/staging.md#the-checkout-changed
+
+  - name: a security contact that ends soon opens a ticket
+    interval: 5m
+    input_series:
+      - { series: 'sb_security_contact_expires_timestamp_seconds', values: '2635200x480' }
+    alert_rule_test:
+      - eval_time: 5h
+        alertname: SecurityContactExpires
+      - eval_time: 30h
+        alertname: SecurityContactExpires
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: security.txt expires within a month.
+              runbook: docs/operations/staging.md#the-security-contact-expires
+
+  - name: email that comes back, and email that people call spam
+    interval: 5m
+    input_series:
+      - { series: 'sb_notifications_emails_total{outcome="sent"}', values: '0+12x2400' }
+      - { series: 'sb_notifications_emails_total{outcome="bounced"}', values: '0+2.4x2400' }
+      - { series: 'sb_notifications_emails_total{outcome="complained"}', values: '0+0.12x2400' }
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: EmailComesBack
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 20% of the emails of a day came back.
+              runbook: docs/operations/email-delivery.md#many-emails-come-back
+      - eval_time: 180h
+        alertname: EmailComplaints
+        exp_alerts:
+          - exp_labels: { severity: ticket }
+            exp_annotations:
+              summary: 1% of the emails of a week were called spam.
+              runbook: docs/operations/email-delivery.md#people-call-our-email-spam
+
+  - name: a few emails that come back are nobody's business
+    interval: 5m
+    input_series:
+      - { series: 'sb_notifications_emails_total{outcome="sent"}', values: '0+0.1x400' }
+      - { series: 'sb_notifications_emails_total{outcome="refused"}', values: '0+0.05x400' }
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: EmailComesBack

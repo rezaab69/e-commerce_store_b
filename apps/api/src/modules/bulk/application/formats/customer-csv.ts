@@ -59,7 +59,15 @@ export function customerHeader(
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const PHONE = /^(?:\+?[0-9 ().-]*[0-9])?$/;
-const SOURCES = ['checkout', 'account', 'newsletter', 'admin', 'import', 'email_link'] as const;
+const SOURCES = [
+  'checkout',
+  'account',
+  'newsletter',
+  'admin',
+  'import',
+  'email_link',
+  'complaint',
+] as const;
 
 /** The longest text of each column, as the API takes it (`@sb/contracts` customers). */
 const LIMITS: Readonly<Partial<Record<CustomerColumn, number>>> = Object.freeze({

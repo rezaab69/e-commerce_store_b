@@ -22,6 +22,8 @@ export interface Formatters {
   readonly timeZone: string;
   /** An amount of money, exactly: from its integer minor units, never through a float. */
   money(value: Money): string;
+  /** The same for a price list: without the fraction of a whole amount, `$49` for `$49.00`. */
+  price(value: Money): string;
   number(value: number, options?: NumberOptions): string;
   /** The calendar date of an instant in the time zone. */
   date(value: Date, style?: DateStyle): string;
@@ -39,11 +41,15 @@ export function createFormatters({ locale, timeZone }: FormatterOptions): Format
   // Fail on a bad locale or time zone now rather than at the first date displayed.
   new Intl.DateTimeFormat(locale, { timeZone });
 
-  const currencyFormats = new Map<CurrencyCode, Intl.NumberFormat>();
+  const currencyFormats = new Map<string, Intl.NumberFormat>();
   const dateFormats = new Map<string, Intl.DateTimeFormat>();
 
-  function currencyFormat(currency: CurrencyCode): Intl.NumberFormat {
-    let format = currencyFormats.get(currency);
+  function currencyFormat(
+    currency: CurrencyCode,
+    trailingZeroDisplay: 'auto' | 'stripIfInteger',
+  ): Intl.NumberFormat {
+    const key = `${currency} ${trailingZeroDisplay}`;
+    let format = currencyFormats.get(key);
     if (format === undefined) {
       const exponent = currencyExponent(currency);
       format = new Intl.NumberFormat(locale, {
@@ -51,8 +57,9 @@ export function createFormatters({ locale, timeZone }: FormatterOptions): Format
         currency,
         minimumFractionDigits: exponent,
         maximumFractionDigits: exponent,
+        trailingZeroDisplay,
       });
-      currencyFormats.set(currency, format);
+      currencyFormats.set(key, format);
     }
     return format;
   }
@@ -71,13 +78,14 @@ export function createFormatters({ locale, timeZone }: FormatterOptions): Format
     return format;
   }
 
+  const written = ({ amount, currency }: Money, zeros: 'auto' | 'stripIfInteger'): string =>
+    currencyFormat(currency, zeros).format(toDecimalString(amount, currencyExponent(currency)));
+
   return Object.freeze({
     locale,
     timeZone,
-    money: (value: Money) =>
-      currencyFormat(value.currency).format(
-        toDecimalString(value.amount, currencyExponent(value.currency)),
-      ),
+    money: (value: Money) => written(value, 'auto'),
+    price: (value: Money) => written(value, 'stripIfInteger'),
     number: (value: number, options?: NumberOptions) =>
       new Intl.NumberFormat(locale, options).format(value),
     date: (value: Date, style: DateStyle = 'medium') => dateFormat(style, false).format(value),

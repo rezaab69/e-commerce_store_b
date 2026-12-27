@@ -1,10 +1,23 @@
 // Every use case of the module, built once from its dependencies.
 import { IssueAccountEmail } from './account-emails.ts';
+import { GetAccountSecurity, ListSignIns, RemoveExternalAccount } from './account-security.ts';
 import { FindAccounts, RegisterInvitedAccount } from './accounts.ts';
+import { ExternalSignIn } from './external-sign-in.ts';
 import { RequestPasswordReset, ResetPassword } from './password-reset.ts';
 import type { IdentityDependencies } from './ports.ts';
+import { UpdatePreferences } from './preferences.ts';
 import { DeleteSpentCredentials } from './retention.ts';
 import { ResendVerification, SignUp, VerifyEmail } from './registration.ts';
+import {
+  CompleteSignIn,
+  ConfirmSecondFactor,
+  DisableSecondFactor,
+  EnrollSecondFactor,
+  Reauthenticate,
+  ReplaceRecoveryCodes,
+} from './second-factor.ts';
+import { StaffIdentity } from './staff-identity.ts';
+import { SupportVisits } from './support-visits.ts';
 import {
   AuthenticateSession,
   ListSessions,
@@ -30,6 +43,19 @@ export interface IdentityUseCases {
   readonly findAccounts: FindAccounts;
   readonly registerInvitedAccount: RegisterInvitedAccount;
   readonly deleteSpentCredentials: DeleteSpentCredentials;
+  readonly completeSignIn: CompleteSignIn;
+  readonly reauthenticate: Reauthenticate;
+  readonly enrollSecondFactor: EnrollSecondFactor;
+  readonly confirmSecondFactor: ConfirmSecondFactor;
+  readonly replaceRecoveryCodes: ReplaceRecoveryCodes;
+  readonly disableSecondFactor: DisableSecondFactor;
+  readonly getAccountSecurity: GetAccountSecurity;
+  readonly listSignIns: ListSignIns;
+  readonly removeExternalAccount: RemoveExternalAccount;
+  readonly externalSignIn: ExternalSignIn;
+  readonly staffIdentity: StaffIdentity;
+  readonly supportVisits: SupportVisits;
+  readonly preferences: UpdatePreferences;
 }
 
 export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseCases {
@@ -49,5 +75,18 @@ export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseC
     findAccounts: new FindAccounts(deps),
     registerInvitedAccount: new RegisterInvitedAccount(deps),
     deleteSpentCredentials: new DeleteSpentCredentials(deps),
+    completeSignIn: new CompleteSignIn(deps),
+    reauthenticate: new Reauthenticate(deps),
+    enrollSecondFactor: new EnrollSecondFactor(deps),
+    confirmSecondFactor: new ConfirmSecondFactor(deps),
+    replaceRecoveryCodes: new ReplaceRecoveryCodes(deps),
+    disableSecondFactor: new DisableSecondFactor(deps),
+    getAccountSecurity: new GetAccountSecurity(deps),
+    listSignIns: new ListSignIns(deps),
+    removeExternalAccount: new RemoveExternalAccount(deps),
+    externalSignIn: new ExternalSignIn(deps),
+    staffIdentity: new StaffIdentity(deps),
+    supportVisits: new SupportVisits(deps),
+    preferences: new UpdatePreferences(deps),
   });
 }

@@ -5,7 +5,7 @@
 // twice. The counter changes in the same statement batch, inside the same transaction.
 import type { Uuid } from '@sb/core';
 import { media, mediaStorageUsage } from '@sb/db';
-import { and, asc, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, gt, eq, inArray, isNotNull, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -95,6 +95,18 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
       .select()
       .from(media)
       .where(this.#visible(inArray(media.id, [...ids])));
+    return rows.map(recordOf);
+  }
+
+  async readyAfter(after: Uuid | null, limit: number): Promise<readonly MediaRecord[]> {
+    const rows = await this.tx
+      .select()
+      .from(media)
+      .where(
+        this.#visible(eq(media.status, 'ready'), after === null ? undefined : gt(media.id, after)),
+      )
+      .orderBy(asc(media.id))
+      .limit(limit);
     return rows.map(recordOf);
   }
 
@@ -243,6 +255,18 @@ class PostgresMediaRepository extends TenantRepository implements MediaRepositor
       .orderBy(media.updatedAt)
       .limit(limit);
     return rows.map(recordOf);
+  }
+
+  async usedBytes(): Promise<number> {
+    const [ready] = await this.tx
+      .select({ bytes: mediaStorageUsage.byteSize })
+      .from(mediaStorageUsage)
+      .where(this.ofStore(mediaStorageUsage.storeId));
+    const [underWay] = await this.tx
+      .select({ bytes: sql<string>`coalesce(sum(${media.byteSize}), 0)` })
+      .from(media)
+      .where(this.#visible(inArray(media.status, ['pending', 'processing'])));
+    return (ready?.bytes ?? 0) + Number(underWay?.bytes ?? 0);
   }
 
   async removeAll(ids: readonly Uuid[]): Promise<void> {

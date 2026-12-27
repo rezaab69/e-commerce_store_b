@@ -24,6 +24,7 @@ Once per server, about half an hour of a person's time.
    | A (and AAAA, with IPv6) | `<PLATFORM_DOMAIN>` | the server's address |
    | A | `admin.<PLATFORM_DOMAIN>` | the same |
    | A | `api.<PLATFORM_DOMAIN>` | the same |
+   | A | `console.<PLATFORM_DOMAIN>` | the same |
    | A | `<STORES_DOMAIN>` | the same |
    | A | `*.<STORES_DOMAIN>` | the same |
 
@@ -52,8 +53,9 @@ Once per server, about half an hour of a person's time.
    | Repository variable | `STAGING_URL` | `https://admin.<PLATFORM_DOMAIN>`; optional, a link on GitHub |
 
 7. **Deploy**: run the workflow **Staging** by hand once (**Actions → Staging → Run workflow**). From then on every merge to `main` deploys.
-8. **Make the first backup**: `sudo storebuilder backup`. Until there is one, an alert says so.
-9. **Copy `secrets.env` to a safe place off the server**, such as a password manager. Without `CREDENTIAL_KEYS` the payment credentials in the database can never be read again.
+8. **Make the first member of staff**, for the platform console at `https://console.<PLATFORM_DOMAIN>`: they sign up in the admin and set up an authenticator app, then `sudo storebuilder platform staff grant <email> admin` ([runbook](platform-cli.md#the-platform-console)).
+9. **Make the first backup**: `sudo storebuilder backup`. Until there is one, an alert says so.
+10. **Copy `secrets.env` to a safe place off the server**, such as a password manager. Without `CREDENTIAL_KEYS` the payment credentials in the database can never be read again.
 
 ## Look around
 
@@ -165,7 +167,12 @@ This works only with a copy off the server: set `BACKUP_COPY_TO` in `site.env`.
 - **The deploy key:** make a new one, run `provision.sh --deploy-key` with it, replace the secret on GitHub. The old key stops working at once. It could deploy a published release, nothing else.
 - **A password of a service** (`…_PASSWORD`, `STORAGE_SECRET_KEY`, `MEILISEARCH_MASTER_KEY`; with the last, remove `MEILISEARCH_API_KEY` too): delete its line from `secrets.env`, then `sudo storebuilder restart`, which makes a new one. `POSTGRES_PASSWORD` is only used when a database is first made; change it in the database as well. Until the restart ends, the live release cannot open new connections.
 - **`STOREFRONT_SERVICE_KEYS`, `PREVIEW_TOKEN_KEYS`:** put a new key first, `k2:<64 hexadecimal digits>,k1:<the old one>`, restart, then remove the old one and restart again.
-- **`CREDENTIAL_KEYS`:** add the new key first in the same way, and **keep the old one**: what is sealed with it cannot be read without it.
+- **`CREDENTIAL_KEYS`:** three steps, and none can be left out.
+  1. Add the new key first in the same way, **keep the old one**, and restart. New secrets are sealed with the new key; old ones still open.
+  2. `sudo storebuilder platform secrets rotate` seals every other secret with it, and says how many each key still holds.
+  3. When the old key holds none, take it out and restart. **Keep it in the safe place for as long as backups are kept** (35 days): a restored database needs it. After a leak, merchants renew their providers' credentials instead.
+
+**The drill.** Once a year, and before launch, rotate every one of them on staging in this order, then `sudo storebuilder check`. Write the date and what surprised you into the [go-live checklist](go-live.md).
 
 ## Something does not answer
 
@@ -177,9 +184,25 @@ This works only with a copy off the server: set `BACKUP_COPY_TO` in `site.env`.
 4. **Memory:** `docker stats --no-stream`. A process above its limit is stopped and started again by Docker.
 5. **The server itself does not answer:** restart it at the provider. Everything starts by itself.
 
+## The checkout changed
+
+Every day, and after every deployment, the server opens its own checkout as a shopper does and compares the policy, the scripts and the forms with what we made. This is about card fraud: treat it as an [incident](incidents.md) of severity 1 until it is explained.
+
+1. `sudo storebuilder checkout-page` says what differs. An error about reaching a page is an outage, not a change.
+2. **A release changed it on purpose** and the check was not told: correct `tools/infra/src/deployed/checkout-page.ts` with the change, never by loosening it afterwards.
+3. **Anything else:** keep the page (`curl -i`), [roll back](#roll-back), and compare again. If it still differs, something between the storefront and the shopper changes it: look at `/opt/storebuilder/run/edge`, at who signed in to the server (`last`, `journalctl -u ssh`), and take the storefront offline until it is clear.
+
+## The security contact expires
+
+`/.well-known/security.txt` says until when it holds, at most a year. Every deployment moves the date on; without one for ten months: `sudo storebuilder restart`.
+
 ## Jobs wait
 
 `sudo storebuilder logs worker`, then `sudo storebuilder events status` and `events dead-letters`. One queue: the service behind it is slow or away (email: the relay; `search-index`: Meilisearch; `payments`: [payment anomalies](payment-anomalies.md)). Every queue: the worker is stuck; `sudo storebuilder restart`.
+
+## The database is slow
+
+`sudo storebuilder slow-queries` lists where its time goes since the counters began; `slow-queries --reset` starts them again, before a release for example. Statements over a second are in `sudo storebuilder logs postgres`. More: [answers are slow](service-levels.md#answers-are-slow).
 
 ## The search index falls behind
 

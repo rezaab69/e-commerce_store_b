@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { tenancyTestbed, type TenancyTestbed } from '../test-support/testbed.ts';
 import { createTenancyUseCases, type TenancyUseCases } from './use-cases.ts';
-import { inertTransaction } from '../../../../test/inert-transaction.ts';
+import { inertTransaction } from '../../../test-support/inert-transaction.ts';
 
 const ada = '0190f8a4-3b2c-7d6e-8f00-00000000000a' as Uuid;
 const bob = '0190f8a4-3b2c-7d6e-8f00-00000000000b' as Uuid;
@@ -77,6 +77,25 @@ describe('organizations (TEN-001)', () => {
       ok: false,
       error: { code: 'not_found' },
     });
+  });
+
+  it('asks its owner for the agreement about its data, and keeps who accepted (DAT-003)', async () => {
+    const { bed, useCases, organizationId } = await world();
+    const from = { ip: '192.0.2.1', userAgent: 'Test' };
+    const { agreements } = await useCases.getMe.execute(ada);
+    expect(agreements.map(({ document }) => document)).toEqual(['terms', 'privacy', 'dpa']);
+
+    const accept = useCases.acceptAgreements;
+    await expect(accept.execute(bob, agreements, from)).resolves.toMatchObject({
+      error: { code: 'not_found' },
+    });
+    await expect(accept.execute(ada, agreements, from)).resolves.toMatchObject({ ok: true });
+    await expect(accept.execute(ada, agreements, from)).resolves.toMatchObject({ ok: true });
+
+    expect((await useCases.getMe.execute(ada)).agreements).toEqual([]);
+    expect(bed.store.accepted).toHaveLength(3);
+    const audited = bed.store.audited.filter(({ action }) => action === 'agreement.accepted');
+    expect(audited.map((entry) => entry.organizationId)).toEqual([null, null, organizationId]);
   });
 
   it('lets owners and admins rename it and set its country, and nobody else', async () => {
@@ -431,6 +450,8 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       storeId,
       organizationRole: 'owner',
       storeRoleId: bed.store.role('owner').id,
+      status: 'trial',
+      mfaRequired: false,
       permissions: new Set(PERMISSIONS),
     });
     // An admin of the organization who is also an analyst of the store: the union is the Admin's.
@@ -438,12 +459,16 @@ describe('access to a store (P1.3.1, P1-WP4)', () => {
       storeId,
       organizationRole: 'admin',
       storeRoleId: analyst.id,
+      status: 'trial',
+      mfaRequired: false,
       permissions: new Set(ROLE_DEFINITIONS.admin.permissions),
     });
     await expect(useCases.resolveStoreAccess.execute(carol, storeId)).resolves.toEqual({
       storeId,
       organizationRole: null,
       storeRoleId: analyst.id,
+      status: 'trial',
+      mfaRequired: false,
       permissions: new Set(ROLE_DEFINITIONS.analyst.permissions),
     });
   });

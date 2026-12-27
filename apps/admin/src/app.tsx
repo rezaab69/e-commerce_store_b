@@ -5,17 +5,20 @@ import type { JSX, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { LocaleProvider } from './i18n/locale-provider.tsx';
+import { type Language, SOURCE_LANGUAGE } from './i18n/locales.ts';
 import type { AppRouter } from './router.ts';
 
 export interface AppProps {
   readonly router: AppRouter;
   readonly queryClient: QueryClient;
+  /** The language to begin in; English when it is left out. */
+  readonly language?: Language;
 }
 
 /** The admin with its providers: messages and direction, server state, toasts, routes. */
-export function App({ router, queryClient }: AppProps): JSX.Element {
+export function App({ router, queryClient, language = SOURCE_LANGUAGE }: AppProps): JSX.Element {
   return (
-    <LocaleProvider>
+    <LocaleProvider initial={language}>
       <QueryClientProvider client={queryClient}>
         <Toasts>
           <RouterProvider router={router} />

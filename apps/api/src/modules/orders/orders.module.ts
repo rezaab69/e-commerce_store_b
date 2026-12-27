@@ -8,7 +8,12 @@ import { pdfkitRenderer } from '../../runtime/pdf/pdfkit-renderer.ts';
 import { EveryStoreProcessor } from '../../runtime/queue/every-store.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { API_ENV, CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
-import { CustomersModule, CustomersWorkerModule, OrderCustomers } from '../customers/index.ts';
+import {
+  CustomersModule,
+  CustomersWorkerModule,
+  OrderCustomers,
+  PersonalData,
+} from '../customers/index.ts';
 import { IdentityModule } from '../identity/index.ts';
 import {
   InventoryModule,
@@ -38,6 +43,7 @@ import { OrderTransfer } from './application/order-transfer.ts';
 import { PlaceOrder } from './application/placing.ts';
 import type { ManagingDependencies } from './application/ports.ts';
 import { MakeRefunds, RefundOrders } from './application/refunding.ts';
+import { orderPersonalData, ordersOfPerson } from './infrastructure/order-personal-data.ts';
 import {
   reviewHeldPaymentsJob,
   reviewHeldPaymentsScheduleJob,
@@ -192,7 +198,12 @@ const heldPaymentsProvider = {
   ],
   exports: [HeldPayments, ManageOrders, ORDER_REPORTS, OrderLookups, PlaceOrder],
 })
-export class OrdersModule {}
+export class OrdersModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('orders', orderPersonalData(units));
+    data.findOrdersWith(ordersOfPerson(units));
+  }
+}
 
 /** The queue refunds wait in for their provider. */
 const REFUNDS_QUEUE = Symbol('REFUNDS_QUEUE');

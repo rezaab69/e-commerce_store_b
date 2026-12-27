@@ -8,3 +8,9 @@ export const BROWSER_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   origin: LOCAL_DEFAULTS.ADMIN_URL,
   [REQUEST_FORGERY_HEADER]: 'fetch',
 });
+
+/** The platform console has an origin of its own, and only the Platform API takes it. */
+export const CONSOLE_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+  ...BROWSER_HEADERS,
+  origin: LOCAL_DEFAULTS.CONSOLE_URL,
+});

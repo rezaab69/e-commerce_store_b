@@ -26,8 +26,8 @@ Each job is a required status check of `main` (§6). Its name below is the name 
 | Unit tests and coverage | Every package's unit and component tests; the coverage table in the job summary | `pnpm test` · `pnpm coverage:report` | A test fails; a package is below one of its floors or declares none |
 | Integration tests | Tests against PostgreSQL and Valkey containers; migrations applied to an empty database | `pnpm test:integration` | A test fails |
 | Build, budgets and API contract | Builds every app; the admin's initial JavaScript against its budget; on pull requests, the OpenAPI documents against those of the base | `pnpm build` · `pnpm check:budgets` · `pnpm api:diff` | A build fails; the admin loads more than 300 kB of JavaScript (gzip) before rendering (NFR-PERF-05); a breaking API change (API design §9; a new response enumeration value is only a warning) |
-| End-to-end smoke tests | `pnpm infra:up`, migrations, then the Playwright smoke tests with axe on a desktop and a mobile viewport | `pnpm test:e2e` | A test fails or axe reports a WCAG 2.2 AA violation |
-| Container image (api, worker, storefront, admin) | Builds the image, starts it with only its documented settings, checks the user is not root and the process answers, and writes its software bill of materials (SPDX) | `docker build` (§7) | The build fails or the smoke test fails |
+| End-to-end smoke tests | `pnpm infra:up`, migrations, then the Playwright smoke tests with axe on a desktop and a mobile viewport, side by side in two jobs (`End-to-end (desktop)`, `(mobile)`); this check waits for both | `pnpm test:e2e` | A test fails or axe reports a WCAG 2.2 AA violation |
+| Container image (api, worker, storefront, admin, platform-admin, web) | Builds the image, starts it with only its documented settings, checks the user is not root and the process answers, and writes its software bill of materials (SPDX) | `docker build` (§7) | The build fails or the smoke test fails |
 | Secret scan | gitleaks over the whole Git history | `pnpm security:secrets` | A finding not reviewed in `.gitleaksignore` |
 | Static analysis | Semgrep's community rules for JavaScript, TypeScript, React, Node.js, Dockerfiles and workflows | `pnpm security:code` | Any finding |
 | Dependency audit and licenses | `pnpm audit` against the policy; every installed package's license against the allow-list | `pnpm security:audit` · `pnpm security:licenses` | A high or critical advisory without a current exception; a license the policy does not permit |
@@ -104,6 +104,8 @@ Then, under **Settings → General**: allow squash merging only, allow auto-merg
 | `worker` | `apps/api/Dockerfile` | `worker` | `node dist/worker.js` |
 | `storefront` | [`apps/storefront/Dockerfile`](../../apps/storefront/Dockerfile) | `storefront` | Next.js's self-contained server on port 3000 |
 | `admin` | [`apps/admin/Dockerfile`](../../apps/admin/Dockerfile) | `admin` | Caddy with the static files on port 8080, as user 1000. One build for every environment: `/config.js` answers the settings of the container's environment |
+| `platform-admin` | [`apps/platform-admin/Dockerfile`](../../apps/platform-admin/Dockerfile) | `platform-admin` | The console, like `admin` |
+| `web` | [`apps/web/Dockerfile`](../../apps/web/Dockerfile) | `web` | Next.js's self-contained server on port 3001 |
 | `release` | [`infra/staging/Dockerfile`](../../infra/staging/Dockerfile) | `release` | Nothing: the scripts and compose files a server needs for this release |
 
 ```bash
@@ -111,6 +113,8 @@ docker build --file apps/api/Dockerfile --target api --tag storebuilder-api .
 docker build --file apps/api/Dockerfile --target worker --tag storebuilder-worker .
 docker build --file apps/storefront/Dockerfile --tag storebuilder-storefront .
 docker build --file apps/admin/Dockerfile --tag storebuilder-admin .
+docker build --file apps/platform-admin/Dockerfile --tag storebuilder-platform-admin .
+docker build --file apps/web/Dockerfile --tag storebuilder-web .
 docker build --file infra/staging/Dockerfile --tag storebuilder-release .
 ```
 
@@ -122,7 +126,7 @@ The pipeline writes an SPDX bill of materials for each image as a workflow artif
 
 A merge to `main` starts [`staging.yml`](../../.github/workflows/staging.yml):
 
-1. **Publish.** Builds the five images from the commit alone, without a cache, and pushes them as `ghcr.io/<owner>/storebuilder-<image>:<commit>`.
+1. **Publish.** Builds the six images from the commit alone, without a cache, and pushes them as `ghcr.io/<owner>/storebuilder-<image>:<commit>`.
 2. **Deploy.** Signs in to the server with a key that can run only `deploy <commit>`, and hands it the job's token, with which the server reads the images. The rest happens there: `infra/staging/bin/storebuilder` checks the settings, migrates, starts the release beside the live one, switches, checks, buys something, and switches back when that fails. Its output is the job's log; it holds no secret.
 
 One deployment runs at a time; of the merges that arrive meanwhile only the newest is deployed. How to set up the server and GitHub, and what to do when a deployment fails, is in the [runbook](../operations/staging.md).

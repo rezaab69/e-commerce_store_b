@@ -381,6 +381,14 @@ export const StorefrontStore = z
     isPasswordProtected: z.boolean().default(false).meta({
       description: 'Whether visitors need a password to see the store’s pages (TEN-007).',
     }),
+    showsPlatformBadge: z
+      .boolean()
+      .default(false)
+      .meta({
+        description:
+          'Whether the storefront says which platform it runs on: the plan does not include ' +
+          '`branding.remove_badge`.',
+      }),
     accessKey: z
       .string()
       .nullable()

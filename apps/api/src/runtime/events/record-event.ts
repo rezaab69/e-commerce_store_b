@@ -10,7 +10,7 @@ import type { ControlTransaction } from '../database/control-transaction.ts';
 
 /** Who caused an event, as the outbox stores it; the envelope shows the identifier as a TypeID. */
 type RecordedActor =
-  | { readonly type: 'user' | 'shopper' | 'app'; readonly id: Uuid }
+  | { readonly type: 'user' | 'staff' | 'shopper' | 'app'; readonly id: Uuid }
   | { readonly type: 'system'; readonly id: null };
 
 export interface EventOccurrence<E extends EventDefinition> {
