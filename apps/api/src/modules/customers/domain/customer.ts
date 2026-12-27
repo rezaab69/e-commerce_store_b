@@ -7,7 +7,7 @@ import type { Uuid } from '@sb/core';
 export type CustomerState = 'guest' | 'registered' | 'disabled' | 'erased';
 
 export type ConsentSource =
-  'checkout' | 'account' | 'newsletter' | 'admin' | 'import' | 'email_link';
+  'checkout' | 'account' | 'newsletter' | 'admin' | 'import' | 'email_link' | 'complaint';
 
 export interface Consent {
   readonly accepted: boolean;

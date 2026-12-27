@@ -30,8 +30,12 @@ describe('what a store’s archive holds (DAT-002)', () => {
         .filter((column) => secret.test(column) && !leftOut.includes(column))
         .map((column) => `${name}.${column}`);
     });
-    // Whether the storefront has a password, not which one.
-    expect(taken).toEqual(['store_settings.storefront_password_enabled']);
+    // The half of a key that is in DNS for everybody, and whether the storefront has a password,
+    // not which one.
+    expect(taken).toEqual([
+      'sender_domains.public_key',
+      'store_settings.storefront_password_enabled',
+    ]);
   });
 
   it('leaves out only columns that exist', () => {

@@ -61,6 +61,11 @@ function LegalPage(): JSX.Element {
                 </Link>
               </li>
             ))}
+            <li>
+              <Link to="/report-abuse" className="underline">
+                {t('report')}
+              </Link>
+            </li>
           </ul>
         </nav>
       </div>

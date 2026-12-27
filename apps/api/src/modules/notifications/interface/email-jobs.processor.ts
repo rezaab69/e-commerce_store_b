@@ -19,7 +19,9 @@ import { signInCodeEmailJob } from '../../customers/index.ts';
 import type { StoreDirectory } from '../../tenancy/index.ts';
 import type { DeliverEmails, DeliveryOutcome } from '../application/delivering.ts';
 import { type ManageNotifications, RETENTION_BATCH } from '../application/managing.ts';
+import type { EmailMeasures } from '../application/delivering.ts';
 import type { EmailLog } from '../application/ports.ts';
+import type { LookAtSenderDomain } from '../application/sender-domains.ts';
 import { readReport } from '../domain/mail-report.ts';
 import type { ReturnedMail } from '../infrastructure/imap-mailbox.ts';
 import {
@@ -28,6 +30,7 @@ import {
   NOTIFICATION_ATTEMPTS,
   notificationJob,
   returnedEmailJob,
+  senderLookJob,
 } from '../infrastructure/notification-jobs.ts';
 
 interface Steps {
@@ -102,27 +105,59 @@ export class SignInCodeEmailProcessor extends SteppedTenantJobProcessor<
   }
 }
 
+/** Looks for the DNS record of a store's own sender address, until it is there (P7.8.4). */
+export class SenderLookProcessor extends SteppedTenantJobProcessor<typeof senderLookJob.data> {
+  readonly job = senderLookJob;
+  readonly #look: Pick<LookAtSenderDomain, 'run'>;
+
+  constructor(look: Pick<LookAtSenderDomain, 'run'>, units: UnitOfWork) {
+    super(units);
+    this.#look = look;
+  }
+
+  protected async processSteps(
+    { senderId }: z.output<typeof senderLookJob.data>,
+    { inStore }: Steps,
+    { retryLater }: JobContext,
+  ): Promise<{ readonly status: string }> {
+    // Verified boundary: the job's schema checked that the identifier is a UUID.
+    const { next, status } = await this.#look.run(inStore, senderId as Uuid | undefined);
+    // The nightly look names no address, and leaves the waiting to the one that was asked for.
+    if (next !== null && senderId !== undefined) return retryLater(next);
+    return { status };
+  }
+}
+
+/** Ends the marketing emails of somebody who called one of the store's emails spam. */
+export type EndMarketing = (toEmail: string) => Promise<void>;
+
 /** Reads what mail servers sent back about earlier emails (P4.10.4). */
 export class ReturnedEmailProcessor implements JobProcessor<typeof returnedEmailJob> {
   readonly job = returnedEmailJob;
   readonly #mailbox: ReturnedMail | null;
-  readonly #emails: () => Pick<EmailLog, 'returned'>;
+  readonly #emails: () => Pick<EmailLog, 'find' | 'returned'>;
   readonly #units: Pick<UnitOfWork, 'run'>;
   readonly #clock: Clock;
   readonly #logger: Logger;
+  readonly #measures: EmailMeasures;
+  readonly #endMarketing: EndMarketing;
 
   constructor(
     mailbox: ReturnedMail | null,
-    emails: () => Pick<EmailLog, 'returned'>,
+    emails: () => Pick<EmailLog, 'find' | 'returned'>,
     units: Pick<UnitOfWork, 'run'>,
     clock: Clock,
     logger: Logger,
+    measures: EmailMeasures,
+    endMarketing: EndMarketing,
   ) {
     this.#mailbox = mailbox;
     this.#emails = emails;
     this.#units = units;
     this.#clock = clock;
     this.#logger = logger;
+    this.#measures = measures;
+    this.#endMarketing = endMarketing;
   }
 
   async process(
@@ -136,10 +171,18 @@ export class ReturnedEmailProcessor implements JobProcessor<typeof returnedEmail
       if (outcome.kind !== 'returned') return outcome.kind === 'ignored';
       const { storeId, messageId, status, error } = outcome.mail;
       const actor = { kind: 'job', job: this.job.name, jobId } as const;
-      const found = await this.#units.run({ storeId, actor }, () =>
-        this.#emails().returned(messageId, status, error?.slice(0, 500) ?? null, this.#clock.now()),
-      );
-      if (found) returned += 1;
+      const found = await this.#units.run({ storeId, actor }, async () => {
+        const said = error?.slice(0, 500) ?? null;
+        const known = await this.#emails().returned(messageId, status, said, this.#clock.now());
+        const email =
+          known && status === 'complained' ? await this.#emails().find(messageId) : null;
+        if (email !== null) await this.#endMarketing(email.toEmail);
+        return known;
+      });
+      if (found) {
+        returned += 1;
+        this.#measures.count(status);
+      }
       return found;
     });
     if (read > 0) {
@@ -161,21 +204,26 @@ export class EmailLogCleanupProcessor extends SteppedTenantJobProcessor<
   readonly job = emailLogCleanupJob;
   readonly #notifications: Pick<ManageNotifications, 'deleteOld'>;
   readonly #messages: Pick<ContactMessages, 'deleteOld'>;
+  readonly #look: Pick<LookAtSenderDomain, 'run'>;
 
   constructor(
     notifications: Pick<ManageNotifications, 'deleteOld'>,
     messages: Pick<ContactMessages, 'deleteOld'>,
+    look: Pick<LookAtSenderDomain, 'run'>,
     units: UnitOfWork,
   ) {
     super(units);
     this.#notifications = notifications;
     this.#messages = messages;
+    this.#look = look;
   }
 
   protected async processSteps(
     _data: z.output<typeof emailLogCleanupJob.data>,
     { inStore }: Steps,
   ): Promise<{ readonly batches: number }> {
+    // A record that somebody removed is noticed within a day or two; most stores have none.
+    await this.#look.run(inStore);
     // The contact form's messages go with them: they are few, being limited by the hour.
     await inStore(() => this.#messages.deleteOld());
     for (let batch = 1; batch <= MAX_BATCHES; batch += 1) {

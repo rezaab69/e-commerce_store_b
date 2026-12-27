@@ -421,6 +421,13 @@
       "when": 1798330649316,
       "tag": "0059_agreements_and_store_export",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798335920007,
+      "tag": "0060_sender_domains",
+      "breakpoints": true
     }
   ]
 }

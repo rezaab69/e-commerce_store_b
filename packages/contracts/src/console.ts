@@ -491,9 +491,19 @@ export const ABUSE_REPORT_CATEGORIES = [
   'other',
 ] as const;
 
+const ABUSE_REPORT_SOURCES = ['staff', 'public', 'signal'] as const;
+
 export const ABUSE_REPORT_STATUSES = ['open', 'reviewing', 'resolved'] as const;
 
 export const ABUSE_REPORT_OUTCOMES = ['dismissed', 'warned', 'suspended', 'closed'] as const;
+
+/** What somebody says about a store, whoever writes it down. */
+export const AbuseReportRequest = z.object({
+  category: z.enum(ABUSE_REPORT_CATEGORIES),
+  url: z.url({ protocol: /^https?$/ }).max(2000),
+  details: z.string().trim().min(1).max(5000),
+  reporterEmail: EmailAddress.nullable().default(null),
+});
 
 export const AbuseReport = z
   .object({
@@ -505,6 +515,10 @@ export const AbuseReport = z
     url: z.string(),
     details: z.string(),
     reporterEmail: z.string().nullable(),
+    source: z.enum(ABUSE_REPORT_SOURCES).meta({
+      description:
+        '`public`: from the form for everybody. `signal`: found by the platform, and no proof.',
+    }),
     filedBy: z.string().nullable().meta({ description: 'The staff member who entered it.' }),
     status: z.enum(ABUSE_REPORT_STATUSES),
     assignedTo: z.string().nullable(),
@@ -561,14 +575,7 @@ export const fileAbuseReport = defineRoute({
   tags: abuseTags,
   staff: ['support', 'trust_safety', 'admin'],
   audit: 'abuse_report.filed',
-  body: z
-    .object({
-      category: z.enum(ABUSE_REPORT_CATEGORIES),
-      url: z.url({ protocol: /^https?$/ }).max(2000),
-      details: z.string().trim().min(1).max(5000),
-      reporterEmail: EmailAddress.nullable().default(null),
-    })
-    .meta({ id: 'FileAbuseReportRequest' }),
+  body: AbuseReportRequest.meta({ id: 'FileAbuseReportRequest' }),
   responses: { 201: AbuseReport, ...refusals, 422: Problem },
 });
 

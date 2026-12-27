@@ -8,6 +8,7 @@ import type { ApiEnv } from '../../../env.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { SecretBox } from '../../../runtime/security/key-management.ts';
+import { paymentCredentialsContext } from '../../../runtime/security/sealed-contexts.ts';
 import type {
   CredentialVault,
   PaymentEventKind,
@@ -78,7 +79,10 @@ export class SecretBoxVault implements CredentialVault {
     methodId: Uuid,
     credentials: ProviderCredentials,
   ): Promise<SealedCredentials> {
-    return this.#box.seal(JSON.stringify(credentials), contextOf(storeId, methodId));
+    return this.#box.seal(
+      JSON.stringify(credentials),
+      paymentCredentialsContext(storeId, methodId),
+    );
   }
 
   async open(
@@ -87,13 +91,9 @@ export class SecretBoxVault implements CredentialVault {
     sealed: SealedCredentials,
   ): Promise<ProviderCredentials> {
     return Credentials.parse(
-      JSON.parse(await this.#box.open(sealed, contextOf(storeId, methodId))),
+      JSON.parse(await this.#box.open(sealed, paymentCredentialsContext(storeId, methodId))),
     );
   }
-}
-
-function contextOf(storeId: Uuid, methodId: Uuid): string {
-  return `payment_provider_configs/${storeId}/${methodId}`;
 }
 
 const DEFINITIONS = {

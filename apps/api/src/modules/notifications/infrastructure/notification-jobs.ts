@@ -1,7 +1,7 @@
 // The jobs of notifications (P4-WP10; system architecture §10.2): one email of the log to send, the
 // reading of returned email, and every night the deletion of each store's old log. A job names an
 // email of the log; what it says and to whom is in the database alone.
-import type { Uuid } from '@sb/core';
+import type { Clock, Uuid } from '@sb/core';
 import { z } from 'zod';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -31,6 +31,16 @@ export const returnedEmailJob = defineJob({
   options: { attempts: 1 },
 });
 
+/**
+ * A look at DNS for the store's own sender address (P7.8.4). It puts itself off until the record is
+ * there; should it be lost, the nightly job of the store asks again.
+ */
+export const senderLookJob = defineTenantJob({
+  queue: 'email',
+  name: 'email.look_at_sender',
+  data: z.object({ senderId: z.uuid().optional() }),
+});
+
 export const emailLogCleanupJob = defineTenantJob({
   queue: 'scheduled',
   name: 'scheduled.email_log_cleanup_store',
@@ -44,6 +54,25 @@ export const emailLogCleanupScheduleJob = defineJob({
   payload: z.object({}),
   schedule: '40 5 * * *',
 });
+
+/** Asks for a look at the store's sender address, from its open unit of work. */
+export function senderLooks(
+  queue: JobQueue,
+  units: Pick<UnitOfWork, 'context'>,
+  clock: Clock,
+): (senderId: Uuid) => Promise<void> {
+  return async (senderId) => {
+    // One at a time from each moment of asking: a second click makes no second look.
+    const minute = clock.now().toISOString().slice(0, 16).replaceAll(':', '-');
+    await enqueueTenantJob(
+      queue,
+      { context: units.context },
+      senderLookJob,
+      { senderId },
+      { jobId: `sender-look-${senderId}-${minute}` },
+    );
+  };
+}
 
 /**
  * Enqueues inside the unit of work that logs the email, so that no email is logged and then

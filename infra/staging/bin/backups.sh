@@ -63,7 +63,7 @@ watch() {
 }
 
 measure() {
-  local archived pending
+  local archived pending sound at
   archived=$(platform exec -T postgres psql --username=postgres --no-psqlrc --tuples-only --no-align --command \
     "SELECT count(*) || ' ' || coalesce(extract(epoch FROM now() - min(modification))::int, 0)
        FROM pg_ls_archive_statusdir() WHERE name LIKE '%.ready'" 2>/dev/null || echo '-1 -1')
@@ -74,6 +74,12 @@ measure() {
     printf 'sb_backup_wal_oldest_pending_seconds %s\n' "$archived"
     if [ -f "$STATE/copy-succeeded" ]; then
       printf 'sb_backup_copy_last_success_timestamp_seconds %s\n' "$(cat "$STATE/copy-succeeded")"
+    fi
+    printf 'sb_security_contact_expires_timestamp_seconds %s\n' \
+      "$(date -d "$(sed -n 's/^Expires: //p' "$SB_RUN/edge/well-known/security.txt" 2>/dev/null || true)" +%s)"
+    if [ -f "$STATE/checkout-page" ]; then
+      read -r sound at <"$STATE/checkout-page"
+      printf 'sb_checkout_page_sound %s\nsb_checkout_page_checked_timestamp_seconds %s\n' "$sound" "$at"
     fi
   } | put "$SB_RUN/metrics/storebuilder.prom" 444
 }

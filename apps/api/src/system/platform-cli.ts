@@ -1,9 +1,10 @@
 // Builds what `pnpm platform` runs on: the runtime role for lookups and store changes, and the
 // system role (`SYSTEM_DATABASE_URL`) for platform staff only, which nothing else may write. The
 // script in apps/api/scripts calls this, because only system code may open the system role.
+import { parseKeyRing } from '@sb/contracts/signed-token';
 import { type Clock, systemClock } from '@sb/core';
 import { createDatabase } from '@sb/db';
-import { createSystemDatabase } from '@sb/db/system';
+import { createSystemDatabase, type SystemDatabase } from '@sb/db/system';
 import { Queue } from 'bullmq';
 
 import type { ApiEnv } from '../env.ts';
@@ -14,7 +15,9 @@ import { PostgresPlanCatalog } from '../modules/billing/infrastructure/postgres-
 import { StaffAdmin } from '../modules/platform/application/staff-admin.ts';
 import { EVERY_KEY } from '../runtime/cache/cache-invalidation.ts';
 import { producerQueueOptions } from '../runtime/queue/job.ts';
+import { LocalKeyManagement, SecretBox } from '../runtime/security/key-management.ts';
 import { CollectionRebuilder } from './collection-rebuild.ts';
+import { KeyRotation } from './key-rotation.ts';
 import type { PlatformCommandDependencies } from './platform-command.ts';
 import { PlatformDirectory } from './platform-directory.ts';
 import { SearchReindexer } from './search-reindex.ts';
@@ -30,6 +33,11 @@ const APPLICATION_NAME = 'sb-platform-command';
 export interface PlatformCli {
   readonly dependencies: Omit<PlatformCommandDependencies, 'operator' | 'print' | 'readFile'>;
   close(): Promise<void>;
+}
+
+function keyRotation(env: ApiEnv, db: SystemDatabase, clock: Clock): KeyRotation {
+  const ring = parseKeyRing(env.CREDENTIAL_KEYS);
+  return new KeyRotation(db, new SecretBox(new LocalKeyManagement(ring)), ring[0].id, clock);
 }
 
 /** `publish` tells every process to drop its cached entry `key` of `topic`. */
@@ -67,6 +75,7 @@ export function openPlatformCli(
         invalidate: (storeId) => publish(ENTITLEMENTS_TOPIC, storeId ?? EVERY_KEY),
       }),
       stuck: system === undefined ? undefined : new StuckPayments(system.db, clock),
+      keys: system === undefined ? undefined : keyRotation(env, system.db, clock),
       accounts: new SecondFactorReset(runtime.db, emailQueue, clock),
       returned: new ReturnedPayments(runtime.db, clock),
       staff:

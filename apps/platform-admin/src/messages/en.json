@@ -296,7 +296,13 @@
     },
     "decision": "Decision",
     "why": "Why",
-    "decided": "Decided"
+    "decided": "Decided",
+    "source": "Came from",
+    "sources": {
+      "staff": "Entered by staff",
+      "public": "The public form",
+      "signal": "A signal of the platform, which is no proof"
+    }
   },
   "themes": {
     "title": "Themes",

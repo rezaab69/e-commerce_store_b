@@ -2,7 +2,7 @@
 // Valkey in containers. Each event of an order sends exactly one email to each recipient, also when
 // it is delivered again or the mail server was away; what comes back to the mailbox is recorded;
 // staff preview, test and choose. The harness records what the worker hands to the mail server.
-import { randomUUID } from 'node:crypto';
+import { createPublicKey, randomUUID } from 'node:crypto';
 
 import { CART_TOKEN_HEADER, NOTIFICATION_TYPES, PUBLISHABLE_KEY_HEADER } from '@sb/contracts';
 import { decodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
@@ -24,6 +24,7 @@ import { EmailRefusedError } from '../../runtime/email/email.ts';
 import { eventDeliveryJob } from '../../runtime/events/subscriber.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import { CLOCK } from '../../runtime/tokens.ts';
+import { MarketingAudience } from '../customers/index.ts';
 import { type MailReport, referenceOf } from './domain/mail-report.ts';
 import { ImapMailbox } from './infrastructure/imap-mailbox.ts';
 import { emailLogOf } from './infrastructure/postgres-notifications.ts';
@@ -398,6 +399,15 @@ describe('returned email (P4.10.4)', () => {
       units,
       harness.api.get(CLOCK, { strict: false }),
       pino({ level: 'silent' }),
+      { count: () => undefined },
+      (email) => harness.api.get(MarketingAudience, { strict: false }).complained(email),
+    );
+    await system.query(
+      `UPDATE tenant.customers
+          SET accepts_email_marketing = true, marketing_consent_source = 'checkout',
+              marketing_consent_at = now()
+        WHERE email = ANY($1::citext[])`,
+      [[bounced, complained].map(({ email }) => email)],
     );
 
     expect(await processor.process({}, { jobId: '1' })).toEqual({ read: 4, returned: 2 });
@@ -414,6 +424,16 @@ describe('returned email (P4.10.4)', () => {
       { status: 'bounced', error: '5.1.1' },
       { status: 'complained', error: null },
     ]);
+    const consents = await system.query<Body>(
+      `SELECT accepts_email_marketing AS given, marketing_consent_source AS source
+         FROM tenant.customers WHERE email = ANY($1::citext[])
+        ORDER BY array_position($1::citext[], email)`,
+      [[bounced, complained].map(({ email }) => email)],
+    );
+    expect(consents.rows).toEqual([
+      { given: true, source: 'checkout' },
+      { given: false, source: 'complaint' },
+    ]);
     const left = await withMailbox(async (client) => {
       const lock = await client.getMailboxLock('INBOX');
       try {
@@ -424,6 +444,42 @@ describe('returned email (P4.10.4)', () => {
     });
     expect(left).toHaveLength(2);
   }, 60_000);
+});
+
+describe('the store’s own address (NTF-003, P7.8.4)', () => {
+  it('signs the emails to shoppers once its record was found, and no other', async () => {
+    const set = await admin('PUT', '/sender-address', { address: 'Hello@Lamps.example' });
+    const { record } = set.body as { record: { name: string; value: string } };
+    expect(set.body).toMatchObject({ address: 'hello@lamps.example', status: 'pending' });
+    // The private half is in no answer.
+    expect(set.text).not.toContain('PRIVATE');
+
+    const before = await bought();
+    await logOf(before, 2);
+    expect(sentTo(before.email)[0]?.sender).toBeUndefined();
+
+    // As the worker records it, which no DNS server answers here.
+    await system.query(
+      `UPDATE tenant.sender_domains SET status = 'verified', problem = NULL, verified_at = now()
+        WHERE store_id = $1`,
+      [store.storeUuid],
+    );
+    const after = await bought();
+    await logOf(after, 2);
+    const sender = sentTo(after.email)[0]?.sender;
+    expect(sender).toMatchObject({ address: 'hello@lamps.example', domain: 'lamps.example' });
+    expect(record.name).toBe(`${sender?.selector ?? ''}._domainkey.lamps.example`);
+    const publicKey = createPublicKey(sender?.privateKey ?? '')
+      .export({ type: 'spki', format: 'der' })
+      .toString('base64');
+    expect(record.value).toBe(`v=DKIM1; k=rsa; p=${publicKey}`);
+    for (const { sender: used, to } of harness.sent) {
+      if (to !== after.email) expect(used).toBeUndefined();
+    }
+
+    expect((await admin('DELETE', '/sender-address')).status).toBe(204);
+    expect((await admin('GET', '/sender-address')).body).toEqual({ sender: null });
+  });
 });
 
 describe('staff (P4.10.5)', () => {

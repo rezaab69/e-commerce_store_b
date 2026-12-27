@@ -27,7 +27,7 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6 is built; its legal texts, its reviews and its accessibility audit wait for people |
+| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6 and P7-WP8 are built; the legal texts, the reviews, the accessibility audit and the penetration test wait for people |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
 | | **Total** | **82** | **56** | |
 
@@ -2506,10 +2506,24 @@ Notes:
 
 - [ ] P7.8.1 — Independent penetration test; critical and high findings fixed
 - [ ] P7.8.2 — WAF and bot rules tuned from beta data; denial-of-service runbook
-- [ ] P7.8.3 — Acceptable-use policy, abuse signals and a report channel
-- [ ] P7.8.4 — Email deliverability: SPF, DKIM and DMARC for platform domains; custom sender domains with verification; bounce and complaint monitoring
-- [ ] P7.8.5 — Secret-rotation drill; least-privilege review; disclosure policy and `security.txt`
+- [x] P7.8.3 — Acceptable-use policy, abuse signals and a report channel
+- [x] P7.8.4 — Email deliverability: SPF, DKIM and DMARC for platform domains; custom sender domains with verification; bounce and complaint monitoring
+- [x] P7.8.5 — Secret-rotation drill; least-privilege review; disclosure policy and `security.txt`
 - [ ] Verify — the penetration-test report has no open critical or high findings
+
+**Notes:**
+
+- **P7.8.1 is not done:** it needs a tester from outside and a staging that they can reach. What they should look at first is security §4 and the open findings of its §8.
+- **P7.8.2:** the runbook for a flood of requests is written ([incidents](../operations/incidents.md)). The limits are those of the application and the edge; there is no hosted firewall (decision of 2026-11-22). Tuning needs the traffic of a beta.
+- **Reports** come from three places into one queue, which says which: staff, everybody (`/report-abuse` of the admin) and the platform's own hourly signals. A signal is never proof and stops nobody. The lists of borrowed names and throwaway mailboxes are short ones of ours, in `system/suspicion.ts`.
+- **A sender address of one's own asks for one DNS record**, not for SPF: the record of the DKIM key proves the domain and signs the email, and the envelope stays the platform's, where returned emails are read. The advised DMARC record is not required.
+- **It was tested without the internet:** the signature is checked against the published key as a mail server does it, and DNS answers are made up. No email was sent from a real domain yet; that is part of going live.
+- **A complaint withdraws the consent to marketing** (`complaint`, a new source of consent). Many large providers send complaints only to senders who registered with them.
+- **The rotation of `CREDENTIAL_KEYS` had no middle step:** nothing sealed old secrets again, so the old key could never go. `pnpm platform secrets rotate` does, and `key-rotation.int.test.ts` is the drill: a new key, everything sealed again, and the old one not needed. On the server it was not run.
+- **The payment page's alert** that the PCI evidence left open (11.6.1) is `checkout-page` in `tools/infra`, run each night and after a release.
+- **The [least-privilege review](../compliance/access-review.md)** has two open findings before launch: a credential of its own for imgproxy, and the names of the people with access.
+- **Checked (2026-12-27):** the API's whole integration suite 2,815 of 2,815, the database's 58 of 58; unit tests of the API 2,789 of 2,789 (coverage: functions 80.09%, lines 86.1%), the admin 585, the storefront 536, the console 33, contracts 350, i18n 4,554, db 215, `tools/infra` 90, `tools/ci` 107; the type check of every package, the dependency rules, knip, ESLint and Prettier; the API's build; the alert rules with their tests; the admin's initial JavaScript at 291.8 kB of 300. The jobs `scheduled.trust_signals` and the key rotation are covered by integration tests alone, so they are left out of the unit floor like the other system jobs.
+- **Not run:** the browser specs, `pnpm test:quality`, and `checkout-page` against a deployed storefront. **Open:** P7.8.1, P7.8.2 and the Verify, which need a tester from outside and the traffic of a beta.
 
 ### P7-WP9 — Marketing site, help center and language packs
 

@@ -23,6 +23,7 @@ export const DELETED_TABLES = Object.freeze([
   'discount_targets',
   'draft_orders',
   'email_messages',
+  'sender_domains',
   'form_submissions',
   'inventory_levels',
   'inventory_movements',

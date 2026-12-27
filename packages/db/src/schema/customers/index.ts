@@ -33,6 +33,7 @@ export const CONSENT_SOURCES = [
   'admin',
   'import',
   'email_link',
+  'complaint',
 ] as const;
 
 export const CUSTOMER_EVENT_TYPES = [
@@ -87,7 +88,7 @@ export const customers = tenantTable(
     check('customers_email_check', sql`email is not null or state = 'erased'`),
     check(
       'customers_consent_source_check',
-      sql`marketing_consent_source in ('checkout', 'account', 'newsletter', 'admin', 'import', 'email_link')`,
+      sql`marketing_consent_source in ('checkout', 'account', 'newsletter', 'admin', 'import', 'email_link', 'complaint')`,
     ),
     // Consent is recorded with its time and source, or it is no consent (CUS-003).
     check(

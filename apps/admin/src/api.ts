@@ -29,6 +29,7 @@ import {
   INVENTORY_ROUTES,
   LAUNCH_ROUTES,
   LEGAL_ROUTES,
+  TRUST_ROUTES,
   USAGE_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
@@ -58,6 +59,7 @@ import {
 export const ADMIN_ROUTES = [
   ...SYSTEM_ROUTES,
   ...LEGAL_ROUTES,
+  ...TRUST_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,
@@ -1013,6 +1015,16 @@ export function articleQuery(
 }
 
 export type Domain = Answer<'getDomain'>;
+
+export function senderAddressQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'getSenderAddress'>, readonly ['stores', string, 'sender-address']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'sender-address'] as const,
+    queryFn: ({ signal }) => api.getSenderAddress({ params: { storeId } }, { signal }),
+  });
+}
 
 /** While a domain waits for its records or its certificate, the worker looks every minute. */
 const DOMAINS_AGAIN_MS = 5_000;

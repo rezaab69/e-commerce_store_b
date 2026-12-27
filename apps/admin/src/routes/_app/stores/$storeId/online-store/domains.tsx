@@ -14,12 +14,12 @@ import {
 } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { CopyIcon } from 'lucide-react';
 import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { type Domain, domainsQuery } from '../../../../../api.ts';
 import { Section } from '../../../../../catalog/section.tsx';
+import { DnsRecordList } from '../../../../../components/dns-records.tsx';
 import { messageKeyOf, useDescribeFailure } from '../../../../../errors.ts';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
@@ -302,76 +302,20 @@ function DnsRecords({ domain }: { readonly domain: Domain }): JSX.Element {
       <ol className="flex list-decimal flex-col gap-3 ps-5">
         <li className="flex flex-col gap-2">
           <p>{t('ownership')}</p>
-          <Records records={ownership} />
+          <DnsRecordList records={ownership} />
         </li>
         <li className="flex flex-col gap-2">
           <p>{t('routing')}</p>
-          <Records records={names} />
+          <DnsRecordList records={names} />
           {addresses.length === 0 ? null : (
             <>
               <p>{t('routingApex')}</p>
-              <Records records={addresses} />
+              <DnsRecordList records={addresses} />
             </>
           )}
         </li>
       </ol>
       <p className="text-fg-muted">{t('patience')}</p>
     </div>
-  );
-}
-
-function Records({ records }: { readonly records: Domain['records'] }): JSX.Element {
-  const t = useTranslations('admin.domains.records');
-  return (
-    <ul className="flex flex-col gap-2">
-      {records.map(({ type, name, value }) => (
-        <li key={`${type}-${value}`} className="rounded-md border border-border p-3">
-          <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1">
-            <dt className="text-fg-muted">{t('type')}</dt>
-            <dd className="col-span-2">{type}</dd>
-            <dt className="text-fg-muted">{t('name')}</dt>
-            <dd dir="ltr" className="font-mono break-all">
-              {name}
-            </dd>
-            <dd>
-              <Copy text={name} label={t('copyName', { type })} />
-            </dd>
-            <dt className="text-fg-muted">{t('value')}</dt>
-            <dd dir="ltr" className="font-mono break-all">
-              {value}
-            </dd>
-            <dd>
-              <Copy text={value} label={t('copyValue', { type })} />
-            </dd>
-          </dl>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function Copy({ text, label }: { readonly text: string; readonly label: string }): JSX.Element {
-  const t = useTranslations('admin.domains.records');
-  const toast = useToast();
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      aria-label={label}
-      title={label}
-      onClick={() => {
-        navigator.clipboard.writeText(text).then(
-          () => {
-            toast({ title: t('copied'), tone: 'success' });
-          },
-          () => {
-            toast({ title: t('notCopied'), tone: 'danger' });
-          },
-        );
-      }}
-    >
-      <CopyIcon aria-hidden />
-    </Button>
   );
 }

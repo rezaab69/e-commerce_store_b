@@ -31,6 +31,9 @@ export const ABUSE_CATEGORIES = [
   'other',
 ] as const;
 
+/** `signal`: found by the platform itself (security §14). */
+export const ABUSE_SOURCES = ['staff', 'public', 'signal'] as const;
+
 export const ABUSE_STATUSES = ['open', 'reviewing', 'resolved'] as const;
 
 export const ABUSE_OUTCOMES = ['dismissed', 'warned', 'suspended', 'closed'] as const;
@@ -157,7 +160,10 @@ export const abuseReports = platformSchema.table(
     details: text().notNull(),
     /** Null for an anonymous report. */
     reporterEmail: text(),
-    /** The staff member who entered it; null when it came from the public form. */
+    source: text({ enum: ABUSE_SOURCES }).notNull().default('staff'),
+    /** What a signal is about: the same is reported once. */
+    signalKey: text().unique('abuse_reports_signal_key_key'),
+    /** The staff member who entered it; null when nobody did. */
     filedBy: uuid().references(() => users.id, { onDelete: 'set null' }),
     status: text({ enum: ABUSE_STATUSES }).notNull(),
     assignedTo: uuid().references(() => users.id, { onDelete: 'set null' }),
@@ -174,6 +180,10 @@ export const abuseReports = platformSchema.table(
     check(
       'abuse_reports_category_check',
       sql`category in ('fraud', 'counterfeit', 'intellectual_property', 'prohibited_goods', 'illegal_content', 'phishing', 'spam', 'other')`,
+    ),
+    check(
+      'abuse_reports_source_check',
+      sql`source in ('staff', 'public', 'signal') and (source = 'signal') = (signal_key is not null)`,
     ),
     check('abuse_reports_status_check', sql`status in ('open', 'reviewing', 'resolved')`),
     check(

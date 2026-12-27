@@ -850,6 +850,16 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const { body } = await createAuditedSegment();
     return as(merchant.cookie)('DELETE', storePath(`/segments/${String(body.id)}`));
   },
+  setSenderAddress: () =>
+    as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'hello@lamps.example' }),
+  checkSenderAddress: async () => {
+    await as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'a@lamps.example' });
+    return as(merchant.cookie)('POST', storePath('/sender-address/actions/check'));
+  },
+  removeSenderAddress: async () => {
+    await as(merchant.cookie)('PUT', storePath('/sender-address'), { address: 'a@lamps.example' });
+    return as(merchant.cookie)('DELETE', storePath('/sender-address'));
+  },
   updateNotificationPreferences: () =>
     as(merchant.cookie)('PUT', storePath('/notifications/preferences'), { newOrder: false }),
   sendTestNotification: () =>

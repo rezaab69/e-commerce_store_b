@@ -24,6 +24,7 @@ import {
 } from '../../../../../../notifications/branding-fields.tsx';
 import { EmailLog } from '../../../../../../notifications/email-log.tsx';
 import { NotificationEmails } from '../../../../../../notifications/notification-emails.tsx';
+import { OwnAddress } from '../../../../../../notifications/own-address.tsx';
 import { LoadFailed, SettingsHeader } from '../../../../../../settings/settings-page.tsx';
 import { can } from '../../../../../../shell/navigation.ts';
 import { useCurrentStore } from '../../route.tsx';
@@ -68,6 +69,7 @@ function NotificationsPage(): JSX.Element {
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {seesOrders ? <OwnPreferences /> : null}
       {seesSettings ? <Sender /> : null}
+      {seesSettings ? <OwnAddress /> : null}
       {seesSettings ? <NotificationEmails store={store} /> : null}
       {seesOrders ? (
         <EmailLog

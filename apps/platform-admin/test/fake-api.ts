@@ -94,6 +94,7 @@ export const STORE: Answer<'getConsoleStore'> = {
 };
 
 export const REPORT: Answer<'getAbuseReport'> = {
+  source: 'public',
   id: IDS.report,
   store: { id: IDS.store, name: 'Northwind Lamps', handle: 'lamps', status: 'active' },
   category: 'counterfeit',

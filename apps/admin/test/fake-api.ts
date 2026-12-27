@@ -1499,6 +1499,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getCustomerAccountsSettings: () => Promise.resolve({ enabled: true, version: 1 }),
     getNotificationSettings: () => Promise.resolve(NOTIFICATION_SETTINGS),
     getNotificationPreferences: () => Promise.resolve({ newOrder: true, lowStock: true }),
+    getSenderAddress: () => Promise.resolve({ sender: null }),
     listNotificationTemplates: () =>
       Promise.resolve({
         data: [

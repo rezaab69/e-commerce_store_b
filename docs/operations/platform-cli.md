@@ -22,6 +22,7 @@
 | Plans, flags | Plans, Feature flags | `plans …`, `pnpm flags …` |
 | Retire a theme, withdraw a version | Themes | none |
 | Take a lost second factor off an account | The user's page | `accounts reset-mfa` |
+| Rotate the keys of stored secrets | none | `secrets rotate` |
 | Grant and revoke staff | The list only | `staff grant`, `staff revoke` |
 | Payments without an order, reindexing, collections | none | `payments …`, `search reindex`, `collections rebuild` |
 
@@ -60,11 +61,12 @@ In development and test the local services are the defaults (`pnpm infra:up`). E
 | `pnpm platform plans publish <file>` | Publishes a new plan, or a new version of one, from a JSON file. To change a price: `show` into a file, edit it, `publish`. The versions before it become `legacy`; stores keep the version they have, new trials start on the newest |
 | `pnpm platform plans set-visibility <code> <version> <visibility>` | Offers, hides or retires a version. The plan trials start on cannot retire without another version |
 | `pnpm platform accounts reset-mfa <email> --reason <text>` | Takes the authenticator app and the recovery codes off an account and ends its sessions; its owner is told by email and can then sign in with the password. For somebody who lost both. **First make sure who they are**, by a way that does not go through the account's email alone: whoever controls that mailbox could reset the password and would now need nothing else. Audited as `user.mfa_reset` with the reason and the operator |
+| `pnpm platform secrets rotate` | Seals every stored secret (payment credentials, authenticator secrets, keys of sender addresses) again with the first of `CREDENTIAL_KEYS`, and says how many secrets each key still seals. The middle step of changing that setting: [leaked secret](staging.md#leaked-secret). Safe to run again. A secret that no configured key opens is left and counted, and the command ends with `1` |
 | `pnpm platform staff list` | Platform staff, revoked members included |
 | `pnpm platform staff grant <email> <role>` | Makes an existing account staff with `support`, `finance`, `trust_safety` or `admin`; changes the role of existing staff; restores access after a revocation |
 | `pnpm platform staff revoke <email>` | Ends staff access; the row stays, inactive, so the audit trail keeps pointing at it |
 
-Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `plan.published` and `plan.visibility_changed` (code, version, visibility, the operator), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role), `platform_staff.revoked`, `collections.rebuild_requested` (the number of collections, the operator) `search.reindex_requested` (`scope` `store` or `all`, the reindex's `run`, the operator), `themes.install_default_requested` (`scope` `store` or `all`, the operator) and `themes.default_installed` (one per store that got the theme, in the transaction that installed it, with the operator). The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
+Audit actions: `organization.searched` and `store.searched` (query, number of results), `store.viewed`, `store.status_changed` (from, to, reason), `plan.published` and `plan.visibility_changed` (code, version, visibility, the operator), `platform_staff.granted`, `platform_staff.role_changed` (with the previous role), `platform_staff.revoked`, `secrets.rotated` (the key, how many secrets by table, the operator), `collections.rebuild_requested` (the number of collections, the operator) `search.reindex_requested` (`scope` `store` or `all`, the reindex's `run`, the operator), `themes.install_default_requested` (`scope` `store` or `all`, the operator) and `themes.default_installed` (one per store that got the theme, in the transaction that installed it, with the operator). The status change is the tenancy module's own use case: its event `store.status_changed`, its row and the audit entry commit in one transaction.
 
 ## Store suspension and reinstatement
 

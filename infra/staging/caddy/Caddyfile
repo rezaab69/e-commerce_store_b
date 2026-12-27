@@ -22,13 +22,28 @@ import live
 	header -Server
 }
 
+# Whom to tell of a weakness (RFC 9116; docs/compliance/disclosure-policy.md), on every name of the
+# platform's own. bin/storebuilder writes the file, whose date must not pass.
+(security_txt) {
+	handle /.well-known/security.txt {
+		root * /etc/caddy/well-known
+		rewrite * /security.txt
+		header Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+}
+
 {$PLATFORM_DOMAIN} {
 	import common
-	redir https://admin.{$PLATFORM_DOMAIN}{uri}
+	import security_txt
+	handle {
+		redir https://admin.{$PLATFORM_DOMAIN}{uri}
+	}
 }
 
 admin.{$PLATFORM_DOMAIN} {
 	import common
+	import security_txt
 	# The admin reaches the API on its own origin.
 	handle_path /api/* {
 		import live_api
@@ -41,6 +56,7 @@ admin.{$PLATFORM_DOMAIN} {
 # The platform's own staff (P7-WP4), on an origin apart from the merchants'.
 console.{$PLATFORM_DOMAIN} {
 	import common
+	import security_txt
 	handle_path /api/* {
 		import live_api
 	}
@@ -51,7 +67,10 @@ console.{$PLATFORM_DOMAIN} {
 
 api.{$PLATFORM_DOMAIN} {
 	import common
-	import live_api
+	import security_txt
+	handle {
+		import live_api
+	}
 }
 
 # Pre-signed uploads from the admin and downloads of exports, straight from the storage. What

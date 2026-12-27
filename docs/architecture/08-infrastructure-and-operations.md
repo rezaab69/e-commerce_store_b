@@ -244,7 +244,7 @@ Each runbook states symptoms, checks, actions and escalation. Required before GA
 
 Deploy and rollback · failed migration · database failover and point-in-time restore · Valkey loss and outbox re-publication · search rebuild · queue backlog · payment provider outage · email provider outage · custom-domain and certificate problems · traffic spike or denial of service · leaked credential · suspected cross-tenant exposure · store suspension and reinstatement.
 
-Runbooks live in `docs/operations/`. Written so far: [staging server](../operations/staging.md) — set-up, deploy, rollback, failed migration, restore, search rebuild, queues, leaked secrets; [payment anomalies](../operations/payment-anomalies.md); [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
+Runbooks live in `docs/operations/`. Written so far: [staging server](../operations/staging.md) — set-up, deploy, rollback, failed migration, restore, search rebuild, queues, leaked secrets; [payment anomalies](../operations/payment-anomalies.md); [incidents](../operations/incidents.md) — leaked credential, exposure between stores, compromised account, denial of service; [email delivery](../operations/email-delivery.md); [platform operations CLI](../operations/platform-cli.md), which covers store suspension and reinstatement and platform staff access until the platform console (P7).
 
 ## 13. Cost management
 

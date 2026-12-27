@@ -45,6 +45,7 @@ export const ARCHIVED_TABLES: Readonly<Record<string, readonly string[]>> = Obje
   metafield_definitions: [],
   metafield_values: [],
   notification_templates: [],
+  sender_domains: ['private_key_encrypted', 'private_key_id'],
   order_discount_lines: [],
   order_events: [],
   order_lines: [],

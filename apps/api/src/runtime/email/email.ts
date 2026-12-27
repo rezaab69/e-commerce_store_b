@@ -4,6 +4,15 @@
 // tenancy modules use it directly.
 import { createTransport } from 'nodemailer';
 
+export interface SignedSender {
+  readonly address: string;
+  readonly domain: string;
+  /** The DNS name of the public key: `<selector>._domainkey.<domain>`. */
+  readonly selector: string;
+  /** PEM. */
+  readonly privateKey: string;
+}
+
 export interface EmailMessage {
   readonly to: string;
   readonly subject: string;
@@ -11,6 +20,11 @@ export interface EmailMessage {
   readonly html: string;
   /** Whose name the recipient sees; the address stays the platform's. The platform's by default. */
   readonly fromName?: string | undefined;
+  /**
+   * The address of a store's own that it comes from, instead of the platform's, with the key that
+   * signs it (DKIM): without the signature mail servers would take it for a forgery.
+   */
+  readonly sender?: SignedSender | undefined;
   /** Where an answer goes, when not to the sender. */
   readonly replyTo?: string | undefined;
   /**
@@ -86,19 +100,39 @@ export function createSmtpEmailProvider(options: SmtpOptions): EmailProvider {
   const domain = address.slice(address.lastIndexOf('@') + 1);
   return {
     name: 'smtp',
-    send: async ({ to, subject, text, html, fromName, replyTo, reference, unsubscribeUrl }) => {
+    send: async ({
+      to,
+      subject,
+      text,
+      html,
+      fromName,
+      replyTo,
+      reference,
+      unsubscribeUrl,
+      sender,
+    }) => {
       try {
         const { messageId } = await transport.sendMail({
           to,
           subject,
           text,
           html,
-          ...(fromName === undefined ? {} : { from: { name: fromName, address } }),
+          ...(fromName === undefined && sender === undefined
+            ? {}
+            : { from: { name: fromName ?? '', address: sender?.address ?? address } }),
+          ...(sender === undefined
+            ? {}
+            : {
+                dkim: {
+                  domainName: sender.domain,
+                  keySelector: sender.selector,
+                  privateKey: sender.privateKey,
+                },
+              }),
           ...(replyTo === undefined ? {} : { replyTo }),
           ...(reference === undefined ? {} : { messageId: `<${reference}@${domain}>` }),
-          ...(options.bounceAddress === undefined
-            ? {}
-            : { envelope: { from: options.bounceAddress, to } }),
+          // Where it is returned to is always the platform's, also for a store's own address.
+          envelope: { from: options.bounceAddress ?? address, to },
           // No holiday notices in answer (RFC 3834).
           headers: {
             'Auto-Submitted': 'auto-generated',

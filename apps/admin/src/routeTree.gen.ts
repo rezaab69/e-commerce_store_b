@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root';
 import { Route as AppRouteImport } from './routes/_app';
 import { Route as AuthRouteImport } from './routes/_auth';
+import { Route as ReportAbuseRouteImport } from './routes/report-abuse';
 import { Route as AppIndexRouteImport } from './routes/_app/index';
 import { Route as AuthAcceptInvitationRouteImport } from './routes/_auth/accept-invitation';
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password';
@@ -98,6 +99,11 @@ const AppRoute = AppRouteImport.update({
 } as any);
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const ReportAbuseRoute = ReportAbuseRouteImport.update({
+  id: '/report-abuse',
+  path: '/report-abuse',
   getParentRoute: () => rootRouteImport,
 } as any);
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -567,6 +573,7 @@ const AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute;
+  '/report-abuse': typeof ReportAbuseRoute;
   '/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/forgot-password': typeof AuthForgotPasswordRoute;
   '/reset-password': typeof AuthResetPasswordRoute;
@@ -649,6 +656,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute;
+  '/report-abuse': typeof ReportAbuseRoute;
   '/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/forgot-password': typeof AuthForgotPasswordRoute;
   '/reset-password': typeof AuthResetPasswordRoute;
@@ -732,6 +740,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/_app': typeof AppRouteWithChildren;
   '/_auth': typeof AuthRouteWithChildren;
+  '/report-abuse': typeof ReportAbuseRoute;
   '/_auth/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute;
   '/_auth/reset-password': typeof AuthResetPasswordRoute;
@@ -817,6 +826,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
   fullPaths:
     | '/'
+    | '/report-abuse'
     | '/accept-invitation'
     | '/forgot-password'
     | '/reset-password'
@@ -899,6 +909,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/'
+    | '/report-abuse'
     | '/accept-invitation'
     | '/forgot-password'
     | '/reset-password'
@@ -981,6 +992,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_auth'
+    | '/report-abuse'
     | '/_auth/accept-invitation'
     | '/_auth/forgot-password'
     | '/_auth/reset-password'
@@ -1066,6 +1078,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren;
   AuthRoute: typeof AuthRouteWithChildren;
+  ReportAbuseRoute: typeof ReportAbuseRoute;
   LegalDocumentRoute: typeof LegalDocumentRoute;
 }
 
@@ -1083,6 +1096,13 @@ declare module '@tanstack/react-router' {
       path: '';
       fullPath: '/';
       preLoaderRoute: typeof AuthRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/report-abuse': {
+      id: '/report-abuse';
+      path: '/report-abuse';
+      fullPath: '/report-abuse';
+      preLoaderRoute: typeof ReportAbuseRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/_app/': {
@@ -1865,6 +1885,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
+  ReportAbuseRoute: ReportAbuseRoute,
   LegalDocumentRoute: LegalDocumentRoute,
 };
 export const routeTree = rootRouteImport

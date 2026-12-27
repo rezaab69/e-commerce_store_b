@@ -20,6 +20,7 @@ import { PlatformMetricsProcessor } from './platform-metrics.ts';
 import { RetentionProcessor } from './retention.ts';
 import { StoreDeletionProcessor, type StoreRemains } from './store-deletion.ts';
 import { StoreArchiveTables } from './store-archive.ts';
+import { TrustSignalsProcessor } from './trust-signals.ts';
 import { STORE_REMAINS, SYSTEM_DATABASE, SYSTEM_PAYMENTS_QUEUE } from './system.tokens.ts';
 
 const SYSTEM_CONNECTION = Symbol('SYSTEM_CONNECTION');
@@ -116,6 +117,7 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
     PaymentIntegrityGauges,
     PlatformMetricsProcessor,
     RetentionProcessor,
+    TrustSignalsProcessor,
   ],
   exports: [
     PartitionMaintenanceProcessor,
@@ -123,6 +125,7 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
     PlatformMetricsProcessor,
     RetentionProcessor,
     StoreDeletionProcessor,
+    TrustSignalsProcessor,
   ],
 })
 export class SystemWorkerModule {}

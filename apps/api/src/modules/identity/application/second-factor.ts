@@ -19,6 +19,7 @@ import { newRecoveryCodes, recoveryCodeHash } from './recovery-codes.ts';
 import type { Authenticated } from './sessions.ts';
 import { type SignedIn, type SignInRequest, startSession } from './session-start.ts';
 import { matchTotp, newTotpSecret, totpUri } from './totp.ts';
+import { authenticatorSecretContext } from '../../../runtime/security/sealed-contexts.ts';
 
 const ALREADY_SET_UP = appError('conflict', 'An authenticator app is set up already.');
 const NOT_SET_UP = appError('conflict', 'No authenticator app is set up.');
@@ -28,10 +29,8 @@ const isSetUp = (factor: SecondFactor | null): factor is SecondFactor =>
   factor !== null && factor.confirmedAt !== null;
 
 /** Names the row a secret belongs to: copied to another account it does not open. */
-const sealContext = (userId: Uuid): string => `user_mfa:${userId}`;
-
 function openSecret({ vault }: IdentityDependencies, factor: SecondFactor): Promise<string> {
-  return vault.open(factor.sealed, sealContext(factor.userId));
+  return vault.open(factor.sealed, authenticatorSecretContext(factor.userId));
 }
 
 /** Uses up a code of the app or a recovery code; null when it is neither. */
@@ -171,7 +170,7 @@ export class EnrollSecondFactor {
     const recent = recentProof(auth, clock.now());
     if (!recent.ok) return recent;
     const secret = newTotpSecret();
-    const sealed = await vault.seal(secret, sealContext(user.id));
+    const sealed = await vault.seal(secret, authenticatorSecretContext(user.id));
     const enrolled = await store.transaction(({ secondFactors }) =>
       secondFactors.enroll({ userId: user.id, sealed, createdAt: clock.now() }),
     );

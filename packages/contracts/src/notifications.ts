@@ -337,7 +337,108 @@ export const updateNotificationPreferences = defineRoute({
   responses: { 200: NotificationPreferences, ...refusals, 422: Problem },
 });
 
+/** What keeps a sender address from being used, that the merchant can put right. */
+const SENDER_PROBLEMS = ['missing', 'mismatch', 'dns_unavailable'] as const;
+
+const TextRecord = z.object({ name: z.string(), value: z.string() });
+
+export const SenderAddress = z
+  .object({
+    address: z.string(),
+    domain: z.string(),
+    status: z.enum(['pending', 'verified', 'failed']).meta({
+      description:
+        '`verified`: emails to shoppers come from it. `failed`: the record never came, or is gone; ' +
+        'emails come from the platform’s address.',
+    }),
+    problem: z.enum(SENDER_PROBLEMS).nullable(),
+    record: TextRecord.meta({
+      id: 'SenderRecord',
+      description: 'The `TXT` record to create: the public half of the key that signs the emails.',
+    }),
+    advisedRecord: TextRecord.nullable().meta({
+      id: 'SenderAdvisedRecord',
+      description:
+        'A DMARC policy, while the domain has none: large mailbox providers ask for one. Not needed ' +
+        'for `verified`.',
+    }),
+    verifiedAt: z.iso.datetime({ offset: false, precision: 3 }).nullable(),
+    lastCheckedAt: z.iso.datetime({ offset: false, precision: 3 }).nullable(),
+  })
+  .meta({ id: 'SenderAddress', description: 'The merchant’s own address of emails (NTF-003).' });
+
+const SetSenderAddressRequest = z
+  .strictObject({ address: z.string().trim().min(1).max(254) })
+  .meta({ id: 'SetSenderAddressRequest' });
+
+const SENDER_PATH = '/admin/v1/stores/{storeId}/sender-address';
+const senderParams = z.object({ storeId: StoreId });
+
+export const getSenderAddress = defineRoute({
+  operationId: 'getSenderAddress',
+  surface: 'admin',
+  method: 'GET',
+  path: SENDER_PATH,
+  summary: 'Get the store’s own sender address',
+  description: '`null` while emails come from the platform’s address.',
+  tags,
+  permission: 'settings:read',
+  params: senderParams,
+  responses: {
+    200: z.object({ sender: SenderAddress.nullable() }).meta({ id: 'SenderAddressAnswer' }),
+    ...refusals,
+  },
+});
+
+export const setSenderAddress = defineRoute({
+  operationId: 'setSenderAddress',
+  surface: 'admin',
+  method: 'PUT',
+  path: SENDER_PATH,
+  summary: 'Send emails from an address of one’s own',
+  description:
+    'Answers with the DNS record to create. The platform looks for it by itself and uses the ' +
+    'address from then on. Another address at the same domain needs no new record.',
+  tags,
+  permission: 'settings:write',
+  audit: 'sender_address.set',
+  params: senderParams,
+  body: SetSenderAddressRequest,
+  responses: { 200: SenderAddress, ...refusals, 422: Problem },
+});
+
+export const checkSenderAddress = defineRoute({
+  operationId: 'checkSenderAddress',
+  surface: 'admin',
+  method: 'POST',
+  path: `${SENDER_PATH}/actions/check`,
+  summary: 'Look for the DNS record again',
+  description: 'Within moments: read the address again to see what was found.',
+  tags,
+  permission: 'settings:write',
+  audit: 'sender_address.check_requested',
+  params: senderParams,
+  responses: { 202: SenderAddress, ...refusals, 409: Problem },
+});
+
+export const removeSenderAddress = defineRoute({
+  operationId: 'removeSenderAddress',
+  surface: 'admin',
+  method: 'DELETE',
+  path: SENDER_PATH,
+  summary: 'Send emails from the platform’s address again',
+  tags,
+  permission: 'settings:write',
+  audit: 'sender_address.removed',
+  params: senderParams,
+  responses: { 204: null, ...refusals },
+});
+
 export const NOTIFICATION_ROUTES = Object.freeze([
+  getSenderAddress,
+  setSenderAddress,
+  checkSenderAddress,
+  removeSenderAddress,
   listNotificationTemplates,
   previewNotification,
   previewEmailTemplate,

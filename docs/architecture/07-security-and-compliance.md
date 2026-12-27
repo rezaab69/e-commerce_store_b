@@ -173,10 +173,10 @@ Error responses carry a stable code and a request identifier — never stack tra
 ## 8. Payment security and PCI scope
 
 - Card details are entered only on pages of the payment provider or the bank, or into fields the provider hosts. Platform systems store a provider reference, an amount and a status — never card numbers, security codes or authentication data. This is the basis for PCI DSS **SAQ A** eligibility (NFR-SEC-04).
-- Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change.
+- Pages that host the provider's fields load no third-party script other than the provider's, carry a strict content-security policy, and have their script inventory monitored for unexpected change: each night, and after every release, the server fetches the checkout as a shopper's browser would and compares its policy and scripts (`checkout-page`, alert `CheckoutPageChanged`, P7-WP8).
 - As built in P4-WP7, the store's checkout, order and account pages run no script but one of the platform's own, allowed by its hash (`default-src 'none'`, no other origin but that of the pictures shown), and the shopper pays on the provider's page.
 - Merchant provider credentials are **envelope-encrypted**: a data key from the key-management service encrypts the credential; only the encrypted credential and the key reference are stored. Decryption happens only inside the payments module at the moment of a provider call. Credentials are write-only in every API and UI: an answer has only the last four characters of the account's identifier.
-- As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when no `credentials_key_id` names it. Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
+- As built in P4-WP6: `SecretBox` seals each configuration with a new AES-256-GCM data key, wrapped by the key ring `CREDENTIAL_KEYS` and bound to the store and the configuration, so that a sealed value moved to another row does not open. The first key wraps, every key opens; an old key is removed only when nothing is sealed with it any more, which `platform secrets rotate` brings about: it seals every secret of the database again with the first key (P7-WP8; `key-rotation.int.test.ts` is the drill). Losing the ring loses the credentials: it is backed up apart from the database. The logger redacts credential fields, and `payments.int.test.ts` searches every log line, answer and table for a credential that was just used.
 - Test and live credentials are stored and used separately; test mode can never touch live credentials.
 - Checkout and payment paths were reviewed against §4 in P4-WP12:
 
@@ -292,8 +292,9 @@ Staff are granted, changed and revoked with `pnpm platform`, which also does mos
 
 - An acceptable-use policy defines prohibited stores and products.
 - Signals: sign-up velocity, disposable email domains, brand-impersonation keywords in handles and domains, payment-failure anomalies, abuse reports, spam complaints.
-- Workflow: report → review queue → warn, restrict or suspend → appeal. The queue is **Abuse reports** in the console (P7-WP4): staff enter a report, take it, and resolve it with an outcome (dismissed, warned, suspended, closed) and a reason; suspending or closing the store is part of resolving. The public way to report arrives with P7-WP8. Suspension takes the storefront offline with an unavailable page and is recorded with its reason (PLT-003).
-- Legal and law-enforcement requests follow a documented, logged process.
+- Workflow: report → review queue → warn, restrict or suspend → appeal. The queue is **Abuse reports** in the console (P7-WP4): staff enter a report, take it, and resolve it with an outcome (dismissed, warned, suspended, closed) and a reason; suspending or closing the store is part of resolving. Everybody else reports at `/report-abuse` of the admin (`POST /auth/v1/abuse-reports`), a few an hour from one address. Suspension takes the storefront offline with an unavailable page and is recorded with its reason (PLT-003).
+- **Signals are looked for each hour** by the worker (`scheduled.trust_signals`, P7-WP8): a store's name, handle or domain that borrows a known one; an owner with a throwaway mailbox; five new accounts from one address in a day; 20 live payments in a day of which 70% fail; emails that are called spam (3 and over 0.3%) or come back (20 and over 10%). Each becomes one report with the source `signal`, once for good or once a week, and stops nobody: a person decides.
+- Legal and law-enforcement requests follow a documented, logged process: [incidents](../operations/incidents.md).
 
 ## 15. Secure development lifecycle
 
@@ -304,7 +305,7 @@ Staff are granted, changed and revoked with `pnpm platform`, which also does mos
 | Build | Static analysis, dependency scanning, secret scanning and license checks on every change |
 | Test | Isolation suite; authorization matrix; XSS and SSRF test corpora; fault injection on payment paths |
 | Release | Dynamic scan before each milestone; independent penetration test before GA and annually |
-| Operate | Vulnerability response times of NFR-SEC-08; published disclosure policy and `security.txt` |
+| Operate | Vulnerability response times of NFR-SEC-08; [disclosure policy](../compliance/disclosure-policy.md) and `security.txt`; [least-privilege review](../compliance/access-review.md) twice a year |
 
 ## 16. Incident response
 
@@ -315,7 +316,7 @@ Staff are granted, changed and revoked with `pnpm platform`, which also does mos
 5. **Notify** — affected merchants, and regulators within legal deadlines when personal data is involved.
 6. **Review** — blameless write-up with actions, within five working days.
 
-Runbooks exist before GA for: leaked credential, suspected cross-tenant exposure, payment anomaly, compromised staff account, and denial-of-service.
+Runbooks exist before GA for: leaked credential, suspected cross-tenant exposure, payment anomaly, compromised staff account, and denial-of-service. They are in [incidents](../operations/incidents.md) (P7-WP8).
 
 ## 17. Compliance roadmap
 

@@ -148,6 +148,12 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
       setVisibility: vi.fn(() => Promise.reject(new Error('not used'))),
     },
     readFile: () => Promise.reject(new Error('not used')),
+    keys: {
+      rotate: vi.fn(() =>
+        Promise.resolve({ keyId: 'k2', sealed: { 'tenant.sender_domains': 3 }, unopened: 0 }),
+      ),
+      inUse: vi.fn(() => Promise.resolve(new Map([['k2', 3]]))),
+    },
     accounts: {
       reset: vi.fn(({ account }: SecondFactorResetRequest) =>
         Promise.resolve(
@@ -205,6 +211,31 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
   };
   return { deps, lines };
 }
+
+describe('secrets rotate (P7.8.5)', () => {
+  it('says what was sealed again and whether an old key is still needed', async () => {
+    const { deps, lines } = setup();
+    expect(await runPlatformCommand(['secrets', 'rotate'], deps)).toBe(0);
+    expect(deps.keys?.rotate).toHaveBeenCalledWith('ops');
+    expect(lines).toEqual([
+      'tenant.sender_domains: 3 sealed again with k2.',
+      'Key k2 seals 3 secret(s).',
+      'No other key is needed by this database. A backup from before still needs the old one.',
+    ]);
+  });
+
+  it('fails while a secret does not open, and without the system role', async () => {
+    const left = setup();
+    if (left.deps.keys === undefined) throw new Error('No keys');
+    vi.mocked(left.deps.keys.rotate).mockResolvedValue({ keyId: 'k2', sealed: {}, unopened: 1 });
+    vi.mocked(left.deps.keys.inUse).mockResolvedValue(new Map([['k1', 1]]));
+    expect(await runPlatformCommand(['secrets', 'rotate'], left.deps)).toBe(1);
+    expect(left.lines).toContain('1 secret(s) do not open with any configured key and were left.');
+    const without = setup({ keys: undefined });
+    expect(await runPlatformCommand(['secrets', 'rotate'], without.deps)).toBe(1);
+    expect(await runPlatformCommand(['secrets', 'burn'], without.deps)).toBe(2);
+  });
+});
 
 describe('runPlatformCommand', () => {
   it('finds organizations, naming the operator for the audit log', async () => {

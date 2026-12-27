@@ -15,7 +15,15 @@ import { copyingPersonalData } from '../../runtime/database/personal-data-lock.t
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { EmailProvider } from '../../runtime/email/email.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
-import { API_ENV, CLOCK, EMAIL_PROVIDER, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import type { SecretBox } from '../../runtime/security/key-management.ts';
+import {
+  API_ENV,
+  CLOCK,
+  EMAIL_PROVIDER,
+  ID_GENERATOR,
+  LOGGER,
+  SECRET_BOX,
+} from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { AbandonedCarts, CartWorkerModule } from '../cart/index.ts';
 import { CheckoutWorkerModule, DraftInvoices } from '../checkout/index.ts';
@@ -57,10 +65,14 @@ import { ManageNotifications } from './application/managing.ts';
 import type { NotificationDependencies } from './application/ports.ts';
 import { InviteReviews } from './application/inviting-reviews.ts';
 import { RecoverCheckouts } from './application/recovering.ts';
+import { LookAtSenderDomain, SenderDomains } from './application/sender-domains.ts';
+import { EmailMetrics } from './infrastructure/email-measures.ts';
 import { emailPersonalData } from './infrastructure/email-personal-data.ts';
 import { ImapMailbox } from './infrastructure/imap-mailbox.ts';
-import { QueuedEmails } from './infrastructure/notification-jobs.ts';
+import { QueuedEmails, senderLooks } from './infrastructure/notification-jobs.ts';
 import { emailLogOf, preferencesOf, templatesOf } from './infrastructure/postgres-notifications.ts';
+import { senderDomainsOf } from './infrastructure/postgres-sender-domains.ts';
+import { dnsTextRecords, keyVault, makeDkimKeys } from './infrastructure/sender-domain-adapters.ts';
 import { storeSource } from './infrastructure/store-source.ts';
 import { AbandonedCheckoutsSubscriber } from './interface/abandoned-checkouts.subscriber.ts';
 import { ContactMessagesSubscriber } from './interface/contact-messages.subscriber.ts';
@@ -72,10 +84,12 @@ import {
   EmailLogCleanupScheduleProcessor,
   NotificationProcessor,
   ReturnedEmailProcessor,
+  SenderLookProcessor,
   SignInCodeEmailProcessor,
 } from './interface/email-jobs.processor.ts';
 import { NotificationsController } from './interface/notifications.controller.ts';
 import { OrderEmailsSubscriber } from './interface/order-emails.subscriber.ts';
+import { SenderAddressController } from './interface/sender-address.controller.ts';
 import {
   NOTIFICATION_DEPENDENCIES,
   NOTIFICATIONS_QUEUE,
@@ -195,8 +209,29 @@ const sharedProviders: FactoryProvider[] = [
     ThemesModule,
     MediaModule,
   ],
-  controllers: [NotificationsController],
+  controllers: [NotificationsController, SenderAddressController],
   providers: [
+    {
+      provide: SenderDomains,
+      inject: [API_ENV, CLOCK, ID_GENERATOR, UnitOfWork, NOTIFICATIONS_QUEUE, SECRET_BOX],
+      useFactory: (
+        env: ApiEnv,
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        queue: Queue,
+        box: SecretBox,
+      ) =>
+        new SenderDomains({
+          clock,
+          ids,
+          senders: senderDomainsOf(units),
+          vault: keyVault(box),
+          makeKeys: makeDkimKeys,
+          requestLook: senderLooks(queue, units, clock),
+          platformDomains: [env.PLATFORM_DOMAIN, env.STORES_DOMAIN],
+        }),
+    },
     queueProvider(NOTIFICATIONS_QUEUE, 'email', 'sb-api-notifications'),
     EmailQueueCloser,
     EmailLogo,
@@ -330,6 +365,9 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
         DraftInvoices,
         InviteReviews,
         LowStock,
+        UnitOfWork,
+        SECRET_BOX,
+        EmailMetrics,
       ],
       useFactory: (
         env: ApiEnv,
@@ -342,8 +380,14 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
         drafts: DraftInvoices,
         invitations: InviteReviews,
         stock: LowStock,
+        units: UnitOfWork,
+        box: SecretBox,
+        measures: EmailMetrics,
       ) =>
         new DeliverEmails({
+          senders: senderDomainsOf(units),
+          vault: keyVault(box),
+          measures,
           ...deps,
           provider,
           orders,
@@ -382,24 +426,51 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     })),
     {
       provide: ReturnedEmailProcessor,
-      inject: [API_ENV, UnitOfWork, CLOCK, LOGGER],
-      useFactory: (env: ApiEnv, units: UnitOfWork, clock: Clock, logger: Logger) =>
+      inject: [API_ENV, UnitOfWork, CLOCK, LOGGER, EmailMetrics, MarketingAudience],
+      useFactory: (
+        env: ApiEnv,
+        units: UnitOfWork,
+        clock: Clock,
+        logger: Logger,
+        measures: EmailMetrics,
+        audience: MarketingAudience,
+      ) =>
         new ReturnedEmailProcessor(
           env.BOUNCE_MAILBOX_URL === undefined ? null : new ImapMailbox(env.BOUNCE_MAILBOX_URL),
           emailLogOf(units),
           units,
           clock,
           logger,
+          measures,
+          (email) => audience.complained(email),
         ),
     },
     {
       provide: EmailLogCleanupProcessor,
-      inject: [ManageNotifications, ContactMessages, UnitOfWork],
+      inject: [ManageNotifications, ContactMessages, LookAtSenderDomain, UnitOfWork],
       useFactory: (
         notifications: ManageNotifications,
         messages: ContactMessages,
+        look: LookAtSenderDomain,
         units: UnitOfWork,
-      ) => new EmailLogCleanupProcessor(notifications, messages, units),
+      ) => new EmailLogCleanupProcessor(notifications, messages, look, units),
+    },
+    { provide: EmailMetrics, useFactory: () => new EmailMetrics() },
+    {
+      provide: LookAtSenderDomain,
+      inject: [CLOCK, UnitOfWork],
+      useFactory: (clock: Clock, units: UnitOfWork) =>
+        new LookAtSenderDomain({
+          clock,
+          senders: senderDomainsOf(units),
+          records: dnsTextRecords(),
+        }),
+    },
+    {
+      provide: SenderLookProcessor,
+      inject: [LookAtSenderDomain, UnitOfWork],
+      useFactory: (look: LookAtSenderDomain, units: UnitOfWork) =>
+        new SenderLookProcessor(look, units),
     },
     {
       provide: EmailLogCleanupScheduleProcessor,
@@ -419,6 +490,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
     OrderEmailsSubscriber,
     ReturnedEmailProcessor,
     ReviewRequestsSubscriber,
+    SenderLookProcessor,
     SignInCodeEmailProcessor,
   ],
 })

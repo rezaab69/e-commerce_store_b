@@ -1257,6 +1257,50 @@
           "color": {
             "invalidFormat": "Enter a color like #1f4ed8."
           }
+        },
+        "ownAddress": {
+          "title": "Your own address",
+          "description": "Emails to shoppers come from your address instead of ours. That takes one record where your domain is managed.",
+          "address": "Email address",
+          "addressHelp": "At a domain of your own, such as hello@brand.com. Emails to staff keep coming from us.",
+          "use": "Use this address",
+          "change": "Change the address",
+          "check": "Look again",
+          "remove": "Use our address again",
+          "conditions": {
+            "pending": "Waiting for the record",
+            "verified": "In use",
+            "failed": "Not in use"
+          },
+          "statuses": {
+            "none": "Emails to shoppers come from our address.",
+            "pending": "We look for the record every few minutes. Until it is there, emails come from our address.",
+            "verified": "Emails to shoppers come from {address}.",
+            "failed": "The record is not there, so emails come from our address. Create it, then look again."
+          },
+          "problems": {
+            "missing": "There is no record with this name yet. New records can take an hour to appear.",
+            "mismatch": "There is a record with this name, but its value is another one. Copy it again.",
+            "dnsUnavailable": "The servers of your domain do not answer at the moment. We go on trying."
+          },
+          "failingSoon": "The record is gone. Unless it comes back within a few hours, emails come from our address again.",
+          "record": "Create this TXT record where your domain is managed:",
+          "advised": "We also advise this record. Large mailbox providers put emails from domains without one into spam more often.",
+          "removeTitle": "Stop using {address}?",
+          "removeDescription": "Emails come from our address again. To use yours later, you create a new record.",
+          "removeConfirm": "Stop using it",
+          "cancel": "Cancel",
+          "done": {
+            "set": "The address is saved",
+            "check": "We are looking for the record",
+            "remove": "Emails come from our address again"
+          },
+          "failed": "That did not work",
+          "refusals": {
+            "invalidAddress": "Enter an email address, such as hello@brand.com.",
+            "mailboxProvider": "An address at a mailbox provider cannot be used. It takes a domain of your own.",
+            "addressNotAllowed": "This address cannot be used."
+          }
         }
       },
       "policies": {
@@ -2226,7 +2270,8 @@
           "newsletter": "by newsletter form",
           "admin": "recorded by staff",
           "import": "imported",
-          "emailLink": "with the link in an email"
+          "emailLink": "with the link in an email",
+          "complaint": "by calling an email spam"
         },
         "internal": "For your team",
         "internalDescription": "Customers never see these.",
@@ -4889,7 +4934,8 @@
         "supportAccess": "Visit by StoreBuilder’s support",
         "taxRate": "Tax rate",
         "theme": "Theme",
-        "variantMetafields": "Custom data of a variant"
+        "variantMetafields": "Custom data of a variant",
+        "senderAddress": "Sender address"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5009,7 +5055,44 @@
       },
       "version": "Version of {date}",
       "draft": "This text is a draft. It has not been reviewed by counsel yet.",
-      "all": "Legal documents"
+      "all": "Legal documents",
+      "report": "Report a store"
+    },
+    "reportAbuse": {
+      "title": "Report a store",
+      "description": "Tell us about a store that deceives people, sells what is not allowed, or uses what is yours. A person reads every report.",
+      "url": "Address of the page",
+      "urlHelp": "Copy it from the address bar of your browser.",
+      "category": "What is wrong?",
+      "categories": {
+        "fraud": "I paid and got nothing, or was deceived",
+        "phishing": "It pretends to be somebody else",
+        "counterfeit": "It sells copies of a brand",
+        "intellectualProperty": "It uses my texts, pictures or name",
+        "prohibitedGoods": "It sells what is forbidden",
+        "illegalContent": "It shows something illegal",
+        "spam": "It sends unwanted emails",
+        "other": "Something else"
+      },
+      "details": "What happened?",
+      "detailsHelp": "Whatever helps us to see it for ourselves. For an order, its number and the date. No card numbers or passwords.",
+      "email": "Your email (optional)",
+      "emailHelp": "Only for questions about this report. The store does not see it.",
+      "submit": "Send the report",
+      "sentTitle": "Thank you. We have your report.",
+      "sentDescription": "We look at it within a few working days. If you paid by card or bank and got nothing, also tell your bank: we cannot return the money.",
+      "failed": "The report was not sent",
+      "errors": {
+        "url": {
+          "required": "Enter the address of the page, beginning with https://."
+        },
+        "details": {
+          "tooSmall": "Tell us what happened."
+        },
+        "reporterEmail": {
+          "invalidFormat": "Enter an email address, or leave it empty."
+        }
+      }
     }
   },
   "email": {

@@ -25,6 +25,7 @@ import { ConsoleDirectory } from './console-directory.ts';
 import { ConsoleCustomersController } from './customers.controller.ts';
 import { Oversight } from './oversight.ts';
 import { ConsolePlatformController } from './platform.controller.ts';
+import { ReportAbuseController } from './report-abuse.controller.ts';
 import { ThemeShelf } from './theme-shelf.ts';
 import { ConsoleTrustController } from './trust.controller.ts';
 
@@ -45,7 +46,12 @@ class EmailQueueCloser implements OnApplicationShutdown {
 
 @Module({
   imports: [BillingModule, ConsoleSessionModule, IdentityModule, TenancyModule],
-  controllers: [ConsoleCustomersController, ConsoleTrustController, ConsolePlatformController],
+  controllers: [
+    ConsoleCustomersController,
+    ConsoleTrustController,
+    ConsolePlatformController,
+    ReportAbuseController,
+  ],
   providers: [
     ConsoleChanges,
     {

@@ -8,6 +8,7 @@
 #   storebuilder restart             the live release again, with settings changed in site.env
 #   storebuilder status              what runs, since when, and the last backup
 #   storebuilder check               ask the live release as a shopper and a browser do
+#   storebuilder checkout-page       whether the live checkout has our scripts and headers alone
 #   storebuilder platform <…>        the platform's command line (also: events, flags)
 #   storebuilder backup              a full copy of the database, the uploads and the settings
 #   storebuilder restore <…>         see restore --help
@@ -172,6 +173,8 @@ EOF
   put "$run/postgres/archive-wal.sh" 444 <"$HERE/postgres/archive-wal.sh"
 
   put "$run/edge/Caddyfile" 444 <"$HERE/caddy/Caddyfile"
+  open_folder "$run/edge/well-known"
+  security_txt | put "$run/edge/well-known/security.txt" 444
   if [ "$TLS" = internal ]; then
     # Its own authority, for a rehearsal without public names: no browser trusts it.
     printf 'local_certs\nskip_install_trust\n'
@@ -190,6 +193,17 @@ EOF
   done
   chmod -R a+rX,u+w "$run/monitoring"
   alert_routes | put "$run/alertmanager/alertmanager.yaml" 400 65534:65534
+}
+
+# RFC 9116 wants a date within a year. Every deployment and restart moves it on; an alert fires
+# when neither came for ten months (SecurityContactExpires).
+security_txt() {
+  local contact
+  contact=$(site SECURITY_CONTACT "security@$SB_PLATFORM_DOMAIN")
+  printf 'Contact: mailto:%s\n' "$contact"
+  printf 'Expires: %s\n' "$(date -u -d '+11 months' +%Y-%m-%dT%H:%M:%SZ)"
+  printf 'Preferred-Languages: en, fa\n'
+  printf 'Canonical: https://%s/.well-known/security.txt\n' "$SB_PLATFORM_DOMAIN"
 }
 
 # Who hears of an alert: a mailbox through a relay, or, until one is set, the server's own inbox.
@@ -638,6 +652,18 @@ in_worker() { # the operators' commands of the live release
   app "$slot" "$commit" exec -T worker node "scripts/$script.ts" "$@"
 }
 
+# Every day, by the timer: the alert reads the answer (PCI DSS 11.6.1).
+checkout_page() {
+  load_site
+  local commit sound=0
+  read -r _ commit <<<"$(live)" || true
+  [ -n "$commit" ] || fail "nothing is live"
+  if task "$commit" tasks.env node tasks/deployed/cli.ts checkout-page; then sound=1; fi
+  printf '%s %s\n' "$sound" "$(date +%s)" >"$STATE/checkout-page"
+  measure
+  [ "$sound" = 1 ]
+}
+
 logs() {
   load_site
   local slot commit service=${1:-}
@@ -656,6 +682,7 @@ command=${1:-}
 if [ $# -gt 0 ]; then shift; fi
 case $command in
   deploy | rollback | restart | status | check | logs | backup | restore | watch) "$command" "$@" ;;
+  checkout-page) checkout_page ;;
   platform) in_worker platform "$@" ;;
   events | flags) in_worker "$command" "$@" ;;
   *)

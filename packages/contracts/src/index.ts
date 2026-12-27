@@ -525,7 +525,13 @@ export {
   restoreEmailTemplate,
   sendTestNotification,
   updateNotificationPreferences,
+  checkSenderAddress,
+  getSenderAddress,
+  removeSenderAddress,
+  SenderAddress,
+  setSenderAddress,
 } from './notifications.ts';
+export { reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
 export {
   BusinessAddress,
   EMAIL_FOOTER_MAX_LENGTH,

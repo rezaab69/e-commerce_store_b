@@ -1,4 +1,5 @@
 // The SMTP adapter against a mail server of a few lines, which says what a test needs.
+import { createVerify, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { createServer, type Server } from 'node:net';
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -47,6 +48,31 @@ async function mailServer(answers: Readonly<Record<string, string>> = {}) {
   return { url: `smtp://127.0.0.1:${String(address.port)}`, commands, message: () => data };
 }
 
+/** Verifies the signature over the headers as a mail server would (RFC 6376 §3.7, `relaxed`). */
+function signatureHolds(message: string, publicKey: KeyObject): boolean {
+  const [head = ''] = message.split('\n\n');
+  const fields = head.replaceAll(/\n[ \t]+/g, ' ').split('\n');
+  const relaxed = (field: string) => {
+    const colon = field.indexOf(':');
+    const value = field.slice(colon + 1).replaceAll(/[ \t]+/g, ' ');
+    return `${field.slice(0, colon).toLowerCase()}:${value.trim()}`;
+  };
+  const named = (name: string) =>
+    fields.find((field) => field.toLowerCase().startsWith(`${name.toLowerCase()}:`)) ?? '';
+  const signature = relaxed(named('DKIM-Signature'));
+  const tag = (name: string) => new RegExp(`\\b${name}=([^;]*)`).exec(signature)?.[1] ?? '';
+  expect(tag('d')).toBe('lamps.example');
+  expect(tag('s')).toBe('sb1');
+  const signed = tag('h')
+    .split(':')
+    .map((name) => named(name.trim()))
+    .filter((field) => field !== '');
+  const text = [...signed.map(relaxed), signature.replace(/\bb=[^;]*/, 'b=')].join('\r\n');
+  return createVerify('RSA-SHA256')
+    .update(text)
+    .verify(publicKey, tag('b').replaceAll(' ', ''), 'base64');
+}
+
 afterEach(() => {
   server?.close();
 });
@@ -92,6 +118,32 @@ describe('email over SMTP (P4.10.4)', () => {
     expect(message()).toMatch(/^From: .*<no-reply@example\.com>$/m);
     expect(message()).toContain('Reply-To: hello@lamps.example');
     expect(message()).toContain('Auto-Submitted: auto-generated');
+  });
+
+  it('comes from a store’s own address with its signature, and returns to the platform (P7.8.4)', async () => {
+    const { url, commands, message } = await mailServer();
+    const provider = createSmtpEmailProvider({ url, from: 'StoreBuilder <no-reply@example.com>' });
+    const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+
+    await provider.send({
+      ...EMAIL,
+      fromName: 'Lamps',
+      reference: 'abc.def',
+      sender: {
+        address: 'hello@lamps.example',
+        domain: 'lamps.example',
+        selector: 'sb1',
+        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+      },
+    });
+    provider.close();
+
+    expect(commands).toContainEqual(expect.stringContaining('MAIL FROM:<no-reply@example.com>'));
+    expect(message()).toContain('From: Lamps <hello@lamps.example>');
+    // Bounces are found by it (`readReport`).
+    expect(message()).toContain('Message-ID: <abc.def@example.com>');
+    expect(signatureHolds(message(), publicKey)).toBe(true);
+    expect(signatureHolds(message().replace('Hello', 'Hallo'), publicKey)).toBe(false);
   });
 
   it('keeps the platform’s own sender when no store is named', async () => {

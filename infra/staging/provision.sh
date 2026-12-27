@@ -123,8 +123,9 @@ EOF
 }
 timer backup backup 'OnCalendar=*-*-* 01:17:00 UTC'
 timer watch watch 'OnCalendar=*:0/5'
+timer checkout-page checkout-page 'OnCalendar=*-*-* 03:47:00 UTC'
 systemctl daemon-reload
-systemctl enable --now storebuilder-backup.timer storebuilder-watch.timer
+systemctl enable --now storebuilder-backup.timer storebuilder-watch.timer storebuilder-checkout-page.timer
 
 step "Ready"
 echo "Next: fill in $ROOT/config/site.env, point the domains here, then deploy (docs/operations/staging.md)."

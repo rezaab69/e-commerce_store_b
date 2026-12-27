@@ -94,6 +94,7 @@ function AbuseReportPage(): JSX.Element {
             ],
             [t('otherReports'), report.otherReports],
             [t('reporterEmail'), report.reporterEmail],
+            [t('source'), t(`sources.${report.source}`)],
             [t('filedBy'), report.filedBy],
             [t('assignedTo'), report.assignedTo],
             [t('reported'), <Moment key="reported" at={report.createdAt} />],

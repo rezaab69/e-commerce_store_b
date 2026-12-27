@@ -27,6 +27,7 @@ export interface ReportRecord {
   readonly url: string;
   readonly details: string;
   readonly reporterEmail: string | null;
+  readonly source: ReportBody['source'];
   readonly filedBy: string | null;
   readonly status: ReportStatus;
   readonly assignedTo: string | null;
@@ -43,6 +44,7 @@ export interface NewReport {
   readonly url: string;
   readonly details: string;
   readonly reporterEmail: string | null;
+  readonly source: 'staff' | 'public';
   /** Null when it came from the public form. */
   readonly filedBy: Uuid | null;
   readonly now: Date;
@@ -184,6 +186,7 @@ export class AbuseReports {
       url: report.url,
       details: report.details,
       reporterEmail: report.reporterEmail,
+      source: report.source,
       filedBy,
       status: report.status,
       assignedTo,

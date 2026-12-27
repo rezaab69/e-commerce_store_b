@@ -104,9 +104,13 @@ export const MarketingConsent = z
     accepted: z.boolean(),
     changedAt: Timestamp.nullable().meta({ description: '`null` when never asked.' }),
     source: z
-      .enum(['checkout', 'account', 'newsletter', 'admin', 'import', 'email_link'])
+      .enum(['checkout', 'account', 'newsletter', 'admin', 'import', 'email_link', 'complaint'])
       .nullable()
-      .meta({ description: '`email_link`: with the link at the end of a marketing email.' }),
+      .meta({
+        description:
+          '`email_link`: with the link at the end of a marketing email. `complaint`: they called an ' +
+          'email of the store spam.',
+      }),
   })
   .meta({ id: 'MarketingConsent', description: 'Consent to marketing emails (CUS-003).' });
 

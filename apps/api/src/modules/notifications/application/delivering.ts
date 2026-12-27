@@ -5,7 +5,11 @@
 // and its record sends an email twice, with the same `Message-ID`.
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 
-import { EmailRefusedError, type EmailProvider } from '../../../runtime/email/email.ts';
+import {
+  EmailRefusedError,
+  type EmailProvider,
+  type SignedSender,
+} from '../../../runtime/email/email.ts';
 import type { StoreStep } from '../../../runtime/queue/tenant-job.ts';
 import type { DraftInvoices } from '../../checkout/index.ts';
 import type { ContactMessage } from '../../content/index.ts';
@@ -20,6 +24,12 @@ import type { RecoverCheckouts } from './recovering.ts';
 import { sampleNotification } from './sample.ts';
 import type { Claim, EmailRecord, NotificationDependencies } from './ports.ts';
 import { audienceOf, writeEmail, type WrittenEmail } from './rendering.ts';
+import type {
+  KeyVault,
+  SealedKey,
+  SenderDomain,
+  SenderDomainRepository,
+} from './sender-domains.ts';
 import { wordsFor } from './templates.ts';
 
 export interface DeliveryDependencies extends Omit<
@@ -39,8 +49,17 @@ export interface DeliveryDependencies extends Omit<
   readonly invitations: Pick<InviteReviews, 'prepare'>;
   /** What runs out (INV-005). */
   readonly stock: Pick<LowStock, 'digested'>;
+  /** The store's own address (NTF-003). */
+  readonly senders: () => Pick<SenderDomainRepository, 'current' | 'privateKey'>;
+  readonly vault: Pick<KeyVault, 'open'>;
+  readonly measures: EmailMeasures;
   /** Where staff see an order. */
   readonly adminUrl: string;
+}
+
+/** `refused`: at once, by the mail server; `failed`: given up. */
+export interface EmailMeasures {
+  count(outcome: 'sent' | 'refused' | 'failed' | 'bounced' | 'complained'): void;
 }
 
 export type DeliveryOutcome =
@@ -67,6 +86,8 @@ interface Ready {
   /** What another module keeps of how it ended, in the unit that records it. */
   readonly settled: ((status: 'sent' | 'failed') => Promise<void>) | undefined;
   readonly unsubscribeUrl: string | undefined;
+  /** The merchant's own address, with its key still sealed. */
+  readonly sender: { readonly domain: SenderDomain; readonly key: SealedKey } | null;
 }
 
 export class DeliverEmails {
@@ -276,7 +297,24 @@ export class DeliverEmails {
       replyTo: replyToOf(notification, contactEmail),
       settled: undefined,
       unsubscribeUrl: 'unsubscribeUrl' in notification ? notification.unsubscribeUrl : undefined,
+      sender: audienceOf(notification.type) === 'shopper' ? await this.#sender() : null,
     };
+  }
+
+  async #sender(): Promise<Ready['sender']> {
+    const senders = this.#deps.senders();
+    const domain = await senders.current();
+    if (domain?.status !== 'verified') return null;
+    const key = await senders.privateKey(domain.id);
+    return key === null ? null : { domain, key };
+  }
+
+  /** Opened outside the unit of work: the key service may be another machine. */
+  async #signedBy(storeId: Uuid, sender: Ready['sender']): Promise<SignedSender | undefined> {
+    if (sender === null) return undefined;
+    const { address, domain, id, selector } = sender.domain;
+    const privateKey = await this.#deps.vault.open(storeId, id, sender.key);
+    return { address, domain, selector, privateKey };
   }
 
   async #finish(
@@ -286,7 +324,7 @@ export class DeliverEmails {
   ): Promise<DeliveryOutcome> {
     if (ready.kind !== 'ready') return ready;
     const { id, to, written, fromName, replyTo, settled, unsubscribeUrl } = ready;
-    const { provider, clock } = this.#deps;
+    const { provider, clock, measures } = this.#deps;
     let messageId: string;
     try {
       messageId = await provider.send({
@@ -298,6 +336,7 @@ export class DeliverEmails {
         replyTo,
         unsubscribeUrl,
         reference: referenceOf(storeId, id),
+        sender: await this.#signedBy(storeId, ready.sender),
       });
     } catch (error) {
       const refused = error instanceof EmailRefusedError;
@@ -307,6 +346,7 @@ export class DeliverEmails {
         await this.#deps.emails().release(id, status, said, clock.now());
         if (status === 'failed') await settled?.('failed');
       });
+      if (status === 'failed') measures.count(refused ? 'refused' : 'failed');
       if (refused) return { kind: 'refused' };
       throw error;
     }
@@ -315,6 +355,7 @@ export class DeliverEmails {
       await this.#deps.emails().sent(id, details, clock.now());
       await settled?.('sent');
     });
+    measures.count('sent');
     return { kind: 'sent' };
   }
 }

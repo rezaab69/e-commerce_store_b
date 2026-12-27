@@ -204,7 +204,13 @@ export class ConsoleTrustController {
     const id = this.#ids.next();
     await this.#changes.onPlatform(staff, async (tx) => {
       const now = this.#clock.now();
-      const storeId = await this.#reports.file(tx, { ...body, id, filedBy: staff.userId, now });
+      const storeId = await this.#reports.file(tx, {
+        ...body,
+        id,
+        source: 'staff',
+        filedBy: staff.userId,
+        now,
+      });
       return ok({
         value: undefined,
         entry: {

@@ -110,6 +110,12 @@ export default defineConfig({
         'src/modules/*/infrastructure/*-personal-data.ts',
         'src/runtime/database/personal-data-lock.ts',
         'src/system/retention.ts',
+        // Trust and safety (P7-WP8): the signals of misuse (trust-signals.int.test.ts), new keys for
+        // what is sealed (key-rotation.int.test.ts) and the stores' own sender addresses
+        // (notifications.int.test.ts, key-rotation.int.test.ts).
+        'src/system/trust-signals.ts',
+        'src/system/key-rotation.ts',
+        'src/modules/notifications/infrastructure/postgres-sender-domains.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

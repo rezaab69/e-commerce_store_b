@@ -27,6 +27,7 @@ import { PAYMENT_ROUTES } from './payments.ts';
 import { POLICY_ROUTES } from './policies.ts';
 import { PUBLISHABLE_KEY_ROUTES } from './publishable-keys.ts';
 import { DOMAIN_ROUTES } from './domains.ts';
+import { TRUST_ROUTES } from './trust.ts';
 import { REDIRECT_ROUTES } from './redirects.ts';
 import { REVIEW_ROUTES, REVIEW_SETTINGS_ROUTES, SHOPPER_REVIEW_ROUTES } from './reviews.ts';
 import { SAMPLE_DATA_ROUTES } from './sample-data.ts';
@@ -74,6 +75,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...BILLING_ROUTES,
   ...AUDIT_ROUTES,
   ...LEGAL_ROUTES,
+  ...TRUST_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,

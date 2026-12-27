@@ -25,7 +25,7 @@ A shopper types a card on the page of the payment provider or of the bank, on th
 | 8 · each person their own account, strong authentication | Accounts per person, second factors, step-up before payment settings, roles | Security §5, P7-WP5 |
 | 9.4 · media with card data | There is none | §1 |
 | 11.3.2 · external scans by an approved vendor | **Open:** needs a vendor and a public staging | — |
-| 11.6.1 · changes of payment pages are noticed | The policy refuses a changed script. **Open:** an alert when the headers of the live checkout change (P7-WP8) | — |
+| 11.6.1 · changes of payment pages are noticed | The policy refuses a changed script. The server fetches the live checkout each night and after every release, and compares its headers and scripts; the alert is `CheckoutPageChanged` ([runbook](../operations/staging.md)) | `tools/infra/src/deployed/checkout-page.test.ts` |
 | 12.8, 12.9 · who is responsible for what | Terms and the data-processing agreement say it; [sub-processors](sub-processors.md) lists providers. **Open:** legal review | — |
 | 12.10 · incidents | **Open:** the runbook of P7-WP10 | — |
 
