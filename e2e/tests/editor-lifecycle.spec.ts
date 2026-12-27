@@ -28,8 +28,13 @@ async function publish(page: Page): Promise<number> {
   await expect(dialog.getByRole('list', { name: 'What changes' })).toContainText('Home page');
   await expectAccessible(page, 'iframe');
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
-  await expect(page.getByText('Changes published', { exact: true })).toBeVisible();
-  return performance.now();
+  const message = page.locator('[data-slot="toast"]', { hasText: 'Changes published' });
+  await expect(message).toBeVisible();
+  const taken = performance.now();
+  // Left open, it would answer for the next publish as well.
+  await message.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(message).toHaveCount(0);
+  return taken;
 }
 
 /**
