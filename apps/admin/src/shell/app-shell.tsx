@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@sb/ui';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import {
   ChevronsUpDownIcon,
@@ -34,6 +34,7 @@ import { useTranslations } from 'use-intl';
 import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
 import { DevLocaleSwitch } from '../components/dev-locale-switch.tsx';
 import { visibleNavigation, type VisibleEntry } from './navigation.ts';
+import { useSignOut } from './use-sign-out.ts';
 
 export interface AppShellProps {
   readonly api: AdminApi;
@@ -248,15 +249,8 @@ function StoreSwitcher({
 /** The signed-in user, and signing out (IDN-002). */
 function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX.Element {
   const t = useTranslations('admin.shell');
-  const router = useRouter();
   const version = useQuery(versionQuery(api));
-  const signOut = useMutation({
-    mutationFn: () => api.signOut(),
-    onSuccess: async () => {
-      await router.navigate({ to: '/sign-in', search: { notice: 'signedOut' }, replace: true });
-      router.options.context.queryClient.clear();
-    },
-  });
+  const signOut = useSignOut(api);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

@@ -70,6 +70,7 @@ const OWNER_PERMISSIONS = [
   'customers:read',
   'customers:write',
   'customers:export',
+  'customers:erase',
   'analytics:read',
   'discounts:read',
   'discounts:write',

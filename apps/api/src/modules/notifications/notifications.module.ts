@@ -11,6 +11,7 @@ import { Queue } from 'bullmq';
 import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../../env.ts';
+import { copyingPersonalData } from '../../runtime/database/personal-data-lock.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { EmailProvider } from '../../runtime/email/email.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
@@ -19,7 +20,13 @@ import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { AbandonedCarts, CartWorkerModule } from '../cart/index.ts';
 import { CheckoutWorkerModule, DraftInvoices } from '../checkout/index.ts';
 import { ContactMessages, ContentWorkerModule } from '../content/index.ts';
-import { CustomersWorkerModule, MarketingAudience, SignInCodes } from '../customers/index.ts';
+import {
+  CustomersModule,
+  CustomersWorkerModule,
+  MarketingAudience,
+  PersonalData,
+  SignInCodes,
+} from '../customers/index.ts';
 import { DiscountRedemptions, DiscountsWorkerModule } from '../discounts/index.ts';
 import { DomainDirectory, DomainsModule } from '../domains/index.ts';
 import { IdentityModule } from '../identity/index.ts';
@@ -50,6 +57,7 @@ import { ManageNotifications } from './application/managing.ts';
 import type { NotificationDependencies } from './application/ports.ts';
 import { InviteReviews } from './application/inviting-reviews.ts';
 import { RecoverCheckouts } from './application/recovering.ts';
+import { emailPersonalData } from './infrastructure/email-personal-data.ts';
 import { ImapMailbox } from './infrastructure/imap-mailbox.ts';
 import { QueuedEmails } from './infrastructure/notification-jobs.ts';
 import { emailLogOf, preferencesOf, templatesOf } from './infrastructure/postgres-notifications.ts';
@@ -154,6 +162,7 @@ const sharedProviders: FactoryProvider[] = [
     ): NotificationDependencies => ({
       clock,
       ids,
+      copying: copyingPersonalData(units),
       emails: emailLogOf(units),
       preferences: preferencesOf(units),
       templates: templatesOf(units),
@@ -178,7 +187,14 @@ const sharedProviders: FactoryProvider[] = [
 
 /** The notifications module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [IdentityModule, TenancyModule, DomainsModule, ThemesModule, MediaModule],
+  imports: [
+    CustomersModule,
+    IdentityModule,
+    TenancyModule,
+    DomainsModule,
+    ThemesModule,
+    MediaModule,
+  ],
   controllers: [NotificationsController],
   providers: [
     queueProvider(NOTIFICATIONS_QUEUE, 'email', 'sb-api-notifications'),
@@ -187,7 +203,11 @@ const sharedProviders: FactoryProvider[] = [
     ...sharedProviders,
   ],
 })
-export class NotificationsModule {}
+export class NotificationsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('emails', emailPersonalData(units));
+  }
+}
 
 @Injectable()
 class ScheduledQueueCloser implements OnApplicationShutdown {
@@ -340,7 +360,7 @@ class ScheduledQueueCloser implements OnApplicationShutdown {
       provide: OrderEmailsSubscriber,
       inject: [NOTIFICATION_DEPENDENCIES, OrderNotices, UnitOfWork],
       useFactory: (deps: NotificationDependencies, orders: OrderNotices, units: UnitOfWork) =>
-        new OrderEmailsSubscriber(new AnnounceOrders(deps), orders, units),
+        new OrderEmailsSubscriber(new AnnounceOrders(deps), orders, units, deps.copying),
     },
     {
       provide: DraftOrdersSubscriber,

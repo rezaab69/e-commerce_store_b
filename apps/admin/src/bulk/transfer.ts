@@ -9,27 +9,36 @@ import {
   INVENTORY_CSV_COLUMNS,
   type Permission,
   PRODUCT_CSV_COLUMNS,
+  STORE_EXPORT_PERMISSIONS,
 } from '@sb/contracts';
 import type { IdGenerator } from '@sb/core';
 
-import type { AdminApi, BulkJob } from '../api.ts';
+import type { AdminApi, BulkJob, MeStore } from '../api.ts';
+import { can } from '../shell/navigation.ts';
 import type { FileOrigin } from './column-mapping.tsx';
 
 export type BulkKind = BulkJob['kind'];
 export type ImportKind = Extract<BulkKind, `${string}_import`>;
-export type ExportKind = Extract<BulkKind, `${string}_export`>;
+/** The exports of one kind of thing; everything at once has a dialog of its own. */
+export type ExportKind = Exclude<Extract<BulkKind, `${string}_export`>, 'store_export'>;
 
 /** What creating, and so cancelling, a job of each kind needs, as the API checks it. */
-export const PERMISSION_OF: Readonly<Record<BulkKind, Permission>> = {
-  product_import: 'products:write',
-  product_export: 'products:read',
-  inventory_import: 'inventory:write',
-  inventory_export: 'inventory:read',
-  customer_import: 'customers:write',
-  customer_export: 'customers:export',
-  order_export: 'orders:read',
-  audit_export: 'audit:read',
+const PERMISSIONS_OF: Readonly<Record<BulkKind, readonly Permission[]>> = {
+  product_import: ['products:write'],
+  product_export: ['products:read'],
+  inventory_import: ['inventory:write'],
+  inventory_export: ['inventory:read'],
+  customer_import: ['customers:write'],
+  customer_export: ['customers:export'],
+  order_export: ['orders:read'],
+  audit_export: ['audit:read'],
+  store_export: STORE_EXPORT_PERMISSIONS,
 };
+
+/** Whether the member may start, and so cancel, a job of this kind. */
+export function mayRun(store: MeStore, kind: BulkKind): boolean {
+  return PERMISSIONS_OF[kind].every((permission) => can(store, permission));
+}
 
 export type ImportRefusal = 'not_csv' | 'empty' | 'too_large';
 

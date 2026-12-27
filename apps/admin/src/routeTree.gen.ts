@@ -19,6 +19,7 @@ import { Route as AuthSignInRouteImport } from './routes/_auth/sign-in';
 import { Route as AuthSignUpRouteImport } from './routes/_auth/sign-up';
 import { Route as AuthSupportRouteImport } from './routes/_auth/support';
 import { Route as AuthVerifyEmailRouteImport } from './routes/_auth/verify-email';
+import { Route as LegalDocumentRouteImport } from './routes/legal.$document';
 import { Route as AppAccountSecurityRouteImport } from './routes/_app/account/security';
 import { Route as AppStoresStoreIdRouteRouteImport } from './routes/_app/stores/$storeId/route';
 import { Route as AppStoresNewRouteImport } from './routes/_app/stores/new';
@@ -138,6 +139,11 @@ const AuthVerifyEmailRoute = AuthVerifyEmailRouteImport.update({
   id: '/verify-email',
   path: '/verify-email',
   getParentRoute: () => AuthRoute,
+} as any);
+const LegalDocumentRoute = LegalDocumentRouteImport.update({
+  id: '/legal/$document',
+  path: '/legal/$document',
+  getParentRoute: () => rootRouteImport,
 } as any);
 const AppAccountSecurityRoute = AppAccountSecurityRouteImport.update({
   id: '/account/security',
@@ -568,6 +574,7 @@ export interface FileRoutesByFullPath {
   '/sign-up': typeof AuthSignUpRoute;
   '/support': typeof AuthSupportRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
+  '/legal/$document': typeof LegalDocumentRoute;
   '/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/account/security': typeof AppAccountSecurityRoute;
   '/stores/new': typeof AppStoresNewRoute;
@@ -649,6 +656,7 @@ export interface FileRoutesByTo {
   '/sign-up': typeof AuthSignUpRoute;
   '/support': typeof AuthSupportRoute;
   '/verify-email': typeof AuthVerifyEmailRoute;
+  '/legal/$document': typeof LegalDocumentRoute;
   '/account/security': typeof AppAccountSecurityRoute;
   '/stores/new': typeof AppStoresNewRoute;
   '/sign-in/external': typeof AuthSignInExternalRoute;
@@ -731,6 +739,7 @@ export interface FileRoutesById {
   '/_auth/sign-up': typeof AuthSignUpRoute;
   '/_auth/support': typeof AuthSupportRoute;
   '/_auth/verify-email': typeof AuthVerifyEmailRoute;
+  '/legal/$document': typeof LegalDocumentRoute;
   '/_app/': typeof AppIndexRoute;
   '/_app/stores/$storeId': typeof AppStoresStoreIdRouteRouteWithChildren;
   '/_app/account/security': typeof AppAccountSecurityRoute;
@@ -815,6 +824,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/support'
     | '/verify-email'
+    | '/legal/$document'
     | '/stores/$storeId'
     | '/account/security'
     | '/stores/new'
@@ -896,6 +906,7 @@ export interface FileRouteTypes {
     | '/sign-up'
     | '/support'
     | '/verify-email'
+    | '/legal/$document'
     | '/account/security'
     | '/stores/new'
     | '/sign-in/external'
@@ -977,6 +988,7 @@ export interface FileRouteTypes {
     | '/_auth/sign-up'
     | '/_auth/support'
     | '/_auth/verify-email'
+    | '/legal/$document'
     | '/_app/'
     | '/_app/stores/$storeId'
     | '/_app/account/security'
@@ -1054,6 +1066,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren;
   AuthRoute: typeof AuthRouteWithChildren;
+  LegalDocumentRoute: typeof LegalDocumentRoute;
 }
 
 declare module '@tanstack/react-router' {
@@ -1127,6 +1140,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/verify-email';
       preLoaderRoute: typeof AuthVerifyEmailRouteImport;
       parentRoute: typeof AuthRoute;
+    };
+    '/legal/$document': {
+      id: '/legal/$document';
+      path: '/legal/$document';
+      fullPath: '/legal/$document';
+      preLoaderRoute: typeof LegalDocumentRouteImport;
+      parentRoute: typeof rootRouteImport;
     };
     '/_app/account/security': {
       id: '/_app/account/security';
@@ -1845,6 +1865,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren);
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
+  LegalDocumentRoute: LegalDocumentRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

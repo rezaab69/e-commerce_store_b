@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { EmailAddress, NewPassword, UserId } from './auth.ts';
 import { Entitlements, FeatureFlagValues } from './entitlements.ts';
 import { typeIdSchema } from './ids.ts';
+import { Agreement } from './legal.ts';
 import { PERMISSIONS, ROLE_KINDS } from './permissions.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
@@ -221,6 +222,14 @@ export const Me = z
       .nullable()
       .optional()
       .meta({ description: 'Set for a visit of platform staff, which opens this store alone.' }),
+    agreements: z
+      .array(Agreement)
+      .optional()
+      .meta({
+        description:
+          'The legal documents the caller has still to accept, for themselves and for the ' +
+          'organizations they own; `acceptAgreements` takes them as they are.',
+      }),
     flags: FeatureFlagValues.meta({
       description: 'The feature flags, evaluated for the caller outside any store.',
     }),

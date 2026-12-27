@@ -70,6 +70,10 @@ export async function signedUpMerchant(email: string): Promise<Merchant> {
   await call('POST', '/auth/v1/verify-email', { body: { token: decodeURIComponent(token) } });
   const signedIn = await call('POST', '/auth/v1/login', { body: { email, password: PASSWORD } });
   const cookie = (signedIn.headers.get('set-cookie') ?? '').split(';')[0] ?? '';
+  // The legal documents, which the admin would ask for before everything else (J1 accepts them).
+  const me = await call('GET', '/admin/v1/me', { cookie });
+  const { agreements } = me.body;
+  await call('POST', '/admin/v1/agreements', { cookie, body: { agreements } });
   const organizations = await call('GET', '/admin/v1/organizations', { cookie });
   const [organization] = organizations.body.data as { id: string }[];
   if (organization === undefined) throw new Error('The new account has no organization');

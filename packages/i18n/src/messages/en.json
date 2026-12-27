@@ -293,7 +293,8 @@
           "tooBig": "Use at most 256 characters.",
           "breachedPassword": "This password appears in known data breaches. Choose another one."
         }
-      }
+      },
+      "legal": "Our <terms>terms of service</terms> and <privacy>privacy policy</privacy> apply. You accept them when you first sign in."
     },
     "emailedLink": {
       "email": "Email",
@@ -2364,7 +2365,25 @@
           }
         }
       },
-      "agreedOn": "{date} ({source})"
+      "agreedOn": "{date} ({source})",
+      "personalData": {
+        "title": "Personal data",
+        "description": "For a customer who asks what you know about them, or asks to be forgotten.",
+        "copy": "Download their data",
+        "copied": "The data was downloaded",
+        "copyFailed": "The data could not be downloaded",
+        "erase": "Erase personal data",
+        "erased": "The personal data was erased",
+        "eraseFailed": "Nothing was erased",
+        "obstacles": {
+          "openOrders": "An order of theirs is not finished. Send, refund or cancel it first.",
+          "paymentInProgress": "They are paying at this moment. Try again in a few minutes."
+        },
+        "confirmTitle": "Erase the personal data of {name}?",
+        "confirmDescription": "Their account, addresses, notes, messages, reviews and open carts are deleted. Their orders stay in your accounts without a name, contact or address. This cannot be undone. Files that you exported earlier are not changed.",
+        "confirmType": "Type {email} to confirm",
+        "cancel": "Cancel"
+      }
     },
     "discounts": {
       "title": "Discounts",
@@ -2806,7 +2825,8 @@
         "customerImport": "Customer import",
         "customerExport": "Customer export",
         "orderExport": "Order export",
-        "auditExport": "Audit log export"
+        "auditExport": "Audit log export",
+        "storeExport": "Everything in the store"
       },
       "dryRun": "Check only",
       "statuses": {
@@ -3039,7 +3059,20 @@
         "addressesHelp": "An address without a street or with a region we do not know is in the customer’s note. Complete it when they order.",
         "addressesAction": "Go to customers"
       },
-      "auditExportSummary": "{created, plural, one {# entry} other {# entries}}"
+      "auditExportSummary": "{created, plural, one {# entry} other {# entries}}",
+      "storeExportSummary": "{created, plural, one {# record or file} other {# records and files}}",
+      "exportStore": "Export everything",
+      "storeExport": {
+        "title": "Export everything in the store",
+        "description": "One ZIP file with all that your store holds: products, stock, customers, orders and the audit log as CSV files, every other record as JSON, and your original pictures and files.",
+        "leftOut": "Passwords, sign-ins and the credentials of payment providers are left out.",
+        "private": "The file holds personal data of your customers. Keep it safe, and delete it when you no longer need it.",
+        "start": "Start the export",
+        "cancel": "Cancel",
+        "started": "The export has started",
+        "startedDescription": "It can take a while. You can download it from this page for 7 days.",
+        "failed": "The export did not start"
+      }
     },
     "links": {
       "description": "Choose where it goes: a page of your store, a product, a collection, a blog or an address.",
@@ -4623,7 +4656,7 @@
     "closeStore": {
       "title": "Close this store",
       "what": "Shoppers can no longer visit it, and you get no more invoices for its plan. For 30 days you can reopen it. Then its data is deleted, except the records of orders and payments that the law requires to be kept. Your own domains are released at once.",
-      "export": "Take along what you need first: <link>export your products, customers and orders</link>.",
+      "export": "Take along what you need first: <link>export everything in the store</link>.",
       "action": "Close the store",
       "closed": "Your store is closed",
       "failed": "The store was not closed",
@@ -4809,6 +4842,7 @@
         "gone": "Deleted account"
       },
       "areas": {
+        "agreement": "Legal document",
         "article": "Article",
         "billingDetails": "Billing details",
         "billingInvoice": "Subscription invoice",
@@ -4877,10 +4911,12 @@
         "created": "created",
         "customerAccountsUpdated": "customer accounts changed",
         "dataDeleted": "data deleted",
+        "dataExported": "data exported",
         "deleted": "deleted",
         "documentMade": "document made",
         "duplicated": "duplicated",
         "ended": "ended",
+        "erased": "personal data erased",
         "fulfilled": "fulfilled",
         "fulfillmentUpdated": "fulfillment changed",
         "granted": "granted",
@@ -4948,6 +4984,32 @@
       "mayChange": "You can change things. The merchant sees each change in their audit log.",
       "until": "The visit ends at {time}.",
       "end": "End the visit"
+    },
+    "agreements": {
+      "title": "Before you go on",
+      "description": "These texts are the basis on which you and {productName} work together. You find them in your account at any time.",
+      "personal": "For you",
+      "organization": "For {name}, as its owner",
+      "version": "Version of {date}",
+      "confirm": "I have read these texts and accept them.",
+      "required": "Please confirm that you accept them.",
+      "accept": "Accept and continue",
+      "failed": "Your answer was not saved",
+      "outdated": "There is a newer version by now. Please read it and accept again.",
+      "signOut": "Sign out"
+    },
+    "legal": {
+      "documents": {
+        "terms": "Terms of service",
+        "privacy": "Privacy policy",
+        "dpa": "Data-processing agreement",
+        "acceptableUse": "Acceptable use policy",
+        "cookies": "Cookie policy",
+        "subProcessors": "Sub-processors"
+      },
+      "version": "Version of {date}",
+      "draft": "This text is a draft. It has not been reviewed by counsel yet.",
+      "all": "Legal documents"
     }
   },
   "email": {

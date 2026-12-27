@@ -3,6 +3,7 @@
 // behind the tenant interceptor, which has checked `staff:manage`.
 import { Controller, Inject, Req } from '@nestjs/common';
 import {
+  acceptAgreements,
   createInvitation,
   getMe,
   listInvitations,
@@ -145,8 +146,34 @@ export class StaffController {
               elevated: support.elevated,
               expiresAt: support.expiresAt.toISOString(),
             },
+      agreements: me.agreements.map(({ document, organizationId, version }) => ({
+        document,
+        version,
+        organizationId:
+          organizationId === null ? null : encodeTypeId(ID_PREFIXES.organization, organizationId),
+      })),
       flags: me.flags,
     };
+  }
+
+  @Endpoint(acceptAgreements)
+  async acceptAgreements(
+    @ContractInput() { body }: RouteInput<typeof acceptAgreements>,
+    @Req() request: FastifyRequest,
+  ): Promise<void> {
+    const { userId } = orProblem(await this.#sessions.authenticate(request.headers.cookie));
+    const asked = body.agreements.map(({ document, organizationId, version }) => ({
+      document,
+      version,
+      organizationId:
+        organizationId === null
+          ? null
+          : uuidOf(ID_PREFIXES.organization, organizationId, 'Organization'),
+    }));
+    const userAgent = request.headers['user-agent']?.slice(0, 512) ?? null;
+    orProblem(
+      await this.#useCases.acceptAgreements.execute(userId, asked, { ip: request.ip, userAgent }),
+    );
   }
 
   @Endpoint(listOrganizationMembers)

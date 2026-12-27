@@ -9,6 +9,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { z } from 'zod';
 
+import { LegalLink } from '../../legal/legal-link.tsx';
 import { AuthCard } from '../../components/auth-layout.tsx';
 import {
   applyFieldIssues,
@@ -94,6 +95,12 @@ function SignUpPage(): JSX.Element {
         <Button type="submit" disabled={signUp.isPending} aria-busy={signUp.isPending}>
           {t('submit')}
         </Button>
+        <p className="text-sm text-fg-muted">
+          {t.rich('legal', {
+            terms: (chunks) => <LegalLink document="terms">{chunks}</LegalLink>,
+            privacy: (chunks) => <LegalLink document="privacy">{chunks}</LegalLink>,
+          })}
+        </p>
       </Form>
     </AuthCard>
   );

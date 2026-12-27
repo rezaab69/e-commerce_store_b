@@ -128,6 +128,8 @@ export interface StoreSource {
 }
 
 export interface NotificationDependencies {
+  /** Called before an address is read that will be written into the log (P7.6.1). */
+  readonly copying: () => Promise<void>;
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly emails: () => EmailLog;

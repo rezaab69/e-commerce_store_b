@@ -41,7 +41,8 @@ export class StorageBulkFiles implements BulkFiles {
   }
 
   writer(key: string): FileWriter {
-    return this.#storage.writer(key, 'text/csv; charset=utf-8');
+    const type = key.endsWith('.zip') ? 'application/zip' : 'text/csv; charset=utf-8';
+    return this.#storage.writer(key, type);
   }
 
   remove(keys: readonly string[]): Promise<void> {
@@ -106,6 +107,10 @@ export class LibraryMedia implements BulkMedia {
 
   async readyImages(ids: readonly Uuid[]): Promise<ReadonlySet<Uuid>> {
     return new Set((await this.#access.usableImages(ids)).keys());
+  }
+
+  filesPage(after: Uuid | null, limit: number): ReturnType<BulkMedia['filesPage']> {
+    return this.#access.filesPage(after, limit);
   }
 
   importImage(

@@ -17,6 +17,7 @@ export const BULK_JOB_KINDS = [
   'customer_export',
   'order_export',
   'audit_export',
+  'store_export',
 ] as const;
 
 /**
@@ -71,7 +72,7 @@ export const bulkJobs = tenantTable(
     index('bulk_jobs_store_id_status_idx').on(table.storeId, table.status),
     check(
       'bulk_jobs_kind_check',
-      sql`kind in ('product_import', 'product_export', 'inventory_import', 'inventory_export', 'customer_import', 'customer_export', 'order_export', 'audit_export')`,
+      sql`kind in ('product_import', 'product_export', 'inventory_import', 'inventory_export', 'customer_import', 'customer_export', 'order_export', 'audit_export', 'store_export')`,
     ),
     check(
       'bulk_jobs_status_check',

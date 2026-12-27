@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Inject, Module } from '@nestjs/common';
 import type { Clock, IdGenerator } from '@sb/core';
 
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
@@ -10,11 +10,13 @@ import {
   CustomerSegments,
   CustomersModule,
   CustomersWorkerModule,
+  PersonalData,
 } from '../customers/index.ts';
 import { TenancyModule } from '../tenancy/index.ts';
 import { DiscountUseCases } from './application/discounts.ts';
 import type { DiscountDependencies } from './application/ports.ts';
 import { CartDiscounts, DiscountRedemptions } from './application/redeeming.ts';
+import { discountPersonalData } from './infrastructure/discount-personal-data.ts';
 import { discountRepositoryOf } from './infrastructure/postgres-discount-repository.ts';
 import { DiscountsController } from './interface/discounts.controller.ts';
 
@@ -81,7 +83,11 @@ const redemptionsProvider = {
   ],
   exports: [CartDiscounts, DiscountRedemptions],
 })
-export class DiscountsModule {}
+export class DiscountsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('discounts', discountPersonalData(units));
+  }
+}
 
 /** The discounts module of the worker, where payments whose shopper never returned complete. */
 @Module({

@@ -21,6 +21,14 @@ function address(who: string, project: string): string {
   return `${who}-${project}-${RUN}@example.test`;
 }
 
+/** The legal documents, which come before everything else (DAT-003). */
+async function acceptAgreements(page: Page): Promise<void> {
+  await expect(page.getByRole('heading', { name: 'Before you go on' })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('checkbox').click();
+  await page.getByRole('button', { name: 'Accept and continue' }).click();
+}
+
 async function signIn(page: Page, email: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
@@ -151,6 +159,8 @@ test.describe.serial('journeys', () => {
       page.getByText('Your email address is verified. Sign in to continue.'),
     ).toBeVisible();
     await signIn(page, email);
+
+    await acceptAgreements(page);
 
     // Without a store, the admin opens the wizard.
     await expect(page.getByRole('heading', { level: 1, name: 'Create a store' })).toBeVisible();
@@ -505,6 +515,7 @@ test.describe.serial('journeys', () => {
     ).toBeVisible();
     await expect(invitee.getByLabel('Email')).toHaveValue(email);
     await signIn(invitee, email);
+    await acceptAgreements(invitee);
 
     // The store opens with only what the Analyst role permits.
     await expect(invitee.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();

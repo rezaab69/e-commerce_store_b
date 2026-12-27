@@ -41,6 +41,7 @@ This folder is the single source of truth for **what** we are building, **how** 
 | [03 Delivery pipeline](engineering/03-delivery-pipeline.md) | The checks of every pull request and how to run them locally, policies and exceptions, dependency updates, branch protection, container images | A check, a policy or the branch protection changes |
 | [04 Adding a payment provider](engineering/04-payment-adapters.md) | The questions, the port, the registration and the conformance suite of a new gateway | The `PaymentProvider` port or its suite changes |
 | **Operations** | | |
+| [Data map](compliance/data-map.md) · [Sub-processors](compliance/sub-processors.md) · [PCI evidence](compliance/pci-evidence.md) · [Accessibility statement](compliance/accessibility-statement.md) | What personal data is kept, why and how long; who else receives it; why no card data reaches the platform; what is still to be reviewed by people | A column with personal data, a provider or a payment page changes |
 | [Platform operations CLI](operations/platform-cli.md) | How staff find stores, suspend and reinstate them, and manage platform staff with `pnpm platform`; the demo data of `pnpm db:seed` | A command or an operational procedure changes |
 | **Delivery** | | |
 | [01 Roadmap](delivery/01-roadmap.md) | Phases, milestones, exit criteria, dependencies | A phase is re-scoped or re-ordered |

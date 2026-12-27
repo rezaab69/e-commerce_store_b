@@ -105,6 +105,11 @@ export default defineConfig({
         'src/system/platform-metrics.ts',
         'src/system/second-factor-reset.ts',
         'src/system/store-deletion.ts',
+        // Privacy (P7-WP6): what each module holds of a person (personal-data.int.test.ts), what a
+        // store's archive reads (store-archive.int.test.ts), and retention (retention.int.test.ts).
+        'src/modules/*/infrastructure/*-personal-data.ts',
+        'src/runtime/database/personal-data-lock.ts',
+        'src/system/retention.ts',
         // The bulk module's database (bulk.int.test.ts).
         'src/modules/bulk/infrastructure/postgres-bulk-repository.ts',
       ],

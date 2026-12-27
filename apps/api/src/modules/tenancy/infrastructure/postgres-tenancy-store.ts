@@ -3,6 +3,7 @@
 import { storeCreated, storeStatusChanged, storeUpdated } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import {
+  legalAcceptances,
   invitations,
   organizationMembers,
   organizations,
@@ -35,6 +36,7 @@ import type {
   TenancyRepositories,
   TenancyStore,
 } from '../application/ports.ts';
+import type { AgreementKey } from '../application/pending-agreements.ts';
 import { OWNER } from '../domain/staff.ts';
 
 const organizationColumns = {
@@ -754,6 +756,30 @@ export class PostgresTenancyStore implements TenancyStore {
       },
       events: {
         record: (event) => recordTenancyEvent(tx, event, this.#units),
+      },
+      agreements: {
+        listAccepted: async (userId, organizationIds) => {
+          const { document, organizationId, version } = legalAcceptances;
+          const rows = await tx
+            .selectDistinct({ document, organizationId, version })
+            .from(legalAcceptances)
+            .where(
+              or(
+                and(eq(legalAcceptances.userId, userId), isNull(organizationId)),
+                inArray(organizationId, [...organizationIds]),
+              ),
+            );
+          // Verified boundary: UUID columns.
+          return rows as readonly AgreementKey[];
+        },
+        accept: async ({ now, ...agreement }) => {
+          const added = await tx
+            .insert(legalAcceptances)
+            .values({ ...agreement, acceptedAt: now })
+            .onConflictDoNothing()
+            .returning({ id: legalAcceptances.id });
+          return added.length > 0;
+        },
       },
       audit: {
         record: (entry) =>

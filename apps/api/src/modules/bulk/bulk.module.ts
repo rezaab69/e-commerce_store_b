@@ -21,6 +21,7 @@ import {
   createBulkJobUseCases,
   type JobDependencies,
 } from './application/jobs.ts';
+import { StoreArchive } from './application/archived-tables.ts';
 import { createBulkUseCases, type BulkUseCases } from './application/use-cases.ts';
 import { BULK_JOB_USE_CASES, BULK_QUEUE, BULK_USE_CASES } from './bulk.tokens.ts';
 import {
@@ -133,6 +134,7 @@ export class BulkModule {}
     queueProvider('sb-worker-bulk'),
     storageProvider,
     jobDependenciesProvider,
+    StoreArchive,
     {
       provide: BULK_USE_CASES,
       inject: [
@@ -145,6 +147,7 @@ export class BulkModule {}
         OrderTransfer,
         AuditTrail,
         StoreDirectory,
+        StoreArchive,
       ],
       useFactory: (
         deps: JobDependencies,
@@ -156,6 +159,7 @@ export class BulkModule {}
         orders: OrderTransfer,
         audit: AuditTrail,
         stores: StoreDirectory,
+        archive: StoreArchive,
       ): BulkUseCases =>
         createBulkUseCases({
           ...deps,
@@ -167,6 +171,7 @@ export class BulkModule {}
           orders,
           audit,
           currency: new RegistryStoreCurrency(stores),
+          archive,
         }),
     },
     BulkResources,
@@ -174,6 +179,6 @@ export class BulkModule {}
     BulkCleanupProcessor,
     BulkCleanupScheduleProcessor,
   ],
-  exports: [BulkRunProcessor, BulkCleanupProcessor, BulkCleanupScheduleProcessor],
+  exports: [BulkRunProcessor, BulkCleanupProcessor, BulkCleanupScheduleProcessor, StoreArchive],
 })
 export class BulkWorkerModule {}

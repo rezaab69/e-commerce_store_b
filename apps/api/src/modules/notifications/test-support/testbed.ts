@@ -234,6 +234,7 @@ export function notificationTestbed(): NotificationTestbed {
         return `0193a9c4-1a2b-7c3d-8e4f-${String(next).padStart(12, '0')}` as Uuid;
       },
     },
+    copying: () => Promise.resolve(),
     emails: () => log,
     preferences: () => ({
       all: () => Promise.resolve(chosen),

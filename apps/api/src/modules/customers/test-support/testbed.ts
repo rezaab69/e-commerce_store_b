@@ -8,6 +8,7 @@ import { CustomerTransfer } from '../application/customer-transfer.ts';
 import { EmailPreferences, MarketingAudience } from '../application/email-preferences.ts';
 import { NewsletterSignUp } from '../application/newsletter.ts';
 import { OrderCustomers } from '../application/order-customers.ts';
+import { PersonalData, PersonalDataUseCases } from '../application/personal-data.ts';
 import type {
   AddressRecord,
   CodeRecord,
@@ -38,6 +39,9 @@ interface CustomerTestbed {
   readonly transfer: CustomerTransfer;
   readonly preferences: EmailPreferences;
   readonly audience: MarketingAudience;
+  /** Of the customers module alone: a test registers the other holders. */
+  readonly holders: PersonalData;
+  readonly personalData: PersonalDataUseCases;
   /** The customers' timelines, oldest first: such as `subscribed (checkout)`. */
   readonly told: readonly string[];
   /** Whether a discount refers to a segment. */
@@ -262,7 +266,17 @@ export function customerTestbed(start = new Date('2026-12-22T10:00:00.000Z')): C
       },
     },
   };
+  const holders = new PersonalData();
   return {
+    holders,
+    personalData: new PersonalDataUseCases(
+      {
+        ...shared,
+        holdCopies: () => Promise.resolve(void events.push('copies held')),
+        forgetResponses: (email) => Promise.resolve(void events.push(`responses about ${email}`)),
+      },
+      holders,
+    ),
     clock,
     events,
     requested,

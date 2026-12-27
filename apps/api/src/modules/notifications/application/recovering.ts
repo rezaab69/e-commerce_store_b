@@ -14,7 +14,7 @@ import type { NotificationDependencies } from './ports.ts';
 
 export interface RecoveryDependencies extends Pick<
   NotificationDependencies,
-  'clock' | 'emails' | 'ids' | 'requests'
+  'clock' | 'copying' | 'emails' | 'ids' | 'requests'
 > {
   readonly carts: Pick<AbandonedCarts, 'find' | 'noteEmail' | 'openingToken'>;
   readonly audience: Pick<MarketingAudience, 'invited'>;
@@ -61,6 +61,7 @@ export class RecoverCheckouts {
   /** From `checkout.abandoned`, in the event's unit of work; how many emails were asked for. */
   async announce(storeId: Uuid, cartId: Uuid): Promise<number> {
     const { carts, clock, emails, ids, requests } = this.#deps;
+    await this.#deps.copying();
     const cart = await carts.find(cartId);
     if (cart === null) return 0;
     const decision = await this.#decide(storeId, cart);

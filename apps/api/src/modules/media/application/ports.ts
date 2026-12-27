@@ -91,6 +91,8 @@ export interface MediaRepository {
    */
   lockReady(ids: readonly Uuid[]): Promise<readonly MediaRecord[]>;
   list(query: MediaListQuery): Promise<readonly MediaRecord[]>;
+  /** The ready, visible media after `after`, in the order of their identifiers. */
+  readyAfter(after: Uuid | null, limit: number): Promise<readonly MediaRecord[]>;
   /** The ready, visible media whose file has this SHA-256; the oldest when several do. */
   findReadyByChecksum(checksum: string): Promise<MediaRecord | null>;
   /** `pending` → `processing`; `null` when the record is not pending. */

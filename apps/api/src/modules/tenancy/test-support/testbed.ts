@@ -80,6 +80,7 @@ class InMemoryTenancyStore implements TenancyStore {
   readonly trials: Uuid[] = [];
   readonly events: TenancyEvent[] = [];
   readonly audited: TenancyAuditEntry[] = [];
+  readonly accepted: Parameters<TenancyRepositories['agreements']['accept']>[0][] = [];
   readonly #repositories: TenancyRepositories;
 
   constructor(ids: IdGenerator) {
@@ -404,6 +405,26 @@ class InMemoryTenancyStore implements TenancyStore {
         record: (event) => {
           events.push(event);
           return Promise.resolve();
+        },
+      },
+      agreements: {
+        listAccepted: (userId, organizationIds) =>
+          Promise.resolve(
+            this.accepted.filter(({ organizationId, userId: by }) =>
+              organizationId === null ? by === userId : organizationIds.includes(organizationId),
+            ),
+          ),
+        accept: (agreement) => {
+          const { accepted } = this;
+          const isNew = !accepted.some(
+            ({ document, organizationId, userId, version }) =>
+              document === agreement.document &&
+              version === agreement.version &&
+              organizationId === agreement.organizationId &&
+              userId === agreement.userId,
+          );
+          if (isNew) accepted.push(agreement);
+          return Promise.resolve(isNew);
         },
       },
       audit: {

@@ -124,6 +124,16 @@ class InMemoryMediaRepository implements MediaRepository {
     return Promise.resolve(rows);
   }
 
+  readyAfter(after: Uuid | null, limit: number): Promise<readonly MediaRecord[]> {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter(({ deletedAt, status }) => deletedAt === null && status === 'ready')
+        .filter(({ id }) => after === null || id > after)
+        .sort((a, b) => a.id.localeCompare(b.id))
+        .slice(0, limit),
+    );
+  }
+
   findReadyByChecksum(checksum: string): Promise<MediaRecord | null> {
     const found = [...this.rows.values()]
       .filter(

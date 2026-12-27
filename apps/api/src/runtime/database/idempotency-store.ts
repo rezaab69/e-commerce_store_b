@@ -2,6 +2,7 @@
 // committed at once, so that a concurrent retry sees it; the stored response is written in the
 // request's unit of work when there is one, so that it commits with the change it answers.
 import { Inject, Injectable } from '@nestjs/common';
+import type { Uuid } from '@sb/core';
 import { idempotencyKeys, type RuntimeDatabase } from '@sb/db';
 import { and, eq, lte, or, sql } from 'drizzle-orm';
 
@@ -108,6 +109,30 @@ export class PostgresIdempotencyStore implements IdempotencyStore {
           eq(idempotencyKeys.scope, scope),
           eq(idempotencyKeys.key, key),
           eq(idempotencyKeys.status, 'in_progress'),
+        ),
+      );
+  }
+
+  /**
+   * Empties the stored responses of a store that may hold something of a person who is erased
+   * (P7.6.1): all of its staff's, which answer with customers, addresses and orders, and those of
+   * shoppers with the person's email or of their account. The records stay, so that a retry is
+   * still not carried out twice; it is answered with the status alone.
+   */
+  async emptyResponsesAbout(storeId: Uuid, email: string): Promise<void> {
+    const db = this.#units.controlTransaction() ?? this.#db;
+    await db
+      .update(idempotencyKeys)
+      .set({ responseBody: null })
+      .where(
+        and(
+          sql`split_part(${idempotencyKeys.scope}, ':', 3) = ${storeId}`,
+          sql`${idempotencyKeys.responseBody} is not null`,
+          or(
+            sql`split_part(${idempotencyKeys.scope}, ':', 1) = 'admin'`,
+            sql`split_part(${idempotencyKeys.scope}, ':', 4) = 'customer'`,
+            sql`strpos(lower(${idempotencyKeys.responseBody}::text), lower(${email})) > 0`,
+          ),
         ),
       );
   }

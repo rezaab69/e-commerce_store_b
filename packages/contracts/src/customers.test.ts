@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { ROLE_DEFINITIONS } from './permissions.ts';
 import {
+  eraseCustomer,
+  exportCustomerData,
   CustomerAddressInput,
   createCustomer,
   CUSTOMER_ROUTES,
@@ -21,8 +24,23 @@ describe('the customers contracts (P4-WP3)', () => {
   });
 
   it('let staff read with one permission and change with another', () => {
+    const own = new Map<string, string>([
+      [exportCustomerData.operationId, 'customers:export'],
+      [eraseCustomer.operationId, 'customers:erase'],
+    ]);
     for (const route of CUSTOMER_ROUTES) {
-      expect(route.permission).toBe(route.method === 'GET' ? 'customers:read' : 'customers:write');
+      expect(route.permission, route.operationId).toBe(
+        own.get(route.operationId) ??
+          (route.method === 'GET' ? 'customers:read' : 'customers:write'),
+      );
+    }
+  });
+
+  it('have who erases a customer prove who they are, and leave support out of both (P7.6.1)', () => {
+    expect(eraseCustomer.stepUp).toBe(true);
+    for (const { permission } of [exportCustomerData, eraseCustomer]) {
+      expect(ROLE_DEFINITIONS.admin.permissions).toContain(permission);
+      expect(ROLE_DEFINITIONS.order_fulfiller.permissions).not.toContain(permission);
     }
   });
 

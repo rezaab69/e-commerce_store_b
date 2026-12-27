@@ -2,7 +2,7 @@
 // or export, confirming an import's upload, reading jobs and cancelling them. They run in the
 // store's unit of work, which the tenant interceptor opened after checking `products:read`; each
 // kind then needs its own permission. Jobs run in the worker once the unit has committed.
-import type { ImportMapping, ImportSource } from '@sb/contracts';
+import { type ImportMapping, type ImportSource, STORE_EXPORT_PERMISSIONS } from '@sb/contracts';
 import { type AppError, appError, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
 import { jobFileKey } from './files.ts';
@@ -23,31 +23,33 @@ export interface BulkActor {
   may(permission: string): boolean;
 }
 
-/** The permission to start each kind of job. */
-const PERMISSION_TO_CREATE: Readonly<Record<BulkJobKind, string>> = Object.freeze({
-  product_import: 'products:write',
-  product_export: 'products:read',
-  inventory_import: 'inventory:write',
-  inventory_export: 'inventory:read',
-  customer_import: 'customers:write',
-  customer_export: 'customers:export',
-  order_export: 'orders:read',
-  audit_export: 'audit:read',
+/** The permissions to start each kind of job. */
+const PERMISSIONS_TO_CREATE: Readonly<Record<BulkJobKind, readonly string[]>> = Object.freeze({
+  product_import: ['products:write'],
+  product_export: ['products:read'],
+  inventory_import: ['inventory:write'],
+  inventory_export: ['inventory:read'],
+  customer_import: ['customers:write'],
+  customer_export: ['customers:export'],
+  order_export: ['orders:read'],
+  audit_export: ['audit:read'],
+  store_export: STORE_EXPORT_PERMISSIONS,
 });
 
 /**
  * The permission to see each kind of job, besides the route's `products:read`. The files of
  * customer jobs hold their contact details: seeing one takes what starting it takes.
  */
-const PERMISSION_TO_SEE: Readonly<Record<BulkJobKind, string>> = Object.freeze({
-  product_import: 'products:read',
-  product_export: 'products:read',
-  inventory_import: 'inventory:read',
-  inventory_export: 'inventory:read',
-  customer_import: 'customers:write',
-  customer_export: 'customers:export',
-  order_export: 'orders:read',
-  audit_export: 'audit:read',
+const PERMISSIONS_TO_SEE: Readonly<Record<BulkJobKind, readonly string[]>> = Object.freeze({
+  product_import: ['products:read'],
+  product_export: ['products:read'],
+  inventory_import: ['inventory:read'],
+  inventory_export: ['inventory:read'],
+  customer_import: ['customers:write'],
+  customer_export: ['customers:export'],
+  order_export: ['orders:read'],
+  audit_export: ['audit:read'],
+  store_export: STORE_EXPORT_PERMISSIONS,
 });
 
 const KINDS: readonly BulkJobKind[] = [
@@ -59,6 +61,7 @@ const KINDS: readonly BulkJobKind[] = [
   'customer_export',
   'order_export',
   'audit_export',
+  'store_export',
 ];
 
 /** Upload slots and download links are valid this long. */
@@ -72,6 +75,11 @@ function forbidden(permission: string): AppError {
   return appError('forbidden', 'Your role in this store does not allow this.', {
     meta: { permission },
   });
+}
+
+/** The first of `permissions` that the actor does not have. */
+function missing(actor: BulkActor, permissions: readonly string[]): string | undefined {
+  return permissions.find((permission) => !actor.may(permission));
 }
 
 function conflict(message: string): AppError {
@@ -104,7 +112,8 @@ export type CreateRequest =
       readonly kind: 'product_export' | 'customer_export' | 'order_export' | 'audit_export';
       readonly filters: Readonly<Record<string, string>>;
     }
-  | { readonly kind: 'inventory_export'; readonly locationId: Uuid | null };
+  | { readonly kind: 'inventory_export'; readonly locationId: Uuid | null }
+  | { readonly kind: 'store_export' };
 
 interface CreatedJob {
   readonly job: BulkJobView;
@@ -124,6 +133,7 @@ const EXPORTED: Readonly<Record<BulkJobKind, string>> = Object.freeze({
   customer_export: 'customers',
   order_export: 'orders',
   audit_export: 'audit-log',
+  store_export: 'store',
 });
 
 /** The name a file is downloaded as. */
@@ -135,7 +145,8 @@ function downloadName(job: BulkJobRecord, file: 'result' | 'errors'): string {
   }
   // What an import leaves behind is the redirects from the products' old addresses.
   if (job.kind === 'product_import') return `redirects-${day}.csv`;
-  return `${EXPORTED[job.kind]}-${day}.csv`;
+  const extension = job.kind === 'store_export' ? 'zip' : 'csv';
+  return `${EXPORTED[job.kind]}-${day}.${extension}`;
 }
 
 abstract class BulkUseCase {
@@ -174,7 +185,7 @@ abstract class BulkUseCase {
   ): Promise<Result<BulkJobRecord, AppError>> {
     const jobs = this.deps.jobs();
     const job = lock ? await jobs.lock(jobId) : await jobs.find(jobId);
-    if (job === null || !actor.may(PERMISSION_TO_SEE[job.kind])) {
+    if (job === null || missing(actor, PERMISSIONS_TO_SEE[job.kind]) !== undefined) {
       return { ok: false, error: JOB_NOT_FOUND };
     }
     return ok(job);
@@ -187,8 +198,8 @@ class CreateBulkJob extends BulkUseCase {
     actor: BulkActor,
     request: CreateRequest,
   ): Promise<Result<CreatedJob, AppError>> {
-    const permission = PERMISSION_TO_CREATE[request.kind];
-    if (!actor.may(permission)) return { ok: false, error: forbidden(permission) };
+    const permission = missing(actor, PERMISSIONS_TO_CREATE[request.kind]);
+    if (permission !== undefined) return { ok: false, error: forbidden(permission) };
     const now = this.deps.clock.now();
     const id = this.deps.ids.next();
     const isImport = 'file' in request;
@@ -215,6 +226,9 @@ class CreateBulkJob extends BulkUseCase {
         break;
       case 'inventory_export':
         params = request.locationId === null ? {} : { locationId: request.locationId };
+        break;
+      case 'store_export':
+        params = {};
         break;
     }
     const inputKey = isImport ? jobFileKey(storeId, id, 'input') : null;
@@ -246,8 +260,8 @@ class StartBulkJob extends BulkUseCase {
     const found = await this.visible(actor, jobId, true);
     if (!found.ok) return found;
     const job = found.value;
-    const permission = PERMISSION_TO_CREATE[job.kind];
-    if (!actor.may(permission)) return { ok: false, error: forbidden(permission) };
+    const permission = missing(actor, PERMISSIONS_TO_CREATE[job.kind]);
+    if (permission !== undefined) return { ok: false, error: forbidden(permission) };
     if (job.status !== 'awaiting_file') {
       return { ok: false, error: conflict('The job is not waiting for its file.') };
     }
@@ -275,7 +289,7 @@ class ListBulkJobs extends BulkUseCase {
       readonly limit: number;
     },
   ): Promise<readonly BulkJobView[]> {
-    const kinds = KINDS.filter((kind) => actor.may(PERMISSION_TO_SEE[kind]));
+    const kinds = KINDS.filter((kind) => missing(actor, PERMISSIONS_TO_SEE[kind]) === undefined);
     if (kinds.length === 0) return [];
     const jobs = await this.deps.jobs().list({ kinds, ...query });
     const views: BulkJobView[] = [];

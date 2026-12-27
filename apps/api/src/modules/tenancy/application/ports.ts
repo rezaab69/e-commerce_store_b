@@ -1,5 +1,6 @@
 // What the tenancy use cases need (engineering standards §4.1). The adapters are in
 // infrastructure/; unit tests use the in-memory ones of test-support/.
+import type { AgreementKey } from './pending-agreements.ts';
 import type { Entitlements } from '@sb/contracts';
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
@@ -151,10 +152,12 @@ export type TenancyEvent =
  * change. Store routes are audited by the endpoint interceptor instead (API design §5).
  */
 export interface TenancyAuditEntry {
-  readonly action: 'organization.updated' | 'store.created' | 'invitation.accepted';
+  readonly action:
+    'organization.updated' | 'store.created' | 'invitation.accepted' | 'agreement.accepted';
   /** The user who acted. */
   readonly userId: Uuid;
-  readonly organizationId: Uuid;
+  /** `null` for what concerns the user alone. */
+  readonly organizationId: Uuid | null;
   readonly storeId: Uuid | null;
   readonly resourceId: Uuid;
   /** What changed, never a secret nor an email address. */
@@ -290,6 +293,20 @@ export interface TenancyRepositories {
   };
   readonly events: {
     record(event: TenancyEvent): Promise<void>;
+  };
+  readonly agreements: {
+    /** What the user accepted for themselves, and anybody for the organizations. */
+    listAccepted(userId: Uuid, organizationIds: readonly Uuid[]): Promise<readonly AgreementKey[]>;
+    /** Records it; false when it was accepted already. */
+    accept(
+      agreement: AgreementKey & {
+        readonly id: Uuid;
+        readonly userId: Uuid;
+        readonly ip: string;
+        readonly userAgent: string | null;
+        readonly now: Date;
+      },
+    ): Promise<boolean>;
   };
   readonly audit: {
     record(entry: TenancyAuditEntry): Promise<void>;

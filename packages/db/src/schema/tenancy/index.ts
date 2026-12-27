@@ -9,6 +9,7 @@ import {
   boolean,
   check,
   index,
+  inet,
   integer,
   jsonb,
   text,
@@ -261,6 +262,41 @@ export const storeCounters = tenantTable(
     check(
       'store_counters_key_check',
       sql`key in ('order_number', 'invoice_number', 'draft_number')`,
+    ),
+  ],
+);
+
+export const LEGAL_AGREEMENTS = ['terms', 'privacy', 'dpa'] as const;
+
+/**
+ * Who accepted which version of a legal document, when and from where (DAT-003): a record for the
+ * platform to show, so it can only be added to, and it outlives nobody's account by accident.
+ */
+export const legalAcceptances = platformSchema.table(
+  'legal_acceptances',
+  {
+    id: uuid().primaryKey(),
+    document: text({ enum: LEGAL_AGREEMENTS }).notNull(),
+    /** The day the text is from. */
+    version: text().notNull(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id),
+    /** For whom an owner accepted; `null` for what a person accepts themselves. */
+    organizationId: uuid().references(() => organizations.id),
+    acceptedAt: timestamp({ withTimezone: true }).notNull(),
+    ip: inet(),
+    userAgent: text(),
+  },
+  (table) => [
+    unique('legal_acceptances_user_id_document_version_organization_id_key')
+      .on(table.userId, table.document, table.version, table.organizationId)
+      .nullsNotDistinct(),
+    index('legal_acceptances_organization_id_idx').on(table.organizationId),
+    check('legal_acceptances_document_check', sql`document in ('terms', 'privacy', 'dpa')`),
+    check(
+      'legal_acceptances_organization_check',
+      sql`(document = 'dpa') = (organization_id is not null)`,
     ),
   ],
 );

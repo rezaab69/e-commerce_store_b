@@ -40,6 +40,7 @@ export const BULK_JOB_KINDS = [
   'customer_export',
   'order_export',
   'audit_export',
+  'store_export',
 ] as const;
 
 export const BULK_JOB_STATUSES = [
@@ -50,6 +51,17 @@ export const BULK_JOB_STATUSES = [
   'failed',
   'cancelled',
 ] as const;
+
+/** What an export of the whole store takes: to read everything that is in it (DAT-002). */
+export const STORE_EXPORT_PERMISSIONS = Object.freeze([
+  'settings:read',
+  'content:read',
+  'discounts:read',
+  'inventory:read',
+  'orders:read',
+  'audit:read',
+  'customers:export',
+] as const);
 
 /** Why a job failed as a whole, rather than row by row. */
 export const BULK_JOB_FAILURES = [
@@ -347,6 +359,13 @@ export const CreateBulkJobRequest = z
         filters: AuditExportFilters.default({}),
       })
       .meta({ id: 'CreateAuditExportRequest' }),
+    z.object({ kind: z.literal('store_export') }).meta({
+      id: 'CreateStoreExportRequest',
+      description:
+        'Everything the store holds as one ZIP: the CSV files of the other exports, every other ' +
+        'record as JSON in `data/`, and the original files of the media library in `media/`. ' +
+        'Without passwords, tokens and the credentials of payment providers.',
+    }),
   ])
   .meta({ id: 'CreateBulkJobRequest' });
 
@@ -444,7 +463,9 @@ export const createBulkJob = defineRoute({
     'upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs ' +
     '`products:write` (product import), `inventory:write` (inventory import), ' +
     '`inventory:read` (inventory export), `customers:write` (customer import) or ' +
-    '`customers:export` (customer export): without it the answer is `403`.',
+    '`customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit ' +
+    'log export). An export of the whole store (`store_export`) needs all of the reading ones, ' +
+    '`customers:export` included. Without them the answer is `403`.',
   tags,
   permission: 'products:read',
   audit: 'bulk_job.created',

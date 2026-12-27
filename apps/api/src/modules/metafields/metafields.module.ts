@@ -5,11 +5,12 @@ import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { DomPurifyRichTextSanitizer } from '../../runtime/security/rich-text.ts';
 import { CLOCK, ID_GENERATOR } from '../../runtime/tokens.ts';
 import { CatalogModule, CatalogProducts, CatalogVariants } from '../catalog/index.ts';
-import { CustomerNames, CustomersModule } from '../customers/index.ts';
+import { CustomerNames, CustomersModule, PersonalData } from '../customers/index.ts';
 import { MediaAccess, MediaModule, MediaReferenceRegistry } from '../media/index.ts';
 import { OrderLookups, OrdersModule } from '../orders/index.ts';
 import { Metafields } from './application/metafields.ts';
 import type { MetafieldOwner } from './domain/metafields.ts';
+import { fieldPersonalData } from './infrastructure/field-personal-data.ts';
 import { metafieldEvents } from './infrastructure/metafield-events.ts';
 import { metafieldsOf } from './infrastructure/postgres-metafields.ts';
 import { MetafieldsController } from './interface/metafields.controller.ts';
@@ -88,4 +89,8 @@ class MetafieldImages implements OnModuleInit {
   ],
   exports: [Metafields],
 })
-export class MetafieldsModule {}
+export class MetafieldsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('fields', fieldPersonalData(units));
+  }
+}

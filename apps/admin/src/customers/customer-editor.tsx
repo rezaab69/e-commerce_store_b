@@ -33,6 +33,7 @@ import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
 import { CustomerAddresses } from './customer-addresses.tsx';
 import { CustomerTimeline } from './customer-timeline.tsx';
+import { PersonalDataSection } from './personal-data.tsx';
 import {
   customerBody,
   customerFieldOf,
@@ -265,17 +266,20 @@ export function CustomerEditor({
           )}
         </div>
         {customer === null ? null : (
-          <AccountSection
-            api={api}
-            store={store}
-            customer={customer}
-            // Turning an account off saves the customer: not over a form somebody is filling in.
-            editable={editable && !isDirty}
-            onSaved={async (saved) => {
-              setVersion(saved.version);
-              await customerSaved(saved);
-            }}
-          />
+          <div className="flex flex-col gap-6">
+            <AccountSection
+              api={api}
+              store={store}
+              customer={customer}
+              // Turning an account off saves the customer: not over a form somebody is filling in.
+              editable={editable && !isDirty}
+              onSaved={async (saved) => {
+                setVersion(saved.version);
+                await customerSaved(saved);
+              }}
+            />
+            <PersonalDataSection api={api} store={store} customer={customer} />
+          </div>
         )}
       </div>
       {editable ? (

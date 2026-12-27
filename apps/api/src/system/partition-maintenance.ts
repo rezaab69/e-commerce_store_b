@@ -2,8 +2,8 @@
 // table of the platform and tenant schemas has its partitions for this month and the next twelve.
 // It runs as `sb_system` through `platform.create_monthly_partitions`, the only way that role can
 // add partitions; the function gives a tenant partition forced row-level security and the store
-// policy, and the runtime role no privilege on any partition. Dropping old partitions belongs to
-// the retention jobs (P7.6.3).
+// policy, and the runtime role no privilege on any partition. Dropping old partitions is the
+// retention job's (`retention.ts`).
 import { Inject, Injectable } from '@nestjs/common';
 import type { Clock } from '@sb/core';
 import type { SystemDatabase } from '@sb/db/system';

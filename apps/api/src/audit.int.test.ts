@@ -760,6 +760,11 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       `/admin/v1/stores/${merchant.storeId}/publishable-keys/${String(body.id)}`,
     );
   },
+  acceptAgreements: async () => {
+    const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
+    const [agreement] = body.agreements as object[];
+    return as(merchant.cookie)('POST', '/admin/v1/agreements', { agreements: [agreement] });
+  },
   updateOrganization: () =>
     as(merchant.cookie)('PATCH', `/admin/v1/organizations/${merchant.organizationId}`, {
       name: 'Audited Lamps Ltd',
@@ -823,6 +828,14 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const { body } = await createAuditedCustomer();
     const path = customersPath(`/${String(body.id)}/events`);
     return as(merchant.cookie)('POST', path, { message: 'Called about the order' });
+  },
+  exportCustomerData: async () => {
+    const { body } = await createAuditedCustomer();
+    return as(merchant.cookie)('POST', customersPath(`/${String(body.id)}/actions/export-data`));
+  },
+  eraseCustomer: async () => {
+    const { body } = await createAuditedCustomer();
+    return as(merchant.cookie)('POST', customersPath(`/${String(body.id)}/actions/erase`));
   },
   createSegment: () => createAuditedSegment(),
   updateSegment: async () => {

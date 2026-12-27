@@ -101,6 +101,7 @@ export class DeliverEmails {
     return this.#finish(
       store,
       await store.inStore(async () => {
+        await this.#deps.copying();
         const emails = this.#deps.emails();
         const first = await this.#claim({ dedupeKey });
         if (first.kind === 'busy' || first.kind === 'done') return outcomeOf(first);

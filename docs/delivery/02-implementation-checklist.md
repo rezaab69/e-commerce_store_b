@@ -27,7 +27,7 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 5 | In progress |
+| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6 is built; its legal texts, its reviews and its accessibility audit wait for people |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
 | | **Total** | **82** | **56** | |
 
@@ -2465,13 +2465,27 @@ Notes:
 
 **Covers:** CUS-006, DAT-002, DAT-003 · **Depends on:** P6 · **Spec:** [Security §8–10, §17][sec]
 
-- [ ] P7.6.1 — Customer data export and erasure, propagated to search and analytics, audited
-- [ ] P7.6.2 — Full store export as a downloadable archive
-- [ ] P7.6.3 — Retention jobs for every category in the retention table
+- [x] P7.6.1 — Customer data export and erasure, propagated to search and analytics, audited
+- [x] P7.6.2 — Full store export as a downloadable archive
+- [x] P7.6.3 — Retention jobs for every category in the retention table
 - [ ] P7.6.4 — Legal documents with versioned acceptance tracking; sub-processor list
 - [ ] P7.6.5 — PCI evidence pack; data map; legal review of the platform's PCI role
 - [ ] P7.6.6 — Manual accessibility audit of admin, checkout and themes; remediation; accessibility statement
-- [ ] Verify — after erasure, no personal data of the customer remains in the database, the search index or analytics
+- [x] Verify — after erasure, no personal data of the customer remains in the database, the search index or analytics
+
+**Notes:**
+
+- **What a store holds of a person** is registered by each module with `PersonalData` of the customers module, ten sections in all, and one transaction empties or deletes them. Orders placed with the same email without an account are included. The erasure is refused while an order is open or a payment under way, asks for a proof of who asks (`stepUp`) and is audited.
+- **Found by the test that searches every table after an erasure:** answers kept for retries still named the customer (emptied now), and the worker could write an address into the email log while an erasure ran (both hold a lock of the store now, `personal-data-lock.ts`; the interleaving is forced in a test).
+- **Left as they are:** tags that a merchant put on an order, what a payment provider sent (90 days; no adapter in production receives any), import and export files (7 days) and backups (35 days).
+- **Search and analytics:** the search index holds products alone. Visits are kept under a pseudonym that means nothing after two days; the erasure cuts the visit from the order it led to.
+- **`docs/compliance/data-map.md` is tested:** every column tagged `pii` is in it, and nothing else. 31 columns got the tag that they lacked.
+- **The archive of a store** is a kind of bulk job, so it has the cap, the progress, the links and the 7 days of every export. It is no snapshot: each page is read in a transaction of its own. The tables of all modules are read in one place, `system/store-archive.ts`, where a test has every tenant table decided and no secret in it.
+- **Retention** (`scheduled.retention`): the months of the audit logs, the outbox and the visits, which were made but never dropped, and sessions of staff, invitations, handled events and preview links. The table of security §9 said 90 days for messages of the contact form; 30 days is what the contract and P5-WP6 have, and the document was wrong.
+- **P7.6.4 is built, and open for its texts:** six documents in English, drafts that say so on every page (`legalTextsAreDrafts`). Everybody accepts the terms and the privacy policy, an owner the data-processing agreement, before the admin opens; records can only be added. Open: counsel, the name and address of the operator, the names of the hosting provider and the email relay.
+- **P7.6.5 is written, and open for its review:** [PCI evidence](../compliance/pci-evidence.md) with three questions for counsel, [data map](../compliance/data-map.md). Open too: scans by an approved vendor, which need a public staging.
+- **P7.6.6 is not done:** the audit needs people with assistive technology. The list of what they have to do and a draft of the statement are in [the accessibility statement](../compliance/accessibility-statement.md).
+- **Verify, run on 2026-12-27:** API unit 2,741 tests with coverage over its floor and integration 2,771 in 55 files, `packages/db` 214 and 58, contracts 350, i18n 4,495, all passed; admin 578 of 581, the three corrected and run again with their files (38). The erasure's search through every table, the index and the visits is `personal-data.int.test.ts`. API and admin builds passed; the admin's initial JavaScript is 287.2 of 300 kB. The browser specs, `pnpm test:quality`, the storefront's tests and the console's were not run.
 
 ### P7-WP7 — Reliability and performance hardening
 

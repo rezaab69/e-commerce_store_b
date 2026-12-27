@@ -12,6 +12,7 @@ import { API_ENV, CLOCK, ID_GENERATOR, VALKEY } from '../../runtime/tokens.ts';
 import { BillingModule } from '../billing/index.ts';
 import { CartAttributions, CartModule } from '../cart/index.ts';
 import { CatalogModule, CatalogProducts } from '../catalog/index.ts';
+import { CustomersModule, PersonalData } from '../customers/index.ts';
 import { InventoryModule, InventoryTransfer } from '../inventory/index.ts';
 import {
   ORDER_REPORTS,
@@ -31,6 +32,7 @@ import { CountVisits } from './application/counting.ts';
 import { ShowOverview } from './application/overview.ts';
 import { RecordPurchases, RecordVisits } from './application/recording.ts';
 import { ShowReports } from './application/reports.ts';
+import { visitPersonalData } from './infrastructure/visit-personal-data.ts';
 import {
   consentCleanupJob,
   consentCleanupScheduleJob,
@@ -55,7 +57,15 @@ const consentProvider = {
 
 /** The analytics module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [BillingModule, CartModule, CatalogModule, InventoryModule, OrdersModule, TenancyModule],
+  imports: [
+    BillingModule,
+    CartModule,
+    CatalogModule,
+    CustomersModule,
+    InventoryModule,
+    OrdersModule,
+    TenancyModule,
+  ],
   controllers: [AnalyticsController, StorefrontEventsController],
   providers: [
     consentProvider,
@@ -102,7 +112,11 @@ const consentProvider = {
     },
   ],
 })
-export class AnalyticsModule {}
+export class AnalyticsModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('visits', visitPersonalData(units));
+  }
+}
 
 @Injectable()
 class ScheduledQueueCloser implements OnApplicationShutdown {

@@ -145,6 +145,7 @@ import { EVENT_SUBSCRIBERS, JOB_PROCESSORS } from './runtime/tokens.ts';
 import { PartitionMaintenanceProcessor } from './system/partition-maintenance.ts';
 import { PaymentIntegrityProcessor } from './system/payment-integrity.ts';
 import { PlatformMetricsProcessor } from './system/platform-metrics.ts';
+import { RetentionProcessor } from './system/retention.ts';
 import { StoreDeletionProcessor } from './system/store-deletion.ts';
 import { SystemWorkerModule } from './system/system.module.ts';
 
@@ -289,6 +290,7 @@ export class WorkerModule {
             PartitionMaintenanceProcessor,
             PaymentIntegrityProcessor,
             PlatformMetricsProcessor,
+            RetentionProcessor,
             StoreDeletionProcessor,
           ],
           useFactory: (...processors: JobProcessor[]): JobProcessor[] => processors,

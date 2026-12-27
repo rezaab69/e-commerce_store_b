@@ -22,3 +22,8 @@ export {
 export type { OrderTotals } from './application/ports.ts';
 export { OrderCustomers } from './application/order-customers.ts';
 export { ShopperSessions } from './interface/shopper-sessions.ts';
+export {
+  type DataSubject,
+  PersonalData,
+  type PersonalDataHolder,
+} from './application/personal-data.ts';

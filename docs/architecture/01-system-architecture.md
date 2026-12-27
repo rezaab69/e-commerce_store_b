@@ -354,6 +354,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.partitions` (daily at 03:15 UTC): runs as `sb_system`, so that every partitioned table keeps its partitions a year ahead (data model §1.5).
 - `scheduled.returned_email` (every 5 minutes): reads what mail servers sent back to the bounce mailbox, when there is one (P4-WP10, ADR-022).
 - `scheduled.email_log_cleanup` (daily at 05:40 UTC): a job for each store deletes its emails of more than 90 days ago (security §9).
+- `scheduled.retention` (daily at 04:05 UTC): drops the months of the audit logs, the outbox and the visits that are past security §9, and deletes rows that expired in tables of no single store.
 - `scheduled.identity_cleanup` (daily at 03:40 UTC): deletes ended sessions and spent emailed tokens (security §9).
 - `scheduled.segment_counts` (hourly at :25): a job for each store counts its segments' customers again (P6-WP1). It and later work of every store on a timetable use `EveryStoreProcessor`, which makes one job per store and period however often the tick is tried.
 - `scheduled.count_visits` (hourly at :05): a job for each store counts the visits of its last three days again (P6-WP4).

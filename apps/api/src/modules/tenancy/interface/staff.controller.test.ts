@@ -11,6 +11,7 @@ import {
   PERMISSIONS,
   ROLE_DEFINITIONS,
   ROLE_KEYS,
+  LEGAL_ROUTES,
   STAFF_ROUTES,
   TENANCY_ROUTES,
 } from '@sb/contracts';
@@ -159,7 +160,12 @@ async function start(): Promise<World> {
     ...NEST_HTTP_OPTIONS,
     logger: false,
   });
-  await initHttpApp(app, { env, logger, ids, contracts: [...TENANCY_ROUTES, ...STAFF_ROUTES] });
+  await initHttpApp(app, {
+    env,
+    logger,
+    ids,
+    contracts: [...TENANCY_ROUTES, ...STAFF_ROUTES, ...LEGAL_ROUTES],
+  });
   running.push(app);
   await hooks.run(inertTransaction(), {
     userId: ada,
@@ -241,6 +247,22 @@ describe('GET /admin/v1/me (P1.4.5)', () => {
       },
     });
     expect(anonymous.status).toBe(401);
+  });
+});
+
+describe('POST /admin/v1/agreements (P7.6.4)', () => {
+  it('takes what GET /me asks for, and answers 409 for an old text', async () => {
+    const { app } = await start();
+    const { body } = await call(app, 'GET', '/admin/v1/me', 'ada');
+    const { agreements } = body as { agreements: object[] };
+    const old = { agreements: [{ ...agreements[0], version: '2020-01-01' }] };
+
+    expect((await call(app, 'POST', '/admin/v1/agreements', 'ada', old)).status).toBe(409);
+    expect((await call(app, 'POST', '/admin/v1/agreements', undefined, old)).status).toBe(401);
+    const accepted = await call(app, 'POST', '/admin/v1/agreements', 'ada', { agreements });
+    expect(accepted.status).toBe(204);
+    const after = await call(app, 'GET', '/admin/v1/me', 'ada');
+    expect(after.body).toMatchObject({ agreements: [] });
   });
 });
 

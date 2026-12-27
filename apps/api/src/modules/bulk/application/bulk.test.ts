@@ -25,6 +25,10 @@ const EVERYTHING = new Set([
   'customers:write',
   'customers:export',
   'orders:read',
+  'settings:read',
+  'content:read',
+  'discounts:read',
+  'audit:read',
 ]);
 
 function actor(permissions: ReadonlySet<string> = EVERYTHING): BulkActor {
@@ -125,14 +129,18 @@ describe('starting jobs (P2.7.1)', () => {
     ['customer_export', 'customers:export'],
     ['order_export', 'orders:read'],
     ['audit_export', 'audit:read'],
+    ['store_export', 'customers:export'],
+    ['store_export', 'audit:read'],
   ] as const)('needs a permission of its own for a %s', async (kind, permission) => {
     const { bed, useCases } = world();
     const request: CreateRequest =
-      kind === 'inventory_export'
-        ? { kind, locationId: null }
-        : kind === 'customer_export' || kind === 'order_export' || kind === 'audit_export'
-          ? { kind, filters: {} }
-          : { kind, file: { filename: 'x.csv', byteSize: 1 }, dryRun: false };
+      kind === 'store_export'
+        ? { kind }
+        : kind === 'inventory_export'
+          ? { kind, locationId: null }
+          : kind === 'customer_export' || kind === 'order_export' || kind === 'audit_export'
+            ? { kind, filters: {} }
+            : { kind, file: { filename: 'x.csv', byteSize: 1 }, dryRun: false };
     const without = new Set([...EVERYTHING].filter((granted) => granted !== permission));
     const refused = await useCases.createBulkJob.execute(TEST_STORE, actor(without), request);
     expect(!refused.ok && refused.error).toMatchObject({ code: 'forbidden', meta: { permission } });

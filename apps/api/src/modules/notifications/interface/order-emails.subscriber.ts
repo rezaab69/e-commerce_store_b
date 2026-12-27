@@ -83,20 +83,24 @@ export class OrderEmailsSubscriber implements EventSubscriber {
   readonly #announce: AnnounceOrders;
   readonly #orders: Pick<OrderNotices, 'find'>;
   readonly #units: Pick<UnitOfWork, 'context'>;
+  readonly #copying: () => Promise<void>;
 
   constructor(
     announce: AnnounceOrders,
     orders: Pick<OrderNotices, 'find'>,
     units: Pick<UnitOfWork, 'context'>,
+    copying: () => Promise<void>,
   ) {
     this.#announce = announce;
     this.#orders = orders;
     this.#units = units;
+    this.#copying = copying;
   }
 
   async handle(event: EventEnvelope): Promise<void> {
     const { orderId, ...news } = newsOf(event);
     const id = uuidOf(ID_PREFIXES.order, orderId);
+    await this.#copying();
     const notice = await this.#orders.find(id);
     if (notice === null) return;
     await this.#announce.execute(this.#units.context.storeId, {

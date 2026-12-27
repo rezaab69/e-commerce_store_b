@@ -18,6 +18,7 @@ import {
 import type { ExportedProduct, ImportOutcome, ProductImport } from '../../catalog/index.ts';
 import type { CustomerImport, ExportedCustomer } from '../../customers/index.ts';
 import type { AuditView } from '../../audit/index.ts';
+import type { MediaFile } from '../../media/index.ts';
 import type { ExportedOrder } from '../../orders/index.ts';
 import type {
   BulkDependencies,
@@ -338,6 +339,10 @@ export interface BulkTestbed {
   readonly audit: AuditView[];
   readonly locations: BulkLocation[];
   readonly variants: Variant[];
+  /** The rows of each table in the archive, by the table's name. */
+  readonly tables: Map<string, readonly Readonly<Record<string, unknown>>[]>;
+  /** The library's files, in the order of their identifiers. */
+  readonly library: MediaFile[];
   /** Of images that were imported with one. */
   readonly altTexts: Map<Uuid, string>;
   readonly inStore: InStore;
@@ -372,6 +377,8 @@ export function bulkTestbed(): BulkTestbed {
     audit: [],
     locations,
     variants,
+    tables: new Map(),
+    library: [],
     altTexts: new Map(),
     inStore: async (fn) => {
       const saved = copy(bed.state);
@@ -554,6 +561,14 @@ export function bulkTestbed(): BulkTestbed {
         },
       },
       media: {
+        filesPage: (after, limit) => {
+          const start = after === null ? 0 : bed.library.findIndex(({ id }) => id === after) + 1;
+          const page = bed.library.slice(start, start + limit);
+          return Promise.resolve({
+            files: page,
+            last: page.length < limit ? null : (page.at(-1)?.id ?? null),
+          });
+        },
         checkImage: (bytes) => (bytes[0] === 0x89 ? ok(undefined) : err('unsupported_type')),
         findByContent: (bytes) => Promise.resolve(bed.state.images.get(checksum(bytes)) ?? null),
         readyImages: (wanted) =>
@@ -622,6 +637,22 @@ export function bulkTestbed(): BulkTestbed {
         },
       },
       currency: { exponentOf: () => Promise.resolve(2) },
+      archive: {
+        tables: {
+          get names() {
+            return [...bed.tables.keys()];
+          },
+          page: (name, after, limit) => {
+            const rows = bed.tables.get(name) ?? [];
+            const start = after === null ? 0 : rows.findIndex(({ id }) => id === after) + 1;
+            const page = rows.slice(start, start + limit);
+            return Promise.resolve({
+              rows: page.map((row) => JSON.stringify(row)),
+              last: page.length < limit ? null : ((page.at(-1)?.id ?? null) as Uuid | null),
+            });
+          },
+        },
+      },
     },
   };
   return bed;

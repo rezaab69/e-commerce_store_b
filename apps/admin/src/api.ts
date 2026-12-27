@@ -28,6 +28,7 @@ import {
   TAX_ROUTES,
   INVENTORY_ROUTES,
   LAUNCH_ROUTES,
+  LEGAL_ROUTES,
   USAGE_ROUTES,
   MEDIA_ROUTES,
   MENU_ROUTES,
@@ -56,6 +57,7 @@ import {
 /** The routes the admin calls; later work packages add theirs. */
 export const ADMIN_ROUTES = [
   ...SYSTEM_ROUTES,
+  ...LEGAL_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,

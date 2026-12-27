@@ -23,6 +23,7 @@ import {
   CustomersModule,
   CustomersWorkerModule,
   OrderCustomers,
+  PersonalData,
 } from '../customers/index.ts';
 import { DiscountRedemptions, DiscountsModule, DiscountsWorkerModule } from '../discounts/index.ts';
 import { DomainsModule } from '../domains/index.ts';
@@ -55,6 +56,7 @@ import { Checkout } from './application/checkout.ts';
 import { CompleteCheckout } from './application/completing.ts';
 import { DraftInvoices, DraftOrders } from './application/draft-orders.ts';
 import { CHECKOUT_PAYMENTS_QUEUE, CHECKOUT_SCHEDULED_QUEUE } from './checkout.tokens.ts';
+import { draftPersonalData } from './infrastructure/draft-personal-data.ts';
 import { QueuedCheckoutWork } from './infrastructure/checkout-jobs.ts';
 import { CheckoutMetrics } from './infrastructure/checkout-measures.ts';
 import { draftOrderEvents } from './infrastructure/draft-order-events.ts';
@@ -262,7 +264,11 @@ const providers = [
     },
   ],
 })
-export class CheckoutModule {}
+export class CheckoutModule {
+  constructor(@Inject(PersonalData) data: PersonalData, @Inject(UnitOfWork) units: UnitOfWork) {
+    data.register('drafts', draftPersonalData(units));
+  }
+}
 
 @Injectable()
 class ScheduledQueueCloser implements OnApplicationShutdown {

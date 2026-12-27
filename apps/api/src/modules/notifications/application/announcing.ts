@@ -42,7 +42,8 @@ export class AnnounceOrders {
     const { what, shopperEmail, isPickup } = news;
     if (what === 'capture_due') return this.#tellStaff(storeId, news, 'staff_capture_reminder');
     const type = what === 'fulfilled' && isPickup ? 'ready_for_pickup' : FOR_THE_SHOPPER[what];
-    const shopper = await this.#ask(news, type, shopperEmail, 'shopper');
+    // Nobody to tell: the order's shopper was erased.
+    const shopper = shopperEmail === '' ? 0 : await this.#ask(news, type, shopperEmail, 'shopper');
     if (what !== 'placed') return shopper;
     return shopper + (await this.#tellStaff(storeId, news, 'staff_new_order'));
   }

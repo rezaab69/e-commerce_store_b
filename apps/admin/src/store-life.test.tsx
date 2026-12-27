@@ -90,7 +90,7 @@ describe('closing a store (TEN-009)', () => {
 
     const section = await screen.findByRole('region', { name: 'Close this store' });
     expect(
-      within(section).getByRole('link', { name: 'export your products, customers and orders' }),
+      within(section).getByRole('link', { name: 'export everything in the store' }),
     ).toBeTruthy();
     await user.click(within(section).getByRole('button', { name: 'Close the store' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Close Northwind Lamps?' });

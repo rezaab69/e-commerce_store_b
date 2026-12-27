@@ -370,6 +370,70 @@ export const createCustomerComment = defineRoute({
   responses: { 201: CustomerEvent, ...refusals, 422: Problem },
 });
 
+export const PERSONAL_DATA_SECTION_VALUES = [
+  'customer',
+  'orders',
+  'carts',
+  'drafts',
+  'discounts',
+  'messages',
+  'reviews',
+  'fields',
+  'emails',
+  'visits',
+] as const;
+
+export const CustomerDataCopy = z
+  .object({
+    email: EmailAddress,
+    exportedAt: Timestamp,
+    sections: z.array(
+      z.object({
+        section: z.enum(PERSONAL_DATA_SECTION_VALUES),
+        records: z.array(z.record(z.string(), z.unknown())),
+      }),
+    ),
+  })
+  .meta({
+    id: 'CustomerDataCopy',
+    description:
+      'Everything the store holds about one person (CUS-006), to give to them. What a record has ' +
+      'depends on its section and may grow: it is written for a reader, not for a program.',
+  });
+
+export const exportCustomerData = defineRoute({
+  operationId: 'exportCustomerData',
+  surface: 'admin',
+  method: 'POST',
+  path: `${CUSTOMER_PATH}/actions/export-data`,
+  summary: 'Export everything a store holds about a customer',
+  description:
+    'For a customer who asks for a copy of their data. Also covers orders placed with their email before they had an account.',
+  tags: adminTags,
+  permission: 'customers:export',
+  audit: 'customer.data_exported',
+  params: customerParams,
+  responses: { 200: CustomerDataCopy, ...refusals },
+});
+
+export const eraseCustomer = defineRoute({
+  operationId: 'eraseCustomer',
+  surface: 'admin',
+  method: 'POST',
+  path: `${CUSTOMER_PATH}/actions/erase`,
+  summary: 'Erase a customer’s personal data',
+  description:
+    'For a customer who asks to be forgotten; it cannot be undone. Their orders stay for the ' +
+    'store’s accounts, without name, contact or address but the country and region of the tax. 409 ' +
+    'with the reason `open_orders` while an order is not finished, or `payment_in_progress`.',
+  tags: adminTags,
+  permission: 'customers:erase',
+  stepUp: true,
+  audit: 'customer.erased',
+  params: customerParams,
+  responses: { 204: null, ...refusals, 409: Problem },
+});
+
 export const CUSTOMER_ROUTES = Object.freeze([
   listCustomers,
   createCustomer,
@@ -380,6 +444,8 @@ export const CUSTOMER_ROUTES = Object.freeze([
   deleteCustomerAddress,
   listCustomerEvents,
   createCustomerComment,
+  exportCustomerData,
+  eraseCustomer,
 ] as const);
 
 // The shopper's side.

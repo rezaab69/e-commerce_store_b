@@ -4,6 +4,7 @@
 import type { Entitlements } from '@sb/contracts';
 import { invariant, type Uuid } from '@sb/core';
 
+import { type AgreementKey, pendingAgreements } from './pending-agreements.ts';
 import { type EffectiveAccess, effectiveAccess } from './access.ts';
 import { LIST_LIMIT, type OrganizationWithRole } from './organizations.ts';
 import type { Store, TenancyDependencies } from './ports.ts';
@@ -20,6 +21,8 @@ export interface MeView {
     readonly entitlements: Entitlements;
     readonly flags: Flags;
   })[];
+  /** The legal documents they have still to accept. */
+  readonly agreements: readonly AgreementKey[];
   /** The flags outside every store. */
   readonly flags: Flags;
 }
@@ -33,11 +36,14 @@ export class GetMe {
 
   async execute(userId: Uuid): Promise<MeView> {
     const { store, entitlements, flags } = this.#deps;
-    const found = await store.transaction(async ({ organizations, stores, roles }) => {
+    const found = await store.transaction(async ({ agreements, organizations, stores, roles }) => {
       const shared = await roles.listShared();
       const accessible = await stores.listForUser(userId, LIST_LIMIT);
+      const theirs = await organizations.listForUser(userId, LIST_LIMIT);
+      const owned = theirs.filter(({ role }) => role === 'owner').map(({ id }) => id);
       return {
-        organizations: await organizations.listForUser(userId, LIST_LIMIT),
+        organizations: theirs,
+        agreements: pendingAgreements(owned, await agreements.listAccepted(userId, owned)),
         stores: accessible.flatMap((row) => {
           const access = effectiveAccess(row.organizationRole, row.storeRole, shared);
           return access === null
@@ -53,6 +59,7 @@ export class GetMe {
     );
     return {
       organizations: found.organizations,
+      agreements: found.agreements,
       stores: found.stores.map((row, index) => {
         const values = allowed.get(row.store.id)?.values;
         invariant(values !== undefined, `Store ${row.store.id} has no entitlements`);
@@ -77,6 +84,7 @@ export class GetMe {
     if (found === null || allowed === undefined) return null;
     return {
       organizations: [],
+      agreements: [],
       stores: [
         {
           store: found.visited,

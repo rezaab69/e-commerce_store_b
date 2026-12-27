@@ -79,6 +79,25 @@ describe('organizations (TEN-001)', () => {
     });
   });
 
+  it('asks its owner for the agreement about its data, and keeps who accepted (DAT-003)', async () => {
+    const { bed, useCases, organizationId } = await world();
+    const from = { ip: '192.0.2.1', userAgent: 'Test' };
+    const { agreements } = await useCases.getMe.execute(ada);
+    expect(agreements.map(({ document }) => document)).toEqual(['terms', 'privacy', 'dpa']);
+
+    const accept = useCases.acceptAgreements;
+    await expect(accept.execute(bob, agreements, from)).resolves.toMatchObject({
+      error: { code: 'not_found' },
+    });
+    await expect(accept.execute(ada, agreements, from)).resolves.toMatchObject({ ok: true });
+    await expect(accept.execute(ada, agreements, from)).resolves.toMatchObject({ ok: true });
+
+    expect((await useCases.getMe.execute(ada)).agreements).toEqual([]);
+    expect(bed.store.accepted).toHaveLength(3);
+    const audited = bed.store.audited.filter(({ action }) => action === 'agreement.accepted');
+    expect(audited.map((entry) => entry.organizationId)).toEqual([null, null, organizationId]);
+  });
+
   it('lets owners and admins rename it and set its country, and nobody else', async () => {
     const { bed, useCases, organizationId } = await world();
     const update = useCases.updateOrganization;

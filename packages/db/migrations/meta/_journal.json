@@ -407,6 +407,20 @@
       "when": 1798313830803,
       "tag": "0057_platform_console",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1798327458110,
+      "tag": "0058_privacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798330649316,
+      "tag": "0059_agreements_and_store_export",
+      "breakpoints": true
     }
   ]
 }

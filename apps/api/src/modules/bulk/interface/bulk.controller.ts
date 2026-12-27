@@ -106,6 +106,8 @@ function createRequestOf(body: RouteInput<typeof createBulkJob>['body']): Create
       }
       return { kind: body.kind, filters };
     }
+    case 'store_export':
+      return { kind: body.kind };
     case 'inventory_export': {
       if (body.locationId === undefined) return { kind: 'inventory_export', locationId: null };
       const location = decodeTypeId(ID_PREFIXES.location, body.locationId);

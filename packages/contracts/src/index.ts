@@ -143,6 +143,7 @@ export {
   updateCollection,
 } from './collections.ts';
 export {
+  STORE_EXPORT_PERMISSIONS,
   BULK_FILENAME_MAX_LENGTH,
   INVENTORY_CSV_COLUMNS,
   PRODUCT_CSV_COLUMNS,
@@ -922,6 +923,10 @@ export {
   createCustomer,
   createCustomerAddress,
   createCustomerComment,
+  CustomerDataCopy,
+  eraseCustomer,
+  exportCustomerData,
+  PERSONAL_DATA_SECTION_VALUES,
   createOwnAddress,
   Customer,
   CUSTOMER_ADDRESSES_MAX,
@@ -1234,6 +1239,16 @@ export {
   updateBillingDetails,
 } from './billing.ts';
 export { AUDIT_ROUTES, AuditLogEntry, listAuditLog } from './audit.ts';
+export {
+  acceptAgreements,
+  AGREEMENT_DOCUMENTS,
+  LEGAL_DOCUMENTS,
+  LEGAL_ROUTES,
+  LEGAL_VERSIONS,
+  type LegalDocument,
+  ORGANIZATION_AGREEMENTS,
+  PERSONAL_AGREEMENTS,
+} from './legal.ts';
 export {
   completeConsoleExternalSignIn,
   completeConsoleSignIn,

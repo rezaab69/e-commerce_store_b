@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { meQuery } from '../api.ts';
 import { PageSkeleton } from '../components/route-states.tsx';
+import { AgreementsPage } from '../legal/agreements-page.tsx';
 import { SupportVisit } from '../shell/support-visit.tsx';
 import { isUnauthenticated } from '../errors.ts';
 
@@ -34,6 +35,10 @@ function SignedIn(): JSX.Element {
   const { api } = Route.useRouteContext();
   const { data: me } = useSuspenseQuery(meQuery(api));
   const support = me.support ?? null;
+  const agreements = me.agreements ?? [];
+  if (support === null && agreements.length > 0) {
+    return <AgreementsPage api={api} me={me} agreements={agreements} />;
+  }
   return (
     <>
       {support === null ? null : (
