@@ -32,7 +32,7 @@ async function publish(page: Page): Promise<number> {
   await expect(message).toBeVisible();
   const taken = performance.now();
   // Left open, it would answer for the next publish as well.
-  await message.getByRole('button', { name: 'Close' }).click();
+  await message.getByRole('button', { name: 'Dismiss notification' }).click();
   await expect(message).toHaveCount(0);
   return taken;
 }
