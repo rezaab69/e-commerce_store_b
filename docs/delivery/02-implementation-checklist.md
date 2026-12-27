@@ -2157,6 +2157,7 @@ Checked instead: `domains.int.test.ts` against PostgreSQL and the worker (a seco
 - **Unique among verified rows.** The old constraint gave a hostname to whoever asked first, so one store could have kept another from its own domain. Migrations 0035 to 0037.
 - **Carts stay on the host they were made on** when the primary domain changes: cookies are host-only.
 - **Nobody is emailed** when a domain is released; the admin shows it. A notification can join in P7.
+- **Redirects named the server's own port** (found on 2026-12-27 with the first real custom domain, on a server outside P0-WP8's staging, where it also got a certificate from Let's Encrypt): behind the edge, another hostname of a store led to `https://<primary domain>:3000/…`, and so did the store's own redirects and the page that asks for its password. They start with `storeOrigin` now, as canonical addresses do; `proxy.test.ts` asks the proxy as the edge does. The Verify is still open: it asks for staging.
 
 ### P5-WP8 — Theme and section library
 

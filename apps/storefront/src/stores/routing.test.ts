@@ -17,11 +17,14 @@ const STORE: StoreProfile = {
   customerAccounts: true,
 };
 
-function address(path: string, port = '3000', held: string | null = null): RequestAddress {
+function address(
+  path: string,
+  held: string | null = null,
+  originOf = (hostname: string) => `http://${hostname}:3000`,
+): RequestAddress {
   const url = new URL(path, 'http://ignored');
   return {
-    protocol: 'http:',
-    port,
+    originOf,
     pathname: url.pathname,
     searchParams: url.searchParams,
     opens: (accessKey) => accessKey === held,
@@ -55,9 +58,10 @@ describe('decideRoute', () => {
       kind: 'redirect',
       location: 'http://lamps.stores.localhost:3000/products/desk?color=red',
     });
-    expect(decideRoute('www.lamps.example', STORE, address('/', ''))).toEqual({
+    const atEdge = address('/', null, (hostname) => `https://${hostname}`);
+    expect(decideRoute('www.lamps.example', STORE, atEdge)).toEqual({
       kind: 'redirect',
-      location: 'http://lamps.stores.localhost/',
+      location: 'https://lamps.stores.localhost/',
     });
   });
 
@@ -330,7 +334,7 @@ describe('isDemoRequest', () => {
 describe('a store that asks for a password (TEN-007)', () => {
   const CLOSED: StoreProfile = { ...STORE, isPasswordProtected: true, accessKey: 'key' };
   const decide = (path: string, held: string | null = null, store = CLOSED) =>
-    decideRoute(STORE.primaryDomain, store, address(path, '3000', held));
+    decideRoute(STORE.primaryDomain, store, address(path, held));
 
   it('leads visitors without it to the page that asks', () => {
     for (const path of [

@@ -36,8 +36,9 @@ const storefrontEnvSchema = z.object({
   /** The platform's own site, where the badge under a store's footer leads; without it, nowhere. */
   WEB_URL: envUrl({ protocols: ['http', 'https'] }).optional(),
   /**
-   * How shoppers reach stores, for the absolute addresses pages give, as canonical URLs: the
-   * scheme, and the port when it is not the scheme's own (P3.7.4).
+   * How shoppers reach stores, for redirects and the absolute addresses pages give, as canonical
+   * URLs: the scheme, and the port when it is not the scheme's own (P3.7.4). Behind the edge the
+   * server listens on a port of its own, which no address may name.
    */
   STORES_SCHEME: z.enum(['http', 'https']).default('https'),
   STORES_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
