@@ -32,7 +32,9 @@ import { type JSX, type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
-import { DevLocaleSwitch } from '../components/dev-locale-switch.tsx';
+import { LanguageSwitch } from '../components/language-switch.tsx';
+import { AnnouncementBar } from '../announcements/announcement-bar.tsx';
+import { HelpMenu } from '../help/help-menu.tsx';
 import { visibleNavigation, type VisibleEntry } from './navigation.ts';
 import { useSignOut } from './use-sign-out.ts';
 
@@ -84,10 +86,12 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         <StoreSwitcher me={me} store={store} />
         {store === null ? null : <PaymentMode api={api} storeId={store.id} />}
         <div className="ms-auto flex items-center gap-2">
-          {import.meta.env.DEV ? <DevLocaleSwitch /> : null}
+          {import.meta.env.DEV ? <LanguageSwitch /> : null}
+          <HelpMenu />
           <UserMenu api={api} me={me} />
         </div>
       </header>
+      <AnnouncementBar api={api} />
       <div className="flex flex-1">
         {store === null ? null : (
           <nav

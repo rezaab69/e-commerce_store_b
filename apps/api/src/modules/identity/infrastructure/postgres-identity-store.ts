@@ -65,6 +65,7 @@ const userColumns = {
   status: users.status,
   passwordHash: users.passwordHash,
   emailVerifiedAt: users.emailVerifiedAt,
+  wantsTips: sql<boolean>`${users.tipsStoppedAt} is null`,
   hasSecondFactor: sql<boolean>`exists (
     select 1 from ${userMfa}
     where ${userMfa.userId} = ${users.id} and ${userMfa.confirmedAt} is not null
@@ -298,6 +299,12 @@ function userRepository(tx: Transaction): UserRepository {
     },
     recordSignIn: async (id, now) => {
       await tx.update(users).set({ lastSignInAt: now }).where(eq(users.id, id));
+    },
+    setPreferences: async (id, { locale, tips }, now) => {
+      await tx
+        .update(users)
+        .set({ locale, tipsStoppedAt: tips ? null : now, updatedAt: now })
+        .where(eq(users.id, id));
     },
   };
 }

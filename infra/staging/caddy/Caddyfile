@@ -3,7 +3,7 @@
 # `live` says which slot is live, and is replaced, with a reload, when a release takes over.
 #
 # Caddy sets X-Forwarded-For to the address it was called from, whatever the client sent: it is the
-# one proxy the API and the storefront trust (TRUST_PROXY_HOPS=1).
+# one proxy the API, the storefront and the site trust (TRUST_PROXY_HOPS=1).
 {
 	import options
 	# A certificate for a store's address, or for a domain of its own, is made on its first visit, for
@@ -36,8 +36,9 @@ import live
 {$PLATFORM_DOMAIN} {
 	import common
 	import security_txt
+	# The platform's own site (P7-WP9).
 	handle {
-		redir https://admin.{$PLATFORM_DOMAIN}{uri}
+		import live_web
 	}
 }
 

@@ -205,7 +205,7 @@ test.describe.serial('journeys', () => {
 
   test('J1: the admin shell lays out right to left', async ({ isMobile }) => {
     const page = owner;
-    await page.getByRole('combobox', { name: 'Language and direction' }).click();
+    await page.getByRole('combobox', { name: 'Language' }).click();
     await page.getByRole('option', { name: /Pseudo-Bidi/ }).click();
 
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
@@ -224,7 +224,7 @@ test.describe.serial('journeys', () => {
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('admin-shell-rtl.png'), fullPage: true });
 
-    await page.getByRole('combobox', { name: /Language and direction|‮/ }).click();
+    await page.getByRole('combobox', { name: /Language|‮/ }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });
@@ -444,7 +444,7 @@ test.describe.serial('journeys', () => {
       await leave(screen);
     }
 
-    await page.getByRole('combobox', { name: 'Language and direction' }).click();
+    await page.getByRole('combobox', { name: 'Language' }).click();
     await page.getByRole('option', { name: /Pseudo-Bidi/ }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     for (const screen of CATALOG_SCREENS) {
@@ -465,7 +465,7 @@ test.describe.serial('journeys', () => {
       await leave(screen);
     }
 
-    await page.getByRole('combobox', { name: bidi('Language and direction') }).click();
+    await page.getByRole('combobox', { name: bidi('Language') }).click();
     await page.getByRole('option', { name: 'English', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   });

@@ -18,6 +18,9 @@ export {
   enterSupportSession,
   reauthenticate,
   getAccountSecurity,
+  getMyPreferences,
+  updateMyPreferences,
+  stopOnboardingEmails,
   enrollMfa,
   confirmMfa,
   disableMfa,
@@ -532,6 +535,25 @@ export {
   setSenderAddress,
 } from './notifications.ts';
 export { reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
+export {
+  FUNNEL_STEPS,
+  type FunnelStep,
+  listPublicPlans,
+  listPublicThemes,
+  recordFunnelStep,
+  SITE_ROUTES,
+} from './site.ts';
+export {
+  ANNOUNCEMENT_ROUTES,
+  ANNOUNCEMENT_TONES,
+  AnnouncementTexts,
+  CONSOLE_ANNOUNCEMENT_ROUTES,
+  ConsoleAnnouncement,
+  endAnnouncement,
+  listAnnouncements,
+  listConsoleAnnouncements,
+  publishAnnouncement,
+} from './announcements.ts';
 export {
   BusinessAddress,
   EMAIL_FOOTER_MAX_LENGTH,

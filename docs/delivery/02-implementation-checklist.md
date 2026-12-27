@@ -27,7 +27,7 @@ This is the working document of the project: every work package of phases P0–P
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
-| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6 and P7-WP8 are built; the legal texts, the reviews, the accessibility audit and the penetration test wait for people |
+| P7 | Billing, platform operations and launch | 10 | 5 | In progress: P7-WP6, P7-WP8 and P7-WP9 are built; the legal texts, the reading of the Persian, the accessibility audit and the penetration test wait for people |
 | P8 | Extensibility and ecosystem | 7 | 0 | Not started |
 | | **Total** | **82** | **56** | |
 
@@ -2529,12 +2529,23 @@ Notes:
 
 **Covers:** I18N-003, PLT-008 · **Depends on:** P5 · **Needs decision:** D1, D4, D5 · **Spec:** [UX §2][ux]
 
-- [ ] P7.9.1 — `apps/web`: home, features, pricing, themes, legal pages
-- [ ] P7.9.2 — Sign-up funnel instrumentation; onboarding email sequence
-- [ ] P7.9.3 — Help center covering every GA feature; contextual help links; support channel
-- [ ] P7.9.4 — Language packs for admin, themes and emails for the launch market; translation workflow
-- [ ] P7.9.5 — Announcements in the admin; public status page linked
+- [x] P7.9.1 — `apps/web`: home, features, pricing, themes, legal pages
+- [x] P7.9.2 — Sign-up funnel instrumentation; onboarding email sequence
+- [x] P7.9.3 — Help center covering every GA feature; contextual help links; support channel
+- [x] P7.9.4 — Language packs for admin, themes and emails for the launch market; translation workflow
+- [x] P7.9.5 — Announcements in the admin; public status page linked
 - [ ] Verify — the funnel dashboard is live; documentation covers all GA features
+
+**Notes:**
+
+- **The site** (`apps/web`, port 3001) is a Next.js process of its own without a session, a cookie or a script from elsewhere. Plans and themes come from the API (`GET /auth/v1/plans`, `/auth/v1/themes`), kept for five minutes and longer while the API is away, so the prices are those of `pnpm platform plans publish`. The badge under a store's footer leads to it (`WEB_URL` of the storefront).
+- **The funnel** counts visits and opened sign-up pages by day in Valkey, without anything about who it was; from the account on, it is read from the database. The console's first page shows it, with the cohort of the last 30 days.
+- **Onboarding emails** are four (`welcome`, `first_product`, `launch`, `first_order`), each once per store, only while it is still true, only to a verified owner who did not say no. A link at their end stops them without signing in; Account security starts them again.
+- **The help center** has 41 articles, in English and Persian (`apps/web/content/help/`). The list is in `@sb/i18n/help`: a page of a store in the admin without an article, or an article in one language alone, fails a test. The support address and the status page are settings (`VITE_SUPPORT_EMAIL`, `VITE_STATUS_URL`): without them the help menu leaves them out.
+- **Persian** covers the admin, the storefront's pages, emails, policies, sample data, the three themes (`base` 1.14.0, `atelier` and `bazaar` 1.2.0), the legal drafts, the site and the help center. The console stays in English. It was written by the developer and not read by a native speaker: that review is in [go-live](../operations/go-live.md). How translations are kept: [translation workflow](../engineering/05-translation.md), `pnpm i18n:changed`.
+- **An account's language** is what it chose, and wins over the browser's. A locale such as `fa-IR` now finds the catalog of its language everywhere (`supportedLocale`); before, emails compared the whole tag.
+- **Checks** (2026-12-27): API unit 2,808 and integration 2,829, database integration 58, admin 602, storefront 536, site 34, console 36, texts 4,594, all passing; the admin's first load is 294.1 of 300 kB, with Persian fetched only when it is asked for; the storefront within its JavaScript budget on every template; every theme's templates and sections through axe in both directions. The browser specs pass on desktop; on a phone's size those of the site, the admin and the journeys were run. **Not run:** the visual baselines, Lighthouse, the editor's timings, and the build of the site's image, which the pipeline does.
+- **Verify is open** for one thing: the documentation covers every feature, but nobody who speaks Persian natively has read it. The funnel is live in the console and is tested; it has no real visitors yet.
 
 ### P7-WP10 — General availability
 

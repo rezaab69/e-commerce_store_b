@@ -3,7 +3,7 @@
 import { BASE_THEME } from '@sb/theme-base/package';
 import type { ThemeManifest, ThemePackage } from '@sb/theme-sdk/document';
 
-import { en } from './locales.ts';
+import { en, fa } from './locales.ts';
 import manifest from './manifest.json' with { type: 'json' };
 import indexTemplate from './templates/index.json' with { type: 'json' };
 import productTemplate from './templates/product.json' with { type: 'json' };
@@ -19,6 +19,6 @@ export const ATELIER_THEME: ThemePackage = Object.freeze({
     index: indexTemplate,
     product: productTemplate,
   }),
-  locales: Object.freeze({ en }),
+  locales: Object.freeze({ en, fa }),
   defaultLocale: 'en',
 });

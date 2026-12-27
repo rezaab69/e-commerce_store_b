@@ -20,6 +20,13 @@ import { users } from '../identity/index.ts';
 import { platformSchema } from '../schemas.ts';
 import { stores } from '../tenancy/index.ts';
 
+export const ANNOUNCEMENT_TONES = ['info', 'warning'] as const;
+
+/** The emails that help a new store along, in the order they come. */
+export const ONBOARDING_STEPS = ['welcome', 'first_product', 'launch', 'first_order'] as const;
+
+export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
+
 export const ABUSE_CATEGORIES = [
   'fraud',
   'counterfeit',
@@ -218,5 +225,51 @@ export const platformDailyMetrics = platformSchema.table(
       columns: [table.day, table.metric, table.currencyCode],
     }),
     check('daily_metrics_currency_code_check', sql`currency_code ~ '^([A-Z]{3})?$'`),
+  ],
+);
+
+/** What the platform tells everybody who runs a store (PLT-008). */
+export const announcements = platformSchema.table(
+  'announcements',
+  {
+    id: uuid().primaryKey(),
+    tone: text({ enum: ANNOUNCEMENT_TONES }).notNull(),
+    /** A title and a text per language; `en` is always there. The contract has the shape. */
+    texts: jsonb().notNull(),
+    url: text(),
+    startsAt: timestamp({ withTimezone: true }).notNull(),
+    /** Null: until somebody ends it. */
+    endsAt: timestamp({ withTimezone: true }),
+    createdBy: uuid().references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('announcements_created_at_idx').on(table.createdAt, table.id),
+    check('announcements_tone_check', sql`tone in ('info', 'warning')`),
+    check('announcements_texts_check', sql`jsonb_typeof(texts -> 'en') = 'object'`),
+  ],
+);
+
+/**
+ * The onboarding emails that were decided on (P7.9.2), one of a kind for each store. Only the
+ * worker's system role reads or writes them.
+ */
+export const onboardingEmails = platformSchema.table(
+  'onboarding_emails',
+  {
+    storeId: uuid()
+      .notNull()
+      .references(() => stores.id, { onDelete: 'cascade' }),
+    step: text({ enum: ONBOARDING_STEPS }).notNull(),
+    queuedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Null while it waits, and when it was of no use any more. */
+    sentAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    primaryKey({ name: 'onboarding_emails_pkey', columns: [table.storeId, table.step] }),
+    check(
+      'onboarding_emails_step_check',
+      sql`step in ('welcome', 'first_product', 'launch', 'first_order')`,
+    ),
   ],
 );

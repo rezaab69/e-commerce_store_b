@@ -39,7 +39,7 @@ const closed = () =>
 
 describe('what a role sees', () => {
   it.each([
-    ['support', ['Figures', 'Stores', 'Organizations', 'Users', 'Visits']],
+    ['support', ['Figures', 'Stores', 'Organizations', 'Users', 'Visits', 'Announcements']],
     ['finance', ['Figures', 'Stores', 'Organizations', 'Users', 'Plans']],
     ['trust_safety', ['Figures', 'Stores', 'Organizations', 'Users', 'Abuse reports']],
   ] as const)('%s', async (role, pages) => {
@@ -410,5 +410,76 @@ describe('the figures (PLT-007)', () => {
       fakeApi({ getPlatformMetrics: () => Promise.resolve({ updatedAt: null, series: [] }) }),
     );
     await screen.findByText('No figures for this period.');
+  });
+});
+
+describe('announcements (P7.9.5)', () => {
+  it('announces something in both languages, until a day', async () => {
+    const { api, user } = renderConsole('/announcements');
+    expect(await screen.findByText('On Friday at 02:00.')).toBeTruthy();
+    await act(user, 'Announce', {
+      'Title in English': 'New prices',
+      'Text in English': 'From March.',
+      'Title in Persian': 'قیمت‌های تازه',
+      'Text in Persian': 'از اسفند.',
+      Ends: '2027-03-01T00:00',
+    });
+    await closed();
+    expect(api.publishAnnouncement).toHaveBeenCalledWith({
+      body: {
+        tone: 'info',
+        url: null,
+        startsAt: null,
+        endsAt: '2027-03-01T00:00:00.000Z',
+        texts: {
+          en: { title: 'New prices', body: 'From March.' },
+          fa: { title: 'قیمت‌های تازه', body: 'از اسفند.' },
+        },
+      },
+    });
+  });
+
+  it('ends one', async () => {
+    const { api, user } = renderConsole('/announcements');
+    await act(user, 'End');
+    await closed();
+    expect(api.endAnnouncement).toHaveBeenCalledWith({
+      params: { announcementId: IDS.announcement },
+    });
+  });
+});
+
+describe('the funnel (P7.9.2)', () => {
+  it('shows each step with its share of the one before', async () => {
+    const counts = {
+      'funnel.site_visited': 200,
+      'funnel.sign_up_opened': 50,
+      'accounts.created': 20,
+      'funnel.verified': 10,
+    } as const;
+    renderConsole(
+      '/',
+      fakeApi({
+        getPlatformMetrics: () =>
+          Promise.resolve({
+            updatedAt: null,
+            series: Object.entries(counts).map(([metric, value]) => ({
+              metric: metric as keyof typeof counts,
+              currency: null,
+              points: [
+                { day: '2026-12-19', value: value / 2 },
+                { day: '2026-12-20', value: value / 2 },
+              ],
+            })),
+          }),
+      }),
+    );
+    const table = await screen.findByRole('table', { name: 'From the site to a paying store' });
+    const row = (name: string) => within(table).getByRole('row', { name: new RegExp(name) });
+    expect(row('Opened the sign-up page').textContent).toContain('5025%');
+    expect(row('Confirmed the email address').textContent).toContain('1050%');
+    expect(row('Created a store').textContent).toContain('00%');
+    // What is in the funnel alone has no chart of its own.
+    expect(screen.queryByRole('heading', { name: /verified/i })).toBeNull();
   });
 });

@@ -905,6 +905,15 @@ export const PLATFORM_METRICS = [
   'orders.placed',
   'orders.value',
   'revenue.recurring',
+  // The way from the site to a paying store (P7.9.2). The first two are visits of the day; the
+  // others say how far the accounts made on the day have come since.
+  'funnel.site_visited',
+  'funnel.sign_up_opened',
+  'funnel.verified',
+  'funnel.store_created',
+  'funnel.launched',
+  'funnel.first_order',
+  'funnel.subscribed',
 ] as const;
 
 export type PlatformMetric = (typeof PLATFORM_METRICS)[number];

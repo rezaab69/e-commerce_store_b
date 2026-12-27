@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root';
 import { Route as AppRouteImport } from './routes/_app';
 import { Route as AuthRouteImport } from './routes/_auth';
 import { Route as ReportAbuseRouteImport } from './routes/report-abuse';
+import { Route as StopEmailsRouteImport } from './routes/stop-emails';
 import { Route as AppIndexRouteImport } from './routes/_app/index';
 import { Route as AuthAcceptInvitationRouteImport } from './routes/_auth/accept-invitation';
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password';
@@ -104,6 +105,11 @@ const AuthRoute = AuthRouteImport.update({
 const ReportAbuseRoute = ReportAbuseRouteImport.update({
   id: '/report-abuse',
   path: '/report-abuse',
+  getParentRoute: () => rootRouteImport,
+} as any);
+const StopEmailsRoute = StopEmailsRouteImport.update({
+  id: '/stop-emails',
+  path: '/stop-emails',
   getParentRoute: () => rootRouteImport,
 } as any);
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -574,6 +580,7 @@ const AppStoresStoreIdContentBlogsBlogIdArticlesNewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute;
   '/report-abuse': typeof ReportAbuseRoute;
+  '/stop-emails': typeof StopEmailsRoute;
   '/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/forgot-password': typeof AuthForgotPasswordRoute;
   '/reset-password': typeof AuthResetPasswordRoute;
@@ -657,6 +664,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute;
   '/report-abuse': typeof ReportAbuseRoute;
+  '/stop-emails': typeof StopEmailsRoute;
   '/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/forgot-password': typeof AuthForgotPasswordRoute;
   '/reset-password': typeof AuthResetPasswordRoute;
@@ -741,6 +749,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren;
   '/_auth': typeof AuthRouteWithChildren;
   '/report-abuse': typeof ReportAbuseRoute;
+  '/stop-emails': typeof StopEmailsRoute;
   '/_auth/accept-invitation': typeof AuthAcceptInvitationRoute;
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute;
   '/_auth/reset-password': typeof AuthResetPasswordRoute;
@@ -827,6 +836,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/report-abuse'
+    | '/stop-emails'
     | '/accept-invitation'
     | '/forgot-password'
     | '/reset-password'
@@ -910,6 +920,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/report-abuse'
+    | '/stop-emails'
     | '/accept-invitation'
     | '/forgot-password'
     | '/reset-password'
@@ -993,6 +1004,7 @@ export interface FileRouteTypes {
     | '/_app'
     | '/_auth'
     | '/report-abuse'
+    | '/stop-emails'
     | '/_auth/accept-invitation'
     | '/_auth/forgot-password'
     | '/_auth/reset-password'
@@ -1079,6 +1091,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren;
   AuthRoute: typeof AuthRouteWithChildren;
   ReportAbuseRoute: typeof ReportAbuseRoute;
+  StopEmailsRoute: typeof StopEmailsRoute;
   LegalDocumentRoute: typeof LegalDocumentRoute;
 }
 
@@ -1103,6 +1116,13 @@ declare module '@tanstack/react-router' {
       path: '/report-abuse';
       fullPath: '/report-abuse';
       preLoaderRoute: typeof ReportAbuseRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
+    '/stop-emails': {
+      id: '/stop-emails';
+      path: '/stop-emails';
+      fullPath: '/stop-emails';
+      preLoaderRoute: typeof StopEmailsRouteImport;
       parentRoute: typeof rootRouteImport;
     };
     '/_app/': {
@@ -1886,6 +1906,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AuthRoute: AuthRouteWithChildren,
   ReportAbuseRoute: ReportAbuseRoute,
+  StopEmailsRoute: StopEmailsRoute,
   LegalDocumentRoute: LegalDocumentRoute,
 };
 export const routeTree = rootRouteImport

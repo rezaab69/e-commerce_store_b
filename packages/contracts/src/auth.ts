@@ -496,6 +496,52 @@ export const enterSupportSession = defineRoute({
   },
 });
 
+const preferenceTags = ['Account preferences'];
+
+const Preferences = z
+  .object({
+    locale: z.string().meta({ description: 'The language of the admin and of emails, BCP 47.' }),
+    tips: z.boolean().meta({ description: 'Whether emails help them along with a new store.' }),
+  })
+  .meta({ id: 'AccountPreferences' });
+
+export const getMyPreferences = defineRoute({
+  operationId: 'getMyPreferences',
+  surface: 'auth',
+  method: 'GET',
+  path: '/auth/v1/preferences',
+  summary: 'What I chose for my account',
+  tags: preferenceTags,
+  responses: { 200: Preferences, 401: Problem },
+});
+
+export const updateMyPreferences = defineRoute({
+  operationId: 'updateMyPreferences',
+  surface: 'auth',
+  method: 'PATCH',
+  path: '/auth/v1/preferences',
+  summary: 'Change what I chose for my account',
+  tags: preferenceTags,
+  body: z
+    .strictObject({ locale: z.enum(['en', 'fa']).optional(), tips: z.boolean().optional() })
+    .meta({ id: 'UpdateAccountPreferencesRequest' }),
+  responses: { 200: Preferences, 401: Problem, 422: Problem },
+});
+
+export const stopOnboardingEmails = defineRoute({
+  operationId: 'stopOnboardingEmails',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/preferences/stop-tips',
+  summary: 'Stop the onboarding emails',
+  description: 'With the token of the link in such an email, and no session.',
+  tags: preferenceTags,
+  body: z
+    .strictObject({ token: z.string().min(1).max(200) })
+    .meta({ id: 'StopOnboardingEmailsRequest' }),
+  responses: { 204: null, 404: Problem, 422: Problem },
+});
+
 export const AUTH_ROUTES = Object.freeze([
   enterSupportSession,
   signUp,
@@ -520,4 +566,7 @@ export const AUTH_ROUTES = Object.freeze([
   startExternalSignIn,
   completeExternalSignIn,
   removeExternalAccount,
+  getMyPreferences,
+  updateMyPreferences,
+  stopOnboardingEmails,
 ] as const);

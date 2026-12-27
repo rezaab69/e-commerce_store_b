@@ -9,10 +9,15 @@ declare global {
     readonly VITE_API_BASE_URL?: string;
     readonly VITE_STORES_DOMAIN?: string;
     readonly VITE_STOREFRONT_URL?: string;
+    readonly VITE_WEB_URL?: string;
+    readonly VITE_SUPPORT_EMAIL?: string;
+    readonly VITE_STATUS_URL?: string;
   }
   /** Set by `/config.js`, which index.html loads before the app. */
   var SB_ADMIN_CONFIG: Readonly<Record<string, string | undefined>> | undefined;
 }
+
+const address = z.string().regex(/^https?:\/\/[^\s"`]+$/, { error: 'must be an http(s) address' });
 
 const adminEnvSchema = z.object({
   /** Where the browser sends API requests: `/api` on this origin, or the API's own address. */
@@ -35,6 +40,12 @@ const adminEnvSchema = z.object({
       error: 'must be an address such as https://{domain} or http://{domain}:3000',
     })
     .default(import.meta.env.DEV ? 'http://{domain}:3000' : 'https://{domain}'),
+  /** The platform's own site, which has the help center (apps/web); without it no page links there. */
+  VITE_WEB_URL: import.meta.env.DEV ? address.default('http://localhost:3001') : address.optional(),
+  /** Whom merchants write to. */
+  VITE_SUPPORT_EMAIL: z.email({ error: 'must be an email address' }).optional(),
+  /** The page that says how the platform is doing. */
+  VITE_STATUS_URL: address.optional(),
 });
 
 export type AdminEnv = Readonly<z.output<typeof adminEnvSchema>>;
@@ -60,6 +71,9 @@ export const env: AdminEnv = readAdminEnv(
     VITE_API_BASE_URL: import.meta.env.VITE_API_BASE_URL,
     VITE_STORES_DOMAIN: import.meta.env.VITE_STORES_DOMAIN,
     VITE_STOREFRONT_URL: import.meta.env.VITE_STOREFRONT_URL,
+    VITE_WEB_URL: import.meta.env.VITE_WEB_URL,
+    VITE_SUPPORT_EMAIL: import.meta.env.VITE_SUPPORT_EMAIL,
+    VITE_STATUS_URL: import.meta.env.VITE_STATUS_URL,
   },
   globalThis.SB_ADMIN_CONFIG,
 );
@@ -67,4 +81,11 @@ export const env: AdminEnv = readAdminEnv(
 /** Where shoppers see the store whose primary domain is `domain`. */
 export function storefrontUrl(domain: string): string {
   return env.VITE_STOREFRONT_URL.replace('{domain}', domain);
+}
+
+/** A page of the platform's site in the reader's language; `undefined` where there is no site. */
+export function siteUrl(path: `/${string}`, locale: string): string | undefined {
+  const { VITE_WEB_URL: site } = env;
+  if (site === undefined) return undefined;
+  return new URL(locale === 'fa' ? `/fa${path}` : path, site).href;
 }

@@ -14,6 +14,7 @@ import { MeilisearchEngine } from '../modules/search/infrastructure/meilisearch-
 import { producerQueueOptions } from '../runtime/queue/job.ts';
 import { S3ObjectStorage, storageSettingsOf } from '../runtime/storage/s3-object-storage.ts';
 import { API_ENV, LOGGER } from '../runtime/tokens.ts';
+import { OnboardingEmailProcessor, OnboardingRoundProcessor } from './onboarding.ts';
 import { PartitionMaintenanceProcessor } from './partition-maintenance.ts';
 import { PaymentIntegrityGauges, PaymentIntegrityProcessor } from './payment-integrity.ts';
 import { PlatformMetricsProcessor } from './platform-metrics.ts';
@@ -115,6 +116,8 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
     StoreDeletionProcessor,
     PaymentIntegrityProcessor,
     PaymentIntegrityGauges,
+    OnboardingEmailProcessor,
+    OnboardingRoundProcessor,
     PlatformMetricsProcessor,
     RetentionProcessor,
     TrustSignalsProcessor,
@@ -122,6 +125,8 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
   exports: [
     PartitionMaintenanceProcessor,
     PaymentIntegrityProcessor,
+    OnboardingEmailProcessor,
+    OnboardingRoundProcessor,
     PlatformMetricsProcessor,
     RetentionProcessor,
     StoreDeletionProcessor,

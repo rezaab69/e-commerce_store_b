@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import type { Answer } from '../../api.ts';
 import { formatters } from '../../components/facts.tsx';
+import { type ChartedMetric, Funnel, isFunnelMetric } from '../../components/funnel.tsx';
 import { amountText, shortAmount } from '../../money.ts';
 
 type Series = Answer<'getPlatformMetrics'>['series'][number];
@@ -69,14 +70,22 @@ function MetricsPage(): JSX.Element {
       {data.series.length === 0 ? (
         <EmptyState title={t('none')} />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {data.series.map((series) => (
-            <MetricChart
-              key={`${series.metric} ${series.currency ?? ''}`}
-              series={{ ...series, points: withEmptyDays(series, counted) }}
-            />
-          ))}
-        </div>
+        <>
+          <Funnel series={data.series} />
+          <div className="grid gap-4 xl:grid-cols-2">
+            {data.series.flatMap((series) =>
+              isFunnelMetric(series.metric)
+                ? []
+                : [
+                    <MetricChart
+                      key={`${series.metric} ${series.currency ?? ''}`}
+                      metric={series.metric}
+                      series={{ ...series, points: withEmptyDays(series, counted) }}
+                    />,
+                  ],
+            )}
+          </div>
+        </>
       )}
     </>
   );
@@ -89,9 +98,15 @@ function withEmptyDays({ metric, points }: Series, counted: readonly string[]): 
   return counted.map((day) => ({ day, value: values.get(day) ?? 0 }));
 }
 
-function MetricChart({ series }: { readonly series: Series }): JSX.Element {
+function MetricChart({
+  metric,
+  series,
+}: {
+  readonly metric: ChartedMetric;
+  readonly series: Series;
+}): JSX.Element {
   const t = useTranslations('metrics');
-  const { currency, metric, points } = series;
+  const { currency, points } = series;
   const format = (value: number) =>
     currency === null ? formatters.number(value) : amountText(value, currency);
   const name = t(`names.${metric.replace('.', '_') as MetricName}`);
@@ -127,4 +142,4 @@ function MetricChart({ series }: { readonly series: Series }): JSX.Element {
 const formatDay = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeZone: 'UTC' });
 
 type Underscored<M extends string> = M extends `${infer A}.${infer B}` ? `${A}_${B}` : M;
-type MetricName = Underscored<PlatformMetric>;
+type MetricName = Underscored<ChartedMetric>;

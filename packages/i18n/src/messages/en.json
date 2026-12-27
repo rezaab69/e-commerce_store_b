@@ -48,7 +48,8 @@
         "test": "Test payments",
         "live": "Live payments"
       },
-      "accountSecurity": "Account security"
+      "accountSecurity": "Account security",
+      "language": "Language"
     },
     "navigation": {
       "home": "Home",
@@ -173,9 +174,6 @@
         "title": "The last seven days",
         "more": "Open the dashboard"
       }
-    },
-    "devTools": {
-      "language": "Language and direction"
     },
     "errors": {
       "unexpectedTitle": "Something went wrong",
@@ -5093,6 +5091,33 @@
           "invalidFormat": "Enter an email address, or leave it empty."
         }
       }
+    },
+    "help": {
+      "open": "Help",
+      "page": "Help with this page",
+      "center": "Help center",
+      "write": "Write to support",
+      "status": "Platform status"
+    },
+    "announcements": {
+      "label": "Announcements",
+      "more": "Read more",
+      "close": "Close",
+      "closeOne": "Close “{title}”"
+    },
+    "accountPreferences": {
+      "title": "Preferences",
+      "language": "Language",
+      "languageHelp": "For the admin, and for the emails that the platform sends you. Your stores keep their own language.",
+      "tips": "Send me emails that help me set up a new store",
+      "failed": "Your preferences were not saved"
+    },
+    "stopEmails": {
+      "title": "Stop these emails?",
+      "description": "They help you set up a new store. You still get the emails about your account, your orders and your invoices.",
+      "stop": "Stop these emails",
+      "done": "These emails have stopped",
+      "incomplete": "This link is incomplete. Open it again from the email."
     }
   },
   "email": {
@@ -5309,6 +5334,30 @@
         "action": "Open the store"
       },
       "footer": "You receive this email because you run a store on {productName}."
+    },
+    "onboarding": {
+      "footer": "You get this email because you created a store with {productName}.",
+      "stop": "Stop these emails",
+      "welcome": {
+        "subject": "Welcome to {productName}",
+        "body": "Hello {name},\n\n{storeName} is ready for you. The setup guide on its home page takes you from here to your first sale: products, payments, shipping, and the look of your store.\n\nNobody sees the store until you launch it, so try whatever you like.",
+        "action": "Open the setup guide"
+      },
+      "firstProduct": {
+        "subject": "Add the first product to {storeName}",
+        "body": "Hello {name},\n\n{storeName} has no products of its own yet. One is enough to start with: a name, a price and a photo.\n\nIf you have a list of products already, you can import it from a CSV file, or from Shopify or WooCommerce.",
+        "action": "Add a product"
+      },
+      "launch": {
+        "subject": "What is left before {storeName} opens",
+        "body": "Hello {name},\n\n{storeName} is not open to shoppers yet. The setup guide on its home page shows what is left, and what can wait.\n\nBefore you launch, place a test order yourself: it shows you what your customers will see.",
+        "action": "See what is left"
+      },
+      "firstOrder": {
+        "subject": "Bring the first customers to {storeName}",
+        "body": "Hello {name},\n\n{storeName} is open, and its first order is still to come. Most stores get it from people they know already: send them the address, and give them a discount code for being the first.",
+        "action": "Create a discount"
+      }
     }
   },
   "policies": {

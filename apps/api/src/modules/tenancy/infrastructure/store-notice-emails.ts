@@ -1,13 +1,7 @@
 // The emails of a store's life in the owner's language, from the shared ICU catalog
 // (`email.storeNotice` in @sb/i18n), and the job that sends each (system architecture §10.2).
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
-import {
-  createFormatters,
-  MESSAGES,
-  SOURCE_LOCALE,
-  SUPPORTED_LOCALES,
-  type SupportedLocale,
-} from '@sb/i18n';
+import { createFormatters, MESSAGES, supportedLocale } from '@sb/i18n';
 import { IntlMessageFormat } from 'intl-messageformat';
 import { z } from 'zod';
 
@@ -43,10 +37,6 @@ const TEXTS = {
   closed: 'closed',
 } as const satisfies Record<StoreNoticeKind, string>;
 
-function supported(locale: string): SupportedLocale {
-  return SUPPORTED_LOCALES.find((candidate) => candidate === locale) ?? SOURCE_LOCALE;
-}
-
 export class LocalizedStoreNoticeSender implements StoreNoticeSender {
   readonly #provider: EmailProvider;
 
@@ -55,7 +45,7 @@ export class LocalizedStoreNoticeSender implements StoreNoticeSender {
   }
 
   async send(email: StoreNoticeEmail): Promise<void> {
-    const locale = supported(email.locale);
+    const locale = supportedLocale(email.locale);
     const messages = MESSAGES[locale];
     const { closed, footer, ...reminders } = messages.email.storeNotice;
     const notice = email.kind === 'closed' ? closed : reminders[TEXTS[email.kind]];

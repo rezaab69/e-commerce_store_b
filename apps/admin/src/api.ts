@@ -3,6 +3,8 @@
 // the store, so that switching stores never shows another store's data.
 import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
+  ANNOUNCEMENT_ROUTES,
+  SITE_ROUTES,
   AUDIT_ROUTES,
   BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
@@ -60,6 +62,8 @@ export const ADMIN_ROUTES = [
   ...SYSTEM_ROUTES,
   ...LEGAL_ROUTES,
   ...TRUST_ROUTES,
+  ...SITE_ROUTES,
+  ...ANNOUNCEMENT_ROUTES,
   ...AUTH_ROUTES,
   ...TENANCY_ROUTES,
   ...STAFF_ROUTES,
@@ -154,6 +158,29 @@ export function externalSignInQuery(
     queryKey: ['external-sign-in'] as const,
     queryFn: ({ signal }) => api.getExternalSignIn(undefined, { signal }),
     staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function preferencesQuery(
+  api: AdminApi,
+): AdminQuery<Answer<'getMyPreferences'>, readonly ['account', 'preferences']> {
+  return queryOptions({
+    queryKey: ['account', 'preferences'] as const,
+    queryFn: ({ signal }) => api.getMyPreferences(undefined, { signal }),
+  });
+}
+
+/** What the platform announces; asked again every ten minutes, as pages stay open for days. */
+export function announcementsQuery(
+  api: AdminApi,
+  locale: string,
+): AdminQuery<Answer<'listAnnouncements'>, readonly ['announcements', string]> {
+  return queryOptions({
+    queryKey: ['announcements', locale] as const,
+    queryFn: ({ signal }) => api.listAnnouncements({ query: { locale } }, { signal }),
+    staleTime: 600_000,
+    refetchInterval: 600_000,
+    retry: false,
   });
 }
 

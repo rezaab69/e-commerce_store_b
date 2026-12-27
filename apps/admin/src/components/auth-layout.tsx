@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { DevLocaleSwitch } from './dev-locale-switch.tsx';
+import { LanguageSwitch } from './language-switch.tsx';
 
 export interface AuthCardProps {
   readonly title: string;
@@ -18,7 +18,7 @@ export function AuthFrame({ children }: { readonly children: ReactNode }): JSX.E
     <div className="flex min-h-dvh flex-col">
       <header className="flex min-h-14 flex-wrap items-center justify-between gap-4 px-4 py-2">
         <p className="text-base font-semibold">{t('productName')}</p>
-        {import.meta.env.DEV ? <DevLocaleSwitch /> : null}
+        <LanguageSwitch />
       </header>
       <main id="main" tabIndex={-1} className="flex flex-1 justify-center px-4 pt-6 pb-12 md:pt-16">
         {children}

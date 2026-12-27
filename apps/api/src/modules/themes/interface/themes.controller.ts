@@ -21,6 +21,7 @@ import {
   installTheme,
   listPreviewLinks,
   listThemeRevisions,
+  listPublicThemes,
   listThemes,
   listThemeTemplates,
   patchThemeSettings,
@@ -209,6 +210,25 @@ export class ThemesController {
     this.#presence = presence;
     this.#accounts = accounts;
     this.#units = units;
+  }
+
+  /** For everybody, on the platform's site (P7.9.1). */
+  @Endpoint(listPublicThemes)
+  async listPublicThemes(
+    @ContractInput() { query }: RouteInput<typeof listPublicThemes>,
+  ): Promise<RouteReplyBody<typeof listPublicThemes, 200>> {
+    const themes = await this.#useCases.catalog();
+    return {
+      data: themes.map((theme) => {
+        const { description, name, slug, styles } = catalogThemeBody(theme, query.locale ?? null);
+        return {
+          slug,
+          name,
+          description,
+          styles: styles.map(({ colors, slug: style }) => ({ slug: style, colors })),
+        };
+      }),
+    };
   }
 
   @Endpoint(getThemeCatalog)

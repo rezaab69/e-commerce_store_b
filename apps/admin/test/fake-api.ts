@@ -1509,6 +1509,9 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
       }),
     listEmailMessages: () => Promise.resolve(page([EMAIL_MESSAGE])),
     getTaxSettings: () => Promise.resolve(TAX_SETTINGS),
+    listAnnouncements: () => Promise.resolve({ data: [] }),
+    recordFunnelStep: () => Promise.resolve(undefined),
+    getMyPreferences: () => Promise.resolve({ locale: 'en', tips: true }),
     getPaymentMode: () => Promise.resolve({ mode: null }),
     listPaymentProviders: () =>
       Promise.resolve({ data: [PAYMENT_METHODS.zarinpal, PAYMENT_METHODS.cash] }),

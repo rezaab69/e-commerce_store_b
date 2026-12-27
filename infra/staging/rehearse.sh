@@ -50,7 +50,7 @@ TLS=internal
 HTTP_PORT=18080
 HTTPS_PORT=18443
 EOF
-for kind in api worker storefront admin platform-admin release; do
+for kind in api worker storefront web admin platform-admin release; do
   for release in "$first" "$second" "$stops" "$misbehaves"; do
     docker tag "$image-$kind:rehearsal" "$image-$kind:$release"
   done
@@ -93,6 +93,12 @@ title "The console of the platform's staff"
 [ "$(ask console.staging.example.com /)" = 200 ]
 # Nobody is signed in: the API answers there, and refuses.
 [ "$(ask console.staging.example.com /api/platform/v1/session)" = 401 ]
+echo ok
+
+title "The platform's own site"
+[ "$(ask staging.example.com /)" = 200 ]
+[ "$(ask staging.example.com /fa/pricing)" = 200 ]
+[ "$(ask staging.example.com /.well-known/security.txt)" = 200 ]
 echo ok
 
 title "Certificates are made for stores that exist, and for no other name"

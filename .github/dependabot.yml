@@ -53,6 +53,7 @@ updates:
       - /apps/storefront
       - /apps/admin
       - /apps/platform-admin
+      - /apps/web
       - /tools/ci
     schedule:
       interval: weekly

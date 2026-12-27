@@ -1,7 +1,7 @@
 // The starter templates of policies (P4.11.1; CNT-005): texts of the shared catalog, in the store's
 // language where the catalog has it, about the business as Settings → General describes it. Each is
 // headings with paragraphs. What the merchant has not set yet stands in square brackets.
-import { MESSAGES, SOURCE_LOCALE, SUPPORTED_LOCALES } from '@sb/i18n';
+import { MESSAGES, supportedLocale } from '@sb/i18n';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 import type { PolicyType } from '../domain/policies.ts';
@@ -22,7 +22,7 @@ function escaped(text: string): string {
 }
 
 export function policyTemplate(type: PolicyType, business: PolicyBusiness): string {
-  const locale = SUPPORTED_LOCALES.find((known) => known === business.locale) ?? SOURCE_LOCALE;
+  const locale = supportedLocale(business.locale);
   const { templates, missing } = MESSAGES[locale].policies;
   const values = {
     store: business.storeName,

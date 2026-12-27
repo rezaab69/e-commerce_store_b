@@ -103,4 +103,5 @@ export const DELETED_PLATFORM_TABLES = Object.freeze([
   'store_members',
   'roles',
   'subscriptions',
+  'onboarding_emails',
 ] as const);

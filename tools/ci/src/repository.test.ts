@@ -8,7 +8,7 @@ function read(path: string): string {
   return readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 }
 
-const DOCKERFILES = ['apps/api/Dockerfile', 'apps/storefront/Dockerfile'];
+const DOCKERFILES = ['apps/api/Dockerfile', 'apps/storefront/Dockerfile', 'apps/web/Dockerfile'];
 
 const packageManager = (JSON.parse(read('package.json')) as { packageManager: string })
   .packageManager;

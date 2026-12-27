@@ -15,7 +15,7 @@ One repository, pnpm workspaces, Turborepo.
 │  ├─ admin/             Vite + React — merchant dashboard and visual editor
 │  ├─ storefront/        Next.js — multi-tenant storefront, checkout, account
 │  ├─ platform-admin/    internal console
-│  └─ web/               (P7) marketing site
+│  └─ web/               Next.js — the platform's own site and help center
 ├─ packages/
 │  ├─ contracts/         Zod schemas: API routes, events, permissions, entitlements, settings
 │  ├─ core/              Money, identifiers, Result, errors, locale and time helpers — no I/O

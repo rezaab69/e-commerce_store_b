@@ -105,7 +105,7 @@ ALTER TABLE tenant.product_variants
 | Customer segment | `seg` | Draft order | `dord` | Pickup place / delivery area | `dopt` |
 | Field of custom data | `mfd` | Product review | `rev` | Invoice of the platform | `binv` |
 | Audit log entry | `aud` | Sign-in of the history | `sin` | External account | `xac` |
-| Visit to a store's admin | `imp` | Abuse report | `abr` | | |
+| Visit to a store's admin | `imp` | Abuse report | `abr` | Announcement | `ann` |
 
 ## 3. Control plane (`platform` schema)
 
@@ -126,7 +126,7 @@ erDiagram
 
 | Table | Key columns | Constraints and notes |
 | --- | --- | --- |
-| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status` (`active`, `disabled`), `last_sign_in_at` | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers`. `password_hash` is an Argon2id PHC string carrying its parameters. Whether MFA is on follows from `user_mfa` |
+| `users` | `email` (citext), `email_verified_at`, `password_hash`, `name`, `locale`, `status` (`active`, `disabled`), `last_sign_in_at`, `tips_stopped_at` (said no to the onboarding emails) | Unique `email`. Merchant and staff identities only — shoppers are `tenant.customers`. `password_hash` is an Argon2id PHC string carrying its parameters. Whether MFA is on follows from `user_mfa` |
 | `sessions` | `user_id`, `token_hash`, `ip` (inet), `user_agent`, `last_seen_at`, `expires_at`, `revoked_at`, `authenticated_at`, `mfa_at`, `pending_until`, `impersonation_id` | Unique `token_hash`: the hex SHA-256 of the cookie's token. `expires_at` is the absolute lifetime; the idle timeout is measured from `last_seen_at`, written at most every five minutes. `authenticated_at` is the last proof of who is there, for step-up; `mfa_at` when the second factor was given; a session with `pending_until` waits for it and opens nothing. `impersonator_staff_id` arrives with P7-WP4 |
 | `user_mfa` | `user_id`, `secret_encrypted`, `secret_key_id`, `created_at`, `confirmed_at`, `last_step` | The authenticator app, one per account. Nothing is asked before `confirmed_at`. `last_step` rises with a conditional update, so no code works twice |
 | `mfa_recovery_codes` | `user_id`, `code_hash`, `created_at`, `used_at` | Unique `(user_id, code_hash)`: an HMAC under the app's secret. Used once, by a conditional update |
@@ -159,6 +159,8 @@ erDiagram
 | `impersonations` | `staff_user_id`, `store_id`, `reason`, `elevated`, `code_hash`, `code_expires_at`, `code_used_at`, `created_at`, `expires_at`, `ended_at` | A visit to a store's admin. Unique `code_hash`; at most 60 minutes, by a constraint. The runtime may only use the code and end the visit. Deleted with the store; the audit entries stay |
 | `abuse_reports` | `store_id` (null when unknown or deleted), `category`, `url`, `details`, `reporter_email`, `source` (`staff`, `public`, `signal`), `signal_key` (unique, only of a signal), `filed_by`, `status` (`open`, `reviewing`, `resolved`), `assigned_to`, `outcome` (`dismissed`, `warned`, `suspended`, `closed`), `resolution`, `resolved_at` | Resolved exactly when it has an outcome, a resolution and a time. What was reported never changes |
 | `daily_metrics` | `day`, `metric`, `currency_code` (empty for counts), `value`, `updated_at` | Primary key `(day, metric, currency_code)`. The platform's figures by UTC day, written by the worker; the runtime only reads them |
+| `announcements` | `tone` (`info`, `warning`), `texts` (a title and a text per language; `en` always), `url`, `starts_at`, `ends_at`, `created_by` | What the admin shows everybody who runs a store (PLT-008), written in the console |
+| `onboarding_emails` | `store_id`, `step` (`welcome`, `first_product`, `launch`, `first_order`), `queued_at`, `sent_at` | Primary key `(store_id, step)`: one of a kind for each store (P7-WP9). Only `sb_system` reads and writes it |
 | `audit_logs` | `organization_id`, `store_id`, `actor_type` (`user`, `staff`, `app`, `system`, `anonymous`), `actor_id`, `action`, `resource_type`, `resource_id`, `summary jsonb`, `ip`, `user_agent`, `request_id`, `occurred_at` | Organization-, account- and platform-level events, among them sign-ins and invitation acceptances. Primary key `(id, occurred_at)`. Append-only: `sb_runtime` may only insert and read. Partitioned monthly |
 | `outbox_events` | `store_id` (nullable), `aggregate_type`, `aggregate_id`, `type`, `version`, `payload jsonb`, `actor_type`, `actor_id`, `occurred_at`, `claimed_until`, `published_at`, `published_to text[]` | Partial index on unpublished rows. `claimed_until` is a relay's lease; `published_to` lists the subscribers it was published to (system architecture §10.1). Partitioned monthly |
 | `outbox_streams` | `subscriber`, `aggregate_type`, `aggregate_id`, `last_event_id`, `updated_at` | The last event of each aggregate published to each subscriber; deliveries follow it (system architecture §10.1). Primary key `(subscriber, aggregate_type, aggregate_id)` |

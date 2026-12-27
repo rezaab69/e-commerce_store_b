@@ -29,6 +29,9 @@ describe('the Auth API', () => {
       'POST /auth/v1/external/start',
       'POST /auth/v1/external/complete',
       'DELETE /auth/v1/external-accounts/{externalAccountId}',
+      'GET /auth/v1/preferences',
+      'PATCH /auth/v1/preferences',
+      'POST /auth/v1/preferences/stop-tips',
     ]);
     expect(ROUTE_CONTRACTS).toEqual(expect.arrayContaining([...AUTH_ROUTES]));
   });

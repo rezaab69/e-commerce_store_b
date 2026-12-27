@@ -1,6 +1,7 @@
 // What every first-party theme must pass (storefront §14; testing strategy §5.7; P5.8.3), called
 // from each theme's own test: its package and its text are whole, its colors meet AA contrast in
 // every style preset and color scheme, and every section renders with and without its data.
+import { SUPPORTED_LOCALES } from '@sb/i18n';
 import type { MessageTree, ThemeDefinition } from '@sb/theme-sdk';
 import {
   checkThemePackage,
@@ -89,6 +90,11 @@ export function describeTheme({ theme, package: shipped, messages }: ThemeUnderT
       expect(shipped.slug).toBe(theme.name);
       expect(shipped.manifest).toEqual(manifest);
       expect(checkThemePackage(shipped)).toEqual({ ok: true, value: undefined });
+    });
+
+    it('speaks to shoppers in every language that its package says it does', () => {
+      expect(theme.locales).toEqual(shipped.locales);
+      expect(Object.keys(shipped.locales ?? {})).toEqual([...SUPPORTED_LOCALES]);
     });
 
     it('names everything the editor shows with a key of its English catalog', () => {

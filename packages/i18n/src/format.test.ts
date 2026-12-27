@@ -5,6 +5,15 @@ import { createFormatters } from './format.ts';
 
 const NBSP = ' ';
 
+describe('createFormatters().price', () => {
+  it('leaves out the fraction of a whole amount alone', () => {
+    const en = createFormatters({ locale: 'en', timeZone: 'UTC' });
+    expect(en.price(money(4_900, 'USD'))).toBe('$49');
+    expect(en.price(money(4_950, 'USD'))).toBe('$49.50');
+    expect(en.price(money(490_000_000, 'IRR'))).toBe('IRR\u00a04,900,000');
+  });
+});
+
 describe('createFormatters().money', () => {
   const en = createFormatters({ locale: 'en-US', timeZone: 'UTC' });
 

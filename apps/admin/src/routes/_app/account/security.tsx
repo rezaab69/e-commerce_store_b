@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AuthenticatorSection } from '../../../account/authenticator.tsx';
+import { PreferencesSection } from '../../../account/preferences.tsx';
 import { ExternalAccountsSection } from '../../../account/external-accounts.tsx';
 import { SessionsSection, SignInsSection } from '../../../account/sessions.tsx';
 import { meQuery } from '../../../api.ts';
@@ -21,6 +22,7 @@ function AccountSecurityPage(): JSX.Element {
     <AppShell api={api} me={me} store={null}>
       <div className="flex w-full max-w-3xl flex-col gap-6 self-center">
         <PageHeader title={t('title')} description={me.user.email} />
+        <PreferencesSection api={api} />
         <AuthenticatorSection api={api} />
         <ExternalAccountsSection api={api} />
         <SessionsSection api={api} />

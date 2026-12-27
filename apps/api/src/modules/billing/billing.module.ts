@@ -34,6 +34,7 @@ import {
   BillingCycleProcessor,
   BillingPaymentsProcessor,
 } from './interface/billing-jobs.processors.ts';
+import { PublicPlansController } from './interface/public-plans.controller.ts';
 import { UsageController } from './interface/usage.controller.ts';
 
 function settingsOf(env: ApiEnv): BillingSettings {
@@ -147,7 +148,10 @@ function settingsOf(env: ApiEnv): BillingSettings {
 export class BillingModule {}
 
 /** The billing module's routes, in the HTTP process alone. */
-@Module({ imports: [BillingModule], controllers: [BillingController, UsageController] })
+@Module({
+  imports: [BillingModule],
+  controllers: [BillingController, PublicPlansController, UsageController],
+})
 export class BillingApiModule {}
 
 /** Billing in the worker (P7.2.5): renewals, and payments whose browser never came back. */

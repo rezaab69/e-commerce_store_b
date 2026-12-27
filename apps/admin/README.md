@@ -45,4 +45,4 @@ The account emails link to `/verify-email`, `/reset-password` and `/accept-invit
 
 ## Languages and direction
 
-The admin ships in English. In development builds, a switch in the header changes to the pseudo-locales `en-XA` (accented and 40% longer text) and `ar-XB` (right to left). Use them to check every new screen without translations; the end-to-end tests do the same.
+The admin ships in English and Persian. English is part of the first load; Persian is fetched when it is chosen, on the public pages or under Account security, where the account keeps it ([translation workflow](../../docs/engineering/05-translation.md)). In development builds, a switch in the header also has the pseudo-locales `en-XA` (accented and 40% longer text) and `ar-XB` (right to left). Use them to check every new screen without translations; the end-to-end tests do the same.

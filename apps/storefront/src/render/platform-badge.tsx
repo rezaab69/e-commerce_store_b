@@ -7,13 +7,27 @@ import type { Translator } from '../i18n.ts';
  * (`branding.remove_badge`; BIL-006). The storefront shows it, not the theme, so every theme does.
  * It takes the page's own colors, muted by size alone, so its contrast is the page's.
  */
-export function PlatformBadge({ t }: { readonly t: Translator }): JSX.Element {
+export function PlatformBadge({
+  t,
+  site,
+}: {
+  readonly t: Translator;
+  /** The platform's own site. */
+  readonly site: string | undefined;
+}): JSX.Element {
+  const text = <small>{t('storefront.badge.text')}</small>;
   return (
     <aside
       aria-label={t('storefront.badge.label')}
       style={{ paddingBlock: '0.75rem', paddingInline: '1rem', textAlign: 'center' }}
     >
-      <small>{t('storefront.badge.text')}</small>
+      {site === undefined ? (
+        text
+      ) : (
+        <a href={site} style={{ color: 'inherit' }} rel="nofollow">
+          {text}
+        </a>
+      )}
     </aside>
   );
 }

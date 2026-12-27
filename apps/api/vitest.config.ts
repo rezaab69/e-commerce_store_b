@@ -103,6 +103,11 @@ export default defineConfig({
         'src/system/console/oversight.ts',
         'src/system/console/theme-shelf.ts',
         'src/system/platform-metrics.ts',
+        // The onboarding emails and the announcements (onboarding.int.test.ts,
+        // console.int.test.ts).
+        'src/system/onboarding.ts',
+        'src/system/announcements.ts',
+        'src/system/funnel.ts',
         'src/system/second-factor-reset.ts',
         'src/system/store-deletion.ts',
         // Privacy (P7-WP6): what each module holds of a person (personal-data.int.test.ts), what a

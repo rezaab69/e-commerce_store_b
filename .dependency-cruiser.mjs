@@ -206,10 +206,10 @@ export default {
     {
       name: 'front-ends-use-only-the-public-api',
       comment:
-        'The admin, the console and the storefront reach data only through the API and its contracts, never ' +
+        'The admin, the console, the storefront and the site reach data only through the API and its contracts, never ' +
         'through the database or the test harness (CLAUDE.md, rules never broken).',
       severity: 'error',
-      from: { path: '^apps/(admin|platform-admin|storefront)/' },
+      from: { path: '^apps/(admin|platform-admin|storefront|web)/' },
       to: { path: '^packages/(db|testing)/' },
     },
     {

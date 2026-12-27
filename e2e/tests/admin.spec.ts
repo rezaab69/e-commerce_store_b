@@ -4,7 +4,7 @@ import { expectAccessible } from '../support/accessibility.ts';
 import { ADMIN_URL } from '../support/urls.ts';
 
 async function switchLocale(page: Page, option: RegExp): Promise<void> {
-  await page.getByRole('combobox', { name: 'Language and direction' }).click();
+  await page.getByRole('combobox', { name: 'Language' }).click();
   await page.getByRole('option', { name: option }).click();
 }
 

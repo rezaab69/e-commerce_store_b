@@ -11,10 +11,10 @@ import {
   type PolicyType,
 } from '@sb/contracts';
 import { addressFormat, type AddressFormat, addressLines } from '@sb/core/addresses';
-import { countryOptions, type Formatters, textDirection } from '@sb/i18n';
+import { countryOptions, type Formatters, supportedLocale, textDirection } from '@sb/i18n';
 import type { z } from 'zod';
 
-import { catalogLocale, type Translator } from '../i18n.ts';
+import type { Translator } from '../i18n.ts';
 import { POLICY_TITLES, policyPath } from '../render/policies.ts';
 import { Html, markup } from './html.ts';
 
@@ -184,7 +184,7 @@ function policiesFooter({ t, policies }: PageLook): Html | null {
 export function pageResponse(look: PageLook, page: ShopperPage, status = 200): Response {
   const { t, storeName } = look;
   const { script = '', logo = null, refresh } = page;
-  const lang = catalogLocale(look.locale);
+  const lang = supportedLocale(look.locale);
   const style = styleOf(look, page.style ?? '');
   const document = markup`<!doctype html>
 <html lang="${lang}" dir="${textDirection(lang)}">
@@ -317,7 +317,7 @@ export function envelopeOf(
 
 /** Every country, by its name in the store's language. */
 export const countriesIn = (locale: string): ReturnType<typeof countryOptions> =>
-  countryOptions(catalogLocale(locale));
+  countryOptions(supportedLocale(locale));
 
 /** The fields of an address form: autocomplete token, longest value. */
 export const ADDRESS_FIELDS = {

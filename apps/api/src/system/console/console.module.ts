@@ -6,6 +6,7 @@ import { Inject, Injectable, Module, type OnApplicationShutdown } from '@nestjs/
 import type { Clock } from '@sb/core';
 import type { RuntimeDatabase } from '@sb/db';
 import { Queue } from 'bullmq';
+import type { Redis } from 'ioredis';
 
 import type { ApiEnv } from '../../env.ts';
 import { BillingModule } from '../../modules/billing/index.ts';
@@ -17,15 +18,19 @@ import { TenancyModule } from '../../modules/tenancy/index.ts';
 import { DEFAULT_THEME_SLUG } from '../../modules/themes/index.ts';
 import type { CacheInvalidationBus } from '../../runtime/cache/cache-invalidation.ts';
 import { producerQueueOptions } from '../../runtime/queue/job.ts';
-import { API_ENV, CACHE_INVALIDATION, CLOCK, DATABASE } from '../../runtime/tokens.ts';
+import { API_ENV, CACHE_INVALIDATION, CLOCK, DATABASE, VALKEY } from '../../runtime/tokens.ts';
+import { Announcements } from '../announcements.ts';
+import { FunnelCounter } from '../funnel.ts';
 import { SecondFactorReset } from '../second-factor-reset.ts';
 import { AbuseReports } from './abuse-reports.ts';
+import { AnnouncementsController } from './announcements.controller.ts';
 import { ConsoleChanges } from './console-changes.ts';
 import { ConsoleDirectory } from './console-directory.ts';
 import { ConsoleCustomersController } from './customers.controller.ts';
 import { Oversight } from './oversight.ts';
 import { ConsolePlatformController } from './platform.controller.ts';
 import { ReportAbuseController } from './report-abuse.controller.ts';
+import { SiteController } from './site.controller.ts';
 import { ThemeShelf } from './theme-shelf.ts';
 import { ConsoleTrustController } from './trust.controller.ts';
 
@@ -51,6 +56,8 @@ class EmailQueueCloser implements OnApplicationShutdown {
     ConsoleTrustController,
     ConsolePlatformController,
     ReportAbuseController,
+    AnnouncementsController,
+    SiteController,
   ],
   providers: [
     ConsoleChanges,
@@ -76,6 +83,16 @@ class EmailQueueCloser implements OnApplicationShutdown {
       provide: AbuseReports,
       inject: [DATABASE],
       useFactory: (db: RuntimeDatabase) => new AbuseReports(db),
+    },
+    {
+      provide: Announcements,
+      inject: [DATABASE],
+      useFactory: (db: RuntimeDatabase) => new Announcements(db),
+    },
+    {
+      provide: FunnelCounter,
+      inject: [VALKEY],
+      useFactory: (valkey: Redis) => new FunnelCounter(valkey),
     },
     {
       provide: Oversight,

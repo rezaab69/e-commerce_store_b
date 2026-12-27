@@ -17,6 +17,8 @@ export const ID_PREFIXES = Object.freeze({
   impersonation: 'imp',
   /** Something reported about a store (`platform.abuse_reports`). */
   abuseReport: 'abr',
+  /** What the platform tells everybody who runs a store (`platform.announcements`). */
+  announcement: 'ann',
   organization: 'org',
   store: 'store',
   domain: 'dom',

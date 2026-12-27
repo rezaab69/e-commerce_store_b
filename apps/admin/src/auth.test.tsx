@@ -30,7 +30,7 @@ describe('signing up', () => {
 
     expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeTruthy();
     expect(api.signUp).toHaveBeenCalledWith({
-      body: { name: 'Ada Lovelace', email: 'ada@example.com', password: PASSWORD },
+      body: { name: 'Ada Lovelace', email: 'ada@example.com', password: PASSWORD, locale: 'en' },
     });
     await user.click(screen.getByRole('button', { name: 'Send the link again' }));
     expect(await screen.findByText('A new link is on its way')).toBeTruthy();

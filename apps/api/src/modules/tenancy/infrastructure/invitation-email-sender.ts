@@ -2,7 +2,7 @@
 // texts from the shared ICU catalog (`email.invitation` in @sb/i18n), the base layout of the
 // runtime, and the runtime's EmailProvider. The link carries the token in its fragment, so it
 // reaches neither the admin's server nor its logs.
-import { MESSAGES, SOURCE_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@sb/i18n';
+import { MESSAGES, supportedLocale } from '@sb/i18n';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 import type { EmailProvider } from '../../../runtime/email/email.ts';
@@ -13,10 +13,6 @@ import type {
   InvitationLinks,
 } from '../application/ports.ts';
 
-function supported(locale: string): SupportedLocale {
-  return SUPPORTED_LOCALES.find((candidate) => candidate === locale) ?? SOURCE_LOCALE;
-}
-
 export class LocalizedInvitationEmailSender implements InvitationEmailSender {
   readonly #provider: EmailProvider;
 
@@ -25,7 +21,7 @@ export class LocalizedInvitationEmailSender implements InvitationEmailSender {
   }
 
   async send(email: InvitationEmail): Promise<void> {
-    const locale = supported(email.locale);
+    const locale = supportedLocale(email.locale);
     const messages = MESSAGES[locale];
     const section = messages.email.invitation;
     const values = {

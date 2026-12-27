@@ -93,7 +93,7 @@ flowchart TB
 | **storefront** | Next.js | Renders every store's storefront, checkout and account pages by host | Replicas; CDN in front |
 | **admin** | Vite + React, static files | Merchant dashboard and visual editor | CDN |
 | **platform-admin** | Vite + React, static files, separate origin | Internal console (P7-WP4) | CDN, access-restricted |
-| **web** (P7) | Next.js | Marketing site and sign-up entry | CDN |
+| **web** | Next.js, one process, no session and no cookie | The platform's own site (P7-WP9): offer, prices, themes, help center, legal documents, in English and Persian | CDN |
 | **PostgreSQL** | Managed PostgreSQL 18 | System of record | Vertical, read replicas, partitioning, then cells |
 | **Valkey** | Managed Redis-protocol store | Queues, cache, rate limits, shared storefront cache | Vertical, then separate instances per use |
 | **Meilisearch** | Search engine | Storefront search and faceted filtering | Vertical, then per-cell instances |

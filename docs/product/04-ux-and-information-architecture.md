@@ -23,7 +23,7 @@ This document fixes the structure of the user experience: which surfaces exist, 
 | **Checkout & order status** | Shoppers | Mobile first | First-party pages in `apps/storefront` (not theme-controlled) |
 | **Transactional email** | Shoppers, staff | Mobile mail clients first | `packages/email` templates |
 | **Platform console** | Platform staff | Desktop | `apps/platform-admin` on a separate origin; in English |
-| **Marketing site** (P7) | Prospects | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
+| **The platform's site** | Prospects, and merchants who look for help | Mobile first | `apps/web` at `<PLATFORM_DOMAIN>` |
 
 ## 3. Admin information architecture
 
@@ -114,7 +114,7 @@ Every screen is built from these patterns. They are implemented once in `package
 | **Loading** | Skeletons that match the final layout. Previously loaded data stays visible while refreshing. |
 | **Permissions** | Actions the user may not perform are hidden; screens they may not open show a clear "no access" page with who to ask. |
 | **Plan limits** | Features outside the plan are visible but marked, with an explanation and an upgrade path at the point of use. Approaching a limit shows a warning before the limit blocks. |
-| **Help** | Field-level help text for anything non-obvious; a "learn more" link to the help center from each screen (P7). |
+| **Help** | Field-level help text for anything non-obvious; the help menu in the top bar of every screen opens the article about that screen, the help center, the support address and the status page (`src/help/` of the admin). |
 
 ## 6. Layouts
 

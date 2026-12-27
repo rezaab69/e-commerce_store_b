@@ -235,6 +235,8 @@ Paths are relative to the surface's base path. The phase is where each group fir
 | `POST /reauthenticate` | Proves who is there, for the actions that answer `reauthentication_required` | P7 |
 | `GET /security` · `GET /sign-ins` · `DELETE /external-accounts/{id}` | How the account is protected, the last 100 sign-ins of 90 days, unlinking an external account | P7 |
 | `GET /external` · `POST /external/start` · `POST /external/complete` | Sign-in at the external identity provider, where the platform has one | P7 |
+| `GET, PATCH /preferences` · `POST /preferences/stop-tips` | The language of the admin and of emails, and whether onboarding emails come; stopping them with the token of an emailed link, without a session (P7-WP9) | P7 |
+| `GET /plans` · `GET /themes` · `POST /funnel-steps` | For the platform's own site, without a session: the plans and themes on offer; counts a visit or an opened sign-up page and keeps nothing else (P7-WP9) | P7 |
 
 ### 10.2 Admin API — `/admin/v1`
 
@@ -244,6 +246,7 @@ Account level:
 | --- | --- | --- |
 | `GET /me` | Current user, memberships, effective permissions, entitlements, feature flags, legal documents still to accept (`agreements`) | P1 |
 | `POST /agreements` | Accepts legal documents, for oneself or for an organization one owns; `409` for a text that is no longer the current one (P7-WP6) | P7 |
+| `GET /announcements` | What the platform announces now, in the language of `locale` or in English (P7-WP9) | P7 |
 | `GET /organizations` · `GET, PATCH /organizations/{orgId}` · `GET /organizations/{orgId}/members` | Organizations | P1 |
 | `GET /stores` · `POST /organizations/{orgId}/stores` | List my stores; create a store | P1 |
 
@@ -359,6 +362,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 | `POST /platform/v1/stores/{storeId}/actions/{suspend,reinstate,close,extend-trial}` · `PUT /stores/{storeId}/overrides/{key}` · `POST …/overrides/{key}/remove` · `POST /organizations/{orgId}/credits` · `POST /users/{userId}/actions/reset-mfa` | What staff do to a store, an organization or an account; every body carries `reason` | P7 |
 | `GET` · `POST /platform/v1/impersonations` · `POST /impersonations/{id}/end` | Visits to a store's admin. The admin exchanges the code of the address for a session with `POST /auth/v1/support-session` | P7 |
 | `GET` · `POST /platform/v1/abuse-reports` · `GET /abuse-reports/{id}` · `POST …/actions/{take,resolve}` | The abuse queue | P7 |
+| `GET` · `POST /platform/v1/announcements` · `POST /announcements/{id}/end` | Announcements to everybody who runs a store | P7 |
 | `/platform/v1/plans` · `/flags` · `/themes` · `GET /staff` · `/audit-log` · `/metrics` | Plans, feature flags and the theme catalog; who is staff; the platform's audit log; the figures by day | P7 |
 | `POST /webhooks/payments/{provider}/{storeId}/{paymentProviderId}` | Payment provider notifications (P4-WP6). The store is in the address because row-level security needs it before anything can be read; the payment method must be that store's and that provider's (`404` otherwise). The raw body is kept and its signature checked (`401`); a repeated event answers `202` like the first | P4 |
 | `POST /webhooks/billing/{provider}` · `/webhooks/domains/{provider}` | Subscription and domain notifications. Email has no webhook: returned email is read from a mailbox (ADR-022) | P7 |

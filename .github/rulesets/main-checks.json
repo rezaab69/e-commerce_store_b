@@ -41,6 +41,7 @@
           { "context": "Container image (storefront)", "integration_id": 15368 },
           { "context": "Container image (admin)", "integration_id": 15368 },
           { "context": "Container image (platform-admin)", "integration_id": 15368 },
+          { "context": "Container image (web)", "integration_id": 15368 },
           { "context": "Secret scan", "integration_id": 15368 },
           { "context": "Static analysis", "integration_id": 15368 },
           { "context": "Dependency audit and licenses", "integration_id": 15368 },

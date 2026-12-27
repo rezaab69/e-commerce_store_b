@@ -5,6 +5,8 @@ export const API_URL = E2E_ENV.apiUrl ?? 'http://127.0.0.1:4000';
 export const ADMIN_URL = E2E_ENV.adminUrl ?? 'http://localhost:5173';
 /** The platform's own staff (P7-WP4). */
 export const CONSOLE_URL = E2E_ENV.consoleUrl ?? 'http://localhost:5174';
+/** The platform's own site (P7-WP9). */
+export const WEB_URL = E2E_ENV.webUrl ?? 'http://localhost:3001';
 /** The storefront's port, on every store's host. */
 export const STORES_PORT = E2E_ENV.storesPort ?? '3000';
 export const STOREFRONT_URL = `http://127.0.0.1:${STORES_PORT}`;

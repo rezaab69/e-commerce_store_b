@@ -1,8 +1,9 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
-import type { JSX } from 'react';
+import { type JSX, useEffect } from 'react';
 
 import { meQuery } from '../api.ts';
+import { useLocaleSettings } from '../i18n/locale-provider.tsx';
 import { PageSkeleton } from '../components/route-states.tsx';
 import { AgreementsPage } from '../legal/agreements-page.tsx';
 import { SupportVisit } from '../shell/support-visit.tsx';
@@ -35,6 +36,12 @@ function SignedIn(): JSX.Element {
   const { api } = Route.useRouteContext();
   const { data: me } = useSuspenseQuery(meQuery(api));
   const support = me.support ?? null;
+  const { setLocale } = useLocaleSettings();
+  const { locale } = me.user;
+  useEffect(() => {
+    // The account's language, on every device. If it cannot be fetched, the one shown stays.
+    setLocale(locale).catch(() => undefined);
+  }, [locale, setLocale]);
   const agreements = me.agreements ?? [];
   if (support === null && agreements.length > 0) {
     return <AgreementsPage api={api} me={me} agreements={agreements} />;

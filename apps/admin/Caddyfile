@@ -29,7 +29,7 @@
 	handle /config.js {
 		header Content-Type "text/javascript; charset=utf-8"
 		header Cache-Control no-store
-		respond `globalThis.SB_ADMIN_CONFIG = {"VITE_API_BASE_URL":"{$VITE_API_BASE_URL}","VITE_STORES_DOMAIN":"{$VITE_STORES_DOMAIN}","VITE_STOREFRONT_URL":"{$VITE_STOREFRONT_URL}"};`
+		respond `globalThis.SB_ADMIN_CONFIG = {"VITE_API_BASE_URL":"{$VITE_API_BASE_URL}","VITE_STORES_DOMAIN":"{$VITE_STORES_DOMAIN}","VITE_STOREFRONT_URL":"{$VITE_STOREFRONT_URL}","VITE_WEB_URL":"{$VITE_WEB_URL}","VITE_SUPPORT_EMAIL":"{$VITE_SUPPORT_EMAIL}","VITE_STATUS_URL":"{$VITE_STATUS_URL}"};`
 	}
 
 	# Named by their content: a file never changes, and one that is gone is not the app's page.

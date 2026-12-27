@@ -4,9 +4,9 @@ import { Banner, Button, Form, TextField, useToast } from '@sb/ui';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { MailCheckIcon } from 'lucide-react';
-import { type JSX, useState } from 'react';
+import { type JSX, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 import type { z } from 'zod';
 
 import { LegalLink } from '../../legal/legal-link.tsx';
@@ -27,7 +27,12 @@ type Values = z.input<typeof schema>;
 /** Sign-up (IDN-001, J1): the account and its organization, then a link to verify the email. */
 function SignUpPage(): JSX.Element {
   const t = useTranslations('admin.signUp');
+  const locale = useLocale();
   const { api } = Route.useRouteContext();
+  useEffect(() => {
+    // A step of the platform's funnel (P7.9.2), and nothing about who it was.
+    api.recordFunnelStep({ body: { step: 'sign_up_opened' } }).catch(() => undefined);
+  }, [api]);
   const describeError = useDescribeError('admin.signUp.errors');
   const describeFailure = useDescribeFailure();
   const [sentTo, setSentTo] = useState<string | null>(null);
@@ -38,7 +43,7 @@ function SignUpPage(): JSX.Element {
   const rootError = form.formState.errors.root?.message;
 
   const signUp = useMutation({
-    mutationFn: (body: z.output<typeof schema>) => api.signUp({ body }),
+    mutationFn: (body: z.output<typeof schema>) => api.signUp({ body: { ...body, locale } }),
     meta: { failures: 'local' },
     onSuccess: (_result, body) => {
       setSentTo(body.email);

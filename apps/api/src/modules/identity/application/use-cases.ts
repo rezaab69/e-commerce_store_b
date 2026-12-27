@@ -5,6 +5,7 @@ import { FindAccounts, RegisterInvitedAccount } from './accounts.ts';
 import { ExternalSignIn } from './external-sign-in.ts';
 import { RequestPasswordReset, ResetPassword } from './password-reset.ts';
 import type { IdentityDependencies } from './ports.ts';
+import { UpdatePreferences } from './preferences.ts';
 import { DeleteSpentCredentials } from './retention.ts';
 import { ResendVerification, SignUp, VerifyEmail } from './registration.ts';
 import {
@@ -54,6 +55,7 @@ export interface IdentityUseCases {
   readonly externalSignIn: ExternalSignIn;
   readonly staffIdentity: StaffIdentity;
   readonly supportVisits: SupportVisits;
+  readonly preferences: UpdatePreferences;
 }
 
 export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseCases {
@@ -85,5 +87,6 @@ export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseC
     externalSignIn: new ExternalSignIn(deps),
     staffIdentity: new StaffIdentity(deps),
     supportVisits: new SupportVisits(deps),
+    preferences: new UpdatePreferences(deps),
   });
 }

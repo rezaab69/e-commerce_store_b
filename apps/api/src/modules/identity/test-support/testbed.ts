@@ -115,6 +115,7 @@ function userRepository(
         passwordHash: user.passwordHash,
         emailVerifiedAt: null,
         hasSecondFactor: false,
+        wantsTips: true,
         lastSignInAt: null,
         updatedAt: user.now,
       });
@@ -130,6 +131,10 @@ function userRepository(
     },
     recordSignIn: (id, now) => {
       update(users, id, (user) => ({ ...user, lastSignInAt: now }));
+      return Promise.resolve();
+    },
+    setPreferences: (id, { locale, tips }, now) => {
+      update(users, id, (user) => ({ ...user, locale, wantsTips: tips, updatedAt: now }));
       return Promise.resolve();
     },
   };

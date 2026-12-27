@@ -76,7 +76,8 @@
       "themes": "Themes",
       "flags": "Feature flags",
       "staff": "Staff",
-      "auditLog": "Audit log"
+      "auditLog": "Audit log",
+      "announcements": "Announcements"
     }
   },
   "metrics": {
@@ -415,5 +416,57 @@
     "filter": "Filter",
     "everybody": "Show everybody’s entries",
     "staffOnly": "Show the staff’s entries alone"
+  },
+  "funnel": {
+    "title": "From the site to a paying store",
+    "description": "Visits and sign-up pages opened are counted by the day. The other steps follow the accounts created in this period, so the newest ones may still go further.",
+    "step": "Step",
+    "count": "Count",
+    "ofPrevious": "Of the step before",
+    "steps": {
+      "visited": "Came to the site",
+      "opened": "Opened the sign-up page",
+      "account": "Created an account",
+      "verified": "Confirmed the email address",
+      "store": "Created a store",
+      "launched": "Launched it",
+      "order": "Got the first order",
+      "subscribed": "Paid for a plan"
+    }
+  },
+  "announcements": {
+    "title": "Announcements",
+    "description": "Shown at the top of the admin to everybody who runs a store.",
+    "none": "Nothing has been announced",
+    "what": "Announcement",
+    "tone": "Kind",
+    "tones": {
+      "info": "Information",
+      "warning": "Warning"
+    },
+    "state": "State",
+    "states": {
+      "shown": "Shown",
+      "planned": "Planned",
+      "ended": "Ended"
+    },
+    "starts": "Starts",
+    "ends": "Ends",
+    "open": "Until ended",
+    "by": "By",
+    "change": "Change",
+    "publish": "Announce",
+    "publishHelp": "Everybody who runs a store sees this in the admin. Times are in UTC.",
+    "titleEn": "Title in English",
+    "bodyEn": "Text in English",
+    "titleFa": "Title in Persian",
+    "bodyFa": "Text in Persian",
+    "url": "Link",
+    "urlHelp": "Optional. Starts with https://",
+    "startsHelp": "Empty for now.",
+    "endsHelp": "Empty until somebody ends it.",
+    "end": "End",
+    "endTitle": "End this announcement?",
+    "endHelp": "It disappears from the admin at once. It cannot be shown again."
   }
 }

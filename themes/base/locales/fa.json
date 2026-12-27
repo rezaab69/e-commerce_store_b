@@ -1,0 +1,588 @@
+{
+  "general": {
+    "skipToContent": "رفتن به محتوای اصلی",
+    "home": "خانه",
+    "catalog": "محصولات",
+    "search": "جست‌وجو",
+    "cart": "سبد خرید",
+    "account": "حساب کاربری",
+    "menu": "منو",
+    "viewAll": "مشاهدهٔ همه",
+    "copyright": "© {store}"
+  },
+  "header": {
+    "navigation": "منوی اصلی",
+    "submenu": "منوی {title}"
+  },
+  "footer": {
+    "navigation": "پاصفحه",
+    "policies": "قوانین و سیاست‌ها",
+    "social": "ما را دنبال کنید"
+  },
+  "policies": {
+    "refund": "شرایط بازگشت کالا",
+    "privacy": "حریم خصوصی",
+    "terms": "شرایط استفاده",
+    "shipping": "شرایط ارسال"
+  },
+  "product": {
+    "gallery": "تصویرهای محصول",
+    "showImage": "نمایش تصویر {number} از {count}",
+    "price": "قیمت",
+    "sale": "حراج",
+    "soldOut": "ناموجود",
+    "addToCart": "افزودن به سبد خرید",
+    "adding": "در حال افزودن…",
+    "buyNow": "خرید فوری",
+    "unavailable": "در دسترس نیست",
+    "variant": "نوع",
+    "optionSoldOut": "{value} (ناموجود)",
+    "optionUnavailable": "{value} (در دسترس نیست)",
+    "quantity": "تعداد",
+    "decreaseQuantity": "کم کردن تعداد",
+    "increaseQuantity": "زیاد کردن تعداد",
+    "vendor": "برند",
+    "recommendations": "شاید این‌ها را هم بپسندید",
+    "view": "مشاهدهٔ محصول"
+  },
+  "reviews": {
+    "title": "دیدگاه‌ها",
+    "ofFive": "{rating, number} از ۵ ستاره",
+    "count": "{count, plural, one {# دیدگاه} other {# دیدگاه}}"
+  },
+  "cart": {
+    "title": "سبد خرید شما",
+    "close": "بستن سبد خرید",
+    "view": "مشاهدهٔ سبد خرید",
+    "checkout": "تسویه حساب",
+    "loading": "در حال بارگذاری سبد خرید…",
+    "empty": "سبد خرید شما خالی است.",
+    "unavailable": "سبد خرید برای لحظاتی در دسترس نیست.",
+    "failed": "سبد خرید تغییر نکرد. دوباره تلاش کنید.",
+    "retry": "تلاش دوباره",
+    "changes": "تغییرهای سبد خرید شما",
+    "dismiss": "بستن این پیام",
+    "remove": "حذف",
+    "formerPrice": "قیمت اصلی",
+    "subtotal": "جمع کالاها",
+    "discount": "تخفیف",
+    "total": "مبلغ کل",
+    "later": "هزینهٔ ارسال و مالیات هنگام تسویه حساب محاسبه می‌شود.",
+    "laterWithTax": "مالیات در قیمت‌ها منظور شده است. هزینهٔ ارسال هنگام تسویه حساب محاسبه می‌شود.",
+    "note": "یادداشت برای فروشگاه",
+    "needsScript": "سبد خرید به جاوااسکریپت نیاز دارد. برای دیدن و تغییر آن، جاوااسکریپت را در مرورگر خود فعال کنید.",
+    "discountCode": "کد تخفیف",
+    "applyCode": "اعمال"
+  },
+  "collection": {
+    "empty": "هنوز محصولی در این دسته نیست.",
+    "listTitle": "دسته‌ها",
+    "noCollections": "هنوز دسته‌ای ساخته نشده است."
+  },
+  "search": {
+    "title": "جست‌وجو",
+    "label": "جست‌وجو در فروشگاه",
+    "placeholder": "دنبال چه می‌گردید؟",
+    "submit": "جست‌وجو",
+    "results": "{count, plural, one {# نتیجه} other {# نتیجه}} برای «{query}»",
+    "noResults": "محصولی برای «{query}» پیدا نشد. املای آن را بررسی کنید یا واژه‌های کمتر یا دیگری بنویسید.",
+    "unavailable": "جست‌وجو برای لحظاتی در دسترس نیست. کمی بعد دوباره تلاش کنید.",
+    "suggestions": {
+      "label": "پیشنهادها",
+      "products": "محصولات",
+      "collections": "دسته‌ها",
+      "viewAll": "مشاهدهٔ همهٔ نتیجه‌ها",
+      "unavailable": "پیشنهادها برای لحظاتی در دسترس نیست."
+    }
+  },
+  "notFound": {
+    "title": "صفحه پیدا نشد",
+    "text": "صفحه‌ای که دنبالش بودید وجود ندارد یا جابه‌جا شده است.",
+    "continue": "ادامهٔ خرید"
+  },
+  "hero": {
+    "welcome": "به {store} خوش آمدید"
+  },
+  "settings": {
+    "colorBackground": "پس‌زمینه",
+    "colorSurface": "سطح",
+    "colorText": "متن",
+    "colorAccent": "رنگ تأکید",
+    "colorAccentText": "متن روی رنگ تأکید",
+    "fontBody": "قلم متن",
+    "fontHeading": "قلم عنوان‌ها",
+    "fontScale": "اندازهٔ متن",
+    "headingScale": "اندازهٔ عنوان‌ها",
+    "headingWeight": "ضخامت عنوان‌ها",
+    "headingWeights": {
+      "regular": "معمولی",
+      "semibold": "نیمه‌ضخیم",
+      "bold": "ضخیم"
+    },
+    "pageWidth": "عرض صفحه",
+    "sectionSpacing": "فاصلهٔ بخش‌ها",
+    "radius": "گردی گوشه‌ها",
+    "colorScheme": "ترکیب رنگ",
+    "heading": "عنوان",
+    "text": "متن",
+    "image": "تصویر",
+    "link": "پیوند",
+    "buttonLabel": "متن دکمه",
+    "buttonLink": "پیوند دکمه",
+    "alignment": "چینش",
+    "columns": "تعداد ستون در رایانه",
+    "collection": "دسته",
+    "collections": "دسته‌ها",
+    "productCount": "تعداد محصولات",
+    "menu": "منو",
+    "showVendor": "نمایش برند",
+    "showFilters": "نمایش فیلترها و مرتب‌سازی",
+    "productsPerPage": "تعداد محصول در هر صفحه",
+    "logo": "نشان",
+    "logoInfo": "در سربرگ، صفحه‌های تسویه حساب و حساب کاربری و در ایمیل‌ها.",
+    "favicon": "نمادک",
+    "faviconInfo": "تصویر کوچکِ زبانهٔ مرورگر. یک تصویر مربع با ضلع دست‌کم ۱۹۲ پیکسل بهترین نتیجه را دارد.",
+    "socialImage": "تصویر شبکه‌های اجتماعی",
+    "socialImageInfo": "وقتی صفحه‌ای که خودش تصویر ندارد هم‌رسانی می‌شود، این تصویر نشان داده می‌شود. اندازهٔ ۱۲۰۰ در ۶۳۰ پیکسل بهترین نتیجه را دارد.",
+    "buttonRadius": "گردی گوشهٔ دکمه‌ها",
+    "buttonRadiusInfo": "اگر خالی باشد، دکمه‌ها گردی گوشهٔ چیدمان را می‌گیرند.",
+    "buttonWeight": "ضخامت متن دکمه",
+    "buttonCase": "متن دکمه",
+    "buttonCases": {
+      "none": "همان‌طور که نوشته شده",
+      "uppercase": "حروف بزرگ"
+    },
+    "customCss": "CSS دلخواه",
+    "customCssInfo": "پس از سبک‌های خود قالب به همهٔ صفحه‌ها افزوده می‌شود، جز صفحه‌های تسویه حساب، سفارش و حساب کاربری. نمی‌تواند سبک‌های دیگری را وارد کند.",
+    "socialInstagram": "اینستاگرام",
+    "socialFacebook": "فیسبوک",
+    "socialTiktok": "تیک‌تاک",
+    "socialYoutube": "یوتیوب",
+    "socialX": "ایکس",
+    "socialTelegram": "تلگرام",
+    "socialPinterest": "پینترست",
+    "socialWhatsapp": "واتساپ"
+  },
+  "groups": {
+    "colors": "رنگ‌ها",
+    "typography": "نوشتار",
+    "layout": "چیدمان",
+    "brand": "برند",
+    "buttons": "دکمه‌ها",
+    "social": "شبکه‌های اجتماعی",
+    "advanced": "کد دلخواه"
+  },
+  "colorSchemes": {
+    "default": "پیش‌فرض",
+    "surface": "سطح",
+    "inverse": "وارونه",
+    "accent": "تأکید"
+  },
+  "stylePresets": {
+    "classic": "کلاسیک",
+    "midnight": "نیمه‌شب",
+    "sand": "شن",
+    "forest": "جنگل",
+    "studio": "استودیو"
+  },
+  "sections": {
+    "announcementBar": {
+      "name": "نوار اعلان"
+    },
+    "header": {
+      "name": "سربرگ",
+      "settings": {
+        "logo": "نشان",
+        "logoWidth": "عرض نشان",
+        "sticky": "هنگام پیمایش بالای صفحه بماند",
+        "showSearch": "نمایش جست‌وجو",
+        "showCartDrawer": "باز شدن سبد خرید در کشوی کناری",
+        "showCartDrawerInfo": "در غیر این صورت، سبد خرید در صفحهٔ خودش باز می‌شود.",
+        "menuInfo": "اگر انتخاب نشود، منوی اصلی فروشگاه.",
+        "logoInfo": "اگر انتخاب نشود، نشانِ تنظیمات قالب."
+      }
+    },
+    "footer": {
+      "name": "پاصفحه",
+      "settings": {
+        "text": "متن پایین صفحه",
+        "menuInfo": "اگر انتخاب نشود، منوی پاصفحهٔ فروشگاه."
+      }
+    },
+    "hero": {
+      "name": "بنر تصویری",
+      "settings": {
+        "height": "ارتفاع",
+        "heights": {
+          "small": "کوتاه",
+          "medium": "متوسط",
+          "large": "بلند"
+        },
+        "overlay": "تیرگی روی تصویر"
+      }
+    },
+    "featuredCollection": {
+      "name": "دستهٔ برگزیده",
+      "settings": {
+        "showViewAll": "نمایش پیوند به دسته"
+      }
+    },
+    "collectionList": {
+      "name": "فهرست دسته‌ها"
+    },
+    "imageWithText": {
+      "name": "تصویر با متن",
+      "settings": {
+        "imagePosition": "جای تصویر",
+        "positions": {
+          "start": "پیش از متن",
+          "end": "پس از متن"
+        }
+      }
+    },
+    "richText": {
+      "name": "متن قالب‌بندی‌شده",
+      "settings": {
+        "heading": "عنوان",
+        "body": "متن",
+        "alignment": "چینش"
+      }
+    },
+    "multiColumn": {
+      "name": "چندستونی"
+    },
+    "productMain": {
+      "name": "اطلاعات محصول",
+      "settings": {
+        "galleryLayout": "نگارخانه",
+        "layouts": {
+          "thumbnails": "تصویر‌های کوچک",
+          "stacked": "زیر هم"
+        }
+      }
+    },
+    "productReviews": {
+      "name": "دیدگاه‌های محصول",
+      "settings": {
+        "count": "تعداد دیدگاه‌ها"
+      }
+    },
+    "productRecommendations": {
+      "name": "محصولات پیشنهادی"
+    },
+    "collectionBanner": {
+      "name": "بنر دسته",
+      "settings": {
+        "showDescription": "نمایش توضیح",
+        "showImage": "نمایش تصویر"
+      }
+    },
+    "collectionProducts": {
+      "name": "شبکهٔ محصولات"
+    },
+    "collectionGrid": {
+      "name": "صفحهٔ فهرست دسته‌ها"
+    },
+    "mainSearch": {
+      "name": "جست‌وجو"
+    },
+    "mainPage": {
+      "name": "محتوای صفحه"
+    },
+    "mainCart": {
+      "name": "سبد خرید",
+      "settings": {
+        "showNote": "خریدار بتواند یادداشت بنویسد",
+        "showDiscountCode": "خریدار بتواند کد تخفیف وارد کند"
+      }
+    },
+    "notFound": {
+      "name": "صفحه پیدا نشد"
+    },
+    "customHtml": {
+      "name": "HTML دلخواه",
+      "info": "در قابی جدا از صفحه اجرا می‌شود: به فروشگاه، کوکی‌ها و خریداران آن دسترسی ندارد.",
+      "settings": {
+        "html": "HTML",
+        "description": "چه چیزی نشان می‌دهد",
+        "descriptionInfo": "صفحه‌خوان‌ها آن را می‌خوانند."
+      }
+    },
+    "mainBlog": {
+      "name": "وبلاگ",
+      "settings": {
+        "perPage": "تعداد نوشته در هر صفحه"
+      }
+    },
+    "mainArticle": {
+      "name": "نوشته",
+      "settings": {
+        "showImage": "نمایش تصویر",
+        "showTags": "نمایش برچسب‌ها"
+      }
+    },
+    "blogPosts": {
+      "name": "نوشته‌های وبلاگ",
+      "settings": {
+        "blog": "وبلاگ",
+        "count": "تعداد نوشته‌ها"
+      }
+    },
+    "contactForm": {
+      "name": "فرم تماس"
+    },
+    "newsletter": {
+      "name": "عضویت در خبرنامه"
+    },
+    "testimonials": {
+      "name": "نظر مشتریان"
+    },
+    "faq": {
+      "name": "پرسش و پاسخ"
+    },
+    "gallery": {
+      "name": "نگارخانهٔ تصویر"
+    },
+    "logoList": {
+      "name": "نشان‌ها"
+    },
+    "video": {
+      "name": "ویدئو",
+      "settings": {
+        "video": "نشانی ویدئو",
+        "description": "چه چیزی نشان می‌دهد",
+        "descriptionInfo": "صفحه‌خوان‌ها آن را می‌خوانند.",
+        "poster": "تصویر پیش از پخش"
+      }
+    },
+    "map": {
+      "name": "نشانی ما",
+      "settings": {
+        "text": "نشانی و ساعت کار",
+        "latitude": "عرض جغرافیایی",
+        "longitude": "طول جغرافیایی",
+        "placeInfo": "با نوشتن هر دو، نقشه نشان داده می‌شود. هر نقشهٔ آنلاینی آن‌ها را برای یک مکان نشان می‌دهد."
+      }
+    },
+    "countdown": {
+      "name": "شمارش معکوس",
+      "settings": {
+        "endsAt": "زمان پایان",
+        "over": "متن پس از پایان"
+      }
+    },
+    "featuredProduct": {
+      "name": "محصول برگزیده",
+      "settings": {
+        "product": "محصول",
+        "showDescription": "نمایش توضیح"
+      }
+    },
+    "mainPassword": {
+      "name": "رمز عبور"
+    }
+  },
+  "blocks": {
+    "column": {
+      "name": "ستون"
+    },
+    "title": {
+      "name": "عنوان"
+    },
+    "price": {
+      "name": "قیمت"
+    },
+    "variantPicker": {
+      "name": "انتخاب نوع",
+      "settings": {
+        "style": "سبک",
+        "styles": {
+          "buttons": "دکمه‌ها",
+          "dropdown": "فهرست کشویی"
+        }
+      }
+    },
+    "quantity": {
+      "name": "انتخاب تعداد"
+    },
+    "buyButtons": {
+      "name": "دکمه‌های خرید",
+      "settings": {
+        "showBuyNow": "نمایش دکمهٔ خرید فوری"
+      }
+    },
+    "description": {
+      "name": "توضیح"
+    },
+    "text": {
+      "name": "متن"
+    },
+    "testimonial": {
+      "name": "نظر مشتری",
+      "settings": {
+        "quote": "نقل قول",
+        "author": "نام",
+        "role": "دربارهٔ این شخص"
+      }
+    },
+    "question": {
+      "name": "پرسش",
+      "settings": {
+        "question": "پرسش",
+        "answer": "پاسخ"
+      }
+    },
+    "picture": {
+      "name": "تصویر",
+      "settings": {
+        "caption": "زیرنویس"
+      }
+    },
+    "logo": {
+      "name": "نشان",
+      "info": "نام برند را به عنوان متن جایگزین آن بنویسید."
+    }
+  },
+  "listing": {
+    "filters": "فیلترها",
+    "sortBy": "مرتب‌سازی",
+    "sorts": {
+      "relevance": "مرتبط‌ترین",
+      "featured": "برگزیده",
+      "titleAscending": "نام، از الف تا ی",
+      "titleDescending": "نام، از ی تا الف",
+      "priceAscending": "ارزان‌ترین",
+      "priceDescending": "گران‌ترین",
+      "newest": "جدیدترین",
+      "oldest": "قدیمی‌ترین"
+    },
+    "availability": "موجودی",
+    "inStockOnly": "فقط کالاهای موجود",
+    "soldOut": "ناموجود",
+    "inStock": "موجود",
+    "price": "قیمت",
+    "minPrice": "از",
+    "maxPrice": "تا",
+    "vendor": "برند",
+    "productType": "نوع محصول",
+    "tag": "برچسب",
+    "facetValue": "{value} ({count})",
+    "apply": "اعمال",
+    "activeFilters": "فیلترهای فعال",
+    "removeFilter": "حذف فیلتر: {label}",
+    "clearAll": "پاک کردن همه",
+    "priceAtLeast": "از {price}",
+    "priceAtMost": "تا {price}",
+    "pages": "صفحه‌ها",
+    "nextPage": "صفحهٔ بعد",
+    "firstPage": "صفحهٔ اول",
+    "filtersUnavailable": "فیلترها برای لحظاتی در دسترس نیستند؛ همهٔ محصولات این دسته نشان داده می‌شود.",
+    "noMatch": "محصولی با این فیلترها پیدا نشد."
+  },
+  "presets": {
+    "heroLarge": "بنر بزرگ با دکمه",
+    "promo": "تبلیغ",
+    "introduction": "معرفی وسط‌چین",
+    "story": "داستان ما",
+    "promises": "قول‌های فروشگاه",
+    "steps": "روش کار",
+    "newArrivals": "تازه‌ها"
+  },
+  "placeholders": {
+    "button": "خرید کنید",
+    "heroHeading": "بگویید چه چیزی فروشگاه شما را خاص می‌کند",
+    "heroText": "یکی دو جمله که به خریدار بگوید جای درستی آمده است.",
+    "promoHeading": "یک پیشنهاد ویژه را اعلام کنید",
+    "promoText": "بگویید چیست و تا کی ادامه دارد.",
+    "aboutHeading": "به فروشگاه ما خوش آمدید",
+    "aboutText": "فروشگاه خود را در چند جمله معرفی کنید: چه می‌فروشید و چه چیزی برایتان مهم است.",
+    "storyHeading": "داستان ما",
+    "storyText": "بگویید چطور شروع شد، محصولات شما را چه کسی می‌سازد و کار شما چه فرقی دارد.",
+    "promisesHeading": "چرا از ما خرید کنید",
+    "promiseShipping": "ارسال",
+    "promiseShippingText": "بگویید به کجا ارسال می‌کنید و چقدر طول می‌کشد.",
+    "promiseReturns": "بازگشت کالا",
+    "promiseReturnsText": "بگویید خریدار چطور می‌تواند کالا را برگرداند.",
+    "promiseSupport": "پشتیبانی",
+    "promiseSupportText": "بگویید خریدار کی و کجا به شما دسترسی دارد.",
+    "stepsHeading": "روش کار",
+    "stepOne": "اول",
+    "stepTwo": "بعد",
+    "stepThree": "در پایان",
+    "stepText": "این گام را در یک جمله توضیح دهید.",
+    "newArrivals": "تازه‌ها",
+    "contactHeading": "برای ما بنویسید",
+    "contactText": "بگویید چه زمانی پاسخ می‌دهید و خریدار چه کار دیگری می‌تواند بکند.",
+    "newsletterHeading": "از ما باخبر شوید",
+    "newsletterText": "بگویید دربارهٔ چه می‌نویسید و هر چند وقت یک بار.",
+    "testimonialsHeading": "مشتریان ما چه می‌گویند",
+    "quote": "حرف‌های یک مشتری را اینجا بنویسید.",
+    "author": "نام مشتری",
+    "faqHeading": "پرسش و پاسخ",
+    "faqShipping": "ارسال چقدر طول می‌کشد؟",
+    "faqReturns": "می‌توانم کالا را پس بفرستم؟",
+    "faqPayment": "چطور می‌توانم پرداخت کنم؟",
+    "faqAnswer": "پاسخ را اینجا بنویسید.",
+    "logosHeading": "در رسانه‌ها",
+    "visitHeading": "به ما سر بزنید",
+    "visitText": "نشانی و ساعت کار خود را اینجا بنویسید.",
+    "countdownHeading": "آنچه در راه است را اعلام کنید"
+  },
+  "customHtml": {
+    "title": "محتوای جاسازی‌شده"
+  },
+  "blog": {
+    "by": "نوشتهٔ {author}",
+    "tags": "برچسب‌ها",
+    "tagged": "نوشته‌های با برچسب «{tag}»",
+    "allArticles": "همهٔ نوشته‌ها",
+    "older": "نوشته‌های قدیمی‌تر",
+    "pages": "صفحه‌ها",
+    "empty": "هنوز نوشته‌ای نیست.",
+    "backTo": "بازگشت به {blog}"
+  },
+  "forms": {
+    "name": "نام",
+    "email": "ایمیل",
+    "message": "پیام",
+    "send": "ارسال",
+    "subscribe": "عضویت",
+    "sending": "در حال ارسال…",
+    "contactSent": "سپاسگزاریم. پیام شما در راه است.",
+    "newsletterSent": "از عضویت شما سپاسگزاریم.",
+    "invalid": "آنچه را نوشته‌اید بررسی کنید.",
+    "limited": "تعداد پیام‌ها فعلاً زیاد است. بعداً دوباره تلاش کنید.",
+    "failed": "ارسال نشد. دوباره تلاش کنید.",
+    "newsletterNote": "هر زمان خواستید می‌توانید عضویت را لغو کنید."
+  },
+  "video": {
+    "title": "ویدئو",
+    "play": "پخش ویدئو",
+    "note": "ویدئو از {host} بارگذاری می‌شود.",
+    "watch": "تماشای ویدئو"
+  },
+  "map": {
+    "title": "نقشه",
+    "show": "نمایش نقشه",
+    "note": "نقشه از {host} بارگذاری می‌شود.",
+    "open": "باز کردن در نقشه"
+  },
+  "countdown": {
+    "days": "روز",
+    "hours": "ساعت",
+    "minutes": "دقیقه",
+    "seconds": "ثانیه",
+    "until": "تا {date}",
+    "over": "به پایان رسید."
+  },
+  "password": {
+    "heading": "به‌زودی باز می‌شود",
+    "text": "فروشگاه را آماده می‌کنیم. به‌زودی دوباره سر بزنید.",
+    "label": "رمز عبور",
+    "enter": "ورود به فروشگاه",
+    "wrong": "رمز عبور درست نیست. دوباره تلاش کنید."
+  },
+  "theme": {
+    "description": "برای هر فروشگاهی: روشن و آرام، و به‌سرعت از آنِ خودتان می‌شود."
+  }
+}

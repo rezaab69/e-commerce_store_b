@@ -22,6 +22,9 @@ async function choose(page: Page, plan: string): Promise<void> {
   ).toBeVisible({ timeout: 30_000 });
 }
 
+/** The whole admin loads again, then asks the gateway about the payment. */
+const BACK_FROM_THE_BANK = { timeout: 30_000 };
+
 test('pays for a plan, changes it and finds the invoices', async ({ page, context }, info) => {
   test.slow();
   const project = info.project.name;
@@ -58,14 +61,14 @@ test('pays for a plan, changes it and finds the invoices', async ({ page, contex
   await expect(page.getByText('Nothing was paid')).toBeVisible();
   await page.getByRole('button', { name: 'Pay now' }).click();
   await page.getByRole('link', { name: 'Pay', exact: true }).click();
-  await expect(page.getByText('Your payment has arrived')).toBeVisible();
+  await expect(page.getByText('Your payment has arrived')).toBeVisible(BACK_FROM_THE_BANK);
   await expect(current.getByText('Starter')).toBeVisible();
   await expect(current.getByText('Active', { exact: true })).toBeVisible();
   await expectAccessible(page);
 
   await choose(page, 'Growth');
   await page.getByRole('link', { name: 'Pay', exact: true }).click();
-  await expect(page.getByText('Your payment has arrived')).toBeVisible();
+  await expect(page.getByText('Your payment has arrived')).toBeVisible(BACK_FROM_THE_BANK);
   await expect(current.getByText('Growth')).toBeVisible();
 
   const invoices = page.getByRole('region', { name: 'Invoices' });

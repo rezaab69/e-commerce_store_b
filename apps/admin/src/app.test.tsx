@@ -227,7 +227,7 @@ describe('the app shell', () => {
     await screen.findByRole('heading', { level: 1, name: 'Home' });
     expect(document.documentElement.dir).toBe('ltr');
 
-    await user.click(screen.getByRole('combobox', { name: 'Language and direction' }));
+    await user.click(screen.getByRole('combobox', { name: 'Language' }));
     await user.click(await screen.findByRole('option', { name: /Pseudo-Bidi/ }));
 
     await waitFor(() => {

@@ -28,6 +28,7 @@ import { totpCode, totpStep } from '../application/totp.ts';
 import { identityTestbed, type IdentityTestbed } from '../test-support/testbed.ts';
 import { AccountEmailProcessor } from './account-email.processor.ts';
 import { AuthController } from './auth.controller.ts';
+import { PreferencesController } from './preferences.controller.ts';
 
 import { BROWSER_HEADERS } from '../../../../test/browser.ts';
 
@@ -60,7 +61,7 @@ async function start(external: ExternalIdentityProvider | null = null): Promise<
   const bed = identityTestbed(undefined, external);
   const moduleRef = await Test.createTestingModule({
     imports: [RuntimeModule.forRoot(env, logger)],
-    controllers: [AuthController],
+    controllers: [AuthController, PreferencesController],
     providers: [
       { provide: IDENTITY_USE_CASES, useValue: createIdentityUseCases(bed.deps) },
       { provide: APP_FILTER, useClass: ProblemFilter },

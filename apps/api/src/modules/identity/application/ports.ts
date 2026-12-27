@@ -18,6 +18,8 @@ export interface User {
   readonly emailVerifiedAt: Date | null;
   /** Whether an authenticator app is set up and confirmed. */
   readonly hasSecondFactor: boolean;
+  /** Whether emails may help them along with a new store (P7.9.2). */
+  readonly wantsTips: boolean;
 }
 
 interface NewUser {
@@ -105,6 +107,11 @@ export interface UserRepository {
   /** Sets `email_verified_at` unless it is set already. */
   markEmailVerified(id: Uuid, now: Date): Promise<void>;
   recordSignIn(id: Uuid, now: Date): Promise<void>;
+  setPreferences(
+    id: Uuid,
+    preferences: { readonly locale: string; readonly tips: boolean },
+    now: Date,
+  ): Promise<void>;
 }
 
 export interface SessionRepository {

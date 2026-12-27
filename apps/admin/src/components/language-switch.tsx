@@ -1,18 +1,20 @@
-import { languageName } from '@sb/i18n';
+import { languageName, SOURCE_LOCALE, SUPPORTED_LOCALES } from '@sb/i18n';
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@sb/ui';
 import { type JSX, useId } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useLocaleSettings } from '../i18n/locale-provider.tsx';
-import { DEFAULT_LOCALE } from '../i18n/locales.ts';
+
+const isTranslated = (locale: string): boolean =>
+  SUPPORTED_LOCALES.some((supported) => supported === locale);
 
 /**
- * Development builds only: switches the admin into a pseudo-locale, to check long text and
- * right-to-left layout without translations. Options are named in the source language, which
- * every developer reads ("Arabic (Pseudo-Bidi)"), not in themselves.
+ * The language of this browser: on the public pages, where nobody is signed in yet, and in
+ * development everywhere, with the pseudo-locales that check long text and right-to-left layout.
+ * A language is called what its speakers call it; a pseudo-locale, what every developer reads.
  */
-export function DevLocaleSwitch(): JSX.Element {
-  const t = useTranslations('admin.devTools');
+export function LanguageSwitch(): JSX.Element {
+  const t = useTranslations('admin.shell');
   const { locale, locales, setLocale } = useLocaleSettings();
   const id = useId();
   return (
@@ -21,14 +23,19 @@ export function DevLocaleSwitch(): JSX.Element {
       <Label htmlFor={id} className="sr-only text-fg-muted sm:not-sr-only">
         {t('language')}
       </Label>
-      <Select value={locale} onValueChange={setLocale}>
+      <Select
+        value={locale}
+        onValueChange={(next) => {
+          void setLocale(next);
+        }}
+      >
         <SelectTrigger id={id} className="w-36 sm:w-60">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {locales.map((option) => (
             <SelectItem key={option} value={option} lang={option}>
-              {languageName(option, DEFAULT_LOCALE)}
+              {languageName(option, isTranslated(option) ? option : SOURCE_LOCALE)}
             </SelectItem>
           ))}
         </SelectContent>

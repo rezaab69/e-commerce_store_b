@@ -42,6 +42,8 @@ jobs:
             dockerfile: apps/admin/Dockerfile
           - image: platform-admin
             dockerfile: apps/platform-admin/Dockerfile
+          - image: web
+            dockerfile: apps/web/Dockerfile
           - image: release
             dockerfile: infra/staging/Dockerfile
     steps:

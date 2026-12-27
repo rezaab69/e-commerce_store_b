@@ -13,6 +13,8 @@ export const E2E_ENV = Object.freeze({
   adminUrl: given('SB_E2E_ADMIN_URL'),
   /** The console, such as `http://localhost:5184`: the API's `CONSOLE_URL`. */
   consoleUrl: given('SB_E2E_CONSOLE_URL'),
+  /** The platform's own site, such as `http://localhost:3101`. */
+  webUrl: given('SB_E2E_WEB_URL'),
   /** The storefront's port, on every store's host. */
   storesPort: given('SB_E2E_STORES_PORT'),
 });

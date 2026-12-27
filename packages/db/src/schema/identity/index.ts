@@ -28,6 +28,8 @@ export const users = platformSchema.table(
     locale: text().notNull(),
     status: text({ enum: USER_STATUSES }).notNull(),
     lastSignInAt: timestamp({ withTimezone: true }),
+    /** When they said no to the emails that help a new store along (P7.9.2). */
+    tipsStoppedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },

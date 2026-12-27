@@ -1,14 +1,30 @@
 import { textDirection } from '@sb/i18n';
 import { DirectionProvider } from '@sb/ui';
-import { createContext, type JSX, type ReactNode, use, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  type JSX,
+  type ReactNode,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { IntlProvider } from 'use-intl';
 
-import { AVAILABLE_LOCALES, DEFAULT_LOCALE, messagesFor } from './locales.ts';
+import {
+  AVAILABLE_LOCALES,
+  type Language,
+  loadLanguage,
+  rememberLocale,
+  SOURCE_LANGUAGE,
+} from './locales.ts';
 
 interface LocaleSettings {
   readonly locale: string;
   readonly locales: readonly string[];
-  readonly setLocale: (locale: string) => void;
+  /** Fetches the language, then changes to it. Rejects when it could not be fetched. */
+  readonly setLocale: (locale: string) => Promise<void>;
 }
 
 const LocaleContext = createContext<LocaleSettings | null>(null);
@@ -21,9 +37,15 @@ const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
  * `lang` and `dir` in step with it, so that the browser, assistive technology and the logical
  * CSS properties all follow.
  */
-export function LocaleProvider({ children }: { readonly children: ReactNode }): JSX.Element {
-  const [locale, setLocale] = useState(DEFAULT_LOCALE);
-  const messages = useMemo(() => messagesFor(locale), [locale]);
+export function LocaleProvider({
+  initial = SOURCE_LANGUAGE,
+  children,
+}: {
+  readonly initial?: Language;
+  readonly children: ReactNode;
+}): JSX.Element {
+  const [language, setLanguage] = useState(initial);
+  const { locale, messages } = language;
   const direction = textDirection(locale);
 
   useEffect(() => {
@@ -31,7 +53,14 @@ export function LocaleProvider({ children }: { readonly children: ReactNode }): 
     document.documentElement.dir = direction;
   }, [locale, direction]);
 
-  const settings = useMemo(() => ({ locale, locales: AVAILABLE_LOCALES, setLocale }), [locale]);
+  const setLocale = useCallback(async (next: string) => {
+    setLanguage(await loadLanguage(next));
+    rememberLocale(next);
+  }, []);
+  const settings = useMemo(
+    () => ({ locale, locales: AVAILABLE_LOCALES, setLocale }),
+    [locale, setLocale],
+  );
 
   return (
     <LocaleContext value={settings}>

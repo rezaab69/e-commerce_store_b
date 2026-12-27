@@ -97,8 +97,10 @@ describe('ROUTE_CONTRACTS', () => {
         .toSorted();
 
     expect(changes('support')).toEqual([
+      'endAnnouncement',
       'endImpersonation',
       'fileAbuseReport',
+      'publishAnnouncement',
       'resetUserMfa',
       'startImpersonation',
     ]);

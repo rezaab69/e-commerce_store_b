@@ -47,6 +47,7 @@ import { AccountEmailProcessor } from './interface/account-email.processor.ts';
 import { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 import { IdentityAccounts } from './interface/accounts.ts';
 import { AuthController } from './interface/auth.controller.ts';
+import { PreferencesController } from './interface/preferences.controller.ts';
 import { ConsoleIdentity } from './interface/console-identity.ts';
 import { SessionAuthenticator } from './interface/session-authenticator.ts';
 
@@ -127,7 +128,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
 
 /** The identity module of the HTTP process: the Auth API. */
 @Module({
-  controllers: [AuthController],
+  controllers: [AuthController, PreferencesController],
   providers: [
     {
       provide: EMAIL_QUEUE,

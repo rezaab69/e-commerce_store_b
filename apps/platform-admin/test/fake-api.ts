@@ -14,6 +14,7 @@ export const IDS = {
   user: `usr_${SUFFIX}`,
   visit: `imp_${SUFFIX}`,
   report: `abr_${SUFFIX}`,
+  announcement: `ann_${SUFFIX}`,
   theme: `thm_${SUFFIX}`,
   plan: `plan_${SUFFIX}`,
 } as const;
@@ -142,6 +143,17 @@ export type FakeApi = ConsoleApi & {
 
 const nothing = () => Promise.resolve(undefined);
 
+const ANNOUNCEMENT = {
+  id: IDS.announcement,
+  tone: 'warning' as const,
+  texts: { en: { title: 'Maintenance', body: 'On Friday at 02:00.' }, fa: null },
+  url: null,
+  startsAt: AT,
+  endsAt: null,
+  createdBy: 'grace@example.com',
+  createdAt: AT,
+};
+
 const DEFAULTS: Answers = {
   getConsoleSession: () => Promise.resolve(session()),
   getConsoleSignInProvider: () => Promise.resolve({ provider: null }),
@@ -219,6 +231,12 @@ const DEFAULTS: Answers = {
       organizations: [{ id: IDS.organization, name: 'Northwind', role: 'owner' }],
       stores: [],
     }),
+  listConsoleAnnouncements: () =>
+    Promise.resolve({
+      data: [ANNOUNCEMENT],
+    }),
+  publishAnnouncement: () => Promise.resolve(ANNOUNCEMENT),
+  endAnnouncement: () => Promise.resolve(ANNOUNCEMENT),
   listImpersonations: () =>
     Promise.resolve({
       data: [

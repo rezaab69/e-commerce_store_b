@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { createAdminApi } from './api.ts';
 import { App } from './app.tsx';
 import { env } from './env.ts';
+import { loadLanguage, preferredLocale, SOURCE_LANGUAGE } from './i18n/locales.ts';
 import { createAdminQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.ts';
 import { createStepUp } from './step-up.ts';
@@ -24,8 +25,17 @@ const router = createAppRouter({
 const container = document.getElementById('root');
 if (container === null) throw new Error('index.html has no element with the id "root"');
 
-createRoot(container).render(
-  <StrictMode>
-    <App router={router} queryClient={queryClient} />
-  </StrictMode>,
-);
+const root = createRoot(container);
+
+// In the language of this browser from the first page on; in English when that cannot be fetched.
+// Not awaited at the top level: no chunk may import from an entry that waits, so the bundler would
+// take the whole first load apart (NFR-PERF-05).
+void loadLanguage(preferredLocale())
+  .catch(() => SOURCE_LANGUAGE)
+  .then((language) => {
+    root.render(
+      <StrictMode>
+        <App router={router} queryClient={queryClient} language={language} />
+      </StrictMode>,
+    );
+  });

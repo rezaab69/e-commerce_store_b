@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root';
 import { Route as ConsoleRouteImport } from './routes/_console';
 import { Route as SignInRouteImport } from './routes/sign-in';
 import { Route as ConsoleIndexRouteImport } from './routes/_console/index';
+import { Route as ConsoleAnnouncementsRouteImport } from './routes/_console/announcements';
 import { Route as ConsoleAuditLogRouteImport } from './routes/_console/audit-log';
 import { Route as ConsoleFlagsRouteImport } from './routes/_console/flags';
 import { Route as ConsolePlansRouteImport } from './routes/_console/plans';
@@ -40,6 +41,11 @@ const SignInRoute = SignInRouteImport.update({
 const ConsoleIndexRoute = ConsoleIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => ConsoleRoute,
+} as any);
+const ConsoleAnnouncementsRoute = ConsoleAnnouncementsRouteImport.update({
+  id: '/announcements',
+  path: '/announcements',
   getParentRoute: () => ConsoleRoute,
 } as any);
 const ConsoleAuditLogRoute = ConsoleAuditLogRouteImport.update({
@@ -125,6 +131,7 @@ const ConsoleUsersUserIdRoute = ConsoleUsersUserIdRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof ConsoleIndexRoute;
   '/sign-in': typeof SignInRoute;
+  '/announcements': typeof ConsoleAnnouncementsRoute;
   '/audit-log': typeof ConsoleAuditLogRoute;
   '/flags': typeof ConsoleFlagsRoute;
   '/plans': typeof ConsolePlansRoute;
@@ -143,6 +150,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/sign-in': typeof SignInRoute;
+  '/announcements': typeof ConsoleAnnouncementsRoute;
   '/audit-log': typeof ConsoleAuditLogRoute;
   '/flags': typeof ConsoleFlagsRoute;
   '/plans': typeof ConsolePlansRoute;
@@ -164,6 +172,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport;
   '/_console': typeof ConsoleRouteWithChildren;
   '/sign-in': typeof SignInRoute;
+  '/_console/announcements': typeof ConsoleAnnouncementsRoute;
   '/_console/audit-log': typeof ConsoleAuditLogRoute;
   '/_console/flags': typeof ConsoleFlagsRoute;
   '/_console/plans': typeof ConsolePlansRoute;
@@ -186,6 +195,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/sign-in'
+    | '/announcements'
     | '/audit-log'
     | '/flags'
     | '/plans'
@@ -204,6 +214,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo;
   to:
     | '/sign-in'
+    | '/announcements'
     | '/audit-log'
     | '/flags'
     | '/plans'
@@ -224,6 +235,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_console'
     | '/sign-in'
+    | '/_console/announcements'
     | '/_console/audit-log'
     | '/_console/flags'
     | '/_console/plans'
@@ -269,6 +281,13 @@ declare module '@tanstack/react-router' {
       path: '/';
       fullPath: '/';
       preLoaderRoute: typeof ConsoleIndexRouteImport;
+      parentRoute: typeof ConsoleRoute;
+    };
+    '/_console/announcements': {
+      id: '/_console/announcements';
+      path: '/announcements';
+      fullPath: '/announcements';
+      preLoaderRoute: typeof ConsoleAnnouncementsRouteImport;
       parentRoute: typeof ConsoleRoute;
     };
     '/_console/audit-log': {
@@ -380,6 +399,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface ConsoleRouteChildren {
+  ConsoleAnnouncementsRoute: typeof ConsoleAnnouncementsRoute;
   ConsoleAuditLogRoute: typeof ConsoleAuditLogRoute;
   ConsoleFlagsRoute: typeof ConsoleFlagsRoute;
   ConsolePlansRoute: typeof ConsolePlansRoute;
@@ -398,6 +418,7 @@ interface ConsoleRouteChildren {
 }
 
 const ConsoleRouteChildren: ConsoleRouteChildren = {
+  ConsoleAnnouncementsRoute: ConsoleAnnouncementsRoute,
   ConsoleAuditLogRoute: ConsoleAuditLogRoute,
   ConsoleFlagsRoute: ConsoleFlagsRoute,
   ConsolePlansRoute: ConsolePlansRoute,

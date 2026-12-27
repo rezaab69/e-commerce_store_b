@@ -1,0 +1,43 @@
+{
+  "stylePresets": {
+    "market": "بازار",
+    "fresh": "تازه",
+    "night": "شب"
+  },
+  "header": {
+    "categories": "دسته‌ها"
+  },
+  "sections": {
+    "categoryStrip": {
+      "name": "پیوند دسته‌ها"
+    },
+    "promoGrid": {
+      "name": "پیشنهادها"
+    },
+    "serviceBar": {
+      "name": "خدمات"
+    }
+  },
+  "blocks": {
+    "tile": {
+      "name": "پیشنهاد",
+      "settings": {
+        "wide": "دو برابر پهن‌تر"
+      }
+    },
+    "service": {
+      "name": "خدمت"
+    }
+  },
+  "placeholders": {
+    "offerHeading": "یک پیشنهاد",
+    "offerText": "بگویید چیست."
+  },
+  "presets": {
+    "offers": "سه پیشنهاد",
+    "services": "ارسال، بازگشت کالا، پشتیبانی"
+  },
+  "theme": {
+    "description": "برای فروشگاه‌های پرمحصول، مانند خواربار، لوازم الکترونیکی یا ابزار: جست‌وجو در اولویت، فهرست‌های فشرده و پیشنهادها در بالای صفحه."
+  }
+}

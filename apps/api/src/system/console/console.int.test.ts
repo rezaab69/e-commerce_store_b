@@ -165,6 +165,19 @@ async function filed(): Promise<string> {
   return String(reply.body.id);
 }
 
+async function announced(change: Readonly<Record<string, unknown>> = {}): Promise<string> {
+  const reply = await admin('POST', '/announcements', {
+    tone: 'info',
+    texts: {
+      en: { title: 'Maintenance', body: 'On Friday at 02:00.' },
+      fa: { title: 'نگهداری', body: 'جمعه ساعت ۲.' },
+    },
+    ...change,
+  });
+  expect(reply.status, reply.text).toBe(201);
+  return String(reply.body.id);
+}
+
 async function visit(
   role: PlatformRole = 'admin',
   options: { readonly elevated?: boolean; readonly storeId?: string } = {},
@@ -243,6 +256,13 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const { userId } = await protectedAccount('locked-out');
     return admin('POST', `/users/${userId}/actions/reset-mfa`, { reason });
   },
+  listConsoleAnnouncements: () => admin('GET', '/announcements'),
+  publishAnnouncement: () =>
+    admin('POST', '/announcements', {
+      tone: 'info',
+      texts: { en: { title: 'Hello', body: 'To everybody.' } },
+    }),
+  endAnnouncement: async () => admin('POST', `/announcements/${await announced()}/end`),
   listImpersonations: () => admin('GET', '/impersonations'),
   startImpersonation: () => admin('POST', '/impersonations', { storeId: merchant.storeId, reason }),
   endImpersonation: async () => admin('POST', `/impersonations/${(await visit()).id}/end`),
@@ -750,5 +770,40 @@ describe('the platform itself (P7.4.6, P7.4.7)', () => {
     expect(value('stores.active')).toBe(rows[0]?.count);
     expect(value('accounts.created')).toBeGreaterThan(0);
     expect(body.updatedAt).not.toBeNull();
+  });
+});
+
+describe('announcements (P7.9.5)', () => {
+  const shown = async (locale: string): Promise<readonly Record<string, unknown>[]> => {
+    const reply = await harness.call('GET', `/admin/v1/announcements?locale=${locale}`, {
+      cookie: merchant.cookie,
+    });
+    expect(reply.status, reply.text).toBe(200);
+    return reply.body.data as Record<string, unknown>[];
+  };
+
+  it('are read in one’s own language from their beginning until they end', async () => {
+    await system.query('delete from platform.announcements');
+    const tomorrow = new Date(systemClock.now().getTime() + 86_400_000).toISOString();
+    await announced({ startsAt: tomorrow });
+    const id = await announced();
+    await announced({ tone: 'warning', texts: { en: { title: 'Outage', body: 'Now.' } } });
+
+    expect((await shown('fa-IR')).map(({ title, locale }) => [title, locale])).toEqual([
+      ['Outage', 'en'],
+      ['نگهداری', 'fa'],
+    ]);
+    expect((await admin('POST', `/announcements/${id}/end`)).status).toBe(200);
+    expect((await admin('POST', `/announcements/${id}/end`)).status).toBe(409);
+    expect((await shown('en')).map(({ title }) => title)).toEqual(['Outage']);
+  });
+
+  it('end after they begin', async () => {
+    const reply = await admin('POST', '/announcements', {
+      tone: 'info',
+      texts: { en: { title: 'Late', body: 'Too late.' } },
+      endsAt: '2020-01-01T00:00:00.000Z',
+    });
+    expect(reply.status).toBe(422);
   });
 });

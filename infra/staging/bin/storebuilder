@@ -12,7 +12,7 @@
 #   storebuilder platform <…>        the platform's command line (also: events, flags)
 #   storebuilder backup              a full copy of the database, the uploads and the settings
 #   storebuilder restore <…>         see restore --help
-#   storebuilder logs <service>      follow api, worker, storefront, admin, platform-admin, postgres, edge, …
+#   storebuilder logs <service>      follow api, worker, storefront, web, admin, platform-admin, postgres, edge, …
 set -euo pipefail
 
 ROOT=${SB_ROOT:-/opt/storebuilder}
@@ -241,6 +241,9 @@ live_routes() { # <slot>
 (live_storefront) {
 	reverse_proxy storefront-$1:3000
 }
+(live_web) {
+	reverse_proxy web-$1:3001
+}
 (live_admin) {
 	reverse_proxy admin-$1:8080
 }
@@ -302,6 +305,7 @@ EOF
 APP_ENV=staging
 STORES_DOMAIN=$SB_STORES_DOMAIN
 ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+WEB_URL=https://$SB_PLATFORM_DOMAIN
 STORES_SCHEME=https
 VALKEY_URL=$valkey
 STOREFRONT_SERVICE_KEYS=$(secret STOREFRONT_SERVICE_KEYS)
@@ -315,6 +319,18 @@ EOF
 VITE_API_BASE_URL=/api
 VITE_STORES_DOMAIN=$SB_STORES_DOMAIN
 VITE_STOREFRONT_URL=https://{domain}
+VITE_WEB_URL=https://$SB_PLATFORM_DOMAIN
+VITE_SUPPORT_EMAIL=$(site SUPPORT_EMAIL)
+VITE_STATUS_URL=$(site STATUS_URL)
+EOF
+  put "$env/web.env" <<EOF
+APP_ENV=staging
+WEB_URL=https://$SB_PLATFORM_DOMAIN
+ADMIN_URL=https://admin.$SB_PLATFORM_DOMAIN
+DEMO_URL=https://$SB_STORES_DOMAIN
+TRUST_PROXY_HOPS=1
+SUPPORT_EMAIL=$(site SUPPORT_EMAIL)
+STATUS_URL=$(site STATUS_URL)
 EOF
   put "$env/migrate.env" <<EOF
 MIGRATOR_DATABASE_URL=postgres://sb_migrator:$(secret MIGRATOR_PASSWORD)@postgres:5432/storebuilder
@@ -529,7 +545,7 @@ one_at_a_time() {
 
 has_images() {
   local kind
-  for kind in api worker storefront admin platform-admin; do
+  for kind in api worker storefront web admin platform-admin; do
     docker image inspect "$SB_IMAGE-$kind:$1" >/dev/null 2>&1 || return 1
   done
 }
@@ -541,7 +557,7 @@ deploy() {
   load_site
   step "Images of $commit"
   if ! has_images "$commit"; then
-    for kind in api worker storefront admin platform-admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
+    for kind in api worker storefront web admin platform-admin; do docker pull --quiet "$SB_IMAGE-$kind:$commit"; done
   fi
 
   step "Settings"
@@ -612,7 +628,7 @@ forget_old_releases() {
     kept=$((kept + 1))
     if [ "$kept" -le $((KEEP_RELEASES - 2)) ]; then continue; fi
     rm -rf "${ROOT:?}/releases/$release"
-    for kind in api worker storefront admin platform-admin release; do
+    for kind in api worker storefront web admin platform-admin release; do
       docker image rm "$SB_IMAGE-$kind:$release" >/dev/null 2>&1 || true
     done
     say "Removed $release"
@@ -669,7 +685,7 @@ logs() {
   local slot commit service=${1:-}
   read -r slot commit <<<"$(live)" || true
   case $service in
-    api | worker | storefront | admin | platform-admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
+    api | worker | storefront | web | admin | platform-admin) app "$slot" "$commit" logs --follow --tail 100 "$service" ;;
     '') fail "usage: storebuilder logs <service>" ;;
     *) platform logs --follow --tail 100 "$service" ;;
   esac

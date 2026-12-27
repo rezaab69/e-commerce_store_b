@@ -90,13 +90,29 @@ describe('LocalizedAccountEmailSender (P1.1.6)', () => {
       kind: 'password_reset',
       to: 'ada@example.com',
       name: 'Ada',
-      locale: 'fa',
+      locale: 'de',
       link,
       signIn: null,
     });
 
     expect(provider.sent[0]?.subject).toBe('Reset your password');
     expect(provider.sent[0]?.html).toContain('lang="en"');
+  });
+
+  it('writes in Persian, right to left, to who chose it', async () => {
+    const provider = recordingProvider();
+
+    await new LocalizedAccountEmailSender(provider).send({
+      kind: 'password_reset',
+      to: 'ada@example.com',
+      name: 'Ada',
+      locale: 'fa',
+      link,
+      signIn: null,
+    });
+
+    expect(provider.sent[0]?.subject).toBe('بازنشانی گذرواژه');
+    expect(provider.sent[0]?.html).toMatch(/lang="fa"[^>]*dir="rtl"/);
   });
 });
 

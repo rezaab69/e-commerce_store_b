@@ -5,6 +5,7 @@ import {
   STOREFRONT_TRACKING_ROUTES,
   TRACKING_SETTINGS_ROUTES,
 } from './tracking.ts';
+import { ANNOUNCEMENT_ROUTES, CONSOLE_ANNOUNCEMENT_ROUTES } from './announcements.ts';
 import { AUTH_ROUTES } from './auth.ts';
 import { BULK_ROUTES } from './bulk.ts';
 import { CART_ROUTES } from './carts.ts';
@@ -34,6 +35,7 @@ import { SAMPLE_DATA_ROUTES } from './sample-data.ts';
 import { SEGMENT_ROUTES } from './segments.ts';
 import type { RouteContract } from './route.ts';
 import { SETTINGS_ROUTES } from './settings.ts';
+import { SITE_ROUTES } from './site.ts';
 import { SHIPPING_ROUTES } from './shipping.ts';
 import { STAFF_ROUTES } from './staff.ts';
 import { STOREFRONT_FORM_ROUTES, STOREFRONT_ROUTES } from './storefront.ts';
@@ -76,6 +78,8 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...AUDIT_ROUTES,
   ...LEGAL_ROUTES,
   ...TRUST_ROUTES,
+  ...SITE_ROUTES,
+  ...ANNOUNCEMENT_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,
@@ -109,4 +113,5 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...SHOPPER_REVIEW_ROUTES,
   ...CONSOLE_ACCOUNT_ROUTES,
   ...CONSOLE_ROUTES,
+  ...CONSOLE_ANNOUNCEMENT_ROUTES,
 ]);

@@ -1,7 +1,7 @@
 // Account emails in the account's language (P1.1.6): texts from the shared ICU catalog
 // (`email.*` in @sb/i18n), the base layout of the runtime, and the runtime's EmailProvider. Links
 // carry the token in the fragment, so it reaches neither the admin's server nor its logs.
-import { MESSAGES, SOURCE_LOCALE, SUPPORTED_LOCALES, type SupportedLocale } from '@sb/i18n';
+import { MESSAGES, supportedLocale } from '@sb/i18n';
 import { describeUserAgent } from '@sb/core';
 import { IntlMessageFormat } from 'intl-messageformat';
 
@@ -24,10 +24,6 @@ const SECTIONS = {
   mfa_disabled: 'mfaDisabled',
   recovery_code_used: 'recoveryCodeUsed',
 } as const satisfies Record<AccountEmailKind, string>;
-
-function supported(locale: string): SupportedLocale {
-  return SUPPORTED_LOCALES.find((candidate) => candidate === locale) ?? SOURCE_LOCALE;
-}
 
 /** Where and when somebody signed in; the time in UTC, since an account has no time zone. */
 function signInValues(
@@ -56,7 +52,7 @@ export class LocalizedAccountEmailSender implements AccountEmailSender {
   }
 
   async send(email: AccountEmail): Promise<void> {
-    const locale = supported(email.locale);
+    const locale = supportedLocale(email.locale);
     const messages = MESSAGES[locale];
     const section = messages.email[SECTIONS[email.kind]];
     const values = {
