@@ -68,10 +68,8 @@ export type LivePage =
 
 /** The parts of the request's address the decision reads. */
 export interface RequestAddress {
-  /** `http:` or `https:`, as the request arrived. */
-  readonly protocol: string;
-  /** Empty for the scheme's default port. */
-  readonly port: string;
+  /** The origin at which shoppers reach a host, whatever scheme and port the server itself has. */
+  readonly originOf: (hostname: string) => string;
   /** Normalized by Next.js, starting with `/`. */
   readonly pathname: string;
   readonly searchParams: URLSearchParams;
@@ -201,10 +199,9 @@ export function decideRoute(
   if (store === undefined) return { kind: 'platform', page: 'unreachable', locale: null };
   const { pathname, searchParams } = address;
   if (hostname !== store.primaryDomain) {
-    const port = address.port === '' ? '' : `:${address.port}`;
     return {
       kind: 'redirect',
-      location: `${address.protocol}//${store.primaryDomain}${port}${pathname}${queryOf(searchParams)}`,
+      location: `${address.originOf(store.primaryDomain)}${pathname}${queryOf(searchParams)}`,
     };
   }
   const locale = store.defaultLocale;

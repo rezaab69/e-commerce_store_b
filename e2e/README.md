@@ -67,7 +67,7 @@ pnpm test:quality
 
 Then `quality/lighthouse.ts` runs Lighthouse CI (`quality/lighthouserc.json`) on the store's home, product and collection pages in the image of the `lighthouse` stage of `tools/ci/scanners.Dockerfile`, with the reports in `.quality/lighthouse/`. CI's Storefront quality budgets job runs all of it and keeps `.quality/` as an artifact.
 
-`SB_E2E_API_URL`, `SB_E2E_ADMIN_URL` and `SB_E2E_STORES_PORT` (`support/env.ts`) point every suite at servers on other addresses, for a machine whose usual ports are taken.
+`SB_E2E_API_URL`, `SB_E2E_ADMIN_URL` and `SB_E2E_STORES_PORT` (`support/env.ts`) point every suite at servers on other addresses, for a machine whose usual ports are taken. A storefront on another port needs the same one in `STORES_PORT`: its redirects and canonical URLs name it.
 
 ## Load baseline
 

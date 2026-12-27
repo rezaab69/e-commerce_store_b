@@ -11,7 +11,7 @@ import { type NextRequest, NextResponse } from 'next/server';
 
 import { answers } from './data/answers.ts';
 import { createStoreApi } from './data/store-api.ts';
-import { env, PLAYGROUND_ENABLED } from './env.ts';
+import { env, PLAYGROUND_ENABLED, storeOrigin } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
 import { lookUpResource } from './render/resources.ts';
@@ -98,19 +98,21 @@ async function redirectOf(storeId: string, pathname: string): Promise<string | n
   }
 }
 
+// Addresses that shoppers are sent to start with `storeOrigin`, never with the request's own scheme
+// and port: behind the edge, those are the server's, which no shopper can reach.
+
+/** `to` on the host the shopper came to; a host without a store is never sent anywhere. */
+function addressAt(hostname: string | null, to: string): URL {
+  return new URL(to, storeOrigin(hostname ?? env.STORES_DOMAIN));
+}
+
 /** The whole address of a redirect: on the host the shopper came to, with the query they came with. */
-function targetOf(to: string, from: URL, hostname: string | null): URL {
-  const base = `${from.protocol}//${hostname ?? from.hostname}${from.port === '' ? '' : `:${from.port}`}`;
-  const target = new URL(to, base);
-  for (const [name, value] of from.searchParams) {
+function targetOf(to: string, searchParams: URLSearchParams, hostname: string | null): URL {
+  const target = addressAt(hostname, to);
+  for (const [name, value] of searchParams) {
     if (!target.searchParams.has(name)) target.searchParams.append(name, value);
   }
   return target;
-}
-
-/** The page that asks for the password, or the home page, on the host the visitor came to. */
-function doorAddress(path: string, { protocol, port }: URL, hostname: string | null): URL {
-  return new URL(path, `${protocol}//${hostname ?? 'localhost'}${port === '' ? '' : `:${port}`}`);
 }
 
 /** The store at the host; `undefined` when the API did not answer. */
@@ -148,10 +150,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     return response;
   }
   const store = hostname === null ? null : await storeAt(hostname);
-  const { protocol, port, pathname, searchParams } = request.nextUrl;
+  const { pathname, searchParams } = request.nextUrl;
   const decision = decideRoute(hostname, store, {
-    protocol,
-    port,
+    originOf: storeOrigin,
     pathname,
     searchParams,
     opens: (accessKey) => opens(accessOfCookies(request.headers.get('cookie'), SECURE), accessKey),
@@ -165,7 +166,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     case 'redirect':
       return NextResponse.redirect(decision.location, 308);
     case 'door':
-      return NextResponse.redirect(doorAddress(decision.location, request.nextUrl, hostname), {
+      return NextResponse.redirect(addressAt(hostname, decision.location), {
         // After a form's POST too, the page is asked for.
         status: 303,
         headers: { 'cache-control': 'private, no-store' },
@@ -180,7 +181,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
         const to = await redirectOf(store.id, pathname);
         if (to !== null) {
           // Permanent (CNT-004), but asked again each time: a handle may be given back.
-          return NextResponse.redirect(targetOf(to, request.nextUrl, hostname), {
+          return NextResponse.redirect(targetOf(to, searchParams, hostname), {
             status: 308,
             headers: pageCacheHeaders(
               store.isPasswordProtected === true ? 'private' : 'public',
