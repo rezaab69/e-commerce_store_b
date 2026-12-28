@@ -63,6 +63,7 @@ describe('visibleNavigation', () => {
           'settingsPolicies',
           'settingsAuditLog',
           'settingsApiTokens',
+          'settingsWebhooks',
         ],
       },
     ]);

@@ -45,6 +45,7 @@ const PAGES: Readonly<Record<string, HelpArticle>> = {
   '/settings/tracking': 'tracking-and-consent',
   '/settings/audit-log': 'audit-log',
   '/settings/api-tokens': 'api-tokens',
+  '/settings/webhooks': 'webhooks',
 };
 
 export function articleFor(pathname: string): HelpArticle {

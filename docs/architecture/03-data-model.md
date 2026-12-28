@@ -96,7 +96,7 @@ ALTER TABLE tenant.product_variants
 | Product | `prod` | Transaction | `txn` | Shipping zone / rate | `sz` / `sr` |
 | Variant | `var` | Fulfillment | `ful` | Tax rate | `tax` |
 | Collection | `col` | Refund | `rfnd` | API token | `tok` |
-| Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
+| Media | `med` | Discount | `disc` | Webhook | `wh` · `whd` (delivery) |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
 | API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
 | Payment method | `pm` | Order timeline entry | `oev` | Email of the log | `msg` |
@@ -318,10 +318,12 @@ erDiagram
 | `reviews` | `product_id`, `order_id`, `status` (`pending`, `published`, `rejected`), `rating`, `title`, `body`, `author_name`, `suspicions text[]` | What a buyer wrote (CAT-011, P6-WP8). Unique `(store_id, order_id, product_id)`; `rating` from 1 to 5 |
 | `api_tokens` | `name`, `permissions text[]`, `token_hash`, `hint`, `previous_token_hash`, `previous_expires_at`, `created_by`, `last_used_at`, `expires_at`, `revoked_at` | A store's API tokens (P8-WP1; ADR-026). Only the SHA-256 of a secret is kept, and the last four characters. Unique `(store_id, token_hash)`. `created_by` has no foreign key: it is a person of the control plane, and the token outlives their membership |
 | `api_token_usage` | `api_token_id`, `day`, `operation_id`, `requests`, `refused`, `rate_limited`, `failed` | Requests of a token by day and operation, added to every 30 seconds. Kept 90 days |
+| `webhooks` | `name`, `url`, `topics text[]`, `secret_encrypted`, `secret_key_id`, `previous_secret_encrypted`, `previous_secret_key_id`, `previous_secret_expires_at`, `enabled`, `disabled_reason` (`switched_off`, `failing`), `failing_since`, `last_delivered_at`, `sending_until`, `created_by` | Which programs hear of what (API-005; P8-WP2). The secret is sealed for its row (security §8), since it signs. `sending_until` is the lease of the run that sends. `created_by` has no foreign key: it is a person of the control plane |
+| `webhook_deliveries` | `webhook_id`, `event_id`, `topic`, `payload`, `status` (`queued`, `delivered`, `failed`, `cancelled`), `attempts`, `response_status`, `failure`, `duration_ms`, `replay_of`, `last_attempt_at`, `next_attempt_at` | The delivery log and the queue in one; `next_attempt_at` is set exactly while a delivery is queued. `payload` is text, sent to the byte. Goes with its webhook; kept 30 days |
 | `product_ratings` | `product_id`, `reviews_count`, `rating_sum` | What a product's published reviews add up to, kept in the transaction that changes one |
 | `review_requests` | `order_id`, `requested_at` | An order whose shopper was asked, so that nobody is asked twice |
 
-Tables added in later phases are specified when their work package starts: apps, installations, webhook subscriptions and deliveries (P8); price lists, translations and additional locations (P9).
+Tables added in later phases are specified when their work package starts: apps and installations (P8); price lists, translations and additional locations (P9).
 
 ## 10. Integrity rules
 

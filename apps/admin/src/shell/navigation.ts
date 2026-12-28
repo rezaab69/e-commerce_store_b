@@ -96,7 +96,8 @@ export type NavigationPath =
   | '/stores/$storeId/settings/taxes'
   | '/stores/$storeId/settings/tracking'
   | '/stores/$storeId/settings/audit-log'
-  | '/stores/$storeId/settings/api-tokens';
+  | '/stores/$storeId/settings/api-tokens'
+  | '/stores/$storeId/settings/webhooks';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -311,6 +312,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
       {
         label: 'settingsApiTokens',
         to: '/stores/$storeId/settings/api-tokens',
+        permission: 'apps:manage',
+      },
+      {
+        label: 'settingsWebhooks',
+        to: '/stores/$storeId/settings/webhooks',
         permission: 'apps:manage',
       },
     ],

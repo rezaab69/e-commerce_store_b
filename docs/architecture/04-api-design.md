@@ -13,7 +13,7 @@ The APIs are the product's primary interface: the admin and the storefront are o
 | **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
 | **Platform API** | `/platform/v1` | Platform console | Staff session with a second factor, in a cookie of its own; a staff role per route (security §13) | P7 |
 | **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing and domain providers | Provider signature | P4 |
-| **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 |
+| **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 (merchants' own since P8-WP2) |
 
 All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browsers on store domains never call it directly: the storefront server acts as their backend-for-frontend, so shopper cookies stay first-party on the store's own domain.
 
@@ -316,7 +316,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET /audit-log?actorId=&area=&occurredFrom=&occurredBefore=` | The audit log of the store and its organization, newest first (`audit:read`; IDN-008, P7-WP5). `area` is the part of `action` before the dot. A bulk job `audit_export` takes the same filters | P7 |
 | `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
 | `GET, POST /api-tokens` · `PATCH, DELETE /api-tokens/{id}` · `POST /api-tokens/{id}/rotate` · `GET /api-tokens/{id}/usage` | A store's API tokens (`apps:manage`; API-004, P8-WP1), at most 25 in use. Making, changing and rotating one ask for a fresh proof; the secret is in the answer once. `rotate` takes how many hours the secret before goes on working (0 to 168; 24 unless given). `usage` counts requests by day and operation, up to 90 days back, and marks deprecated operations | P8 |
-| `/webhooks` · `/apps` | Extensibility | P8 |
+| `GET, POST /webhooks` · `PATCH, DELETE /webhooks/{id}` · `POST /webhooks/{id}/rotate-secret` · `POST /webhooks/{id}/test` · `GET /webhooks/{id}/deliveries?status=` · `GET /webhooks/{id}/deliveries/{id}` · `POST /webhooks/{id}/deliveries/{id}/replay` | A store's webhooks (`apps:manage`, by a person; API-005, P8-WP2), at most 20, and their delivery log of 30 days. Creating, changing and a new secret ask for a fresh proof; the secret is in the answer once. Nobody has events sent, or reads a delivery's payload, whose data they may not read | P8 |
+| `/apps` | Extensibility | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`
 
@@ -375,7 +376,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 
 ### 11.1 Event envelope
 
-Domain events are the internal integration mechanism from P1 and become the outbound webhook payloads in P8. They are versioned contracts in `packages/contracts/src/events`:
+Domain events are the internal integration mechanism from P1 and are the bodies of outbound webhooks since P8-WP2 (§11.3). They are versioned contracts in `packages/contracts/src/events`:
 
 - `defineEvent({ type, version, aggregate, data })` declares one version of one type, with the Zod schema of its `data`.
 - `eventEnvelopeSchema(definition)` gives the schema of its envelope.
@@ -428,13 +429,21 @@ Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `
 | `order.refunded` | Money was given back, by the provider or by hand | Notifications, customer aggregates, analytics |
 | `customer.created` · `customer.updated` | Customer changes | Segments, analytics |
 | `subscription.changed` | Plan or billing status changes | Entitlements cache, store lifecycle |
+| `webhook.disabled` | A webhook failed for seven days and was switched off (`webhookId`, `name`, `host`, `failingSince`; since P8-WP2) | The email to the store's owners |
 | `bulk_job.finished` | Import or export completes (not emitted yet: it joins with its first consumer) | Notifications |
 
 ### 11.3 Outbound webhook delivery (P8)
 
+Built in P8-WP2 by the `webhooks` module. The guide for whoever writes a receiver is the site's `/developers/webhooks`; an integration test runs the receiver printed there.
+
+- **Topics.** `WEBHOOK_TOPICS` in `packages/contracts/src/webhooks.ts` names the events programs outside may hear of, and the permission their data needs. The other events of §11.2 are between the platform's own parts, and nobody outside may build on them. The body is the event's envelope (§11.1).
 - Headers: `SB-Topic`, `SB-Event-Id`, `SB-Store-Id`, and `SB-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<raw body>" with the subscription secret>`.
 - Receivers verify the signature, reject timestamps older than five minutes, and deduplicate on `SB-Event-Id`.
-- A delivery succeeds on any `2xx` within ten seconds. Failures retry with exponential backoff for up to 48 hours; an endpoint failing continuously for seven days is disabled and the merchant is notified.
+- A delivery succeeds on any `2xx` within ten seconds; redirects are not followed, and the answer's body is not read. Failures retry with exponential backoff for up to 48 hours: after 30 seconds, then three times as long each time up to 8 hours, 13 attempts in all. An endpoint failing continuously for seven days is disabled, what waits for it is cancelled, and the store's owners are told by email.
+- Delivery is at least once and in no order: a receiver that needs the latest state asks the API for it.
+- A new secret signs from the first moment, and the one before it for 24 hours more; until then the header has two `v1`.
+- The log keeps each delivery for 30 days with its attempts, the status and the time of the last answer, and the body. What failed for good stays there and can be sent again: a replay is a new delivery with the same event identifier and body. A test (`webhook.test`) is tried once and says nothing about the endpoint's health.
+- A plan without `api.access` sends nothing new, and neither does a webhook that is off: the event is not kept for later.
 - Destinations must be public HTTPS addresses; private and link-local ranges are refused (see [Security §6](07-security-and-compliance.md#6-application-security-controls)).
 
 ## 12. OpenAPI and SDKs

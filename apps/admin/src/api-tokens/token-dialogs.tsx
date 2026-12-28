@@ -32,6 +32,8 @@ const LIVES = ['30', '90', '365', 'never'] as const;
 /** For how many hours the secret before goes on working. */
 const OVERLAPS = ['0', '1', '24', '168'] as const;
 
+const FIELDS = ['name', 'permissions'] as const;
+
 interface TokenValues {
   readonly name: string;
   readonly permissions: readonly ApiTokenPermission[];
@@ -85,8 +87,9 @@ export function TokenDialog({
     meta: { failures: 'local' },
     onSuccess: onSaved,
     onError: (error) => {
-      const rest = applyFieldIssues(error, form.setError, ['name', 'permissions']);
-      if (Object.keys(form.formState.errors).length > 0 && rest.length === 0) return;
+      const rest = applyFieldIssues(error, form.setError, FIELDS);
+      const placed = FIELDS.some((field) => form.getFieldState(field).error !== undefined);
+      if (placed && rest.length === 0) return;
       form.setError('root', { message: describeFailure(error) });
     },
   });
@@ -227,12 +230,15 @@ export function RotateDialog({
   );
 }
 
-/** The secret, this once. */
+/** The secret of a token or a webhook, this once. */
 export function SecretDialog({
   made,
+  description,
   onClose,
 }: {
   readonly made: MadeToken;
+  /** What the secret is for; by default that of a token. */
+  readonly description?: string;
   readonly onClose: () => void;
 }): JSX.Element {
   const t = useTranslations('admin.apiTokens');
@@ -250,7 +256,7 @@ export function SecretDialog({
       <DialogContent closeLabel={tDialog('close')}>
         <DialogHeader>
           <DialogTitle>{t('secretOf', { name: made.name })}</DialogTitle>
-          <DialogDescription>{t('secretDescription')}</DialogDescription>
+          <DialogDescription>{description ?? t('secretDescription')}</DialogDescription>
         </DialogHeader>
         <Banner tone="warning" title={t('once')} />
         <div className="flex flex-col gap-1.5">
