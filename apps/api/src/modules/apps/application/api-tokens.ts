@@ -148,6 +148,7 @@ export class ApiTokens {
     const tokens = this.#deps.tokens();
     await tokens.lock();
     const token = await tokens.find(id);
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether the token exists; compares with no secret
     if (token === null) return err(NOT_FOUND);
     const added = (request.permissions ?? []).filter(
       (permission) => !token.permissions.includes(permission),
@@ -170,6 +171,7 @@ export class ApiTokens {
     const tokens = this.#deps.tokens();
     await tokens.lock();
     const token = await tokens.find(id);
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether the token exists; compares with no secret
     if (token === null) return err(NOT_FOUND);
     const allowed = this.#allowed(manager, token.permissions);
     if (!allowed.ok) return allowed;

@@ -53,6 +53,7 @@ class MemoryApiTokens implements ApiTokenRepository {
 
   async revoke(id: Uuid): Promise<boolean> {
     const token = await this.find(id);
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether the token exists; a test double without secrets
     if (token !== null) this.records.set(id, { ...token, revoked: true });
     return token !== null;
   }

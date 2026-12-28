@@ -269,7 +269,7 @@ function delayOf(attempt: number, retryAfter: string | null): number {
   const seconds = Number(retryAfter ?? Number.NaN);
   if (Number.isFinite(seconds) && seconds >= 0) return Math.min(seconds * 1_000, RETRY_MAX_MS);
   // eslint-disable-next-line no-restricted-syntax -- spreads the clients out; nothing depends on the value
-  return Math.min(RETRY_BASE_MS * 2 ** attempt, RETRY_MAX_MS) * (0.5 + Math.random() / 2);
+  return Math.min(RETRY_BASE_MS * 2 ** attempt, RETRY_MAX_MS) * (0.5 + Math.random() / 2); // nosemgrep: ajinabraham.njsscan.crypto.crypto_node.node_insecure_random_generator
 }
 
 function pause(milliseconds: number, signal: AbortSignal | undefined): Promise<void> {

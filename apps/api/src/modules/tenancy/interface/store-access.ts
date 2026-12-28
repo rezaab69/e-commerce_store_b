@@ -82,6 +82,7 @@ export class TenancyStoreAccess implements StoreAccess {
     route: RouteContract,
   ): Promise<Result<StoreContext, AppError>> {
     const token = bearerTokenOf(request.headers.authorization);
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether a token was sent; it is looked up by its hash
     if (token !== null) return this.#program(token, request, storeId, route);
     const user = await this.#sessions.visitor(request.headers.cookie);
     if (!user.ok) return user;

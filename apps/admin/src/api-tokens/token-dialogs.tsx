@@ -71,6 +71,7 @@ export function TokenDialog({
   const save = useMutation({
     mutationFn: async (values: TokenValues): Promise<MadeToken | null> => {
       const body = { name: values.name, permissions: [...values.permissions] };
+      // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether a token is being changed or made; compares with no secret
       if (token !== null) {
         await api.updateApiToken({ params: { storeId: store.id, apiTokenId: token.id }, body });
         return null;

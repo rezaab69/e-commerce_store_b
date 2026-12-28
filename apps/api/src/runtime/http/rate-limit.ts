@@ -108,6 +108,7 @@ export function bucketOf(
     const subject = storefront === null ? '' : `store:${storefront.storeId}|`;
     return { key: bucketKey(route, `${subject}ip:${request.ip}`), rule };
   }
+  // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether a program sent the request; compares with no secret
   if (api !== null) {
     return { key: bucketKey(route, `store:${api.storeId}|api-token:${api.tokenId}`), rule };
   }
