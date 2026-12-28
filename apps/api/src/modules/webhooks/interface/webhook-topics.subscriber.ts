@@ -1,5 +1,5 @@
 // Every event of the topic catalog (API-005): a delivery for each of the store's webhooks that want it.
-import { type EventEnvelope, WEBHOOK_TOPICS } from '@sb/contracts';
+import { type EventEnvelope, WEBHOOK_EVENTS } from '@sb/contracts';
 import { decodeTypeId, ID_PREFIXES } from '@sb/core';
 import { UnrecoverableError } from 'bullmq';
 
@@ -9,7 +9,7 @@ import type { QueueDeliveries } from '../application/queueing.ts';
 
 export class WebhookTopicsSubscriber implements EventSubscriber {
   readonly name = 'webhooks.queue_deliveries';
-  readonly events = WEBHOOK_TOPICS.map(({ event }) => event);
+  readonly events = WEBHOOK_EVENTS;
   readonly #deliveries: Pick<QueueDeliveries, 'execute'>;
   readonly #units: Pick<UnitOfWork, 'context'>;
 

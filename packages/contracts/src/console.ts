@@ -3,7 +3,7 @@
 // reads as well. Whatever changes something of a customer takes a reason, which the log keeps.
 import { z } from 'zod';
 
-import { EmailAddress, UserId } from './auth.ts';
+import { UserId } from './auth.ts';
 import { SUBSCRIPTION_STATUSES } from './billing.ts';
 import {
   ENTITLEMENT_KEYS,
@@ -18,6 +18,7 @@ import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import { SUPPORT_ACCESS_MAX_MINUTES } from './support-access.ts';
 import { OrganizationId, STORE_STATUSES, StoreId } from './tenancy.ts';
+import { ABUSE_REPORT_CATEGORIES, AbuseReportRequest } from './trust.ts';
 
 const EVERYBODY = ['support', 'finance', 'trust_safety', 'admin'] as const;
 
@@ -480,30 +481,11 @@ export const endImpersonation = defineRoute({
 
 export const AbuseReportId = typeIdSchema('abuseReport');
 
-export const ABUSE_REPORT_CATEGORIES = [
-  'fraud',
-  'counterfeit',
-  'intellectual_property',
-  'prohibited_goods',
-  'illegal_content',
-  'phishing',
-  'spam',
-  'other',
-] as const;
-
 const ABUSE_REPORT_SOURCES = ['staff', 'public', 'signal'] as const;
 
 export const ABUSE_REPORT_STATUSES = ['open', 'reviewing', 'resolved'] as const;
 
 export const ABUSE_REPORT_OUTCOMES = ['dismissed', 'warned', 'suspended', 'closed'] as const;
-
-/** What somebody says about a store, whoever writes it down. */
-export const AbuseReportRequest = z.object({
-  category: z.enum(ABUSE_REPORT_CATEGORIES),
-  url: z.url({ protocol: /^https?$/ }).max(2000),
-  details: z.string().trim().min(1).max(5000),
-  reporterEmail: EmailAddress.nullable().default(null),
-});
 
 export const AbuseReport = z
   .object({

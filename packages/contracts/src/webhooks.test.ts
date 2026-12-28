@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { EVENT_CATALOG } from './events/index.ts';
 import { isApiTokenPermission } from './permissions.ts';
 import { acceptsApiToken, storeScopeOf } from './route.ts';
+import { WEBHOOK_EVENTS } from './webhook-events.ts';
 import {
   CreateWebhookRequest,
   UpdateWebhookRequest,
@@ -20,11 +20,11 @@ const REQUEST = {
 
 describe('the topic catalog (API-005)', () => {
   it('holds events of the platform, each once, with what reading them needs', () => {
-    const events = new Set(EVENT_CATALOG.map(({ type }) => type));
     expect(new Set(WEBHOOK_TOPIC_NAMES).size).toBe(WEBHOOK_TOPICS.length);
-    for (const { event, permission } of WEBHOOK_TOPICS) {
-      expect(events.has(event.type), event.type).toBe(true);
-      expect(isApiTokenPermission(permission), event.type).toBe(true);
+    // One definition for each, so a second version of an event has to be thought about here.
+    expect(WEBHOOK_EVENTS.map(({ type }) => type)).toEqual(WEBHOOK_TOPIC_NAMES);
+    for (const { topic, permission } of WEBHOOK_TOPICS) {
+      expect(isApiTokenPermission(permission), topic).toBe(true);
     }
     expect(WEBHOOK_TOPIC_NAMES).not.toContain(WEBHOOK_TEST_TOPIC);
   });

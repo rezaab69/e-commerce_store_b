@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import { WEBHOOK_TOPICS } from '@sb/contracts';
+import { WEBHOOK_EVENTS } from '@sb/contracts';
 
 import { type Article, parseArticle } from '../help/markdown.ts';
 
@@ -29,9 +29,9 @@ const API_ADDRESS = '{API_URL}';
 /** Stands for the topic catalog of webhooks, which the contracts know. */
 const TOPICS = '{WEBHOOK_TOPICS}';
 
-const topicList = WEBHOOK_TOPICS.map(
-  ({ event }) =>
-    `- \`${event.type}\`: ${Object.keys(event.data.shape)
+const topicList = WEBHOOK_EVENTS.map(
+  ({ type, data }) =>
+    `- \`${type}\`: ${Object.keys(data.shape)
       .map((field) => `\`${field}\``)
       .join(', ')}`,
 ).join('\n');

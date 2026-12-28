@@ -157,18 +157,18 @@ function TopicPicker({
         </p>
       )}
       <div className="grid max-h-72 gap-2 overflow-y-auto rounded-md border border-border p-3 sm:grid-cols-2">
-        {WEBHOOK_TOPICS.map(({ event: { type }, permission }) => (
-          <span key={type} className="flex items-center gap-2">
+        {WEBHOOK_TOPICS.map(({ topic, permission }) => (
+          <span key={topic} className="flex items-center gap-2">
             <Checkbox
-              id={`${id}-${type}`}
-              disabled={!can(store, permission) && !initial.includes(type)}
-              checked={value.includes(type)}
+              id={`${id}-${topic}`}
+              disabled={!can(store, permission) && !initial.includes(topic)}
+              checked={value.includes(topic)}
               onChange={({ target: { checked } }) => {
-                onChange(checked ? [...value, type] : value.filter((topic) => topic !== type));
+                onChange(checked ? [...value, topic] : value.filter((chosen) => chosen !== topic));
               }}
             />
-            <Label htmlFor={`${id}-${type}`} className="font-normal">
-              {nameOf(type)}
+            <Label htmlFor={`${id}-${topic}`} className="font-normal">
+              {nameOf(topic)}
             </Label>
           </span>
         ))}

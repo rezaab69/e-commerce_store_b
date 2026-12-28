@@ -230,7 +230,7 @@ function mayRead(
   topics: readonly string[],
 ): Awaited<Outcome<void>> {
   const missing = WEBHOOK_TOPICS.find(
-    ({ event, permission }) => topics.includes(event.type) && !permissions.has(permission),
+    ({ topic, permission }) => topics.includes(topic) && !permissions.has(permission),
   );
   return missing === undefined
     ? ok(undefined)

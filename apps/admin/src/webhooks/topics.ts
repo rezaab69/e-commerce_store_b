@@ -1,4 +1,4 @@
-import { WEBHOOK_TEST_TOPIC, WEBHOOK_TOPICS } from '@sb/contracts';
+import { WEBHOOK_TEST_TOPIC, WEBHOOK_TOPIC_NAMES } from '@sb/contracts';
 import type { Messages } from '@sb/i18n';
 import { useTranslations } from 'use-intl';
 
@@ -8,7 +8,7 @@ type TopicKey = keyof Messages['admin']['webhooks']['topicNames'];
 const keyOf = (topic: string): string =>
   topic.replaceAll(/[._]([a-z])/g, (_, letter: string) => letter.toUpperCase());
 
-const KNOWN: ReadonlySet<string> = new Set(WEBHOOK_TOPICS.map(({ event }) => event.type));
+const KNOWN: ReadonlySet<string> = new Set(WEBHOOK_TOPIC_NAMES);
 
 /** What a topic is called; one of a later version of the platform by its own name. */
 export function useTopicName(): (topic: string) => string {

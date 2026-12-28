@@ -4,37 +4,6 @@
 // any delivery can be sent again. The payload is the event's envelope (`eventEnvelopeSchema`).
 import { z } from 'zod';
 
-import type { EventDefinition } from './events/envelope.ts';
-import {
-  articleChanged,
-  blogChanged,
-  checkoutAbandoned,
-  collectionCreated,
-  collectionDeleted,
-  collectionUpdated,
-  customerCreated,
-  customerUpdated,
-  fulfillmentUpdated,
-  inventoryLevelChanged,
-  menuCreated,
-  menuDeleted,
-  menuUpdated,
-  orderCancelled,
-  orderFulfilled,
-  orderPaid,
-  orderPlaced,
-  orderRefunded,
-  orderUpdated,
-  pageCreated,
-  pageDeleted,
-  pageUpdated,
-  productCreated,
-  productDeleted,
-  productUpdated,
-  reviewChanged,
-  storeUpdated,
-  themePublished,
-} from './events/catalog.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery } from './list.ts';
 import type { ApiTokenPermission } from './permissions.ts';
@@ -49,7 +18,8 @@ const WebhookDeliveryId = typeIdSchema('webhookDelivery');
 
 /** An event programs outside may hear of, and what a program must be allowed to read for it. */
 export interface WebhookTopic {
-  readonly event: EventDefinition;
+  /** The event's type; `WEBHOOK_EVENTS` has its definition. */
+  readonly topic: string;
   readonly permission: ApiTokenPermission;
 }
 
@@ -59,37 +29,37 @@ export interface WebhookTopic {
  * event is announced as any other change of the API.
  */
 export const WEBHOOK_TOPICS: readonly WebhookTopic[] = Object.freeze([
-  { event: orderPlaced, permission: 'orders:read' },
-  { event: orderPaid, permission: 'orders:read' },
-  { event: orderUpdated, permission: 'orders:read' },
-  { event: orderCancelled, permission: 'orders:read' },
-  { event: orderFulfilled, permission: 'orders:read' },
-  { event: fulfillmentUpdated, permission: 'orders:read' },
-  { event: orderRefunded, permission: 'orders:read' },
-  { event: checkoutAbandoned, permission: 'orders:read' },
-  { event: productCreated, permission: 'products:read' },
-  { event: productUpdated, permission: 'products:read' },
-  { event: productDeleted, permission: 'products:read' },
-  { event: reviewChanged, permission: 'products:read' },
-  { event: collectionCreated, permission: 'collections:read' },
-  { event: collectionUpdated, permission: 'collections:read' },
-  { event: collectionDeleted, permission: 'collections:read' },
-  { event: inventoryLevelChanged, permission: 'inventory:read' },
-  { event: customerCreated, permission: 'customers:read' },
-  { event: customerUpdated, permission: 'customers:read' },
-  { event: pageCreated, permission: 'content:read' },
-  { event: pageUpdated, permission: 'content:read' },
-  { event: pageDeleted, permission: 'content:read' },
-  { event: blogChanged, permission: 'content:read' },
-  { event: articleChanged, permission: 'content:read' },
-  { event: menuCreated, permission: 'content:read' },
-  { event: menuUpdated, permission: 'content:read' },
-  { event: menuDeleted, permission: 'content:read' },
-  { event: themePublished, permission: 'themes:read' },
-  { event: storeUpdated, permission: 'store:read' },
+  { topic: 'order.placed', permission: 'orders:read' },
+  { topic: 'order.paid', permission: 'orders:read' },
+  { topic: 'order.updated', permission: 'orders:read' },
+  { topic: 'order.cancelled', permission: 'orders:read' },
+  { topic: 'order.fulfilled', permission: 'orders:read' },
+  { topic: 'fulfillment.updated', permission: 'orders:read' },
+  { topic: 'order.refunded', permission: 'orders:read' },
+  { topic: 'checkout.abandoned', permission: 'orders:read' },
+  { topic: 'product.created', permission: 'products:read' },
+  { topic: 'product.updated', permission: 'products:read' },
+  { topic: 'product.deleted', permission: 'products:read' },
+  { topic: 'review.changed', permission: 'products:read' },
+  { topic: 'collection.created', permission: 'collections:read' },
+  { topic: 'collection.updated', permission: 'collections:read' },
+  { topic: 'collection.deleted', permission: 'collections:read' },
+  { topic: 'inventory.level_changed', permission: 'inventory:read' },
+  { topic: 'customer.created', permission: 'customers:read' },
+  { topic: 'customer.updated', permission: 'customers:read' },
+  { topic: 'page.created', permission: 'content:read' },
+  { topic: 'page.updated', permission: 'content:read' },
+  { topic: 'page.deleted', permission: 'content:read' },
+  { topic: 'blog.changed', permission: 'content:read' },
+  { topic: 'article.changed', permission: 'content:read' },
+  { topic: 'menu.created', permission: 'content:read' },
+  { topic: 'menu.updated', permission: 'content:read' },
+  { topic: 'menu.deleted', permission: 'content:read' },
+  { topic: 'theme.published', permission: 'themes:read' },
+  { topic: 'store.updated', permission: 'store:read' },
 ]);
 
-export const WEBHOOK_TOPIC_NAMES: readonly string[] = WEBHOOK_TOPICS.map(({ event }) => event.type);
+export const WEBHOOK_TOPIC_NAMES: readonly string[] = WEBHOOK_TOPICS.map(({ topic }) => topic);
 
 const TOPIC_NAMES: ReadonlySet<string> = new Set(WEBHOOK_TOPIC_NAMES);
 

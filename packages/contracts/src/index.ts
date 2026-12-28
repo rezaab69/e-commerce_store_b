@@ -537,7 +537,7 @@ export {
   SenderAddress,
   setSenderAddress,
 } from './notifications.ts';
-export { reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
+export { ABUSE_REPORT_CATEGORIES, reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
 export {
   FUNNEL_STEPS,
   type FunnelStep,
@@ -831,6 +831,7 @@ export {
   WEBHOOK_TOPICS,
   WEBHOOKS_MAX,
 } from './webhooks.ts';
+export { WEBHOOK_EVENTS } from './webhook-events.ts';
 export {
   API_SURFACE_NAMES,
   API_SURFACES,
@@ -1349,7 +1350,6 @@ export {
   startConsoleExternalSignIn,
 } from './console-account.ts';
 export {
-  ABUSE_REPORT_CATEGORIES,
   ABUSE_REPORT_OUTCOMES,
   ABUSE_REPORT_STATUSES,
   AbuseReport,
