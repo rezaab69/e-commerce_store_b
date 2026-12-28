@@ -7,6 +7,9 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['./test/setup.ts'],
+    // The rich-text editor's tests type and click letter by letter in jsdom, up to 4 s each on the
+    // pipeline's machines; under load that passes the default 5 s.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       include: ['src'],
