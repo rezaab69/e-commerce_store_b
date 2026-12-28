@@ -216,7 +216,7 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 - The major version is in the path (`/v1`). Within a major version changes are additive only: new endpoints, new optional request fields, new response fields, new enumeration values.
 - A breaking change means a new major version of that surface, running in parallel with the old one.
 - Deprecated behavior is announced in the changelog for developers, and kept for at least 12 months (NFR-MAIN-03). A contract says it with `deprecated: { since, sunset, replacedBy }`; `defineRoute` refuses a shorter time. Every answer of the route then carries `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), the OpenAPI document has `deprecated`, `x-deprecated-since`, `x-sunset` and `x-replaced-by`, and the usage of an API token marks the operations it still calls (P8-WP1).
-- Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference. A new value in a response enumeration, such as a new error `code`, is reported as a warning, not an error, so clients must accept values they do not know (`CONTRACT_DIFF_POLICY` in `tools/ci/src/policy.ts`).
+- Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference. A new value in a response enumeration, such as a new error `code`, is reported as a warning, not an error, so clients must accept values they do not know; a new response field is a warning too (`CONTRACT_DIFF_POLICY` in `tools/ci/src/policy.ts`).
 
 ## 10. Endpoint catalog
 
