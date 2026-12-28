@@ -78,6 +78,8 @@ const victim: StoreIdentifiers = {
   metafieldDefinitionId: 'mfd_victim',
   reviewId: 'rev_victim',
   apiTokenId: 'tok_victim',
+  webhookId: 'wh_victim',
+  webhookDeliveryId: 'whd_victim',
   documentType: 'invoice',
 };
 const attacker: StoreIdentifiers = {
@@ -136,6 +138,8 @@ const attacker: StoreIdentifiers = {
   metafieldDefinitionId: 'mfd_attacker',
   reviewId: 'rev_attacker',
   apiTokenId: 'tok_attacker',
+  webhookId: 'wh_attacker',
+  webhookDeliveryId: 'whd_attacker',
   documentType: 'invoice',
 };
 

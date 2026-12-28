@@ -1,5 +1,5 @@
 // The one fetcher for requests to addresses a user supplied (security §6.5; P2-WP7): images
-// imported by URL now, domain checks and webhooks later. It takes only `https` (and `http` when
+// imported by URL, and webhooks (P8-WP2). It takes only `https` (and `http` when
 // the caller allows it) on the scheme's standard port, without credentials in the URL; resolves
 // the name and refuses it when any of its addresses is not public; connects to the address it
 // checked, so DNS cannot change between the check and the connection; checks every redirect the
@@ -95,6 +95,8 @@ export interface OutboundFetcherSettings {
   readonly ports?: { readonly http: number; readonly https: number };
   /** How many redirects a request may follow. */
   readonly maxRedirects?: number;
+  /** Whether `post` takes `http` too. Tests have no certificate; the platform never sets it. */
+  readonly plainPosts?: boolean;
 }
 
 export interface OutboundFetchOptions {
@@ -106,6 +108,14 @@ export interface OutboundFetchOptions {
   readonly timeoutMs?: number;
   /** The `accept` header. */
   readonly accept?: string;
+}
+
+export interface OutboundPost {
+  readonly body: string;
+  /** Besides the length and the platform's own `user-agent`. */
+  readonly headers: Readonly<Record<string, string>>;
+  /** The time until the answer's status is there, the lookup of the name included. */
+  readonly timeoutMs: number;
 }
 
 export interface OutboundResponse {
@@ -124,12 +134,14 @@ export class OutboundFetcher {
   readonly #isAllowedAddress: (address: string) => boolean;
   readonly #ports: { readonly http: number; readonly https: number };
   readonly #maxRedirects: number;
+  readonly #plainPosts: boolean;
 
   constructor(settings: OutboundFetcherSettings = {}) {
     this.#resolve = settings.resolve ?? resolveWithDns;
     this.#isAllowedAddress = settings.isAllowedAddress ?? isPublicAddress;
     this.#ports = settings.ports ?? { http: 80, https: 443 };
     this.#maxRedirects = settings.maxRedirects ?? 5;
+    this.#plainPosts = settings.plainPosts ?? false;
   }
 
   /**
@@ -139,10 +151,13 @@ export class OutboundFetcher {
    */
   async fetch(url: string, options: OutboundFetchOptions): Promise<OutboundResponse> {
     const signal = AbortSignal.timeout(options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
-    let target = this.#checkedUrl(url, options);
+    let target = this.checkUrl(url, options);
     for (let redirects = 0; ; redirects += 1) {
       const address = await this.#checkedAddress(target.hostname);
-      const response = await this.#get(target, address, options, signal);
+      const response = await this.#send(target, address, signal, {
+        method: 'GET',
+        headers: { accept: options.accept ?? '*/*', 'accept-encoding': 'identity' },
+      });
       const location = response.headers.location;
       if (!REDIRECTS.has(response.statusCode ?? 0) || location === undefined) {
         return await this.#body(target, response, options);
@@ -151,11 +166,43 @@ export class OutboundFetcher {
       if (redirects >= this.#maxRedirects) {
         throw new OutboundRefused('redirects', 'Too many redirects');
       }
-      target = this.#checkedUrl(new URL(location, target).href, options);
+      target = this.checkUrl(new URL(location, target).href, options);
     }
   }
 
-  #checkedUrl(text: string, options: OutboundFetchOptions): URL {
+  /**
+   * POSTs to `url`, which must be `https`, and returns the status of the answer, whatever it is.
+   * The answer's body is not read, and a redirect is not followed: it is an answer like another.
+   *
+   * @throws {OutboundRefused} when the URL or an address is refused, or no answer comes in time.
+   */
+  async post(url: string, { body, headers, timeoutMs }: OutboundPost): Promise<number> {
+    const signal = AbortSignal.timeout(timeoutMs);
+    const target = this.checkUrl(url, { allowHttp: this.#plainPosts });
+    const address = await inTime(this.#checkedAddress(target.hostname), signal);
+    const content = Buffer.from(body, 'utf8');
+    const response = await this.#send(
+      target,
+      address,
+      signal,
+      { method: 'POST', headers: { ...headers, 'content-length': String(content.length) } },
+      content,
+    );
+    const status = response.statusCode ?? 0;
+    // Whatever goes wrong with the rest of the answer, or the connection's end, is nobody's concern.
+    response.on('error', () => undefined);
+    response.destroy();
+    return status;
+  }
+
+  /**
+   * What can be said of `url` without looking its name up: its scheme, port, credentials and, when
+   * its host is an address, whether that is public. A request checks again, with the name's
+   * addresses.
+   *
+   * @throws {OutboundRefused} when the URL is refused.
+   */
+  checkUrl(text: string, options: Pick<OutboundFetchOptions, 'allowHttp'> = {}): URL {
     if (!URL.canParse(text)) throw new OutboundRefused('invalid_url', 'Not a URL');
     const url = new URL(text);
     const scheme = url.protocol === 'https:' ? 'https' : url.protocol === 'http:' ? 'http' : null;
@@ -196,11 +243,12 @@ export class OutboundFetcher {
     return first;
   }
 
-  #get(
+  #send(
     url: URL,
     address: string,
-    options: OutboundFetchOptions,
     signal: AbortSignal,
+    request: { readonly method: string; readonly headers: Readonly<Record<string, string>> },
+    content?: Buffer,
   ): Promise<IncomingMessage> {
     const family = isIP(address);
     // The connection goes to the checked address, whatever the name resolves to by now.
@@ -209,15 +257,11 @@ export class OutboundFetcher {
       else callback(null, address, family);
     };
     const requestOptions: RequestOptions = {
-      method: 'GET',
+      method: request.method,
       lookup: pinned,
       agent: false,
       signal,
-      headers: {
-        accept: options.accept ?? '*/*',
-        'accept-encoding': 'identity',
-        'user-agent': 'StoreBuilder-Fetcher/1',
-      },
+      headers: { ...request.headers, 'user-agent': 'StoreBuilder-Fetcher/1' },
     };
     const send = url.protocol === 'https:' ? httpsRequest : httpRequest;
     return new Promise((resolve, reject) => {
@@ -225,7 +269,7 @@ export class OutboundFetcher {
       outgoing.on('error', (error) => {
         reject(refusalOf(error, signal));
       });
-      outgoing.end();
+      outgoing.end(content);
     });
   }
 
@@ -267,6 +311,22 @@ export class OutboundFetcher {
         });
       });
     });
+  }
+}
+
+/** `work`, or a refusal once the time is over: a lookup cannot be cancelled. */
+async function inTime<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  let stop: () => void = () => undefined;
+  const over = new Promise<never>((_resolve, reject) => {
+    stop = () => {
+      reject(new OutboundRefused('timeout', 'The request took too long'));
+    };
+    signal.addEventListener('abort', stop, { once: true });
+  });
+  try {
+    return await Promise.race([work, over]);
+  } finally {
+    signal.removeEventListener('abort', stop);
   }
 }
 

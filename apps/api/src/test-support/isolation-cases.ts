@@ -91,6 +91,8 @@ const FIXTURE_IDENTIFIERS = [
   'metafieldDefinitionId',
   'reviewId',
   'apiTokenId',
+  'webhookId',
+  'webhookDeliveryId',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

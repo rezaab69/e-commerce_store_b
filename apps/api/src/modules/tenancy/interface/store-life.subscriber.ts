@@ -5,6 +5,7 @@ import {
   storeStatusChanged,
   subscriptionChanged,
   subscriptionReminderDue,
+  webhookDisabled,
 } from '@sb/contracts';
 import { decodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import type { z } from 'zod';
@@ -38,7 +39,7 @@ export class SubscriptionStatusSubscriber implements EventSubscriber {
 
 export class StoreNoticeSubscriber implements EventSubscriber {
   readonly name = 'tenancy.store_notices';
-  readonly events = [subscriptionReminderDue, storeStatusChanged];
+  readonly events = [subscriptionReminderDue, storeStatusChanged, webhookDisabled];
   readonly #queue: JobQueue;
 
   constructor(queue: JobQueue) {
@@ -61,6 +62,10 @@ export class StoreNoticeSubscriber implements EventSubscriber {
     if (event.type === subscriptionReminderDue.type) {
       const { date, kind, plan } = subscriptionReminderDue.data.parse(event.data);
       return { date, kind, plan };
+    }
+    if (event.type === webhookDisabled.type) {
+      const { failingSince, host, name } = webhookDisabled.data.parse(event.data);
+      return { date: failingSince, kind: 'webhook_off', plan: '', webhook: { name, host } };
     }
     const { to } = storeStatusChanged.data.parse(event.data);
     return to === 'closed' ? { date: event.occurredAt, kind: 'closed', plan: '' } : null;

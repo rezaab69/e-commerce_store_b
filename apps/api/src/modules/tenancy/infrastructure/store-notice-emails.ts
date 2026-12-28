@@ -24,6 +24,7 @@ export const storeNoticeJob = defineJob({
     kind: z.enum(STORE_NOTICES),
     plan: z.string(),
     date: z.iso.datetime(),
+    webhook: z.object({ name: z.string(), host: z.string() }).optional(),
   }),
 });
 
@@ -35,6 +36,7 @@ const TEXTS = {
   last_warning: 'lastWarning',
   stopped: 'stopped',
   closed: 'closed',
+  webhook_off: 'webhookOff',
 } as const satisfies Record<StoreNoticeKind, string>;
 
 export class LocalizedStoreNoticeSender implements StoreNoticeSender {
@@ -52,6 +54,8 @@ export class LocalizedStoreNoticeSender implements StoreNoticeSender {
     const values = {
       storeName: email.storeName,
       plan: email.plan,
+      webhook: email.webhook?.name ?? '',
+      host: email.webhook?.host ?? '',
       date: createFormatters({ locale, timeZone: email.timezone }).date(email.date, 'long'),
       productName: messages.admin.shell.productName,
     };
@@ -74,5 +78,9 @@ export function adminStoreLinks(adminUrl: string): NoticeDependencies['links'] {
   const base = adminUrl.replace(/\/+$/, '');
   const home = (storeId: Uuid): string =>
     `${base}/stores/${encodeTypeId(ID_PREFIXES.store, storeId)}`;
-  return { home, plan: (storeId) => `${home(storeId)}/settings/plan` };
+  return {
+    home,
+    plan: (storeId) => `${home(storeId)}/settings/plan`,
+    webhooks: (storeId) => `${home(storeId)}/settings/webhooks`,
+  };
 }

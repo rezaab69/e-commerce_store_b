@@ -21,6 +21,7 @@ export const QUEUE_NAMES = [
   'scheduled',
   'search-index',
   'storefront-cache',
+  'webhooks-out',
   'sample',
 ] as const;
 

@@ -70,6 +70,8 @@ export const DELETED_TABLES = Object.freeze([
   'customers',
   'media',
   'products',
+  'webhook_deliveries',
+  'webhooks',
 ] as const);
 
 /**

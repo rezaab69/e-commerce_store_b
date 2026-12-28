@@ -25,6 +25,7 @@ describe('LocalizedStoreNoticeSender (P7.3.2)', () => {
       locale: 'en',
       storeName: 'Northwind <Lamps>',
       plan: 'Growth',
+      webhook: { name: 'ERP', host: 'erp.example.com' },
       // The next day where the store is.
       date: new Date('2027-01-10T23:30:00.000Z'),
       timezone: 'Asia/Tehran',
@@ -38,6 +39,7 @@ describe('LocalizedStoreNoticeSender (P7.3.2)', () => {
       /https:\/\/admin\.example\.com\/stores\/store_\w+\/settings\/plan/,
     );
     expect(message?.text).not.toMatch(/[{}]/);
+    if (kind === 'webhook_off') expect(message?.text).toContain('erp.example.com');
     if (kind !== 'stopped') expect(message?.text).toContain('January 11, 2027');
   });
 });

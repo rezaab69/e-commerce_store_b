@@ -3,6 +3,7 @@ import {
   storeStatusChanged,
   subscriptionChanged,
   subscriptionReminderDue,
+  webhookDisabled,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -40,7 +41,27 @@ describe('the life of a store in the worker (P7-WP3)', () => {
     await subscriber.handle(event(storeStatusChanged.type, { from: 'active', to: 'closed' }));
     await subscriber.handle(event(storeStatusChanged.type, { from: 'active', to: 'past_due' }));
 
-    expect(add).toHaveBeenCalledTimes(2);
+    await subscriber.handle(
+      event(webhookDisabled.type, {
+        webhookId: encodeTypeId(ID_PREFIXES.webhook, STORE),
+        name: 'ERP',
+        host: 'erp.example.com',
+        failingSince: AT,
+      }),
+    );
+
+    expect(add).toHaveBeenCalledTimes(3);
+    expect(add).toHaveBeenLastCalledWith(
+      'email.store_notice',
+      {
+        storeId: STORE,
+        kind: 'webhook_off',
+        plan: '',
+        date: AT,
+        webhook: { name: 'ERP', host: 'erp.example.com' },
+      },
+      expect.anything(),
+    );
     expect(add).toHaveBeenNthCalledWith(
       1,
       'email.store_notice',

@@ -634,6 +634,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     metafieldDefinitionId: await metafieldOf(merchant),
     reviewId: await reviewOf(merchant, order.orderId, productId),
     apiTokenId: await apiTokenOf(merchant),
+    ...(await webhookOf(merchant)),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
@@ -669,6 +670,41 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ...(await themeHistoryOf(merchant, published?.id ?? '')),
     key: 'index',
   };
+}
+
+/** A webhook of the store with a delivery; new ones after a route deleted them. */
+async function webhookOf(
+  merchant: Merchant,
+): Promise<{ readonly webhookId: string; readonly webhookDeliveryId: string }> {
+  const path = `/admin/v1/stores/${merchant.storeId}/webhooks`;
+  const listed = await call('GET', path, { cookie: merchant.cookie });
+  expect(listed.status, listed.text).toBe(200);
+  let webhookId = (listed.body.data as { id: string }[])[0]?.id;
+  if (webhookId === undefined) {
+    const made = await call('POST', path, {
+      cookie: merchant.cookie,
+      body: {
+        name: `Of ${merchant.storeId}`,
+        url: 'https://receiver.example/hooks',
+        topics: ['product.updated'],
+      },
+    });
+    expect(made.status, made.text).toBe(201);
+    webhookId = (made.body.webhook as { id: string }).id;
+  }
+  const deliveries = await call('GET', `${path}/${webhookId}/deliveries`, {
+    cookie: merchant.cookie,
+  });
+  const [delivery] = deliveries.body.data as { id: string }[];
+  if (delivery !== undefined) return { webhookId, webhookDeliveryId: delivery.id };
+  // Without a worker nothing is sent; a route may have switched the webhook off.
+  await call('PATCH', `${path}/${webhookId}`, {
+    cookie: merchant.cookie,
+    body: { enabled: true },
+  });
+  const tested = await call('POST', `${path}/${webhookId}/test`, { cookie: merchant.cookie });
+  expect(tested.status, tested.text).toBe(202);
+  return { webhookId, webhookDeliveryId: String(tested.body.id) };
 }
 
 /** An API token of the store; a new one after a route revoked it. */

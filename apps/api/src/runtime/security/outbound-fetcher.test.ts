@@ -94,6 +94,7 @@ describe('fetching (against a local server, with a test policy)', () => {
   let port = 0;
   const hits: string[] = [];
   const LOCAL = '127.0.0.1';
+  let posted: unknown;
 
   function respond(request: IncomingMessage, response: ServerResponse): void {
     const path = request.url ?? '/';
@@ -126,6 +127,19 @@ describe('fetching (against a local server, with a test policy)', () => {
         response.write(Buffer.alloc(600));
         response.end(Buffer.alloc(600));
         return;
+      case '/echo': {
+        const parts: Buffer[] = [];
+        request.on('data', (part: Buffer) => parts.push(part));
+        request.on('end', () => {
+          posted = {
+            body: Buffer.concat(parts).toString('utf8'),
+            length: request.headers['content-length'],
+            mine: request.headers['x-mine'],
+          };
+          response.writeHead(204).end();
+        });
+        return;
+      }
       case '/missing':
         response.writeHead(404).end();
         return;
@@ -233,5 +247,41 @@ describe('fetching (against a local server, with a test policy)', () => {
         fetcher().fetch(url('/slow'), { allowHttp: true, maxBytes: 64, timeoutMs: 200 }),
       ),
     ).toBe('timeout');
+  });
+
+  describe('posting (P8-WP2)', () => {
+    const post = (path: string, plainPosts = true, resolve = namesOf) =>
+      new OutboundFetcher({
+        resolve,
+        isAllowedAddress: (address) => address === LOCAL || isPublicAddress(address),
+        ports: { http: port, https: 443 },
+        plainPosts,
+      }).post(url(path), { body: '{"é":1}', headers: { 'x-mine': 'yes' }, timeoutMs: 300 });
+
+    it('sends the body and answers the status, whatever it is', async () => {
+      expect(await post('/echo')).toBe(204);
+      expect(posted).toEqual({ body: '{"é":1}', length: '8', mine: 'yes' });
+      expect(await post('/missing')).toBe(404);
+    });
+
+    it('follows no redirect', async () => {
+      hits.length = 0;
+      expect(await post('/to-image')).toBe(302);
+      expect(hits).toEqual(['/to-image']);
+    });
+
+    it('takes https alone, and no name with a private address', async () => {
+      expect(await refusalOf(post('/echo', false))).toBe('scheme');
+      expect(await refusalOf(post('/echo', true, () => Promise.resolve(['10.0.0.7'])))).toBe(
+        'address',
+      );
+    });
+
+    it('gives up when neither the server nor the name server answers in time', async () => {
+      expect(await refusalOf(post('/slow'))).toBe('timeout');
+      expect(await refusalOf(post('/echo', true, () => new Promise(() => undefined)))).toBe(
+        'timeout',
+      );
+    });
   });
 });
