@@ -4,6 +4,7 @@
 // `platform.drop_monthly_partitions`, which refuses to drop anything recent. What modules
 // delete by themselves is in the table of security §9.
 import { Inject, Injectable } from '@nestjs/common';
+import { API_TOKEN_USAGE_DAYS } from '@sb/contracts';
 import type { Clock } from '@sb/core';
 import type { SystemDatabase } from '@sb/db/system';
 import { type SQL, sql } from 'drizzle-orm';
@@ -48,6 +49,8 @@ const EXPIRING_ROWS = Object.freeze([
   { table: 'platform.waitlist', since: 'coalesce(invited_at, asked_at)', days: 365 },
   // Longer than an event can be delivered again, or a subscriber would handle it twice.
   { table: 'platform.processed_events', since: 'processed_at', days: 90 },
+  // What `API_TOKEN_USAGE_DAYS` promises, with the day itself.
+  { table: 'tenant.api_token_usage', since: 'day', days: API_TOKEN_USAGE_DAYS + 1 },
   { table: 'tenant.preview_links', since: 'coalesce(revoked_at, expires_at)', days: 30 },
 ] as const);
 

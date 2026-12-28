@@ -17,7 +17,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
-import { liftStaffLimit } from '../test/staff-limit.ts';
+import { liftStaffLimit, setApiAccess } from '../test/staff-limit.ts';
 
 type Reply = Awaited<ReturnType<Harness['call']>>;
 
@@ -30,6 +30,7 @@ beforeAll(async () => {
   harness = await startHarness();
   merchant = await harness.merchantWithStore('audited');
   await liftStaffLimit(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
+  await setApiAccess(harness.api, harness.env.SYSTEM_DATABASE_URL ?? '', merchant.storeUuid);
 });
 
 afterAll(async () => {
@@ -95,6 +96,20 @@ async function product(): Promise<{ id: string; version: number }> {
 }
 
 /** A fresh manual collection of the merchant's store. */
+function createApiToken() {
+  return as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/api-tokens`, {
+    name: 'Audited sync',
+    permissions: ['products:read'],
+  });
+}
+
+async function actOnApiToken(method: string, suffix: string, body?: object) {
+  const made = await createApiToken();
+  const { id } = made.body.token as { id: string };
+  const path = `/admin/v1/stores/${merchant.storeId}/api-tokens/${id}${suffix}`;
+  return as(merchant.cookie)(method, path, body);
+}
+
 /** A new export, queued; or a new import waiting for its file. */
 async function bulkJob(kind: 'product_export' | 'product_import'): Promise<{ id: string }> {
   const created = await harness.call('POST', `/admin/v1/stores/${merchant.storeId}/bulk-jobs`, {
@@ -760,6 +775,10 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       `/admin/v1/stores/${merchant.storeId}/publishable-keys/${String(body.id)}`,
     );
   },
+  createApiToken: () => createApiToken(),
+  updateApiToken: () => actOnApiToken('PATCH', '', { name: 'Audited' }),
+  rotateApiToken: () => actOnApiToken('POST', '/rotate', { overlapHours: 0 }),
+  revokeApiToken: () => actOnApiToken('DELETE', ''),
   acceptAgreements: async () => {
     const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
     const [agreement] = body.agreements as object[];

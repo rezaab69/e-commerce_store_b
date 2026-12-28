@@ -20,6 +20,7 @@ import {
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { EntitlementsService } from '../../billing/index.ts';
 import type { MediaAccess, MediaView } from '../../media/index.ts';
 import type {
@@ -54,10 +55,7 @@ export class OutboxProductEvents implements ProductEvents {
     const common = {
       aggregateId: product.id,
       storeId: context.storeId,
-      actor:
-        context.actor.kind === 'user'
-          ? ({ type: 'user', id: context.actor.userId } as const)
-          : ({ type: 'system', id: null } as const),
+      actor: recordedActor(context.actor),
       occurredAt,
     };
     const productId = encodeTypeId(ID_PREFIXES.product, product.id);
@@ -100,10 +98,7 @@ export class OutboxCollectionEvents implements CollectionEvents {
       aggregateId: collection.id,
       storeId: context.storeId,
       // The merchant who acted; the worker's matching is the system's.
-      actor:
-        context.actor.kind === 'user'
-          ? { type: 'user', id: context.actor.userId }
-          : { type: 'system', id: null },
+      actor: recordedActor(context.actor),
       occurredAt,
       data: {
         collectionId: encodeTypeId(ID_PREFIXES.collection, collection.id),

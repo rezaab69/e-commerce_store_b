@@ -261,6 +261,31 @@ describe('buildOpenApiDocument', () => {
 });
 
 // They describe every route there is, which takes seconds on a busy machine.
+describe('what a public document says', { timeout: 30_000 }, () => {
+  const documents = buildOpenApiDocuments(ROUTE_CONTRACTS, { version: '1' });
+
+  it('names no requirement, work package or specification of ours', () => {
+    const { admin, storefront } = documents;
+    const texts = JSON.stringify([admin, storefront], (key, value: unknown) =>
+      key === 'examples' || key === 'pattern' ? undefined : value,
+    );
+    expect(
+      texts.match(/[^"]{0,40}(?:\b[A-Z]{2,4}-\d{3}\b|\bP\d+-WP\d+|\bADR-\d+| §\d)[^"]{0,20}/g) ??
+        [],
+    ).toEqual([]);
+  });
+
+  it('says how a program proves itself on each surface', () => {
+    expect(documents.storefront).toMatchObject({
+      components: { securitySchemes: { publishableKey: { in: 'header' } } },
+      paths: { '/storefront/v1/store': { get: { security: [{ publishableKey: [] }] } } },
+    });
+    expect(documents.admin).toMatchObject({
+      components: { securitySchemes: { apiToken: { scheme: 'bearer' } } },
+    });
+  });
+});
+
 describe('buildOpenApiDocuments', { timeout: 30_000 }, () => {
   it('builds one document per surface that has routes', () => {
     const documents = buildOpenApiDocuments([...ROUTE_CONTRACTS, updateSettings], options);

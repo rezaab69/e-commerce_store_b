@@ -32,6 +32,10 @@
       "entry": ["playwright.visual.config.ts", "visual/*.visual.ts", "quality/*.quality.ts"],
       "ignore": ["load/*.k6.js"]
     },
+    "packages/sdk": {
+      "entry": ["examples/*.ts"],
+      "project": ["src/**/*.ts", "scripts/**/*.ts", "examples/**/*.ts"]
+    },
     "packages/theme-sdk": {
       "entry": ["src/**/*.test-d.ts"],
       "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]

@@ -10,7 +10,10 @@ import type { Block } from './markdown.ts';
 
 const linksOf = (blocks: readonly Block[]): string[] =>
   blocks
-    .flatMap((block) => (block.kind === 'list' ? block.items.flat() : block.content))
+    .flatMap((block) => {
+      if (block.kind === 'list') return block.items.flat();
+      return block.kind === 'paragraph' ? block.content : [];
+    })
     .flatMap((part) => (part.kind === 'link' ? [part.href] : []));
 
 describe('the help center', () => {
@@ -38,7 +41,7 @@ describe('the help center', () => {
       for (const [slug, article] of source ?? []) {
         const other = translated.get(slug)?.blocks ?? [];
         const shape = (blocks: readonly Block[]) =>
-          blocks.map((block) => (block.kind === 'list' ? block.items.length : 'paragraph'));
+          blocks.map((block) => (block.kind === 'list' ? block.items.length : block.kind));
         expect(shape(other), slug).toEqual(shape(article.blocks));
         expect(linksOf(other).sort(), slug).toEqual(linksOf(article.blocks).sort());
       }

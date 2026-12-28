@@ -15,6 +15,7 @@ import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { ContactDependencies } from '../application/contact.ts';
 import type { ContentEvents } from '../application/pages.ts';
 import type { RedirectDependencies } from '../application/redirects.ts';
@@ -34,8 +35,7 @@ function recorder(units: UnitOfWork) {
     await recordEvent(transaction, definition, {
       aggregateId,
       storeId,
-      actor:
-        actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+      actor: recordedActor(actor),
       occurredAt,
       data,
     });

@@ -13,6 +13,8 @@ const webEnvSchema = z.object({
   /** This site's own origin, for canonical addresses. */
   WEB_URL: web,
   API_URL: web,
+  /** Where programs reach the API, for the developers' pages, when that is another address. */
+  PUBLIC_API_URL: web.optional(),
   /** Where people sign up and sign in. */
   ADMIN_URL: web,
   /** The stores domain itself, where the storefront shows the demos of themes. */
@@ -50,3 +52,10 @@ export function webEnv(): WebEnv {
   loaded ??= loadWebEnv(process.env);
   return loaded;
 }
+
+/** Where merchants' programs reach the API, which may be under a path; without a slash at the end. */
+export const apiAddressOf = ({
+  API_URL,
+  PUBLIC_API_URL,
+}: Pick<WebEnv, 'API_URL' | 'PUBLIC_API_URL'>): string =>
+  new URL(PUBLIC_API_URL ?? API_URL).href.replace(/\/$/, '');

@@ -17,6 +17,7 @@ import {
 } from '@sb/contracts';
 import type { Clock } from '@sb/core';
 
+import { type ApiClient, bearerTokenOf } from '../tenant/api-clients.ts';
 import type { StorefrontClient } from '../tenant/storefront-context.ts';
 import { sessionTokenOf } from './session-token.ts';
 import {
@@ -74,14 +75,15 @@ export interface LimitedRequest {
   readonly ip: string;
   readonly headers: {
     readonly cookie?: string | undefined;
+    readonly authorization?: string | undefined;
     readonly [SHOPPER_IP_HEADER]?: string | string[] | undefined;
   };
   readonly params: unknown;
 }
 
 /**
- * The bucket a request draws from, or `null` when its route is not limited. The client is the
- * session (per session) or, without one, the address (per IP); a route of a store has a bucket per
+ * The bucket a request draws from, or `null` when its route is not limited. The client is the API
+ * token this process knows (`api`), the session (per session) or, without one, the address (per IP); a route of a store has a bucket per
  * store and client, so that a client busy in one store does not slow it in another. Keys are
  * hashed: Valkey holds no address, token or store identifier.
  *
@@ -94,6 +96,7 @@ export function bucketOf(
   route: RouteContract,
   request: LimitedRequest,
   storefront: StorefrontClient | null = null,
+  api: ApiClient | null = null,
 ): { readonly key: string; readonly rule: TokenBucketRule } | null {
   const rule = RATE_LIMIT_RULES[route.surface];
   if (rule === undefined || !isRateLimited(route)) return null;
@@ -105,7 +108,15 @@ export function bucketOf(
     const subject = storefront === null ? '' : `store:${storefront.storeId}|`;
     return { key: bucketKey(route, `${subject}ip:${request.ip}`), rule };
   }
-  const token = sessionTokenOf(request.headers.cookie, route.surface);
+  // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- whether a program sent the request; compares with no secret
+  if (api !== null) {
+    return { key: bucketKey(route, `store:${api.storeId}|api-token:${api.tokenId}`), rule };
+  }
+  // A cookie beside a token opens nothing, so it is not the client either.
+  const token =
+    bearerTokenOf(request.headers.authorization) === null || storeScopeOf(route) !== 'store-path'
+      ? sessionTokenOf(request.headers.cookie, route.surface)
+      : undefined;
   const client = token === undefined ? `ip:${request.ip}` : `session:${token}`;
   const storeId =
     storeScopeOf(route) === 'store-path' && typeof request.params === 'object'

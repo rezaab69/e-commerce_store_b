@@ -47,7 +47,15 @@ export const CONTENTS: Readonly<Record<HelpCategory, readonly HelpArticle[]>> = 
     'abandoned-checkouts',
   ],
   customers: ['customers', 'segments', 'personal-data', 'emails', 'analytics'],
-  account: ['staff', 'account-security', 'audit-log', 'close-or-export', 'headless', 'get-help'],
+  account: [
+    'staff',
+    'account-security',
+    'audit-log',
+    'close-or-export',
+    'headless',
+    'api-tokens',
+    'get-help',
+  ],
 });
 
 export const categoryOf = (slug: HelpArticle): HelpCategory =>

@@ -135,7 +135,8 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `analytics` | Data | Event ingestion, rollups, reports, records of cookie consent | — |
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces, and the audit log through the audit module's | `bulk_job.finished` (planned) |
-| `webhooks`, `apps` (P8) | Both | Outbound webhooks; API clients, OAuth, tokens | — |
+| `apps` | Data | API tokens of a store, their admission and usage (P8-WP1); OAuth apps come with P8-WP3 | — |
+| `webhooks` (P8) | Both | Outbound webhooks | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
 
@@ -165,7 +166,7 @@ modules/catalog/
    checkout → orders                                   orchestration
    cart                                                uses catalog, inventory, discounts, shipping, tax, customers
    catalog · inventory · customers · discounts · shipping · tax · payments · content · themes · media
-   identity · tenancy · domains · billing · platform · audit
+   identity · tenancy · domains · billing · platform · audit · apps
    core · contracts                                    shared kernel
    ```
 

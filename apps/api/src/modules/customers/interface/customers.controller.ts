@@ -32,7 +32,7 @@ import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
-import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { recordedActor, type StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { IdentityAccounts } from '../../identity/index.ts';
 import { StoreDirectory } from '../../tenancy/index.ts';
 import { CustomerUseCases } from '../application/customers.ts';
@@ -204,7 +204,7 @@ export class CustomersController {
       await this.#customers.comment(
         customerUuid(params.customerId),
         body.message,
-        actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+        recordedActor(actor),
       ),
     );
     const [comment] = await this.#entries([entry]);

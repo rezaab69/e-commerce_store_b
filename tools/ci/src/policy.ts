@@ -106,5 +106,17 @@ export const CONTRACT_DIFF_POLICY: ContractDiffPolicy = {
       reason:
         'API design §9 counts a new enumeration value as additive; a new error code such as precondition_required must not need a new major version.',
     },
+    {
+      rule: 'response-required-property-added',
+      reason:
+        'API design §9 counts new response fields as additive, those that are always there included.',
+    },
+    {
+      // Only for the change that adds P8-WP1. Remove it once that is on main: from then on this rule
+      // finds a route that really stops being public.
+      rule: 'api-security-anonymous-access-removed',
+      reason:
+        'Until P8-WP1 the documents did not say that a credential is needed, which every one of these routes always asked for.',
+    },
   ],
 };

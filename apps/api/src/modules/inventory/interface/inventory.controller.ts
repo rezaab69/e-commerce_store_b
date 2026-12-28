@@ -17,7 +17,7 @@ import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
-import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { recordedActor, type StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { InventoryUseCases, LabelledLevel, LevelView } from '../application/inventory.ts';
 import type { InventoryActor, LocationRecord, MovementRecord } from '../application/ports.ts';
 import { INVENTORY_USE_CASES } from '../inventory.tokens.ts';
@@ -53,9 +53,7 @@ function optionalUuidOf(entity: Entity, id: string | undefined): Uuid | null {
 }
 
 function actorOf(store: StoreContext): InventoryActor {
-  return store.actor.kind === 'user'
-    ? { type: 'user', id: store.actor.userId }
-    : { type: 'system', id: null };
+  return recordedActor(store.actor);
 }
 
 function locationBody(location: LocationRecord): LocationBody {
@@ -97,7 +95,7 @@ function levelListItemBody(level: LabelledLevel): LevelListItemBody {
 const ACTOR_PREFIXES = {
   user: ID_PREFIXES.user,
   shopper: ID_PREFIXES.customer,
-  app: ID_PREFIXES.app,
+  app: ID_PREFIXES.apiToken,
 } as const;
 
 function movementBody(movement: MovementRecord): MovementBody {

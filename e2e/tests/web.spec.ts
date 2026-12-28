@@ -19,6 +19,10 @@ test.describe('the platform’s site', () => {
         '/themes',
         '/help',
         '/help/products',
+        '/developers',
+        '/developers/getting-started',
+        '/developers/reference/admin',
+        '/developers/reference/admin/updateProduct',
         '/legal/terms',
       ]) {
         const response = await page.goto(
@@ -55,5 +59,22 @@ test.describe('the platform’s site', () => {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(/refund/i);
     const missing = await page.goto(`${WEB_URL}/help/no-such-article`);
     expect(missing?.status()).toBe(404);
+  });
+
+  // P8.1.2: what a developer needs, from the foot of any page.
+  test('leads a developer to an operation and the document behind it', async ({
+    page,
+    request,
+  }) => {
+    await page.goto(WEB_URL);
+    await page.getByRole('contentinfo').getByRole('link', { name: 'Developers' }).click();
+    await page.getByRole('link', { name: 'Admin API' }).click();
+    await page.getByRole('link', { name: 'Create a product' }).click();
+    await expect(page.getByText('products:write')).toBeVisible();
+    const document = await request.get(`${WEB_URL}/developers-openapi/admin`);
+    expect(await document.json()).toMatchObject({
+      openapi: expect.stringMatching(/^3\.1\./),
+      paths: { '/admin/v1/stores/{storeId}/products': {} },
+    });
   });
 });

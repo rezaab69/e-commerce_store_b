@@ -28,7 +28,7 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 0 | Not started |
+| P8 | Extensibility and ecosystem | 7 | 0 | In progress: P8-WP1 is built; the SDK waits for the owner to publish it |
 | | **Total** | **82** | **56** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
@@ -2584,12 +2584,22 @@ Goal: others extend the platform — integrations, apps, themes. Gate: **M4 Ecos
 
 **Covers:** API-004, API-007 · **Depends on:** P7 · **Spec:** [API design §4, §9, §12][api]
 
-- [ ] P8.1.1 — Store-scoped API tokens with permissions, rotation and last-used tracking
-- [ ] P8.1.2 — Developer portal: reference from OpenAPI, guides, changelog
-- [ ] P8.1.3 — Deprecation mechanics: `Deprecation` and `Sunset` headers; usage reports per client
-- [ ] P8.1.4 — Rate limits and usage analytics per token
+- [x] P8.1.1 — Store-scoped API tokens with permissions, rotation and last-used tracking
+- [x] P8.1.2 — Developer portal: reference from OpenAPI, guides, changelog
+- [x] P8.1.3 — Deprecation mechanics: `Deprecation` and `Sunset` headers; usage reports per client
+- [x] P8.1.4 — Rate limits and usage analytics per token
 - [ ] P8.1.5 — Published TypeScript SDKs for the Admin and Storefront APIs
-- [ ] Verify — a sample integration built only from the public documentation works end to end
+- [x] Verify — a sample integration built only from the public documentation works end to end
+
+**Notes:**
+
+- **P8.1.5 is built but not published.** `packages/sdk` has typed clients for both APIs, builds, and is tested. Publishing it needs a name on npm and an account, which are the owner's; until then the portal says to ask support for the package.
+- **Verify** is `apps/api/src/public-api.int.test.ts`: it runs the commands printed in the guide "Getting started" as they are, and the SDK's sample, a warehouse that keeps products and stock the same (`packages/sdk/examples/warehouse.ts`), as programs of their own against a running API. Both know an address, a store and a token, and nothing else.
+- [ADR-026](../adr/0026-api-tokens-belong-to-the-store.md) decides whose tokens are, what they may never do, and why the SDK has a generator of its own: `openapi-typescript` still has no release for TypeScript 6.
+- Deviation from the security document as it was: revoking a token asks for no fresh proof, so that stopping a leak never waits.
+- The guides are in English in both languages of the site; the pages around them are translated. The permission `orders:export` can be given to a token but opens nothing: no route uses it, since the order export needs `orders:read` (P6-WP7).
+- **To do once this is on `main`:** remove `api-security-anonymous-access-removed` from `CONTRACT_DIFF_POLICY` and its test. The documents now say which credential a route needs, which the comparison with the ones before takes for 313 breaking changes; no route changed what it asks for. The owner agreed to it on 2026-12-28, and to `response-required-property-added`, which stays: API design §9 counts new response fields as additive.
+- No operation is deprecated yet, so the headers, the marks in the usage and the SDK's warning are shown by tests only. A merchant sees which of their tokens call a deprecated operation; a list across all stores, for the platform, is to be made with the first deprecation.
 
 ### P8-WP2 — Webhooks
 

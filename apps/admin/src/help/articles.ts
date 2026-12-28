@@ -44,6 +44,7 @@ const PAGES: Readonly<Record<string, HelpArticle>> = {
   '/settings/taxes': 'taxes',
   '/settings/tracking': 'tracking-and-consent',
   '/settings/audit-log': 'audit-log',
+  '/settings/api-tokens': 'api-tokens',
 };
 
 export function articleFor(pathname: string): HelpArticle {

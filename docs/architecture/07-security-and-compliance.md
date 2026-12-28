@@ -77,7 +77,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | MFA per organization | Its owners and admins, who need a second factor themselves, can require one: the organization's stores then answer `mfa_enrollment_required` to anyone without, and show nothing. The account itself still opens, so that one can be set up |
 | External sign-in (P7-WP5) | One OpenID Connect provider of the platform's choice (`OIDC_*`): authorization code with PKCE, `state` and `nonce`, tied to the browser by a cookie of ten minutes. Accounts are linked by the provider's `sub`, the first time by an address the provider has verified. When the account's own address was never verified, linking replaces its password, ends its sessions and removes its second factor, since a stranger may have made it. A second factor set up here is asked for as well |
 | Sign-in history and new browsers | Every attempt on an account is kept for 90 days for its owner. A browser is known by a random cookie of 180 days (stored hashed); signing in from an unknown one, and changes to the second factor, are told by email |
-| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, API tokens (P8) and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found |
+| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, making, changing and rotating API tokens, and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found. Revoking an API token asks for none, and works in a store that is out of service, so that stopping a leak never waits |
 | Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
 
 ### 5.2 Shoppers
@@ -125,7 +125,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 
 Cookie-authenticated, state-changing requests must present an `Origin` on the allow-list **and** a custom header that browsers will not send cross-site without a successful preflight. Stores being on a different registrable domain means no merchant-controlled page is ever same-site with the admin.
 
-The API applies this to every request other than `GET` to the Auth, Admin and Platform APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` (the console's for the Platform API) and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an API token (P8) carry no cookie and will be exempt. The typed client (`packages/api-client`) sends the header.
+The API applies this to every request other than `GET` to the Auth, Admin and Platform APIs, with or without a session cookie, so that sign-in cannot be forged either: the request needs the admin's `Origin` (the console's for the Platform API) and a non-empty `X-Requested-With`, or it is refused with `403 forbidden` before its body is read. Every browser sends `Origin` with such requests. Requests with an `Authorization: Bearer` header to a route of a store are exempt (P8-WP1): a browser never adds that header by itself, and a session cookie beside it is refused with `401`. The typed client (`packages/api-client`) sends the header.
 
 The storefront's own endpoints that change a shopper's cart (P4-WP2) are on each store's host, and stores are siblings under one domain, where `SameSite` does not help. They accept a change only when the browser says it comes from the same origin: `Sec-Fetch-Site: same-origin`, or, from a browser that does not send it, an `Origin` that names the request's own host. Anything else is refused with 403 before its body is read.
 
@@ -212,6 +212,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Emailed account tokens (email verification, password reset) | 1 day after they were used or expired | Deleted nightly (`scheduled.identity_cleanup`) |
 | Shopper sign-in codes and sessions | 1 day after they end | Deleted nightly (`scheduled.customer_sign_in_cleanup`) |
 | Idempotency keys | 24 hours | Deleted |
+| Usage of API tokens, by day and operation | 90 days | Deleted nightly (`scheduled.retention`) |
 | Audit logs, of stores and of the platform | 24 months (minimum 12) | A month's partition dropped once all of it is older (`scheduled.retention`, P7-WP6). The database refuses to drop the last 12 months, whoever asks |
 | Outbox events | 30 days | A month's partition dropped once all of it is older (`scheduled.retention`); a month with an event that was never published stays |
 | Record of the events a subscriber has handled | 90 days | Deleted nightly (`scheduled.retention`) |

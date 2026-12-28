@@ -26,6 +26,7 @@ import {
   LOGGER,
   STORE_ACCESS,
 } from '../../runtime/tokens.ts';
+import { AppsModule } from '../apps/index.ts';
 import {
   BillingModule,
   BillingSubscriptions,
@@ -257,7 +258,7 @@ const closingProvider: Provider = {
 
 /** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [IdentityModule, DomainsModule, BillingModule, PlatformModule],
+  imports: [AppsModule, IdentityModule, DomainsModule, BillingModule, PlatformModule],
   controllers: [
     TenancyController,
     SettingsController,

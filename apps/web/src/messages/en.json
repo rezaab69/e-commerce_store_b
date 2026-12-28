@@ -16,7 +16,8 @@
     "support": "Write to support",
     "status": "Status of the platform",
     "report": "Report a store",
-    "rights": "© {year} {name}"
+    "rights": "© {year} {name}",
+    "developers": "Developers"
   },
   "home": {
     "metaTitle": "{name}: your own online store",
@@ -208,5 +209,36 @@
     "title": "Something went wrong",
     "text": "It is not your fault. Try again in a moment.",
     "retry": "Try again"
+  },
+  "developers": {
+    "metaTitle": "Developers",
+    "metaDescription": "Build on the APIs of {name}: guides, a reference of every operation, a changelog and a TypeScript SDK.",
+    "title": "Build with our APIs",
+    "lead": "Connect a warehouse, an accounting system or a storefront of your own. Everything the admin does goes through these APIs.",
+    "guides": "Guides",
+    "reference": "Reference",
+    "path": "Where you are",
+    "more": "More for developers",
+    "apis": {
+      "admin": "Admin API",
+      "storefront": "Storefront API"
+    },
+    "apiLeads": {
+      "admin": "Run a store from your own programs, with an API token.",
+      "storefront": "Show a store in a storefront of your own, with a publishable key."
+    },
+    "openapi": "OpenAPI 3.1 document",
+    "operations": "{count, plural, one {# operation} other {# operations}}",
+    "permission": "Permission",
+    "deprecated": "Deprecated: stops working on {day}.",
+    "replacedBy": "Use {operation} instead.",
+    "parameters": "Parameters",
+    "body": "Body",
+    "answer": "Answer: {status}",
+    "problems": "Other answers",
+    "noBody": "The answer has no body.",
+    "required": "required",
+    "language": "These pages are in English.",
+    "errors": "What the errors mean"
   }
 }

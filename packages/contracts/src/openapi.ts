@@ -3,12 +3,15 @@
 import { invariant } from '@sb/core';
 import { z } from 'zod';
 
+import { SESSION_COOKIE } from './auth.ts';
 import { CART_TOKEN_PATTERN } from './carts.ts';
 import { CUSTOMER_TOKEN_PATTERN } from './customers.ts';
 import { IDEMPOTENCY_KEY_PATTERN } from './headers.ts';
 import { PUBLISHABLE_KEY_PATTERN } from './publishable-keys.ts';
 import { isProblemSchema, Problem, PROBLEM_CONTENT_TYPE } from './problem.ts';
 import {
+  acceptsApiToken,
+  type Deprecation,
   type HttpStatus,
   idempotencyOf,
   pipelineStatusesOf,
@@ -85,12 +88,65 @@ export function buildOpenApiDocument(
   }
 
   const { title, description } = API_SURFACES[surface];
-  return {
+  return withoutReferences({
     openapi: OPENAPI_VERSION,
     info: { title: `${PRODUCT_NAME} ${title}`, version, description },
     tags: [...tags].map((name) => ({ name })),
     paths,
-    components: { schemas: schemas.finish() },
+    components: {
+      schemas: schemas.finish(),
+      ...(surface === 'admin' ? { securitySchemes: ADMIN_SECURITY_SCHEMES } : {}),
+      ...(surface === 'storefront' ? { securitySchemes: STOREFRONT_SECURITY_SCHEMES } : {}),
+    },
+  });
+}
+
+/** Where the text of a contract names our requirements and plans, which readers do not have. */
+const REFERENCES =
+  / ?\((?:(?:[A-Z]{2,4}-\d{3}|ADR-\d{3}|NFR-[A-Z0-9]+-\d+|P\d+-WP\d+|P\d+\.\d+\.\d+|(?:API design|security|storefront|commerce flows) §[\d.]+)(?:[,;] )?)+\)/g;
+
+function withoutReferences<T>(value: T, key?: string): T {
+  if (typeof value === 'string') {
+    const isText = key === 'description' || key === 'summary';
+    // Verified boundary: a string stays a string, and every other value keeps its shape.
+    return (isText ? value.replaceAll(REFERENCES, '') : value) as T;
+  }
+  if (Array.isArray(value)) return value.map((item) => withoutReferences<unknown>(item)) as T;
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([name, item]) => [name, withoutReferences<unknown>(item, name)]),
+  ) as T;
+}
+
+const ADMIN_SECURITY_SCHEMES = Object.freeze({
+  session: {
+    type: 'apiKey',
+    in: 'cookie',
+    name: SESSION_COOKIE,
+    description: 'The session of a person signed in to the admin.',
+  },
+  apiToken: {
+    type: 'http',
+    scheme: 'bearer',
+    description: 'An API token of the store, with the permission of `x-permission` (`sbt_…`).',
+  },
+});
+
+const STOREFRONT_SECURITY_SCHEMES = Object.freeze({
+  publishableKey: {
+    type: 'apiKey',
+    in: 'header',
+    name: 'X-Publishable-Key',
+    description: 'A publishable key of the store (`pk_…`). It is no secret.',
+  },
+});
+
+function deprecationOf({ since, sunset, replacedBy }: Deprecation): JsonObject {
+  return {
+    deprecated: true,
+    'x-deprecated-since': since,
+    'x-sunset': sunset,
+    ...(replacedBy === undefined ? {} : { 'x-replaced-by': replacedBy }),
   };
 }
 
@@ -154,6 +210,15 @@ function operation(
     summary: route.summary,
     ...(route.description === undefined ? {} : { description: route.description }),
     tags,
+    ...(route.deprecated === undefined ? {} : deprecationOf(route.deprecated)),
+    ...(route.surface === 'admin'
+      ? {
+          security: acceptsApiToken(route)
+            ? [{ session: [] }, { apiToken: [] }]
+            : [{ session: [] }],
+        }
+      : {}),
+    ...(route.surface === 'storefront' ? { security: [{ publishableKey: [] }] } : {}),
     // The permission the caller needs in the store (API design §5), for SDKs and reviewers.
     ...(route.permission === undefined ? {} : { 'x-permission': route.permission }),
     // The roles of platform staff that may call it (security §13).

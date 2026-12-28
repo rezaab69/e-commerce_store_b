@@ -17,7 +17,12 @@ import {
   SpanStatusCode,
   trace,
 } from '@opentelemetry/api';
-import { RATE_LIMIT_HEADERS, ROUTE_CONTRACTS, type RouteContract } from '@sb/contracts';
+import {
+  deprecationHeadersOf,
+  RATE_LIMIT_HEADERS,
+  ROUTE_CONTRACTS,
+  type RouteContract,
+} from '@sb/contracts';
 import { appError, encodeTypeId, ID_PREFIXES, type IdGenerator, InvariantError } from '@sb/core';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
@@ -26,8 +31,9 @@ import type { ApiEnv } from '../../env.ts';
 import { runWithOrigin } from '../audit/request-origin.ts';
 import { type Correlation, currentCorrelation, runWithCorrelation } from '../correlation.ts';
 import { NestPinoLogger } from '../logging/nest-logger.ts';
+import type { ApiClients } from '../tenant/api-clients.ts';
 import type { StorefrontAccess } from '../tenant/storefront-context.ts';
-import { RATE_LIMITER, STOREFRONT_ACCESS } from '../tokens.ts';
+import { API_CLIENTS, RATE_LIMITER, STOREFRONT_ACCESS } from '../tokens.ts';
 import { readPackageVersion } from '../version.ts';
 import {
   checkRequestForgery,
@@ -128,6 +134,7 @@ export async function initHttpApp(
     // Verified boundary: what the application registers for each token.
     limiter: optional(app, RATE_LIMITER) as RateLimiter | undefined,
     storefront: optional(app, STOREFRONT_ACCESS) as StorefrontAccess | undefined,
+    apiClients: optional(app, API_CLIENTS) as ApiClients | undefined,
   });
   if (options.env.APP_ENV !== 'production') {
     await registerReferenceUi(app, contracts, readPackageVersion());
@@ -165,6 +172,8 @@ interface RequestPolicies {
   readonly limiter: RateLimiter | undefined;
   /** Tells the clients of the Storefront API apart. */
   readonly storefront: StorefrontAccess | undefined;
+  /** Tells the programs with an API token apart, and counts what they call. */
+  readonly apiClients: ApiClients | undefined;
 }
 
 function setRateLimitHeaders(
@@ -186,7 +195,7 @@ function setRateLimitHeaders(
  */
 function installRequestPolicies(
   fastify: FastifyInstance,
-  { contracts, policy, limiter, storefront }: RequestPolicies,
+  { contracts, policy, limiter, storefront, apiClients }: RequestPolicies,
 ): void {
   const routes = new Map(
     contracts.map((contract) => [`${contract.method} ${toRouterPath(contract.path)}`, contract]),
@@ -207,12 +216,13 @@ function installRequestPolicies(
     const route = routeOf(request);
     void reply.headers(corsHeaders(policy, request.headers.origin, route));
     if (route === undefined) return;
+    void reply.headers(deprecationHeadersOf(route));
     const client = storefront?.identify(request) ?? null;
     const buckets =
       limiter === undefined
         ? []
         : [
-            bucketOf(route, request, client),
+            bucketOf(route, request, client, apiClients?.identify(request) ?? null),
             cartBucketOf(route, request),
             checkoutBucketOf(route, request, client),
           ];
@@ -229,6 +239,16 @@ function installRequestPolicies(
       }
     }
     checkRequestForgery(policy, route, request.headers);
+  });
+
+  // Asked again once it is answered: the first request with a token is known only now.
+  fastify.addHook('onResponse', (request, reply, done) => {
+    const route = routeOf(request);
+    const client = route === undefined ? null : (apiClients?.identify(request) ?? null);
+    if (route !== undefined && client !== null) {
+      apiClients?.record(client, route, reply.statusCode);
+    }
+    done();
   });
 
   fastify.addHook('onSend', (request, reply, payload, done) => {

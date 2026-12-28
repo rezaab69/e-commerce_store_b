@@ -53,6 +53,9 @@ export function Frame({
         <div className="wrap foot-row">
           <nav aria-label={t('site.footer')}>
             <ul>
+              <li>
+                <a href={localPath(locale, '/developers')}>{t('site.developers')}</a>
+              </li>
               {Object.entries(texts).map(([document, { title }]) => (
                 <li key={document}>
                   <a href={localPath(locale, `/legal/${legalSlug(document)}`)}>{title}</a>

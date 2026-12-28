@@ -6,6 +6,7 @@ import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { MetafieldEvents } from '../application/ports.ts';
 
 const SHOWN = ['product', 'variant', 'collection'] as const;
@@ -20,10 +21,7 @@ export function metafieldEvents(
     return {
       transaction,
       storeId,
-      actor:
-        actor.kind === 'user'
-          ? ({ type: 'user', id: actor.userId } as const)
-          : ({ type: 'system', id: null } as const),
+      actor: recordedActor(actor),
     };
   };
   return {

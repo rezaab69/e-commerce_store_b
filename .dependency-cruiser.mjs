@@ -220,6 +220,15 @@ export default {
       to: { path: WORKSPACE, pathNot: '^packages/(api-client|contracts|core)/' },
     },
     {
+      name: 'sdk-depends-on-nothing',
+      comment:
+        'The SDK runs in programs of other people (P8-WP1): nothing of the workspace is there. Its ' +
+        'generated types are all it knows of the contracts.',
+      severity: 'error',
+      from: { path: '^packages/sdk/src/', pathNot: '[.]test[.]ts$' },
+      to: { path: WORKSPACE, pathNot: '^packages/sdk/src/' },
+    },
+    {
       name: 'i18n-depends-only-on-core',
       comment: 'Catalogs and formatters need only the money and currency types of core.',
       severity: 'error',

@@ -5,6 +5,7 @@ import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { MenuEventKind, MenuEvents } from '../application/ports.ts';
 
 const DEFINITIONS = { created: menuCreated, updated: menuUpdated, deleted: menuDeleted } as const;
@@ -27,10 +28,7 @@ export class OutboxMenuEvents implements MenuEvents {
     await recordEvent(transaction, DEFINITIONS[kind], {
       aggregateId: menu.id,
       storeId: context.storeId,
-      actor:
-        context.actor.kind === 'user'
-          ? { type: 'user', id: context.actor.userId }
-          : { type: 'system', id: null },
+      actor: recordedActor(context.actor),
       occurredAt,
       data: { menuId: encodeTypeId(ID_PREFIXES.menu, menu.id), handle: menu.handle },
     });

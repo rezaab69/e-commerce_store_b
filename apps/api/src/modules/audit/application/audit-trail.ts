@@ -42,9 +42,15 @@ export interface AuditPerson {
   readonly email: string;
 }
 
+/** Who acted, as they are called now: a person, or an API token, which has no address. */
+interface AuditName {
+  readonly name: string;
+  readonly email: string | null;
+}
+
 /** An entry as a merchant reads it. */
 export interface AuditView extends AuditRecord {
-  readonly person: AuditPerson | null;
+  readonly person: AuditName | null;
 }
 
 /** Notes of the platform's people about their own work. */
@@ -66,16 +72,30 @@ function shown(entry: AuditRecord): AuditRecord {
   };
 }
 
+function nameOf(
+  { actorId, actorType }: AuditRecord,
+  people: ReadonlyMap<Uuid, AuditPerson>,
+  apiTokens: ReadonlyMap<Uuid, string>,
+): AuditName | null {
+  if (actorId === null) return null;
+  if (actorType !== 'app') return people.get(actorId) ?? null;
+  const name = apiTokens.get(actorId);
+  return name === undefined ? null : { name, email: null };
+}
+
 export class AuditTrail {
   readonly #log: () => AuditLogReader;
   readonly #people: (ids: readonly Uuid[]) => Promise<ReadonlyMap<Uuid, AuditPerson>>;
+  readonly #apiTokens: (ids: readonly Uuid[]) => Promise<ReadonlyMap<Uuid, string>>;
 
   constructor(
     log: () => AuditLogReader,
     people: (ids: readonly Uuid[]) => Promise<ReadonlyMap<Uuid, AuditPerson>>,
+    apiTokens: (ids: readonly Uuid[]) => Promise<ReadonlyMap<Uuid, string>>,
   ) {
     this.#log = log;
     this.#people = people;
+    this.#apiTokens = apiTokens;
   }
 
   async page(
@@ -84,15 +104,15 @@ export class AuditTrail {
     limit: number,
   ): Promise<readonly AuditView[]> {
     const entries = (await this.#log().list(filter, after, limit)).map(shown);
-    const ids = new Set(
-      entries.flatMap(({ actorType, actorId }) =>
-        actorType === 'user' && actorId !== null ? [actorId] : [],
+    const actors = (type: AuditActorType): readonly Uuid[] => [
+      ...new Set(
+        entries.flatMap(({ actorType, actorId }) =>
+          actorType === type && actorId !== null ? [actorId] : [],
+        ),
       ),
-    );
-    const people = await this.#people([...ids]);
-    return entries.map((entry) => ({
-      ...entry,
-      person: entry.actorId === null ? null : (people.get(entry.actorId) ?? null),
-    }));
+    ];
+    const people = await this.#people(actors('user'));
+    const apiTokens = await this.#apiTokens(actors('app'));
+    return entries.map((entry) => ({ ...entry, person: nameOf(entry, people, apiTokens) }));
   }
 }

@@ -77,6 +77,7 @@ const victim: StoreIdentifiers = {
   deliveryOptionId: 'dopt_victim',
   metafieldDefinitionId: 'mfd_victim',
   reviewId: 'rev_victim',
+  apiTokenId: 'tok_victim',
   documentType: 'invoice',
 };
 const attacker: StoreIdentifiers = {
@@ -134,6 +135,7 @@ const attacker: StoreIdentifiers = {
   deliveryOptionId: 'dopt_attacker',
   metafieldDefinitionId: 'mfd_attacker',
   reviewId: 'rev_attacker',
+  apiTokenId: 'tok_attacker',
   documentType: 'invoice',
 };
 

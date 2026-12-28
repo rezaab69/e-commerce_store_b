@@ -5,6 +5,7 @@ import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { ReviewDependencies } from '../application/ports.ts';
 
 export function reviewEvents(
@@ -21,8 +22,7 @@ export function reviewEvents(
       await recordEvent(outbox(), reviewChanged, {
         aggregateId: id,
         storeId,
-        actor:
-          actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+        actor: recordedActor(actor),
         occurredAt,
         data: {
           reviewId: encodeTypeId(ID_PREFIXES.review, id),

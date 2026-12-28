@@ -284,6 +284,7 @@ export const sendTestNotification = defineRoute({
   description: 'It goes to the caller’s own address and nowhere else, as the preview shows it.',
   tags,
   permission: 'settings:write',
+  personOnly: true,
   audit: 'notification.test_sent',
   params: typeParams,
   query: z.object({ locale: TemplateLocale.optional() }),
@@ -316,6 +317,7 @@ export const getNotificationPreferences = defineRoute({
   summary: 'Get what you are told about',
   tags,
   permission: 'orders:read',
+  personOnly: true,
   params: storeParams,
   responses: { 200: NotificationPreferences, ...refusals },
 });
@@ -328,6 +330,7 @@ export const updateNotificationPreferences = defineRoute({
   summary: 'Choose what you are told about',
   tags,
   permission: 'orders:read',
+  personOnly: true,
   audit: 'notification_preferences.updated',
   params: storeParams,
   body: NotificationPreferences.partial({ lowStock: true }).meta({

@@ -62,6 +62,7 @@ describe('visibleNavigation', () => {
           'settingsCustomData',
           'settingsPolicies',
           'settingsAuditLog',
+          'settingsApiTokens',
         ],
       },
     ]);

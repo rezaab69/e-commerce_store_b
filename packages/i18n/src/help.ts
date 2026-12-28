@@ -42,6 +42,7 @@ export const HELP_ARTICLES = [
   'audit-log',
   'close-or-export',
   'headless',
+  'api-tokens',
   'get-help',
 ] as const;
 

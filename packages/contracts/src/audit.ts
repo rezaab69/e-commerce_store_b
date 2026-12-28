@@ -32,13 +32,19 @@ export const AuditLogEntry = z
     actor: z
       .object({
         type: z.enum(['user', 'staff', 'app', 'system', 'anonymous']).meta({
-          description: '`staff` and `system` are the platform; `anonymous` nobody signed in.',
+          description:
+            '`app` is a program with an API token; `staff` and `system` are the platform; ' +
+            '`anonymous` nobody signed in.',
         }),
         id: typeIdSchema('user').nullable(),
+        apiTokenId: typeIdSchema('apiToken').nullable(),
         name: z.string().nullable(),
         email: z.string().nullable(),
       })
-      .meta({ description: 'Name and email as they are now; null for an account that is gone.' }),
+      .meta({
+        description:
+          'Name and email as they are now, or the API token’s name; null for an account that is gone.',
+      }),
     action: z.string().meta({ examples: ['product.updated'] }),
     resourceId: z.string().nullable(),
     summary: z

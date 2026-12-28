@@ -33,6 +33,16 @@ describe('the Markdown of the help center', () => {
     expect(plainText(article)).toBe('T S. One two. a b c');
   });
 
+  it('has headings, and blocks of code with their empty lines', () => {
+    const article = parseArticle('# T\n\nS.\n\n## Part\n\n```sh\na\n\n- b\n```\n\nEnd.');
+    expect(article.blocks).toEqual([
+      { kind: 'heading', text: 'Part' },
+      { kind: 'code', language: 'sh', text: 'a\n\n- b' },
+      { kind: 'paragraph', content: [{ kind: 'text', text: 'End.' }] },
+    ]);
+    expect(plainText(article)).toContain('Part a');
+  });
+
   it('refuses a text without a title', () => {
     expect(() => parseArticle('No title\n\nHere.')).toThrow(/title/);
     expect(() => parseArticle('# Only a title')).toThrow(/title/);

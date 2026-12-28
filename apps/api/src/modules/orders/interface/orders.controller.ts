@@ -40,7 +40,7 @@ import { versionConflict } from '../../../runtime/http/concurrency.ts';
 import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { decodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
-import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import { recordedActor, type StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { IdentityAccounts } from '../../identity/index.ts';
 import { MediaAccess } from '../../media/index.ts';
 import type { OrderView } from '../application/changes.ts';
@@ -82,8 +82,7 @@ function customerUuid(id: string): Uuid {
   throw new AppErrorException(validationError([issue]));
 }
 
-const actorOf = ({ actor }: StoreContext): OrderActor =>
-  actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null };
+const actorOf = ({ actor }: StoreContext): OrderActor => recordedActor(actor);
 
 const dates = (range: ReturnType<typeof rangeOf<'placedAt', string>>) =>
   Object.fromEntries(Object.entries(range).map(([bound, at]) => [bound, new Date(at)]));

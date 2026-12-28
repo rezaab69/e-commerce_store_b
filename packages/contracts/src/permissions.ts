@@ -62,6 +62,33 @@ export const ACCOUNT_PERMISSION = 'account';
 
 export type RoutePermission = Permission | typeof ACCOUNT_PERMISSION;
 
+/**
+ * What only a person may do, so that no API token can be given it (ADR-026): run the store itself,
+ * its people, its plan, its payment credentials, its addresses and the tokens. Whoever finds a
+ * token must not be able to take the store over or to make themselves another.
+ */
+const PERSON_ONLY_PERMISSIONS = [
+  'store:manage',
+  'store:transfer',
+  'store:close',
+  'staff:manage',
+  'billing:manage',
+  'domains:manage',
+  'payments:manage',
+  'customers:erase',
+  'apps:manage',
+] as const satisfies readonly Permission[];
+
+export type ApiTokenPermission = Exclude<Permission, (typeof PERSON_ONLY_PERMISSIONS)[number]>;
+
+export function isApiTokenPermission(value: string): value is ApiTokenPermission {
+  return isPermission(value) && !PERSON_ONLY_PERMISSIONS.some((permission) => permission === value);
+}
+
+/** What an API token can be given, in the catalog's order. */
+export const API_TOKEN_PERMISSIONS: readonly ApiTokenPermission[] =
+  PERMISSIONS.filter(isApiTokenPermission);
+
 /** The two permissions only an owner holds: ownership transfer and store closure. */
 const OWNER_ONLY: readonly Permission[] = ['store:transfer', 'store:close'];
 

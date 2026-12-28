@@ -34,11 +34,21 @@ const HEADLESS_STORE = '0193c0a0-0000-7000-8000-00000000000c' as Uuid;
 const firstParty = { kind: 'first_party', store: 'store_a' } as const;
 
 function request(
-  changes: { ip?: string; cookie?: string; params?: unknown; shopper?: string } = {},
+  changes: {
+    ip?: string;
+    cookie?: string;
+    params?: unknown;
+    shopper?: string;
+    authorization?: string;
+  } = {},
 ) {
   return {
     ip: changes.ip ?? '203.0.113.7',
-    headers: { cookie: changes.cookie, [SHOPPER_IP_HEADER]: changes.shopper },
+    headers: {
+      cookie: changes.cookie,
+      authorization: changes.authorization,
+      [SHOPPER_IP_HEADER]: changes.shopper,
+    },
     params: changes.params ?? {},
   };
 }
@@ -65,6 +75,34 @@ describe('bucketOf (API design §8)', () => {
     expect(otherSession?.key).not.toBe(first?.key);
     // The session is the client, wherever it calls from.
     expect(otherAddress?.key).toBe(first?.key);
+  });
+
+  it('gives each API token it knows a bucket per store, wherever it calls from (P8.1.4)', () => {
+    const client = { storeId: HEADLESS_STORE, tokenId: HEADLESS_STORE };
+    const params = { storeId };
+    const known = bucketOf(getStore, request({ params }), null, client);
+    const moved = bucketOf(getStore, request({ params, ip: '198.51.100.1' }), null, client);
+    const other = bucketOf(getStore, request({ params }), null, {
+      ...client,
+      tokenId: '0193c0a0-0000-7000-8000-00000000000d' as Uuid,
+    });
+
+    expect(known?.rule).toBe(RATE_LIMIT_RULES.admin);
+    expect(moved?.key).toBe(known?.key);
+    expect(other?.key).not.toBe(known?.key);
+  });
+
+  it('counts an unknown token by its address, whatever cookie comes with it', () => {
+    const params = { storeId };
+    const plain = bucketOf(getStore, request({ params }));
+    for (const cookie of [undefined, '__Host-sb_session=made-up']) {
+      const guess = request({
+        params,
+        authorization: 'Bearer sbt_guess',
+        ...(cookie === undefined ? {} : { cookie }),
+      });
+      expect(bucketOf(getStore, guess)?.key).toBe(plain?.key);
+    }
   });
 
   it('counts a client without a session by its address', () => {

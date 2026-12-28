@@ -19,10 +19,12 @@ import {
   RATE_LIMIT_HEADERS,
   REQUEST_FORGERY_HEADER,
   type RouteContract,
+  storeScopeOf,
   surfaceOfPath,
 } from '@sb/contracts';
 import { appError } from '@sb/core';
 
+import { bearerTokenOf } from '../tenant/api-clients.ts';
 import { AppErrorException } from './problem-filter.ts';
 
 /**
@@ -67,6 +69,8 @@ const EXPOSED_HEADERS = [
   RATE_LIMIT_HEADERS.remaining,
   RATE_LIMIT_HEADERS.reset,
   RATE_LIMIT_HEADERS.retryAfter,
+  'deprecation',
+  'sunset',
 ].join(', ');
 
 /** Preflight results are cached this long by browsers (Chromium caps it at two hours). */
@@ -169,8 +173,9 @@ const FORGERY_REFUSED = appError(
 /**
  * Refuses a change to the Auth, Admin or Platform API that a page of another site could have made (security
  * §6.3): it must carry an allowed `Origin`, and the custom header, which a browser sends across
- * sites only after a successful preflight. Every browser sends `Origin` with such requests. API
- * tokens (P8) carry no cookie and will be exempt.
+ * sites only after a successful preflight. Every browser sends `Origin` with such requests. A
+ * request to a store's route with an API token is exempt: `StoreAccess` looks at the token alone,
+ * never at a cookie beside it, and no page can add the header to another site's request.
  *
  * @throws {AppErrorException} `forbidden`.
  */
@@ -180,6 +185,14 @@ export function checkRequestForgery(
   headers: Readonly<Record<string, string | string[] | undefined>>,
 ): void {
   if (!isForgeryProtected(route)) return;
+  const { authorization } = headers;
+  if (
+    storeScopeOf(route) === 'store-path' &&
+    typeof authorization === 'string' &&
+    bearerTokenOf(authorization) !== null
+  ) {
+    return;
+  }
   const origin = headers.origin;
   const custom = headers[REQUEST_FORGERY_HEADER];
   if (

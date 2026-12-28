@@ -25,7 +25,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { z } from 'zod';
 
-import { liftStaffLimit } from '../test/staff-limit.ts';
+import { liftStaffLimit, setApiAccess } from '../test/staff-limit.ts';
 import { AppModule } from './app.module.ts';
 import { loadApiEnv } from './env.ts';
 import { KeyedMarketingTokens } from './modules/customers/infrastructure/marketing-tokens.ts';
@@ -198,6 +198,8 @@ beforeAll(async () => {
   // Every route that changes staff gets members or invitations of its own.
   await liftStaffLimit(api, database.system, victim.storeUuid);
   await liftStaffLimit(api, database.system, attacker.storeUuid);
+  await setApiAccess(api, database.system, victim.storeUuid);
+  await setApiAccess(api, database.system, attacker.storeUuid);
 });
 
 afterAll(async () => {
@@ -631,6 +633,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ...order,
     metafieldDefinitionId: await metafieldOf(merchant),
     reviewId: await reviewOf(merchant, order.orderId, productId),
+    apiTokenId: await apiTokenOf(merchant),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
@@ -666,6 +669,21 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ...(await themeHistoryOf(merchant, published?.id ?? '')),
     key: 'index',
   };
+}
+
+/** An API token of the store; a new one after a route revoked it. */
+async function apiTokenOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/api-tokens`;
+  const listed = await call('GET', path, { cookie: merchant.cookie });
+  expect(listed.status, listed.text).toBe(200);
+  const [token] = listed.body.data as { id: string }[];
+  if (token !== undefined) return token.id;
+  const made = await call('POST', path, {
+    cookie: merchant.cookie,
+    body: { name: `Of ${merchant.storeId}`, permissions: ['products:read'] },
+  });
+  expect(made.status, made.text).toBe(201);
+  return (made.body.token as { id: string }).id;
 }
 
 /** A page, a blog with an article, and a redirect, published and named by the store. */
