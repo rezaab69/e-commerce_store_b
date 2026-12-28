@@ -98,7 +98,8 @@
       "reviews": "Reviews",
       "settingsReviews": "Reviews",
       "settingsCustomData": "Custom data",
-      "settingsAuditLog": "Audit log"
+      "settingsAuditLog": "Audit log",
+      "settingsApiTokens": "API tokens"
     },
     "home": {
       "title": "Home",
@@ -457,7 +458,8 @@
         "settingsInvoices": "How invoices are numbered and what is printed on them.",
         "settingsReviews": "Whether shoppers are asked for reviews, and which wait for you.",
         "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
-        "settingsAuditLog": "Who did what in this store, when and from where."
+        "settingsAuditLog": "Who did what in this store, when and from where.",
+        "settingsApiTokens": "Tokens for your own programs and services, and what they called."
       },
       "general": {
         "title": "General",
@@ -4890,10 +4892,12 @@
       "actors": {
         "platform": "StoreBuilder",
         "anonymous": "Not signed in",
-        "gone": "Deleted account"
+        "gone": "Deleted account",
+        "goneToken": "Deleted API token"
       },
       "areas": {
         "agreement": "Legal document",
+        "apiToken": "API token",
         "article": "Article",
         "billingDetails": "Billing details",
         "billingInvoice": "Subscription invoice",
@@ -4932,6 +4936,7 @@
         "review": "Review",
         "sampleData": "Sample data",
         "segment": "Segment",
+        "senderAddress": "Sender address",
         "settings": "Settings",
         "shippingRate": "Shipping rate",
         "shippingZone": "Shipping zone",
@@ -4940,8 +4945,7 @@
         "supportAccess": "Visit by StoreBuilder’s support",
         "taxRate": "Tax rate",
         "theme": "Theme",
-        "variantMetafields": "Custom data of a variant",
-        "senderAddress": "Sender address"
+        "variantMetafields": "Custom data of a variant"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5020,7 +5024,8 @@
         "updated": "changed",
         "uploaded": "uploaded",
         "viewed": "viewed",
-        "voidRequested": "payment release requested"
+        "voidRequested": "payment release requested",
+        "rotated": "secret rotated"
       }
     },
     "support": {
@@ -5126,6 +5131,102 @@
       "stop": "Stop these emails",
       "done": "These emails have stopped",
       "incomplete": "This link is incomplete. Open it again from the email."
+    },
+    "apiTokens": {
+      "title": "API tokens",
+      "description": "Let your own programs and services work with this store. Each token opens this store only, and only for what you choose.",
+      "create": "Create token",
+      "createDescription": "Give each program a token of its own, so that you can revoke one without stopping the others.",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "editDescription": "The secret stays the same. Programs that use it get the new permissions at once.",
+      "save": "Save",
+      "saved": "API token saved",
+      "cancel": "Cancel",
+      "name": "Name",
+      "nameHelp": "Where it is used, such as “Warehouse sync”.",
+      "permissions": "Permissions",
+      "permissionsHelp": "Choose only what the program needs. You can give only what you may do yourself.",
+      "life": "Works for",
+      "lifeHelp": "After that the program needs a new token.",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "never": "Until it is revoked",
+      "rotate": "Rotate",
+      "rotateNamed": "Rotate {name}",
+      "rotateDescription": "The token gets a new secret. Put it into your program before the old one stops working.",
+      "overlap": "The old secret works for",
+      "overlapHelp": "Choose “It stops now” if somebody else may have seen it.",
+      "hours": "{count, plural, =0 {It stops now} =168 {7 more days} one {# more hour} other {# more hours}}",
+      "secretOf": "Secret of {name}",
+      "secretDescription": "Programs send it with every request, as “Authorization: Bearer”.",
+      "secret": "Secret",
+      "once": "This is the only time you see this secret. Copy it now and keep it like a password.",
+      "copy": "Copy",
+      "copied": "Secret copied",
+      "done": "Done",
+      "usage": "Usage",
+      "usageOf": "Usage of {name}",
+      "usageDescription": "What the token called in the last {count, plural, one {# day} other {# days}}, up to a minute ago.",
+      "loadingUsage": "Loading the usage",
+      "unused": "The token was not used in this time.",
+      "deprecated": "“{operation}” stops working on {day}",
+      "replacedBy": "Use “{operation}” instead.",
+      "columns": {
+        "operation": "Operation",
+        "requests": "Requests",
+        "refused": "Refused",
+        "rateLimited": "Too many",
+        "failed": "Failed"
+      },
+      "revoke": "Revoke",
+      "revokeNamed": "Revoke {name}",
+      "revokeTitle": "Revoke {name}?",
+      "revokeDescription": "Programs that use this token stop working at once. This cannot be undone.",
+      "revoked": "API token revoked",
+      "revokeFailed": "The API token was not revoked",
+      "loading": "Loading the API tokens",
+      "emptyTitle": "No API tokens yet",
+      "emptyDescription": "Create one when a program of yours needs to work with this store.",
+      "full": "A store has at most {max} API tokens. Revoke one to create another.",
+      "notInPlanTitle": "Your plan does not include API access",
+      "notInPlanDescription": "Change your plan to use API tokens. The tokens you have work again then.",
+      "mayDo": "{count, plural, one {# permission} other {# permissions}}",
+      "created": "Created {when}",
+      "createdBy": "Created {when} by {name}",
+      "neverUsed": "Never used",
+      "lastUsed": "Last used {when}",
+      "expires": "Works until {when}",
+      "expired": "Expired",
+      "previousWorks": "The old secret works until {when}",
+      "errors": {
+        "permissions": {
+          "required": "Choose at least one permission."
+        }
+      },
+      "areas": {
+        "store": "Store",
+        "products": "Products",
+        "collections": "Collections",
+        "inventory": "Inventory",
+        "media": "Files",
+        "orders": "Orders",
+        "customers": "Customers",
+        "discounts": "Discounts",
+        "content": "Content",
+        "themes": "Themes",
+        "settings": "Settings",
+        "analytics": "Analytics",
+        "audit": "Audit log"
+      },
+      "actions": {
+        "read": "See",
+        "write": "Change",
+        "delete": "Delete",
+        "fulfill": "Fulfill",
+        "refund": "Refund",
+        "export": "Export",
+        "publish": "Publish"
+      }
     }
   },
   "email": {

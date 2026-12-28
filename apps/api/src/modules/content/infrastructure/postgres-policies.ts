@@ -8,6 +8,7 @@ import { and, eq } from 'drizzle-orm';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { PolicyDependencies, PolicyRepository } from '../application/policies.ts';
 import type { Policy, PolicyType } from '../domain/policies.ts';
 
@@ -79,8 +80,7 @@ export function outboxPolicyEvents(units: UnitOfWork): PolicyDependencies['event
       await recordEvent(transaction, policyUpdated, {
         aggregateId: id,
         storeId,
-        actor:
-          actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+        actor: recordedActor(actor),
         occurredAt,
         data: { policyId: encodeTypeId(ID_PREFIXES.policy, id), policyType: type },
       });

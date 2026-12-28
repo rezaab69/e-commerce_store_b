@@ -77,7 +77,7 @@ Settings
   ├─ Custom data                      [P6]
   ├─ Plan & billing                   [P7]
   ├─ Audit log                        [P7]
-  └─ API & webhooks                   [P8]
+  └─ API tokens · Webhooks            [P8]
 ```
 
 ## 4. Screen inventory

@@ -4,6 +4,7 @@ import { encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { DomainEvents, StoreDomain } from '../application/custom-domains.ts';
 
 export function outboxDomainEvents(units: UnitOfWork): DomainEvents {
@@ -16,8 +17,7 @@ export function outboxDomainEvents(units: UnitOfWork): DomainEvents {
       await recordEvent(transaction, definition, {
         aggregateId: id,
         storeId,
-        actor:
-          actor.kind === 'user' ? { type: 'user', id: actor.userId } : { type: 'system', id: null },
+        actor: recordedActor(actor),
         occurredAt,
         data: { domainId: encodeTypeId(ID_PREFIXES.domain, id), hostname },
       });

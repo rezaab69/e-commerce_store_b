@@ -493,6 +493,9 @@ export {
 } from './media.ts';
 export {
   ACCOUNT_PERMISSION,
+  API_TOKEN_PERMISSIONS,
+  type ApiTokenPermission,
+  isApiTokenPermission,
   isPermission,
   type Permission,
   PERMISSIONS,
@@ -684,6 +687,9 @@ export {
   HTTP_STATUSES,
   type HttpMethod,
   type HttpStatus,
+  acceptsApiToken,
+  type Deprecation,
+  deprecationHeadersOf,
   idempotencyOf,
   isForgeryProtected,
   isRateLimited,
@@ -781,6 +787,23 @@ export {
   PublishableKey,
   PublishableKeyId,
 } from './publishable-keys.ts';
+export {
+  API_TOKEN_DAYS_MAX,
+  API_TOKEN_NAME_MAX,
+  API_TOKEN_OVERLAP_HOURS_MAX,
+  API_TOKEN_PATTERN,
+  API_TOKEN_ROUTES,
+  API_TOKEN_USAGE_DAYS,
+  API_TOKENS_MAX,
+  ApiToken,
+  createApiToken,
+  CreateApiTokenRequest,
+  getApiTokenUsage,
+  listApiTokens,
+  revokeApiToken,
+  rotateApiToken,
+  updateApiToken,
+} from './api-tokens.ts';
 export {
   API_SURFACE_NAMES,
   API_SURFACES,

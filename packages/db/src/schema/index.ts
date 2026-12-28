@@ -1,6 +1,7 @@
 // The Drizzle schema: one folder per module (engineering standards §6). drizzle-kit reads this
 // file to generate migrations; the data sources type their queries with it.
 export * from './analytics/index.ts';
+export * from './apps/index.ts';
 export * from './audit/index.ts';
 export * from './billing/index.ts';
 export * from './bulk/index.ts';

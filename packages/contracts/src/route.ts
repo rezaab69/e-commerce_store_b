@@ -4,7 +4,12 @@
 import { invariant } from '@sb/core';
 import type { z } from 'zod';
 
-import { ACCOUNT_PERMISSION, isPermission, type RoutePermission } from './permissions.ts';
+import {
+  ACCOUNT_PERMISSION,
+  isApiTokenPermission,
+  isPermission,
+  type RoutePermission,
+} from './permissions.ts';
 import type { PlatformRole } from './platform-roles.ts';
 import { isProblemSchema } from './problem-schemas.ts';
 import { type ApiSurface, surfaceOfPath } from './surfaces.ts';
@@ -27,6 +32,16 @@ export type SuccessStatus = (typeof SUCCESS_STATUSES)[number];
 
 /** The response schema of each status a route declares; `null` is no body (202 or 204). */
 export type ResponseSchemas = Partial<Readonly<Record<HttpStatus, z.ZodType | null>>>;
+
+/** Behavior that will go (API design §9; NFR-MAIN-03): announced, and kept for a year at least. */
+export interface Deprecation {
+  /** The day it was announced in the changelog: `2027-01-15`. */
+  readonly since: string;
+  /** The day from which it may be gone, at least 12 months later. */
+  readonly sunset: string;
+  /** The `operationId` to use instead, when there is one. */
+  readonly replacedBy?: string;
+}
 
 export interface RouteDefinition {
   /** Unique and camelCase. It is the OpenAPI `operationId` and the typed client's method name. */
@@ -66,6 +81,13 @@ export interface RouteDefinition {
    * answer is `reauthentication_required`, with what is asked for in `meta.method`.
    */
   readonly stepUp?: true;
+  /**
+   * An Admin API route of a store that is about the person who calls, such as what they are told
+   * about: an API token, which is nobody, is refused (ADR-026).
+   */
+  readonly personOnly?: true;
+  /** The route will go: its answers say since when and until when (`deprecationHeadersOf`). */
+  readonly deprecated?: Deprecation;
   /**
    * An Admin API route of a store that changes something and still works while the store is out of
    * service (TEN-006): `suspended`, such as paying the platform, or `closed`, which means both. Any
@@ -221,6 +243,11 @@ export function defineRoute<const D extends RouteDefinition>(definition: D): Rou
   checkIdempotency(name, definition);
   checkVersioning(name, definition, successStatus);
   checkStorefront(name, definition);
+  checkDeprecation(name, definition);
+  invariant(
+    definition.personOnly !== true || storeScopeOf(definition) === 'store-path',
+    `${name}: only an Admin API route of a store says that it is for people`,
+  );
   // Verified boundary: successStatusOf returned the one success key of `responses`.
   return Object.freeze({ ...definition, successStatus }) as RouteContract<D>;
 }
@@ -390,6 +417,62 @@ function checkStorefront(name: string, definition: RouteDefinition): void {
   invariant(
     definition.customerToken !== true || (storefront && definition.cacheable !== true),
     `${name}: only a Storefront API route takes a customer token, and its answers are not cacheable`,
+  );
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The first moment of a day such as `2027-01-15`, in UTC; NaN for anything else. */
+function dayStart(day: string): number {
+  const at = DAY.test(day) ? Date.parse(`${day}T00:00:00.000Z`) : Number.NaN;
+  // `2027-02-30` parses in some engines as a day of March.
+  return !Number.isNaN(at) && new Date(at).toISOString().startsWith(day) ? at : Number.NaN;
+}
+
+/** Deprecated behavior is kept for at least 12 months (NFR-MAIN-03). */
+function checkDeprecation(name: string, { deprecated }: RouteDefinition): void {
+  if (deprecated === undefined) return;
+  const since = dayStart(deprecated.since);
+  const sunset = dayStart(deprecated.sunset);
+  invariant(
+    !Number.isNaN(since) && !Number.isNaN(sunset),
+    `${name}: a deprecation names days, such as 2027-01-15`,
+  );
+  const earliest = new Date(since);
+  earliest.setUTCFullYear(earliest.getUTCFullYear() + 1);
+  invariant(
+    sunset >= earliest.getTime(),
+    `${name}: what is deprecated is kept for at least 12 months`,
+  );
+}
+
+/**
+ * The headers of a deprecated route's answers: `Deprecation` (RFC 9745), the moment as a structured
+ * date, and `Sunset` (RFC 8594), an HTTP date. Empty for any other route.
+ */
+export function deprecationHeadersOf({
+  deprecated,
+}: Pick<RouteDefinition, 'deprecated'>): Readonly<Record<string, string>> {
+  if (deprecated === undefined) return {};
+  return {
+    deprecation: `@${String(dayStart(deprecated.since) / 1_000)}`,
+    sunset: new Date(dayStart(deprecated.sunset)).toUTCString(),
+  };
+}
+
+/**
+ * Whether a request with an API token can be let in (API design §4; ADR-026): a route of a store
+ * whose permission a token can have, that is not about a person and asks for no proof of one.
+ */
+export function acceptsApiToken(
+  route: Pick<RouteDefinition, 'surface' | 'path' | 'permission' | 'stepUp' | 'personOnly'>,
+): boolean {
+  return (
+    storeScopeOf(route) === 'store-path' &&
+    route.permission !== undefined &&
+    isApiTokenPermission(route.permission) &&
+    route.stepUp !== true &&
+    route.personOnly !== true
   );
 }
 

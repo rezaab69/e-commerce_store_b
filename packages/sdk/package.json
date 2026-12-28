@@ -1,0 +1,48 @@
+{
+  "name": "@sb/sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The TypeScript SDK of the Admin and Storefront APIs, generated from their OpenAPI documents. Without dependencies.",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    "./admin": "./src/admin.ts",
+    "./storefront": "./src/storefront.ts"
+  },
+  "publishConfig": {
+    "exports": {
+      "./admin": {
+        "types": "./dist/admin.d.ts",
+        "default": "./dist/admin.js"
+      },
+      "./storefront": {
+        "types": "./dist/storefront.d.ts",
+        "default": "./dist/storefront.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "generate": "node scripts/generate.ts",
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@sb/contracts": "workspace:*",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "prettier": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

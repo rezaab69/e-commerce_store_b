@@ -4,8 +4,8 @@
 // response schema, so undeclared fields never leave the API.
 //
 // The same interceptor is the tenant interceptor (system architecture §7.3; P1.3.1). For a route
-// under `/admin/v1/stores/{storeId}` it first decides whether the caller may act on the store:
-// no session answers 401, and a store that does not exist or that the caller is not a member of
+// under `/admin/v1/stores/{storeId}` it first decides whether the caller, a person or a program with
+// an API token, may act on the store: no session and no token answers 401, and a store that does not exist or that the caller is not a member of
 // answers 404, before the input is even validated, so a stranger learns nothing about the store
 // (P1.3.6). A member whose role lacks the route's permission gets 403 (API design §5; P1.4.2),
 // also before validation: the default is deny. The handler then runs in a unit of work of the
@@ -81,6 +81,7 @@ import { UnitOfWork } from '../database/unit-of-work.ts';
 import {
   permissionDenied,
   permits,
+  recordedActor,
   type StoreAccess,
   type StoreContext,
 } from '../tenant/store-context.ts';
@@ -361,6 +362,8 @@ export class EndpointInterceptor implements NestInterceptor {
     stores.set(request, store);
     if (store.actor.kind === 'user') {
       annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.user, store.actor.userId) });
+    } else if (store.actor.kind === 'app') {
+      annotateCorrelation({ actorId: encodeTypeId(ID_PREFIXES.apiToken, store.actor.tokenId) });
     }
     if (opensUnits) return handle();
     invariant(this.#units !== undefined, 'A route of a store needs the UnitOfWork');
@@ -390,6 +393,7 @@ export class EndpointInterceptor implements NestInterceptor {
     const scope = idempotencyScopeOf(route, {
       ...(store === undefined ? {} : { storeId: store.storeId }),
       ...(store?.actor.kind === 'user' ? { userId: store.actor.userId } : {}),
+      ...(store?.actor.kind === 'app' ? { apiTokenId: store.actor.tokenId } : {}),
       ...this.#shopperCaller(route, request),
       ...withSession(sessionTokenOf(request.headers.cookie, route.surface)),
     });
@@ -490,7 +494,9 @@ export class EndpointInterceptor implements NestInterceptor {
       permission !== undefined && isPermission(permission),
       `Route ${route.operationId} of a store declares no permission of the catalog`,
     );
-    if (!permits(context, permission)) throw new AppErrorException(permissionDenied(permission));
+    if (!permits(context, permission)) {
+      throw new AppErrorException(permissionDenied(permission, context.actor.kind));
+    }
     return context;
   }
 
@@ -587,7 +593,7 @@ function identifierOf(values: unknown, name: string): Uuid | null {
 }
 
 function auditActorOf({ actor }: StoreContext): AuditActor {
-  if (actor.kind !== 'user') return { type: 'system', id: null };
+  if (actor.kind !== 'user') return recordedActor(actor);
   return { type: actor.isSupport === true ? 'staff' : 'user', id: actor.userId };
 }
 

@@ -1,10 +1,12 @@
-// The little Markdown that the help center's articles are written in: a title, paragraphs, lists,
-// `code`, **bold** and links. It becomes data, which React renders, so an article cannot bring HTML.
+// The little Markdown that the help center's articles and the developers' guides are written in: a
+// title, headings, paragraphs, lists, blocks of code, `code`, **bold** and links. It becomes data, which React renders, so an article cannot bring HTML.
 export type Inline =
   | { readonly kind: 'text' | 'strong' | 'code'; readonly text: string }
   | { readonly kind: 'link'; readonly text: string; readonly href: string };
 
 export type Block =
+  | { readonly kind: 'heading'; readonly text: string }
+  | { readonly kind: 'code'; readonly language: string; readonly text: string }
   | { readonly kind: 'paragraph'; readonly content: readonly Inline[] }
   | {
       readonly kind: 'list';
@@ -36,12 +38,17 @@ export function parseInline(source: string): readonly Inline[] {
   return parts;
 }
 
+const FENCED = /^```(?<language>\w*)\n(?<text>[\s\S]*)\n```$/;
+
+/** The blocks of a text, apart by empty lines; those within a block of code belong to it. */
+const partsOf = (source: string): readonly string[] =>
+  (source.trim().match(/^```[\s\S]*?^```$|(?:(?!```).+(?:\n|$))+/gm) ?? []).map((part) =>
+    part.trim(),
+  );
+
 /** @throws {Error} when the text has no title or no summary. */
 export function parseArticle(source: string): Article {
-  const [heading = '', summary = '', ...rest] = source
-    .trim()
-    .split(/\n{2,}/)
-    .map((block) => block.trim());
+  const [heading = '', summary = '', ...rest] = partsOf(source);
   if (!heading.startsWith('# ') || summary === '') {
     throw new Error('An article begins with its title and one paragraph that sums it up.');
   }
@@ -49,6 +56,11 @@ export function parseArticle(source: string): Article {
     title: heading.slice(2).trim(),
     summary,
     blocks: rest.map((block): Block => {
+      const code = FENCED.exec(block)?.groups;
+      if (code !== undefined) {
+        return { kind: 'code', language: code.language ?? '', text: code.text ?? '' };
+      }
+      if (block.startsWith('## ')) return { kind: 'heading', text: block.slice(3).trim() };
       const lines = block.split('\n');
       const first = ITEM.exec(lines[0] ?? '');
       if (first === null) return { kind: 'paragraph', content: parseInline(lines.join(' ')) };
@@ -68,7 +80,8 @@ export const plainText = ({ title, summary, blocks }: Article): string =>
   [
     title,
     summary,
-    ...blocks.map((block) =>
-      block.kind === 'list' ? block.items.map(textOf).join(' ') : textOf(block.content),
-    ),
+    ...blocks.map((block) => {
+      if (block.kind === 'list') return block.items.map(textOf).join(' ');
+      return block.kind === 'paragraph' ? textOf(block.content) : block.text;
+    }),
   ].join(' ');

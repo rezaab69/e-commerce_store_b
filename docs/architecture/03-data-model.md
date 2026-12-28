@@ -95,7 +95,7 @@ ALTER TABLE tenant.product_variants
 | Plan / subscription | `plan` / `sub` | Order line | `ol` | Event | `evt` |
 | Product | `prod` | Transaction | `txn` | Shipping zone / rate | `sz` / `sr` |
 | Variant | `var` | Fulfillment | `ful` | Tax rate | `tax` |
-| Collection | `col` | Refund | `rfnd` | API token (P8) | `tok` |
+| Collection | `col` | Refund | `rfnd` | API token | `tok` |
 | Media | `med` | Discount | `disc` | Webhook (P8) | `wh` |
 | Location | `loc` | Theme | `theme` | App (P8) | `app` |
 | API request (not stored; `X-Request-Id`) | `req` | Session (merchant and staff) | `ses` | Publishable key | `pkey` |
@@ -316,10 +316,12 @@ erDiagram
 | `metafield_definitions` | `owner_type` (`product`, `variant`, `collection`, `customer`, `order`), `key`, `type` (`text`, `multiline_text`, `rich_text`, `number`, `boolean`, `date`, `color`, `url`, `image`), `name`, `description`, `rules jsonb`, `is_visible`, `version` | A field a merchant added (CAT-010, P6-WP8). Unique `(store_id, owner_type, key)`. `rules` holds the least and most, or the choices. `CHECK`: a field of customers or orders is never visible to shoppers |
 | `metafield_values` | `definition_id`, `owner_type`, `owner_id`, `value jsonb` | One value of one record: a string, a number or a boolean. Unique `(store_id, definition_id, owner_id)`; goes with its definition. `owner_id` has no foreign key, since an owner is a record of one of five tables |
 | `reviews` | `product_id`, `order_id`, `status` (`pending`, `published`, `rejected`), `rating`, `title`, `body`, `author_name`, `suspicions text[]` | What a buyer wrote (CAT-011, P6-WP8). Unique `(store_id, order_id, product_id)`; `rating` from 1 to 5 |
+| `api_tokens` | `name`, `permissions text[]`, `token_hash`, `hint`, `previous_token_hash`, `previous_expires_at`, `created_by`, `last_used_at`, `expires_at`, `revoked_at` | A store's API tokens (P8-WP1; ADR-026). Only the SHA-256 of a secret is kept, and the last four characters. Unique `(store_id, token_hash)`. `created_by` has no foreign key: it is a person of the control plane, and the token outlives their membership |
+| `api_token_usage` | `api_token_id`, `day`, `operation_id`, `requests`, `refused`, `rate_limited`, `failed` | Requests of a token by day and operation, added to every 30 seconds. Kept 90 days |
 | `product_ratings` | `product_id`, `reviews_count`, `rating_sum` | What a product's published reviews add up to, kept in the transaction that changes one |
 | `review_requests` | `order_id`, `requested_at` | An order whose shopper was asked, so that nobody is asked twice |
 
-Tables added in later phases are specified when their work package starts: API tokens, apps, installations, webhook subscriptions and deliveries (P8); price lists, translations and additional locations (P9).
+Tables added in later phases are specified when their work package starts: apps, installations, webhook subscriptions and deliveries (P8); price lists, translations and additional locations (P9).
 
 ## 10. Integrity rules
 

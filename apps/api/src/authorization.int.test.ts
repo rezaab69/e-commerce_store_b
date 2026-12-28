@@ -82,6 +82,7 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   deliveryOptionId: 'dopt',
   metafieldDefinitionId: 'mfd',
   reviewId: 'rev',
+  apiTokenId: 'tok',
   invoiceId: 'binv',
 };
 

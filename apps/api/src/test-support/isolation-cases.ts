@@ -90,6 +90,7 @@ const FIXTURE_IDENTIFIERS = [
   'documentType',
   'metafieldDefinitionId',
   'reviewId',
+  'apiTokenId',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

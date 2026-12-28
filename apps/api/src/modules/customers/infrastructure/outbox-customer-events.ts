@@ -5,6 +5,7 @@ import { encodeTypeId, ID_PREFIXES, type IdGenerator, invariant, type Uuid } fro
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type {
   CustomerEventKind,
   CustomerEvents,
@@ -42,9 +43,7 @@ export class OutboxCustomerEvents implements CustomerEvents {
     const actor =
       by === 'shopper'
         ? ({ type: 'shopper', id: customerId } as const)
-        : context.actor.kind === 'user'
-          ? ({ type: 'user', id: context.actor.userId } as const)
-          : ({ type: 'system', id: null } as const);
+        : recordedActor(context.actor);
     for (const { type, ...data } of happenings) {
       await this.#customers().insertEntry(
         customerId,

@@ -25,6 +25,7 @@
     "format": "prettier --write .",
     "gen:address-data": "node tools/generators/src/cli.ts address-data && prettier --write packages/core/src/addresses/country-data.ts",
     "gen:module": "node tools/generators/src/cli.ts module",
+    "gen:sdk": "pnpm --filter @sb/sdk generate",
     "infra:bootstrap": "node tools/infra/src/cli.ts bootstrap",
     "infra:down": "node tools/infra/src/cli.ts down",
     "infra:logs": "node tools/infra/src/cli.ts logs",

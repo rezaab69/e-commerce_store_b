@@ -35,7 +35,7 @@ export function useAuditText(): AuditText {
       actor: ({ type, name, email }) => {
         if (type === 'staff' || type === 'system') return t('admin.audit.actors.platform');
         if (type === 'anonymous') return t('admin.audit.actors.anonymous');
-        return name ?? email ?? t('admin.audit.actors.gone');
+        return name ?? email ?? t(`admin.audit.actors.${type === 'app' ? 'goneToken' : 'gone'}`);
       },
       areas: Object.keys(locale.admin.audit.areas)
         .map((key) => ({ value: codeOf(key), label: area(codeOf(key)) }))

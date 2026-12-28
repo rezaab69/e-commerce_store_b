@@ -133,7 +133,12 @@ describe('ROUTE_CONTRACTS', () => {
       'resumeSubscription',
       'updateBillingDetails',
     ]);
-    expect(working('closed')).toEqual(['cancelBulkJob', 'createBulkJob', 'reopenStore']);
+    expect(working('closed')).toEqual([
+      'cancelBulkJob',
+      'createBulkJob',
+      'reopenStore',
+      'revokeApiToken',
+    ]);
   });
 
   it('cannot be changed at run time', () => {

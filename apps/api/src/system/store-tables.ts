@@ -5,6 +5,8 @@
 /** Deleted 30 days after the store closed. */
 export const DELETED_TABLES = Object.freeze([
   'analytics_events',
+  'api_token_usage',
+  'api_tokens',
   'articles',
   'bulk_jobs',
   'cart_lines',

@@ -21,7 +21,11 @@ function entryBody(entry: AuditView): EntryBody {
     occurredAt: occurredAt.toISOString(),
     actor: {
       type: actorType,
-      id: actorId === null ? null : encodeTypeId(ID_PREFIXES.user, actorId),
+      id: actorId === null || actorType === 'app' ? null : encodeTypeId(ID_PREFIXES.user, actorId),
+      apiTokenId:
+        actorId === null || actorType !== 'app'
+          ? null
+          : encodeTypeId(ID_PREFIXES.apiToken, actorId),
       name: person?.name ?? null,
       email: person?.email ?? null,
     },

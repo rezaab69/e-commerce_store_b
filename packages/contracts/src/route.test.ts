@@ -3,6 +3,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+  deprecationHeadersOf,
   defineRoute,
   type RouteDefinition,
   type RouteInput,
@@ -316,5 +317,40 @@ describe('defineRoute', () => {
       Readonly<Record<string, never>>
     >();
     expectTypeOf<RouteInput<typeof route>['body']>().toEqualTypeOf<undefined>();
+  });
+});
+
+describe('a deprecated route (API design §9; NFR-MAIN-03)', () => {
+  it('says since when and until when in its headers', () => {
+    const deprecated = { since: '2027-01-15', sunset: '2028-01-15', replacedBy: 'listProducts' };
+
+    expect(variant({ deprecated })).not.toThrow();
+    expect(deprecationHeadersOf({ deprecated })).toEqual({
+      deprecation: '@1799971200',
+      sunset: 'Sat, 15 Jan 2028 00:00:00 GMT',
+    });
+    expect(deprecationHeadersOf({})).toEqual({});
+  });
+
+  it.each([
+    ['is kept for less than a year', '2027-01-15', '2028-01-14'],
+    ['names no day', '2027-02-30', '2028-03-01'],
+    ['names a moment', '2027-01-15T00:00:00Z', '2028-01-15'],
+  ])('is refused when it %s', (_, since, sunset) => {
+    expect(variant({ deprecated: { since, sunset } })).toThrow(InvariantError);
+  });
+});
+
+describe('a route for people only', () => {
+  it('is a route of a store', () => {
+    expect(variant({ personOnly: true })).not.toThrow();
+    expect(
+      variant({
+        path: '/admin/v1/things',
+        permission: 'account',
+        params: undefined,
+        personOnly: true,
+      }),
+    ).toThrow(/for people/);
   });
 });

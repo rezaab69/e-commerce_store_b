@@ -28,7 +28,8 @@ const ACTOR_PREFIXES: Partial<Readonly<Record<EventActorType, IdPrefix>>> = {
   // Platform staff act with their own accounts.
   staff: ID_PREFIXES.user,
   shopper: ID_PREFIXES.customer,
-  app: ID_PREFIXES.app,
+  // A program with an API token (ADR-026).
+  app: ID_PREFIXES.apiToken,
 };
 
 /** The envelope of an outbox row, as consumers and (from P8) webhooks receive it. */

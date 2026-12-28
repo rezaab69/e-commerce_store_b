@@ -5,6 +5,7 @@ import { type ApiClient, createApiClient } from '@sb/api-client';
 import {
   ANNOUNCEMENT_ROUTES,
   SITE_ROUTES,
+  API_TOKEN_ROUTES,
   AUDIT_ROUTES,
   BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
@@ -102,6 +103,7 @@ export const ADMIN_ROUTES = [
   ...LAUNCH_ROUTES,
   ...USAGE_ROUTES,
   ...AUDIT_ROUTES,
+  ...API_TOKEN_ROUTES,
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
 ] as const;
@@ -523,6 +525,34 @@ export type MetafieldDefinition = Answer<'listMetafieldDefinitions'>['data'][num
 export type Review = Answer<'listReviews'>['data'][number];
 
 /** The fields of the store's own (CAT-010), of every kind of record. */
+export type ApiToken = Answer<'listApiTokens'>['data'][number];
+
+export function apiTokensQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listApiTokens'>, readonly ['stores', string, 'api-tokens']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'api-tokens'] as const,
+    queryFn: ({ signal }) => api.listApiTokens({ params: { storeId } }, { signal }),
+  });
+}
+
+export function apiTokenUsageQuery(
+  api: AdminApi,
+  storeId: string,
+  apiTokenId: string,
+  days: number,
+): AdminQuery<
+  Answer<'getApiTokenUsage'>,
+  readonly ['stores', string, 'api-tokens', string, 'usage', number]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'api-tokens', apiTokenId, 'usage', days] as const,
+    queryFn: ({ signal }) =>
+      api.getApiTokenUsage({ params: { storeId, apiTokenId }, query: { days } }, { signal }),
+  });
+}
+
 export function metafieldDefinitionsQuery(
   api: AdminApi,
   storeId: string,

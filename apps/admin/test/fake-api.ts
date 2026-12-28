@@ -93,6 +93,7 @@ const OWNER_PERMISSIONS = [
   'themes:publish',
   'billing:manage',
   'audit:read',
+  'apps:manage',
 ] as const satisfies MeStore['permissions'];
 
 export const ENTITLEMENTS: MeStore['entitlements'] = {

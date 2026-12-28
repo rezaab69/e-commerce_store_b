@@ -6,6 +6,7 @@ import {
   TRACKING_SETTINGS_ROUTES,
 } from './tracking.ts';
 import { ANNOUNCEMENT_ROUTES, CONSOLE_ANNOUNCEMENT_ROUTES } from './announcements.ts';
+import { API_TOKEN_ROUTES } from './api-tokens.ts';
 import { AUTH_ROUTES } from './auth.ts';
 import { BULK_ROUTES } from './bulk.ts';
 import { CART_ROUTES } from './carts.ts';
@@ -83,6 +84,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...ANNOUNCEMENT_ROUTES,
   ...WAITLIST_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
+  ...API_TOKEN_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,
   ...CART_ROUTES,

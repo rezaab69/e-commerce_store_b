@@ -12,7 +12,13 @@ const PAGE = `/stores/${IDS.store}/settings/audit-log`;
 const entry = (changes: Partial<AuditLogEntry> = {}): AuditLogEntry => ({
   id: 'aud_01h455vb4pex5vsknk084sn02q',
   occurredAt: '2026-12-24T10:00:00.000Z',
-  actor: { type: 'user', id: IDS.user, name: 'Ada Lovelace', email: 'ada@example.com' },
+  actor: {
+    type: 'user',
+    id: IDS.user,
+    apiTokenId: null,
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+  },
   action: 'tax_rate.updated',
   resourceId: null,
   summary: { fields: ['rate'] },
@@ -47,7 +53,7 @@ describe('Settings → Audit log (P7.5.5)', () => {
         entry({
           id: 'aud_01h455vb4pex5vsknk084sn03q',
           action: 'gadget.exploded',
-          actor: { type: 'staff', id: null, name: null, email: null },
+          actor: { type: 'staff', id: null, apiTokenId: null, name: null, email: null },
         }),
       ),
     );

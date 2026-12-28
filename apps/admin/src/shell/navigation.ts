@@ -52,7 +52,8 @@ type NavigationLabel =
   | 'settingsShipping'
   | 'settingsTaxes'
   | 'settingsTracking'
-  | 'settingsAuditLog';
+  | 'settingsAuditLog'
+  | 'settingsApiTokens';
 
 export type NavigationPath =
   | '/stores/$storeId'
@@ -94,7 +95,8 @@ export type NavigationPath =
   | '/stores/$storeId/settings/shipping'
   | '/stores/$storeId/settings/taxes'
   | '/stores/$storeId/settings/tracking'
-  | '/stores/$storeId/settings/audit-log';
+  | '/stores/$storeId/settings/audit-log'
+  | '/stores/$storeId/settings/api-tokens';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -305,6 +307,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         label: 'settingsAuditLog',
         to: '/stores/$storeId/settings/audit-log',
         permission: 'audit:read',
+      },
+      {
+        label: 'settingsApiTokens',
+        to: '/stores/$storeId/settings/api-tokens',
+        permission: 'apps:manage',
       },
     ],
   },

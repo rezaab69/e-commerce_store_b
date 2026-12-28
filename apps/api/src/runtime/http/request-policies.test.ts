@@ -43,8 +43,10 @@ import { loadApiEnv } from '../../env.ts';
 import { StoreAuditTrail } from '../audit/store-audit-trail.ts';
 import { UnitOfWork } from '../database/unit-of-work.ts';
 import { createLogger } from '../logging/logger.ts';
+import { type ApiClients, bearerTokenOf } from '../tenant/api-clients.ts';
 import type { StoreAccess, StoreContext, StoreRequest } from '../tenant/store-context.ts';
 import {
+  API_CLIENTS,
   CLOCK,
   DATABASE_CONNECTION,
   IDEMPOTENCY_STORE,
@@ -144,7 +146,26 @@ const readShelf = defineRoute({
     404: Problem,
   },
 });
-const FIXTURES: readonly RouteContract[] = [ping, submit, createProbe, getNote, putNote, readShelf];
+const readOldProbe = defineRoute({
+  operationId: 'readOldProbe',
+  surface: 'admin',
+  method: 'GET',
+  path: '/admin/v1/stores/{storeId}/old-probe',
+  summary: 'Reads the probe, as it was once read',
+  permission: 'store:read',
+  deprecated: { since: '2026-12-01', sunset: '2027-12-01', replacedBy: 'getNote' },
+  params: z.object({ storeId: StoreId }),
+  responses: { 200: Note, 401: Problem, 403: Problem, 404: Problem },
+});
+const FIXTURES: readonly RouteContract[] = [
+  ping,
+  submit,
+  createProbe,
+  readOldProbe,
+  getNote,
+  putNote,
+  readShelf,
+];
 const CONTRACTS: readonly RouteContract[] = [...ROUTE_CONTRACTS, ...FIXTURES];
 
 const STORE = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f' as Uuid;
@@ -182,6 +203,11 @@ class FixtureController {
     world.events.push('handled');
     if (input.body.text === 'fail') throw new Error('the handler failed');
     return { id: `prb_${String(world.handled)}`, text: input.body.text, handled: world.handled };
+  }
+
+  @Endpoint(readOldProbe)
+  readOldProbe(): RouteReplyBody<typeof readOldProbe, 200> {
+    return world.note;
   }
 
   @Endpoint(getNote)
@@ -251,8 +277,38 @@ class FakeStorefrontAccess implements StorefrontAccess {
 @Module({ controllers: [FixtureController, ShelfController] })
 class FixtureModule {}
 
+const API_TOKEN = 'sbt_a-program';
+const PROGRAM = '0193a9c4-1a2b-7c3d-8e4f-000000000002' as Uuid;
+/** The tokens let in since the test began, as the apps module remembers them. */
+const knownPrograms = new Set<string>();
+
+const apiClients: ApiClients = {
+  identify: ({ headers }) =>
+    knownPrograms.has(bearerTokenOf(headers.authorization) ?? '')
+      ? { storeId: STORE, tokenId: PROGRAM }
+      : null,
+  record: ({ tokenId }, route, status) => {
+    world.events.push(
+      `${tokenId === PROGRAM ? 'program' : '?'} ${route.operationId} ${String(status)}`,
+    );
+  },
+};
+
 class FakeStoreAccess implements StoreAccess {
   resolve(request: StoreRequest, storeId: Uuid): Promise<Result<StoreContext, AppError>> {
+    if (request.headers.authorization === `Bearer ${API_TOKEN}`) {
+      knownPrograms.add(API_TOKEN);
+      return Promise.resolve(
+        ok({
+          storeId,
+          actor: {
+            kind: 'app',
+            tokenId: PROGRAM,
+            permissions: new Set<Permission>(['store:read', 'store:manage']),
+          },
+        }),
+      );
+    }
     if (request.headers.cookie !== SESSION) {
       return Promise.resolve(err(appError('unauthenticated', 'Sign in.')));
     }
@@ -338,6 +394,7 @@ afterEach(async () => {
 });
 
 async function start(): Promise<{ app: NestFastifyApplication; keys: FakeKeys }> {
+  knownPrograms.clear();
   world = { handled: 0, note: { text: 'first', version: 3 }, events: [] };
   const env = loadApiEnv({ envFile: 'missing.env', source: { APP_ENV: 'test' } });
   const logger = createLogger({
@@ -363,6 +420,8 @@ async function start(): Promise<{ app: NestFastifyApplication; keys: FakeKeys }>
     .useValue([])
     .overrideProvider(STORE_ACCESS)
     .useValue(new FakeStoreAccess())
+    .overrideProvider(API_CLIENTS)
+    .useValue(apiClients)
     .overrideProvider(STOREFRONT_ACCESS)
     .useValue(new FakeStorefrontAccess())
     .overrideProvider(UnitOfWork)
@@ -591,6 +650,66 @@ describe('rate limits (API design §8)', () => {
     const response = await send(app, 'GET', '/healthz');
 
     expect(response.headers['ratelimit-limit']).toBeUndefined();
+  });
+});
+
+describe('programs with an API token (P8-WP1)', () => {
+  const program = { authorization: `Bearer ${API_TOKEN}` };
+  const change = { ...program, 'idempotency-key': 'program-1' };
+
+  it('change a store without the headers of a browser, which cannot send theirs', async () => {
+    const { app, keys } = await start();
+
+    const made = await send(app, 'POST', STORE_PATH, change, { text: 'x' });
+    const guess = { ...change, authorization: 'Bearer sbt_guess' };
+    const refused = await send(app, 'POST', STORE_PATH, guess, { text: 'x' });
+
+    expect(made.statusCode).toBe(201);
+    expect(refused.statusCode).toBe(401);
+    // The keys of a program are its own.
+    expect([...keys.records.keys()].join()).toContain(`api-token:${PROGRAM}`);
+  });
+
+  it('are no way around the check on a route that no token opens', async () => {
+    const { app } = await start();
+
+    const response = await send(app, 'POST', '/admin/v1/submissions', program, { text: 'x' });
+
+    expect(response.statusCode).toBe(403);
+    expect(world.handled).toBe(0);
+  });
+
+  it('are counted with every answer, the first one and refusals for the rate included', async () => {
+    const { app } = await start();
+    const path = STORE_PATH.replace('probes', 'old-probe');
+    const statuses: number[] = [];
+    // The first request draws from the address's bucket: the token is known only after it.
+    for (let index = 0; index < 42; index += 1) {
+      statuses.push((await send(app, 'GET', path, program)).statusCode);
+    }
+
+    expect(statuses.filter((status) => status === 200)).toHaveLength(41);
+    expect(statuses.at(-1)).toBe(429);
+    const counted = world.events.filter((event) => event.startsWith('program'));
+    expect(counted).toHaveLength(42);
+    expect(counted.at(-1)).toBe('program readOldProbe 429');
+    // Nor do they spend what the address has.
+    expect((await send(app, 'GET', path)).headers['ratelimit-remaining']).toBe('38');
+  });
+});
+
+describe('deprecated operations (API design §9)', () => {
+  it('say since when and until when on every answer, and others say nothing', async () => {
+    const { app } = await start();
+    const path = STORE_PATH.replace('probes', 'old-probe');
+
+    for (const headers of [{ cookie: SESSION }, {}]) {
+      expect((await send(app, 'GET', path, headers)).headers).toMatchObject({
+        deprecation: `@${String(Date.UTC(2026, 11, 1) / 1_000)}`,
+        sunset: 'Wed, 01 Dec 2027 00:00:00 GMT',
+      });
+    }
+    expect((await send(app, 'GET', '/admin/v1/ping')).headers).not.toHaveProperty('deprecation');
   });
 });
 

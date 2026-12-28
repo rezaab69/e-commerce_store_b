@@ -59,6 +59,7 @@ import { Route as AppStoresStoreIdSegmentsIndexRouteImport } from './routes/_app
 import { Route as AppStoresStoreIdSegmentsSegmentIdRouteImport } from './routes/_app/stores/$storeId/segments/$segmentId';
 import { Route as AppStoresStoreIdSegmentsNewRouteImport } from './routes/_app/stores/$storeId/segments/new';
 import { Route as AppStoresStoreIdSettingsIndexRouteImport } from './routes/_app/stores/$storeId/settings/index';
+import { Route as AppStoresStoreIdSettingsApiTokensRouteImport } from './routes/_app/stores/$storeId/settings/api-tokens';
 import { Route as AppStoresStoreIdSettingsAuditLogRouteImport } from './routes/_app/stores/$storeId/settings/audit-log';
 import { Route as AppStoresStoreIdSettingsCheckoutRouteImport } from './routes/_app/stores/$storeId/settings/checkout';
 import { Route as AppStoresStoreIdSettingsCustomDataRouteImport } from './routes/_app/stores/$storeId/settings/custom-data';
@@ -372,6 +373,12 @@ const AppStoresStoreIdSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsApiTokensRoute =
+  AppStoresStoreIdSettingsApiTokensRouteImport.update({
+    id: '/settings/api-tokens',
+    path: '/settings/api-tokens',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSettingsAuditLogRoute =
   AppStoresStoreIdSettingsAuditLogRouteImport.update({
     id: '/settings/audit-log',
@@ -617,6 +624,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
   '/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
@@ -700,6 +708,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
   '/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
@@ -787,6 +796,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
   '/_app/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/_app/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
+  '/_app/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
   '/_app/stores/$storeId/settings/audit-log': typeof AppStoresStoreIdSettingsAuditLogRoute;
   '/_app/stores/$storeId/settings/checkout': typeof AppStoresStoreIdSettingsCheckoutRoute;
   '/_app/stores/$storeId/settings/custom-data': typeof AppStoresStoreIdSettingsCustomDataRoute;
@@ -873,6 +883,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/products/new'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
+    | '/stores/$storeId/settings/api-tokens'
     | '/stores/$storeId/settings/audit-log'
     | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/custom-data'
@@ -956,6 +967,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/products/new'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
+    | '/stores/$storeId/settings/api-tokens'
     | '/stores/$storeId/settings/audit-log'
     | '/stores/$storeId/settings/checkout'
     | '/stores/$storeId/settings/custom-data'
@@ -1042,6 +1054,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/products/new'
     | '/_app/stores/$storeId/segments/$segmentId'
     | '/_app/stores/$storeId/segments/new'
+    | '/_app/stores/$storeId/settings/api-tokens'
     | '/_app/stores/$storeId/settings/audit-log'
     | '/_app/stores/$storeId/settings/checkout'
     | '/_app/stores/$storeId/settings/custom-data'
@@ -1447,6 +1460,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsIndexRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/api-tokens': {
+      id: '/_app/stores/$storeId/settings/api-tokens';
+      path: '/settings/api-tokens';
+      fullPath: '/stores/$storeId/settings/api-tokens';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsApiTokensRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/settings/audit-log': {
       id: '/_app/stores/$storeId/settings/audit-log';
       path: '/settings/audit-log';
@@ -1713,6 +1733,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdProductsNewRoute: typeof AppStoresStoreIdProductsNewRoute;
   AppStoresStoreIdSegmentsSegmentIdRoute: typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   AppStoresStoreIdSegmentsNewRoute: typeof AppStoresStoreIdSegmentsNewRoute;
+  AppStoresStoreIdSettingsApiTokensRoute: typeof AppStoresStoreIdSettingsApiTokensRoute;
   AppStoresStoreIdSettingsAuditLogRoute: typeof AppStoresStoreIdSettingsAuditLogRoute;
   AppStoresStoreIdSettingsCheckoutRoute: typeof AppStoresStoreIdSettingsCheckoutRoute;
   AppStoresStoreIdSettingsCustomDataRoute: typeof AppStoresStoreIdSettingsCustomDataRoute;
@@ -1792,6 +1813,8 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdSegmentsSegmentIdRoute:
     AppStoresStoreIdSegmentsSegmentIdRoute,
   AppStoresStoreIdSegmentsNewRoute: AppStoresStoreIdSegmentsNewRoute,
+  AppStoresStoreIdSettingsApiTokensRoute:
+    AppStoresStoreIdSettingsApiTokensRoute,
   AppStoresStoreIdSettingsAuditLogRoute: AppStoresStoreIdSettingsAuditLogRoute,
   AppStoresStoreIdSettingsCheckoutRoute: AppStoresStoreIdSettingsCheckoutRoute,
   AppStoresStoreIdSettingsCustomDataRoute:

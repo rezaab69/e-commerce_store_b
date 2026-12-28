@@ -80,6 +80,9 @@ export const TABLES_LEFT_OUT = Object.freeze([
   'audit_logs',
   // Visits one by one, under pseudonyms; `daily_metrics` has their numbers.
   'analytics_events',
+  // What opens the Admin API, and how much it was used.
+  'api_token_usage',
+  'api_tokens',
   'bulk_jobs',
   'customer_auth_codes',
   'customer_sessions',

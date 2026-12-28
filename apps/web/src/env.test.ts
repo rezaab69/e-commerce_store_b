@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { loadWebEnv } from './env.ts';
+import { apiAddressOf, loadWebEnv } from './env.ts';
 
 const DEPLOYED = {
   APP_ENV: 'production',
@@ -28,5 +28,12 @@ describe('the settings of the site', () => {
     });
     expect(env).toMatchObject({ SUPPORT_EMAIL: 'help@example.com' });
     expect(() => loadWebEnv({ ...DEPLOYED, SUPPORT_EMAIL: 'nobody' })).toThrow(/SUPPORT_EMAIL/);
+  });
+
+  it('say where programs reach the API, which may be under a path', () => {
+    const inside = { API_URL: 'http://api:4000' };
+    expect(apiAddressOf(inside)).toBe('http://api:4000');
+    const outside = { ...inside, PUBLIC_API_URL: 'https://admin.example.com/api/' };
+    expect(apiAddressOf(outside)).toBe('https://admin.example.com/api');
   });
 });

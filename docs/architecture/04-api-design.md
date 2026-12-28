@@ -9,7 +9,7 @@ The APIs are the product's primary interface: the admin and the storefront are o
 | Surface | Base path | Consumers | Authentication | First ships |
 | --- | --- | --- | --- | --- |
 | **Auth API** | `/auth/v1` | Admin app | None, then session cookie | P1 |
-| **Admin API** | `/admin/v1` | Admin app; third-party apps and tokens (P8) | Session cookie; API token or OAuth (P8) | P1 |
+| **Admin API** | `/admin/v1` | Admin app; merchants' programs; third-party apps (P8) | Session cookie; API token; OAuth (P8) | P1 |
 | **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
 | **Platform API** | `/platform/v1` | Platform console | Staff session with a second factor, in a cookie of its own; a staff role per route (security §13) | P7 |
 | **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing and domain providers | Provider signature | P4 |
@@ -66,7 +66,7 @@ A build check fails if a controller route has no contract, a contract has no han
 | **First-party storefront server** | `Authorization: Bearer` with a signed service token (five minutes, audience `sb-storefront-api`; `@sb/contracts/signed-token`) that names the request's host or the store. Forwards the shopper's cart token (`X-Cart-Token`) and customer session token (`X-Customer-Token`) as headers, and names the shopper's address in `X-Shopper-IP`, which is believed only beside a service token |
 | **Headless storefront** | `X-Publishable-Key`: a key identifying the store (safe to expose in a browser), limited to chosen origins if the merchant wants, plus cart and customer tokens returned by the API |
 | **Shopper** | Customer session token issued after one-time email code verification; valid for one store only |
-| **API token** (P8) | `Authorization: Bearer` token, store-scoped, limited to chosen permissions |
+| **API token** (P8-WP1) | `Authorization: Bearer sbt_…`: a token of one store, limited to chosen permissions, rotated with an overlap ([ADR-026](../adr/0026-api-tokens-belong-to-the-store.md)). It opens the Admin API's routes of that store, except those whose permission is for people only (`PERSON_ONLY_PERMISSIONS`) that ask for a fresh proof (`stepUp`), or that are about the person who calls (`personOnly`). Together with a session cookie, unknown, expired, revoked or of another store it answers `401`; on a route for people, `403`; when the plan lacks `api.access`, `403 plan_limit_exceeded` |
 | **App** (P8) | OAuth 2.0 authorization code with PKCE; access tokens carry granted scopes |
 | **Platform staff** (P7) | Separate session realm on a separate origin; single sign-on and MFA mandatory |
 | **Provider webhooks** | Signature verification with the secret of the matching provider configuration; raw body preserved for verification |
@@ -101,7 +101,7 @@ A Storefront API request carries exactly one of the two credentials, and its sto
 | `payments` | `manage` |
 | `analytics` | `read` |
 | `audit` | `read` |
-| `apps` (P8) | `manage` |
+| `apps` | `manage` (API tokens) |
 
 System roles: **Owner** (everything, including ownership transfer and store closure), **Admin** (everything except those two). Staff presets: *Catalog manager*, *Order fulfiller*, *Marketer*, *Designer*, *Analyst (read-only)*. Their permissions are `ROLE_DEFINITIONS` in the contracts; migration `0004` seeds the same rows as shared roles (`platform.roles` with no store), and an integration test keeps the two equal. Every preset includes `store:read`.
 
@@ -203,7 +203,7 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 | Surface | Initial limit (tuned from production data) |
 | --- | --- |
 | Auth API | 20 requests/s per client, burst 40, for every request; besides, 5 attempts per minute per IP and per account on sign-up, sign-in and password resets, with progressive delay (identity module) |
-| Admin API | 20 requests/s per store per client, burst 40 |
+| Admin API | 20 requests/s per store per client, burst 40. Each API token is a client of its own; one that is not known counts per IP address (P8-WP1) |
 | Storefront API — headless | 50 requests/s per store per IP, burst 100; requests without a known credential count per IP alone, so made-up keys share one bucket |
 | Storefront API — first-party server | What the storefront sends for one shopper, whose address it names (`X-Shopper-Ip`): 50 requests/s per store per address, burst 100. Pages it renders are not limited. Needs `TRUST_PROXY_HOPS` on the storefront; without it no address is named (P0-WP8) |
 | Attempts to pay or to order through the storefront | 1 a second per store per shopper's address, burst 60, on top of the others: loose enough for many shoppers behind one mobile network's address |
@@ -215,7 +215,7 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 
 - The major version is in the path (`/v1`). Within a major version changes are additive only: new endpoints, new optional request fields, new response fields, new enumeration values.
 - A breaking change means a new major version of that surface, running in parallel with the old one.
-- From P8, deprecated behavior is announced in the changelog, flagged with `Deprecation` and `Sunset` response headers, and kept for at least 12 months (NFR-MAIN-03).
+- Deprecated behavior is announced in the changelog for developers, and kept for at least 12 months (NFR-MAIN-03). A contract says it with `deprecated: { since, sunset, replacedBy }`; `defineRoute` refuses a shorter time. Every answer of the route then carries `Deprecation` (RFC 9745) and `Sunset` (RFC 8594), the OpenAPI document has `deprecated`, `x-deprecated-since`, `x-sunset` and `x-replaced-by`, and the usage of an API token marks the operations it still calls (P8-WP1).
 - Contract tests compare the generated OpenAPI document with the previous release and fail on a breaking difference. A new value in a response enumeration, such as a new error `code`, is reported as a warning, not an error, so clients must accept values they do not know (`CONTRACT_DIFF_POLICY` in `tools/ci/src/policy.ts`).
 
 ## 10. Endpoint catalog
@@ -315,7 +315,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET /billing/subscription` · `POST /billing/subscription` · `GET /billing/invoices` · `POST /billing/portal-session` | Plan and billing | P7 |
 | `GET /audit-log?actorId=&area=&occurredFrom=&occurredBefore=` | The audit log of the store and its organization, newest first (`audit:read`; IDN-008, P7-WP5). `area` is the part of `action` before the dot. A bulk job `audit_export` takes the same filters | P7 |
 | `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
-| `/api-tokens` · `/webhooks` · `/apps` | Extensibility | P8 |
+| `GET, POST /api-tokens` · `PATCH, DELETE /api-tokens/{id}` · `POST /api-tokens/{id}/rotate` · `GET /api-tokens/{id}/usage` | A store's API tokens (`apps:manage`; API-004, P8-WP1), at most 25 in use. Making, changing and rotating one ask for a fresh proof; the secret is in the answer once. `rotate` takes how many hours the secret before goes on working (0 to 168; 24 unless given). `usage` counts requests by day and operation, up to 90 days back, and marks deprecated operations | P8 |
+| `/webhooks` · `/apps` | Extensibility | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`
 
@@ -440,7 +441,8 @@ Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `
 
 - An OpenAPI 3.1 document per surface is generated from contracts at build time and published as a build artifact; a human-readable reference is served in non-production environments. `pnpm openapi` writes them to `apps/api/dist/openapi/<surface>.json`; the reference is at `/reference/` (Scalar). Schemas named with `.meta({ id })` become components.
 - First-party clients (`packages/api-client`) derive types directly from contracts.
-- From P8, public TypeScript SDKs for the Admin and Storefront APIs are generated from OpenAPI and versioned with semantic versioning.
+- `packages/sdk` is the public TypeScript SDK for the Admin and Storefront APIs (P8-WP1), generated from the OpenAPI documents by `pnpm gen:sdk` and versioned with semantic versioning. It is not on npm until the owner publishes it.
+- The developer portal is the site's `/developers`: guides and the changelog (`apps/web/content/developers/`), and a reference made from the contracts when it is asked for. The Admin API's reference has only what an API token can call. `/developers-openapi/{admin|storefront}` answers the documents behind it.
 
 ## 13. Checklist for any API change
 
@@ -451,4 +453,4 @@ Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `
 5. Mutations that can be retried by clients accept an idempotency key.
 6. Versioned resources honor `If-Match`.
 7. Sensitive fields are write-only or redacted; errors leak nothing.
-8. Contract tests and the OpenAPI diff pass; the changelog is updated from P8 onward.
+8. Contract tests and the OpenAPI diff pass; `pnpm gen:sdk` has run, and the changelog for developers (`apps/web/content/developers/changelog.md`) says what changed.

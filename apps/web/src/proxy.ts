@@ -59,5 +59,7 @@ export function proxy(request: NextRequest): NextResponse {
 
 export const config = {
   // Not for files, the health check, the counts, or what search engines ask for by its name.
-  matcher: ['/((?!_next/|healthz|arrivals|robots\\.txt|sitemap\\.xml|.*\\.[a-z0-9]{2,5}$).*)'],
+  matcher: [
+    '/((?!_next/|healthz|arrivals|developers-openapi/|robots\\.txt|sitemap\\.xml|.*\\.[a-z0-9]{2,5}$).*)',
+  ],
 };

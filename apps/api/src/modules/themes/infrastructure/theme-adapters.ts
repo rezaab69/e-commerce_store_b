@@ -12,6 +12,7 @@ import {
 import type { EntitlementsService } from '../../billing/index.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { PublishedEvent, ThemeEvents, ThemeLimits } from '../application/ports.ts';
 
 export class OutboxThemeEvents implements ThemeEvents {
@@ -28,10 +29,7 @@ export class OutboxThemeEvents implements ThemeEvents {
     await recordEvent(transaction, themePublished, {
       aggregateId: instance.id,
       storeId: context.storeId,
-      actor:
-        context.actor.kind === 'user'
-          ? { type: 'user', id: context.actor.userId }
-          : { type: 'system', id: null },
+      actor: recordedActor(context.actor),
       occurredAt,
       data: {
         themeInstanceId: encodeTypeId(ID_PREFIXES.themeInstance, instance.id),

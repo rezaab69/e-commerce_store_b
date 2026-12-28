@@ -86,7 +86,7 @@ Versions are the latest stable releases observed on **2026-11-15**. Exact versio
 | Git hooks and commits | lefthook, commitlint | 2.x / 21.x | Conventional Commits |
 | Observability | OpenTelemetry JS SDK (`sdk-trace`, `sdk-metrics`, OTLP/HTTP exporters), Sentry-compatible error tracking through `@sentry/core` | 3.x (SDK) · 0.301.x (instrumentation) / 11.x | Vendor-neutral export; shared by the servers in `@sb/telemetry` — see §3.11 |
 | API reference UI | Scalar | 1.x | Rendered from generated OpenAPI |
-| External SDK types | openapi-typescript | 7.x | For published SDKs (P8) |
+| External SDK types | Own generator (`packages/sdk/scripts`) | — | For the published SDKs (P8-WP1), from the OpenAPI documents ([ADR-026](../adr/0026-api-tokens-belong-to-the-store.md)) |
 | CI/CD | GitHub Actions, Docker, OpenTofu or Terraform | — | Default per decision D7; the pipeline is in [delivery pipeline](../engineering/03-delivery-pipeline.md) |
 | Security scanning | gitleaks, Semgrep Community Edition, `pnpm audit`, an in-house license check; actionlint and zizmor for workflows | 8.x / 1.x / — / — / 1.x | Run in containers pinned by digest (`tools/ci`), the same locally and in CI — see §3.10 |
 | API contract diff | oasdiff | 1.x | Breaking changes between OpenAPI documents (API design §9) |
@@ -154,7 +154,7 @@ P0-WP1 installs the tooling at the exact versions in the catalog of `pnpm-worksp
 | Node.js 25 and later no longer bundle Corepack | pnpm reads the `packageManager` field and downloads that version itself (its `pmOnFail` setting defaults to `download`) |
 | pnpm 12 fails an install when a dependency has a build script that was not reviewed (`strictDepBuilds`), and installs no version published less than a day ago (`minimumReleaseAge`) | Every dependency with a build script gets an explicit decision in `allowBuilds`; a new release becomes installable after 24 hours |
 | Vitest 5 requires `vite` as a peer dependency | `vite` is in the catalog from P0-WP1, before the admin app needs it |
-| `openapi-typescript` 7.13 declares a peer of `typescript ^5` | Not used before P8; re-check then for a release that supports TypeScript 6, or run it in isolation |
+| `openapi-typescript` 7.13 declares a peer of `typescript ^5` | Checked again on 2026-12-28: still no release for TypeScript 6. Not used; the SDK has a generator of its own (ADR-026) |
 | `@react-email/components` 1.0 depends on per-component packages that are deprecated | Not used: the runtime's own layout is enough (§2) |
 | `drizzle-kit` 0.31 depends on the deprecated `@esbuild-kit` loaders | No action: a development-time dependency, expected to change with Drizzle 1.0 (§3.3) |
 

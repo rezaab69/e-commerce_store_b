@@ -1,0 +1,93 @@
+// What an API token may do, one checkbox for each permission under the part of the store it is about.
+// Only what the person choosing may do can be chosen; what the token has already stays visible.
+import { API_TOKEN_PERMISSIONS, type ApiTokenPermission } from '@sb/contracts';
+import { Checkbox, Label } from '@sb/ui';
+import { type JSX, useId } from 'react';
+import { useTranslations } from 'use-intl';
+
+import type { MeStore } from '../api.ts';
+import { can } from '../shell/navigation.ts';
+
+type AreaOf<P extends string> = P extends `${infer Area}:${string}` ? Area : never;
+type ActionOf<P extends string> = P extends `${string}:${infer Action}` ? Action : never;
+type Area = AreaOf<ApiTokenPermission>;
+type Action = ActionOf<ApiTokenPermission>;
+
+const partsOf = (permission: ApiTokenPermission): readonly [Area, Action] =>
+  // Verified boundary: a permission is `area:action`.
+  permission.split(':') as [Area, Action];
+
+const AREAS = [...new Set(API_TOKEN_PERMISSIONS.map((permission) => partsOf(permission)[0]))];
+
+export function PermissionPicker({
+  store,
+  value,
+  initial,
+  error,
+  onChange,
+}: {
+  readonly store: MeStore;
+  readonly value: readonly ApiTokenPermission[];
+  /** What the token has already, which may be kept or taken away. */
+  readonly initial: readonly ApiTokenPermission[];
+  readonly error: string | undefined;
+  readonly onChange: (value: readonly ApiTokenPermission[]) => void;
+}): JSX.Element {
+  const t = useTranslations('admin.apiTokens');
+  const id = useId();
+  return (
+    <fieldset
+      className="flex flex-col gap-3"
+      aria-describedby={error === undefined ? `${id}-help` : `${id}-help ${id}-error`}
+    >
+      <legend className="mb-1 text-sm font-medium">{t('permissions')}</legend>
+      <p id={`${id}-help`} className="text-sm text-fg-muted">
+        {t('permissionsHelp')}
+      </p>
+      {error === undefined ? null : (
+        <p id={`${id}-error`} role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border">
+        {AREAS.map((area) => (
+          <div
+            key={area}
+            role="group"
+            aria-labelledby={`${id}-${area}`}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 p-3"
+          >
+            <span id={`${id}-${area}`} className="w-32 text-sm font-medium">
+              {t(`areas.${area}`)}
+            </span>
+            {API_TOKEN_PERMISSIONS.filter((permission) => partsOf(permission)[0] === area).map(
+              (permission) => {
+                const allowed = can(store, permission) || initial.includes(permission);
+                const boxId = `${id}-${permission}`;
+                return (
+                  <span key={permission} className="flex items-center gap-2">
+                    <Checkbox
+                      id={boxId}
+                      disabled={!allowed}
+                      checked={value.includes(permission)}
+                      onChange={({ target: { checked } }) => {
+                        onChange(
+                          checked
+                            ? [...value, permission]
+                            : value.filter((given) => given !== permission),
+                        );
+                      }}
+                    />
+                    <Label htmlFor={boxId} className="font-normal">
+                      {t(`actions.${partsOf(permission)[1]}`)}
+                    </Label>
+                  </span>
+                );
+              },
+            )}
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

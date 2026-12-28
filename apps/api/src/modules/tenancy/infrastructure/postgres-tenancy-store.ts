@@ -23,6 +23,7 @@ import { recordPlatformAudit } from '../../../runtime/audit/audit-log.ts';
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
 import { recordEvent } from '../../../runtime/events/record-event.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
+import { recordedActor } from '../../../runtime/tenant/store-context.ts';
 import type { BillingSubscriptions } from '../../billing/index.ts';
 import type { PlatformDomains } from '../../domains/index.ts';
 import type {
@@ -164,7 +165,7 @@ function asStore(
 }
 
 type EventActor =
-  | { readonly type: 'user' | 'staff'; readonly id: Uuid }
+  | { readonly type: 'user' | 'staff' | 'app'; readonly id: Uuid }
   | { readonly type: 'system'; readonly id: null };
 
 const SYSTEM: EventActor = { type: 'system', id: null };
@@ -177,7 +178,7 @@ function actorOf(units: JoinedUnits): EventActor {
   // Outside a unit of work there is no actor to read, and `context` would throw.
   if (units.controlTransaction() === undefined || units.context === undefined) return SYSTEM;
   const { actor } = units.context;
-  if (actor.kind !== 'user') return SYSTEM;
+  if (actor.kind !== 'user') return recordedActor(actor);
   return { type: actor.isSupport === true ? 'staff' : 'user', id: actor.userId };
 }
 

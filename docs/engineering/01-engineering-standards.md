@@ -22,6 +22,7 @@ One repository, pnpm workspaces, Turborepo.
 │  ├─ pricing/           The totals engine — pure functions
 │  ├─ db/                Drizzle schema, SQL migrations, row-level-security helpers, seed, migration lint
 │  ├─ api-client/        Typed clients derived from contracts
+│  ├─ sdk/               The public TypeScript SDK, generated from the OpenAPI documents
 │  ├─ theme-sdk/         Theme and section definition API, primitives, template schema
 │  ├─ ui/                Design system for admin, editor and first-party storefront pages
 │  ├─ i18n/              Message catalogs and formatting helpers
