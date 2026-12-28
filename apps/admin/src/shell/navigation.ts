@@ -53,7 +53,8 @@ type NavigationLabel =
   | 'settingsTaxes'
   | 'settingsTracking'
   | 'settingsAuditLog'
-  | 'settingsApiTokens';
+  | 'settingsApiTokens'
+  | 'settingsWebhooks';
 
 export type NavigationPath =
   | '/stores/$storeId'

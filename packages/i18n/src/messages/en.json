@@ -461,7 +461,7 @@
         "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
         "settingsAuditLog": "Who did what in this store, when and from where.",
         "settingsApiTokens": "Tokens for your own programs and services, and what they called.",
-        "settingsWebhooks": "Webhooks"
+        "settingsWebhooks": "Programs of yours that are told what happens in the store."
       },
       "general": {
         "title": "General",
@@ -5028,7 +5028,10 @@
         "uploaded": "uploaded",
         "viewed": "viewed",
         "voidRequested": "payment release requested",
-        "rotated": "secret rotated"
+        "rotated": "secret rotated",
+        "secretRotated": "secret replaced",
+        "tested": "test sent",
+        "deliveryReplayed": "delivery sent again"
       }
     },
     "support": {
