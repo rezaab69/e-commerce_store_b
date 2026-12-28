@@ -529,6 +529,20 @@ export const orderRefunded = defineEvent({
   data: refundData,
 });
 
+/** A webhook was switched off, as nothing arrived for a week (P8-WP2). Staff are told. */
+export const webhookDisabled = defineEvent({
+  type: 'webhook.disabled',
+  version: 1,
+  aggregate: 'webhook',
+  data: z.object({
+    webhookId: typeIdSchema('webhook'),
+    name: z.string(),
+    /** The host of its address. */
+    host: z.string(),
+    failingSince: z.iso.datetime(),
+  }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -580,6 +594,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   reviewChanged,
   reviewRequested,
   stockLow,
+  webhookDisabled,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

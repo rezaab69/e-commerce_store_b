@@ -99,7 +99,8 @@
       "settingsReviews": "دیدگاه‌ها",
       "settingsCustomData": "دادهٔ سفارشی",
       "settingsAuditLog": "گزارش رویدادها",
-      "settingsApiTokens": "توکن‌های API"
+      "settingsApiTokens": "توکن‌های API",
+      "settingsWebhooks": "وب‌هوک‌ها"
     },
     "home": {
       "title": "خانه",
@@ -459,7 +460,8 @@
         "settingsReviews": "آیا از خریداران دیدگاه خواسته می‌شود و کدام دیدگاه‌ها منتظر شما هستند.",
         "settingsCustomData": "فیلدهای خودتان برای محصولات، مجموعه‌ها، مشتریان و سفارش‌ها.",
         "settingsAuditLog": "چه کسی، چه زمانی و از کجا در این فروشگاه چه کرده است.",
-        "settingsApiTokens": "توکن برای برنامه‌ها و سرویس‌های خودتان، و آنچه فراخوانده‌اند."
+        "settingsApiTokens": "توکن برای برنامه‌ها و سرویس‌های خودتان، و آنچه فراخوانده‌اند.",
+        "settingsWebhooks": "وب‌هوک‌ها"
       },
       "general": {
         "title": "عمومی",
@@ -4898,6 +4900,7 @@
       "areas": {
         "agreement": "سند حقوقی",
         "apiToken": "توکن API",
+        "webhook": "وب‌هوک",
         "article": "نوشته",
         "billingDetails": "مشخصات صورت‌حساب",
         "billingInvoice": "صورت‌حساب اشتراک",
@@ -5227,6 +5230,130 @@
         "export": "خروجی گرفتن",
         "publish": "انتشار"
       }
+    },
+    "webhooks": {
+      "title": "وب‌هوک‌ها",
+      "description": "برنامه‌های خودتان را همان لحظه از آنچه در این فروشگاه رخ می‌دهد باخبر کنید.",
+      "create": "ساخت وب‌هوک",
+      "createDescription": "برای هر رویدادی که انتخاب کنید، درخواستی امضاشده به این نشانی می‌فرستیم.",
+      "edit": "ویرایش",
+      "editNamed": "ویرایش {name}",
+      "editDescription": "تغییر برای همهٔ رویدادها از این پس اعمال می‌شود. رمز تغییر نمی‌کند.",
+      "save": "ذخیره",
+      "saved": "وب‌هوک ذخیره شد",
+      "cancel": "انصراف",
+      "name": "نام",
+      "nameHelp": "برنامه‌ای که گوش می‌دهد، مانند «حسابداری».",
+      "url": "نشانی",
+      "urlHelp": "یک نشانی عمومی که با https:// آغاز شود. نشانی‌های شبکهٔ خصوصی پذیرفته نمی‌شوند.",
+      "topics": "رویدادها",
+      "topicsHelp": "آنچه برنامه لازم دارد را انتخاب کنید. فقط چیزی را می‌توانید انتخاب کنید که خودتان اجازهٔ دیدنش را دارید.",
+      "switchOn": "روشن کردن",
+      "switchOnNamed": "روشن کردن {name}",
+      "switchedOn": "وب‌هوک روشن شد",
+      "switchOff": "خاموش کردن",
+      "switchOffNamed": "خاموش کردن {name}",
+      "switchedOff": "وب‌هوک خاموش شد",
+      "switchFailed": "وب‌هوک تغییر نکرد",
+      "newSecret": "رمز جدید",
+      "newSecretNamed": "رمز جدید برای {name}",
+      "newSecretTitle": "برای {name} رمز جدیدی ساخته شود؟",
+      "newSecretDescription": "تا یک روز با هر دو رمز امضا می‌کنیم. پیش از پایان آن روز، رمز جدید را در برنامهٔ خود قرار دهید.",
+      "secretFailed": "رمز تغییر نکرد",
+      "secretDescription": "برنامهٔ شما با آن بررسی می‌کند که درخواست از ما آمده است.",
+      "delete": "حذف",
+      "deleteNamed": "حذف {name}",
+      "deleteTitle": "{name} حذف شود؟",
+      "deleteDescription": "برنامه دیگر از چیزی باخبر نمی‌شود و گزارش ارسال‌ها حذف می‌شود. این کار برگشت‌پذیر نیست.",
+      "deleted": "وب‌هوک حذف شد",
+      "deleteFailed": "وب‌هوک حذف نشد",
+      "loading": "در حال بارگیری وب‌هوک‌ها",
+      "emptyTitle": "هنوز وب‌هوکی ندارید",
+      "emptyDescription": "وقتی یکی از برنامه‌های شما باید از رویدادهای اینجا باخبر شود، یکی بسازید.",
+      "full": "هر فروشگاه حداکثر {max} وب‌هوک دارد. برای ساختن وب‌هوک دیگر، یکی را حذف کنید.",
+      "notInPlanTitle": "پلن شما دسترسی به API ندارد",
+      "notInPlanDescription": "برای استفاده از وب‌هوک‌ها پلن خود را تغییر دهید. تا آن زمان چیزی به وب‌هوک‌های فعلی فرستاده نمی‌شود.",
+      "hears": "{count, plural, one {# رویداد} other {# رویداد}}",
+      "never": "هنوز چیزی نرسیده است",
+      "lastDelivered": "آخرین رسیدن: {when}",
+      "failingSince": "از {when} چیزی نرسیده است",
+      "off": "خاموش",
+      "givenUp": "خاموش: یک هفته چیزی نرسید",
+      "failing": "ناموفق",
+      "log": "ارسال‌ها",
+      "logOf": "ارسال‌ها به {name}",
+      "logDescription": "آنچه در {count, plural, one {# روز} other {# روز}} گذشته فرستاده‌ایم و پاسخ برنامه.",
+      "loadingLog": "در حال بارگیری ارسال‌ها",
+      "emptyLog": "در این مدت چیزی فرستاده نشده است.",
+      "more": "نمایش بیشتر",
+      "test": "ارسال آزمایشی",
+      "tested": "پیام آزمایشی فرستاده شد",
+      "testFailed": "پیام آزمایشی فرستاده نشد",
+      "replay": "ارسال دوباره",
+      "replayNamed": "ارسال دوبارهٔ {topic} مربوط به {when}",
+      "replayed": "دوباره فرستاده شد",
+      "replayFailed": "دوباره فرستاده نشد",
+      "show": "نمایش محتوا",
+      "showNamed": "نمایش محتوای {topic} مربوط به {when}",
+      "content": "محتوا",
+      "event": "رویداد",
+      "testEvent": "آزمایش",
+      "status": {
+        "queued": "در انتظار",
+        "delivered": "رسید",
+        "failed": "ناموفق",
+        "cancelled": "فرستاده نشد"
+      },
+      "filter": "نمایش",
+      "all": "همه",
+      "answer": "پاسخ {status} در {duration} میلی‌ثانیه",
+      "attempts": "{count, plural, one {# تلاش} other {# تلاش}}",
+      "nextAttempt": "تلاش بعدی: {when}",
+      "failure": {
+        "timeout": "تا ده ثانیه پاسخی نیامد",
+        "unresolved": "این نشانی وجود ندارد",
+        "refused": "این نشانی عمومی نیست",
+        "network": "اتصال برقرار نشد"
+      },
+      "errors": {
+        "topics": {
+          "required": "دست‌کم یک رویداد انتخاب کنید."
+        },
+        "url": {
+          "required": "نشانی‌ای وارد کنید که با https:// آغاز شود.",
+          "invalidUrl": "یک نشانی عمومی وارد کنید که با https:// آغاز شود، بدون شمارهٔ درگاه، نام کاربری یا گذرواژه."
+        }
+      },
+      "topicNames": {
+        "orderPlaced": "ثبت سفارش",
+        "orderPaid": "پرداخت سفارش",
+        "orderUpdated": "تغییر سفارش",
+        "orderCancelled": "لغو سفارش",
+        "orderFulfilled": "ارسال سفارش",
+        "fulfillmentUpdated": "تغییر مرسوله",
+        "orderRefunded": "بازپرداخت سفارش",
+        "checkoutAbandoned": "رها شدن پرداخت",
+        "productCreated": "ایجاد محصول",
+        "productUpdated": "تغییر محصول",
+        "productDeleted": "حذف محصول",
+        "reviewChanged": "تغییر دیدگاه",
+        "collectionCreated": "ایجاد مجموعه",
+        "collectionUpdated": "تغییر مجموعه",
+        "collectionDeleted": "حذف مجموعه",
+        "inventoryLevelChanged": "تغییر موجودی",
+        "customerCreated": "ایجاد مشتری",
+        "customerUpdated": "تغییر مشتری",
+        "pageCreated": "ایجاد صفحه",
+        "pageUpdated": "تغییر صفحه",
+        "pageDeleted": "حذف صفحه",
+        "blogChanged": "تغییر وبلاگ",
+        "articleChanged": "تغییر مقاله",
+        "menuCreated": "ایجاد منو",
+        "menuUpdated": "تغییر منو",
+        "menuDeleted": "حذف منو",
+        "themePublished": "انتشار قالب",
+        "storeUpdated": "تغییر مشخصات فروشگاه"
+      }
     }
   },
   "email": {
@@ -5441,6 +5568,11 @@
         "subject": "شما {storeName} را بستید",
         "body": "{storeName} بسته است. تا {date} هنوز می‌توانید محتوایش را ببینید، خروجی بگیرید و دوباره بازش کنید. پس از آن داده‌هایش حذف می‌شود، به‌جز سوابق سفارش‌ها و پرداخت‌ها که قانون نگه‌داری‌شان را لازم می‌داند.",
         "action": "باز کردن فروشگاه"
+      },
+      "webhookOff": {
+        "subject": "{storeName}: وب‌هوک «{webhook}» خاموش شد",
+        "body": "از {date} هیچ‌یک از پیام‌های ما به {host} نرسیده است، برای همین ارسال را متوقف کردیم. رویدادها برای آن نگه داشته نمی‌شوند. وقتی برنامهٔ آن نشانی دوباره کار کرد، وب‌هوک را روشن کنید و بگذارید برنامه تغییرهای این مدت را بپرسد.",
+        "action": "باز کردن وب‌هوک‌ها"
       },
       "footer": "این ایمیل را دریافت می‌کنید چون فروشگاهی در {productName} دارید."
     },

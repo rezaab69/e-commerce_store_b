@@ -51,6 +51,7 @@ import { BILLING_ROUTES } from './billing.ts';
 import { CONSOLE_ACCOUNT_ROUTES } from './console-account.ts';
 import { CONSOLE_ROUTES } from './console.ts';
 import { CONSOLE_WAITLIST_ROUTES, WAITLIST_ROUTES } from './waitlist.ts';
+import { WEBHOOK_ROUTES } from './webhooks.ts';
 
 /**
  * Every route of every surface. The API binds exactly one handler to each, and fails to start
@@ -85,6 +86,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...WAITLIST_ROUTES,
   ...PUBLISHABLE_KEY_ROUTES,
   ...API_TOKEN_ROUTES,
+  ...WEBHOOK_ROUTES,
   ...STOREFRONT_ROUTES,
   ...STOREFRONT_FORM_ROUTES,
   ...CART_ROUTES,

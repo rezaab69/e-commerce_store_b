@@ -46,12 +46,10 @@ describe('BUDGETS', () => {
 });
 
 describe('CONTRACT_DIFF_POLICY', () => {
-  it('downgrades only what API design §9 allows, and for P8-WP1 the credentials first told', () => {
+  it('downgrades only what API design §9 counts as additive', () => {
     expect(CONTRACT_DIFF_POLICY.warnings.map((warning) => warning.rule)).toEqual([
       'response-property-enum-value-added',
       'response-required-property-added',
-      // Remove with its entry once P8-WP1 is on main.
-      'api-security-anonymous-access-removed',
     ]);
   });
 

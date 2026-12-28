@@ -41,6 +41,7 @@ export {
   reviewChanged,
   reviewRequested,
   stockLow,
+  webhookDisabled,
   paymentFailed,
   productCreated,
   productDeleted,
