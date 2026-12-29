@@ -234,6 +234,7 @@ export function ReturnPage(): JSX.Element {
   const { setCart, shop } = useShop();
   const load = useCallback(async () => {
     const token = await shop.finish(location.search);
+    // nosemgrep: ajinabraham.njsscan.crypto.timing_attack_node.node_timing_attack -- asks whether there is one, and compares it with no secret
     if (token === null) return;
     setCart(null);
     go(`/orders/${token}`);
