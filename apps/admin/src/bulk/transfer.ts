@@ -25,6 +25,7 @@ export type ExportKind = Exclude<Extract<BulkKind, `${string}_export`>, 'store_e
 /** What creating, and so cancelling, a job of each kind needs, as the API checks it. */
 const PERMISSIONS_OF: Readonly<Record<BulkKind, readonly Permission[]>> = {
   product_import: ['products:write'],
+  product_edit: ['products:write'],
   product_export: ['products:read'],
   inventory_import: ['inventory:write'],
   inventory_export: ['inventory:read'],

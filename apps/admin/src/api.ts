@@ -15,6 +15,7 @@ import {
   TRACKING_SETTINGS_ROUTES,
   AUTH_ROUTES,
   BULK_ROUTES,
+  SAVED_VIEW_ROUTES,
   CATALOG_ROUTES,
   COLLECTION_ROUTES,
   CUSTOMER_ROUTES,
@@ -98,6 +99,7 @@ export const ADMIN_ROUTES = [
   ...INVENTORY_ROUTES,
   ...MEDIA_ROUTES,
   ...BULK_ROUTES,
+  ...SAVED_VIEW_ROUTES,
   ...MENU_ROUTES,
   ...POLICY_ROUTES,
   ...PAGE_ROUTES,
@@ -130,6 +132,7 @@ export type MeStore = Me['stores'][number];
 /** What an operation of the API answers. */
 export type Answer<K extends keyof AdminApi> = Awaited<ReturnType<AdminApi[K]>>;
 
+export type SavedView = Answer<'createSavedView'>;
 export type DraftOrder = Answer<'getDraftOrder'>;
 
 /** The options of one admin query, as `queryOptions` gives them: the data type is on the key. */
@@ -803,6 +806,21 @@ export function productsQuery(
     queryFn: ({ signal }) => api.listProducts({ params: { storeId }, query }, { signal }),
     // The page stays on screen while the next one loads (UX §5 "Loading").
     placeholderData: (previous) => previous,
+  });
+}
+
+export function savedViewsQuery(
+  api: AdminApi,
+  storeId: string,
+  list: SavedView['list'],
+): AdminQuery<
+  Answer<'listSavedViews'>,
+  readonly ['stores', string, 'saved-views', SavedView['list']]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'saved-views', list] as const,
+    queryFn: ({ signal }) =>
+      api.listSavedViews({ params: { storeId }, query: { list } }, { signal }),
   });
 }
 

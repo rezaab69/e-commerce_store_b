@@ -35,6 +35,7 @@ import {
   FilterChips,
   SearchBox,
 } from '../../../../../lists/filters.tsx';
+import { SavedViews } from '../../../../../lists/saved-views.tsx';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
 import {
   cursorSearchFields,
@@ -288,6 +289,15 @@ function Orders(): JSX.Element {
           />
         </div>
         <FilterChips filters={active} />
+        <SavedViews
+          api={api}
+          store={store}
+          list="orders"
+          search={search}
+          onOpen={(query) => {
+            void navigate({ search: orderSearch.parse(query) });
+          }}
+        />
       </search>
       {orders.isPending ? (
         <LoadingState label={t('loading')}>

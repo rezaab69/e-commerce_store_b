@@ -1534,7 +1534,29 @@
       "applyFilters": "Apply filters",
       "selected": "{count, plural, one {# selected} other {# selected}}",
       "clearSelection": "Clear selection",
-      "loadMore": "Load more"
+      "loadMore": "Load more",
+      "views": {
+        "title": "Saved views",
+        "save": "Save this view",
+        "manage": "Manage views",
+        "saveTitle": "Save this view",
+        "saveHelp": "Everybody on your team who can see this list sees its views.",
+        "name": "Name",
+        "cancel": "Cancel",
+        "saved": "“{name}” was saved",
+        "saveFailed": "The view was not saved",
+        "manageTitle": "Saved views",
+        "manageHelp": "You can delete the views you saved. Somebody who manages the store can delete them all.",
+        "delete": "Delete",
+        "deleteNamed": "Delete the view {name}",
+        "deleteFailed": "The view was not deleted",
+        "errors": {
+          "name": {
+            "required": "Enter a name.",
+            "nameTaken": "This list has a view with this name."
+          }
+        }
+      }
     },
     "richText": {
       "toolbar": "Formatting",
@@ -1983,7 +2005,9 @@
         "delete": "Delete",
         "deleteTitle": "Delete {count, plural, one {# product} other {# products}}?",
         "deleteDescription": "They leave the store and its collections. This cannot be undone.",
-        "deleteConfirm": "Delete {count, plural, one {# product} other {# products}}"
+        "deleteConfirm": "Delete {count, plural, one {# product} other {# products}}",
+        "table": "Edit in a table",
+        "change": "Change…"
       },
       "picker": {
         "search": "Search products",
@@ -2131,7 +2155,33 @@
         "template": "Template",
         "publishAtHelp": "Leave it empty to publish by hand. The time is that of the store ({timeZone}).",
         "lowStockHelp": "You get an email when the quantity falls to this. Leave it empty for no email."
-      }
+      },
+      "table": {
+        "title": "Edit products",
+        "description": "Change what differs from product to product, then save it all at once.",
+        "back": "Products",
+        "loading": "Loading the products",
+        "nothingChosen": "Choose products in the list first.",
+        "save": "{count, plural, =0 {Save} one {Save # product} other {Save # products}}",
+        "saved": "{count, plural, one {# product saved} other {# products saved}}",
+        "partlySaved": "{count, plural, one {# product was not saved} other {# products were not saved}}",
+        "notSaved": "Not saved. {reason}",
+        "cell": "{field}, {of}",
+        "fields": {
+          "title": "Title",
+          "status": "Status",
+          "vendor": "Vendor",
+          "productType": "Type",
+          "sku": "SKU",
+          "price": "Price",
+          "compareAtPrice": "Compare-at price"
+        },
+        "errors": {
+          "required": "Enter a title.",
+          "invalidAmount": "Enter an amount."
+        }
+      },
+      "changeAll": "Change all"
     },
     "collections": {
       "title": "Collections",
@@ -3004,7 +3054,8 @@
         "customerExport": "Customer export",
         "orderExport": "Order export",
         "auditExport": "Audit log export",
-        "storeExport": "Everything in the store"
+        "storeExport": "Everything in the store",
+        "productEdit": "Product change"
       },
       "dryRun": "Check only",
       "statuses": {
@@ -3250,7 +3301,57 @@
         "started": "The export has started",
         "startedDescription": "It can take a while. You can download it from this page for 7 days.",
         "failed": "The export did not start"
-      }
+      },
+      "editDialog": {
+        "title": "Change products",
+        "ofView": "All products this list finds now. Leave empty what is to stay as it is.",
+        "ofChosen": "{count, plural, one {# chosen product} other {# chosen products}}. Leave empty what is to stay as it is.",
+        "keep": "Keep as it is",
+        "status": "Status",
+        "price": "Price",
+        "prices": {
+          "raisePercent": "Raise by a percentage",
+          "lowerPercent": "Lower by a percentage",
+          "raiseAmount": "Raise by an amount",
+          "lowerAmount": "Lower by an amount",
+          "set": "Set to an amount"
+        },
+        "percent": "Percentage",
+        "amount": "Amount ({currency})",
+        "compareAtPrice": "Compare-at price",
+        "compare": {
+          "previousPrice": "The price before this change",
+          "clear": "None"
+        },
+        "addTags": "Add tags",
+        "removeTags": "Remove tags",
+        "tagsHelp": "Separated by commas.",
+        "vendor": "Vendor",
+        "clearVendor": "Remove the vendor",
+        "productType": "Type",
+        "clearProductType": "Remove the type",
+        "submit": "Change products",
+        "cancel": "Cancel",
+        "started": "The products are being changed",
+        "startedDescription": "This list says how it goes. You can leave the page.",
+        "failed": "The change was not started",
+        "errors": {
+          "status": {
+            "nothing": "Choose something to change."
+          },
+          "priceValue": {
+            "invalidPercent": "Enter a percentage: at most 100 to lower, at most 900 to raise.",
+            "invalidAmount": "Enter an amount."
+          },
+          "compareAtPrice": {
+            "needsPrice": "Change the price too."
+          },
+          "addTags": {
+            "tooMany": "That is too many tags."
+          }
+        }
+      },
+      "productEditSummary": "{updated, number} changed · {unchanged, number} unchanged · {failed, number} with problems"
     },
     "links": {
       "description": "Choose where it goes: a page of your store, a product, a collection, a blog or an address.",
@@ -5092,7 +5193,8 @@
         "themeSubmission": "Theme review",
         "appListing": "App listing",
         "appSubmission": "App review",
-        "role": "Role"
+        "role": "Role",
+        "savedView": "Saved view"
       },
       "verbs": {
         "accepted": "accepted",

@@ -32,6 +32,7 @@ import { z } from 'zod';
 
 import { type AdminApi, type ProductSummary, productsQuery } from '../../../../../api.ts';
 import { ExportDialog } from '../../../../../bulk/export-dialog.tsx';
+import { EditProductsDialog } from '../../../../../bulk/edit-dialog.tsx';
 import { ImportWizard } from '../../../../../bulk/import-wizard.tsx';
 import { messageKeyOf, sortKeyOf, useDescribeFailure } from '../../../../../errors.ts';
 import {
@@ -40,6 +41,7 @@ import {
   FilterChips,
   SearchBox,
 } from '../../../../../lists/filters.tsx';
+import { SavedViews } from '../../../../../lists/saved-views.tsx';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
 import {
   cursorSearchFields,
@@ -110,6 +112,7 @@ function Products(): JSX.Element {
   const [selected, setSelected] = useState<RowSelectionState>({});
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [editing, setEditing] = useState<'view' | 'chosen' | null>(null);
 
   const query = {
     limit: PAGE_SIZE,
@@ -129,6 +132,14 @@ function Products(): JSX.Element {
   const filter = (change: Partial<ProductSearch>) => {
     setSelected({});
     void navigate({ search: (current) => firstPage({ ...current, ...change }) });
+  };
+  const filters = {
+    q: search.q,
+    status: search.status,
+    stock: search.stock,
+    vendor: search.vendor,
+    productType: search.productType,
+    tag: search.tag,
   };
   const filtered = FILTERS.some((key) => search[key] !== undefined);
 
@@ -193,6 +204,14 @@ function Products(): JSX.Element {
                 <Button
                   variant="secondary"
                   onClick={() => {
+                    setEditing('view');
+                  }}
+                >
+                  {t('changeAll')}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => {
                     setImporting(true);
                   }}
                 >
@@ -218,17 +237,22 @@ function Products(): JSX.Element {
       <ExportDialog
         store={store}
         kind="product_export"
-        filters={{
-          q: search.q,
-          status: search.status,
-          stock: search.stock,
-          vendor: search.vendor,
-          productType: search.productType,
-          tag: search.tag,
-        }}
+        filters={filters}
         open={exporting}
         onOpenChange={setExporting}
       />
+      {editing === null ? null : (
+        <EditProductsDialog
+          store={store}
+          products={
+            editing === 'view' ? { filters } : { ids: selectedProducts.map(({ id }) => id) }
+          }
+          count={editing === 'view' ? null : selectedProducts.length}
+          onClose={() => {
+            setEditing(null);
+          }}
+        />
+      )}
       <search className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end gap-3">
           <SearchBox
@@ -278,11 +302,24 @@ function Products(): JSX.Element {
           />
         </div>
         <FilterChips filters={active} />
+        <SavedViews
+          api={api}
+          store={store}
+          list="products"
+          search={search}
+          onOpen={(query) => {
+            setSelected({});
+            void navigate({ search: productSearch.parse(query) });
+          }}
+        />
       </search>
       {selectedProducts.length === 0 ? null : (
         <BulkActions
           api={api}
           products={selectedProducts}
+          onEdit={() => {
+            setEditing('chosen');
+          }}
           onDone={(failed) => {
             setSelected(Object.fromEntries(failed.map((id) => [id, true])));
           }}
@@ -562,11 +599,14 @@ type BulkAction = 'active' | 'draft' | 'archived' | 'delete';
 function BulkActions({
   api,
   products,
+  onEdit,
   onDone,
   onClear,
 }: {
   readonly api: AdminApi;
   readonly products: readonly ProductSummary[];
+  /** The same change to all of them. */
+  readonly onEdit: () => void;
   readonly onDone: (failed: readonly string[]) => void;
   readonly onClear: () => void;
 }): JSX.Element {
@@ -632,6 +672,18 @@ function BulkActions({
         clearLabel={tLists('clearSelection')}
         onClear={onClear}
       >
+        <Button asChild variant="secondary" size="sm">
+          <Link
+            to="/stores/$storeId/products/table"
+            params={{ storeId: store.id }}
+            search={{ ids: products.map(({ id }) => id) }}
+          >
+            {t('table')}
+          </Link>
+        </Button>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={onEdit}>
+          {t('change')}
+        </Button>
         {(['active', 'draft', 'archived'] as const).map((status) => (
           <Button
             key={status}

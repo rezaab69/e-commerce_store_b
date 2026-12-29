@@ -1534,7 +1534,29 @@
       "applyFilters": "اعمال فیلترها",
       "selected": "{count, plural, other {# مورد انتخاب شده}}",
       "clearSelection": "پاک کردن انتخاب",
-      "loadMore": "نمایش بیشتر"
+      "loadMore": "نمایش بیشتر",
+      "views": {
+        "title": "نماهای ذخیره‌شده",
+        "save": "ذخیرهٔ این نما",
+        "manage": "مدیریت نماها",
+        "saveTitle": "ذخیرهٔ این نما",
+        "saveHelp": "هر همکاری که این فهرست را می‌بیند، نماهای آن را هم می‌بیند.",
+        "name": "نام",
+        "cancel": "انصراف",
+        "saved": "«{name}» ذخیره شد",
+        "saveFailed": "نما ذخیره نشد",
+        "manageTitle": "نماهای ذخیره‌شده",
+        "manageHelp": "نماهایی را که خودتان ذخیره کرده‌اید می‌توانید حذف کنید. مدیر فروشگاه همه را می‌تواند حذف کند.",
+        "delete": "حذف",
+        "deleteNamed": "حذف نمای {name}",
+        "deleteFailed": "نما حذف نشد",
+        "errors": {
+          "name": {
+            "required": "نامی وارد کنید.",
+            "nameTaken": "این فهرست نمایی با این نام دارد."
+          }
+        }
+      }
     },
     "richText": {
       "toolbar": "قالب‌بندی",
@@ -1983,7 +2005,9 @@
         "delete": "حذف",
         "deleteTitle": "{count, plural, other {# محصول}} حذف شود؟",
         "deleteDescription": "از فروشگاه و مجموعه‌های آن می‌روند. بازگشت‌پذیر نیست.",
-        "deleteConfirm": "حذف {count, plural, other {# محصول}}"
+        "deleteConfirm": "حذف {count, plural, other {# محصول}}",
+        "table": "ویرایش در جدول",
+        "change": "تغییر…"
       },
       "picker": {
         "search": "جستجوی محصولات",
@@ -2131,7 +2155,33 @@
         "template": "الگو",
         "publishAtHelp": "برای انتشار دستی خالی بگذارید. ساعت به وقت فروشگاه است ({timeZone}).",
         "lowStockHelp": "وقتی تعداد به این برسد ایمیلی می‌گیرید. برای نگرفتن ایمیل خالی بگذارید."
-      }
+      },
+      "table": {
+        "title": "ویرایش محصولات",
+        "description": "آنچه را از محصولی به محصول دیگر فرق دارد تغییر دهید و همه را یک‌جا ذخیره کنید.",
+        "back": "محصولات",
+        "loading": "در حال بارگذاری محصولات",
+        "nothingChosen": "ابتدا در فهرست محصولات را انتخاب کنید.",
+        "save": "{count, plural, =0 {ذخیره} other {ذخیرهٔ # محصول}}",
+        "saved": "{count, plural, other {# محصول ذخیره شد}}",
+        "partlySaved": "{count, plural, other {# محصول ذخیره نشد}}",
+        "notSaved": "ذخیره نشد. {reason}",
+        "cell": "{field}، {of}",
+        "fields": {
+          "title": "عنوان",
+          "status": "وضعیت",
+          "vendor": "برند",
+          "productType": "نوع",
+          "sku": "شناسهٔ کالا",
+          "price": "قیمت",
+          "compareAtPrice": "قیمت پیش از تخفیف"
+        },
+        "errors": {
+          "required": "عنوان را وارد کنید.",
+          "invalidAmount": "مبلغی وارد کنید."
+        }
+      },
+      "changeAll": "تغییر همه"
     },
     "collections": {
       "title": "مجموعه‌ها",
@@ -3004,7 +3054,8 @@
         "customerExport": "برون‌بری مشتری",
         "orderExport": "برون‌بری سفارش",
         "auditExport": "خروجی گزارش رویدادها",
-        "storeExport": "همه‌چیز فروشگاه"
+        "storeExport": "همه‌چیز فروشگاه",
+        "productEdit": "تغییر محصولات"
       },
       "dryRun": "فقط بررسی",
       "statuses": {
@@ -3250,7 +3301,57 @@
         "started": "تهیهٔ خروجی آغاز شد",
         "startedDescription": "ممکن است کمی طول بکشد. تا ۷ روز می‌توانید آن را از همین صفحه دریافت کنید.",
         "failed": "تهیهٔ خروجی آغاز نشد"
-      }
+      },
+      "editDialog": {
+        "title": "تغییر محصولات",
+        "ofView": "همهٔ محصول‌هایی که این فهرست اکنون می‌یابد. آنچه را باید بماند خالی بگذارید.",
+        "ofChosen": "{count, plural, other {# محصول انتخاب‌شده}}. آنچه را باید بماند خالی بگذارید.",
+        "keep": "بدون تغییر",
+        "status": "وضعیت",
+        "price": "قیمت",
+        "prices": {
+          "raisePercent": "افزایش درصدی",
+          "lowerPercent": "کاهش درصدی",
+          "raiseAmount": "افزایش به مبلغ",
+          "lowerAmount": "کاهش به مبلغ",
+          "set": "مبلغ ثابت"
+        },
+        "percent": "درصد",
+        "amount": "مبلغ ({currency})",
+        "compareAtPrice": "قیمت پیش از تخفیف",
+        "compare": {
+          "previousPrice": "قیمت پیش از این تغییر",
+          "clear": "هیچ"
+        },
+        "addTags": "افزودن برچسب",
+        "removeTags": "برداشتن برچسب",
+        "tagsHelp": "با ویرگول از هم جدا کنید.",
+        "vendor": "برند",
+        "clearVendor": "برداشتن برند",
+        "productType": "نوع",
+        "clearProductType": "برداشتن نوع",
+        "submit": "تغییر محصولات",
+        "cancel": "انصراف",
+        "started": "محصولات در حال تغییرند",
+        "startedDescription": "این فهرست پیشرفت کار را نشان می‌دهد. می‌توانید صفحه را ترک کنید.",
+        "failed": "تغییر آغاز نشد",
+        "errors": {
+          "status": {
+            "nothing": "چیزی برای تغییر انتخاب کنید."
+          },
+          "priceValue": {
+            "invalidPercent": "درصدی وارد کنید: برای کاهش حداکثر ۱۰۰ و برای افزایش حداکثر ۹۰۰.",
+            "invalidAmount": "مبلغی وارد کنید."
+          },
+          "compareAtPrice": {
+            "needsPrice": "قیمت را هم تغییر دهید."
+          },
+          "addTags": {
+            "tooMany": "شمار برچسب‌ها بیش از اندازه است."
+          }
+        }
+      },
+      "productEditSummary": "{updated, number} تغییرکرده · {unchanged, number} بدون تغییر · {failed, number} با مشکل"
     },
     "links": {
       "description": "انتخاب کنید به کجا برود: صفحه‌ای از فروشگاه، محصول، مجموعه، وبلاگ یا یک نشانی.",
@@ -5092,7 +5193,8 @@
         "themeSubmission": "بررسی پوسته",
         "appListing": "معرفی برنامه",
         "appSubmission": "بررسی برنامه",
-        "role": "نقش"
+        "role": "نقش",
+        "savedView": "نمای ذخیره‌شده"
       },
       "verbs": {
         "accepted": "پذیرفته شد",

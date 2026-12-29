@@ -13,10 +13,16 @@ import { ExportDialog } from '../bulk/export-dialog.tsx';
 import { ImportWizard } from '../bulk/import-wizard.tsx';
 import { sortKeyOf } from '../errors.ts';
 import { type ActiveFilter, ChoiceFilter, FilterChips, SearchBox } from '../lists/filters.tsx';
+import { SavedViews } from '../lists/saved-views.tsx';
 import { ListFailed } from '../lists/list-failed.tsx';
 import { firstPage, nextPage, previousPage } from '../lists/pages.ts';
 import { can } from '../shell/navigation.ts';
-import { CUSTOMER_SORTS, type CustomerSearch, MARKETING_ANSWERS } from './customer-search.ts';
+import {
+  CUSTOMER_SORTS,
+  type CustomerSearch,
+  customerSearch,
+  MARKETING_ANSWERS,
+} from './customer-search.ts';
 import { CustomerTable } from './customer-table.tsx';
 
 const PAGE_SIZE = 25;
@@ -189,6 +195,17 @@ export function CustomerList({
           />
         </div>
         <FilterChips filters={active} />
+        {subscribers ? null : (
+          <SavedViews
+            api={api}
+            store={store}
+            list="customers"
+            search={search}
+            onOpen={(query) => {
+              onSearch(() => customerSearch.parse(query));
+            }}
+          />
+        )}
       </search>
       {customers.isPending ? (
         <LoadingState label={t('loading')}>

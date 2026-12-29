@@ -80,7 +80,7 @@ function useDescribeEvent(): (event: OrderEvent) => string {
         case 'dispute_changed': {
           const amount = data.amount === undefined ? '' : moneyText(formatters, data.amount);
           const status =
-            data.disputeStatus === undefined
+            data.disputeStatus === null
               ? ''
               : tDisputes(`statuses.${messageKeyOf(data.disputeStatus)}`);
           return t(messageKeyOf(type), { amount, status });
