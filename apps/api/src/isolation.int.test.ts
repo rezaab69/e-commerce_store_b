@@ -518,6 +518,20 @@ async function disputeOf(merchant: Merchant, orderId: string): Promise<string> {
   return encodeTypeId(ID_PREFIXES.paymentDispute, id);
 }
 
+/** A saved view of the product list, made again once something deleted it. */
+async function viewOf({ cookie, storeId }: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${storeId}/saved-views`;
+  const listed = await call('GET', `${path}?list=products`, { cookie });
+  const [known] = listed.body.data as { id: string }[];
+  if (known !== undefined) return known.id;
+  const made = await call('POST', path, {
+    cookie,
+    body: { list: 'products', name: 'Drafts', query: { status: 'draft' } },
+  });
+  expect(made.status, made.text).toBe(201);
+  return String(made.body.id);
+}
+
 /** A role of the store's own, made again once a route has deleted it. */
 async function roleOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/roles`;
@@ -704,6 +718,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     discountId,
     batchId: await codeBatchOf(merchant, discountId),
     roleId: await roleOf(merchant),
+    savedViewId: await viewOf(merchant),
     disputeId: await disputeOf(merchant, order.orderId),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',

@@ -3,7 +3,7 @@ import { type Money, moneyEquals } from '@sb/core';
 
 export type DisputeStatus = 'needs_response' | 'under_review' | 'won' | 'lost';
 
-export const isDecided = (status: DisputeStatus): boolean => status === 'won' || status === 'lost';
+const isDecided = (status: DisputeStatus): boolean => status === 'won' || status === 'lost';
 
 /** When it was decided: at the first word of it; a bank that looks again opens it again. */
 export function closedAtOf(status: DisputeStatus, before: Date | null, now: Date): Date | null {

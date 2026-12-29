@@ -491,7 +491,22 @@ async function shippableOrder(): Promise<{ readonly order: string; readonly line
   return { order, lineId: encodeTypeId('ol', line.id) };
 }
 
+const createSavedView = (): Promise<Reply> =>
+  as(merchant.cookie)('POST', storePath('/saved-views'), {
+    list: 'products',
+    name: `Audited ${randomUUID()}`,
+    query: { q: 'Private' },
+  });
+
 const AUDITED_DISPUTE = { reason: 'other', amount: { amount: 100 } };
+
+/** An order whose money came in: only such a payment can be disputed. */
+async function receivedOrder(): Promise<string> {
+  const order = await auditedOrder({ paid: false });
+  const received = await actOnOrder('mark-paid', undefined, order);
+  expect(received.status, received.text).toBe(200);
+  return order;
+}
 
 async function actOnOrder(
   action: string,
@@ -900,9 +915,14 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const refund = { amount: { amount: 100 }, method: 'manual', reason: 'other', note: 'Private' };
     return actOnOrder('refunds', refund, order);
   },
-  recordOrderDispute: () => actOnOrder('disputes', AUDITED_DISPUTE),
+  createSavedView: () => createSavedView(),
+  deleteSavedView: async () => {
+    const { body } = await createSavedView();
+    return as(merchant.cookie)('DELETE', storePath(`/saved-views/${String(body.id)}`));
+  },
+  recordOrderDispute: () => actOnOrder('disputes', AUDITED_DISPUTE, receivedOrder()),
   updateOrderDispute: async () => {
-    const order = await auditedOrder({ paid: true });
+    const order = await receivedOrder();
     const { body } = await actOnOrder('disputes', AUDITED_DISPUTE, order);
     const [dispute] = body.disputes as { id: string }[];
     return as(merchant.cookie)(

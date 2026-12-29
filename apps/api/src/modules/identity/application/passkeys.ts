@@ -30,10 +30,7 @@ import type { Authenticated } from './sessions.ts';
 const CHALLENGE_MS = 5 * 60_000;
 
 /** The same for a passkey nobody has here, one that does not verify and a disabled account. */
-export const PASSKEY_REFUSED = appError(
-  'unauthenticated',
-  'This passkey does not open an account.',
-);
+const PASSKEY_REFUSED = appError('unauthenticated', 'This passkey does not open an account.');
 
 const NOT_VERIFIED = validationError([
   {

@@ -67,6 +67,9 @@ import {
   ReopenStore,
   StaffStoreActions,
 } from './application/closing.ts';
+import { SavedViews } from './application/saved-views.ts';
+import { savedViewsOf } from './infrastructure/postgres-saved-views.ts';
+import { SavedViewsController } from './interface/saved-views.controller.ts';
 import { SendStoreNotice } from './application/notices.ts';
 import {
   adminStoreLinks,
@@ -268,8 +271,15 @@ const closingProvider: Provider = {
     StaffController,
     InvitationAcceptanceController,
     PartnersController,
+    SavedViewsController,
   ],
   providers: [
+    {
+      provide: SavedViews,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork],
+      useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork): SavedViews =>
+        new SavedViews({ clock, ids, views: savedViewsOf(units) }),
+    },
     {
       provide: INVITATION_QUEUE,
       inject: [API_ENV],

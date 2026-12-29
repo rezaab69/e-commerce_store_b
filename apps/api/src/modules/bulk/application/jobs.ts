@@ -12,6 +12,7 @@ import type {
   BulkJobRecord,
   BulkJobStatus,
   BulkParams,
+  ProductEdit,
 } from './ports.ts';
 
 /** What the request-side use cases need; the worker's runners need the rest. */
@@ -26,6 +27,7 @@ export interface BulkActor {
 /** The permissions to start each kind of job. */
 const PERMISSIONS_TO_CREATE: Readonly<Record<BulkJobKind, readonly string[]>> = Object.freeze({
   product_import: ['products:write'],
+  product_edit: ['products:write'],
   product_export: ['products:read'],
   inventory_import: ['inventory:write'],
   inventory_export: ['inventory:read'],
@@ -42,6 +44,7 @@ const PERMISSIONS_TO_CREATE: Readonly<Record<BulkJobKind, readonly string[]>> = 
  */
 const PERMISSIONS_TO_SEE: Readonly<Record<BulkJobKind, readonly string[]>> = Object.freeze({
   product_import: ['products:read'],
+  product_edit: ['products:read'],
   product_export: ['products:read'],
   inventory_import: ['inventory:read'],
   inventory_export: ['inventory:read'],
@@ -62,6 +65,7 @@ const KINDS: readonly BulkJobKind[] = [
   'order_export',
   'audit_export',
   'store_export',
+  'product_edit',
 ];
 
 /** Upload slots and download links are valid this long. */
@@ -113,7 +117,13 @@ export type CreateRequest =
       readonly filters: Readonly<Record<string, string>>;
     }
   | { readonly kind: 'inventory_export'; readonly locationId: Uuid | null }
-  | { readonly kind: 'store_export' };
+  | { readonly kind: 'store_export' }
+  | {
+      readonly kind: 'product_edit';
+      readonly products:
+        { readonly ids: readonly Uuid[] } | { readonly filters: Readonly<Record<string, string>> };
+      readonly changes: ProductEdit;
+    };
 
 interface CreatedJob {
   readonly job: BulkJobView;
@@ -126,6 +136,7 @@ interface CreatedJob {
 
 const EXPORTED: Readonly<Record<BulkJobKind, string>> = Object.freeze({
   product_import: 'products',
+  product_edit: 'products',
   product_export: 'products',
   inventory_import: 'inventory',
   inventory_export: 'inventory',
@@ -229,6 +240,14 @@ class CreateBulkJob extends BulkUseCase {
         break;
       case 'store_export':
         params = {};
+        break;
+      case 'product_edit':
+        params = {
+          ...('ids' in request.products
+            ? { productIds: [...new Set(request.products.ids)] }
+            : { filters: request.products.filters }),
+          changes: request.changes,
+        };
         break;
     }
     const inputKey = isImport ? jobFileKey(storeId, id, 'input') : null;

@@ -125,6 +125,8 @@ export default defineConfig({
         'src/system/trust-signals.ts',
         'src/system/key-rotation.ts',
         'src/modules/notifications/infrastructure/postgres-sender-domains.ts',
+        // Saved views of the admin's lists (staff.int.test.ts, isolation.int.test.ts).
+        'src/modules/tenancy/infrastructure/postgres-saved-views.ts',
         // API tokens and their usage (api-tokens.int.test.ts, isolation.int.test.ts).
         'src/modules/apps/infrastructure/postgres-api-tokens.ts',
         // Partner themes sent for review (partner-theme.int.test.ts, console.int.test.ts).

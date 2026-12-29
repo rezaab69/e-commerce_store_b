@@ -33,7 +33,8 @@ import { z } from 'zod';
  * a marketing email's link; and a report, a product feed's channel, a language and a type of document,
  * the same in every store; and a draft order and a way to collect orders; and a field of the
  * merchant's own, and a review of the product by the order's shopper; and a role of the store's own,
- * and a batch of unique codes of the discount; and a dispute of the order's payment.
+ * and a batch of unique codes of the discount; a dispute of the order's payment;
+ * and a saved view of the product list.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -81,6 +82,7 @@ const FIXTURE_IDENTIFIERS = [
   'orderId',
   'fulfillmentId',
   'disputeId',
+  'savedViewId',
   'orderToken',
   'returnUrl',
   'type',

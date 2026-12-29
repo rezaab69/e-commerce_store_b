@@ -162,6 +162,34 @@ describe('a store’s own roles (P8.7.1, IDN-012)', () => {
   });
 });
 
+describe('saved views of the lists (P8.7.5)', () => {
+  it('are the team’s, one for each name, also of two at the same moment', async () => {
+    const merchant = await harness.merchantWithStore('views');
+    const path = `/admin/v1/stores/${merchant.storeId}/saved-views`;
+    const view = (name: string, cookie = merchant.cookie) =>
+      harness.call('POST', path, {
+        cookie,
+        body: { list: 'products', name, query: { status: 'draft', sort: '-createdAt' } },
+      });
+    const both = await Promise.all([view('Drafts'), view('DRAFTS')]);
+    expect(both.map(({ status }) => status).toSorted()).toEqual([201, 409]);
+
+    // Somebody else, who may read products but not manage the store.
+    const packer = await harness.staff(merchant, 'order_fulfiller');
+    const seen = await harness.call('GET', `${path}?list=products`, { cookie: packer.cookie });
+    expect(seen.status, seen.text).toBe(200);
+    expect(seen.body.data).toMatchObject([
+      { query: { status: 'draft', sort: '-createdAt' }, deletable: false },
+    ]);
+    const [{ id }] = seen.body.data as [{ id: string }];
+    const remove = (cookie: string) => harness.call('DELETE', `${path}/${id}`, { cookie });
+    expect((await remove(packer.cookie)).status).toBe(403);
+    expect((await view('Mine', packer.cookie)).status).toBe(201);
+    expect((await remove(merchant.cookie)).status).toBe(204);
+    expect((await remove(merchant.cookie)).status).toBe(404);
+  });
+});
+
 describe('invitations (P1.4.3)', () => {
   it('bring a new person in: email, preview, a new verified account, and the store', async () => {
     const merchant = await harness.merchantWithStore('inviter');

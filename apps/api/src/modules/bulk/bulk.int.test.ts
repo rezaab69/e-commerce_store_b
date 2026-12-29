@@ -343,6 +343,71 @@ describe('product exports (P2.7.4)', () => {
   });
 });
 
+describe('product edits (P8.7.5)', () => {
+  const priced = async (handle: string) => {
+    const { rows } = await system.query<Record<string, unknown>>(
+      `select p.status, p.vendor, v.price_amount::int as price, v.compare_at_amount::int as before
+         from tenant.products p join tenant.product_variants v
+           on v.store_id = p.store_id and v.product_id = p.id and v.deleted_at is null
+        where p.store_id = $1 and p.handle = $2`,
+      [merchant.storeUuid, handle],
+    );
+    return rows;
+  };
+
+  it('change what the filters find, once, and report what cannot be', async () => {
+    await importFile(
+      'product_import',
+      [
+        HEADER,
+        'edit-a,Edit A,active,Editor,,,EDIT-A,20.00,',
+        'edit-b,Edit B,active,Editor,,,EDIT-B,3.00,',
+        'edit-c,Edit C,active,Somebody,,,EDIT-C,20.00,',
+      ].join('\r\n'),
+    );
+    const created = await create({
+      kind: 'product_edit',
+      products: { filters: { vendor: 'Editor' } },
+      changes: {
+        vendor: 'Edited',
+        price: { kind: 'by_amount', amount: -500 },
+        compareAtPrice: 'previous_price',
+      },
+    });
+    expect(created.upload).toBeNull();
+    const job = await finished(created.job.id);
+
+    expect(job).toMatchObject({
+      status: 'succeeded',
+      progress: { current: 2 },
+      summary: { created: 0, updated: 1, unchanged: 0, failed: 1 },
+    });
+    expect(await downloaded(job.errorReport)).toContain('edit-b');
+    expect(await priced('edit-a')).toEqual([
+      { status: 'active', vendor: 'Edited', price: 1_500, before: 2_000 },
+    ]);
+    // Not in part: the vendor of a product whose price cannot be lowered stays, too.
+    expect(await priced('edit-b')).toMatchObject([{ vendor: 'Editor', price: 300, before: null }]);
+    expect(await priced('edit-c')).toMatchObject([{ vendor: 'Somebody', price: 2_000 }]);
+  });
+
+  it('change the products they name', async () => {
+    const list = await harness.call(
+      'GET',
+      `/admin/v1/stores/${merchant.storeId}/products?q=Edit%20C`,
+      { cookie: merchant.cookie },
+    );
+    const [product] = list.body.data as { id: string }[];
+    const created = await create({
+      kind: 'product_edit',
+      products: { ids: [product?.id] },
+      changes: { status: 'archived' },
+    });
+    expect((await finished(created.job.id)).summary).toMatchObject({ updated: 1, failed: 0 });
+    expect(await priced('edit-c')).toMatchObject([{ status: 'archived', price: 2_000 }]);
+  });
+});
+
 describe('inventory exports and imports (P2.7.4)', () => {
   it('sets on-hand quantities by SKU and exports them', async () => {
     const job = await importFile(

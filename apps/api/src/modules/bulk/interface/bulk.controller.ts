@@ -12,6 +12,7 @@ import {
   startBulkJob,
 } from '@sb/contracts';
 import { decodeTypeId, encodeTypeId, ID_PREFIXES, notFoundError, type Uuid } from '@sb/core';
+import type { PriceChange } from '@sb/pricing';
 import { z } from 'zod';
 
 import { noteAudit } from '../../../runtime/audit/audit-notes.ts';
@@ -82,6 +83,33 @@ function jobBody(job: BulkJobView): JobBody {
   };
 }
 
+function textsOf(filters: object): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(filters).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+}
+
+function productIdOf(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.product, id);
+  if (!decoded.ok) throw new AppErrorException(notFoundError('Product'));
+  return decoded.value;
+}
+
+type EditBody = Extract<RouteInput<typeof createBulkJob>['body'], { kind: 'product_edit' }>;
+
+function priceChangeOf(price: NonNullable<EditBody['changes']['price']>): PriceChange {
+  switch (price.kind) {
+    case 'set':
+      return { kind: 'set', amount: price.price.amount };
+    case 'by_amount':
+      return price;
+    case 'by_percentage':
+      return { kind: price.kind, bps: price.percentageBps };
+  }
+}
+
 function createRequestOf(body: RouteInput<typeof createBulkJob>['body']): CreateRequest {
   switch (body.kind) {
     case 'inventory_import':
@@ -99,15 +127,21 @@ function createRequestOf(body: RouteInput<typeof createBulkJob>['body']): Create
     case 'product_export':
     case 'customer_export':
     case 'order_export':
-    case 'audit_export': {
-      const filters: Record<string, string> = {};
-      for (const [key, value] of Object.entries(body.filters)) {
-        if (typeof value === 'string') filters[key] = value;
-      }
-      return { kind: body.kind, filters };
-    }
+    case 'audit_export':
+      return { kind: body.kind, filters: textsOf(body.filters) };
     case 'store_export':
       return { kind: body.kind };
+    case 'product_edit': {
+      const { price, ...changes } = body.changes;
+      return {
+        kind: body.kind,
+        products:
+          'ids' in body.products
+            ? { ids: body.products.ids.map(productIdOf) }
+            : { filters: textsOf(body.products.filters) },
+        changes: { ...changes, ...(price === undefined ? {} : { price: priceChangeOf(price) }) },
+      };
+    }
     case 'inventory_export': {
       if (body.locationId === undefined) return { kind: 'inventory_export', locationId: null };
       const location = decodeTypeId(ID_PREFIXES.location, body.locationId);

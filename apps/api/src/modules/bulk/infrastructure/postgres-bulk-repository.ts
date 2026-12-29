@@ -35,6 +35,7 @@ const COLUMNS = {
   resultKey: bulkJobs.resultKey,
   errorReportKey: bulkJobs.errorReportKey,
   progressCurrent: bulkJobs.progressCurrent,
+  position: bulkJobs.position,
   progressTotal: bulkJobs.progressTotal,
   summary: bulkJobs.summary,
   issueCount: sql<number>`jsonb_array_length(${bulkJobs.issues})`.mapWith(Number),
@@ -78,6 +79,7 @@ function recordOf(row: Row): BulkJobRecord {
     resultKey: row.resultKey,
     errorReportKey: row.errorReportKey,
     progressCurrent: row.progressCurrent,
+    position: row.position,
     progressTotal: row.progressTotal,
     summary: summaryOf(row.summary),
     issueCount: row.issueCount,
@@ -183,6 +185,7 @@ class PostgresBulkJobRepository extends TenantRepository implements BulkJobRepos
       .update(bulkJobs)
       .set({
         progressCurrent: progress.current,
+        ...(progress.position === undefined ? {} : { position: progress.position }),
         ...(progress.total === undefined ? {} : { progressTotal: progress.total }),
         summary: sql`jsonb_build_object(
           'created', ${add('created')},
