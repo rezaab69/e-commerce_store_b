@@ -9,6 +9,7 @@ The totals engine and money arithmetic (commerce flows §2, ADR-011): one pure i
 | `totals.ts` | `calculateTotals`: the pipeline of §2.1, returning every line, discount, shipping and tax amount and the totals, stamped with `CALCULATION_VERSION` | Commerce flows §2                 |
 | `buy-x-get-y.ts` | `unitsGot`: how often "buy X, get Y" applies to a cart, and which units it reduces | Commerce flows §9 |
 | `subscriptions.ts` | `upgradeCharge`, `newPeriodCharge`, `unusedPart` and `invoiceAmounts`: what a merchant pays the platform, rounded in their favour to whole rials | ADR-025 |
+| `price-changes.ts` | `changePrice`: a price set, or raised or lowered by an amount or a percentage, for bulk edits | P8-WP7 |
 | `units.ts`  | Whole minor units on `bigint`: rounding half up and allocation, under the two above                                                                 | Commerce flows §2.2               |
 
 The currency exponents and the `Money` type are in `@sb/core`; amounts are formatted for people by `@sb/i18n` (`createFormatters`) and the theme SDK's `Money`.

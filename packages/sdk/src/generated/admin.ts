@@ -584,6 +584,7 @@ export type CreateBulkJobRequest =
   | CreateCustomerExportRequest
   | CreateOrderExportRequest
   | CreateAuditExportRequest
+  | CreateProductEditRequest
   | CreateStoreExportRequest;
 
 export type CreatedBulkJob = {
@@ -611,7 +612,8 @@ export type BulkJob = {
     | 'customer_export'
     | 'order_export'
     | 'audit_export'
-    | 'store_export';
+    | 'store_export'
+    | 'product_edit';
   readonly status: 'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   readonly dryRun: boolean;
   /** The imported file’s name. */
@@ -1675,6 +1677,28 @@ export type DiscountReport = {
   readonly data: readonly DiscountUsage[];
 };
 
+export type SavedViewList = {
+  readonly data: readonly SavedView[];
+};
+
+export type CreateSavedViewRequest = {
+  readonly list: 'products' | 'orders' | 'customers';
+  readonly name: string;
+  /** The search of the list’s address in the admin, without its page. */
+  readonly query: { readonly [name: string]: string };
+};
+
+export type SavedView = {
+  readonly id: string;
+  readonly list: 'products' | 'orders' | 'customers';
+  readonly name: string;
+  /** The search of the list’s address in the admin, without its page. */
+  readonly query: { readonly [name: string]: string };
+  /** Whether the caller may delete it. */
+  readonly deletable: boolean;
+  readonly createdAt: string;
+};
+
 export type OrderSummary = {
   readonly id: string;
   /** The number with the store’s prefix and suffix. */
@@ -1830,7 +1854,8 @@ export type OrderEvent = {
     readonly units?: number;
     /** Of the refund or the dispute. */
     readonly amount?: Money;
-    readonly disputeStatus?: 'needs_response' | 'under_review' | 'won' | 'lost';
+    /** `null` for what is not of a dispute. */
+    readonly disputeStatus: ('needs_response' | 'under_review' | 'won' | 'lost') | null;
     readonly refundMethod?: 'provider' | 'manual';
   };
   readonly actor: {
@@ -2903,6 +2928,20 @@ export type CreateAuditExportRequest = {
   readonly filters?: AuditExportFilters;
 };
 
+/** The same changes to many products, each written on its own: the error report names those that could not be changed. */
+export type CreateProductEditRequest = {
+  readonly kind: 'product_edit';
+  /** These products, or those the product list’s filters find; no filters are every product. Products made after the job are left alone. */
+  readonly products:
+    | {
+        readonly ids: readonly string[];
+      }
+    | {
+        readonly filters: ProductExportFilters;
+      };
+  readonly changes: ProductEditChanges;
+};
+
 /** Everything the store holds as one ZIP: the CSV files of the other exports, every other record as JSON in `data/`, and the original files of the media library in `media/`. Without passwords, tokens and the credentials of payment providers. */
 export type CreateStoreExportRequest = {
   readonly kind: 'store_export';
@@ -3578,6 +3617,21 @@ export type AuditExportFilters = {
   readonly occurredBefore?: string;
 };
 
+export type ProductEditChanges = {
+  readonly status?: 'draft' | 'active' | 'archived';
+  /** `null` clears it. */
+  readonly vendor?: string | null;
+  /** `null` clears it. */
+  readonly productType?: string | null;
+  readonly addTags?: readonly string[];
+  /** Matched case aside. */
+  readonly removeTags?: readonly string[];
+  /** Of every variant. */
+  readonly price?: PriceChange;
+  /** Of every variant: none, or the price it had before this edit, as for the start of a sale. */
+  readonly compareAtPrice?: 'clear' | 'previous_price';
+};
+
 export type Schema0 =
   string | number | boolean | null | readonly Schema0[] | { readonly [name: string]: Schema0 };
 
@@ -3625,6 +3679,24 @@ export type StorefrontImage = {
   /** Its color on average, `#rrggbb`, to show in its place while it loads; `null` when not known, and for an image that is transparent anywhere. */
   readonly placeholder: string | null;
 };
+
+export type PriceChange =
+  | {
+      readonly kind: 'set';
+      readonly price: {
+        readonly amount: number;
+      };
+    }
+  | {
+      readonly kind: 'by_amount';
+      /** In minor units; below zero to lower the price. */
+      readonly amount: number;
+    }
+  | {
+      readonly kind: 'by_percentage';
+      /** In hundredths of a percent: `-1500` is 15% less. */
+      readonly percentageBps: number;
+    };
 
 /** What each operation takes and answers. */
 export interface Operations {
@@ -4164,7 +4236,7 @@ export interface Operations {
   };
   /**
    * Start an import or export.
-   * An export is queued at once (`queued`). An import waits for its file (`awaiting_file`): upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs `products:write` (product import), `inventory:write` (inventory import), `inventory:read` (inventory export), `customers:write` (customer import) or `customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit log export). An export of the whole store (`store_export`) needs all of the reading ones, `customers:export` included. Without them the answer is `403`.
+   * An export or an edit is queued at once (`queued`). An import waits for its file (`awaiting_file`): upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs `products:write` (product import and product edit), `inventory:write` (inventory import), `inventory:read` (inventory export), `customers:write` (customer import) or `customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit log export). An export of the whole store (`store_export`) needs all of the reading ones, `customers:export` included. Without them the answer is `403`.
    * Needs the permission `products:read`.
    */
   readonly createBulkJob: {
@@ -5739,6 +5811,44 @@ export interface Operations {
     readonly response: DiscountReport;
   };
   /**
+   * List the saved views of a list.
+   * By name. Needs the permission to read what the list shows, too.
+   * Needs the permission `store:read`.
+   */
+  readonly listSavedViews: {
+    readonly request: {
+      readonly query: {
+        readonly list: 'products' | 'orders' | 'customers';
+      };
+    };
+    readonly response: SavedViewList;
+  };
+  /**
+   * Save a view of a list.
+   * Everybody who may see the list sees it. 409 for a name the list has, case aside, and beyond 30 views.
+   * Needs the permission `store:read`.
+   */
+  readonly createSavedView: {
+    readonly request: {
+      readonly body: CreateSavedViewRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: SavedView;
+  };
+  /**
+   * Delete a saved view.
+   * By the person who saved it, or with `store:manage`; 403 for others.
+   * Needs the permission `store:read`.
+   */
+  readonly deleteSavedView: {
+    readonly request: {
+      readonly params: {
+        readonly savedViewId: string;
+      };
+    };
+    readonly response: undefined;
+  };
+  /**
    * List orders.
    * `q` finds a part of the number, the email or the name on the addresses.
    * Needs the permission `orders:read`.
@@ -7052,6 +7162,16 @@ export const OPERATIONS = {
     path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches/{batchId}',
   },
   getDiscountReport: { method: 'GET', path: '/admin/v1/stores/{storeId}/discount-report' },
+  listSavedViews: { method: 'GET', path: '/admin/v1/stores/{storeId}/saved-views' },
+  createSavedView: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/saved-views',
+    idempotent: true,
+  },
+  deleteSavedView: {
+    method: 'DELETE',
+    path: '/admin/v1/stores/{storeId}/saved-views/{savedViewId}',
+  },
   listOrders: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders' },
   getOrder: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },
   updateOrder: { method: 'PATCH', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },

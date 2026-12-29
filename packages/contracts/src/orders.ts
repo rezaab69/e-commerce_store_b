@@ -326,7 +326,9 @@ export const OrderEvent = z
       removed: z.array(z.string()).optional(),
       units: z.int().positive().optional().meta({ description: 'How many were sent.' }),
       amount: Money.optional().meta({ description: 'Of the refund or the dispute.' }),
-      disputeStatus: z.enum(DISPUTE_STATUSES).optional(),
+      disputeStatus: z.enum(DISPUTE_STATUSES).nullable().default(null).meta({
+        description: '`null` for what is not of a dispute.',
+      }),
       refundMethod: z.enum(REFUND_METHOD_VALUES).optional(),
     }),
     actor: z.object({

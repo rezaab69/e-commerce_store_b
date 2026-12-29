@@ -85,6 +85,7 @@ export const ID_PREFIXES = Object.freeze({
   menu: 'menu',
   menuItem: 'mi',
   policy: 'pol',
+  savedView: 'view',
   bulkJob: 'job',
   event: 'evt',
   shippingZone: 'sz',

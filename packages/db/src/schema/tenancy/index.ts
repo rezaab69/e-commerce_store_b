@@ -291,6 +291,30 @@ export const storeCounters = tenantTable(
   ],
 );
 
+export const SAVED_VIEW_LISTS = ['products', 'orders', 'customers'] as const;
+
+/** Views of the admin's lists that staff saved under a name, for the whole team (P8.7.5). */
+export const savedViews = tenantTable(
+  'saved_views',
+  {
+    list: text({ enum: SAVED_VIEW_LISTS }).notNull(),
+    name: text().notNull(),
+    /** The search of the list's address: text by field. */
+    query: jsonb().notNull(),
+    /** The user who saved it; users live in the control plane, so no foreign key. */
+    createdBy: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('saved_views_store_id_list_name_key').on(
+      table.storeId,
+      table.list,
+      sql`lower(${table.name})`,
+    ),
+    check('saved_views_list_check', sql`list in ('products', 'orders', 'customers')`),
+  ],
+);
+
 export const LEGAL_AGREEMENTS = ['terms', 'privacy', 'dpa'] as const;
 
 /**

@@ -198,6 +198,8 @@ export {
   BulkJobSummary,
   cancelBulkJob,
   CreateBulkJobRequest,
+  PRODUCT_EDIT_IDS_MAX,
+  ProductEditChanges,
   CreatedBulkJob,
   createBulkJob,
   getBulkJob,
@@ -1527,3 +1529,13 @@ export {
 } from './console.ts';
 export { PLATFORM_ROLES, type PlatformRole } from './platform-roles.ts';
 export { SUPPORT_ACCESS_MAX_MINUTES, SUPPORT_EXCLUDED_PERMISSIONS } from './support-access.ts';
+export {
+  createSavedView,
+  deleteSavedView,
+  listSavedViews,
+  SAVED_VIEW_LISTS,
+  SAVED_VIEW_NAME_MAX,
+  SAVED_VIEW_ROUTES,
+  SAVED_VIEWS_MAX,
+  SavedView,
+} from './saved-views.ts';

@@ -386,7 +386,7 @@ export const DISCOUNT_CODE_RANDOM_LENGTH = 10;
 
 const DiscountCodeBatchId = typeIdSchema('discountCodeBatch');
 
-export const DiscountCodeBatch = z
+const DiscountCodeBatch = z
   .object({
     id: DiscountCodeBatchId,
     prefix: z.string(),
