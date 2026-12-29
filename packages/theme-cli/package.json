@@ -11,7 +11,7 @@
     "sb-theme": "./src/cli.ts"
   },
   "scripts": {
-    "lint": "eslint . && sb-theme check starter",
+    "lint": "eslint . && node src/cli.ts check starter",
     "test": "vitest run --coverage",
     "typecheck": "tsc --noEmit"
   },

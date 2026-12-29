@@ -3,7 +3,7 @@
 // it and opens the pull request, whose checks run its code for the first time.
 import { checkTheme, formatIssue, localeOf, templateKeyOf, type ThemeFiles } from '@sb/theme-check';
 
-export interface BuiltInTheme {
+interface BuiltInTheme {
   /** Below the repository's root: `themes/aurora`, or `themes/aurora.v2` beside its first major. */
   readonly folder: string;
   readonly files: ThemeFiles;

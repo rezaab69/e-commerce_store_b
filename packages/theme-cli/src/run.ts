@@ -11,7 +11,7 @@ import { readThemeFolder } from './folder.ts';
 import { createTheme, slugOf } from './starter.ts';
 import { sendTheme } from './submit.ts';
 
-export const USAGE = `Usage: sb-theme <command> [folder] [options]
+const USAGE = `Usage: sb-theme <command> [folder] [options]
 
   init <folder>   Starts a theme from the starter        --name "My theme"
   dev             Shows the theme in a browser           --port 4600

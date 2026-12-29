@@ -3,11 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import { loadTheme, registeredTheme } from './themes.ts';
 
 describe('loadTheme', () => {
+  // The first import compiles the whole theme.
   it('loads the base theme for its major version', async () => {
     const theme = await loadTheme({ slug: 'base', major: 1 });
     expect(theme?.name).toBe('base');
     expect(theme?.sections).toHaveProperty('header');
-  });
+  }, 20_000);
 
   it('knows no other major, no other theme, and nothing inherited', async () => {
     expect(await loadTheme({ slug: 'base', major: 2 })).toBeNull();
