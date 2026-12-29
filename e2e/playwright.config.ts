@@ -9,6 +9,7 @@ import {
   WEB_URL,
 } from './support/urls.ts';
 
+const PASSKEYS = 'passkeys.spec.ts';
 const CI = process.env.CI !== undefined && process.env.CI !== '';
 
 /**
@@ -33,6 +34,14 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    // WebAuthn is the browser's own code, so passkeys are tried in the other engines too (P8-WP7).
+    // Only where they are installed: in CI, or as the README says.
+    ...(CI || process.env.ALL_BROWSERS !== undefined
+      ? [
+          { name: 'firefox', testMatch: PASSKEYS, use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: PASSKEYS, use: { ...devices['Desktop Safari'] } },
+        ]
+      : []),
   ],
   webServer: [
     {

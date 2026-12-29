@@ -137,7 +137,12 @@ jobs:
       matrix:
         # The projects of e2e/playwright.config.ts, side by side: together they take longer than
         # a check may.
-        project: [desktop, mobile]
+        include:
+          - { project: desktop, browser: chromium }
+          - { project: mobile, browser: chromium }
+          # Passkeys only.
+          - { project: firefox, browser: firefox }
+          - { project: webkit, browser: webkit }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -149,8 +154,10 @@ jobs:
       # The same local services and bootstrap as on a developer's machine.
       - run: pnpm infra:up
       - run: pnpm db:migrate
-      - name: Install Chromium
-        run: pnpm --filter @sb/e2e exec playwright install --with-deps chromium
+      - name: Install the browser
+        run: pnpm --filter @sb/e2e exec playwright install --with-deps "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
       # Playwright starts the API, the admin and the storefront (e2e/playwright.config.ts).
       - run: pnpm test:e2e --project="$PROJECT"
         env:

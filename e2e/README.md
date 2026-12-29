@@ -1,6 +1,6 @@
 # @sb/e2e
 
-End-to-end tests across the admin, the API and the storefront ([testing strategy §6](../docs/engineering/02-testing-strategy.md)), with Playwright and axe. Each test runs on a desktop and a mobile viewport (Chromium); each screen gets an automated WCAG 2.2 AA check (`support/accessibility.ts`).
+End-to-end tests across the admin, the API and the storefront ([testing strategy §6](../docs/engineering/02-testing-strategy.md)), with Playwright and axe. Each test runs on a desktop and a mobile viewport (Chromium), and the passkeys' also in Firefox and WebKit, in CI or with `ALL_BROWSERS=1` once `playwright install firefox webkit` has run; each screen gets an automated WCAG 2.2 AA check (`support/accessibility.ts`).
 
 ## Run
 
