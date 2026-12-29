@@ -31,6 +31,7 @@ import { AppConsents } from './application/app-consent.ts';
 import { AppGrants, permissionsOf } from './application/app-grants.ts';
 import { AppInstallations } from './application/app-installations.ts';
 import { AppListeners } from './application/app-listeners.ts';
+import { AppListings } from './application/app-listings.ts';
 import type { AppDependencies, AppRegistry } from './application/app-ports.ts';
 import { ApiTokenNames, ApiTokens } from './application/api-tokens.ts';
 import { ApiTokenAccess } from './application/token-access.ts';
@@ -46,6 +47,7 @@ import {
 import { appNames, PostgresAppRegistry } from './infrastructure/postgres-apps.ts';
 import { ApiTokensController } from './interface/api-tokens.controller.ts';
 import { AppInstallationsController } from './interface/app-installations.controller.ts';
+import { AppListingsController } from './interface/app-listings.controller.ts';
 import { OAuthController } from './interface/oauth.controller.ts';
 import { OrganizationAppsController } from './interface/organization-apps.controller.ts';
 import { TokenClients } from './interface/token-clients.ts';
@@ -103,6 +105,9 @@ const sharedProviders: FactoryProvider[] = [
   },
 ];
 
+const isPartner = (partners: Partners) => async (organizationId: Uuid) =>
+  (await partners.developers([organizationId])).get(organizationId)?.isPartner === true;
+
 /** An app keeps its name here after it is uninstalled, and after its maker deletes it. */
 async function installationNames(
   units: UnitOfWork,
@@ -129,6 +134,7 @@ async function installationNames(
   controllers: [
     ApiTokensController,
     AppInstallationsController,
+    AppListingsController,
     OAuthController,
     OrganizationAppsController,
   ],
@@ -173,10 +179,13 @@ async function installationNames(
       provide: OrganizationApps,
       inject: [APP_DEPENDENCIES, Partners],
       useFactory: (deps: AppDependencies, partners: Partners) =>
-        new OrganizationApps({
-          ...deps,
-          isPartner: async (id) => (await partners.developers([id])).get(id)?.isPartner === true,
-        }),
+        new OrganizationApps({ ...deps, isPartner: isPartner(partners) }),
+    },
+    {
+      provide: AppListings,
+      inject: [APP_DEPENDENCIES, Partners],
+      useFactory: (deps: AppDependencies, partners: Partners) =>
+        new AppListings({ ...deps, isPartner: isPartner(partners) }),
     },
     {
       provide: AppConsents,

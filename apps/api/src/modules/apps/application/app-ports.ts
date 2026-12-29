@@ -1,5 +1,5 @@
 // What apps store and ask of others (P8-WP3; ADR-027).
-import type { ApiTokenPermission, OAuthError, Permission } from '@sb/contracts';
+import type { ApiTokenPermission, AppCategory, OAuthError, Permission } from '@sb/contracts';
 import type { Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { Outcome } from './ports.ts';
@@ -44,8 +44,63 @@ export interface AppRepository {
   delete(id: Uuid, now: Date): Promise<void>;
 }
 
+/** What merchants read of an app before they install it. */
+export interface ListingText {
+  readonly tagline: string;
+  readonly description: string;
+  readonly category: AppCategory;
+  readonly installUrl: string;
+  readonly supportEmail: string;
+  readonly privacyUrl: string;
+}
+
+type ListingStatus = 'waiting' | 'reviewing' | 'accepted' | 'returned' | 'replaced' | 'withdrawn';
+
+/** A listing as it was sent for review; the accepted one of an app is in the marketplace. */
+export interface ListingRecord extends ListingText {
+  readonly id: Uuid;
+  readonly appId: Uuid;
+  readonly organizationId: Uuid;
+  readonly name: string;
+  readonly permissions: readonly ApiTokenPermission[];
+  readonly eventTopics: readonly string[];
+  readonly status: ListingStatus;
+  readonly note: string | null;
+  readonly createdAt: Date;
+  readonly decidedAt: Date | null;
+}
+
+export interface ListingSearch {
+  readonly query: string | null;
+  readonly category: AppCategory | null;
+  readonly after: { readonly name: string; readonly id: Uuid } | null;
+  readonly limit: number;
+}
+
+export interface ListingRepository {
+  /** The newest first, so many at most. */
+  listOf(organizationId: Uuid, limit: number): Promise<readonly ListingRecord[]>;
+  insert(listing: ListingRecord): Promise<void>;
+  /** Whatever still waits for its review. */
+  replaceOpen(appId: Uuid, now: Date): Promise<void>;
+  /** The listing and whatever waits; whether there was any. */
+  withdraw(appId: Uuid, now: Date): Promise<boolean>;
+  /** Whether the app is in the marketplace or under review, by the name it has now. */
+  holdsName(appId: Uuid): Promise<boolean>;
+  /** What the marketplace has of the app. */
+  listed(appId: Uuid): Promise<ListingRecord | null>;
+  /** Of the marketplace, by name. */
+  search(what: ListingSearch): Promise<readonly ListingRecord[]>;
+}
+
 export interface AppAuditEntry {
-  readonly action: 'app.created' | 'app.updated' | 'app.secret_rotated' | 'app.deleted';
+  readonly action:
+    | 'app.created'
+    | 'app.updated'
+    | 'app.secret_rotated'
+    | 'app.deleted'
+    | 'app_listing.submitted'
+    | 'app_listing.withdrawn';
   readonly userId: Uuid;
   readonly organizationId: Uuid;
   readonly appId: Uuid;
@@ -58,6 +113,7 @@ export interface AppRegistry {
   transaction<T>(
     work: (records: {
       readonly apps: AppRepository;
+      readonly listings: ListingRepository;
       readonly audit: (entry: AppAuditEntry) => Promise<void>;
     }) => Promise<T>,
   ): Promise<T>;
