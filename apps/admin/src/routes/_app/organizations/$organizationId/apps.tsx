@@ -3,13 +3,21 @@ import { Banner, Button, EmptyState, LoadingState, PageHeader, Skeleton, useToas
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { BlocksIcon } from 'lucide-react';
-import { type JSX, useState } from 'react';
+import { type JSX, type ReactNode, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type MeStore, meQuery, type OwnApp, ownAppsQuery, partnerQuery } from '../../../../api.ts';
+import {
+  type MeStore,
+  meQuery,
+  type OwnApp,
+  appSubmissionsQuery,
+  ownAppsQuery,
+  partnerQuery,
+} from '../../../../api.ts';
 import { type MadeToken, SecretDialog } from '../../../../api-tokens/token-dialogs.tsx';
 import { AppDialog } from '../../../../apps/app-dialog.tsx';
 import { PartnerSection } from '../../../../apps/partner-section.tsx';
+import { AppListing } from '../../../../apps/app-listing.tsx';
 import { ThemeSubmissions } from '../../../../apps/theme-submissions.tsx';
 import { useDescribeFailure } from '../../../../errors.ts';
 import { ListFailed } from '../../../../lists/list-failed.tsx';
@@ -65,6 +73,7 @@ function Develop({
   const query = ownAppsQuery(api, organizationId);
   const apps = useQuery(query);
   const partner = useQuery(partnerQuery(api, organizationId));
+  const submissions = useQuery(appSubmissionsQuery(api, organizationId));
   const [asked, setAsked] = useState<Asked | null>(null);
   const [question, setQuestion] = useState<
     (Deletion & { readonly kind: 'delete' | 'rotate' }) | null
@@ -84,20 +93,21 @@ function Develop({
       await refresh();
     },
   });
-  if (apps.isPending || partner.isPending) {
+  if (apps.isPending || partner.isPending || submissions.isPending) {
     return (
       <LoadingState label={t('loading')}>
         <Skeleton className="h-48 w-full" />
       </LoadingState>
     );
   }
-  if (apps.isError || partner.isError) {
+  if (apps.isError || partner.isError || submissions.isError) {
     return (
       <ListFailed
-        error={apps.error ?? partner.error}
+        error={apps.error ?? partner.error ?? submissions.error}
         retry={() => {
           void apps.refetch();
           void partner.refetch();
+          void submissions.refetch();
         }}
       />
     );
@@ -134,6 +144,16 @@ function Develop({
               key={app.id}
               app={app}
               storeName={stores.find(({ id }) => id === app.storeId)?.name ?? null}
+              listing={
+                app.kind === 'partner' ? (
+                  <AppListing
+                    api={api}
+                    organizationId={organizationId}
+                    app={app}
+                    submissions={submissions.data.data}
+                  />
+                ) : null
+              }
               onEdit={() => {
                 setAsked({ dialog: 'edit', app });
               }}
@@ -208,12 +228,14 @@ function Develop({
 function OwnAppCard({
   app,
   storeName,
+  listing,
   onEdit,
   onRotate,
   onDelete,
 }: {
   readonly app: OwnApp;
   readonly storeName: string | null;
+  readonly listing: ReactNode;
   readonly onEdit: () => void;
   readonly onRotate: () => void;
   readonly onDelete: () => void;
@@ -262,6 +284,7 @@ function OwnAppCard({
           {t('delete')}
         </Button>
       </div>
+      {listing}
     </li>
   );
 }

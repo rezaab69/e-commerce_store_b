@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { analystMe, fakeApi, IDS, me, problem, storeOfMe } from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
-import type { AppInstallation, OwnApp } from './api.ts';
+import type { AppInstallation, AppSubmission, OwnApp } from './api.ts';
 import { leaveFor } from './components/leave.ts';
 
 vi.mock('./components/leave.ts', () => ({ leaveFor: vi.fn() }));
@@ -69,6 +69,36 @@ const consent = (changes: Partial<Consent> = {}): Consent => ({
   missing: [],
   installed: null,
   refusalUrl: 'https://loyalty.example.com/callback?error=access_denied',
+  ...changes,
+});
+
+const PARTNER = {
+  name: 'Example Ltd',
+  contactEmail: 'apps@example.com',
+  websiteUrl: null,
+  createdAt: '2026-12-29T10:00:00.000Z',
+};
+
+const listing = {
+  name: 'Loyalty',
+  tagline: 'Points for every order',
+  category: 'marketing' as const,
+  permissions: ['products:read' as const],
+  supportEmail: 'help@example.com',
+  privacyUrl: 'https://loyalty.example.com/privacy',
+  installUrl: 'https://loyalty.example.com/install',
+  description: 'Shoppers collect points.',
+};
+
+const submission = (changes: Partial<AppSubmission> = {}): AppSubmission => ({
+  ...listing,
+  id: 'asub_01h455vb4pex5vsknk084sn02q',
+  appId: APP,
+  eventTopics: [],
+  status: 'accepted',
+  note: null,
+  submittedAt: '2026-12-02T10:00:00.000Z',
+  decidedAt: '2026-12-03T10:00:00.000Z',
   ...changes,
 });
 
@@ -387,13 +417,7 @@ describe('the apps of an organization (P8.3.2, P8.3.4)', () => {
       decidedAt: '2026-12-30T10:00:00.000Z',
     };
     const api = developing([], {
-      getPartner: () =>
-        Promise.resolve({
-          name: 'Example Ltd',
-          contactEmail: 'apps@example.com',
-          websiteUrl: null,
-          createdAt: '2026-12-29T10:00:00.000Z',
-        }),
+      getPartner: () => Promise.resolve(PARTNER),
       listThemeSubmissions: () => Promise.resolve({ data: [submission] }),
     });
     renderAdmin(DEVELOP, api);
@@ -422,5 +446,130 @@ describe('the apps of an organization (P8.3.2, P8.3.4)', () => {
 
     expect(await screen.findByText('You cannot manage these apps')).toBeTruthy();
     expect(api.listApps).not.toHaveBeenCalled();
+  });
+});
+
+describe('the marketplace (P8.5.1)', () => {
+  const listed = {
+    appId: APP,
+    name: 'Loyalty',
+    tagline: listing.tagline,
+    category: listing.category,
+    developer: 'Example Ltd',
+    isInstalled: false,
+  };
+  const detail = {
+    ...listing,
+    ...listed,
+    websiteUrl: 'https://loyalty.example.com',
+    listedAt: '2026-12-03T10:00:00.000Z',
+    installUrl: `https://loyalty.example.com/install?store_id=${IDS.store}`,
+  };
+  const page = (data: readonly (typeof listed)[]) => ({
+    data: [...data],
+    page: { nextCursor: null, hasMore: false },
+  });
+
+  it('finds an app, shows what it asks for and starts at its own site', async () => {
+    const { api, user } = renderAdmin(
+      `/stores/${IDS.store}/marketplace`,
+      fakeApi({
+        listMarketplaceApps: () => Promise.resolve(page([listed])),
+        getMarketplaceApp: () => Promise.resolve(detail),
+      }),
+    );
+    await user.type(await screen.findByLabelText('Search apps'), 'points');
+    await waitFor(() => {
+      expect(api.listMarketplaceApps.mock.lastCall?.[0]).toMatchObject({
+        query: { query: 'points' },
+      });
+    });
+    await user.click(await screen.findByRole('link', { name: 'Loyalty' }));
+    expect(await screen.findByText(/You start at loyalty\.example\.com/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Privacy policy' }).getAttribute('href')).toBe(
+      listing.privacyUrl,
+    );
+    await user.click(screen.getByRole('button', { name: 'Install' }));
+    expect(leaveFor).toHaveBeenCalledExactlyOnceWith(detail.installUrl);
+  });
+
+  it('tells somebody who may not install whom to ask', async () => {
+    renderAdmin(
+      `/stores/${IDS.store}/marketplace/${APP}`,
+      fakeApi({
+        getMe: () => Promise.resolve(analystMe()),
+        getMarketplaceApp: () => Promise.resolve(detail),
+      }),
+    );
+    expect(await screen.findByText('You cannot install apps')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+  });
+
+  it('says when nothing is listed, and when nothing matches', async () => {
+    const { user } = renderAdmin(`/stores/${IDS.store}/marketplace`, fakeApi());
+    expect(await screen.findByText('No apps are listed yet')).toBeTruthy();
+    await user.type(screen.getByLabelText('Search apps'), 'zzz');
+    expect(await screen.findByText('No app matches')).toBeTruthy();
+  });
+});
+
+describe('listing an app (P8.5.2)', () => {
+  const partnerApp = ownApp({ kind: 'partner', storeId: null });
+  const pageOf = (app: OwnApp) => ({
+    data: [app],
+    page: { nextCursor: null, hasMore: false },
+  });
+
+  it('sends an app for review with the text of the time before', async () => {
+    const returned = submission({ status: 'returned', note: 'Say what it costs.' });
+    const { api, user } = renderAdmin(
+      DEVELOP,
+      fakeApi({
+        getPartner: () => Promise.resolve(PARTNER),
+        listApps: () => Promise.resolve(pageOf(partnerApp)),
+        listAppSubmissions: () => Promise.resolve({ data: [returned] }),
+        submitAppListing: () => Promise.resolve(submission({ status: 'waiting' })),
+      }),
+    );
+    expect(await screen.findByText('Say what it costs.')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Send Loyalty for review' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Description'), ' Free.');
+    await user.click(within(dialog).getByRole('button', { name: 'Send' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+    expect(api.submitAppListing.mock.lastCall?.[0]).toEqual({
+      params: { orgId: IDS.organization, appId: APP },
+      body: {
+        tagline: listing.tagline,
+        description: 'Shoppers collect points. Free.',
+        category: listing.category,
+        installUrl: listing.installUrl,
+        supportEmail: listing.supportEmail,
+        privacyUrl: listing.privacyUrl,
+      },
+    });
+  });
+
+  it('tells of permissions nobody reviewed, and takes a listing back after asking', async () => {
+    const { api, user } = renderAdmin(
+      DEVELOP,
+      fakeApi({
+        getPartner: () => Promise.resolve(PARTNER),
+        listApps: () =>
+          Promise.resolve(pageOf({ ...partnerApp, permissions: ['products:read', 'orders:read'] })),
+        listAppSubmissions: () => Promise.resolve({ data: [submission()] }),
+        withdrawAppListing: () => Promise.resolve(undefined),
+      }),
+    );
+    expect(await screen.findByText(/1 permission was added since the review/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Take Loyalty out of the marketplace' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(api.withdrawAppListing).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Take back' }));
+    await waitFor(() => {
+      expect(api.withdrawAppListing).toHaveBeenCalledOnce();
+    });
   });
 });

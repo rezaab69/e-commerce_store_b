@@ -101,7 +101,8 @@
       "settingsAuditLog": "Audit log",
       "settingsApiTokens": "API tokens",
       "settingsWebhooks": "Webhooks",
-      "settingsApps": "Apps"
+      "settingsApps": "Apps",
+      "apps": "Apps"
     },
     "home": {
       "title": "Home",
@@ -4966,7 +4967,9 @@
         "variantMetafields": "Custom data of a variant",
         "app": "App",
         "partner": "Partner profile",
-        "themeSubmission": "Theme review"
+        "themeSubmission": "Theme review",
+        "appListing": "App listing",
+        "appSubmission": "App review"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5053,7 +5056,10 @@
         "authorized": "allowed",
         "uninstalled": "uninstalled",
         "updatePrepared": "update prepared",
-        "decided": "decided"
+        "decided": "decided",
+        "withdrawn": "taken back",
+        "takenDown": "taken down",
+        "submitted": "sent for review"
       }
     },
     "support": {
@@ -5389,7 +5395,7 @@
       "saved": "App saved",
       "loading": "Loading the apps",
       "emptyTitle": "No apps yet",
-      "emptyDescription": "An app begins on its own site: choose “Install” there, and we ask you here whether you agree.",
+      "emptyDescription": "Find one in the marketplace, or choose “Install” on an app’s own site. We ask you here whether you agree.",
       "notInPlanTitle": "Your plan does not include API access",
       "notInPlanDescription": "Custom apps are paused. Change your plan, and they work again.",
       "custom": "Custom",
@@ -5511,7 +5517,84 @@
           "returned": "Needs changes",
           "replaced": "Replaced by a newer one"
         }
-      }
+      },
+      "listing": {
+        "title": "Marketplace",
+        "none": "Not listed",
+        "statuses": {
+          "waiting": "Waiting for review",
+          "reviewing": "Being reviewed",
+          "accepted": "Listed",
+          "returned": "Needs changes",
+          "replaced": "Replaced by a newer one",
+          "withdrawn": "Not listed"
+        },
+        "listedMeanwhile": "The listing before stays until then.",
+        "unreviewed": "{count, plural, one {# permission was} other {# permissions were}} added since the review. Stores of others cannot give it until you send the app again.",
+        "submit": "Send for review",
+        "submitNamed": "Send {name} for review",
+        "change": "Change listing",
+        "changeNamed": "Change the listing of {name}",
+        "withdraw": "Take back",
+        "withdrawNamed": "Take {name} out of the marketplace",
+        "withdrawTitle": "Take {name} out of the marketplace?",
+        "withdrawDescription": "Stores that have it keep it. Other merchants cannot install it any more.",
+        "withdrawn": "The app is not in the marketplace any more",
+        "withdrawFailed": "The listing was not taken back",
+        "cancel": "Cancel",
+        "dialogTitle": "{name} in the marketplace",
+        "dialogDescription": "We look at this text, at the permissions and at the events of the app. You get an email with the answer.",
+        "send": "Send",
+        "sent": "Sent for review",
+        "sentDescription": "We email you when it is decided.",
+        "notPartner": "Fill in the partner profile first.",
+        "tagline": "In one line",
+        "taglineHelp": "What it does for a merchant.",
+        "description": "Description",
+        "descriptionHelp": "What it does, what it costs, and what a merchant needs for it. Plain text.",
+        "category": "Category",
+        "installUrl": "Install address",
+        "installUrlHelp": "Where “Install” leads. We add store_id, and your site starts the authorization.",
+        "supportEmail": "Support email",
+        "supportEmailHelp": "Merchants see it.",
+        "privacyUrl": "Privacy policy"
+      },
+      "marketplace": "Find apps"
+    },
+    "marketplace": {
+      "title": "Apps",
+      "description": "Apps that we looked at before they were listed here. Their makers run them.",
+      "installedApps": "Installed apps",
+      "themes": "Themes",
+      "search": "Search apps",
+      "category": "Category",
+      "anyCategory": "All categories",
+      "categories": {
+        "marketing": "Marketing",
+        "sales": "Selling",
+        "products": "Products",
+        "ordersShipping": "Orders and shipping",
+        "customers": "Customers",
+        "finance": "Finance",
+        "reporting": "Reports",
+        "other": "Other"
+      },
+      "loading": "Loading the apps",
+      "emptyTitle": "No apps are listed yet",
+      "emptyDescription": "Apps appear here once their makers send them and we have looked at them.",
+      "noMatchTitle": "No app matches",
+      "noMatchDescription": "Try another word, or all categories.",
+      "pages": "Pages of apps",
+      "by": "By {developer}",
+      "installed": "Installed",
+      "install": "Install",
+      "installHelp": "You start at {host}, the app’s own site. Then we show you here what it wants to do, and you decide.",
+      "cannotInstallTitle": "You cannot install apps",
+      "cannotInstall": "Your role does not include it. Ask an owner or admin of the store.",
+      "permissions": "What it asks for",
+      "website": "Website",
+      "privacy": "Privacy policy",
+      "support": "Get help"
     }
   },
   "email": {
@@ -5763,6 +5846,23 @@
       "body": "Hello,\n\nYou asked to be told when you can open a store with {productName}. You can now.\n\nCreate your account with this address, {email}: the invitation is for it alone.",
       "action": "Create your account",
       "footer": "You get this email because this address was put on the waiting list of {productName}. If that was not you, ignore it: no account was made."
+    },
+    "reviewDecision": {
+      "accepted": {
+        "subject": "{name} is accepted",
+        "body": "{kind, select, app {{name} is in the marketplace of {productName} now. Every store can install it.} other {We accepted {name}. Stores can use it after the next release of {productName}.}}"
+      },
+      "returned": {
+        "subject": "{name} needs changes",
+        "body": "We looked at {name} and cannot accept it yet. Change what the note says, then send it again."
+      },
+      "withdrawn": {
+        "subject": "{name} is no longer in the marketplace",
+        "body": "We took {name} out of the marketplace of {productName}. Stores cannot install it any more."
+      },
+      "note": "What our reviewer writes:",
+      "action": "Open your apps and themes",
+      "footer": "You get this email because this is the contact address of your partner profile at {productName}."
     }
   },
   "policies": {

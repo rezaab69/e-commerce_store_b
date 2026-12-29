@@ -42,6 +42,7 @@ describe('visibleNavigation', () => {
         children: ['pages', 'blogs', 'menus', 'mediaLibrary', 'redirects'],
       },
       { label: 'onlineStore', locked: false, children: ['themes', 'domains', 'preferences'] },
+      { label: 'apps', locked: false, children: [] },
       {
         label: 'settings',
         locked: false,

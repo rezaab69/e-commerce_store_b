@@ -50,6 +50,7 @@ import {
   TENANCY_ROUTES,
   THEME_PRESENCE,
   THEME_ROUTES,
+  APP_LISTING_ROUTES,
   THEME_SUBMISSION_ROUTES,
   WAITLIST_ROUTES,
   WEBHOOK_ROUTES,
@@ -112,6 +113,7 @@ export const ADMIN_ROUTES = [
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
   ...THEME_SUBMISSION_ROUTES,
+  ...APP_LISTING_ROUTES,
 ] as const;
 
 export type AdminApi = ApiClient<typeof ADMIN_ROUTES>;
@@ -562,6 +564,7 @@ export function apiTokenUsageQuery(
 export type AppInstallation = Answer<'listAppInstallations'>['data'][number];
 export type OwnApp = Answer<'listApps'>['data'][number];
 export type Partner = Answer<'getPartner'>;
+export type AppSubmission = Answer<'listAppSubmissions'>['data'][number];
 /** What an app sent the browser with, as the API takes it. */
 export type AuthorizationRequest = Parameters<AdminApi['authorizeApp']>[0]['body'];
 
@@ -714,6 +717,47 @@ export function rolesQuery(
     queryKey: ['stores', storeId, 'roles'] as const,
     queryFn: ({ signal }) => api.listRoles({ params: { storeId } }, { signal }),
     staleTime: 5 * 60_000,
+  });
+}
+
+/** What the marketplace has for a store (P8.5.1). */
+export function marketplaceAppsQuery(
+  api: AdminApi,
+  storeId: string,
+  query: ListQuery<'listMarketplaceApps'>,
+): AdminQuery<
+  Answer<'listMarketplaceApps'>,
+  readonly ['stores', string, 'marketplace', 'list', ListQuery<'listMarketplaceApps'>]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'marketplace', 'list', query] as const,
+    queryFn: ({ signal }) => api.listMarketplaceApps({ params: { storeId }, query }, { signal }),
+    placeholderData: (previous) => previous,
+  });
+}
+
+export function marketplaceAppQuery(
+  api: AdminApi,
+  storeId: string,
+  appId: string,
+): AdminQuery<
+  Answer<'getMarketplaceApp'>,
+  readonly ['stores', string, 'marketplace', 'app', string]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'marketplace', 'app', appId] as const,
+    queryFn: ({ signal }) => api.getMarketplaceApp({ params: { storeId, appId } }, { signal }),
+  });
+}
+
+/** What an organization sent to have its apps listed (P8.5.2). */
+export function appSubmissionsQuery(
+  api: AdminApi,
+  orgId: string,
+): AdminQuery<Answer<'listAppSubmissions'>, readonly ['organizations', string, 'app-submissions']> {
+  return queryOptions({
+    queryKey: ['organizations', orgId, 'app-submissions'] as const,
+    queryFn: ({ signal }) => api.listAppSubmissions({ params: { orgId } }, { signal }),
   });
 }
 
