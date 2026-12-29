@@ -58,6 +58,21 @@ export const organizations = platformSchema.table(
   () => [check('organizations_status_check', sql`status in ('active', 'suspended', 'closed')`)],
 );
 
+/**
+ * An organization that makes apps or themes for others (P8-WP3; ADR-027), as merchants see it.
+ * Having the row is being a partner.
+ */
+export const partners = platformSchema.table('partners', {
+  organizationId: uuid()
+    .primaryKey()
+    .references(() => organizations.id, { onDelete: 'cascade' }),
+  name: text().notNull(),
+  contactEmail: citext().notNull(),
+  websiteUrl: text(),
+  createdAt: timestamp({ withTimezone: true }).notNull(),
+  updatedAt: timestamp({ withTimezone: true }).notNull(),
+});
+
 export const organizationMembers = platformSchema.table(
   'organization_members',
   {
@@ -103,6 +118,8 @@ export const stores = platformSchema.table(
     cellId: text().notNull(),
     /** When every provisioning step had run; null while provisioning is incomplete. */
     provisionedAt: timestamp({ withTimezone: true }),
+    /** A partner's store to build and test in: it never launches (ADR-027). */
+    isDevelopment: boolean().notNull().default(false),
     launchedAt: timestamp({ withTimezone: true }),
     closedAt: timestamp({ withTimezone: true }),
     statusChangedAt: timestamp({ withTimezone: true }).notNull(),
@@ -126,6 +143,7 @@ export const stores = platformSchema.table(
       'stores_suspended_by_check',
       sql`(suspended_by is null or (suspended_by in ('billing', 'platform') and status in ('suspended', 'closed'))) and (status <> 'suspended' or suspended_by is not null)`,
     ),
+    check('stores_development_check', sql`not is_development or launched_at is null`),
     check('stores_deleted_at_check', sql`deleted_at is null or status = 'closed'`),
   ],
 );

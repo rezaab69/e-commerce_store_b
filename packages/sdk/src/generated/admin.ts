@@ -14,6 +14,8 @@ export type Store = {
   readonly primaryDomain: string;
   readonly createdAt: string;
   readonly launchedAt: string | null;
+  /** A partner’s store to build and test in: free without an end, never launched, never with live payments. */
+  readonly isDevelopment: boolean;
   /** Who stopped the store: `billing` lets it go when somebody pays, `platform` only by staff. */
   readonly suspendedBy: ('billing' | 'platform') | null;
   /** Of a closed store: until then it can be reopened, and then its data is deleted. */

@@ -89,6 +89,8 @@ export const ID_PREFIXES = Object.freeze({
   webhook: 'wh',
   webhookDelivery: 'whd',
   app: 'app',
+  /** An app in a store (`tenant.app_installations`). */
+  appInstallation: 'apin',
   /** An API request: not stored, but returned in `X-Request-Id` and in problem details. */
   request: 'req',
 } as const);

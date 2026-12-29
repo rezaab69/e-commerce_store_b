@@ -10,10 +10,12 @@ import {
   integer,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 
 import { tenantTable } from '../../tenant-table.ts';
+import { appInstallations } from '../apps/index.ts';
 import { bytea } from '../columns.ts';
 
 export const webhooks = tenantTable(
@@ -23,9 +25,14 @@ export const webhooks = tenantTable(
     url: text().notNull(),
     /** Event types of the topic catalog (`WEBHOOK_TOPICS`). */
     topics: text().array().notNull(),
+    /**
+     * The app it belongs to (`app_installations`), when it is not the merchant's own: its deliveries
+     * are signed with the app's client secret, which is not here.
+     */
+    appInstallationId: uuid(),
     /** Sealed for this row (`webhookSecretContext`): signing needs the secret itself. */
-    secretEncrypted: bytea().notNull(),
-    secretKeyId: text().notNull(),
+    secretEncrypted: bytea(),
+    secretKeyId: text(),
     /** The secret before the last rotation, while deliveries are signed with it too. */
     previousSecretEncrypted: bytea(),
     previousSecretKeyId: text(),
@@ -41,7 +48,19 @@ export const webhooks = tenantTable(
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
-  () => [
+  (table) => [
+    foreignKey({
+      name: 'webhooks_app_installation_fk',
+      columns: [table.storeId, table.appInstallationId],
+      foreignColumns: [appInstallations.storeId, appInstallations.id],
+    }).onDelete('cascade'),
+    uniqueIndex('webhooks_store_id_app_installation_id_key')
+      .on(table.storeId, table.appInstallationId)
+      .where(sql`app_installation_id is not null`),
+    check(
+      'webhooks_secret_check',
+      sql`(secret_encrypted is null) = (secret_key_id is null) and (secret_encrypted is null) = (app_installation_id is not null)`,
+    ),
     check('webhooks_topics_check', sql`cardinality(topics) > 0`),
     check(
       'webhooks_disabled_check',

@@ -456,6 +456,20 @@
       "when": 1798482934000,
       "tag": "0064_webhooks",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1798526095325,
+      "tag": "0065_apps",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798526205065,
+      "tag": "0066_webhooks_app_installation_index",
+      "breakpoints": true
     }
   ]
 }
