@@ -543,6 +543,29 @@ export const webhookDisabled = defineEvent({
   }),
 });
 
+/** An app traded its first code in a store: it is there, with what it may do (P8-WP3). */
+export const appInstalled = defineEvent({
+  type: 'app.installed',
+  version: 1,
+  aggregate: 'appInstallation',
+  data: z.object({
+    appId: typeIdSchema('app'),
+    installationId: typeIdSchema('appInstallation'),
+    permissions: z.array(z.string()),
+  }),
+});
+
+/** Somebody took an app out of a store: its tokens have stopped (P8-WP3). */
+export const appUninstalled = defineEvent({
+  type: 'app.uninstalled',
+  version: 1,
+  aggregate: 'appInstallation',
+  data: z.object({
+    appId: typeIdSchema('app'),
+    installationId: typeIdSchema('appInstallation'),
+  }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -595,6 +618,8 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   reviewRequested,
   stockLow,
   webhookDisabled,
+  appInstalled,
+  appUninstalled,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

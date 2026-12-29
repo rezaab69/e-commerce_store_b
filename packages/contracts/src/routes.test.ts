@@ -41,7 +41,8 @@ describe('ROUTE_CONTRACTS', () => {
 
   it('names the audit action of every changing Admin API route, and of no other (P1.5.1)', () => {
     // A POST that changes nothing says so, and is named here. Paying the platform is among them: one
-    // route opens the bank's page, the other asks the bank, and the payment itself is audited.
+    // route opens the bank's page, the other asks the bank, and the payment itself is audited. The
+    // session token of an app only says who has its page open.
     const calculations = ROUTE_CONTRACTS.filter(({ changesNothing }) => changesNothing);
     expect(calculations.map(({ operationId }) => operationId)).toEqual([
       'createThemePreviewSession',
@@ -49,6 +50,7 @@ describe('ROUTE_CONTRACTS', () => {
       'previewPlanChange',
       'payBillingInvoice',
       'confirmBillingPayment',
+      'createAppSessionToken',
       'calculateOrderRefund',
       'previewEmailTemplate',
     ]);
@@ -139,6 +141,7 @@ describe('ROUTE_CONTRACTS', () => {
       'deleteWebhook',
       'reopenStore',
       'revokeApiToken',
+      'uninstallApp',
     ]);
   });
 

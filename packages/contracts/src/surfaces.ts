@@ -6,6 +6,7 @@ export const API_SURFACE_NAMES = [
   'storefront',
   'platform',
   'webhooks',
+  'oauth',
 ] as const;
 
 export type ApiSurface = (typeof API_SURFACE_NAMES)[number];
@@ -61,6 +62,13 @@ export const API_SURFACES: Readonly<Record<ApiSurface, ApiSurfaceInfo>> = Object
     title: 'Inbound webhooks',
     description: 'Notifications from payment, billing, email and domain providers.',
     basePath: '/webhooks',
+  },
+  oauth: {
+    title: 'OAuth token endpoint',
+    description:
+      'Where an installed app trades its code and its refresh tokens (RFC 6749, RFC 7009). It takes ' +
+      'a form or JSON, and answers the errors of the standard.',
+    basePath: '/oauth/v1',
   },
 });
 
