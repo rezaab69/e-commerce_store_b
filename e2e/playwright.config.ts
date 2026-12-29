@@ -9,7 +9,7 @@ import {
   WEB_URL,
 } from './support/urls.ts';
 
-const PASSKEYS = 'passkeys.spec.ts';
+const IN_EVERY_ENGINE = 'passkeys.spec.ts';
 const CI = process.env.CI !== undefined && process.env.CI !== '';
 
 /**
@@ -38,8 +38,8 @@ export default defineConfig({
     // Only where they are installed: in CI, or as the README says.
     ...(CI || process.env.ALL_BROWSERS !== undefined
       ? [
-          { name: 'firefox', testMatch: PASSKEYS, use: { ...devices['Desktop Firefox'] } },
-          { name: 'webkit', testMatch: PASSKEYS, use: { ...devices['Desktop Safari'] } },
+          { name: 'firefox', testMatch: IN_EVERY_ENGINE, use: { ...devices['Desktop Firefox'] } },
+          { name: 'webkit', testMatch: IN_EVERY_ENGINE, use: { ...devices['Desktop Safari'] } },
         ]
       : []),
   ],
