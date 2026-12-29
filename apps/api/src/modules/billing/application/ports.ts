@@ -9,6 +9,8 @@ import type { StoredOverride } from './store-entitlements.ts';
 export interface StoredStoreEntitlements {
   readonly plan: unknown;
   readonly overrides: readonly StoredOverride[];
+  /** A partner's store to build in (ADR-027). */
+  readonly isDevelopment?: boolean;
 }
 
 export interface StoredPlan {

@@ -16,6 +16,7 @@ import {
 import { EVERY_KEY } from '../../../runtime/cache/cache-invalidation.ts';
 import { ExpiringCache } from '../../../runtime/cache/expiring-cache.ts';
 import {
+  developmentPlan,
   effectiveEntitlements,
   featureNotIncluded,
   highestLimit,
@@ -89,7 +90,8 @@ export class EntitlementsService {
         missing.map((storeId) => {
           const record = stored.get(storeId);
           invariant(record !== undefined, `Store ${storeId} has no subscription`);
-          const plan = parsePlan(record.plan, `the plan of store ${storeId}`);
+          const own = parsePlan(record.plan, `the plan of store ${storeId}`);
+          const plan = record.isDevelopment === true ? developmentPlan(own) : own;
           return [
             storeId,
             new StoreEntitlements(effectiveEntitlements(plan, record.overrides, now)),
