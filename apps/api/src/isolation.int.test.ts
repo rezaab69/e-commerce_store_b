@@ -4,7 +4,7 @@
 // (isolation-cases.ts); the suite fails if a store route was not exercised. Then the database
 // layer alone: a repository with its store filter removed still sees only its own store (P1.3.5),
 // and a tenant job acts only on the store of its envelope.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Writable } from 'node:stream';
 
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
@@ -635,6 +635,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     reviewId: await reviewOf(merchant, order.orderId, productId),
     apiTokenId: await apiTokenOf(merchant),
     ...(await webhookOf(merchant)),
+    appInstallationId: await appInstallationOf(merchant),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
@@ -670,6 +671,51 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     ...(await themeHistoryOf(merchant, published?.id ?? '')),
     key: 'index',
   };
+}
+
+/** An app in the store; a new installation after a route took it out. */
+async function appInstallationOf(merchant: Merchant): Promise<string> {
+  const inStore = `/admin/v1/stores/${merchant.storeId}`;
+  const cookie = merchant.cookie;
+  const listed = await call('GET', `${inStore}/app-installations`, { cookie });
+  const there = (listed.body.data as { id: string }[])[0]?.id;
+  if (there !== undefined) return there;
+  const redirectUri = 'https://app.example.com/callback';
+  const made = await call('POST', `/admin/v1/organizations/${merchant.organizationId}/apps`, {
+    cookie,
+    body: {
+      name: `App of ${merchant.storeId}`,
+      storeId: merchant.storeId,
+      permissions: ['products:read'],
+      redirectUrls: [redirectUri],
+      embedUrl: 'https://app.example.com/page',
+    },
+  });
+  expect(made.status, made.text).toBe(201);
+  const clientId = (made.body.app as { id: string }).id;
+  const verifier = 'v'.repeat(43);
+  const agreed = await call('POST', `${inStore}/app-authorizations`, {
+    cookie,
+    body: {
+      clientId,
+      redirectUri,
+      codeChallenge: createHash('sha256').update(verifier).digest('base64url'),
+      codeChallengeMethod: 'S256',
+    },
+  });
+  expect(agreed.status, agreed.text).toBe(201);
+  const traded = await call('POST', '/oauth/v1/token', {
+    body: {
+      grant_type: 'authorization_code',
+      client_id: clientId,
+      client_secret: made.body.clientSecret,
+      code: new URL(String(agreed.body.redirectUrl)).searchParams.get('code'),
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+    },
+  });
+  expect(traded.status, traded.text).toBe(200);
+  return appInstallationOf(merchant);
 }
 
 /** A webhook of the store with a delivery; new ones after a route deleted them. */

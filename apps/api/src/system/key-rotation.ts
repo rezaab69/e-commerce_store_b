@@ -12,6 +12,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { type Operator, operatorActor, operatorNote } from '../runtime/audit/operator.ts';
 import type { SealedSecret, SecretBox } from '../runtime/security/key-management.ts';
 import {
+  appSecretContext,
   authenticatorSecretContext,
   paymentCredentialsContext,
   senderKeyContext,
@@ -56,6 +57,20 @@ export const SEALED_COLUMNS: readonly SealedColumn[] = Object.freeze([
     keyId: 'previous_secret_key_id',
     identity: ['store_id', 'id'],
     contextOf: webhookSecretContext,
+  },
+  {
+    table: 'platform.apps',
+    ciphertext: 'secret_encrypted',
+    keyId: 'secret_key_id',
+    identity: ['id'],
+    contextOf: appSecretContext,
+  },
+  {
+    table: 'platform.apps',
+    ciphertext: 'previous_secret_encrypted',
+    keyId: 'previous_secret_key_id',
+    identity: ['id'],
+    contextOf: appSecretContext,
   },
   {
     table: 'platform.user_mfa',

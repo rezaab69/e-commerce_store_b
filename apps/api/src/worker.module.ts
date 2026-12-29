@@ -132,6 +132,7 @@ import {
   TenancyWorkerModule,
 } from './modules/tenancy/index.ts';
 import {
+  AppWebhooksSubscriber,
   RESUME_WEBHOOKS_SCHEDULE,
   ResumeWebhooksProcessor,
   SendWebhookProcessor,
@@ -232,6 +233,7 @@ export class WorkerModule {
             SubscriptionStatusSubscriber,
             StoreNoticeSubscriber,
             WebhookTopicsSubscriber,
+            AppWebhooksSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,

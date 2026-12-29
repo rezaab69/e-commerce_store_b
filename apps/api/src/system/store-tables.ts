@@ -72,6 +72,9 @@ export const DELETED_TABLES = Object.freeze([
   'products',
   'webhook_deliveries',
   'webhooks',
+  'app_codes',
+  'app_tokens',
+  'app_installations',
 ] as const);
 
 /**
@@ -99,6 +102,8 @@ export const EXPIRING_TABLES = Object.freeze(['audit_logs'] as const);
 
 /** The store's rows in the control plane; its own roles go after the members who hold them. */
 export const DELETED_PLATFORM_TABLES = Object.freeze([
+  // The apps that were made for the store alone.
+  'apps',
   'domains',
   'entitlement_overrides',
   'impersonations',
