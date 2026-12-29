@@ -33,7 +33,13 @@ import {
   type Person,
   startHarness,
 } from '../../../test/api-harness.ts';
-import { totpCode, totpStep } from '../../modules/identity/application/totp.ts';
+import {
+  cookieIn,
+  protectedAccount as accountWithCode,
+  signInToConsole,
+  type StaffMember,
+  staffMember as newStaffMember,
+} from '../../../test/console-staff.ts';
 import { StaffAdmin } from '../../modules/platform/application/staff-admin.ts';
 import { PlatformMetricsProcessor } from '../platform-metrics.ts';
 import { SystemStaffRepository } from '../staff-repository.ts';
@@ -49,13 +55,6 @@ const systemDatabase = createSystemDatabase({
   onIdleError: () => undefined,
 });
 
-interface StaffMember extends Person {
-  readonly secret: string;
-  readonly userUuid: string;
-  /** The session of the console. */
-  readonly console: string;
-}
-
 let harness: Harness;
 let staff: Readonly<Record<PlatformRole, StaffMember>>;
 let merchant: Merchant;
@@ -67,55 +66,9 @@ const uuidOf = (prefix: 'usr' | 'store' | 'org' | 'tsub', id: string): string =>
   return decoded.value;
 };
 
-const cookieIn = (reply: Reply, name: string): string => {
-  const cookie = reply.headers
-    .getSetCookie()
-    .map((header) => header.split(';')[0] ?? '')
-    .find((pair) => pair.startsWith(`${name}=`));
-  if (cookie === undefined) throw new Error(`no ${name}: ${reply.text}`);
-  return cookie;
-};
-
-/** An account with an authenticator app. */
-async function protectedAccount(label: string): Promise<Person & { readonly secret: string }> {
-  const person = await harness.merchantWithStore(label);
-  const enrolled = await harness.call('POST', '/auth/v1/mfa/enroll', {
-    cookie: person.cookie,
-    body: {},
-  });
-  const secret = String(enrolled.body.secret);
-  // Signing in uses the next step's code, as this one is used here. Both are still accepted when a
-  // step ends before the request arrives; the code of the step before this one would not be.
-  const code = totpCode(secret, totpStep(systemClock.now()));
-  const confirmed = await harness.call('POST', '/auth/v1/mfa/verify', {
-    cookie: person.cookie,
-    body: { code },
-  });
-  expect(confirmed.status, confirmed.text).toBe(200);
-  return { ...person, secret };
-}
-
-const signIn = (person: Pick<Person, 'email' | 'password'>): Promise<Reply> =>
-  harness.call('POST', '/platform/v1/session', {
-    body: { email: person.email, password: person.password },
-  });
-
-async function staffMember(role: PlatformRole): Promise<StaffMember> {
-  const account = await protectedAccount(`console-${role.replace('_', '-')}`);
-  const userUuid = uuidOf('usr', account.userId);
-  await system.query(
-    `insert into platform.platform_staff (user_id, role, is_active, created_at, updated_at)
-     values ($1, $2, true, now(), now())`,
-    [userUuid, role],
-  );
-  const pending = cookieIn(await signIn(account), CONSOLE_COOKIE);
-  const complete = await harness.call('POST', '/platform/v1/session/code', {
-    cookie: pending,
-    body: { code: totpCode(account.secret, totpStep(systemClock.now()) + 1) },
-  });
-  expect(complete.status, complete.text).toBe(200);
-  return { ...account, userUuid, console: cookieIn(complete, CONSOLE_COOKIE) };
-}
+const signIn = (person: Pick<Person, 'email' | 'password'>) => signInToConsole(harness, person);
+const protectedAccount = (label: string) => accountWithCode(harness, label);
+const staffMember = (role: PlatformRole) => newStaffMember(harness, system, role);
 
 const as =
   (role: PlatformRole) =>
@@ -171,6 +124,39 @@ async function filed(): Promise<string> {
   expect(reply.status, reply.text).toBe(201);
   return String(reply.body.id);
 }
+
+/** An app of the partner of `merchant` that waits for its review, or is `status` already. */
+async function submittedApp(
+  status = 'waiting',
+): Promise<{ readonly appId: string; readonly id: string }> {
+  const ids = createUuidV7Generator({ clock: systemClock });
+  const [appId, id] = [ids.next(), ids.next()];
+  await system.query(
+    `insert into platform.apps
+       (id, organization_id, kind, name, permissions, redirect_urls, event_topics,
+        secret_encrypted, secret_key_id, secret_hint, created_by, created_at, updated_at)
+     values ($1, $2, 'partner', 'Loyalty', '{products:read}', '{https://app.example.com/}', '{}',
+             '\\x00', 'none', 'abcd', $3, now(), now())`,
+    [appId, uuidOf('org', merchant.organizationId), uuidOf('usr', merchant.userId)],
+  );
+  await submitAgain(appId, id, status);
+  return { appId, id: encodeTypeId(ID_PREFIXES.appSubmission, id) };
+}
+
+const submitAgain = (appId: string, id: string, status: string) =>
+  system.query(
+    `insert into platform.app_submissions
+       (id, organization_id, app_id, name, tagline, description, category, install_url,
+        support_email, privacy_url, permissions, event_topics, status, note, decided_at,
+        created_at, updated_at)
+     select $1, organization_id, id, name, 'Points for orders',
+            'Shoppers collect points with every order and pay with them later.', 'marketing',
+            'https://app.example.com/install', 'help@example.com', 'https://app.example.com/privacy',
+            permissions, event_topics, $3, case when $3 = 'accepted' then 'Listed.' end,
+            case when $3 = 'accepted' then now() end, now(), now()
+     from platform.apps where id = $2`,
+    [id, appId, status],
+  );
 
 /** A theme that waits for its review, as the partner of `merchant` would have sent it. */
 async function submittedTheme(): Promise<string> {
@@ -299,6 +285,19 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       outcome: 'dismissed',
       reason,
     }),
+  listAppReviews: () => admin('GET', '/app-submissions'),
+  getAppReview: async () => admin('GET', `/app-submissions/${(await submittedApp()).id}`),
+  takeAppReview: async () =>
+    admin('POST', `/app-submissions/${(await submittedApp()).id}/actions/take`),
+  decideAppReview: async () =>
+    admin('POST', `/app-submissions/${(await submittedApp()).id}/actions/decide`, {
+      outcome: 'returned',
+      note: 'Say what it costs.',
+    }),
+  takeDownApp: async () =>
+    admin('POST', `/app-submissions/${(await submittedApp('accepted')).id}/actions/take-down`, {
+      note: 'The page is gone.',
+    }),
   listThemeReviews: () => admin('GET', '/theme-submissions'),
   getThemeReview: async () => admin('GET', `/theme-submissions/${await submittedTheme()}`),
   takeThemeReview: async () =>
@@ -425,6 +424,80 @@ describe('the review of a partner’s theme (P8.4.4)', () => {
       ],
       removedFiles: [],
     });
+  });
+});
+
+describe('apps under review (P8.5.2; ADR-029)', () => {
+  const statuses = async (appId: string): Promise<readonly string[]> => {
+    const { rows } = await system.query<{ status: string }>(
+      'select status from platform.app_submissions where app_id = $1 order by created_at, id',
+      [appId],
+    );
+    return rows.map(({ status }) => status);
+  };
+
+  it('takes, accepts, and puts the newer in place of the listing', async () => {
+    const { appId, id } = await submittedApp();
+    const path = `/app-submissions/${id}`;
+    const waiting = await admin('GET', '/app-submissions');
+    expect((waiting.body.data as { id: string }[]).map((one) => one.id)).toContain(id);
+    expect((await as('trust_safety')('POST', `${path}/actions/take`)).body).toMatchObject({
+      status: 'reviewing',
+      assignedTo: staff.trust_safety.email,
+    });
+    const decision = { outcome: 'accepted', note: 'Well done.' };
+    expect((await admin('POST', `${path}/actions/decide`, decision)).body).toMatchObject({
+      status: 'accepted',
+      note: 'Well done.',
+    });
+    expect((await admin('POST', `${path}/actions/decide`, decision)).status).toBe(409);
+    expect((await admin('POST', `${path}/actions/take`)).status).toBe(409);
+
+    const next = createUuidV7Generator({ clock: systemClock }).next();
+    await submitAgain(appId, next, 'waiting');
+    const newer = `/app-submissions/${encodeTypeId(ID_PREFIXES.appSubmission, next)}`;
+    expect((await admin('GET', newer)).body).toMatchObject({
+      listed: { tagline: 'Points for orders' },
+    });
+    await admin('POST', `${newer}/actions/decide`, { ...decision, outcome: 'returned' });
+    expect(await statuses(appId)).toEqual(['accepted', 'returned']);
+    // What was sent back is not decided again; what the marketplace shows stays.
+    const late = await admin('POST', `${newer}/actions/decide`, decision);
+    expect(late.status).toBe(409);
+    expect(await statuses(appId)).toEqual(['accepted', 'returned']);
+
+    const third = createUuidV7Generator({ clock: systemClock }).next();
+    await submitAgain(appId, third, 'waiting');
+    const last = `/app-submissions/${encodeTypeId(ID_PREFIXES.appSubmission, third)}`;
+    await admin('POST', `${last}/actions/decide`, decision);
+    expect(await statuses(appId)).toEqual(['replaced', 'returned', 'accepted']);
+  });
+
+  it('takes a listing down, and ends the app only when asked to', async () => {
+    const gone = async (appId: string) => {
+      const { rows } = await system.query<{ gone: boolean }>(
+        'select deleted_at is not null as gone from platform.apps where id = $1',
+        [appId],
+      );
+      return rows[0]?.gone;
+    };
+    const kept = await submittedApp('accepted');
+    const down = await admin('POST', `/app-submissions/${kept.id}/actions/take-down`, {
+      note: 'The page is gone.',
+    });
+    expect(down.body).toMatchObject({ status: 'withdrawn', note: 'The page is gone.' });
+    expect(await gone(kept.appId)).toBe(false);
+    const again = await admin('POST', `/app-submissions/${kept.id}/actions/take-down`, {
+      note: 'The page is gone.',
+    });
+    expect(again.status).toBe(409);
+
+    const bad = await submittedApp('accepted');
+    await admin('POST', `/app-submissions/${bad.id}/actions/take-down`, {
+      note: 'It sold the addresses of shoppers.',
+      stop: true,
+    });
+    expect(await gone(bad.appId)).toBe(true);
   });
 });
 

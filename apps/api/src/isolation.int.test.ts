@@ -636,6 +636,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     apiTokenId: await apiTokenOf(merchant),
     ...(await webhookOf(merchant)),
     appInstallationId: await appInstallationOf(merchant),
+    appId: await listedAppOf(merchant),
     publishableKeyId,
     productHandle: productId,
     collectionHandle: collectionId,
@@ -716,6 +717,31 @@ async function appInstallationOf(merchant: Merchant): Promise<string> {
   });
   expect(traded.status, traded.text).toBe(200);
   return appInstallationOf(merchant);
+}
+
+/** The app in the store, listed in the marketplace as the console would have it. */
+async function listedAppOf(merchant: Merchant): Promise<string> {
+  await appInstallationOf(merchant);
+  const path = `/admin/v1/stores/${merchant.storeId}/app-installations`;
+  const { body } = await call('GET', path, { cookie: merchant.cookie });
+  const appId = (body.data as { appId: string }[])[0]?.appId ?? '';
+  const app = decodeTypeId('app', appId);
+  if (!app.ok) throw new Error(`not an id: ${appId}`);
+  await system.query(
+    `insert into platform.app_submissions
+       (id, organization_id, app_id, name, tagline, description, category, install_url,
+        support_email, privacy_url, permissions, event_topics, status, note, decided_at,
+        created_at, updated_at)
+     select uuidv7(), organization_id, id, name, 'An app of a store',
+            'It is there so that a store finds it in the marketplace, and nothing else.', 'other',
+            'https://app.example.com/install', 'help@example.com',
+            'https://app.example.com/privacy', permissions, event_topics, 'accepted', 'Good.',
+            now(), now(), now()
+     from platform.apps where id = $1
+     on conflict do nothing`,
+    [app.value],
+  );
+  return appId;
 }
 
 /** A webhook of the store with a delivery; new ones after a route deleted them. */

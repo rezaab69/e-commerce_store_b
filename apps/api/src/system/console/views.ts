@@ -30,6 +30,23 @@ export function positionOf(
   return position === null ? null : { at: position[0], id: position[1] as Uuid };
 }
 
+/** Who made what is under review; one without a profile any more has its organization's name. */
+export const partnerOf = ({
+  contactEmail,
+  organizationName,
+  partnerName,
+  websiteUrl,
+}: {
+  readonly contactEmail: string | null;
+  readonly organizationName: string;
+  readonly partnerName: string | null;
+  readonly websiteUrl: string | null;
+}): {
+  readonly name: string;
+  readonly contactEmail: string | null;
+  readonly websiteUrl: string | null;
+} => ({ name: partnerName ?? organizationName, contactEmail, websiteUrl });
+
 export const moment = (at: Date | null): string | null => at?.toISOString() ?? null;
 
 /** A record as the contracts have it: its identifier with a prefix, its moments as text. */

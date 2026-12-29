@@ -86,6 +86,7 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   webhookId: 'wh',
   webhookDeliveryId: 'whd',
   appInstallationId: 'apin',
+  appId: 'app',
   invoiceId: 'binv',
 };
 

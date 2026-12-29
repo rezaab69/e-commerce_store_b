@@ -15,6 +15,8 @@ export const IDS = {
   visit: `imp_${SUFFIX}`,
   report: `abr_${SUFFIX}`,
   themeSubmission: `tsub_${SUFFIX}`,
+  app: `app_${SUFFIX}`,
+  appSubmission: `asub_${SUFFIX}`,
   announcement: `ann_${SUFFIX}`,
   theme: `thm_${SUFFIX}`,
   plan: `plan_${SUFFIX}`,
@@ -111,6 +113,30 @@ const REVIEW: Answer<'takeThemeReview'> = {
     websiteUrl: null,
   },
   assignedTo: null,
+};
+
+const APP_REVIEW: Answer<'takeAppReview'> = {
+  id: IDS.appSubmission,
+  appId: IDS.app,
+  name: 'Loyalty',
+  tagline: 'Points for every order',
+  description: 'Shoppers collect points.\n\nFree for 100 orders a month.',
+  category: 'marketing',
+  installUrl: 'https://loyalty.example.com/install',
+  supportEmail: 'help@example.com',
+  privacyUrl: 'https://loyalty.example.com/privacy',
+  permissions: ['products:read', 'orders:read'],
+  eventTopics: ['order.created'],
+  status: 'reviewing',
+  note: null,
+  submittedAt: AT,
+  decidedAt: null,
+  partner: REVIEW.partner,
+  assignedTo: null,
+};
+export const APP_REVIEW_DETAIL: Answer<'getAppReview'> = {
+  ...APP_REVIEW,
+  listed: { ...APP_REVIEW, tagline: 'Points', permissions: ['products:read'] },
 };
 
 export const REVIEW_DETAIL: Answer<'getThemeReview'> = {
@@ -308,6 +334,11 @@ const DEFAULTS: Answers = {
   fileAbuseReport: () => Promise.resolve(REPORT),
   takeAbuseReport: () => Promise.resolve(REPORT),
   resolveAbuseReport: () => Promise.resolve(REPORT),
+  listAppReviews: () => Promise.resolve(page([APP_REVIEW])),
+  getAppReview: () => Promise.resolve(APP_REVIEW_DETAIL),
+  takeAppReview: () => Promise.resolve(APP_REVIEW),
+  decideAppReview: () => Promise.resolve({ ...APP_REVIEW, status: 'accepted' }),
+  takeDownApp: () => Promise.resolve({ ...APP_REVIEW, status: 'withdrawn' }),
   listThemeReviews: () => Promise.resolve(page([REVIEW])),
   getThemeReview: () => Promise.resolve(REVIEW_DETAIL),
   takeThemeReview: () => Promise.resolve(REVIEW),

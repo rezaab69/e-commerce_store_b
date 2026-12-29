@@ -72,6 +72,7 @@
       "users": "Users",
       "visits": "Visits",
       "abuseReports": "Abuse reports",
+      "appReviews": "App reviews",
       "themeReviews": "Theme reviews",
       "plans": "Plans",
       "themes": "Themes",
@@ -305,6 +306,63 @@
       "staff": "Entered by staff",
       "public": "The public form",
       "signal": "A signal of the platform, which is no proof"
+    }
+  },
+  "appReviews": {
+    "title": "App reviews",
+    "status": "Status",
+    "statuses": {
+      "waiting": "Waiting",
+      "reviewing": "In review",
+      "accepted": "Listed",
+      "returned": "Sent back",
+      "withdrawn": "Taken back or down"
+    },
+    "none": "Nothing here.",
+    "app": "App",
+    "partner": "Partner",
+    "assignedTo": "With",
+    "submitted": "Submitted",
+    "decided": "Decided",
+    "take": "Take it",
+    "decide": "Decide",
+    "decideHelp": "The partner gets your note by email. An accepted app is in the marketplace at once.",
+    "outcome": "Decision",
+    "outcomes": {
+      "accepted": "Accept it",
+      "returned": "Send it back"
+    },
+    "note": "Note for the partner",
+    "noteHelp": "What to change and where; or what you liked.",
+    "about": "About the app",
+    "category": "Category",
+    "contactEmail": "Email",
+    "websiteUrl": "Website",
+    "supportEmail": "Support email",
+    "installUrl": "Install address",
+    "privacyUrl": "Privacy policy",
+    "asks": "What it asks for",
+    "permissions": "Permissions",
+    "events": "Events",
+    "nothing": "None",
+    "newPermissions": "Not in the listing now",
+    "text": "What merchants read",
+    "listedNow": "In the listing now",
+    "questions": {
+      "title": "What to look for",
+      "needs": "Does the text explain why the app needs each permission and event?",
+      "honest": "Is the text true, with what it costs, and are the name and the brands the partner’s own?",
+      "install": "Does the install address work, and does it lead to our question about the permissions?",
+      "privacy": "Does the privacy policy say what becomes of the shoppers’ data?",
+      "mislead": "Does it promise something in the platform’s name, or ask for a password or card data?"
+    },
+    "takeDown": "Take it down",
+    "takeDownTitle": "Take {name} out of the marketplace?",
+    "takeDownHelp": "Nobody new can install it. The partner gets your note by email.",
+    "stop": "What becomes of the app",
+    "stops": {
+      "no": "Stores that have it keep it",
+      "yes": "Stop it in every store now; this cannot be undone"
     }
   },
   "themeReviews": {

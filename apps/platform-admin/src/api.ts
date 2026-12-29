@@ -7,6 +7,7 @@ import {
   CONSOLE_ANNOUNCEMENT_ROUTES,
   CONSOLE_ROUTES,
   CONSOLE_WAITLIST_ROUTES,
+  APP_REVIEW_ROUTES,
   THEME_REVIEW_ROUTES,
 } from '@sb/contracts';
 import {
@@ -22,6 +23,7 @@ export const PLATFORM_ROUTES = [
   ...CONSOLE_ANNOUNCEMENT_ROUTES,
   ...CONSOLE_WAITLIST_ROUTES,
   ...THEME_REVIEW_ROUTES,
+  ...APP_REVIEW_ROUTES,
 ] as const;
 
 export type ConsoleApi = ApiClient<typeof PLATFORM_ROUTES>;

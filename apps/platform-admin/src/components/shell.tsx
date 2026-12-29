@@ -1,6 +1,7 @@
 import {
   getPlatformMetrics,
   listAbuseReports,
+  listAppReviews,
   listThemeReviews,
   listConsoleAnnouncements,
   listConsoleFlags,
@@ -31,6 +32,7 @@ const PAGES = [
   { to: '/users', label: 'users', route: listConsoleUsers },
   { to: '/visits', label: 'visits', route: listImpersonations },
   { to: '/abuse-reports', label: 'abuseReports', route: listAbuseReports },
+  { to: '/app-reviews', label: 'appReviews', route: listAppReviews },
   { to: '/theme-reviews', label: 'themeReviews', route: listThemeReviews },
   { to: '/waitlist', label: 'waitlist', route: listWaitlist },
   { to: '/announcements', label: 'announcements', route: listConsoleAnnouncements },

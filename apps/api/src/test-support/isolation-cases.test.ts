@@ -81,6 +81,7 @@ const victim: StoreIdentifiers = {
   webhookId: 'wh_victim',
   webhookDeliveryId: 'whd_victim',
   appInstallationId: 'apin_victim',
+  appId: 'app_victim',
   documentType: 'invoice',
 };
 const attacker: StoreIdentifiers = {
@@ -142,6 +143,7 @@ const attacker: StoreIdentifiers = {
   webhookId: 'wh_attacker',
   webhookDeliveryId: 'whd_attacker',
   appInstallationId: 'apin_attacker',
+  appId: 'app_attacker',
   documentType: 'invoice',
 };
 
