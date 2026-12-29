@@ -16,6 +16,19 @@ const DEVELOP = `/organizations/${IDS.organization}/apps`;
 const EMBED = 'https://loyalty.example.com/admin';
 const CHALLENGE = 'c'.repeat(43);
 
+const extension = (
+  kind: 'block' | 'embed' | 'pixel',
+  handle: string,
+  name: string,
+): AppInstallation['extensions'][number] => ({
+  kind,
+  handle,
+  name,
+  url: `https://loyalty.example.com/${handle}`,
+  consent: kind === 'pixel' ? 'marketing' : 'none',
+  isActive: false,
+});
+
 const installation = (changes: Partial<AppInstallation> = {}): AppInstallation => ({
   id: INSTALLATION,
   appId: APP,
@@ -28,6 +41,7 @@ const installation = (changes: Partial<AppInstallation> = {}): AppInstallation =
   canOpen: true,
   installedAt: '2026-12-01T10:00:00.000Z',
   lastUsedAt: null,
+  extensions: [],
   ...changes,
 });
 
@@ -41,6 +55,7 @@ const ownApp = (changes: Partial<OwnApp> = {}): OwnApp => ({
   redirectUrls: ['https://loyalty.example.com/callback'],
   embedUrl: null,
   events: null,
+  extensions: [],
   secretHint: 'x7Qa',
   previousSecretExpiresAt: null,
   createdAt: '2026-12-01T10:00:00.000Z',
@@ -66,6 +81,7 @@ type Consent = Awaited<ReturnType<ReturnType<typeof fakeApi>['getAppConsent']>>;
 const consent = (changes: Partial<Consent> = {}): Consent => ({
   app: { id: APP, kind: 'partner', name: 'Loyalty', developer: 'Example Ltd', websiteUrl: null },
   permissions: ['products:read', 'orders:read'],
+  extensions: [],
   missing: [],
   installed: null,
   refusalUrl: 'https://loyalty.example.com/callback?error=access_denied',
@@ -84,6 +100,7 @@ const listing = {
   tagline: 'Points for every order',
   category: 'marketing' as const,
   permissions: ['products:read' as const],
+  extensions: [],
   supportEmail: 'help@example.com',
   privacyUrl: 'https://loyalty.example.com/privacy',
   installUrl: 'https://loyalty.example.com/install',
@@ -146,6 +163,20 @@ describe('installing an app (P8.3.1; ADR-027)', () => {
       expect(api.getAppConsent.mock.lastCall?.[0].query.state).toBe(state);
     },
   );
+
+  it('says what the app would add to the store’s pages (P8.6.1)', async () => {
+    const extensions = [
+      extension('block', 'guide', 'Size guide'),
+      extension('embed', 'chat', 'Chat'),
+    ];
+    const api = fakeApi({ getAppConsent: () => Promise.resolve(consent({ extensions })) });
+    renderAdmin(authorizeUrl(), api);
+    const app = await screen.findByRole('region', { name: 'Loyalty' });
+    expect(within(app).getByText('Size guide').closest('li')?.textContent).toContain(
+      'theme editor',
+    );
+    expect(within(app).getByText('Chat').closest('li')?.textContent).toContain('off until');
+  });
 
   it('goes back when somebody refuses, and lets nobody give what they may not do', async () => {
     const api = fakeApi({
@@ -211,6 +242,34 @@ describe('Settings → Apps (P8.3.2)', () => {
         storeId: IDS.store,
         appInstallationId: INSTALLATION,
       });
+    });
+  });
+
+  it('switches on what the app adds to every page, and says where its blocks are (P8.6.2)', async () => {
+    const extensions = [
+      extension('block', 'guide', 'Size guide'),
+      { ...extension('embed', 'chat', 'Chat'), isActive: true },
+      extension('pixel', 'measure', 'Measure'),
+    ];
+    const api = fakeApi({
+      listAppInstallations: () => Promise.resolve({ data: [installation({ extensions })] }),
+      updateAppExtensions: () => Promise.resolve(installation({ extensions })),
+    });
+    const { user } = renderAdmin(SETTINGS, api);
+    const pixel = await screen.findByRole('checkbox', { name: 'Measure' });
+    expect(pixel.getAttribute('aria-describedby')).not.toBeNull();
+    expect(screen.getByText(/Waits for consent to marketing/)).toBeTruthy();
+    expect(screen.getByText(/“App block”: Size guide/)).toBeTruthy();
+    await user.click(pixel);
+    await waitFor(() => {
+      expect(api.updateAppExtensions.mock.lastCall?.[0]).toEqual({
+        params: { storeId: IDS.store, appInstallationId: INSTALLATION },
+        body: { active: ['chat', 'measure'] },
+      });
+    });
+    await user.click(await screen.findByRole('checkbox', { name: 'Chat' }));
+    await waitFor(() => {
+      expect(api.updateAppExtensions.mock.lastCall?.[0].body).toEqual({ active: [] });
     });
   });
 
@@ -352,6 +411,39 @@ describe('the apps of an organization (P8.3.2, P8.3.4)', () => {
       redirectUrls: ['https://loyalty.example.com/callback'],
       embedUrl: null,
       events: { url: 'https://loyalty.example.com/events', topics: [] },
+      extensions: [],
+    });
+  });
+
+  it('declares what the app adds to stores’ pages (P8.6.1)', async () => {
+    const api = developing([ownApp()], { updateApp: () => Promise.resolve(ownApp()) });
+    const { user } = renderAdmin(DEVELOP, api);
+    await user.click(await screen.findByRole('button', { name: 'Edit Loyalty' }));
+    const edit = await screen.findByRole('dialog', { name: 'Edit Loyalty' });
+    await user.click(within(edit).getByRole('button', { name: 'Add one' }));
+    const first = within(edit).getByRole('group', { name: 'Number 1' });
+    expect(within(first).queryByLabelText('Consent it needs')).toBeNull();
+    await user.click(within(first).getByLabelText('Kind'));
+    await user.click(await screen.findByRole('option', { name: 'Pixel' }));
+    await user.click(within(edit).getByRole('button', { name: 'Save' }));
+    expect(await within(edit).findByText(/Give everything on stores’ pages a name/)).toBeTruthy();
+    expect(api.updateApp).not.toHaveBeenCalled();
+
+    await user.type(within(first).getByLabelText('Name'), 'Measure');
+    await user.type(within(first).getByLabelText('Handle'), 'Measure');
+    await user.type(within(first).getByLabelText('Address'), 'https://loyalty.example.com/p');
+    await user.click(within(edit).getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      // A pixel cannot do without consent.
+      expect(api.updateApp.mock.lastCall?.[0].body.extensions).toEqual([
+        {
+          kind: 'pixel',
+          handle: 'measure',
+          name: 'Measure',
+          url: 'https://loyalty.example.com/p',
+          consent: 'analytics',
+        },
+      ]);
     });
   });
 

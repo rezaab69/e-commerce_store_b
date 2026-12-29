@@ -33,7 +33,7 @@ function AppReviewPage(): JSX.Element {
     mutationFn: () => api.takeAppReview({ params }),
     onSuccess: () => queryClient.invalidateQueries(),
   });
-  const { eventTopics, listed, name, partner, permissions } = review;
+  const { eventTopics, extensions, listed, name, partner, permissions } = review;
   const isOpen = review.status === 'waiting' || review.status === 'reviewing';
   const added = permissions.filter(
     (permission) => listed !== null && !listed.permissions.includes(permission),
@@ -135,6 +135,14 @@ function AppReviewPage(): JSX.Element {
             [t('permissions'), listOf(permissions)],
             ...(added.length === 0 ? [] : [[t('newPermissions'), listOf(added)] as const]),
             [t('events'), listOf(eventTopics)],
+            [
+              t('extensions'),
+              listOf(
+                extensions.map(
+                  ({ consent, handle, kind, url }) => `${kind} ${handle} ${url} (${consent})`,
+                ),
+              ),
+            ],
           ]}
         />
       </Panel>

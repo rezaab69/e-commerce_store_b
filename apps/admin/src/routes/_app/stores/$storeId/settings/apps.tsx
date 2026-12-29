@@ -5,7 +5,13 @@ import { BlocksIcon } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AppInstallation, appInstallationsQuery, meQuery } from '../../../../../api.ts';
+import {
+  type AdminApi,
+  type AppInstallation,
+  appInstallationsQuery,
+  meQuery,
+} from '../../../../../api.ts';
+import { ExtensionSwitches } from '../../../../../apps/app-extensions.tsx';
 import { PermissionList } from '../../../../../api-tokens/permission-picker.tsx';
 import { useDescribeFailure } from '../../../../../errors.ts';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
@@ -102,6 +108,7 @@ function AppsPage(): JSX.Element {
           {apps.data.data.map((app) => (
             <InstalledApp
               key={app.id}
+              api={api}
               app={app}
               storeId={store.id}
               onUninstall={
@@ -139,10 +146,12 @@ function AppsPage(): JSX.Element {
 }
 
 function InstalledApp({
+  api,
   app,
   storeId,
   onUninstall,
 }: {
+  readonly api: AdminApi;
   readonly app: AppInstallation;
   readonly storeId: string;
   readonly onUninstall: (() => void) | null;
@@ -171,6 +180,7 @@ function InstalledApp({
           <PermissionList permissions={app.permissions} />
         </div>
       </details>
+      <ExtensionSwitches api={api} storeId={storeId} app={app} canManage={onUninstall !== null} />
       {app.isEmbedded && !app.canOpen ? (
         <p className="text-sm text-fg-muted">{t('cannotOpen')}</p>
       ) : null}

@@ -32,7 +32,13 @@ import { ArrowDownIcon, ArrowUpIcon, RotateCcwIcon, TriangleAlertIcon, XIcon } f
 import { type JSX, type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AdminApi, type Media, menusQuery, type MetafieldDefinition } from '../api.ts';
+import {
+  type AdminApi,
+  appInstallationsQuery,
+  type Media,
+  menusQuery,
+  type MetafieldDefinition,
+} from '../api.ts';
 import { CollectionPicker } from '../catalog/collection-picker.tsx';
 import { ProductPicker } from '../catalog/product-picker.tsx';
 import { useRichTextLabels } from '../catalog/rich-text-labels.ts';
@@ -127,6 +133,7 @@ export function SettingsForm({
       case 'link':
       case 'date_time':
       case 'menu':
+      case 'app_block':
         return [];
     }
   });
@@ -639,6 +646,8 @@ function SettingControl(props: FieldProps): JSX.Element {
       );
     case 'menu':
       return field(<MenuSetting {...props} aria={aria} />);
+    case 'app_block':
+      return field(<AppBlockSetting {...props} aria={aria} />);
     case 'date_time':
       return field(<DateTimeSetting {...props} aria={aria} />);
   }
@@ -1116,6 +1125,37 @@ function ResourceListSetting({
         <CollectionPicker {...picker} onConfirm={add} />
       )}
     </div>
+  );
+}
+
+/** The blocks of the store's apps (ADR-030), by the app and its name for the block. */
+function AppBlockSetting({
+  value,
+  onChange,
+  context,
+  aria,
+}: FieldProps & { readonly aria: Aria }): JSX.Element {
+  const t = useTranslations('admin.themes.settingsForm');
+  const apps = useQuery(appInstallationsQuery(context.api, context.storeId));
+  const current = typeof value === 'string' ? value : '';
+  const options = (apps.data?.data ?? []).flatMap((app) =>
+    app.extensions.flatMap(({ handle, kind, name }) =>
+      kind === 'block'
+        ? [{ value: `${app.appId}/${handle}`, label: t('appBlockOf', { name, app: app.name }) }]
+        : [],
+    ),
+  );
+  // One whose app was uninstalled since is shown as such until another is chosen.
+  const missing = current !== '' && apps.isSuccess && !options.some((o) => o.value === current);
+  return (
+    <ChoiceSelect
+      {...aria}
+      value={current}
+      options={missing ? [...options, { value: current, label: t('missingAppBlock') }] : options}
+      allowNone
+      noneLabel={t(apps.isSuccess && options.length === 0 ? 'noAppBlocks' : 'noAppBlock')}
+      onChange={onChange}
+    />
   );
 }
 

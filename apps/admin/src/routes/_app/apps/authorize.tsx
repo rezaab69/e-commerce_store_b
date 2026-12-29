@@ -17,6 +17,7 @@ import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { appConsentQuery, type AuthorizationRequest, meQuery } from '../../../api.ts';
+import { ExtensionList } from '../../../apps/app-extensions.tsx';
 import { PermissionList } from '../../../api-tokens/permission-picker.tsx';
 import { leaveFor } from '../../../components/leave.ts';
 import { problemMeta, useDescribeFailure } from '../../../errors.ts';
@@ -131,7 +132,7 @@ function Consent({
       />
     );
   }
-  const { app, installed, missing, permissions, refusalUrl } = consent.data;
+  const { app, extensions, installed, missing, permissions, refusalUrl } = consent.data;
   return (
     <section
       aria-label={app.name}
@@ -159,6 +160,7 @@ function Consent({
       </div>
       <p className="text-sm font-medium">{t(installed === null ? 'asks' : 'asksAgain')}</p>
       <PermissionList permissions={permissions} />
+      <ExtensionList extensions={extensions} />
       {missing.length === 0 ? null : (
         <Banner tone="warning" title={t('missingTitle')} description={t('missingDescription')} />
       )}
