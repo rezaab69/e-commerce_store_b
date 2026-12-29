@@ -6,7 +6,7 @@
 import { type AppError, appError, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
 import { checkInvitationRole, invitationExpiry, invitationState } from '../domain/staff.ts';
-import { effectiveAccess } from './access.ts';
+import { effectiveAccess, permissionsOf } from './access.ts';
 import type {
   InvitationPage,
   InvitationRecord,
@@ -14,7 +14,7 @@ import type {
   TenancyDependencies,
   TenancyRepositories,
 } from './ports.ts';
-import { refusal, type StaffActor, UNKNOWN_ROLE } from './staff.ts';
+import { beyondActor, refusal, type StaffActor, UNKNOWN_ROLE } from './staff.ts';
 
 const INVITATION_NOT_FOUND = notFoundError('Invitation');
 
@@ -140,10 +140,13 @@ export class CreateInvitation {
         const { roles, stores, invitations, storeMembers } = repositories;
         const found = await stores.find(storeId);
         if (found === null) return { ok: false, error: notFoundError('Store') };
+        await roles.lock(storeId);
         const role = await roles.findAssignable(storeId, input.roleId);
         if (role === null) return { ok: false, error: UNKNOWN_ROLE };
         const refused = checkInvitationRole(actor.permissions, role.key);
         if (refused !== null) return { ok: false, error: refusal(refused) };
+        const over = beyondActor(actor, permissionsOf(role));
+        if (over !== null) return { ok: false, error: over };
         if (existing !== null && (await canEnter(repositories, storeId, existing.id))) {
           return { ok: false, error: ALREADY_MEMBER };
         }
@@ -337,7 +340,8 @@ export class AcceptInvitation {
       accountCreated = true;
     }
     const now = clock.now();
-    return store.transaction(async ({ invitations, members, storeMembers, audit }) => {
+    return store.transaction(async ({ invitations, members, roles, storeMembers, audit }) => {
+      await roles.lock(invitation.storeId);
       const current = await invitations.findByTokenHash(tokenHash);
       if (current?.id !== invitation.id) {
         return { ok: false, error: INVITATION_NOT_FOUND };

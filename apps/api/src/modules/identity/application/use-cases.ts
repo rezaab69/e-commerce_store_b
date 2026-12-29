@@ -4,6 +4,7 @@ import { GetAccountSecurity, ListSignIns, RemoveExternalAccount } from './accoun
 import { FindAccounts, RegisterInvitedAccount } from './accounts.ts';
 import { ExternalSignIn } from './external-sign-in.ts';
 import { RequestPasswordReset, ResetPassword } from './password-reset.ts';
+import { AddPasskey, BeginPasskey, PasskeySignIn, RemovePasskey } from './passkeys.ts';
 import type { IdentityDependencies } from './ports.ts';
 import { UpdatePreferences } from './preferences.ts';
 import { DeleteSpentCredentials } from './retention.ts';
@@ -53,6 +54,10 @@ export interface IdentityUseCases {
   readonly listSignIns: ListSignIns;
   readonly removeExternalAccount: RemoveExternalAccount;
   readonly externalSignIn: ExternalSignIn;
+  readonly passkeySignIn: PasskeySignIn;
+  readonly beginPasskey: BeginPasskey;
+  readonly addPasskey: AddPasskey;
+  readonly removePasskey: RemovePasskey;
   readonly staffIdentity: StaffIdentity;
   readonly supportVisits: SupportVisits;
   readonly preferences: UpdatePreferences;
@@ -85,6 +90,10 @@ export function createIdentityUseCases(deps: IdentityDependencies): IdentityUseC
     listSignIns: new ListSignIns(deps),
     removeExternalAccount: new RemoveExternalAccount(deps),
     externalSignIn: new ExternalSignIn(deps),
+    passkeySignIn: new PasskeySignIn(deps),
+    beginPasskey: new BeginPasskey(deps),
+    addPasskey: new AddPasskey(deps),
+    removePasskey: new RemovePasskey(deps),
     staffIdentity: new StaffIdentity(deps),
     supportVisits: new SupportVisits(deps),
     preferences: new UpdatePreferences(deps),

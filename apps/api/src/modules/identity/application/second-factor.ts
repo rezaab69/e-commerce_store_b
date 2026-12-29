@@ -2,7 +2,7 @@
 // sign-in, recovery codes for whoever lost the app, and proving again who one is before a sensitive
 // action. Secrets are sealed and opened outside database transactions; a code counts once, because
 // using it is a conditional update.
-import { type AppError, appError, ok, type Result, type Uuid } from '@sb/core';
+import { type AppError, appError, ok, type Result, type Uuid, validationError } from '@sb/core';
 
 import { isAppCode, isRecentlyAuthenticated } from '../domain/second-factor.ts';
 import { isSessionActive } from '../domain/sessions.ts';
@@ -14,7 +14,8 @@ import {
   NOT_SIGNED_IN,
   reauthenticationRequired,
 } from './outcomes.ts';
-import type { IdentityDependencies, SecondFactor } from './ports.ts';
+import { provePasskey } from './passkey-proof.ts';
+import type { IdentityDependencies, PasskeyAnswer, SecondFactor } from './ports.ts';
 import { newRecoveryCodes, recoveryCodeHash } from './recovery-codes.ts';
 import type { Authenticated } from './sessions.ts';
 import { type SignedIn, type SignInRequest, startSession } from './session-start.ts';
@@ -22,6 +23,9 @@ import { matchTotp, newTotpSecret, totpUri } from './totp.ts';
 import { authenticatorSecretContext } from '../../../runtime/security/sealed-contexts.ts';
 
 const ALREADY_SET_UP = appError('conflict', 'An authenticator app is set up already.');
+const PASSKEY_NOT_YOURS = validationError([
+  { path: 'passkey', code: 'incorrect', message: 'This passkey is not one of your account.' },
+]);
 const NOT_SET_UP = appError('conflict', 'No authenticator app is set up.');
 
 /** Set up to the end, with a first code. */
@@ -127,10 +131,16 @@ export class Reauthenticate {
 
   async execute(
     auth: Authenticated,
-    input: { readonly password?: string | undefined; readonly code?: string | undefined },
+    input: {
+      readonly password?: string | undefined;
+      readonly code?: string | undefined;
+      readonly passkey?: PasskeyAnswer | undefined;
+    },
   ): Promise<Result<void, AppError>> {
     const { store, clock, limiter, hasher, emailRequests } = this.#deps;
     const { user, session } = auth;
+    // A passkey is both factors at once, so it does for either kind of account.
+    if (input.passkey !== undefined) return this.#withPasskey(auth, input.passkey);
     if (user.hasSecondFactor) {
       const admitted = await admitCode(limiter, user.id);
       if (!admitted.ok) return admitted;
@@ -151,6 +161,19 @@ export class Reauthenticate {
     await store.transaction(({ sessions }) =>
       sessions.confirm(session.id, clock.now(), user.hasSecondFactor),
     );
+    return ok(undefined);
+  }
+
+  async #withPasskey(
+    { session, user }: Authenticated,
+    answer: PasskeyAnswer,
+  ): Promise<Result<void, AppError>> {
+    const { clock, limiter, store } = this.#deps;
+    const admitted = await admitCode(limiter, user.id);
+    if (!admitted.ok) return admitted;
+    const proven = await provePasskey(this.#deps, answer);
+    if (proven?.id !== user.id) return { ok: false, error: PASSKEY_NOT_YOURS };
+    await store.transaction(({ sessions }) => sessions.confirm(session.id, clock.now(), true));
     return ok(undefined);
   }
 }

@@ -48,6 +48,7 @@
     "@sb/theme-check": "workspace:*",
     "@sb/theme-sdk": "workspace:*",
     "@scalar/fastify-api-reference": "catalog:",
+    "@simplewebauthn/server": "catalog:",
     "bidi-js": "catalog:",
     "bullmq": "catalog:",
     "bullmq-otel": "catalog:",

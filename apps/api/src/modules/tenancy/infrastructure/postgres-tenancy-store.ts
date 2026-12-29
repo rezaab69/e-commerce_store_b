@@ -13,7 +13,19 @@ import {
   storeMembers,
   stores,
 } from '@sb/db';
-import { and, asc, count, eq, inArray, isNotNull, isNull, ne, or, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
 import {
@@ -156,7 +168,7 @@ const isOpen: SQL | undefined = and(isNull(invitations.acceptedAt), isNull(invit
 
 /** The roles a member of the store may be given: the shared ones and the store's own. */
 function assignableIn(storeId: Uuid): SQL | undefined {
-  return or(isNull(roles.storeId), eq(roles.storeId, storeId));
+  return and(isNull(roles.deletedAt), or(isNull(roles.storeId), eq(roles.storeId, storeId)));
 }
 
 // Verified boundary: these columns hold UUIDs this module wrote.
@@ -511,6 +523,56 @@ export class PostgresTenancyStore implements TenancyStore {
             .where(and(eq(roles.id, roleId), assignableIn(storeId)))
             .limit(1);
           return row === undefined ? null : asRole(row);
+        },
+        lock: async (storeId) => {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtextextended(${`roles:${storeId}`}, 0))`,
+          );
+        },
+        insert: async ({ id, key, name, permissions, storeId }, now) => {
+          await tx.insert(roles).values({
+            id,
+            storeId,
+            key,
+            name,
+            permissions: [...permissions],
+            isSystem: false,
+            createdAt: now,
+            updatedAt: now,
+          });
+        },
+        update: async ({ id, name, permissions, storeId }, now) => {
+          await tx
+            .update(roles)
+            .set({ name, permissions: [...permissions], updatedAt: now })
+            .where(and(eq(roles.id, id), eq(roles.storeId, storeId)));
+        },
+        isInUse: async (storeId, roleId) => {
+          const [member] = await tx
+            .select({ id: storeMembers.id })
+            .from(storeMembers)
+            .where(and(eq(storeMembers.storeId, storeId), eq(storeMembers.roleId, roleId)))
+            .limit(1);
+          if (member !== undefined) return true;
+          const [invitation] = await tx
+            .select({ id: invitations.id })
+            .from(invitations)
+            .where(
+              and(
+                eq(invitations.storeId, storeId),
+                eq(invitations.roleId, roleId),
+                isNull(invitations.acceptedAt),
+                isNull(invitations.revokedAt),
+              ),
+            )
+            .limit(1);
+          return invitation !== undefined;
+        },
+        remove: async (storeId, roleId, now) => {
+          await tx
+            .update(roles)
+            .set({ deletedAt: now, updatedAt: now })
+            .where(and(eq(roles.id, roleId), eq(roles.storeId, storeId)));
         },
       },
       storeMembers: {

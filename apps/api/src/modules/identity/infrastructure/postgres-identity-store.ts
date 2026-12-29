@@ -5,6 +5,8 @@ import {
   authTokens,
   knownDevices,
   mfaRecoveryCodes,
+  passkeyChallenges,
+  passkeys,
   type RuntimeDatabase,
   impersonations,
   sessions,
@@ -36,6 +38,7 @@ import type {
   ExternalAccountRepository,
   IdentityRepositories,
   IdentityStore,
+  PasskeyRepository,
   SecondFactorRepository,
   SessionRepository,
   SignInRecord,
@@ -144,6 +147,7 @@ export class PostgresIdentityStore implements IdentityStore {
       signIns: signInRepository(tx),
       devices: deviceRepository(tx),
       externalAccounts: externalAccountRepository(tx),
+      passkeys: passkeyRepository(tx),
       visits: visitRepository(tx),
       announceAccountCreated: (account) => this.#hooks.run(asControlTransaction(tx), account),
       audit: {
@@ -634,6 +638,92 @@ function externalAccountRepository(tx: Transaction): ExternalAccountRepository {
         .where(and(eq(userIdentities.id, id), eq(userIdentities.userId, userId)))
         .returning({ id: userIdentities.id });
       return removed.length > 0;
+    },
+  };
+}
+
+function passkeyRepository(tx: Transaction): PasskeyRepository {
+  const asPasskey = (row: typeof passkeys.$inferSelect) => ({
+    ...row,
+    // Verified boundary: the columns are uuid.
+    id: row.id as Uuid,
+    userId: row.userId as Uuid,
+  });
+  return {
+    listFor: async (userId) => {
+      const rows = await tx
+        .select()
+        .from(passkeys)
+        .where(eq(passkeys.userId, userId))
+        .orderBy(passkeys.createdAt, passkeys.id);
+      return rows.map(asPasskey);
+    },
+    find: async (credentialId) => {
+      const [row] = await tx
+        .select()
+        .from(passkeys)
+        .where(eq(passkeys.credentialId, credentialId))
+        .limit(1);
+      return row === undefined ? null : asPasskey(row);
+    },
+    add: async (passkey) => {
+      const added = await tx
+        .insert(passkeys)
+        .values({ ...passkey, transports: [...passkey.transports] })
+        .onConflictDoNothing()
+        .returning({ id: passkeys.id });
+      return added.length > 0;
+    },
+    use: async (id, { counter, isSynced }, now) => {
+      const used = await tx
+        .update(passkeys)
+        .set({ counter, isSynced, lastUsedAt: now })
+        // An authenticator that counts never repeats a number; most passkeys always say 0.
+        .where(and(eq(passkeys.id, id), counter === 0 ? undefined : lt(passkeys.counter, counter)))
+        .returning({ id: passkeys.id });
+      return used.length > 0;
+    },
+    remove: async (userId, id) => {
+      const removed = await tx
+        .delete(passkeys)
+        .where(and(eq(passkeys.id, id), eq(passkeys.userId, userId)))
+        .returning({ id: passkeys.id });
+      return removed.length > 0;
+    },
+    removeAll: async (userId) => {
+      const removed = await tx
+        .delete(passkeys)
+        .where(eq(passkeys.userId, userId))
+        .returning({ id: passkeys.id });
+      return removed.length;
+    },
+    keepChallenge: async ({ hash, purpose, userId, expiresAt }) => {
+      await tx
+        .insert(passkeyChallenges)
+        .values({ challengeHash: hash, purpose, userId, expiresAt });
+    },
+    takeChallenge: async ({ hash, purpose, userId, now }) => {
+      const taken = await tx
+        .delete(passkeyChallenges)
+        .where(
+          and(
+            eq(passkeyChallenges.challengeHash, hash),
+            eq(passkeyChallenges.purpose, purpose),
+            userId === null
+              ? isNull(passkeyChallenges.userId)
+              : eq(passkeyChallenges.userId, userId),
+            gt(passkeyChallenges.expiresAt, now),
+          ),
+        )
+        .returning({ hash: passkeyChallenges.challengeHash });
+      return taken.length > 0;
+    },
+    deleteChallengesBefore: async (cutoff) => {
+      const deleted = await tx
+        .delete(passkeyChallenges)
+        .where(lt(passkeyChallenges.expiresAt, cutoff))
+        .returning({ hash: passkeyChallenges.challengeHash });
+      return deleted.length;
     },
   };
 }

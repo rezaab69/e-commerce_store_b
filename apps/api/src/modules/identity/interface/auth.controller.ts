@@ -3,6 +3,7 @@
 // logged (engineering standards §4.2): the request logger records no bodies at all.
 import { Controller, Inject, Req, Res } from '@nestjs/common';
 import {
+  addPasskey,
   completeExternalSignIn,
   completeSignIn,
   confirmMfa,
@@ -15,6 +16,7 @@ import {
   listSignIns,
   reauthenticate,
   removeExternalAccount,
+  removePasskey,
   replaceRecoveryCodes,
   requestPasswordReset,
   resendVerificationEmail,
@@ -24,9 +26,12 @@ import {
   type RouteInput,
   type RouteReplyBody,
   signIn,
+  signInWithPasskey,
   signOut,
   signUp,
   startExternalSignIn,
+  startPasskey,
+  startPasskeySignIn,
   verifyEmail,
 } from '@sb/contracts';
 import { type Clock, decodeTypeId, encodeTypeId, ID_PREFIXES, notFoundError } from '@sb/core';
@@ -36,7 +41,7 @@ import { ContractInput, Endpoint } from '../../../runtime/http/endpoint.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import { CLOCK } from '../../../runtime/tokens.ts';
 import { MFA_REQUIRED } from '../application/outcomes.ts';
-import type { User } from '../application/ports.ts';
+import type { StoredPasskey, User } from '../application/ports.ts';
 import type { SignedIn, SignInRequest } from '../application/session-start.ts';
 import type { Authenticated } from '../application/sessions.ts';
 import type { IdentityUseCases } from '../application/use-cases.ts';
@@ -80,6 +85,16 @@ function authUser(user: User): RouteReplyBody<typeof signIn, 200>['user'] {
     name: user.name,
     locale: user.locale,
     emailVerified: user.emailVerifiedAt !== null,
+  };
+}
+
+function passkeyBody(passkey: StoredPasskey): RouteReplyBody<typeof addPasskey, 201> {
+  return {
+    id: encodeTypeId(ID_PREFIXES.passkey, passkey.id),
+    name: passkey.name,
+    isSynced: passkey.isSynced,
+    createdAt: passkey.createdAt.toISOString(),
+    lastUsedAt: passkey.lastUsedAt?.toISOString() ?? null,
   };
 }
 
@@ -148,6 +163,55 @@ export class AuthController {
       ...signInRequest(request),
     });
     return this.#signedIn(orProblem(signedIn), reply);
+  }
+
+  @Endpoint(startPasskeySignIn)
+  async startPasskeySignIn(
+    @Req() request: FastifyRequest,
+  ): Promise<RouteReplyBody<typeof startPasskeySignIn, 200>> {
+    return { options: orProblem(await this.#useCases.passkeySignIn.begin(request.ip)) };
+  }
+
+  @Endpoint(signInWithPasskey)
+  async signInWithPasskey(
+    @ContractInput() { body }: RouteInput<typeof signInWithPasskey>,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<RouteReplyBody<typeof signInWithPasskey, 200>> {
+    const signedIn = await this.#useCases.passkeySignIn.complete({
+      passkey: body,
+      ...signInRequest(request),
+    });
+    return this.#signedIn(orProblem(signedIn), reply);
+  }
+
+  @Endpoint(startPasskey)
+  async startPasskey(
+    @Req() request: FastifyRequest,
+  ): Promise<RouteReplyBody<typeof startPasskey, 200>> {
+    const auth = await this.#authenticate(request);
+    return { options: orProblem(await this.#useCases.beginPasskey.execute(auth)) };
+  }
+
+  @Endpoint(addPasskey)
+  async addPasskey(
+    @ContractInput() { body }: RouteInput<typeof addPasskey>,
+    @Req() request: FastifyRequest,
+  ): Promise<RouteReplyBody<typeof addPasskey, 201>> {
+    const auth = await this.#authenticate(request);
+    return passkeyBody(orProblem(await this.#useCases.addPasskey.execute(auth, body)));
+  }
+
+  @Endpoint(removePasskey)
+  async removePasskey(
+    @ContractInput() { params }: RouteInput<typeof removePasskey>,
+    @Req() request: FastifyRequest,
+  ): Promise<undefined> {
+    const auth = await this.#authenticate(request);
+    const id = decodeTypeId(ID_PREFIXES.passkey, params.passkeyId);
+    if (!id.ok) throw new AppErrorException(notFoundError('Passkey'));
+    orProblem(await this.#useCases.removePasskey.execute(auth, id.value));
+    return undefined;
   }
 
   @Endpoint(enterSupportSession)
@@ -288,6 +352,7 @@ export class AuthController {
         enabledAt: security.enabledAt?.toISOString() ?? null,
         recoveryCodesLeft: security.recoveryCodesLeft,
       },
+      passkeys: security.passkeys.map(passkeyBody),
       externalAccounts: security.externalAccounts.map((account) => ({
         id: encodeTypeId(ID_PREFIXES.externalAccount, account.id),
         email: account.email,

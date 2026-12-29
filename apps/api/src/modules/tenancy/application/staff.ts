@@ -12,7 +12,8 @@ import {
   validationError,
 } from '@sb/core';
 
-import { checkRemoval, checkRoleChange, type StaffRefusal } from '../domain/staff.ts';
+import { beyond, checkRemoval, checkRoleChange, type StaffRefusal } from '../domain/staff.ts';
+import { permissionsOf } from './access.ts';
 import { canManage, LIST_LIMIT, ORGANIZATION_NOT_FOUND } from './organizations.ts';
 import type {
   AccountProfile,
@@ -52,6 +53,16 @@ const REFUSALS: Readonly<Record<StaffRefusal, AppError>> = {
 
 export function refusal(reason: StaffRefusal): AppError {
   return REFUSALS[reason];
+}
+
+/** Why the actor may not give, change or take away `permissions`; `null` when they may. */
+export function beyondActor(actor: StaffActor, permissions: readonly string[]): AppError | null {
+  const permission = beyond(actor.permissions, permissions);
+  return permission === null
+    ? null
+    : appError('forbidden', 'You cannot give or take what you may not do yourself.', {
+        meta: { permission },
+      });
 }
 
 /** Adds each account's name and email; members whose account is gone are left out. */
@@ -108,6 +119,7 @@ export class ChangeMemberRole {
   ): Promise<Result<MemberView, AppError>> {
     const changed = await this.#deps.store.transaction(
       async ({ roles, storeMembers }): Promise<Result<StoreMemberRecord, AppError>> => {
+        await roles.lock(storeId);
         const member = await storeMembers.find(storeId, userId);
         if (member === null) return { ok: false, error: MEMBER_NOT_FOUND };
         const role = await roles.findAssignable(storeId, roleId);
@@ -121,6 +133,8 @@ export class ChangeMemberRole {
           owners,
         });
         if (refused !== null) return { ok: false, error: refusal(refused) };
+        const over = beyondActor(actor, [...permissionsOf(member.role), ...permissionsOf(role)]);
+        if (over !== null) return { ok: false, error: over };
         await storeMembers.setRole(storeId, userId, role.id);
         return ok({ ...member, role });
       },
@@ -150,6 +164,8 @@ export class RemoveMember {
       const owners = await storeMembers.lockOwners(storeId);
       const refused = checkRemoval({ actor: actor.permissions, role: member.role.key, owners });
       if (refused !== null) return { ok: false, error: refusal(refused) };
+      const over = beyondActor(actor, permissionsOf(member.role));
+      if (over !== null) return { ok: false, error: over };
       await storeMembers.remove(storeId, userId);
       const { organizationId } = store;
       if (

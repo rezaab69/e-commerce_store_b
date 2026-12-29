@@ -70,6 +70,98 @@ describe('roles (P1.4.1)', () => {
   });
 });
 
+describe('a store’s own roles (P8.7.1, IDN-012)', () => {
+  it('open to a member what they hold, from the next request, and go when nobody has them', async () => {
+    const merchant = await harness.merchantWithStore('ownroles');
+    const store = `/admin/v1/stores/${merchant.storeId}`;
+    const call = (
+      method: string,
+      path: string,
+      body?: unknown,
+      { cookie }: { readonly cookie: string } = merchant,
+    ) =>
+      harness.call(method, `${store}${path}`, {
+        cookie,
+        ...(body === undefined ? {} : { body }),
+      });
+
+    const role = await call('POST', '/roles', { name: 'Packer', permissions: ['orders:fulfill'] });
+    expect(role.status, role.text).toBe(201);
+    expect(role.body).toMatchObject({
+      key: role.body.id,
+      kind: 'custom',
+      permissions: ['store:read', 'orders:read', 'orders:fulfill'],
+    });
+    const again = await call('POST', '/roles', { name: 'PACKER', permissions: ['orders:read'] });
+    expect(again.status).toBe(422);
+    const owners = await call('POST', '/roles', { name: 'Boss', permissions: ['store:transfer'] });
+    expect(owners.status).toBe(422);
+
+    const packer = await harness.staff(merchant, String(role.body.key), 'packer');
+    expect((await call('GET', '/orders', undefined, packer)).status).toBe(200);
+    expect((await call('GET', '/products', undefined, packer)).status).toBe(403);
+    const path = `/roles/${String(role.body.id)}`;
+    expect((await call('PATCH', path, { permissions: ['products:read'] })).status).toBe(200);
+    expect((await call('GET', '/orders', undefined, packer)).status).toBe(403);
+    expect((await call('GET', '/products', undefined, packer)).status).toBe(200);
+
+    const refused = await call('DELETE', path);
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ meta: { reason: 'role_in_use' } });
+    expect((await call('DELETE', `/members/${packer.userId}`)).status).toBe(204);
+    expect((await call('DELETE', path)).status).toBe(204);
+    // Its name is free again, and the invitation that named it is still there to read.
+    expect(
+      (await call('POST', '/roles', { name: 'packer', permissions: ['orders:read'] })).status,
+    ).toBe(201);
+  });
+
+  it('let nobody make themselves more than they are', async () => {
+    const merchant = await harness.merchantWithStore('ladder');
+    const store = `/admin/v1/stores/${merchant.storeId}`;
+    const lead = await harness.call('POST', `${store}/roles`, {
+      cookie: merchant.cookie,
+      body: { name: 'Lead', permissions: ['staff:manage', 'orders:read'] },
+    });
+    expect(lead.status, lead.text).toBe(201);
+    const person = await harness.staff(merchant, String(lead.body.key), 'lead');
+    for (const [method, path, body] of [
+      ['PATCH', `/roles/${String(lead.body.id)}`, { permissions: ['orders:refund'] }],
+      ['POST', '/roles', { name: 'Higher', permissions: ['payments:manage'] }],
+      ['PATCH', `/members/${person.userId}`, { roleId: await roleId(merchant, 'designer') }],
+    ] as const) {
+      const reply = await harness.call(method, `${store}${path}`, { cookie: person.cookie, body });
+      expect(reply.status, `${method} ${path}`).toBe(403);
+    }
+  });
+
+  it('are never deleted while they are given', async () => {
+    const merchant = await harness.merchantWithStore('rolerace');
+    const store = `/admin/v1/stores/${merchant.storeId}`;
+    const { cookie } = merchant;
+    const member = await harness.staff(merchant, 'analyst', 'racer');
+    for (let round = 0; round < 5; round += 1) {
+      const role = await harness.call('POST', `${store}/roles`, {
+        cookie,
+        body: { name: `Round ${String(round)}`, permissions: ['orders:read'] },
+      });
+      const roleId = String(role.body.id);
+      const [given, deleted] = await Promise.all([
+        harness.call('PATCH', `${store}/members/${member.userId}`, { cookie, body: { roleId } }),
+        harness.call('DELETE', `${store}/roles/${roleId}`, { cookie }),
+      ]);
+      const both = [given.status, deleted.status];
+      expect(
+        [
+          [200, 409],
+          [422, 204],
+        ],
+        JSON.stringify(both),
+      ).toContainEqual(both);
+    }
+  });
+});
+
 describe('invitations (P1.4.3)', () => {
   it('bring a new person in: email, preview, a new verified account, and the store', async () => {
     const merchant = await harness.merchantWithStore('inviter');

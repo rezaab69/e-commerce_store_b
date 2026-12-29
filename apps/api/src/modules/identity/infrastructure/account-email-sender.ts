@@ -23,6 +23,8 @@ const SECTIONS = {
   mfa_enabled: 'mfaEnabled',
   mfa_disabled: 'mfaDisabled',
   recovery_code_used: 'recoveryCodeUsed',
+  passkey_added: 'passkeyAdded',
+  passkey_removed: 'passkeyRemoved',
 } as const satisfies Record<AccountEmailKind, string>;
 
 /** Where and when somebody signed in; the time in UTC, since an account has no time zone. */

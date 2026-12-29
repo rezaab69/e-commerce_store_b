@@ -39,6 +39,14 @@ export function roleKind(role: {
   return role.key === OWNER || role.key === ADMIN ? 'system' : 'preset';
 }
 
+/**
+ * The first of `permissions` that the actor lacks (IDN-012): nobody gives, changes or takes away
+ * more than they may do themselves, or whoever manages the staff could make themselves an admin.
+ */
+export function beyond(actor: ReadonlySet<string>, permissions: readonly string[]): string | null {
+  return permissions.find((permission) => !actor.has(permission)) ?? null;
+}
+
 function rank(key: string): number {
   if (key === OWNER) return 2;
   return key === ADMIN ? 1 : 0;
