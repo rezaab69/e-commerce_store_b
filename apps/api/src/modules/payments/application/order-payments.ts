@@ -4,9 +4,27 @@
 import type { CurrencyCode, Money, Uuid } from '@sb/core';
 import { sumMoney } from '@sb/pricing';
 
-import type { OrderTransactionRecord, SessionDependencies, TransactionRecord } from './ports.ts';
+import { closedAtOf, type DisputeStatus } from '../domain/dispute.ts';
+import type {
+  OrderTransactionRecord,
+  PaymentDispute,
+  SessionDependencies,
+  TransactionRecord,
+} from './ports.ts';
+import type { ProviderRisk } from './provider.ts';
 
-type Dependencies = Pick<SessionDependencies, 'clock' | 'ids' | 'ledger' | 'providers'>;
+type Dependencies = Pick<
+  SessionDependencies,
+  'clock' | 'disputes' | 'ids' | 'ledger' | 'providers' | 'sessions'
+>;
+
+/** What is known of an order's payment beside its money (PAY-010). */
+export interface PaymentSignals {
+  /** What its provider thinks of it; `null` when it says nothing. */
+  readonly risk: ProviderRisk | null;
+  /** The oldest first. */
+  readonly disputes: readonly PaymentDispute[];
+}
 
 /** What an order received, and what its provider can give back of it now. */
 export interface PaymentStanding {
@@ -39,6 +57,52 @@ export class OrderPayments {
   /** The oldest first. */
   ofOrder(orderId: Uuid): Promise<readonly OrderTransactionRecord[]> {
     return this.#deps.ledger().ofOrder(orderId);
+  }
+
+  async signals(orderId: Uuid): Promise<PaymentSignals> {
+    const paid = (await this.ofOrder(orderId)).findLast(
+      ({ kind, sessionId, status }) =>
+        sessionId !== null && status === 'success' && kind !== 'refund' && kind !== 'void',
+    );
+    const sessionId = paid?.sessionId ?? null;
+    const session = sessionId === null ? null : await this.#deps.sessions().find(sessionId);
+    return {
+      risk: session?.risk ?? null,
+      disputes: await this.#deps.disputes().ofOrder(orderId),
+    };
+  }
+
+  /** What the bank told the merchant and no provider tells the platform. */
+  async recordDispute(
+    orderId: Uuid,
+    provider: string,
+    dispute: Pick<PaymentDispute, 'amount' | 'reason' | 'respondBy' | 'status'>,
+  ): Promise<PaymentDispute> {
+    const now = this.#deps.clock.now();
+    const recorded: PaymentDispute = {
+      ...dispute,
+      id: this.#deps.ids.next(),
+      orderId,
+      sessionId: null,
+      provider,
+      providerRef: null,
+      openedAt: now,
+      updatedAt: now,
+      closedAt: closedAtOf(dispute.status, null, now),
+    };
+    await this.#deps.disputes().insert(recorded);
+    return recorded;
+  }
+
+  async changeDispute(
+    dispute: PaymentDispute,
+    changes: { readonly status: DisputeStatus; readonly respondBy: Date | null },
+  ): Promise<PaymentDispute> {
+    const now = this.#deps.clock.now();
+    const closedAt = closedAtOf(changes.status, dispute.closedAt, now);
+    const changed = { ...dispute, ...changes, closedAt, updatedAt: now };
+    await this.#deps.disputes().update(changed);
+    return changed;
   }
 
   /** The payment of an order whose money is held, or was. */

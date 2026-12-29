@@ -20,6 +20,7 @@ import type {
   PaymentProvider,
   ProviderAccount,
   ProviderCredentials,
+  ProviderDispute,
   ProviderFailure,
   ProviderPayment,
   ProviderPaymentRef,
@@ -73,6 +74,7 @@ export class ZarinpalProvider implements PaymentProvider {
     refunds: 'full',
     refundWindowMinutes: 30,
     notifications: false,
+    disputes: false,
   } as const);
   readonly #fetch: FetchLike;
   readonly #hosts: typeof HOSTS;
@@ -205,6 +207,11 @@ export class ZarinpalProvider implements PaymentProvider {
   }
 
   /** After a refusal the inquiry goes on saying `IN_BANK`: only the shopper's return tells. */
+  /** Disputes are between the shopper's bank and the merchant: staff record them (PAY-010). */
+  disputes(): Promise<Result<readonly ProviderDispute[], ProviderFailure>> {
+    return Promise.resolve(ok([]));
+  }
+
   gaveUp(returned: URLSearchParams): boolean {
     return returned.get('Status') === 'NOK';
   }

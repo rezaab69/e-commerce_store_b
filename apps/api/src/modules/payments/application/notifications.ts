@@ -26,9 +26,12 @@ export interface IncomingNotification {
 
 export class PaymentNotifications {
   readonly #deps: NotificationDependencies;
-  readonly #sessions: Pick<PaymentSessions, 'sync'>;
+  readonly #sessions: Pick<PaymentSessions, 'refreshDisputes' | 'sync'>;
 
-  constructor(deps: NotificationDependencies, sessions: Pick<PaymentSessions, 'sync'>) {
+  constructor(
+    deps: NotificationDependencies,
+    sessions: Pick<PaymentSessions, 'refreshDisputes' | 'sync'>,
+  ) {
     this.#deps = deps;
     this.#sessions = sessions;
   }
@@ -84,6 +87,8 @@ export class PaymentNotifications {
     if (session !== null) {
       const synced = await this.#sessions.sync(context, session.id);
       if (!synced.ok && synced.error.code !== 'payment_failed') return synced;
+      const disputes = await this.#sessions.refreshDisputes(context, session.id);
+      if (!disputes.ok && disputes.error.code !== 'payment_failed') return disputes;
     }
     const outcome = session === null ? 'ignored' : 'processed';
     await units.run(context, async () => {

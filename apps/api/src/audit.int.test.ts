@@ -491,6 +491,8 @@ async function shippableOrder(): Promise<{ readonly order: string; readonly line
   return { order, lineId: encodeTypeId('ol', line.id) };
 }
 
+const AUDITED_DISPUTE = { reason: 'other', amount: { amount: 100 } };
+
 async function actOnOrder(
   action: string,
   body?: object,
@@ -897,6 +899,17 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     await actOnOrder('mark-paid', undefined, order);
     const refund = { amount: { amount: 100 }, method: 'manual', reason: 'other', note: 'Private' };
     return actOnOrder('refunds', refund, order);
+  },
+  recordOrderDispute: () => actOnOrder('disputes', AUDITED_DISPUTE),
+  updateOrderDispute: async () => {
+    const order = await auditedOrder({ paid: true });
+    const { body } = await actOnOrder('disputes', AUDITED_DISPUTE, order);
+    const [dispute] = body.disputes as { id: string }[];
+    return as(merchant.cookie)(
+      'PATCH',
+      storePath(`/orders/${order}/disputes/${String(dispute?.id)}`),
+      { status: 'lost' },
+    );
   },
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {

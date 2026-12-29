@@ -2,7 +2,7 @@
 // written together, in the caller's open unit of work, on an order the caller has locked.
 import { appError, type AppError, err, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
-import type { OrderTransactionRecord } from '../../payments/index.ts';
+import type { OrderTransactionRecord, PaymentSignals } from '../../payments/index.ts';
 import type {
   ManagingDependencies,
   OrderActor,
@@ -29,7 +29,7 @@ interface NewEntry {
 }
 
 /** An order with its payments. */
-export interface OrderView extends WholeOrder {
+export interface OrderView extends WholeOrder, PaymentSignals {
   readonly transactions: readonly OrderTransactionRecord[];
   /** Until when a held payment can be taken; `null` for any other, or when nobody knows. */
   readonly heldUntil: Date | null;
@@ -97,6 +97,7 @@ export class OrderChanges {
     return {
       ...whole,
       transactions: await this.#deps.payments.ofOrder(id),
+      ...(await this.#deps.payments.signals(id)),
       heldUntil: held?.until ?? null,
     };
   }

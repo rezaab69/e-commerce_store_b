@@ -88,6 +88,7 @@ export const FINANCIAL_TABLES = Object.freeze([
   'refund_lines',
   'refunds',
   'transactions',
+  'payment_disputes',
   'payment_sessions',
   'payment_provider_configs',
   'fulfillment_lines',

@@ -5,9 +5,11 @@ import { calculateTotals, sumMoney } from '@sb/pricing';
 import type { OrderTotals } from '../../customers/index.ts';
 import type {
   OrderTransactionRecord,
+  PaymentDispute,
   PaymentSession,
   PaymentStanding,
 } from '../../payments/index.ts';
+import { DisputeOrders } from '../application/disputing.ts';
 import { FulfillOrders } from '../application/fulfilling.ts';
 import { HeldPayments } from '../application/holding.ts';
 import { ManageOrders } from '../application/managing.ts';
@@ -48,6 +50,9 @@ export const STAFF: OrderActor = { type: 'user', id: uuid(0xa1) };
 
 export interface OrderTestbed {
   readonly clock: ManualClock;
+  readonly disputes: DisputeOrders;
+  /** The disputes as they are kept, by their identifiers. */
+  readonly reported: Map<Uuid, PaymentDispute>;
   readonly orders: PlaceOrder;
   readonly managed: ManageOrders;
   readonly holding: HeldPayments;
@@ -191,6 +196,7 @@ export function orderTestbed(): OrderTestbed {
       },
     },
   };
+  const disputes = new Map<Uuid, PaymentDispute>();
   const provider: OrderTestbed['provider'] = { refunds: 'any', reason: null };
   const record = (
     transaction: Pick<OrderTransactionRecord, 'kind' | 'provider' | 'providerRef' | 'amount'>,
@@ -242,6 +248,28 @@ export function orderTestbed(): OrderTestbed {
       },
     },
     payments: {
+      signals: () => Promise.resolve({ risk: null, disputes: [...disputes.values()] }),
+      recordDispute: (orderId, provider, dispute) => {
+        const now = clock.now();
+        const recorded: PaymentDispute = {
+          ...dispute,
+          id: uuid(next++),
+          orderId,
+          sessionId: null,
+          provider,
+          providerRef: null,
+          openedAt: now,
+          updatedAt: now,
+          closedAt: null,
+        };
+        disputes.set(recorded.id, recorded);
+        return Promise.resolve(recorded);
+      },
+      changeDispute: (dispute, changes) => {
+        const changed = { ...dispute, ...changes };
+        disputes.set(dispute.id, changed);
+        return Promise.resolve(changed);
+      },
       ofOrder: () => Promise.resolve([...ledger]),
       received: (orderId, method, amount) => {
         record({ kind: 'sale', provider: method, providerRef: orderId, amount });
@@ -292,6 +320,8 @@ export function orderTestbed(): OrderTestbed {
   });
   return {
     clock,
+    disputes: new DisputeOrders(deps),
+    reported: disputes,
     orders,
     managed: new ManageOrders(deps),
     bank,

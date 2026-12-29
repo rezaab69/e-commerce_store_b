@@ -16,6 +16,7 @@ export {
   ReviewHeldPaymentsProcessor,
 } from './interface/held-payments.ts';
 export { HELD_PAYMENTS_SCHEDULE } from './orders.tokens.ts';
+export { DisputeNewsSubscriber } from './interface/dispute-news.ts';
 export { OrderLookups } from './infrastructure/order-lookups.ts';
 export type { OrderDraft, PlacedOrder } from './application/ports.ts';
 export { OrdersModule, OrdersWorkerModule } from './orders.module.ts';

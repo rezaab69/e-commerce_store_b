@@ -16,6 +16,7 @@ import type {
   MethodRepository,
   NotificationDependencies,
   NotificationRepository,
+  PaymentDispute,
   PaymentEventKind,
   PaymentSession,
   SealedCredentials,
@@ -66,10 +67,13 @@ export interface Testbed {
     readonly leases: Map<Uuid, Date>;
     readonly notifications: Map<Uuid, NotificationRow>;
     readonly ledger: TransactionRecord[];
+    readonly disputes: Map<Uuid, PaymentDispute>;
     /** The order each session's transactions belong to. */
     readonly orders: Map<Uuid, Uuid>;
   };
   readonly events: { readonly kind: PaymentEventKind; readonly sessionId: Uuid }[];
+  /** The disputes that were told of, as `new` or `changed` and their status. */
+  readonly disputed: string[];
   /** What was measured, as `state` or `provider call: outcome`. */
   readonly measured: string[];
   readonly queued: { readonly kind: 'check' | 'notification'; readonly id: Uuid }[];
@@ -90,9 +94,11 @@ export function testbed(currency = 'EUR'): Testbed {
     leases: new Map(),
     notifications: new Map(),
     ledger: [],
+    disputes: new Map(),
     orders: new Map(),
   };
   const events: { kind: PaymentEventKind; sessionId: Uuid }[] = [];
+  const disputed: string[] = [];
   const measured: string[] = [];
   const queued: { kind: 'check' | 'notification'; id: Uuid }[] = [];
   const hooks: Testbed['hooks'] = {};
@@ -268,7 +274,33 @@ export function testbed(currency = 'EUR'): Testbed {
         return Promise.resolve();
       },
     }),
+    disputes: () => ({
+      ofOrder: (orderId) =>
+        Promise.resolve(
+          [...stored.disputes.values()].filter(
+            (dispute) =>
+              dispute.orderId === orderId ||
+              (dispute.sessionId !== null && stored.orders.get(dispute.sessionId) === orderId),
+          ),
+        ),
+      ofSession: (sessionId) =>
+        Promise.resolve(
+          [...stored.disputes.values()].filter((dispute) => dispute.sessionId === sessionId),
+        ),
+      insert: (dispute) => {
+        stored.disputes.set(dispute.id, dispute);
+        return Promise.resolve();
+      },
+      update: (dispute) => {
+        stored.disputes.set(dispute.id, dispute);
+        return Promise.resolve();
+      },
+    }),
     events: {
+      disputed: (_session, { status }, { isNew }) => {
+        disputed.push(`${isNew ? 'new' : 'changed'} ${status}`);
+        return Promise.resolve();
+      },
       record: (kind, session) => {
         events.push({ kind, sessionId: session.id });
         return Promise.resolve();
@@ -312,6 +344,7 @@ export function testbed(currency = 'EUR'): Testbed {
     alerts,
     stored,
     events,
+    disputed,
     queued,
     measured,
     hooks,

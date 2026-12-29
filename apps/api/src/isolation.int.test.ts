@@ -496,6 +496,28 @@ async function codeBatchOf(merchant: Merchant, discountId: string): Promise<stri
   return encodeTypeId(ID_PREFIXES.discountCodeBatch, id);
 }
 
+/** A dispute of an order that staff recorded, written as the system would. */
+async function disputeOf(merchant: Merchant, orderId: string): Promise<string> {
+  const decoded = decodeTypeId(ID_PREFIXES.order, orderId);
+  if (!decoded.ok) throw new Error(`not an order: ${orderId}`);
+  const { rows } = await system.query<{ id: Uuid }>(
+    `with known as (
+       select id from tenant.payment_disputes where store_id = $1 and order_id = $2 limit 1
+     ), made as (
+       insert into tenant.payment_disputes
+         (store_id, order_id, provider, status, reason, amount, currency_code, opened_at, updated_at)
+       select $1, $2, 'manual', 'needs_response', 'other', 100, 'EUR', now(), now()
+        where not exists (select 1 from known)
+       returning id
+     )
+     select id from known union all select id from made`,
+    [merchant.storeUuid, decoded.value],
+  );
+  const id = rows[0]?.id;
+  if (id === undefined) throw new Error('no dispute');
+  return encodeTypeId(ID_PREFIXES.paymentDispute, id);
+}
+
 /** A role of the store's own, made again once a route has deleted it. */
 async function roleOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/roles`;
@@ -682,6 +704,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     discountId,
     batchId: await codeBatchOf(merchant, discountId),
     roleId: await roleOf(merchant),
+    disputeId: await disputeOf(merchant, order.orderId),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',
     ...order,

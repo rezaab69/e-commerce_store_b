@@ -3,7 +3,13 @@ import type { Clock, CurrencyCode, IdGenerator, Money, Uuid } from '@sb/core';
 import type { PostalAddress } from '@sb/core/addresses';
 import type { TotalsBreakdown } from '@sb/pricing';
 
-import type { HeldPayment, OrderTransactionRecord, PaymentStanding } from '../../payments/index.ts';
+import type {
+  HeldPayment,
+  OrderTransactionRecord,
+  PaymentDispute,
+  PaymentSignals,
+  PaymentStanding,
+} from '../../payments/index.ts';
 import type { OrderTotals } from '../../customers/index.ts';
 import type { OrderState } from '../domain/status.ts';
 
@@ -243,7 +249,9 @@ export type OrderEventType =
   | 'capture_failed'
   | 'void_requested'
   | 'voided'
-  | 'capture_due';
+  | 'capture_due'
+  | 'dispute_opened'
+  | 'dispute_changed';
 
 export interface OrderEventData {
   readonly reason?: CancelReason;
@@ -254,7 +262,8 @@ export interface OrderEventData {
   readonly removed?: readonly string[];
   /** Units sent. */
   readonly units?: number;
-  /** Of a refund. */
+  readonly disputeStatus?: PaymentDispute['status'];
+  /** Of a refund or a dispute. */
   readonly amount?: { readonly amount: number; readonly currency: string };
   readonly refundMethod?: RefundRecord['method'];
 }
@@ -426,6 +435,17 @@ interface OrderLedger {
   standing(orderId: Uuid, currency: CurrencyCode): Promise<PaymentStanding>;
   /** The payment whose money waits to be taken (PAY-009). */
   heldFor(orderId: Uuid): Promise<HeldPayment | null>;
+  /** What the provider thinks of the payment, and its disputes (PAY-010). */
+  signals(orderId: Uuid): Promise<PaymentSignals>;
+  recordDispute(
+    orderId: Uuid,
+    provider: string,
+    dispute: Pick<PaymentDispute, 'amount' | 'reason' | 'respondBy' | 'status'>,
+  ): Promise<PaymentDispute>;
+  changeDispute(
+    dispute: PaymentDispute,
+    changes: Pick<PaymentDispute, 'respondBy' | 'status'>,
+  ): Promise<PaymentDispute>;
 }
 
 export interface ManagingDependencies extends Pick<

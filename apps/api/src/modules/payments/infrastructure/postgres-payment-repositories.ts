@@ -2,6 +2,7 @@
 // append-only: the runtime role may not change or delete a transaction.
 import { isCurrencyCode, invariant, type Money, money, type Uuid } from '@sb/core';
 import {
+  paymentDisputes,
   paymentNotifications,
   paymentProviderConfigs,
   paymentSessions,
@@ -12,9 +13,11 @@ import { and, asc, eq, gte, inArray, isNotNull, isNull, lt, lte, ne, or, sql } f
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
 import type {
+  DisputeRepository,
   MethodRepository,
   NotificationRepository,
   NotificationStatus,
+  PaymentDispute,
   PaymentSession,
   SealedCredentials,
   SessionRepository,
@@ -189,10 +192,78 @@ function sessionOf(row: typeof paymentSessions.$inferSelect): PaymentSession {
     idempotencyKey: row.idempotencyKey,
     redirectUrl: row.redirectUrl,
     errorCode: row.errorCode,
+    risk: row.riskLevel === null ? null : { level: row.riskLevel, reasons: row.riskReasons },
     expiresAt: row.expiresAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+function disputeOf(row: typeof paymentDisputes.$inferSelect): PaymentDispute {
+  return {
+    // Verified boundary: identifiers are the UUIDs the database holds.
+    id: row.id as Uuid,
+    orderId: row.orderId as Uuid | null,
+    sessionId: row.paymentSessionId as Uuid | null,
+    provider: row.provider,
+    providerRef: row.providerRef,
+    status: row.status,
+    reason: row.reason,
+    amount: amountOf(row.amount, row.currencyCode),
+    respondBy: row.respondBy,
+    openedAt: row.openedAt,
+    updatedAt: row.updatedAt,
+    closedAt: row.closedAt,
+  };
+}
+
+class PostgresDisputeRepository extends TenantRepository implements DisputeRepository {
+  async #where(condition: ReturnType<typeof or>): Promise<readonly PaymentDispute[]> {
+    const rows = await this.tx
+      .select()
+      .from(paymentDisputes)
+      .where(and(this.ofStore(paymentDisputes.storeId), condition))
+      .orderBy(asc(paymentDisputes.openedAt), asc(paymentDisputes.id));
+    return rows.map(disputeOf);
+  }
+
+  ofOrder(orderId: Uuid): Promise<readonly PaymentDispute[]> {
+    const payments = this.tx
+      .select({ id: transactions.paymentSessionId })
+      .from(transactions)
+      .where(and(this.ofStore(transactions.storeId), eq(transactions.orderId, orderId)));
+    return this.#where(
+      or(eq(paymentDisputes.orderId, orderId), inArray(paymentDisputes.paymentSessionId, payments)),
+    );
+  }
+
+  ofSession(sessionId: Uuid): Promise<readonly PaymentDispute[]> {
+    return this.#where(eq(paymentDisputes.paymentSessionId, sessionId));
+  }
+
+  async insert({ sessionId, amount, ...dispute }: PaymentDispute): Promise<void> {
+    await this.tx.insert(paymentDisputes).values({
+      ...dispute,
+      storeId: this.storeId,
+      paymentSessionId: sessionId,
+      amount: amount.amount,
+      currencyCode: amount.currency,
+    });
+  }
+
+  async update({ id, status, reason, amount, respondBy, ...at }: PaymentDispute): Promise<void> {
+    await this.tx
+      .update(paymentDisputes)
+      .set({
+        status,
+        reason,
+        amount: amount.amount,
+        respondBy,
+        updatedAt: at.updatedAt,
+        closedAt: at.closedAt,
+      })
+      .where(and(this.ofStore(paymentDisputes.storeId), eq(paymentDisputes.id, id)));
+  }
 }
 
 class PostgresSessionRepository extends TenantRepository implements SessionRepository {
@@ -230,7 +301,7 @@ class PostgresSessionRepository extends TenantRepository implements SessionRepos
   }
 
   async insert(session: PaymentSession, leasedUntil: Date): Promise<boolean> {
-    const { methodId, amount, ...row } = session;
+    const { methodId, amount, risk, ...row } = session;
     const inserted = await this.tx
       .insert(paymentSessions)
       .values({
@@ -239,6 +310,8 @@ class PostgresSessionRepository extends TenantRepository implements SessionRepos
         providerConfigId: methodId,
         amount: amount.amount,
         currencyCode: amount.currency,
+        riskLevel: risk?.level ?? null,
+        riskReasons: [...(risk?.reasons ?? [])],
         leasedUntil,
       })
       .onConflictDoNothing({ target: [paymentSessions.storeId, paymentSessions.idempotencyKey] })
@@ -276,6 +349,8 @@ class PostgresSessionRepository extends TenantRepository implements SessionRepos
         providerRef: session.providerRef,
         redirectUrl: session.redirectUrl,
         errorCode: session.errorCode,
+        riskLevel: session.risk?.level ?? null,
+        riskReasons: [...(session.risk?.reasons ?? [])],
         updatedAt: session.updatedAt,
       })
       .where(this.#is(session.id));
@@ -507,12 +582,14 @@ export function paymentRepositories(units: Pick<UnitOfWork, 'scope'>): {
   readonly methods: () => MethodRepository;
   readonly sessions: () => SessionRepository;
   readonly ledger: () => TransactionLedger;
+  readonly disputes: () => DisputeRepository;
   readonly notifications: () => NotificationRepository;
 } {
   return {
     methods: () => new PostgresMethodRepository(units.scope),
     sessions: () => new PostgresSessionRepository(units.scope),
     ledger: () => new PostgresTransactionLedger(units.scope),
+    disputes: () => new PostgresDisputeRepository(units.scope),
     notifications: () => new PostgresNotificationRepository(units.scope),
   };
 }
