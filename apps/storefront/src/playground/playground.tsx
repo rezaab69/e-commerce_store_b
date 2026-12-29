@@ -85,6 +85,7 @@ function prepare({ theme, locale, settings }: Playground, templateKey: TemplateK
     storeName: STORE_NAME,
     customerAccounts: false,
     policies: SAMPLE.policies,
+    appBlocks: SAMPLE.appBlocks,
     settings,
     locale,
     timeZone: TIME_ZONE,

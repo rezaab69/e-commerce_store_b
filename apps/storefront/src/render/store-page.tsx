@@ -20,6 +20,7 @@ import { env, storeOrigin } from '../env.ts';
 import { fontFaceCss, fontPreloads, fontsInUse, scriptOf } from '../fonts/faces.ts';
 import { translatorFor } from '../i18n.ts';
 import { logEvent } from '../log.ts';
+import { appFrames, pageOf } from './app-extensions.ts';
 import { cssVariables, fontSettings } from './css-variables.ts';
 import { CustomStyles } from './custom-styles.tsx';
 import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
@@ -37,7 +38,7 @@ import {
 import { PlatformBadge } from './platform-badge.tsx';
 import { policyTypeOf } from './resources.ts';
 import { askEarlyScript } from '../tracking/ask-early.ts';
-import type { Tracking } from '../tracking/consent.ts';
+import type { AppPage, Tracking } from '../tracking/consent.ts';
 import { consentTexts, viewedProduct } from '../tracking/page-props.ts';
 import { Visits } from '../tracking/visits.tsx';
 import { TemplateSections } from './sections.tsx';
@@ -82,6 +83,17 @@ export async function storeMetadata({ storeId, previewToken }: StoreParams): Pro
 const DRAFT_ROBOTS: Metadata['robots'] = { index: false, follow: false };
 
 /** What the page at `match` shows: the product or collection it names, looked up once. */
+/** The kind of page and what it is about, as apps are told (ADR-030). */
+function pageOfSubject(match: RouteMatch, subject: PageSubject): AppPage {
+  const id =
+    'product' in subject
+      ? subject.product.id
+      : 'collection' in subject
+        ? subject.collection.id
+        : null;
+  return pageOf(match.kind === 'template' ? match.templateKey : '404', id);
+}
+
 async function subjectOf(storefront: StorefrontClient, match: RouteMatch): Promise<PageSubject> {
   if (match.kind === 'not-found') return { kind: 'not-found' };
   const named = match.resource;
@@ -293,7 +305,10 @@ export async function StorePage({
     subjectOf(storefront, request.match),
   ]);
   if (page === null) notFound();
-  const tracking = load.snapshot.store.tracking ?? UNSET_TRACKING;
+  const tracking: Tracking = {
+    ...(load.snapshot.store.tracking ?? UNSET_TRACKING),
+    apps: appFrames(load.snapshot, pageOfSubject(request.match, subject)),
+  };
   return (
     <>
       {page}
@@ -443,7 +458,12 @@ async function renderPage(
     storeLayout(storeId, previewToken, snapshot),
   ]);
   if (page.kind === 'not-found') return null;
-  setRenderContext(snapshot, layout.settings, previewToken);
+  setRenderContext(
+    snapshot,
+    layout.settings,
+    previewToken,
+    pageOf(page.route.templateKey, page.route.resource?.id ?? null),
+  );
   const { t } = storeLanguage(snapshot);
   const options = {
     theme: snapshot.definition,

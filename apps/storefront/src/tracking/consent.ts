@@ -6,14 +6,40 @@
 import type { StorefrontTracking } from '@sb/contracts';
 import type { z } from 'zod';
 
-export type Tracking = z.output<typeof StorefrontTracking>;
 export type ConsentCategory = 'analytics' | 'marketing';
+
+/** The kind of page and what it is about, as an app's frame is told. */
+export interface AppPage {
+  readonly kind: string;
+  readonly resourceId: string | null;
+}
+
+/** A window or a pixel of an app (ADR-030), with the address of its page. */
+export interface AppFrame {
+  readonly id: string;
+  readonly kind: 'embed' | 'pixel';
+  readonly name: string;
+  readonly url: string;
+  readonly consent: ConsentCategory | 'none';
+}
+
+export interface AppFrames {
+  readonly page: AppPage;
+  readonly frames: readonly AppFrame[];
+}
+
+export type Tracking = z.output<typeof StorefrontTracking> & {
+  readonly apps?: AppFrames | undefined;
+};
 export type ConsentRegion = 'opt_in' | 'opt_out';
 
-/** Whether the store has a pixel at all. */
+/** Whether the store has a pixel at all, an app's among them. */
 export const hasPixels = (tracking: Tracking | undefined): boolean =>
   tracking !== undefined &&
-  [tracking.googleAnalyticsId, tracking.metaPixelId, tracking.tagManagerId].some((id) => id !== '');
+  ([tracking.googleAnalyticsId, tracking.metaPixelId, tracking.tagManagerId].some(
+    (id) => id !== '',
+  ) ||
+    tracking.apps?.frames.some(({ kind }) => kind === 'pixel') === true);
 
 /** As `CONSENT_VERSION` of the contracts, whose schemas are too much for a page. */
 export const QUESTION_VERSION = 1;

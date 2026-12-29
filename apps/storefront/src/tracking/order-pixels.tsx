@@ -5,7 +5,7 @@
 import { useEffect } from 'react';
 
 import { mayTrack, type Tracking } from './consent.ts';
-import type { CommerceEvent } from './pixels.ts';
+import type { CommerceEvent } from './commerce-events.ts';
 import { PURCHASE_PATH } from './paths.ts';
 import { visitor } from './visitor.ts';
 

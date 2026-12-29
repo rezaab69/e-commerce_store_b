@@ -8,7 +8,7 @@ import { z } from 'zod';
 import type { EventsApi } from '../data/events-api.ts';
 import { bodyOf, parsedJson } from '../render/request-body.ts';
 import { QUESTION_VERSION } from '../tracking/consent.ts';
-import type { CommerceEvent } from '../tracking/pixels.ts';
+import type { CommerceEvent } from '../tracking/commerce-events.ts';
 import { clearedCookie, cookieValue, setCookie } from './cookies.ts';
 import { isSameOrigin } from './same-origin.ts';
 
