@@ -113,6 +113,7 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | Client (`@sb/theme-sdk/client`) | What a theme's client components import: `usePredictiveSearch`, which asks the store's `/search/suggest` once typing pauses, keeps its answers for the page's life and never shows an answer to words left behind (P3-WP7). The theme import rule allows it beside the main entry |
 | Commerce hooks: `useCart` (P4-WP2, in `@sb/theme-sdk/client`), `useCustomer` (P4-WP3) | The only way themes touch dynamic shopper state. `useCart` shares one cart between a page's components: `add`, `setQuantity`, `remove`, `setNote`, `applyDiscountCode`, `removeDiscountCode`, and `open`, which shows the theme's drawer or else goes to `/cart`. Changes show at once and are sent one at a time; amounts are always the store's, never computed in the browser |
 | `storefront` data client | Typed, cached, tagged access to the Storefront API for loaders. `collections.listing` and `search.products` (P3-WP7) take a listing: a refused cursor asks again from the first page, a collection's filters that cannot be applied ask again without them (`filtersUnavailable`), and search says `unavailable`. `products.reviews` answers a product's reviews and rating (P6-WP8) |
+| `AppBlock` (P8-WP6) | Shows the app's block that an `app_block` setting names, in its frame (§15), and nothing when the store no longer has it |
 | Editor attributes | Sections and blocks are wrapped with stable data attributes so the editor can select them. `editable(setting)`, `editableAttributes({ 'data-…': setting })` and the `setting` of `RichText` and `Link` mark, in draft mode only, where a setting shows, so that the preview shows its new value at once (§12.3, P5-WP3) |
 | Runtime (`@sb/theme-sdk/runtime`) | For the storefront only: the render context the primitives read, running loaders within their budget, the tagging data client, marking sanitized HTML, and the sample store the playground and themes' tests render. Themes may not import it |
 
@@ -135,6 +136,7 @@ Sections, blocks and the theme are named exports (the repository forbids default
 | `product`, `collection`, `page`, `blog`, `menu` | Resource identifier | Resource picker | No |
 | `product_list`, `collection_list` | Ordered identifiers | Multi-select picker | No |
 | `html` | Markup rendered in a sandbox (§15) | Code field | No |
+| `app_block` | `app_…/<handle>`: a block of an app that the store has (§15, P8-WP6) | List of the blocks of the store's apps | No |
 | `css` | A stylesheet that passes the check of §15 (P5-WP5) | Code field | No |
 | `date_time` | An instant in UTC (P5-WP6), for the countdown | Date and time in the store's time zone | No |
 
@@ -464,9 +466,18 @@ Enforced in CI for every theme in the repository, and by the theme check for wha
 | **Custom CSS** per theme instance (THM-012) | The global setting `customCss`, so that undo, publishing, revisions and preview treat it as any other. At most 50,000 characters. Refused, with the construct named, rather than changed in silence: `@import`, `</style`, `expression(`, `javascript:`, `behavior:`, `-moz-binding`, and `url()` other than `https:` and images in `data:` (`forbiddenCss` in `@sb/theme-sdk/document`, which reads through comments and escapes). Checked by the API when it is saved, by the form while it is written, and again before it is rendered. In a `<style>` of its own after the theme's; never on first-party pages |
 | **Custom HTML block** (THM-012) | Rendered inside a sandboxed frame (`srcdoc`, `allow-scripts allow-forms allow-popups`, never `allow-same-origin`) with an opaque origin: no access to the page, cookies, storage or shopper data. Height adapts by message, up to a limit. `e2e/tests/custom-code.spec.ts` runs a script in it that tries each |
 | **Tracking pixels** (SFR-012) | Only through the consent-aware tracking manager (P6-WP5, below), never through theme code or custom HTML |
-| **Arbitrary scripts in the page** | Not available in v1. App scripts arrive in P8 behind consent categories |
+| **App blocks, embeds and pixels** (API-008, P8-WP6) | Pages of an app in sandboxed frames without an origin, never a script in the page ([ADR-030](../adr/0030-apps-reach-a-storefront-through-frames.md); below) |
+| **Arbitrary scripts in the page** | Not available, to merchants and apps alike |
 
 **Measuring and consent (P6-WP4, P6-WP5; `src/tracking`).** Every live page but the password's holds `Visits`, a small client component; drafts, demos and the playground do not. It decides in the browser, from the choice kept in the cookie `sb_consent`, the time zone and Global Privacy Control, whether the visitor may be measured (`consent.ts`). If so it sends the view to `/visit` on the store's own host, which passes it to `POST /events` with the shopper's address and browser. The pixels (`pixels.ts`) are a file of their own, loaded only when they are needed, so they cost a page nothing otherwise (NFR-PERF-06). A theme's cart tells the page of an addition by the event `sb:cart-added` of `useCart`. Additions to the cart and the start of a checkout are told to the store's analytics by the server; without a visit that the browser began, they count for nothing. The purchase reaches pixels through `/pixels`, a page that the order's page frames (security §10). The question (`consent-dialog.tsx`) is in the HTML of every such page, hidden, and a few inline lines beside it (`ask-early.ts`, made of the same constants) show it with the first paint: shown by the page's scripts, it was the largest thing on a phone's screen to appear, at 3.1 s in Lighthouse against a budget of 2.5 s. An answer pressed before the scripts run is kept for them.
+
+**What apps add (P8-WP6, [ADR-030](../adr/0030-apps-reach-a-storefront-through-frames.md)).** `GET /store` answers `appExtensions`: every block of the store's apps, and the embeds and pixels that somebody switched on under Settings → Apps. `render/app-extensions.ts` gives each address the store, the language, the kind of page and the resource it is about (`store_id`, `locale`, `page`, `resource_id`), and nothing about the shopper. Three things show them:
+
+- **Blocks:** the section “App block” (`app-block`) and the block `app` of the product section, in every first-party theme, through the SDK's `AppBlock`. The frame loads when it comes near the screen, tells its height (`sb-app-height`) and hears the page's colors (`sb-app-look`). Partner themes offer blocks with `s.appBlock`.
+- **Embeds:** `tracking/app-frames.ts` puts them in the corner at the end of the page once the visitor's choice allows their category. They start at 64 by 64 pixels and may ask for up to 400 by 640 (`sb-app-size`). They stay while the visitor moves between pages, and hear where they are (`sb-app-page`).
+- **Pixels:** invisible frames that hear the events the merchant's own pixels get (`sb-app-event`), purchases included, through `/pixels`.
+
+Installing or uninstalling an app, and switching an extension, tag the store's pages as changed. An app that its maker or the platform stops is gone from pages as their cached copies end, an hour at most.
 
 **Product feeds (MKT-002).** `/feeds/google.xml` and `/feeds/meta.xml` on a store's host lead, for a moment, to the file the worker made last.
 
@@ -488,3 +499,9 @@ Partners submit their theme's source; it is checked, reviewed by a person, and b
 | **Submit** | `POST /admin/v1/stores/{storeId}/theme-submissions` from a development store of an organization with a partner profile. A theme's name belongs to the first organization that submits it. A new submission replaces one that waits |
 | **Review** | The console's **Theme reviews** (`trust_safety`, `admin`): the source, changed files first, and the questions a check cannot answer. Accepted or returned, with a note the partner reads |
 | **Build in** | `pnpm themes:import <file>` writes the package under `themes/`; the pull request passes the quality matrix of §14, and the next release ships the theme |
+
+## 18. Headless storefronts (P8-WP6)
+
+A merchant can build the whole storefront themselves (API-008). `packages/headless-starter` is the kit to start from: a small React and Vite application over `@sb/sdk/storefront` and a publishable key, from the product list to the order. `src/shop.ts` holds the cart and the checkout without any framework; the pages are there to be replaced. It depends on nothing of the platform but the SDK, and `storefront-extensions.int.test.ts` buys with it through the public API alone.
+
+A payment at a provider leads back to the merchant's own site when the publishable key names its origin (`allowedOrigins`). Any other address is refused, so that a stolen key cannot send shoppers elsewhere after they paid. A headless storefront has no themes, apps' extensions or consent dialog of ours: `GET /store` says what the store has, and the merchant's site decides what it shows and asks.

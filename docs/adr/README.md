@@ -57,6 +57,7 @@ The decisions made at the inception of the project are recorded together in [000
 | [ADR-027](0027-apps-are-oauth-clients-installed-per-store.md) | Apps are OAuth clients, installed per store | Proposed (accepted when the owner merges P8-WP3) |
 | [ADR-028](0028-partner-themes-are-reviewed-and-built-in.md) | Partner themes are reviewed as source and built into the platform | Proposed (accepted when the owner merges P8-WP4) |
 | [ADR-029](0029-listed-apps-are-limited-to-what-was-reviewed.md) | A listed app gets no more than what was reviewed | Proposed (accepted when the owner merges P8-WP5) |
+| [ADR-030](0030-apps-reach-a-storefront-through-frames.md) | What an app adds to a storefront runs in a frame of its own | Proposed (accepted when the owner merges P8-WP6) |
 
 Decisions already scheduled for the future:
 

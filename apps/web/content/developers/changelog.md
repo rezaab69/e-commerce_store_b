@@ -9,6 +9,9 @@ What changed in the APIs and the SDK, the newest first.
 - **New:** themes made by partners, with a command-line tool and a review. See [Themes](themes).
 - **New:** `POST /admin/v1/stores/{storeId}/themes/{themeId}/update` prepares the next major version of a store's theme as a draft.
 - **New:** the marketplace: partners send apps for review, and stores find and install the listed ones. See “List your app” in [Apps](apps).
+- **New:** `extensions` of apps: blocks, windows and pixels on the pages of a store. See “Add to a store's pages” in [Apps](apps).
+- **New:** `appExtensions` in the store of the Storefront API, and the setting type `app_block` for themes.
+- **Changed:** the `returnUrl` of a payment may be on an address that the publishable key is limited to. See [Storefronts of your own](storefront-api).
 - **Changed:** a listed app gets no permission in stores of others that was not reviewed.
 - **Changed:** development stores have API access, for tokens, webhooks and custom apps.
 

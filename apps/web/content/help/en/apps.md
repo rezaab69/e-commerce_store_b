@@ -18,6 +18,15 @@ We look at every app before it is listed: at what it says, and at what it asks f
 
 Some apps have a page in the admin. Open **Settings → Apps** and choose **Open**. The page belongs to the app's maker, not to us. You can open it if you may do everything the app may do.
 
+## Show an app in your shop
+
+Some apps add something to the pages of your shop. **Settings → Apps** lists it beside the app.
+
+- **A block**, such as a size guide: open the editor of your theme, add the section **App block**, and choose the block. On the product page you can also add it inside the product's section.
+- **A window in the corner**, such as a chat, or **a pixel**, which measures visits and purchases for the app: switch it on under **Settings → Apps**. Both are off until you do.
+
+What needs a visitor's consent waits for it. Nothing of an app is shown on the checkout. After you switch something off it can take a few minutes to leave every page.
+
 ## Uninstall an app
 
 Open **Settings → Apps** and choose **Uninstall**. The app loses its access at once, and we tell it to delete what it keeps of your store. What it changed in the store stays. If the app keeps personal data of your customers, ask its maker to confirm that it was deleted.

@@ -68,6 +68,76 @@ On your server, check the signature of the session token (`HS256` with your clie
 
 Allow the admin to frame the page, and nobody else: send `Content-Security-Policy: frame-ancestors {ADMIN_URL}`.
 
+## Add to a store's pages
+
+An app can add three kinds of things to the pages of a store. Each is a page of yours, at an `https` address, which we show in a frame:
+
+- a **block**, which merchants place in their theme, as the section **App block** or inside the product page;
+- a **window** (`embed`) in a corner of every page, such as a chat;
+- a **pixel**, which nobody sees and which hears what happens on the pages.
+
+Declare them with the app, under **Develop apps** or as `extensions` in the API, at most ten:
+
+```json
+{
+  "extensions": [
+    {
+      "kind": "block",
+      "handle": "size-guide",
+      "name": "Size guide",
+      "url": "https://app.example.com/size-guide",
+      "consent": "none"
+    },
+    {
+      "kind": "pixel",
+      "handle": "ads",
+      "name": "Ad results",
+      "url": "https://app.example.com/pixel",
+      "consent": "marketing"
+    }
+  ]
+}
+```
+
+`consent` says what a visitor must have allowed first: `analytics` for counting, `marketing` for advertising. A pixel always needs one of them, a window may, and a block has `none`. Until then we do not call your server.
+
+Installing the app shows nothing yet. Merchants place blocks themselves, and switch windows and pixels on under **Settings → Apps**. A store keeps the extensions it agreed to: ask for authorization again after you add one or change an address. Keep the `handle`, because themes refer to it.
+
+We add to your address where it is shown: `store_id`, `locale`, `page` (such as `product`, `collection` or `index`) and `resource_id`, the product or collection of the page, when it has one. We never say who is looking.
+
+The frame has no origin of its own. Scripts, forms and new tabs work. Cookies, storage and the page around it are out of reach. Your server must allow the frame, so send no `X-Frame-Options`. Requests from your page to your server have the origin `null`.
+
+The page and the frame talk with `postMessage`:
+
+| Message | From | Holds |
+| --- | --- | --- |
+| `sb-app-height` | A block | `height` in pixels. Until you send it the block has no height |
+| `sb-app-look` | The page, to a block | `color` and `background` of the page around it |
+| `sb-app-size` | A window | `width` and `height`. It starts at 64 by 64 and may have 400 by 640 |
+| `sb-app-page` | The page, to a window | `page` and `resourceId`, when the visitor moves on |
+| `sb-app-event` | The page, to a pixel | `event`: a view, an addition to the cart, the start of a checkout or a purchase |
+
+A block that fits its text and takes the colors of the page:
+
+```html
+<script>
+  const tell = () =>
+    parent.postMessage(
+      { type: 'sb-app-height', height: document.documentElement.offsetHeight },
+      '*',
+    );
+  addEventListener('message', ({ source, data }) => {
+    if (source !== parent || data.type !== 'sb-app-look') return;
+    document.body.style.color = data.color;
+    document.body.style.background = data.background;
+    tell();
+  });
+  new ResizeObserver(tell).observe(document.documentElement);
+</script>
+```
+
+Nothing of an app is shown on the checkout, on account pages or on an order's page. Purchases still reach pixels.
+
 ## A complete app
 
 This app for Node.js needs no other packages. It can be installed, shows how many products the store has, and forgets the store when it is uninstalled. Start it with `CLIENT_ID`, `CLIENT_SECRET` and `PORT`, and with its own address in `APP_URL`; register `APP_URL` plus `/callback`, `/events` and `/page` as its addresses.
@@ -241,7 +311,7 @@ A listed app is shown to every merchant under **Apps** in the admin, and every s
 - a category, a support address and your privacy policy;
 - the **install address**, where **Install** leads. We add the store as `store_id`. Your program starts the authorization there, as `/install` of the app above does. It may ask people to sign up first.
 
-A person reads this, with the name, the permissions and the events of the app as they are at that moment. The answer comes by email to the contact address of your partner profile, and says what to change if something is missing.
+A person reads this, with the name, the permissions, the events and the extensions of the app as they are at that moment. The answer comes by email to the contact address of your partner profile, and says what to change if something is missing.
 
 What was reviewed is what merchants give:
 
