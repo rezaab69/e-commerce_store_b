@@ -62,6 +62,7 @@ function callerOf(client: 'first_party' | 'headless'): StorefrontCaller {
       primaryDomain: 'lamps.example',
     },
     previewThemeId: null,
+    ownOrigins: [],
   };
 }
 const caller = callerOf('first_party');

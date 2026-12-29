@@ -9,6 +9,7 @@ import {
   type RouteInput,
   type RouteReplyBody,
   uninstallApp,
+  updateAppExtensions,
 } from '@sb/contracts';
 import {
   decodeTypeId,
@@ -24,6 +25,7 @@ import { ContractInput, CurrentStore, Endpoint } from '../../../runtime/http/end
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import { AppConsents, type AuthorizationInput } from '../application/app-consent.ts';
+import { AppExtensions } from '../application/app-extensions.ts';
 import { AppInstallations, type InstalledApp } from '../application/app-installations.ts';
 import type { AppUser } from '../application/app-ports.ts';
 import { appUuid } from './organization-apps.controller.ts';
@@ -70,15 +72,21 @@ const installationBody = ({
   canOpen,
   installedAt: installation.installedAt.toISOString(),
   lastUsedAt: installation.lastUsedAt?.toISOString() ?? null,
+  extensions: installation.extensions.map((extension) => ({
+    ...extension,
+    isActive: installation.activeExtensions.includes(extension.handle),
+  })),
 });
 
 @Controller()
 export class AppInstallationsController {
   readonly #consents: AppConsents;
+  readonly #extensions: AppExtensions;
   readonly #installations: AppInstallations;
 
-  constructor(consents: AppConsents, installations: AppInstallations) {
+  constructor(consents: AppConsents, installations: AppInstallations, extensions: AppExtensions) {
     this.#consents = consents;
+    this.#extensions = extensions;
     this.#installations = installations;
   }
 
@@ -94,7 +102,7 @@ export class AppInstallationsController {
     @CurrentStore() store: StoreContext,
     @ContractInput() { query }: RouteInput<typeof getAppConsent>,
   ): Promise<RouteReplyBody<typeof getAppConsent, 200>> {
-    const { app, developer, installed, missing, permissions, refusalUrl } = orProblem(
+    const { app, developer, extensions, installed, missing, permissions, refusalUrl } = orProblem(
       await this.#consents.consent(store.storeId, userOf(store), requestOf(query)),
     );
     return {
@@ -106,6 +114,7 @@ export class AppInstallationsController {
         websiteUrl: developer.websiteUrl,
       },
       permissions: [...permissions],
+      extensions: [...extensions],
       missing: [...missing],
       installed: installed === null ? null : { permissions: [...installed.permissions] },
       refusalUrl,
@@ -127,6 +136,21 @@ export class AppInstallationsController {
   @Endpoint(uninstallApp)
   async uninstall(@ContractInput() { params }: RouteInput<typeof uninstallApp>): Promise<void> {
     orProblem(await this.#installations.uninstall(installationUuid(params.appInstallationId)));
+  }
+
+  @Endpoint(updateAppExtensions)
+  async activate(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body, params }: RouteInput<typeof updateAppExtensions>,
+  ): Promise<RouteReplyBody<typeof updateAppExtensions, 200>> {
+    const id = installationUuid(params.appInstallationId);
+    const { active, appId } = orProblem(await this.#extensions.activate(id, body.active));
+    noteAudit({ resourceId: appId, active });
+    const changed = (await this.#installations.list(userOf(store))).find(
+      ({ installation }) => installation.id === id,
+    );
+    if (changed === undefined) throw new AppErrorException(notFoundError('App'));
+    return installationBody(changed);
   }
 
   @Endpoint(createAppSessionToken)

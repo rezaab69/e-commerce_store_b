@@ -36,6 +36,7 @@ import { ContractInput, CurrentStorefront, Endpoint } from '../../../runtime/htt
 import { decodeCursor, encodeCursor, pageOf } from '../../../runtime/http/pagination.ts';
 import { AppErrorException, orProblem } from '../../../runtime/http/problem-filter.ts';
 import type { StorefrontCaller } from '../../../runtime/tenant/storefront-context.ts';
+import { AppExtensions } from '../../apps/index.ts';
 import { EntitlementsService } from '../../billing/index.ts';
 import { ShownContent, ShownPolicies } from '../../content/index.ts';
 import { type ShownTheme, ShownThemes } from '../../themes/index.ts';
@@ -101,6 +102,7 @@ export class StorefrontController {
   readonly #content: ShownContent;
   readonly #door: StorefrontDoor;
   readonly #entitlements: EntitlementsService;
+  readonly #extensions: AppExtensions;
 
   constructor(
     @Inject(StorefrontReads) reads: StorefrontReads,
@@ -114,7 +116,9 @@ export class StorefrontController {
     @Inject(ShownContent) content: ShownContent,
     @Inject(StorefrontDoor) door: StorefrontDoor,
     @Inject(EntitlementsService) entitlements: EntitlementsService,
+    @Inject(AppExtensions) extensions: AppExtensions,
   ) {
+    this.#extensions = extensions;
     this.#entitlements = entitlements;
     this.#door = door;
     this.#content = content;
@@ -142,17 +146,16 @@ export class StorefrontController {
   @Endpoint(getStorefrontStore)
   async store(@CurrentStorefront() caller: StorefrontCaller): Answer<typeof getStorefrontStore> {
     const { profile, context } = caller;
-    const { theme, accounts, checkout, tracking, policies, door } = await this.#units.run(
-      context,
-      async () => ({
+    const { theme, accounts, checkout, tracking, extensions, policies, door } =
+      await this.#units.run(context, async () => ({
         theme: await this.#themes.published(),
         accounts: await this.#accounts.execute(),
         checkout: await this.#checkout.execute(),
         tracking: await this.#tracking.execute(),
+        extensions: await this.#extensions.shown(),
         policies: await this.#policies.types(),
         door: await this.#door.current(profile.id),
-      }),
-    );
+      }));
     const unbranded = await this.#entitlements.has(profile.id, 'branding.remove_badge');
     const reference =
       theme === null
@@ -190,6 +193,13 @@ export class StorefrontController {
           metaPixelId: tracking.metaPixelId,
           tagManagerId: tracking.tagManagerId,
         },
+        appExtensions: extensions.map(({ appId, consent, handle, kind, name, url }) => ({
+          id: `${encodeTypeId(ID_PREFIXES.app, appId)}/${handle}`,
+          kind,
+          name,
+          url,
+          consent,
+        })),
         policies: [...policies],
         home: { ...door.home },
         isPasswordProtected: door.accessKey !== null,

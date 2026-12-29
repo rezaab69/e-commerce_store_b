@@ -36,6 +36,7 @@ function appOf(row: typeof apps.$inferSelect): AppRecord {
     redirectUrls: row.redirectUrls,
     embedUrl: row.embedUrl,
     events: eventsUrl === null ? null : { url: eventsUrl, topics: row.eventTopics },
+    extensions: row.extensions,
     secret: { ciphertext: row.secretEncrypted, keyId: row.secretKeyId },
     secretHint: row.secretHint,
     previousSecret:
@@ -62,6 +63,7 @@ function valuesOf(app: AppRecord) {
     embedUrl: app.embedUrl,
     eventsUrl: app.events?.url ?? null,
     eventTopics: [...(app.events?.topics ?? [])],
+    extensions: app.extensions,
     secretEncrypted: app.secret.ciphertext,
     secretKeyId: app.secret.keyId,
     secretHint: app.secretHint,
@@ -147,6 +149,7 @@ export function listingOf(row: typeof appSubmissions.$inferSelect): ListingRecor
     supportEmail: row.supportEmail,
     privacyUrl: row.privacyUrl,
     eventTopics: row.eventTopics,
+    extensions: row.extensions,
     status: row.status,
     note: row.note,
     createdAt: row.createdAt,

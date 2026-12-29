@@ -1,7 +1,7 @@
 // Adapters of the apps' ports: secrets, sealed for their row, and events into the outbox.
 import { randomBytes } from 'node:crypto';
 
-import { appInstalled, appUninstalled } from '@sb/contracts';
+import { appExtensionsChanged, appInstalled, appUninstalled } from '@sb/contracts';
 import { type Clock, encodeTypeId, ID_PREFIXES, invariant } from '@sb/core';
 
 import type { UnitOfWork } from '../../../runtime/database/unit-of-work.ts';
@@ -32,7 +32,7 @@ export function appSecrets(box: Pick<SecretBox, 'seal' | 'open'>): AppSecrets {
 }
 
 export function appEvents(units: UnitOfWork, clock: Clock): AppDependencies['announce'] {
-  return async (type, { appId, id, permissions }) => {
+  return async (type, { activeExtensions, appId, id, permissions }) => {
     const transaction = units.controlTransaction();
     invariant(transaction !== undefined, 'Apps come and go in a unit of work');
     const { actor, storeId } = units.context;
@@ -46,11 +46,19 @@ export function appEvents(units: UnitOfWork, clock: Clock): AppDependencies['ann
       appId: encodeTypeId(ID_PREFIXES.app, appId),
       installationId: encodeTypeId(ID_PREFIXES.appInstallation, id),
     };
-    await (type === 'app.installed'
-      ? recordEvent(transaction, appInstalled, {
+    switch (type) {
+      case 'app.installed':
+        return recordEvent(transaction, appInstalled, {
           ...event,
           data: { ...data, permissions: [...permissions] },
-        })
-      : recordEvent(transaction, appUninstalled, { ...event, data }));
+        });
+      case 'app.extensions_changed':
+        return recordEvent(transaction, appExtensionsChanged, {
+          ...event,
+          data: { ...data, active: [...activeExtensions] },
+        });
+      case 'app.uninstalled':
+        return recordEvent(transaction, appUninstalled, { ...event, data });
+    }
   };
 }

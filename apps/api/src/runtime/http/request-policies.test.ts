@@ -269,6 +269,7 @@ class FakeStorefrontAccess implements StorefrontAccess {
           primaryDomain: 'lamps.stores.localhost',
         },
         previewThemeId: null,
+        ownOrigins: [],
       }),
     );
   }

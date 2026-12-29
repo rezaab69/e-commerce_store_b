@@ -27,6 +27,8 @@ export interface StorefrontCaller {
   readonly profile: StoreProfile;
   /** The theme instance a valid preview token names; `null` for what shoppers see. */
   readonly previewThemeId: Uuid | null;
+  /** The merchant's own sites, as the publishable key names them; none for the platform's storefront. */
+  readonly ownOrigins: readonly string[];
 }
 
 /** What the access reads of a request. */

@@ -13,6 +13,7 @@ import {
 } from '@sb/contracts';
 import { err, ok, type Uuid } from '@sb/core';
 
+import { stillActive } from './app-extensions.ts';
 import type {
   AppDependencies,
   AppRecord,
@@ -127,6 +128,8 @@ export class AppGrants {
         id: installed?.id ?? this.#deps.ids.next(),
         appId: app.id,
         permissions: code.permissions,
+        extensions: code.extensions,
+        activeExtensions: stillActive(installed, code.extensions),
         installedBy: code.grantedBy,
         installedAt: installed?.installedAt ?? now,
         updatedAt: now,

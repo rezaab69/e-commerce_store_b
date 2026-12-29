@@ -2,6 +2,9 @@
 // names the tags of what it changed; the storefront's shared cache drops every answer that carries
 // one of them, and the CDN, which keeps a store's pages under the store's tag only, purges that.
 import {
+  appExtensionsChanged,
+  appInstalled,
+  appUninstalled,
   articleChanged,
   blogChanged,
   type CacheTag,
@@ -68,6 +71,10 @@ export const INVALIDATING_EVENTS: readonly EventDefinition[] = Object.freeze([
   metafieldsChanged,
   metafieldDefinitionChanged,
   reviewChanged,
+  // Their blocks, windows and pixels (ADR-030).
+  appInstalled,
+  appUninstalled,
+  appExtensionsChanged,
 ]);
 
 export interface Invalidation {
@@ -124,6 +131,9 @@ async function tagsOf(
     case storeStatusChanged.type:
     case policyUpdated.type:
     case metafieldDefinitionChanged.type:
+    case appInstalled.type:
+    case appUninstalled.type:
+    case appExtensionsChanged.type:
       // The plan decides whether the platform's badge is shown. A policy too: every page and the checkout link to those that are written. A field of the
       // merchant's own can be of any product.
       return [storeTag];

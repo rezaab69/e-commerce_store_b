@@ -1,5 +1,11 @@
 // What apps store and ask of others (P8-WP3; ADR-027).
-import type { ApiTokenPermission, AppCategory, OAuthError, Permission } from '@sb/contracts';
+import type {
+  ApiTokenPermission,
+  AppCategory,
+  AppExtension,
+  OAuthError,
+  Permission,
+} from '@sb/contracts';
 import type { Clock, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { Outcome } from './ports.ts';
@@ -23,6 +29,7 @@ export interface AppRecord {
   readonly redirectUrls: readonly string[];
   readonly embedUrl: string | null;
   readonly events: { readonly url: string; readonly topics: readonly string[] } | null;
+  readonly extensions: readonly AppExtension[];
   readonly secret: Sealed;
   readonly secretHint: string;
   readonly previousSecret: (Sealed & { readonly until: Date }) | null;
@@ -64,6 +71,7 @@ export interface ListingRecord extends ListingText {
   readonly name: string;
   readonly permissions: readonly ApiTokenPermission[];
   readonly eventTopics: readonly string[];
+  readonly extensions: readonly AppExtension[];
   readonly status: ListingStatus;
   readonly note: string | null;
   readonly createdAt: Date;
@@ -123,6 +131,10 @@ export interface InstallationRecord {
   readonly id: Uuid;
   readonly appId: Uuid;
   readonly permissions: readonly ApiTokenPermission[];
+  /** What somebody of the store agreed to; an address the app takes later is not among them. */
+  readonly extensions: readonly AppExtension[];
+  /** The handles of the embeds and pixels that are switched on. */
+  readonly activeExtensions: readonly string[];
   readonly installedBy: Uuid;
   readonly installedAt: Date;
   readonly updatedAt: Date;
@@ -148,6 +160,7 @@ export interface CodeRecord {
   readonly redirectUrl: string;
   readonly codeChallenge: string;
   readonly permissions: readonly ApiTokenPermission[];
+  readonly extensions: readonly AppExtension[];
   readonly grantedBy: Uuid;
   readonly createdAt: Date;
   readonly expiresAt: Date;
@@ -229,7 +242,7 @@ export interface AppDependencies {
   ) => Promise<ReadonlyMap<Uuid, AppDeveloper>>;
   /** Tells the other modules, in the open unit of work. */
   readonly announce: (
-    type: 'app.installed' | 'app.uninstalled',
+    type: 'app.installed' | 'app.uninstalled' | 'app.extensions_changed',
     installation: InstallationRecord,
   ) => Promise<void>;
 }

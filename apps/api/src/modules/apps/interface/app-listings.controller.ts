@@ -39,6 +39,7 @@ export const listingBody = (listing: ListingRecord): z.input<typeof AppSubmissio
   privacyUrl: listing.privacyUrl,
   permissions: [...listing.permissions],
   eventTopics: [...listing.eventTopics],
+  extensions: [...listing.extensions],
   status: listing.status,
   note: listing.note,
   submittedAt: listing.createdAt.toISOString(),
@@ -132,6 +133,7 @@ export class AppListingsController {
       supportEmail: listing.supportEmail,
       privacyUrl: listing.privacyUrl,
       permissions: [...listing.permissions],
+      extensions: [...listing.extensions],
       listedAt: (listing.decidedAt ?? listing.createdAt).toISOString(),
       installUrl,
     };

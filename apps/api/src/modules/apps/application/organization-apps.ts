@@ -1,6 +1,12 @@
 // The apps an organization makes (P8.3.1, P8.3.2; ADR-027): registered, changed and deleted by its
 // owners and admins, whom the controller has admitted.
-import { type ApiTokenPermission, APPS_MAX, PERMISSIONS, topicsWithin } from '@sb/contracts';
+import {
+  type ApiTokenPermission,
+  type AppExtension,
+  APPS_MAX,
+  PERMISSIONS,
+  topicsWithin,
+} from '@sb/contracts';
 import { appError, err, notFoundError, ok, type Uuid, validationError } from '@sb/core';
 
 import type { AppDependencies, AppRecord } from './app-ports.ts';
@@ -37,6 +43,7 @@ export interface AppDefinition {
   readonly redirectUrls: readonly string[];
   readonly embedUrl: string | null;
   readonly events: { readonly url: string; readonly topics: readonly string[] } | null;
+  readonly extensions: readonly AppExtension[];
 }
 
 export type AppChanges = { readonly [K in keyof AppDefinition]?: AppDefinition[K] | undefined };
@@ -71,6 +78,7 @@ function definitionOf(definition: AppDefinition): AppDefinition {
       url: definition.events.url,
       topics: topicsWithin(definition.events.topics, permissions),
     },
+    extensions: definition.extensions,
   };
 }
 
@@ -159,6 +167,7 @@ export class OrganizationApps {
         redirectUrls: changes.redirectUrls ?? app.redirectUrls,
         embedUrl: changes.embedUrl === undefined ? app.embedUrl : changes.embedUrl,
         events: changes.events === undefined ? app.events : changes.events,
+        extensions: changes.extensions ?? app.extensions,
       };
       // Topics somebody asks for now are checked; those from before follow the permissions.
       const issue = changes.events === undefined ? null : eventIssue(definition);

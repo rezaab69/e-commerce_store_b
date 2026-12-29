@@ -49,6 +49,7 @@ const appBody = (app: AppRecord): AppBody => ({
   redirectUrls: [...app.redirectUrls],
   embedUrl: app.embedUrl,
   events: app.events === null ? null : { url: app.events.url, topics: [...app.events.topics] },
+  extensions: [...app.extensions],
   secretHint: app.secretHint,
   previousSecretExpiresAt: app.previousSecret?.until.toISOString() ?? null,
   createdAt: app.createdAt.toISOString(),

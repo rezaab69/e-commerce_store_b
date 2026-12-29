@@ -1,4 +1,7 @@
 import {
+  appExtensionsChanged,
+  appInstalled,
+  appUninstalled,
   articleChanged,
   blogChanged,
   collectionCreated,
@@ -227,7 +230,21 @@ describe('what an event invalidates (storefront §8)', () => {
       'metafields.changed',
       'metafield_definition.changed',
       'review.changed',
+      'app.installed',
+      'app.uninstalled',
+      'app.extensions_changed',
     ]);
+  });
+
+  it('drops every page of a store whose apps, or what they add, changed', async () => {
+    const appId = encodeTypeId(ID_PREFIXES.app, storeUuid);
+    const installationId = encodeTypeId(ID_PREFIXES.appInstallation, storeUuid);
+    const all = [
+      event(appInstalled, { appId, installationId, permissions: [] }),
+      event(appUninstalled, { appId, installationId }),
+      event(appExtensionsChanged, { appId, installationId, active: ['chat'] }),
+    ];
+    for (const one of all) await expect(tagsOf(one)).resolves.toEqual([`store:${store}`]);
   });
 
   it('drops what shows a merchant’s own field, or the reviews of a product', async () => {

@@ -90,7 +90,7 @@ export class StorefrontAdmission {
   ): Outcome<StorefrontCaller> {
     const store = await this.#storeOf(credentials);
     if (!store.ok) return store;
-    const { profile, client } = store.value;
+    const { profile, client, ownOrigins } = store.value;
     if (!anyStatus && !SERVED.has(profile.status)) {
       return err(
         appError('forbidden', 'This store is not available.', {
@@ -104,6 +104,7 @@ export class StorefrontAdmission {
       context: { storeId: profile.id, actor: { kind: 'storefront', client } },
       profile,
       previewThemeId: preview.value,
+      ownOrigins,
     });
   }
 
@@ -114,6 +115,7 @@ export class StorefrontAdmission {
   async #storeOf({ serviceToken, publishableKey, origin }: Credentials): Outcome<{
     readonly profile: StoreProfile;
     readonly client: 'first_party' | 'headless';
+    readonly ownOrigins: readonly string[];
   }> {
     if (serviceToken !== undefined && publishableKey !== undefined) return err(TWO_CREDENTIALS);
     if (serviceToken !== undefined) {
@@ -122,7 +124,9 @@ export class StorefrontAdmission {
       const storeId =
         'host' in claims ? await this.#storeAt(claims.host) : storeIdOf(claims.storeId);
       const profile = storeId === null ? null : await this.#deps.stores.profile(storeId);
-      return profile === null ? err(STORE_NOT_FOUND) : ok({ profile, client: 'first_party' });
+      return profile === null
+        ? err(STORE_NOT_FOUND)
+        : ok({ profile, client: 'first_party', ownOrigins: [] });
     }
     if (publishableKey === undefined) return err(NO_CREDENTIAL);
     const key = PUBLISHABLE_KEY_PATTERN.test(publishableKey)
@@ -139,7 +143,9 @@ export class StorefrontAdmission {
       return err(ORIGIN_REFUSED);
     }
     const profile = await this.#deps.stores.profile(key.storeId);
-    return profile === null ? err(STORE_NOT_FOUND) : ok({ profile, client: 'headless' });
+    return profile === null
+      ? err(STORE_NOT_FOUND)
+      : ok({ profile, client: 'headless', ownOrigins: key.allowedOrigins });
   }
 
   async #storeAt(host: string): Promise<Uuid | null> {
