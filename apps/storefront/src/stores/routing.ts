@@ -4,12 +4,14 @@
 // live or as the draft a preview token names. Pure, so every case is tested here.
 import {
   CART_PATHS,
+  matchRoute,
+  type NamedResource,
+  pathSegments,
   PREVIEW_PARAMETER,
   SHOPPER_FORM_PATHS,
   STORE_PASSWORD_FORM,
 } from '@sb/theme-sdk/runtime';
 
-import { matchRoute, type NamedResource, pathSegments } from '../render/routes.ts';
 import { CONSENT_PATH, PIXELS_PATH, PURCHASE_PATH, VISIT_PATH } from '../tracking/paths.ts';
 import { feedAt } from '../render/feed.ts';
 import { sitemapFileAt } from '../render/sitemaps.ts';

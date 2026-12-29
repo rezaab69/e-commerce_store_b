@@ -3,7 +3,7 @@
 // at once (P5.3.3). A setting `colorBackground` becomes `--sb-color-background`; a range keeps its
 // unit (`--sb-page-width: 80rem`). Only values that are safe in a declaration are emitted, whatever
 // the data holds.
-import type { SettingsManifest } from '@sb/theme-sdk/document';
+import type { SettingsManifest } from '../document/manifest.ts';
 
 const HEX_COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const TOKEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;

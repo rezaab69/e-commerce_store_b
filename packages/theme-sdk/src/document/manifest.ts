@@ -347,3 +347,29 @@ export function buildManifest(
 export function serializeManifest(manifest: ThemeManifest): string {
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
+
+/** Every key of the theme's text that the editor shows: names, labels, hints and options. */
+export function themeTextKeys(manifest: ThemeManifest): string[] {
+  const settingKeys = (schema: SettingsManifest): string[] =>
+    Object.values(schema).flatMap((descriptor) => [
+      descriptor.label,
+      ...(descriptor.group === undefined ? [] : [`groups.${descriptor.group}`]),
+      ...(descriptor.info === undefined ? [] : [descriptor.info]),
+      ...('options' in descriptor ? descriptor.options.map(({ label }) => label) : []),
+    ]);
+  return [
+    ...settingKeys(manifest.settings),
+    ...manifest.stylePresets.map(({ name }) => name),
+    ...(manifest.colorSchemes ?? []).map((scheme) => `colorSchemes.${scheme}`),
+    ...Object.values(manifest.sections).flatMap(({ name, presets, settings }) => [
+      name,
+      ...presets.map((preset) => preset.name),
+      ...settingKeys(settings),
+    ]),
+    ...Object.values(manifest.blocks).flatMap(({ name, settings }) => [
+      name,
+      ...settingKeys(settings),
+    ]),
+    // Numbers, such as a choice of columns, read the same in every language.
+  ].filter((key) => !/^\d+$/.test(key));
+}

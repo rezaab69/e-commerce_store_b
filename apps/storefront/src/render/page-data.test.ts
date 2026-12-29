@@ -1,7 +1,7 @@
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { manualClock } from '@sb/core';
 import { defineSection, defineTheme, s } from '@sb/theme-sdk';
-import { createStorefrontClient } from '@sb/theme-sdk/runtime';
+import { createStorefrontClient, matchRoute } from '@sb/theme-sdk/runtime';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createStoreApi } from '../data/store-api.ts';
@@ -14,7 +14,6 @@ import {
   templateKeyOf,
   type StoreSnapshot,
 } from './page-data.ts';
-import { matchRoute } from './routes.ts';
 
 const STORE_ID = 'store_01jxq6fd1ve7t9w5a8m2b3c4d5';
 const THEME_ID = 'thi_01jxq6fd1ve7t9w5a8m2b3c4d6';

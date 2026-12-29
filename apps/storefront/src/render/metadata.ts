@@ -20,14 +20,13 @@ import type {
   StorefrontPolicy,
   StorefrontProduct,
 } from '@sb/theme-sdk';
-import { LISTING_PARAMETERS } from '@sb/theme-sdk/runtime';
+import { LISTING_PARAMETERS, type RouteMatch } from '@sb/theme-sdk/runtime';
 
 import type { Translator } from '../i18n.ts';
 import type { StoreProfile } from '../stores/host.ts';
 import { articleAddress, feedPath } from './feed.ts';
 import { excerpt, plainText } from './plain-text.ts';
 import { POLICY_TITLES, policyPath } from './policies.ts';
-import type { RouteMatch } from './routes.ts';
 
 /** What a page shows, as far as its metadata goes. */
 export type PageSubject =

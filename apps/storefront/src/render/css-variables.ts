@@ -4,7 +4,7 @@ import type { FontScript } from '@sb/contracts';
 import type { SettingsManifest } from '@sb/theme-sdk/document';
 
 import { fontStack } from '../fonts/faces.ts';
-import { styleVariables, variableName } from './style-variables.ts';
+import { styleVariables, variableName } from '@sb/theme-sdk/runtime';
 
 /** The custom properties of the resolved global settings, by name, for a store in `script`. */
 export function cssVariables(

@@ -22,7 +22,7 @@ import { articleAddress } from './feed.ts';
 import type { PageSubject } from './metadata.ts';
 import { plainText } from './plain-text.ts';
 import { POLICY_TITLES, policyPath } from './policies.ts';
-import type { RouteMatch } from './routes.ts';
+import type { RouteMatch } from '@sb/theme-sdk/runtime';
 
 type JsonLd = WithContext<Thing>;
 

@@ -6,8 +6,8 @@ import type { MessageTree, ThemeDefinition } from '@sb/theme-sdk';
 import {
   checkThemePackage,
   contrastRatio,
-  type ThemeManifest,
   type ThemePackage,
+  themeTextKeys,
   translatePresets,
 } from '@sb/theme-sdk/document';
 import {
@@ -23,31 +23,6 @@ import { COLOR_SCHEMES } from '../src/settings.ts';
 import { configureEnglish, renderSection, route } from './support.ts';
 
 export { configureEnglish, renderSection } from './support.ts';
-
-/** Every translation key the manifest names for the editor: names, labels and option labels. */
-function editorKeys(manifest: ThemeManifest): string[] {
-  const keys: string[] = [];
-  const settingsOf = (schema: ThemeManifest['settings']) => {
-    for (const descriptor of Object.values(schema)) {
-      keys.push(descriptor.label);
-      if (descriptor.group !== undefined) keys.push(`groups.${descriptor.group}`);
-      if (descriptor.info !== undefined) keys.push(descriptor.info);
-      if ('options' in descriptor) keys.push(...descriptor.options.map(({ label }) => label));
-    }
-  };
-  settingsOf(manifest.settings);
-  keys.push(...manifest.stylePresets.map(({ name }) => name));
-  keys.push(...(manifest.colorSchemes ?? []).map((scheme) => `colorSchemes.${scheme}`));
-  for (const section of Object.values(manifest.sections)) {
-    keys.push(section.name, ...section.presets.map(({ name }) => name));
-    settingsOf(section.settings);
-  }
-  for (const block of Object.values(manifest.blocks)) {
-    keys.push(block.name);
-    settingsOf(block.settings);
-  }
-  return keys;
-}
 
 // WCAG 2.2: text 4.5:1 against its background; controls' boundaries 3:1 (1.4.11).
 type Rgb = readonly [number, number, number];
@@ -99,10 +74,7 @@ export function describeTheme({ theme, package: shipped, messages }: ThemeUnderT
 
     it('names everything the editor shows with a key of its English catalog', () => {
       const known = new Set(catalogKeys(messages));
-      // Numbers, such as a choice of columns, read the same in every language.
-      expect(editorKeys(manifest).filter((key) => !known.has(key) && !/^\d+$/.test(key))).toEqual(
-        [],
-      );
+      expect(themeTextKeys(manifest).filter((key) => !known.has(key))).toEqual([]);
     });
 
     it('says what it is for, for the theme catalog', () => {

@@ -6,7 +6,12 @@
 import { REDIRECT_PATH_MAX_LENGTH } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { systemClock } from '@sb/core';
-import { CART_PATHS, createStorefrontClient } from '@sb/theme-sdk/runtime';
+import {
+  CART_PATHS,
+  createStorefrontClient,
+  type NamedResource,
+  pathSegments,
+} from '@sb/theme-sdk/runtime';
 import { type NextRequest, NextResponse } from 'next/server';
 
 import { answers } from './data/answers.ts';
@@ -15,7 +20,6 @@ import { env, PLAYGROUND_ENABLED, storeOrigin } from './env.ts';
 import { logEvent } from './log.ts';
 import { platformPage } from './platform-page.ts';
 import { lookUpResource } from './render/resources.ts';
-import { type NamedResource, pathSegments } from './render/routes.ts';
 import { pageCacheHeaders } from './stores/cache-policy.ts';
 import { normalizeHost, type StoreProfile } from './stores/host.ts';
 import { hosts } from './stores/hosts.ts';

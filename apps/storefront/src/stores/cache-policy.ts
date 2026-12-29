@@ -6,7 +6,7 @@
 // `private, no-store` from the proxy itself (storefront §11).
 import { cacheTags } from '@sb/contracts';
 
-import { matchRoute, pathSegments } from '../render/routes.ts';
+import { matchRoute, pathSegments } from '@sb/theme-sdk/runtime';
 
 export type PageCacheClass = 'public' | 'public-short' | 'private';
 

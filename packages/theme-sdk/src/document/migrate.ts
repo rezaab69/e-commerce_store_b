@@ -8,12 +8,19 @@ import { err, ok, type Result } from '@sb/core';
 
 import type { ThemeInstanceData, ThemeMigration } from '../definitions.ts';
 import type { ThemeManifest } from './manifest.ts';
-import { type TemplateIssue, validateTemplate, validateThemeSettings } from './validate.ts';
+import {
+  type TemplateIssue,
+  type TemplateIssueCode,
+  validateTemplate,
+  validateThemeSettings,
+} from './validate.ts';
 
 /** A problem of a migrated instance: in its settings or in one of its templates. */
-export interface MigrationIssue extends TemplateIssue {
+export interface MigrationIssue extends Omit<TemplateIssue, 'code'> {
   /** `settings`, or the template's key. */
   readonly in: string;
+  /** `migration_failed`: the theme's own function threw. */
+  readonly code: TemplateIssueCode | 'migration_failed';
 }
 
 export interface MigrateInstanceOptions {
@@ -42,7 +49,13 @@ export function migrateInstance(
   let migrated = instance;
   for (let major = from + 1; major <= manifest.major; major += 1) {
     const migration = migrations[major];
-    if (migration !== undefined) migrated = migration(migrated);
+    if (migration === undefined) continue;
+    try {
+      // A copy: a migration that changes what it is given must not change what the store has.
+      migrated = migration(structuredClone(migrated));
+    } catch {
+      return err([{ in: 'settings', path: '', code: 'migration_failed', params: { to: major } }]);
+    }
   }
 
   const issues: MigrationIssue[] = [];

@@ -1,7 +1,8 @@
 // The storefront's route table (UX §8; storefront §6 step 4; P3.4.2): which template renders a
 // path, which resource the path names, and the route's cache class. Themes decide the look; the
 // platform fixes the routes.
-import type { RouteResource, TemplateKey } from '@sb/theme-sdk';
+import type { RouteResource } from '../definitions.ts';
+import type { TemplateKey } from '../document/template.ts';
 
 /** Storefront §8: how a route's pages may be cached. */
 type CacheClass = 'public' | 'public-short' | 'private';

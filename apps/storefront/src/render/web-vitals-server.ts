@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 import { bodyOf, parsedJson } from './request-body.ts';
-import { matchRoute, pathSegments } from './routes.ts';
+import { matchRoute, pathSegments } from '@sb/theme-sdk/runtime';
 
 /** A measurement is about 100 bytes; a longer body is not one. */
 const MAX_BODY_BYTES = 1_024;

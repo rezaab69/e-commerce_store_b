@@ -1,8 +1,7 @@
-import { SAMPLE } from '@sb/theme-sdk/runtime';
+import { matchRoute, SAMPLE } from '@sb/theme-sdk/runtime';
 import { describe, expect, it } from 'vitest';
 
 import type { PageSubject } from './metadata.ts';
-import { matchRoute } from './routes.ts';
 import {
   COLLECTION,
   ORIGIN,
