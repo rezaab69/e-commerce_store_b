@@ -3,7 +3,7 @@
 import { API_TOKEN_PERMISSIONS, type ApiTokenPermission } from '@sb/contracts';
 import { Checkbox, Label } from '@sb/ui';
 import { type JSX, useId } from 'react';
-import { useTranslations } from 'use-intl';
+import { useLocale, useTranslations } from 'use-intl';
 
 import type { MeStore } from '../api.ts';
 import { can } from '../shell/navigation.ts';
@@ -19,18 +19,50 @@ const partsOf = (permission: ApiTokenPermission): readonly [Area, Action] =>
 
 const AREAS = [...new Set(API_TOKEN_PERMISSIONS.map((permission) => partsOf(permission)[0]))];
 
+/** Permissions in words, one line for each part of the store. */
+export function PermissionList({
+  permissions,
+}: {
+  readonly permissions: readonly string[];
+}): JSX.Element {
+  const t = useTranslations('admin.apiTokens');
+  const locale = useLocale();
+  const given = API_TOKEN_PERMISSIONS.filter((permission) => permissions.includes(permission));
+  return (
+    <ul className="flex flex-col gap-1 text-sm">
+      {AREAS.map((area) => {
+        const actions = given
+          .filter((permission) => partsOf(permission)[0] === area)
+          .map((permission) => t(`actions.${partsOf(permission)[1]}`));
+        return actions.length === 0 ? null : (
+          <li key={area}>
+            <span className="font-medium">{t(`areas.${area}`)}</span>{' '}
+            <span className="text-fg-muted">
+              {new Intl.ListFormat(locale, { type: 'unit' }).format(actions)}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function PermissionPicker({
   store,
   value,
   initial,
   error,
+  help,
   onChange,
 }: {
-  readonly store: MeStore;
+  /** Where the person who chooses works; `null` when what is chosen is not given yet. */
+  readonly store: MeStore | null;
   readonly value: readonly ApiTokenPermission[];
   /** What the token has already, which may be kept or taken away. */
   readonly initial: readonly ApiTokenPermission[];
   readonly error: string | undefined;
+  /** By default that of an API token. */
+  readonly help?: string;
   readonly onChange: (value: readonly ApiTokenPermission[]) => void;
 }): JSX.Element {
   const t = useTranslations('admin.apiTokens');
@@ -42,7 +74,7 @@ export function PermissionPicker({
     >
       <legend className="mb-1 text-sm font-medium">{t('permissions')}</legend>
       <p id={`${id}-help`} className="text-sm text-fg-muted">
-        {t('permissionsHelp')}
+        {help ?? t('permissionsHelp')}
       </p>
       {error === undefined ? null : (
         <p id={`${id}-error`} role="alert" className="text-sm text-danger">
@@ -62,7 +94,8 @@ export function PermissionPicker({
             </span>
             {API_TOKEN_PERMISSIONS.filter((permission) => partsOf(permission)[0] === area).map(
               (permission) => {
-                const allowed = can(store, permission) || initial.includes(permission);
+                const allowed =
+                  store === null || can(store, permission) || initial.includes(permission);
                 const boxId = `${id}-${permission}`;
                 return (
                   <span key={permission} className="flex items-center gap-2">

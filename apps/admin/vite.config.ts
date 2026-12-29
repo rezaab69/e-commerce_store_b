@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 import { z } from 'zod';
 
+import { onlyAdminTexts } from './admin-texts.ts';
 import { contractProse } from './contract-prose.ts';
 
 /** Settings of the development server, not of the app: see .env.example. */
@@ -36,6 +37,7 @@ export default defineConfig(({ mode }) => {
       react(),
       tailwindcss(),
       contractProse(),
+      onlyAdminTexts(),
     ],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     preview: { host: '127.0.0.1', port: 4173, strictPort: true, proxy },

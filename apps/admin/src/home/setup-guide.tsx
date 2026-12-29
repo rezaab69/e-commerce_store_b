@@ -174,6 +174,9 @@ function Launch({
     // A check may have changed meanwhile, whatever the outcome.
     onSettled: () => queryClient.invalidateQueries({ queryKey: ['stores', store.id] }),
   });
+  if (store.isDevelopment) {
+    return <Banner title={t('developmentTitle')} description={t('developmentDescription')} />;
+  }
   const isReady = readiness.isReady && readiness.isEmailVerified;
   return (
     <div className="flex flex-col gap-3">

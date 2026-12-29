@@ -34,7 +34,7 @@ import { problemMeta, useDescribeError, useDescribeFailure } from '../errors.ts'
 import { SettingsForm } from '../settings/settings-form.tsx';
 import { LoadFailed } from '../settings/settings-page.tsx';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
-import { openBankPage } from './bank-page.ts';
+import { leaveFor } from '../components/leave.ts';
 import { limitOf, limitText } from './usage.tsx';
 
 type Billing = Answer<'getBilling'>;
@@ -103,7 +103,7 @@ function usePay({ api, store }: OfStore) {
       api.payBillingInvoice({ params: { storeId: store.id, invoiceId } }),
     meta: { failures: 'local' },
     onSuccess: ({ redirectUrl }) => {
-      openBankPage(redirectUrl);
+      leaveFor(redirectUrl);
     },
     onError: (error) => {
       toast({ title: t('pay.failed'), description: describeFailure(error), tone: 'danger' });

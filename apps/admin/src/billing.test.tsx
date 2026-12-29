@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { analystMe, BILLING, BILLING_INVOICE, fakeApi, IDS, problem } from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 import type { Answer } from './api.ts';
-import { openBankPage } from './plan/bank-page.ts';
+import { leaveFor } from './components/leave.ts';
 
 const PAGE = `/stores/${IDS.store}/settings/plan`;
 
@@ -23,10 +23,10 @@ const ACTIVE = withSubscription({
   currentPeriodEnd: '2027-02-15T09:00:00.000Z',
 });
 
-vi.mock('./plan/bank-page.ts', () => ({ openBankPage: vi.fn() }));
+vi.mock('./components/leave.ts', () => ({ leaveFor: vi.fn() }));
 
 afterEach(() => {
-  vi.mocked(openBankPage).mockClear();
+  vi.mocked(leaveFor).mockClear();
 });
 
 describe('Settings → Plan & billing (P7.2.6)', () => {
@@ -47,7 +47,7 @@ describe('Settings → Plan & billing (P7.2.6)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Continue to payment' }));
 
     await waitFor(() => {
-      expect(openBankPage).toHaveBeenCalledWith('https://bank.test/pay');
+      expect(leaveFor).toHaveBeenCalledWith('https://bank.test/pay');
     });
     const body = { planId: BILLING.plans[2]?.id, interval: 'year' };
     expect(api.previewPlanChange.mock.calls[0]?.[0]).toMatchObject({ body });
@@ -81,7 +81,7 @@ describe('Settings → Plan & billing (P7.2.6)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Change plan' }));
 
     expect(await screen.findByText('Your plan is changed')).toBeTruthy();
-    expect(openBankPage).not.toHaveBeenCalled();
+    expect(leaveFor).not.toHaveBeenCalled();
   });
 
   it('asks once about the payment the browser comes back from, and says that it arrived', async () => {
@@ -142,7 +142,7 @@ describe('Settings → Plan & billing (P7.2.6)', () => {
     expect(await screen.findByText(/^Invoice SB-2027-000001: .* to pay$/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Pay now' }));
     expect(await screen.findByText('The bank’s page could not be opened')).toBeTruthy();
-    expect(openBankPage).not.toHaveBeenCalled();
+    expect(leaveFor).not.toHaveBeenCalled();
   });
 
   it('cancels at the end of the period, and takes it back', async () => {

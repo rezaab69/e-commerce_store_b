@@ -7,7 +7,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type JSX, useEffect, useMemo, useState } from 'react';
 import { type Path, useForm } from 'react-hook-form';
 import { useLocale, useTranslations } from 'use-intl';
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import { ME_QUERY_KEY, type Me, meQuery } from '../../../api.ts';
 import { UnsavedChanges } from '../../../components/unsaved-changes.tsx';
@@ -30,7 +30,11 @@ import {
 } from '../../../stores/regional.ts';
 
 /** The create-store wizard (TEN-002, P1.8.2, J1): name → address → country, currency, language. */
-export const Route = createFileRoute('/_app/stores/new')({ component: CreateStorePage });
+export const Route = createFileRoute('/_app/stores/new')({
+  component: CreateStorePage,
+  // A partner's development store, from the page of their apps (P8-WP3).
+  validateSearch: z.object({ development: OrganizationId.optional().catch(undefined) }),
+});
 
 const schema = CreateStoreRequest.extend({ organizationId: OrganizationId });
 
@@ -55,7 +59,9 @@ function organizationsOf(me: Me) {
   return me.organizations
     .filter(({ role }) => role === 'owner' || role === 'admin')
     .map((organization) => {
-      const stores = me.stores.filter((store) => store.organizationId === organization.id);
+      const stores = me.stores.filter(
+        (store) => store.organizationId === organization.id && !store.isDevelopment,
+      );
       // An organization may have as many stores as the largest plan among them (product vision §9).
       const limits = stores.map((store) => store.entitlements['stores.max']);
       const limit =
@@ -70,14 +76,18 @@ function organizationsOf(me: Me) {
 
 function CreateStorePage(): JSX.Element {
   const { api } = Route.useRouteContext();
+  const { development } = Route.useSearch();
   const { data: me } = useSuspenseQuery(meQuery(api));
   const t = useTranslations('admin.createStore');
   return (
     <AppShell api={api} me={me} store={null}>
       <div className="flex w-full max-w-2xl flex-col gap-6 self-center">
-        <PageHeader title={t('title')} description={t('description')} />
+        <PageHeader
+          title={t(development === undefined ? 'title' : 'developmentTitle')}
+          description={t(development === undefined ? 'description' : 'developmentDescription')}
+        />
         {canCreateStores(me) ? (
-          <Wizard me={me} />
+          <Wizard me={me} development={development} />
         ) : (
           <Banner
             tone="warning"
@@ -90,7 +100,14 @@ function CreateStorePage(): JSX.Element {
   );
 }
 
-function Wizard({ me }: { readonly me: Me }): JSX.Element {
+function Wizard({
+  me,
+  development,
+}: {
+  readonly me: Me;
+  /** The partner a development store is for; an ordinary store without one. */
+  readonly development: string | undefined;
+}): JSX.Element {
   const t = useTranslations('admin.createStore');
   const locale = useLocale();
   const { api, ids } = Route.useRouteContext();
@@ -108,7 +125,8 @@ function Wizard({ me }: { readonly me: Me }): JSX.Element {
   const form = useForm<Values, unknown, z.output<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
-      organizationId: organizations[0]?.id ?? '',
+      organizationId: development ?? organizations[0]?.id ?? '',
+      isDevelopment: development !== undefined,
       name: '',
       handle: '',
       ...defaults,
@@ -136,6 +154,7 @@ function Wizard({ me }: { readonly me: Me }): JSX.Element {
   const organizationId = form.watch('organizationId');
   const organization = organizations.find(({ id }) => id === organizationId);
   const atLimit =
+    development === undefined &&
     organization?.limit !== undefined &&
     organization.limit !== null &&
     organization.stores >= organization.limit;
@@ -235,7 +254,7 @@ function Wizard({ me }: { readonly me: Me }): JSX.Element {
         <h2 className="text-lg font-semibold">{t(`steps.${STEP_KEYS[step] ?? 'name'}`)}</h2>
         {step === 0 ? (
           <>
-            {organizations.length > 1 ? (
+            {organizations.length > 1 && development === undefined ? (
               <SelectField
                 name="organizationId"
                 label={t('organization')}
