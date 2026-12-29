@@ -104,7 +104,7 @@ Every screen is built from these patterns. They are implemented once in `package
 
 | Pattern | Rules |
 | --- | --- |
-| **List page** | Title and primary action top right. Search box, filter chips and sort above the table. Filters, sort and page are stored in the URL so views can be bookmarked and shared. Row click opens the detail page. Checkbox selection reveals a bulk-action bar. Cursor pagination with "previous / next". Empty state explains the feature and offers the primary action. |
+| **List page** | Title and primary action top right. Search box, filter chips and sort above the table. Filters, sort and page are stored in the URL so views can be bookmarked and shared. Row click opens the detail page. Checkbox selection reveals a bulk-action bar. A list of products, orders or customers can be kept under a name for the whole team, and opened again from **Views** (P8-WP7). Chosen products can be changed alike by a job, or, up to 25, in a table with one row per variant. Cursor pagination with "previous / next". Empty state explains the feature and offers the primary action. |
 | **Detail / edit page** | Two-column layout on desktop (main content, side summary), single column on mobile. Editing any field reveals a sticky **save bar** with "Discard" and "Save". Navigating away with unsaved changes asks for confirmation. |
 | **Save conflicts** | If someone else changed the record since it was loaded, saving shows what changed and offers "reload" or "overwrite" — never a silent overwrite. |
 | **Destructive actions** | Confirmation dialog naming the object and the consequence. Irreversible actions on important objects require typing the name. Where possible, offer undo in a toast instead of a dialog. |
