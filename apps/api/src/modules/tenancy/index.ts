@@ -8,6 +8,8 @@ export { GetTrackingSettings } from './application/tracking-settings.ts';
 export { OrderNumbers } from './infrastructure/order-numbers.ts';
 export { GetCustomerAccounts } from './application/customer-accounts.ts';
 export { StorefrontDoor } from './application/storefront-settings.ts';
+export { Partners } from './application/partners.ts';
+export { OrganizationAccess, type OrganizationManager } from './interface/organization-access.ts';
 export { LaunchChecks } from './application/launch-checks.ts';
 export { StoreBusiness } from './application/settings.ts';
 export { StoreSender } from './application/notification-settings.ts';

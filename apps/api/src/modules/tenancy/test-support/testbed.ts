@@ -23,6 +23,7 @@ import type {
   InvitationRecord,
   Organization,
   OrganizationRole,
+  PartnerRecord,
   ProvisioningStep,
   RoleRecord,
   Store,
@@ -75,6 +76,7 @@ class InMemoryTenancyStore implements TenancyStore {
   readonly roles: RoleRecord[];
   readonly invitations = new Map<Uuid, InvitationRow>();
   readonly stores = new Map<Uuid, Store>();
+  readonly partners = new Map<Uuid, PartnerRecord>();
   readonly hostnames = new Map<Uuid, string>();
   /** Stores whose trial was started, in order. */
   readonly trials: Uuid[] = [];
@@ -318,6 +320,15 @@ class InMemoryTenancyStore implements TenancyStore {
         revoke: (id, now) => this.#updateOpen(id, (row) => ({ ...row, revokedAt: now })),
         accept: (id, _userId, now) => this.#updateOpen(id, (row) => ({ ...row, acceptedAt: now })),
       },
+      partners: {
+        find: (organizationId) => Promise.resolve(this.partners.get(organizationId) ?? null),
+        save: (organizationId, profile, now) => {
+          const createdAt = this.partners.get(organizationId)?.createdAt ?? now;
+          const saved = { ...profile, createdAt };
+          this.partners.set(organizationId, saved);
+          return Promise.resolve(saved);
+        },
+      },
       stores: {
         insert: (store) => {
           const taken = [...stores.values()].some(
@@ -375,8 +386,22 @@ class InMemoryTenancyStore implements TenancyStore {
         openIdsOf: (organizationId) =>
           Promise.resolve(
             [...stores.values()]
-              .filter((row) => row.organizationId === organizationId && row.status !== 'closed')
+              .filter(
+                (row) =>
+                  row.organizationId === organizationId &&
+                  row.status !== 'closed' &&
+                  !row.isDevelopment,
+              )
               .map((row) => row.id),
+          ),
+        countDevelopment: (organizationId) =>
+          Promise.resolve(
+            [...stores.values()].filter(
+              (row) =>
+                row.organizationId === organizationId &&
+                row.status !== 'closed' &&
+                row.isDevelopment,
+            ).length,
           ),
       },
       billing: {

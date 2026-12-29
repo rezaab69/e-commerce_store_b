@@ -93,6 +93,7 @@ const FIXTURE_IDENTIFIERS = [
   'apiTokenId',
   'webhookId',
   'webhookDeliveryId',
+  'appInstallationId',
 ] as const;
 
 export type StoreIdentifiers = Readonly<Record<(typeof FIXTURE_IDENTIFIERS)[number], string>>;

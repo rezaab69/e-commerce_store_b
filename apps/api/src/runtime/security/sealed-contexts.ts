@@ -10,5 +10,7 @@ export const authenticatorSecretContext = (userId: string): string => `user_mfa:
 export const senderKeyContext = (storeId: string, senderId: string): string =>
   `sender_domains/${storeId}/${senderId}`;
 
+export const appSecretContext = (appId: string): string => `apps/${appId}`;
+
 export const webhookSecretContext = (storeId: string, webhookId: string): string =>
   `webhooks/${storeId}/${webhookId}`;

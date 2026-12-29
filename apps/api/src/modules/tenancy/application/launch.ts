@@ -23,6 +23,10 @@ const MESSAGES: Readonly<Record<string, string>> = {
   policies: 'Write every policy.',
 };
 
+const NEVER_LAUNCHES = appError('conflict', 'A development store cannot be launched.', {
+  meta: { reason: 'development_store' },
+});
+
 export class LaunchStore {
   readonly #deps: Pick<TenancyDependencies, 'clock' | 'settings' | 'store' | 'accounts'>;
   readonly #checks: Pick<LaunchChecks, 'run'>;
@@ -43,6 +47,7 @@ export class LaunchStore {
       const found = await stores.find(storeId);
       if (found === null) return err(notFoundError('Store'));
       if (found.launchedAt !== null) return ok(await view(domains, found));
+      if (found.isDevelopment) return err(NEVER_LAUNCHES);
       const missing = (await this.#checks.run(found)).filter(({ passed }) => !passed);
       const issues: FieldIssue[] = [
         ...missing.map(({ check }) => ({

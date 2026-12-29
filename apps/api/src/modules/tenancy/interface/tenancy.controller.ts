@@ -74,6 +74,7 @@ export function storeBody(store: StoreView): StoreBody {
     primaryDomain: store.primaryDomain,
     createdAt: store.createdAt.toISOString(),
     launchedAt: store.launchedAt?.toISOString() ?? null,
+    isDevelopment: store.isDevelopment,
     suspendedBy: store.suspendedBy,
     deletesAt: deletesAt(store),
   };

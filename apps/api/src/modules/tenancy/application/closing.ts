@@ -1,6 +1,7 @@
 // The end of a store, and its return (P7-WP3; BIL-005, TEN-006, TEN-009): the store follows its
 // subscription, an owner closes it and may reopen it for 30 days. What was suspended by the
 // platform's staff stays so whatever is paid, closed or reopened.
+import { DEVELOPMENT_STORES_MAX } from '@sb/contracts';
 import {
   type AppError,
   appError,
@@ -14,6 +15,7 @@ import {
 import type { StoreStatus } from '../domain/lifecycle.ts';
 import { planLimitExceeded } from '../../billing/index.ts';
 import type { Store, StoreEntitlementsReader, TenancyDependencies } from './ports.ts';
+import { TOO_MANY_DEVELOPMENT_STORES } from './stores.ts';
 import { ChangeStoreStatus } from './store-status.ts';
 
 type Subscribed = 'trialing' | 'active' | 'past_due' | 'canceled';
@@ -122,20 +124,31 @@ export class ReopenStore {
       return { ok: false, error: appError('conflict', 'The store is not closed.') };
     }
     // It counts again: closing one store to open another does not allow both.
-    const open = await this.#deps.store.transaction(async ({ organizations, stores }) => {
-      await organizations.lock(found.organizationId);
-      return stores.openIdsOf(found.organizationId);
-    });
-    const limit = await this.#deps.entitlements.organizationStoreLimit([...open, storeId]);
-    if (limit !== null && open.length >= limit) {
-      return { ok: false, error: planLimitExceeded('stores.max', limit) };
-    }
+    const refused = await this.#oneTooMany(found);
+    if (refused !== null) return { ok: false, error: refused };
     const to = found.suspendedBy === 'platform' ? 'suspended' : 'active';
     const changed = await this.#change.execute(storeId, to);
     if (!changed.ok) return changed;
     await this.#follow.execute(storeId);
     const reopened = await find();
     return reopened === null ? { ok: false, error: notFoundError('Store') } : ok(reopened);
+  }
+
+  async #oneTooMany({ id, isDevelopment, organizationId }: Store): Promise<AppError | null> {
+    const { open, development } = await this.#deps.store.transaction(
+      async ({ organizations, stores }) => {
+        await organizations.lock(organizationId);
+        return {
+          open: await stores.openIdsOf(organizationId),
+          development: await stores.countDevelopment(organizationId),
+        };
+      },
+    );
+    if (isDevelopment) {
+      return development >= DEVELOPMENT_STORES_MAX ? TOO_MANY_DEVELOPMENT_STORES : null;
+    }
+    const limit = await this.#deps.entitlements.organizationStoreLimit([...open, id]);
+    return limit !== null && open.length >= limit ? planLimitExceeded('stores.max', limit) : null;
   }
 }
 

@@ -2,8 +2,8 @@
 // interceptor asks before any handler of a route under `/admin/v1/stores/{storeId}` runs. The
 // signed-in user is admitted through the store's organization or as a member of the store, with
 // the permissions of both roles (P1-WP4); a store the user cannot enter answers exactly like one
-// that does not exist (P1.3.6). A request with an API token (P8-WP1; ADR-026) is let in by the token
-// alone, with the permissions it was given.
+// that does not exist (P1.3.6). A request with an API token (P8-WP1; ADR-026) or an app's (P8-WP3;
+// ADR-027) is let in by the token alone, with the permissions it was given.
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import {
   acceptsApiToken,
@@ -24,12 +24,12 @@ import {
 
 import { sessionTokenOf } from '../../../runtime/http/session-token.ts';
 import { bearerTokenOf } from '../../../runtime/tenant/api-clients.ts';
+import { ProgramAccess } from '../../../runtime/tenant/program-access.ts';
 import type {
   StoreAccess,
   StoreContext,
   StoreRequest,
 } from '../../../runtime/tenant/store-context.ts';
-import { ApiTokenAccess } from '../../apps/index.ts';
 import {
   reauthenticationRequired,
   SessionAuthenticator,
@@ -64,16 +64,16 @@ type Sessions = Pick<SessionAuthenticator, 'visitor'>;
 export class TenancyStoreAccess implements StoreAccess {
   readonly #useCases: TenancyUseCases;
   readonly #sessions: Sessions;
-  readonly #apiTokens: Pick<ApiTokenAccess, 'admit'> | undefined;
+  readonly #programs: Pick<ProgramAccess, 'admit'> | undefined;
 
   constructor(
     @Inject(TENANCY_USE_CASES) useCases: TenancyUseCases,
     @Inject(SessionAuthenticator) sessions: Sessions,
-    @Optional() @Inject(ApiTokenAccess) apiTokens?: Pick<ApiTokenAccess, 'admit'>,
+    @Optional() @Inject(ProgramAccess) programs?: Pick<ProgramAccess, 'admit'>,
   ) {
     this.#useCases = useCases;
     this.#sessions = sessions;
-    this.#apiTokens = apiTokens;
+    this.#programs = programs;
   }
 
   async resolve(
@@ -111,7 +111,7 @@ export class TenancyStoreAccess implements StoreAccess {
     });
   }
 
-  /** A program with an API token, which opens the store it was made in and nothing else. */
+  /** A program with an API token or an app's, which opens the store it is of and nothing else. */
   async #program(
     token: string,
     request: StoreRequest,
@@ -122,8 +122,8 @@ export class TenancyStoreAccess implements StoreAccess {
     if (sessionTokenOf(request.headers.cookie, route.surface) !== undefined) {
       return err(ONE_CREDENTIAL);
     }
-    invariant(this.#apiTokens !== undefined, 'API tokens need the apps module');
-    const admitted = await this.#apiTokens.admit(storeId, token);
+    invariant(this.#programs !== undefined, 'A program needs somebody who lets it in');
+    const admitted = await this.#programs.admit(storeId, token);
     if (!admitted.ok) return admitted;
     if (!acceptsApiToken(route)) return err(FOR_PEOPLE);
     const store = await this.#useCases.getStore.execute(storeId);

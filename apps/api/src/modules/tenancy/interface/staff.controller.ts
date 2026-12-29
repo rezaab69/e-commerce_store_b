@@ -132,6 +132,7 @@ export class StaffController {
         status: store.status,
         suspendedBy: store.suspendedBy,
         deletesAt: deletesAt(store),
+        isDevelopment: store.isDevelopment,
         needsMfa: mfaRequired && !user.hasSecondFactor,
         role: roleSummaryBody(role),
         permissions: [...permissions],

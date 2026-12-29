@@ -64,6 +64,24 @@ export class StoreDirectory {
     return row?.currencyCode ?? null;
   }
 
+  /** Whether it is a partner's store to build in, which takes no live payment (ADR-027). */
+  async isDevelopment(storeId: Uuid): Promise<boolean> {
+    const [row] = await this.#db
+      .select({ isDevelopment: stores.isDevelopment })
+      .from(stores)
+      .where(eq(stores.id, storeId));
+    return row?.isDevelopment ?? false;
+  }
+
+  /** The organization of the store; `null` for a store that does not exist. */
+  async organizationOf(storeId: Uuid): Promise<Uuid | null> {
+    const [row] = await this.#db
+      .select({ organizationId: stores.organizationId })
+      .from(stores)
+      .where(and(eq(stores.id, storeId), isNull(stores.deletedAt)));
+    return row === undefined ? null : (row.organizationId as Uuid);
+  }
+
   /** Whether a store waits for this person to join its staff. */
   async invitesStaff(email: string, now: Date): Promise<boolean> {
     const [invitation] = await this.#db

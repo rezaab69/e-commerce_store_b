@@ -50,7 +50,18 @@ export interface Store {
   readonly suspendedBy: StoreSuspender | null;
   readonly statusChangedAt: Date;
   readonly createdAt: Date;
+  /** A partner's store to build in: it never launches, and its trial has no end (ADR-027). */
+  readonly isDevelopment: boolean;
 }
+
+/** What merchants see of a partner. */
+export interface PartnerProfile {
+  readonly name: string;
+  readonly contactEmail: string;
+  readonly websiteUrl: string | null;
+}
+
+export type PartnerRecord = PartnerProfile & { readonly createdAt: Date };
 
 export interface StoreChanges {
   readonly name?: string | undefined;
@@ -153,7 +164,11 @@ export type TenancyEvent =
  */
 export interface TenancyAuditEntry {
   readonly action:
-    'organization.updated' | 'store.created' | 'invitation.accepted' | 'agreement.accepted';
+    | 'organization.updated'
+    | 'store.created'
+    | 'invitation.accepted'
+    | 'agreement.accepted'
+    | 'partner.updated';
   /** The user who acted. */
   readonly userId: Uuid;
   /** `null` for what concerns the user alone. */
@@ -179,6 +194,11 @@ export interface TenancyRepositories {
     update(id: Uuid, changes: OrganizationChanges, now: Date): Promise<void>;
     /** Locks the organization's row until the transaction ends: one store creation at a time. */
     lock(id: Uuid): Promise<void>;
+  };
+  readonly partners: {
+    find(organizationId: Uuid): Promise<PartnerRecord | null>;
+    /** Adds the profile, or changes it; when the organization became a partner stays. */
+    save(organizationId: Uuid, profile: PartnerProfile, now: Date): Promise<PartnerRecord>;
   };
   readonly members: {
     add(member: {
@@ -275,14 +295,16 @@ export interface TenancyRepositories {
     markLaunched(id: Uuid, now: Date): Promise<boolean>;
     /** Sets `provisioned_at` unless it is set; true when this call set it. */
     markProvisioned(id: Uuid, now: Date): Promise<boolean>;
-    /** The organization's stores that are not closed. */
+    /** The organization's stores that are not closed, development stores apart. */
     openIdsOf(organizationId: Uuid): Promise<readonly Uuid[]>;
+    /** Its development stores that are not closed. */
+    countDevelopment(organizationId: Uuid): Promise<number>;
   };
   /** The billing module, through its public interface (system architecture §6.3). */
   readonly billing: {
-    /** Starts the new store's trial (BIL-002); its organization will pay. */
+    /** Starts the new store's trial (BIL-002), without an end for a development store. */
     startTrial(
-      store: Pick<Store, 'id' | 'organizationId' | 'countryCode'>,
+      store: Pick<Store, 'id' | 'organizationId' | 'countryCode' | 'isDevelopment'>,
       now: Date,
     ): Promise<void>;
   };
