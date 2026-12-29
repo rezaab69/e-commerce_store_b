@@ -1766,6 +1766,10 @@ export type Order = {
   readonly captureBefore: string | null;
   /** The oldest first. */
   readonly transactions: readonly OrderTransaction[];
+  /** `null` when the provider says nothing of it. */
+  readonly risk: OrderRisk | null;
+  /** The oldest first. */
+  readonly disputes: readonly OrderDispute[];
   /** The oldest first. */
   readonly fulfillments: readonly OrderFulfillment[];
   /** The oldest first. */
@@ -1811,7 +1815,9 @@ export type OrderEvent = {
     | 'capture_failed'
     | 'void_requested'
     | 'voided'
-    | 'capture_due';
+    | 'capture_due'
+    | 'dispute_opened'
+    | 'dispute_changed';
   /** In a staff member’s own words. */
   readonly message: string | null;
   readonly data: {
@@ -1822,8 +1828,9 @@ export type OrderEvent = {
     readonly removed?: readonly string[];
     /** How many were sent. */
     readonly units?: number;
-    /** Of the refund. */
+    /** Of the refund or the dispute. */
     readonly amount?: Money;
+    readonly disputeStatus?: 'needs_response' | 'under_review' | 'won' | 'lost';
     readonly refundMethod?: 'provider' | 'manual';
   };
   readonly actor: {
@@ -1905,6 +1912,21 @@ export type RefundOrderBody = {
   readonly reason: 'returned' | 'damaged' | 'out_of_stock' | 'customer' | 'other';
   /** For staff; the shopper does not see it. */
   readonly note?: string;
+};
+
+export type RecordOrderDisputeBody = {
+  readonly reason: 'fraudulent' | 'not_received' | 'not_as_described' | 'duplicate' | 'other';
+  /** What the shopper wants back, up to what was paid. */
+  readonly amount: PriceInput;
+  readonly status?: 'needs_response' | 'under_review' | 'won' | 'lost';
+  /** Until when the bank takes an answer. */
+  readonly respondBy?: string | null;
+};
+
+export type UpdateOrderDisputeBody = {
+  readonly status?: 'needs_response' | 'under_review' | 'won' | 'lost';
+  /** Until when the bank takes an answer. */
+  readonly respondBy?: string | null;
 };
 
 export type OrderDocument = {
@@ -3362,6 +3384,30 @@ export type OrderTransaction = {
   /** What the provider calls it; empty for a payment staff recorded. */
   readonly providerRef: string;
   readonly processedAt: string;
+};
+
+/** What the payment’s provider thinks of it. */
+export type OrderRisk = {
+  readonly level: 'normal' | 'elevated' | 'high';
+  /** In the provider’s own words or codes. */
+  readonly reasons: readonly string[];
+};
+
+/** The shopper asked their bank for the money back. It moves no money here: what is given back is a refund. */
+export type OrderDispute = {
+  readonly id: string;
+  /** `lost`: the bank took the money back; `won`: the merchant keeps it. */
+  readonly status: 'needs_response' | 'under_review' | 'won' | 'lost';
+  readonly reason: 'fraudulent' | 'not_received' | 'not_as_described' | 'duplicate' | 'other';
+  readonly amount: Money;
+  readonly provider: string;
+  /** Staff recorded it. What the provider reports is changed by the provider alone. */
+  readonly byHand: boolean;
+  /** Until when the bank takes an answer. */
+  readonly respondBy: string | null;
+  readonly openedAt: string;
+  readonly updatedAt: string;
+  readonly closedAt: string | null;
 };
 
 /** What was sent together. */
@@ -5934,6 +5980,36 @@ export interface Operations {
     readonly response: Order;
   };
   /**
+   * Record a dispute of an order’s payment.
+   * For what the bank tells the merchant and not the platform. 409 for an order nobody paid, and beyond 20 disputes. No money moves by it.
+   * Needs the permission `orders:write`.
+   */
+  readonly recordOrderDispute: {
+    readonly request: {
+      readonly params: {
+        readonly orderId: string;
+      };
+      readonly body: RecordOrderDisputeBody;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: Order;
+  };
+  /**
+   * Change a dispute that staff recorded.
+   * 409 for one that the payment provider reports.
+   * Needs the permission `orders:write`.
+   */
+  readonly updateOrderDispute: {
+    readonly request: {
+      readonly params: {
+        readonly orderId: string;
+        readonly disputeId: string;
+      };
+      readonly body: UpdateOrderDisputeBody;
+    };
+    readonly response: Order;
+  };
+  /**
    * Make a document of an order.
    * An invoice gets its number and its date the first time, and keeps both. The document says what the order is now.
    * Needs the permission `orders:read`.
@@ -7033,6 +7109,15 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/admin/v1/stores/{storeId}/orders/{orderId}/refunds',
     idempotent: true,
+  },
+  recordOrderDispute: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/orders/{orderId}/disputes',
+    idempotent: true,
+  },
+  updateOrderDispute: {
+    method: 'PATCH',
+    path: '/admin/v1/stores/{storeId}/orders/{orderId}/disputes/{disputeId}',
   },
   createOrderDocument: {
     method: 'POST',

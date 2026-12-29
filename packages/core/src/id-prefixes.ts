@@ -46,6 +46,7 @@ export const ID_PREFIXES = Object.freeze({
   /** A payment method a store has set up (`tenant.payment_provider_configs`). */
   paymentProvider: 'pm',
   paymentSession: 'ps',
+  paymentDispute: 'pdp',
   order: 'ord',
   orderLine: 'ol',
   orderEvent: 'oev',

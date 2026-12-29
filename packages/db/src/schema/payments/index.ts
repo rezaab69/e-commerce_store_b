@@ -44,6 +44,16 @@ export const PAYMENT_NOTIFICATION_STATUSES = [
   'duplicate',
 ] as const;
 
+export const PAYMENT_RISK_LEVELS = ['normal', 'elevated', 'high'] as const;
+export const DISPUTE_REASONS = [
+  'fraudulent',
+  'not_received',
+  'not_as_described',
+  'duplicate',
+  'other',
+] as const;
+export const DISPUTE_STATUSES = ['needs_response', 'under_review', 'won', 'lost'] as const;
+
 export interface PaymentProviderSettings {
   /** What the shopper is told to do, for a manual method. */
   readonly instructions?: string;
@@ -109,6 +119,12 @@ export const paymentSessions = tenantTable(
     redirectUrl: text(),
     /** Why it failed, as the provider's code. */
     errorCode: text(),
+    /** What the provider thinks of the payment; null when it says nothing (PAY-010). */
+    riskLevel: text({ enum: PAYMENT_RISK_LEVELS }),
+    riskReasons: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     /** Whoever talks to the provider about this payment holds it until then; null when nobody does. */
     leasedUntil: timestamp({ withTimezone: true }),
@@ -142,6 +158,7 @@ export const paymentSessions = tenantTable(
       sql`status IN ('pending', 'requires_action', 'authorized', 'captured', 'failed', 'canceled', 'expired')`,
     ),
     check('payment_sessions_amount_check', sql`amount > 0`),
+    check('payment_sessions_risk_level_check', sql`risk_level IN ('normal', 'elevated', 'high')`),
     check(
       'payment_sessions_provider_ref_check',
       sql`provider_ref IS NOT NULL OR status NOT IN ('requires_action', 'authorized', 'captured')`,
@@ -202,6 +219,70 @@ export const transactions = tenantTable(
     ),
     check('transactions_status_check', sql`status IN ('pending', 'success', 'failure')`),
     check('transactions_amount_check', sql`amount > 0`),
+  ],
+);
+
+/**
+ * A shopper asked their bank for the money back (PAY-010): as the provider reports it, with its
+ * reference, or as staff recorded it. No money moves by a row here.
+ */
+export const paymentDisputes = tenantTable(
+  'payment_disputes',
+  {
+    /** Of one staff recorded; one a provider reports is of its payment, whose order the ledger knows. */
+    orderId: uuid(),
+    paymentSessionId: uuid(),
+    provider: text().notNull(),
+    /** The provider's identifier of the dispute. */
+    providerRef: text(),
+    status: text({ enum: DISPUTE_STATUSES }).notNull(),
+    reason: text({ enum: DISPUTE_REASONS }).notNull(),
+    amount: bigint({ mode: 'number' }).notNull(),
+    currencyCode: text().notNull(),
+    respondBy: timestamp({ withTimezone: true }),
+    openedAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'payment_disputes_order_fk',
+      columns: [table.storeId, table.orderId],
+      foreignColumns: [orders.storeId, orders.id],
+    }),
+    foreignKey({
+      name: 'payment_disputes_payment_session_fk',
+      columns: [table.storeId, table.paymentSessionId],
+      foreignColumns: [paymentSessions.storeId, paymentSessions.id],
+    }),
+    unique('payment_disputes_store_id_provider_provider_ref_key').on(
+      table.storeId,
+      table.provider,
+      table.providerRef,
+    ),
+    index('payment_disputes_store_id_order_id_idx').on(table.storeId, table.orderId),
+    index('payment_disputes_store_id_payment_session_id_idx').on(
+      table.storeId,
+      table.paymentSessionId,
+    ),
+    check('payment_disputes_amount_check', sql`amount > 0`),
+    check(
+      'payment_disputes_status_check',
+      sql`status IN ('needs_response', 'under_review', 'won', 'lost')`,
+    ),
+    check(
+      'payment_disputes_reason_check',
+      sql`reason IN ('fraudulent', 'not_received', 'not_as_described', 'duplicate', 'other')`,
+    ),
+    check(
+      'payment_disputes_closed_check',
+      sql`(closed_at IS NOT NULL) = (status IN ('won', 'lost'))`,
+    ),
+    // By staff of an order, or by a provider of a payment.
+    check(
+      'payment_disputes_source_check',
+      sql`(order_id IS NULL) <> (payment_session_id IS NULL) AND (payment_session_id IS NULL) = (provider_ref IS NULL)`,
+    ),
   ],
 );
 

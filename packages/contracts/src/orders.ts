@@ -81,7 +81,22 @@ export const ORDER_EVENT_TYPES = [
   'void_requested',
   'voided',
   'capture_due',
+  'dispute_opened',
+  'dispute_changed',
 ] as const;
+
+/** What a payment's provider thinks of it (PAY-010). */
+export const PAYMENT_RISK_LEVELS = ['normal', 'elevated', 'high'] as const;
+export const DISPUTE_REASONS = [
+  'fraudulent',
+  'not_received',
+  'not_as_described',
+  'duplicate',
+  'other',
+] as const;
+export const DISPUTE_STATUSES = ['needs_response', 'under_review', 'won', 'lost'] as const;
+/** How many disputes staff can record of one order. */
+export const DISPUTES_MAX = 20;
 
 const tag = z.string().trim().min(1).max(ORDER_TAG_MAX_LENGTH);
 
@@ -205,6 +220,37 @@ export const OrderRefund = z
   })
   .meta({ id: 'OrderRefund', description: 'Money given back, or to be (PAY-004).' });
 
+export const OrderRisk = z
+  .object({
+    level: z.enum(PAYMENT_RISK_LEVELS),
+    reasons: z.array(z.string()).meta({ description: 'In the provider’s own words or codes.' }),
+  })
+  .meta({ id: 'OrderRisk', description: 'What the payment’s provider thinks of it (PAY-010).' });
+
+export const OrderDispute = z
+  .object({
+    id: typeIdSchema('paymentDispute'),
+    status: z.enum(DISPUTE_STATUSES).meta({
+      description: '`lost`: the bank took the money back; `won`: the merchant keeps it.',
+    }),
+    reason: z.enum(DISPUTE_REASONS),
+    amount: Money,
+    provider: z.string(),
+    byHand: z.boolean().meta({
+      description: 'Staff recorded it. What the provider reports is changed by the provider alone.',
+    }),
+    respondBy: Timestamp.nullable().meta({ description: 'Until when the bank takes an answer.' }),
+    openedAt: Timestamp,
+    updatedAt: Timestamp,
+    closedAt: Timestamp.nullable(),
+  })
+  .meta({
+    id: 'OrderDispute',
+    description:
+      'The shopper asked their bank for the money back (PAY-010). It moves no money here: what is ' +
+      'given back is a refund.',
+  });
+
 export const Order = z
   .object({
     ...summaryFields,
@@ -252,6 +298,10 @@ export const Order = z
       description: 'Until when a held payment can be taken (PAY-009).',
     }),
     transactions: z.array(OrderTransaction).meta({ description: 'The oldest first.' }),
+    risk: OrderRisk.nullable().default(null).meta({
+      description: '`null` when the provider says nothing of it.',
+    }),
+    disputes: z.array(OrderDispute).default([]).meta({ description: 'The oldest first.' }),
     fulfillments: z.array(OrderFulfillment).meta({ description: 'The oldest first.' }),
     refunds: z.array(OrderRefund).meta({ description: 'The oldest first.' }),
     cancelledAt: Timestamp.nullable(),
@@ -275,7 +325,8 @@ export const OrderEvent = z
       added: z.array(z.string()).optional(),
       removed: z.array(z.string()).optional(),
       units: z.int().positive().optional().meta({ description: 'How many were sent.' }),
-      amount: Money.optional().meta({ description: 'Of the refund.' }),
+      amount: Money.optional().meta({ description: 'Of the refund or the dispute.' }),
+      disputeStatus: z.enum(DISPUTE_STATUSES).optional(),
       refundMethod: z.enum(REFUND_METHOD_VALUES).optional(),
     }),
     actor: z.object({
@@ -632,6 +683,57 @@ export const refundOrder = defineRoute({
   responses: { 201: Order, ...refusals, 409: Problem, 422: Problem },
 });
 
+const respondBy = z.iso
+  .datetime({ offset: true })
+  .nullable()
+  .meta({ description: 'Until when the bank takes an answer.' });
+
+export const recordOrderDispute = defineRoute({
+  operationId: 'recordOrderDispute',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ORDER_PATH}/disputes`,
+  summary: 'Record a dispute of an order’s payment',
+  description:
+    'For what the bank tells the merchant and not the platform. 409 for an order nobody paid, and ' +
+    `beyond ${String(DISPUTES_MAX)} disputes. No money moves by it.`,
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.dispute_recorded',
+  idempotency: 'required',
+  params: orderParams,
+  body: z
+    .object({
+      reason: z.enum(DISPUTE_REASONS),
+      amount: Price.meta({ description: 'What the shopper wants back, up to what was paid.' }),
+      status: z.enum(DISPUTE_STATUSES).default('needs_response'),
+      respondBy: respondBy.default(null),
+    })
+    .meta({ id: 'RecordOrderDisputeBody' }),
+  responses: { 201: Order, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const updateOrderDispute = defineRoute({
+  operationId: 'updateOrderDispute',
+  surface: 'admin',
+  method: 'PATCH',
+  path: `${ORDER_PATH}/disputes/{disputeId}`,
+  summary: 'Change a dispute that staff recorded',
+  description: '409 for one that the payment provider reports.',
+  tags: adminTags,
+  permission: 'orders:write',
+  audit: 'order.dispute_updated',
+  params: orderParams.extend({ disputeId: typeIdSchema('paymentDispute') }),
+  body: z
+    .object({ status: z.enum(DISPUTE_STATUSES), respondBy })
+    .partial()
+    .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+      error: 'Change the status or the time.',
+    })
+    .meta({ id: 'UpdateOrderDisputeBody' }),
+  responses: { 200: Order, ...refusals, 409: Problem, 422: Problem },
+});
+
 export const ORDER_ROUTES = Object.freeze([
   listOrders,
   getOrder,
@@ -648,6 +750,8 @@ export const ORDER_ROUTES = Object.freeze([
   updateFulfillment,
   calculateOrderRefund,
   refundOrder,
+  recordOrderDispute,
+  updateOrderDispute,
 ] as const);
 
 /** One of a shopper's orders, in their account. */

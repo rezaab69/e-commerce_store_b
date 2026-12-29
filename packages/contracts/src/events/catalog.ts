@@ -363,6 +363,25 @@ export const paymentFailed = defineEvent({
   data: paymentData,
 });
 
+/**
+ * A provider reports a dispute of a payment, or another state of one (P8-WP7; PAY-010). `orderId` is
+ * `null` while no order has the payment. Consumers read the order for the rest.
+ */
+export const paymentDisputed = defineEvent({
+  type: 'payment.disputed',
+  version: 1,
+  aggregate: 'paymentSession',
+  data: z.object({
+    paymentSessionId: typeIdSchema('paymentSession'),
+    disputeId: typeIdSchema('paymentDispute'),
+    orderId: typeIdSchema('order').nullable(),
+    /** The first word of it; else it changed. */
+    isNew: z.boolean(),
+    status: z.enum(['needs_response', 'under_review', 'won', 'lost']),
+    amount: z.object({ amount: z.int().positive(), currency: z.string() }),
+  }),
+});
+
 /** A shopper gave their email at the checkout, for the first time for this cart (P4-WP7). */
 export const checkoutStarted = defineEvent({
   type: 'checkout.started',
@@ -611,6 +630,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   paymentAuthorized,
   paymentCaptured,
   paymentFailed,
+  paymentDisputed,
   checkoutStarted,
   checkoutAbandoned,
   orderPlaced,
