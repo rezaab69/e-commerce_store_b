@@ -11,7 +11,7 @@ import { EmailAddress, NewPassword, UserId } from './auth.ts';
 import { Entitlements, FeatureFlagValues } from './entitlements.ts';
 import { typeIdSchema } from './ids.ts';
 import { Agreement } from './legal.ts';
-import { PERMISSIONS, ROLE_KINDS } from './permissions.ts';
+import { CUSTOM_ROLE_PERMISSIONS, PERMISSIONS, ROLE_KINDS } from './permissions.ts';
 import { Problem } from './problem.ts';
 import { defineRoute } from './route.ts';
 import {
@@ -41,9 +41,10 @@ export const PermissionName = z
 export const RoleSummary = z
   .object({
     id: RoleId,
-    key: z
-      .string()
-      .meta({ description: 'Stable: `owner`, `admin` or a preset such as `analyst`.' }),
+    key: z.string().meta({
+      description:
+        'Stable: `owner`, `admin`, a preset such as `analyst`, or for a store’s own role its `id`.',
+    }),
     name: z.string(),
   })
   .meta({ id: 'RoleSummary' });
@@ -63,6 +64,33 @@ export const RoleList = listOf(Role).meta({
   id: 'RoleList',
   description: 'The roles members of the store can be given.',
 });
+
+export const ROLE_NAME_MAX = 60;
+/** How many roles of its own a store can have. */
+export const CUSTOM_ROLES_MAX = 50;
+
+const customRole = {
+  name: z.string().trim().min(1).max(ROLE_NAME_MAX),
+  permissions: z
+    .array(PermissionName.refine((permission) => CUSTOM_ROLE_PERMISSIONS.includes(permission)))
+    .min(1)
+    .max(PERMISSIONS.length)
+    .meta({
+      description:
+        'Any but `store:transfer` and `store:close`. `store:read` is added, and reading what the ' +
+        'role may change.',
+    }),
+};
+
+export const CreateRoleRequest = z.object(customRole).meta({ id: 'CreateRoleRequest' });
+
+export const UpdateRoleRequest = z
+  .object(customRole)
+  .partial()
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    error: 'Change the name or the permissions.',
+  })
+  .meta({ id: 'UpdateRoleRequest' });
 
 export const Member = z
   .object({
@@ -280,6 +308,62 @@ export const listRoles = defineRoute({
   responses: { 200: RoleList, 401: Problem, 403: Problem, 404: Problem },
 });
 
+const roleParams = z.object({ storeId: StoreId, roleId: RoleId });
+
+const NO_MORE_THAN_ONES_OWN =
+  'Nobody gives or takes what they may not do themselves: 403 with `meta.permission`.';
+
+export const createRole = defineRoute({
+  operationId: 'createRole',
+  surface: 'admin',
+  method: 'POST',
+  path: '/admin/v1/stores/{storeId}/roles',
+  summary: 'Create a role of the store',
+  description:
+    `${NO_MORE_THAN_ONES_OWN} A name that is taken is a 422 issue \`name_taken\` on \`name\`; ` +
+    `with ${String(CUSTOM_ROLES_MAX)} roles, 409 with \`meta.reason\` \`role_limit\`.`,
+  tags: staffTags,
+  permission: 'staff:manage',
+  audit: 'role.created',
+  stepUp: true,
+  params: storeParams,
+  body: CreateRoleRequest,
+  responses: { 201: Role, 401: Problem, 403: Problem, 404: Problem, 409: Problem, 422: Problem },
+});
+
+export const updateRole = defineRoute({
+  operationId: 'updateRole',
+  surface: 'admin',
+  method: 'PATCH',
+  path: '/admin/v1/stores/{storeId}/roles/{roleId}',
+  summary: 'Change a role of the store',
+  description:
+    'Applies to everybody who has it, from their next request. The shared roles cannot be ' +
+    `changed: 404. ${NO_MORE_THAN_ONES_OWN}`,
+  tags: staffTags,
+  permission: 'staff:manage',
+  audit: 'role.updated',
+  stepUp: true,
+  params: roleParams,
+  body: UpdateRoleRequest,
+  responses: { 200: Role, 401: Problem, 403: Problem, 404: Problem, 409: Problem, 422: Problem },
+});
+
+export const deleteRole = defineRoute({
+  operationId: 'deleteRole',
+  surface: 'admin',
+  method: 'DELETE',
+  path: '/admin/v1/stores/{storeId}/roles/{roleId}',
+  summary: 'Delete a role of the store',
+  description:
+    'One that members or open invitations have stays: 409 with `meta.reason` `role_in_use`.',
+  tags: staffTags,
+  permission: 'staff:manage',
+  audit: 'role.deleted',
+  params: roleParams,
+  responses: { 204: null, 401: Problem, 403: Problem, 404: Problem, 409: Problem },
+});
+
 export const listMembers = defineRoute({
   operationId: 'listMembers',
   surface: 'admin',
@@ -433,6 +517,9 @@ export const STAFF_ROUTES = Object.freeze([
   getMe,
   listOrganizationMembers,
   listRoles,
+  createRole,
+  updateRole,
+  deleteRole,
   listMembers,
   updateMember,
   removeMember,

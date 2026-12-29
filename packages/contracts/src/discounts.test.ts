@@ -16,6 +16,7 @@ describe('a new discount', () => {
   it('needs only a code and a value', () => {
     expect(createDiscount.body.parse(TEN_PERCENT)).toEqual({
       ...TEN_PERCENT,
+      uniqueCodes: false,
       title: '',
       target: { type: 'order' },
       minSubtotal: null,

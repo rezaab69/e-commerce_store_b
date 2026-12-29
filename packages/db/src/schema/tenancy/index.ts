@@ -162,8 +162,15 @@ export const roles = platformSchema.table(
     isSystem: boolean().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Of a store's own role (IDN-012); invitations of the past go on naming it. */
+    deletedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [unique('roles_store_id_key_key').on(table.storeId, table.key).nullsNotDistinct()],
+  (table) => [
+    unique('roles_store_id_key_key').on(table.storeId, table.key).nullsNotDistinct(),
+    uniqueIndex('roles_store_id_name_key')
+      .on(table.storeId, sql`lower(${table.name})`)
+      .where(sql`store_id is not null and deleted_at is null`),
+  ],
 );
 
 export const storeMembers = platformSchema.table(

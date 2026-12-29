@@ -104,6 +104,21 @@ export const ROLE_KEYS = [
 
 export type RoleKey = (typeof ROLE_KEYS)[number];
 
+/** What a store's own role can hold (IDN-012): everything but what makes an owner. */
+export const CUSTOM_ROLE_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter(
+  (permission) => !OWNER_ONLY.includes(permission),
+);
+
+/**
+ * The permissions with what they are no use without: opening the store, and seeing what one may
+ * change. In the catalog's order.
+ */
+export function withPrerequisites(permissions: readonly Permission[]): readonly Permission[] {
+  const held = new Set<string>(['store:read', ...permissions]);
+  for (const permission of permissions) held.add(`${permission.split(':')[0] ?? ''}:read`);
+  return PERMISSIONS.filter((permission) => held.has(permission));
+}
+
 /** `system`: Owner and Admin; `preset`: the staff presets; `custom`: a store's own roles. */
 export const ROLE_KINDS = ['system', 'preset', 'custom'] as const;
 

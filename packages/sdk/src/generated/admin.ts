@@ -1577,6 +1577,8 @@ export type Discount = {
   /** The classes of discounts that may apply beside it: on products, on the order, on shipping. Two discounts combine when each allows the other’s class. */
   readonly combinesWith: readonly ('product' | 'order' | 'shipping')[];
   readonly automatic: boolean;
+  /** It has no code of its own: each code of its batches gives it once (`createDiscountCodes`). */
+  readonly uniqueCodes: boolean;
   /** "Buy X, get Y": the percentage of `value` is off the cheapest units among `get`, `getQuantity` for each `buyQuantity` units of `target`. A unit counts once. `null`: an ordinary discount. */
   readonly buyXGetY: BuyXGetY | null;
   readonly target: DiscountTarget;
@@ -1618,6 +1620,8 @@ export type CreateDiscountBody = {
   readonly combinesWith?: readonly ('product' | 'order' | 'shipping')[];
   /** "Buy X, get Y": the percentage of `value` is off the cheapest units among `get`, `getQuantity` for each `buyQuantity` units of `target`. A unit counts once. `null`: an ordinary discount. */
   readonly buyXGetY?: BuyXGetYInput | null;
+  /** It has no code of its own: each code of its batches gives it once (`createDiscountCodes`). It then needs a title, and stays that way. */
+  readonly uniqueCodes?: boolean;
   readonly eligibility?: DiscountEligibilityInput;
   readonly target?: DiscountTargetInput;
 };
@@ -1648,6 +1652,20 @@ export type UpdateDiscountBody = {
   readonly buyXGetY?: BuyXGetYInput | null;
   readonly target?: DiscountTargetInput;
   readonly eligibility?: DiscountEligibilityInput;
+};
+
+export type CreateDiscountCodesRequest = {
+  readonly quantity: number;
+  /** What each code begins with, such as `WELCOME`; may be empty. */
+  readonly prefix?: string;
+};
+
+export type DiscountCodeBatch = {
+  readonly id: string;
+  readonly prefix: string;
+  readonly codesCount: number;
+  readonly usedCount: number;
+  readonly createdAt: string;
 };
 
 export type DiscountReport = {
@@ -5595,6 +5613,70 @@ export interface Operations {
     readonly response: undefined;
   };
   /**
+   * Generate unique discount codes.
+   * Of a discount with `uniqueCodes`. Each code is random and works for one order. 409 for another discount, and beyond 100000 codes of one discount.
+   * Needs the permission `discounts:write`.
+   */
+  readonly createDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+      };
+      readonly body: CreateDiscountCodesRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: DiscountCodeBatch;
+  };
+  /**
+   * List the batches of unique codes of a discount.
+   * Newest first; all of them.
+   * Needs the permission `discounts:read`.
+   */
+  readonly listDiscountCodeBatches: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+      };
+    };
+    readonly response: {
+      readonly data: readonly DiscountCodeBatch[];
+    };
+  };
+  /**
+   * Get every code of a batch.
+   * Not paged: a batch has a limit.
+   * Needs the permission `discounts:read`.
+   */
+  readonly listDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+        readonly batchId: string;
+      };
+    };
+    readonly response: {
+      readonly data: readonly {
+        readonly code: string;
+        /** By an order, or by a cart being paid for. */
+        readonly used: boolean;
+      }[];
+    };
+  };
+  /**
+   * Withdraw the unused codes of a batch.
+   * They stop working for good. Codes that were used stay for their orders.
+   * Needs the permission `discounts:write`.
+   */
+  readonly withdrawDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+        readonly batchId: string;
+      };
+    };
+    readonly response: undefined;
+  };
+  /**
    * Report the use of discounts.
    * Of the orders placed in a period of whole days in the store’s time zone, those cancelled and test orders left out; the 500 discounts with the most revenue.
    * Needs the permission `discounts:read`.
@@ -6876,6 +6958,23 @@ export const OPERATIONS = {
   getDiscount: { method: 'GET', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
   updateDiscount: { method: 'PATCH', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
   deleteDiscount: { method: 'DELETE', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
+  createDiscountCodes: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches',
+    idempotent: true,
+  },
+  listDiscountCodeBatches: {
+    method: 'GET',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches',
+  },
+  listDiscountCodes: {
+    method: 'GET',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches/{batchId}/codes',
+  },
+  withdrawDiscountCodes: {
+    method: 'DELETE',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches/{batchId}',
+  },
   getDiscountReport: { method: 'GET', path: '/admin/v1/stores/{storeId}/discount-report' },
   listOrders: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders' },
   getOrder: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },

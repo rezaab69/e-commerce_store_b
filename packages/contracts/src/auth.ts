@@ -274,14 +274,144 @@ export const completeSignIn = defineRoute({
   responses: { 200: SignedIn, 401: Problem, 422: Problem, 429: Problem },
 });
 
+const Base64Url = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .regex(/^[\w-]+$/);
+
+/** What the browser says of a passkey (WebAuthn, `PublicKeyCredential.toJSON()`). */
+const credential = {
+  id: Base64Url(1_400),
+  rawId: Base64Url(1_400),
+  type: z.literal('public-key'),
+  authenticatorAttachment: z.string().max(40).nullish(),
+  clientExtensionResults: z.record(z.string(), z.unknown()).default({}),
+};
+
+const PasskeyAttestation = z
+  .object({
+    ...credential,
+    response: z.object({
+      clientDataJSON: Base64Url(8_192),
+      attestationObject: Base64Url(65_536),
+      transports: z.array(z.string().max(40)).max(10).optional(),
+    }),
+  })
+  .meta({ id: 'PasskeyAttestation', description: 'What `navigator.credentials.create()` gave.' });
+
+const PasskeyAssertion = z
+  .object({
+    ...credential,
+    response: z.object({
+      clientDataJSON: Base64Url(8_192),
+      authenticatorData: Base64Url(8_192),
+      signature: Base64Url(8_192),
+      userHandle: Base64Url(200).nullish(),
+    }),
+  })
+  .meta({ id: 'PasskeyAssertion', description: 'What `navigator.credentials.get()` gave.' });
+
+const PasskeyOptions = z
+  .object({
+    options: z.looseObject({ challenge: z.string() }).meta({
+      description: 'For the browser as they are: the `publicKey` of WebAuthn, as JSON.',
+    }),
+  })
+  .meta({ id: 'PasskeyOptions', description: 'Good for five minutes, and for one answer.' });
+
+export const PASSKEYS_MAX = 20;
+
+const Passkey = z
+  .object({
+    id: typeIdSchema('passkey'),
+    name: z.string(),
+    isSynced: z.boolean().meta({
+      description: 'Kept by a password manager on several devices, not by one device alone.',
+    }),
+    createdAt: Timestamp,
+    lastUsedAt: Timestamp.nullable(),
+  })
+  .meta({ id: 'Passkey' });
+
+export const startPasskeySignIn = defineRoute({
+  operationId: 'startPasskeySignIn',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/passkeys/challenge',
+  summary: 'Begin to sign in, or to confirm who I am, with a passkey',
+  description: 'The same for everybody: it says nothing about any account.',
+  tags,
+  responses: { 200: PasskeyOptions, 429: Problem },
+});
+
+export const signInWithPasskey = defineRoute({
+  operationId: 'signInWithPasskey',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/passkeys/sign-in',
+  summary: 'Sign in with a passkey',
+  description:
+    'In place of the password and of the second factor: a passkey is a device one has, opened ' +
+    'with a finger, a face or a PIN. It also finishes a sign-in that answered `mfa_required`.',
+  tags,
+  body: PasskeyAssertion,
+  responses: { 200: SignedIn, 401: Problem, 422: Problem, 429: Problem },
+});
+
+export const startPasskey = defineRoute({
+  operationId: 'startPasskey',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/passkeys/options',
+  summary: 'Begin to add a passkey',
+  description: `409 with ${String(PASSKEYS_MAX)} passkeys.`,
+  tags: securityTags,
+  stepUp: true,
+  responses: { 200: PasskeyOptions, 401: Problem, 403: Problem, 409: Problem },
+});
+
+export const AddPasskeyRequest = z
+  .strictObject({ name: z.string().trim().min(1).max(60), passkey: PasskeyAttestation })
+  .meta({ id: 'AddPasskeyRequest' });
+
+export const addPasskey = defineRoute({
+  operationId: 'addPasskey',
+  surface: 'auth',
+  method: 'POST',
+  path: '/auth/v1/passkeys',
+  summary: 'Add a passkey',
+  description:
+    'The owner of the account is told by email. A passkey that does not verify is a 422 issue ' +
+    '`not_verified` on `passkey`.',
+  tags: securityTags,
+  body: AddPasskeyRequest,
+  responses: { 201: Passkey, 401: Problem, 409: Problem, 422: Problem },
+});
+
+export const removePasskey = defineRoute({
+  operationId: 'removePasskey',
+  surface: 'auth',
+  method: 'DELETE',
+  path: '/auth/v1/passkeys/{passkeyId}',
+  summary: 'Remove a passkey',
+  tags: securityTags,
+  stepUp: true,
+  params: z.object({ passkeyId: typeIdSchema('passkey') }),
+  responses: { 204: null, 401: Problem, 403: Problem, 404: Problem },
+});
+
 export const ReauthenticateRequest = z
   .strictObject({
     password: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional(),
     code: Code.optional(),
+    passkey: PasskeyAssertion.optional(),
   })
   .meta({
     id: 'ReauthenticateRequest',
-    description: '`code` for an account with a second factor, `password` for any other.',
+    description:
+      '`code` for an account with a second factor, `password` for any other, or a `passkey` of ' +
+      'the account in place of either.',
   });
 
 export const reauthenticate = defineRoute({
@@ -304,6 +434,7 @@ const AccountSecurity = z
       enabledAt: Timestamp.nullable(),
       recoveryCodesLeft: z.int(),
     }),
+    passkeys: z.array(Passkey),
     externalAccounts: z.array(
       z.object({ id: typeIdSchema('externalAccount'), email: z.string(), createdAt: Timestamp }),
     ),
@@ -386,7 +517,7 @@ export const replaceRecoveryCodes = defineRoute({
 
 const SIGN_IN_OUTCOMES = ['succeeded', 'wrong_password', 'wrong_code'] as const;
 
-const SIGN_IN_METHODS = ['password', 'app_code', 'recovery_code', 'external'] as const;
+const SIGN_IN_METHODS = ['password', 'app_code', 'recovery_code', 'external', 'passkey'] as const;
 
 const SignInRecord = z
   .object({
@@ -556,6 +687,11 @@ export const AUTH_ROUTES = Object.freeze([
   revokeOtherSessions,
   completeSignIn,
   reauthenticate,
+  startPasskeySignIn,
+  signInWithPasskey,
+  startPasskey,
+  addPasskey,
+  removePasskey,
   getAccountSecurity,
   enrollMfa,
   confirmMfa,
