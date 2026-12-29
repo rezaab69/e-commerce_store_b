@@ -286,7 +286,7 @@ Failed sign-ins that the attempt limits refuse are not recorded, so an attack ca
 | --- | --- |
 | Support | View organizations and stores; impersonate read-only with a reason |
 | Finance | View and adjust subscriptions, credits and invoices |
-| Trust & safety | Review abuse reports; suspend and reinstate stores; review the source of partner themes ([ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md)) |
+| Trust & safety | Review abuse reports; suspend and reinstate stores; review the source of partner themes ([ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md)) and the listings of partner apps, and take apps down ([ADR-029](../adr/0029-listed-apps-are-limited-to-what-was-reviewed.md)) |
 | Admin | All of the above; close stores; manage flags, plans and the theme catalog; elevated visits; read the staff list and the platform's audit log |
 
 Rules: least privilege by default; single sign-on and MFA; no shared accounts; production database access is just-in-time, approved and logged. **Impersonation** requires a reason, lasts at most 60 minutes, is read-only unless explicitly elevated, shows a persistent banner, cannot reach billing payment methods, provider credentials or security settings, and is visible to the merchant in their audit log (PLT-002).

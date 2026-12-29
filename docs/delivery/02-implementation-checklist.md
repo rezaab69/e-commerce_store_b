@@ -28,8 +28,8 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 3 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP4 are complete |
-| | **Total** | **82** | **58** | |
+| P8 | Extensibility and ecosystem | 7 | 4 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP5 are complete |
+| | **Total** | **82** | **59** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2654,17 +2654,26 @@ Notes:
 - The Verify is `partner-theme.int.test.ts`: it starts a theme with `sb-theme`, checks and submits it with an API token of a development store, installs and publishes it there as a release would, and opens its pages with the store's own product through the Storefront API. In a browser, the starter was not opened: `dev.test.ts` asks for its pages over HTTP.
 - The tool and the theme SDK are not on npm: that waits for the owner's name and account, as P8.1.5 does. Until then a partner gets the packages from us.
 - Development stores have `api.access` beside the trial's plan. Without it a partner could make no token to submit with, nor test an app's own tokens.
-- Partners are not told of a decision by email; they read it under **Develop apps**. The emails come with the marketplace's submissions (P8.5.2).
+- Partners read a decision under **Develop apps**. The emails came with the marketplace (P8.5.2).
 - `pnpm themes:diff` proves in CI that a minor version of a theme is additive (storefront §13). Our own themes have one major each, so a theme made for the tests is what goes through an update.
 
 ### P8-WP5 — Marketplace
 
 **Covers:** API-009, PLT-009 · **Depends on:** P8-WP3, P8-WP4 · **Spec:** [Storefront §17][theme] · [Security §13–15][sec]
 
-- [ ] P8.5.1 — Listings for apps and themes: search, detail, install
-- [ ] P8.5.2 — Submission and review workflow in the platform console
+- [x] P8.5.1 — Listings for apps and themes: search, detail, install
+- [x] P8.5.2 — Submission and review workflow in the platform console
 - [ ] P8.5.3 — *(optional)* Paid listings and revenue share — requires a business and legal decision
-- [ ] Verify — a merchant installs a listed app and a listed theme without assistance
+- [x] Verify — a merchant installs a listed app and a listed theme without assistance
+
+Notes:
+
+- [ADR-029](../adr/0029-listed-apps-are-limited-to-what-was-reviewed.md) decides that a submission is a snapshot of the listing's text and of what the app asks for, and that stores of other organizations give a listed app no more than that. It waits for the owner's acceptance with this work package.
+- Merchants find apps under **Apps** in the admin, and themes in the theme catalog, which is the list of accepted themes: there is no second one. The site has no public page for the marketplace yet; its themes page shows the themes.
+- An app's installation begins on the app's own site, because only the app knows its `state` and verifier. The marketplace gives it the store.
+- Decisions on apps and on themes reach the partner by email (`email.review_decision`), also when the platform takes a listing down.
+- P8.5.3, paid listings, was not built. It needs the owner's decision about contracts, tax and pay-outs.
+- The Verify is `marketplace.int.test.ts`: a partner sends an app, staff send it back and then accept it in the console, and a merchant of another organization finds and installs it through the consent, and adds and publishes a listed theme, each step from what the API showed before. Nobody has watched a real merchant do it in a browser: that belongs with the sessions of P5.9.5.
 
 ### P8-WP6 — Storefront extensibility and headless kit
 
