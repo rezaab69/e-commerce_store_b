@@ -63,6 +63,7 @@ export default defineConfig({
         'src/modules/tax/infrastructure/postgres-tax-rate-repository.ts',
         'src/modules/customers/infrastructure/postgres-sign-in-repository.ts',
         // The discounts module's database (discounts.int.test.ts).
+        'src/modules/discounts/infrastructure/postgres-discount-code-repository.ts',
         'src/modules/discounts/infrastructure/postgres-discount-repository.ts',
         // The payments module's database and wiring to the queue (payments.int.test.ts).
         'src/modules/payments/infrastructure/postgres-payment-repositories.ts',

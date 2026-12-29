@@ -4,12 +4,16 @@
 import { Controller, Inject } from '@nestjs/common';
 import {
   createDiscount,
+  createDiscountCodes,
   deleteDiscount,
   getDiscount,
+  listDiscountCodeBatches,
+  listDiscountCodes,
   listDiscounts,
   type RouteInput,
   type RouteReplyBody,
   updateDiscount,
+  withdrawDiscountCodes,
 } from '@sb/contracts';
 import {
   decodeTypeId,
@@ -33,6 +37,8 @@ import {
   DiscountUseCases,
   type DiscountView,
 } from '../application/discounts.ts';
+import type { CountedBatch } from '../application/ports.ts';
+import { UniqueCodeUseCases } from '../application/unique-codes.ts';
 import {
   type DiscountTarget,
   type Eligibility,
@@ -142,6 +148,7 @@ function discountBody(view: DiscountView, currency: string): DiscountBody {
     code: discount.code,
     title: discount.title,
     automatic: isAutomatic(discount),
+    uniqueCodes: discount.uniqueCodes,
     value: valueBody(simple),
     buyXGetY: offer === null ? null : { ...offer, get: targetBody(offer.get, titles) },
     target: targetBody(discount.target, titles),
@@ -164,15 +171,32 @@ function discountBody(view: DiscountView, currency: string): DiscountBody {
   };
 }
 
+const batchBody = (batch: CountedBatch): RouteReplyBody<typeof createDiscountCodes, 201> => ({
+  id: encodeTypeId(ID_PREFIXES.discountCodeBatch, batch.id),
+  prefix: batch.prefix,
+  codesCount: batch.codes,
+  usedCount: batch.used,
+  createdAt: batch.createdAt.toISOString(),
+});
+
+function batchUuid(id: string): Uuid {
+  const decoded = decodeTypeId(ID_PREFIXES.discountCodeBatch, id);
+  if (!decoded.ok) throw new AppErrorException(notFoundError('Batch'));
+  return decoded.value;
+}
+
 @Controller()
 export class DiscountsController {
+  readonly #codes: UniqueCodeUseCases;
   readonly #discounts: DiscountUseCases;
   readonly #stores: Pick<StoreDirectory, 'currencyOf'>;
 
   constructor(
     @Inject(DiscountUseCases) discounts: DiscountUseCases,
     @Inject(StoreDirectory) stores: Pick<StoreDirectory, 'currencyOf'>,
+    @Inject(UniqueCodeUseCases) codes: UniqueCodeUseCases,
   ) {
+    this.#codes = codes;
     this.#discounts = discounts;
     this.#stores = stores;
   }
@@ -261,5 +285,39 @@ export class DiscountsController {
     if (outcome.kind === 'conflict') {
       versionConflict(discountBody(outcome.current, await this.#currency(store)));
     }
+  }
+
+  @Endpoint(createDiscountCodes)
+  async generateCodes(
+    @ContractInput() { params, body }: RouteInput<typeof createDiscountCodes>,
+  ): Promise<RouteReplyBody<typeof createDiscountCodes, 201>> {
+    return batchBody(orProblem(await this.#codes.generate(discountUuid(params.discountId), body)));
+  }
+
+  @Endpoint(listDiscountCodeBatches)
+  async batches(
+    @ContractInput() { params }: RouteInput<typeof listDiscountCodeBatches>,
+  ): Promise<RouteReplyBody<typeof listDiscountCodeBatches, 200>> {
+    const batches = orProblem(await this.#codes.batches(discountUuid(params.discountId)));
+    return { data: batches.map(batchBody) };
+  }
+
+  @Endpoint(listDiscountCodes)
+  async codes(
+    @ContractInput() { params }: RouteInput<typeof listDiscountCodes>,
+  ): Promise<RouteReplyBody<typeof listDiscountCodes, 200>> {
+    const codes = orProblem(
+      await this.#codes.codesOf(discountUuid(params.discountId), batchUuid(params.batchId)),
+    );
+    return { data: codes.map(({ code, usedBy }) => ({ code, used: usedBy !== null })) };
+  }
+
+  @Endpoint(withdrawDiscountCodes)
+  async withdrawCodes(
+    @ContractInput() { params }: RouteInput<typeof withdrawDiscountCodes>,
+  ): Promise<void> {
+    orProblem(
+      await this.#codes.withdraw(discountUuid(params.discountId), batchUuid(params.batchId)),
+    );
   }
 }

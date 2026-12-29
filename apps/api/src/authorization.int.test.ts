@@ -3,16 +3,20 @@
 // staff preset, each joined through an invitation. Every route of a store, discovered from the
 // contracts, is called as each of them: a role that lacks the route's permission gets 403 and
 // nothing of the store; a role that has it gets past authorization. The matrix fails if a route or
-// a role was not exercised, so a new route joins it without anyone writing a test for it.
+// a role was not exercised, so a new route joins it without anyone writing a test for it. Two roles
+// that the store made itself (P8.7.1) share the catalog between them, so that each route is open to
+// one of them and closed to the other.
 import {
+  CUSTOM_ROLE_PERMISSIONS,
   isPermission,
   type Permission,
   ROLE_DEFINITIONS,
+  PERMISSIONS,
   ROLE_KEYS,
   ROUTE_CONTRACTS,
-  type RoleKey,
   type RouteContract,
   storeScopeOf,
+  withPrerequisites,
 } from '@sb/contracts';
 import { createUuidV7Generator, encodeTypeId, type IdPrefix } from '@sb/core';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -22,11 +26,29 @@ import { liftStaffLimit } from '../test/staff-limit.ts';
 
 let harness: Harness;
 let merchant: Merchant;
-const people = new Map<RoleKey, Person>();
+const people = new Map<string, Person>();
 
 const STORE_ROUTES: readonly RouteContract[] = ROUTE_CONTRACTS.filter(
   (route) => storeScopeOf(route) === 'store-path',
 );
+
+const areaOf = (permission: string): string => permission.split(':')[0] ?? '';
+/** Every other area of the store for each, but what only an owner holds. */
+const AREAS = [...new Set(PERMISSIONS.map(areaOf))];
+const ownRole = (half: number): readonly Permission[] =>
+  withPrerequisites(
+    CUSTOM_ROLE_PERMISSIONS.filter((permission) => AREAS.indexOf(areaOf(permission)) % 2 === half),
+  );
+const OWN_ROLES: Readonly<Record<string, readonly Permission[]>> = {
+  'own-even': ownRole(0),
+  'own-odd': ownRole(1),
+};
+
+const ROLES: Readonly<Record<string, readonly Permission[]>> = {
+  ...Object.fromEntries(ROLE_KEYS.map((key) => [key, ROLE_DEFINITIONS[key].permissions])),
+  ...OWN_ROLES,
+};
+const ROLE_NAMES = Object.keys(ROLES);
 
 beforeAll(async () => {
   harness = await startHarness();
@@ -35,6 +57,14 @@ beforeAll(async () => {
   // Everyone below is a member of the store only, never an owner or admin of its organization,
   // so each holds exactly the role under test; the Owner too joins by invitation.
   for (const key of ROLE_KEYS) people.set(key, await harness.staff(merchant, key));
+  for (const [name, permissions] of Object.entries(OWN_ROLES)) {
+    const role = await harness.call('POST', `/admin/v1/stores/${merchant.storeId}/roles`, {
+      cookie: merchant.cookie,
+      body: { name, permissions },
+    });
+    expect(role.status, role.text).toBe(201);
+    people.set(name, await harness.staff(merchant, String(role.body.key), name));
+  }
 });
 
 afterAll(async () => {
@@ -77,6 +107,8 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   shippingRateId: 'sr',
   taxRateId: 'tax',
   discountId: 'disc',
+  batchId: 'dcb',
+  roleId: 'role',
   paymentProviderId: 'pm',
   draftOrderId: 'dord',
   deliveryOptionId: 'dopt',
@@ -131,18 +163,28 @@ const exercised = new Set<string>();
 describe('the role × endpoint matrix (testing strategy §5.5)', () => {
   it('has routes of a store and staff in every role', () => {
     expect(STORE_ROUTES.length).toBeGreaterThan(0);
-    expect([...people.keys()]).toEqual(ROLE_KEYS);
+    expect([...people.keys()]).toEqual(ROLE_NAMES);
+  });
+
+  it('opens each permission to one of the store’s own roles, but the owner’s to neither', () => {
+    for (const permission of PERMISSIONS) {
+      const holders = Object.values(OWN_ROLES).filter((held) => held.includes(permission));
+      const expected = permission === 'store:read' ? 2 : 1;
+      expect(holders, permission).toHaveLength(
+        CUSTOM_ROLE_PERMISSIONS.includes(permission) ? expected : 0,
+      );
+    }
   });
 
   it.each(
     STORE_ROUTES.flatMap((route) =>
-      ROLE_KEYS.map((key) => [route.operationId, key, route] as const),
+      ROLE_NAMES.map((key) => [route.operationId, key, route] as const),
     ),
   )('%s as %s', async (operationId, key, route) => {
     const person = people.get(key);
     if (person === undefined) throw new Error(`no ${key}`);
     const permission = permissionOf(route);
-    const allowed = ROLE_DEFINITIONS[key].permissions.includes(permission);
+    const allowed = ROLES[key]?.includes(permission) ?? false;
     const { url, body } = requestFor(route);
 
     const reply = await harness.call(route.method, url, {
@@ -170,13 +212,13 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
   it('exercised every route of a store in every role (completeness gate)', () => {
     expect([...exercised].sort()).toEqual(
       STORE_ROUTES.flatMap(({ operationId }) =>
-        ROLE_KEYS.map((key) => `${operationId} ${key}`),
+        ROLE_NAMES.map((key) => `${operationId} ${key}`),
       ).sort(),
     );
   });
 
   it('gives each role exactly its permissions in the store, as GET /me reports them', async () => {
-    for (const key of ROLE_KEYS) {
+    for (const key of ROLE_NAMES) {
       const me = await harness.call('GET', '/admin/v1/me', {
         cookie: people.get(key)?.cookie ?? '',
       });
@@ -189,8 +231,8 @@ describe('the role × endpoint matrix (testing strategy §5.5)', () => {
       expect(stores, key).toEqual([
         expect.objectContaining({
           id: merchant.storeId,
-          role: expect.objectContaining({ key }) as unknown,
-          permissions: ROLE_DEFINITIONS[key].permissions,
+          role: expect.objectContaining(key in OWN_ROLES ? { name: key } : { key }) as unknown,
+          permissions: ROLES[key],
         }),
       ]);
     }

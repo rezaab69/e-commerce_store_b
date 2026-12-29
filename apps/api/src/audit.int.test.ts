@@ -409,6 +409,25 @@ function createCode(code: string): Promise<Reply> {
   return as(merchant.cookie)('POST', storePath('/discounts'), { code, value });
 }
 
+/** A batch of unique codes of a fresh discount. */
+async function createCodes(): Promise<{ reply: Reply; path: string }> {
+  const value = { kind: 'percentage', percentageBps: 1_000 };
+  const discount = await as(merchant.cookie)('POST', storePath('/discounts'), {
+    title: 'Audited letter',
+    uniqueCodes: true,
+    value,
+  });
+  const batches = storePath(`/discounts/${String(discount.body.id)}/code-batches`);
+  const reply = await as(merchant.cookie)('POST', batches, { quantity: 2 });
+  return { reply, path: `${batches}/${String(reply.body.id)}` };
+}
+
+async function createOwnRole(name: string): Promise<{ reply: Reply; path: string }> {
+  const roles = storePath('/roles');
+  const reply = await as(merchant.cookie)('POST', roles, { name, permissions: ['orders:read'] });
+  return { reply, path: `${roles}/${String(reply.body.id)}` };
+}
+
 async function createPaymentMethod(provider: string): Promise<{ reply: Reply; path: string }> {
   const providers = storePath('/payments/providers');
   const reply = await as(merchant.cookie)('POST', providers, {
@@ -828,6 +847,12 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       headers: { 'if-match': `"${String(body.version)}"` },
     });
   },
+  createDiscountCodes: async () => (await createCodes()).reply,
+  withdrawDiscountCodes: async () => as(merchant.cookie)('DELETE', (await createCodes()).path),
+  createRole: async () => (await createOwnRole('Audited 1')).reply,
+  updateRole: async () =>
+    as(merchant.cookie)('PATCH', (await createOwnRole('Audited 2')).path, { name: 'Audited 3' }),
+  deleteRole: async () => as(merchant.cookie)('DELETE', (await createOwnRole('Audited 4')).path),
   createPaymentProvider: async () => (await createPaymentMethod('cash_on_delivery')).reply,
   updatePaymentProvider: async () =>
     as(merchant.cookie)('PATCH', (await createPaymentMethod('bank_transfer')).path, {

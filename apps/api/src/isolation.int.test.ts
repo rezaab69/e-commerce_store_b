@@ -17,7 +17,13 @@ import {
   type RouteContract,
   storeScopeOf,
 } from '@sb/contracts';
-import { createUuidV7Generator, decodeTypeId, encodeTypeId, type Uuid } from '@sb/core';
+import {
+  createUuidV7Generator,
+  decodeTypeId,
+  encodeTypeId,
+  ID_PREFIXES,
+  type Uuid,
+} from '@sb/core';
 import { storeCounters } from '@sb/db';
 import { and, eq, type SQL, sql } from 'drizzle-orm';
 import { Redis } from 'ioredis';
@@ -454,10 +460,55 @@ async function discountOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/discounts`;
   const { cookie } = merchant;
   const discounts = await call('GET', path, { cookie });
-  const existing = (discounts.body.data as { id: string }[])[0];
+  const existing = (discounts.body.data as { id: string; code: string }[]).find(
+    ({ code }) => code === 'TEN',
+  );
   if (existing !== undefined) return existing.id;
   const body = { code: 'TEN', value: { kind: 'percentage', percentageBps: 1_000 } };
   const created = await call('POST', path, { cookie, body });
+  expect(created.status, created.text).toBe(201);
+  return String(created.body.id);
+}
+
+/** A batch of unique codes of the discount that `discountOf` names, written as the system would. */
+async function codeBatchOf(merchant: Merchant, discountId: string): Promise<string> {
+  const decoded = decodeTypeId(ID_PREFIXES.discount, discountId);
+  if (!decoded.ok) throw new Error(`not a discount: ${discountId}`);
+  const batch = await system.query<{ id: Uuid }>(
+    `with known as (
+       select id from tenant.discount_code_batches where store_id = $1 and discount_id = $2 limit 1
+     ), made as (
+       insert into tenant.discount_code_batches (store_id, discount_id, prefix, created_at)
+       select $1, $2, '', now() where not exists (select 1 from known)
+       returning id
+     )
+     select id from known union all select id from made`,
+    [merchant.storeUuid, decoded.value],
+  );
+  const id = batch.rows[0]?.id;
+  if (id === undefined) throw new Error('no batch');
+  // The store's name in the code, so that a leak would show.
+  await system.query(
+    `insert into tenant.discount_codes (store_id, batch_id, discount_id, code)
+     values ($1, $2, $3, $4) on conflict do nothing`,
+    [merchant.storeUuid, id, decoded.value, `ONCE-${merchant.storeId}`],
+  );
+  return encodeTypeId(ID_PREFIXES.discountCodeBatch, id);
+}
+
+/** A role of the store's own, made again once a route has deleted it. */
+async function roleOf(merchant: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${merchant.storeId}/roles`;
+  const { cookie } = merchant;
+  const roles = await call('GET', path, { cookie });
+  const own = (roles.body.data as { id: string; kind: string }[]).find(
+    ({ kind }) => kind === 'custom',
+  );
+  if (own !== undefined) return own.id;
+  const created = await call('POST', path, {
+    cookie,
+    body: { name: 'Packer', permissions: ['orders:read'] },
+  });
   expect(created.status, created.text).toBe(201);
   return String(created.body.id);
 }
@@ -618,6 +669,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     [merchant.storeUuid, `stores/${merchant.storeUuid}/feeds/google.xml`],
   );
   const order = await orderOf(merchant);
+  const discountId = await discountOf(merchant);
   return {
     ...(await contentOf(merchant)),
     shippingZoneId,
@@ -627,7 +679,9 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     invoiceId: await billingInvoiceOf(merchant),
     deliveryOptionId: await deliveryOptionOf(merchant),
     documentType: 'packing_slip',
-    discountId: await discountOf(merchant),
+    discountId,
+    batchId: await codeBatchOf(merchant, discountId),
+    roleId: await roleOf(merchant),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',
     ...order,

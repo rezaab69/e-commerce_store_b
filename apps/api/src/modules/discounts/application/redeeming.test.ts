@@ -10,6 +10,7 @@ async function addDiscount(bed: DiscountTestbed, fields: Partial<Discount>): Pro
   const discount: Discount = {
     id: bed.ids.next(),
     code: 'TEN',
+    uniqueCodes: false,
     title: '',
     value: { kind: 'percentage', percentageBps: 1_000 },
     target: { type: 'order' },
@@ -130,7 +131,7 @@ describe('a cart’s codes', () => {
 /** A claim of the discount with this code, as the cart names it: by its identifier. */
 async function claim(bed: DiscountTestbed, code: string, basket: Basket, amount: Money) {
   const discount = await bed.repository.findByCode(code);
-  return bed.redemptions.claim([{ id: discount?.id ?? bed.ids.next(), amount }], basket);
+  return bed.redemptions.claim([{ id: discount?.id ?? bed.ids.next(), code, amount }], basket);
 }
 
 describe('claiming a use (P4.5.3)', () => {
@@ -287,7 +288,7 @@ describe('automatic discounts (DSC-003, DSC-005)', () => {
     const first = await addDiscount(bed, sale({ title: 'A' }));
     const second = await addDiscount(bed, sale({ title: 'B', usageLimit: 1 }));
     const amount = money(100, 'EUR');
-    const claims = [second, first].map(({ id }) => ({ id, amount }));
+    const claims = [second, first].map(({ id }) => ({ id, code: null, amount }));
     expect(await bed.redemptions.claim(claims, basketOf(bed))).toEqual({ ok: true, value: null });
     expect(await bed.redemptions.claim(claims, basketOf(bed))).toMatchObject(
       refusedFor('usage_limit_reached'),

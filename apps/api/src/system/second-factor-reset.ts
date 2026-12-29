@@ -13,7 +13,7 @@ import {
   type Result,
   type Uuid,
 } from '@sb/core';
-import { mfaRecoveryCodes, type RuntimeDatabase, sessions, userMfa, users } from '@sb/db';
+import { mfaRecoveryCodes, passkeys, type RuntimeDatabase, sessions, userMfa, users } from '@sb/db';
 import { and, eq, isNull } from 'drizzle-orm';
 
 import { accountEmailJob } from '../modules/identity/infrastructure/account-email-queue.ts';
@@ -60,8 +60,13 @@ export class SecondFactorReset {
         .delete(userMfa)
         .where(eq(userMfa.userId, user.id))
         .returning({ confirmedAt: userMfa.confirmedAt });
-      const [factor] = removed;
-      if (factor === undefined || factor.confirmedAt === null) {
+      // The passkeys go as well: they may be on the phone that was lost, and open it without a code.
+      const keys = await tx
+        .delete(passkeys)
+        .where(eq(passkeys.userId, user.id))
+        .returning({ id: passkeys.id });
+      const hadApp = removed[0] !== undefined && removed[0].confirmedAt !== null;
+      if (!hadApp && keys.length === 0) {
         return err(appError('conflict', 'This account has no second factor.'));
       }
       await tx.delete(mfaRecoveryCodes).where(eq(mfaRecoveryCodes.userId, user.id));

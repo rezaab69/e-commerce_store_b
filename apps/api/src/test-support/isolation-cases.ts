@@ -32,7 +32,8 @@ import { z } from 'zod';
  * page, a blog with an article, a redirect, and a domain; and a customer segment, and the token of
  * a marketing email's link; and a report, a product feed's channel, a language and a type of document,
  * the same in every store; and a draft order and a way to collect orders; and a field of the
- * merchant's own, and a review of the product by the order's shopper.
+ * merchant's own, and a review of the product by the order's shopper; and a role of the store's own,
+ * and a batch of unique codes of the discount.
  */
 const FIXTURE_IDENTIFIERS = [
   'storeId',
@@ -73,6 +74,8 @@ const FIXTURE_IDENTIFIERS = [
   'shippingRateId',
   'taxRateId',
   'discountId',
+  'batchId',
+  'roleId',
   'paymentProviderId',
   'code',
   'orderId',

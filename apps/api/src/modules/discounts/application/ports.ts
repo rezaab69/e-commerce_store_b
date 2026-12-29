@@ -30,8 +30,49 @@ export interface Redeemer {
 export interface Redemption extends Redeemer {
   readonly id: Uuid;
   readonly discountId: Uuid;
+  /** The unique code that gave it, if one did. */
+  readonly codeId: Uuid | null;
   /** What it takes off, in minor units. */
   readonly amount: number;
+}
+
+/** One code of a batch (DSC-007). */
+export interface UniqueCode {
+  readonly id: Uuid;
+  readonly discountId: Uuid;
+  /** As it was generated. */
+  readonly code: string;
+  /** The cart that used it, or is paying with it. */
+  readonly usedBy: Uuid | null;
+}
+
+export interface CodeBatch {
+  readonly id: Uuid;
+  readonly discountId: Uuid;
+  readonly prefix: string;
+  readonly createdAt: Date;
+}
+
+/** A batch with how many of its codes there are, and how many were used. */
+export type CountedBatch = CodeBatch & { readonly codes: number; readonly used: number };
+
+/** The unique codes of discounts (DSC-007). */
+export interface DiscountCodeRepository {
+  /** In upper or lower case. */
+  find(code: string): Promise<UniqueCode | null>;
+  countOf(discountId: Uuid): Promise<number>;
+  /** Leaves out codes that the store has already; how many it added. */
+  add(
+    batch: CodeBatch,
+    codes: readonly { readonly id: Uuid; readonly code: string }[],
+  ): Promise<number>;
+  insertBatch(batch: CodeBatch): Promise<void>;
+  /** Newest first. */
+  batches(discountId: Uuid): Promise<readonly CountedBatch[]>;
+  batch(discountId: Uuid, id: Uuid): Promise<CodeBatch | null>;
+  codesOf(batchId: Uuid): Promise<readonly UniqueCode[]>;
+  /** Deletes the codes nobody used, and the batch when none is left. */
+  withdraw(batchId: Uuid): Promise<void>;
 }
 
 export interface DiscountRepository {
@@ -90,6 +131,9 @@ export interface DiscountDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
   readonly discounts: () => DiscountRepository;
+  readonly codes: () => DiscountCodeRepository;
+  /** Random characters that nobody can guess, of the alphabet given. */
+  readonly random: (length: number, alphabet: string) => string;
   readonly catalog: DiscountCatalog;
   readonly audience: DiscountAudience;
 }

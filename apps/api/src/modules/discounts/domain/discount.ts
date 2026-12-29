@@ -44,8 +44,10 @@ export type Eligibility =
   | { readonly type: 'segments' | 'customers'; readonly ids: readonly Uuid[] };
 
 export interface DiscountFields {
-  /** Empty for an automatic discount. */
+  /** Empty for an automatic discount, and for one given by unique codes. */
   readonly code: string;
+  /** Given by the codes of its batches, each once (DSC-007). */
+  readonly uniqueCodes: boolean;
   readonly title: string;
   readonly value: DiscountValue;
   readonly target: DiscountTarget;
@@ -64,7 +66,10 @@ export interface DiscountFields {
 }
 
 /** One that applies without a code (DSC-003). */
-export const isAutomatic = ({ code }: Pick<DiscountFields, 'code'>): boolean => code === '';
+export const isAutomatic = ({
+  code,
+  uniqueCodes,
+}: Pick<DiscountFields, 'code' | 'uniqueCodes'>): boolean => code === '' && !uniqueCodes;
 
 export interface Discount extends DiscountFields {
   readonly id: Uuid;
@@ -110,6 +115,7 @@ export function valueOfParts(simple: SimpleValue, offer: Offer | null): Discount
 /** What the fields say that no discount can be. */
 export function discountIssues({
   code,
+  uniqueCodes,
   title,
   value,
   target,
@@ -121,7 +127,14 @@ export function discountIssues({
     issues.push({
       path: 'title',
       code: 'required',
-      message: 'An automatic discount needs a title, which shoppers read.',
+      message: 'A discount without a code of its own needs a title, which shoppers read.',
+    });
+  }
+  if (uniqueCodes && code !== '') {
+    issues.push({
+      path: 'code',
+      code: 'not_supported',
+      message: 'A discount with unique codes has none of its own.',
     });
   }
   if (value.kind === 'free_shipping' && target.type !== 'order') {
