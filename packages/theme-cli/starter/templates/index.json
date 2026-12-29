@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "hero": {
+      "type": "hero"
+    },
+    "products": {
+      "type": "featured-collection"
+    }
+  },
+  "order": ["hero", "products"]
+}

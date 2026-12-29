@@ -1,0 +1,126 @@
+{
+  "theme": {
+    "description": "A plain theme to start from: a home page, products, collections, a cart and a blog."
+  },
+  "general": {
+    "skip": "Skip to content",
+    "menu": "Main",
+    "footer": "Footer",
+    "account": "Account",
+    "copyright": "© {store}"
+  },
+  "policies": {
+    "refund": "Refund policy",
+    "privacy": "Privacy policy",
+    "terms": "Terms of service",
+    "shipping": "Shipping policy"
+  },
+  "hero": {
+    "welcome": "Welcome to {store}"
+  },
+  "product": {
+    "variant": "Variant",
+    "quantity": "Quantity",
+    "addToCart": "Add to cart",
+    "soldOut": "Sold out",
+    "added": "Added to your cart.",
+    "failed": "This could not be added to your cart."
+  },
+  "collection": {
+    "all": "Collections",
+    "featured": "Featured products",
+    "empty": "There are no products in this collection yet.",
+    "next": "More products"
+  },
+  "search": {
+    "title": "Search",
+    "label": "Search the store",
+    "submit": "Search",
+    "results": "{count, plural, one {# result} other {# results}} for “{query}”",
+    "unavailable": "Search is unavailable for a moment. Please try again shortly."
+  },
+  "blog": {
+    "older": "Older articles",
+    "backTo": "Back to {blog}"
+  },
+  "cart": {
+    "title": "Cart",
+    "loading": "Loading your cart…",
+    "unavailable": "Your cart is unavailable for a moment.",
+    "empty": "Your cart is empty.",
+    "remove": "Remove",
+    "total": "Total",
+    "checkout": "Check out"
+  },
+  "password": {
+    "text": "We are getting the store ready. Come back soon.",
+    "label": "Password",
+    "enter": "Enter the store",
+    "wrong": "That password is not right. Try again."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "home": "Go to the home page"
+  },
+  "settings": {
+    "logo": "Logo",
+    "favicon": "Favicon",
+    "socialImage": "Social image",
+    "colorBackground": "Background",
+    "colorSurface": "Surface",
+    "colorText": "Text",
+    "colorAccent": "Accent",
+    "colorAccentText": "Text on accent",
+    "fontBody": "Text font",
+    "pageWidth": "Page width",
+    "customCss": "Custom CSS",
+    "menu": "Menu",
+    "heading": "Heading",
+    "text": "Text",
+    "image": "Image",
+    "buttonLabel": "Button label",
+    "buttonLink": "Button link",
+    "colorScheme": "Color scheme",
+    "collection": "Collection",
+    "count": "Products to show"
+  },
+  "groups": {
+    "brand": "Brand",
+    "colors": "Colors",
+    "typography": "Typography",
+    "layout": "Layout",
+    "advanced": "Custom code"
+  },
+  "colorSchemes": {
+    "default": "Default",
+    "surface": "Surface",
+    "inverse": "Inverse",
+    "accent": "Accent"
+  },
+  "stylePresets": {
+    "plain": "Plain",
+    "night": "Night",
+    "paper": "Paper"
+  },
+  "sections": {
+    "header": "Header",
+    "footer": "Footer",
+    "hero": "Banner",
+    "featuredCollection": "Featured collection",
+    "collectionMain": "Collection",
+    "collectionList": "All collections",
+    "productMain": "Product",
+    "searchMain": "Search",
+    "pageMain": "Page",
+    "blogMain": "Blog",
+    "articleMain": "Article",
+    "cartMain": "Cart",
+    "passwordMain": "Password",
+    "notFoundMain": "Page not found"
+  },
+  "placeholders": {
+    "heroHeading": "Say what makes your store special",
+    "heroText": "One or two sentences that tell shoppers why they are in the right place.",
+    "newArrivals": "New arrivals"
+  }
+}

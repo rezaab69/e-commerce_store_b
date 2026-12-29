@@ -13,6 +13,7 @@ apps/platform-admin/src/routeTree.gen.ts
 
 # Written by sb-theme-manifest, whose --check compares the file byte for byte.
 themes/*/manifest.json
+packages/theme-cli/starter/manifest.json
 
 # Written by apps/storefront/scripts/fonts.ts; a test compares it with the font packages.
 apps/storefront/src/fonts/faces.json

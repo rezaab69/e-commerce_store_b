@@ -45,6 +45,7 @@
     "@sb/theme-atelier": "workspace:*",
     "@sb/theme-base": "workspace:*",
     "@sb/theme-bazaar": "workspace:*",
+    "@sb/theme-check": "workspace:*",
     "@sb/theme-sdk": "workspace:*",
     "@scalar/fastify-api-reference": "catalog:",
     "bidi-js": "catalog:",
@@ -71,6 +72,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@sb/theme-cli": "workspace:*",
     "@nestjs/testing": "catalog:",
     "@sb/testing": "workspace:*",
     "@types/fontkit": "catalog:",

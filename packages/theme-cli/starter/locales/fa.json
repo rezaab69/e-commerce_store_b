@@ -1,0 +1,126 @@
+{
+  "theme": {
+    "description": "پوسته‌ای ساده برای شروع: صفحهٔ نخست، محصول‌ها، دسته‌ها، سبد خرید و وبلاگ."
+  },
+  "general": {
+    "skip": "رفتن به محتوا",
+    "menu": "منوی اصلی",
+    "footer": "پاصفحه",
+    "account": "حساب کاربری",
+    "copyright": "© {store}"
+  },
+  "policies": {
+    "refund": "شرایط بازگشت کالا",
+    "privacy": "حریم خصوصی",
+    "terms": "شرایط استفاده",
+    "shipping": "شرایط ارسال"
+  },
+  "hero": {
+    "welcome": "به {store} خوش آمدید"
+  },
+  "product": {
+    "variant": "نوع",
+    "quantity": "تعداد",
+    "addToCart": "افزودن به سبد خرید",
+    "soldOut": "ناموجود",
+    "added": "به سبد خرید افزوده شد.",
+    "failed": "به سبد خرید افزوده نشد."
+  },
+  "collection": {
+    "all": "دسته‌ها",
+    "featured": "محصول‌های برگزیده",
+    "empty": "هنوز محصولی در این دسته نیست.",
+    "next": "محصول‌های بیشتر"
+  },
+  "search": {
+    "title": "جست‌وجو",
+    "label": "جست‌وجو در فروشگاه",
+    "submit": "جست‌وجو",
+    "results": "{count, plural, one {# نتیجه} other {# نتیجه}} برای «{query}»",
+    "unavailable": "جست‌وجو برای لحظاتی در دسترس نیست. کمی بعد دوباره تلاش کنید."
+  },
+  "blog": {
+    "older": "نوشته‌های قدیمی‌تر",
+    "backTo": "بازگشت به {blog}"
+  },
+  "cart": {
+    "title": "سبد خرید",
+    "loading": "در حال بارگذاری سبد خرید…",
+    "unavailable": "سبد خرید برای لحظاتی در دسترس نیست.",
+    "empty": "سبد خرید شما خالی است.",
+    "remove": "حذف",
+    "total": "مبلغ کل",
+    "checkout": "تسویه حساب"
+  },
+  "password": {
+    "text": "فروشگاه را آماده می‌کنیم. به‌زودی دوباره سر بزنید.",
+    "label": "رمز عبور",
+    "enter": "ورود به فروشگاه",
+    "wrong": "رمز عبور درست نیست. دوباره تلاش کنید."
+  },
+  "notFound": {
+    "title": "صفحه پیدا نشد",
+    "home": "رفتن به صفحهٔ نخست"
+  },
+  "settings": {
+    "logo": "نشان",
+    "favicon": "نمادک",
+    "socialImage": "تصویر شبکه‌های اجتماعی",
+    "colorBackground": "پس‌زمینه",
+    "colorSurface": "سطح",
+    "colorText": "متن",
+    "colorAccent": "رنگ تأکید",
+    "colorAccentText": "متن روی رنگ تأکید",
+    "fontBody": "قلم متن",
+    "pageWidth": "عرض صفحه",
+    "customCss": "CSS دلخواه",
+    "menu": "منو",
+    "heading": "عنوان",
+    "text": "متن",
+    "image": "تصویر",
+    "buttonLabel": "متن دکمه",
+    "buttonLink": "پیوند دکمه",
+    "colorScheme": "ترکیب رنگ",
+    "collection": "دسته",
+    "count": "تعداد محصول"
+  },
+  "groups": {
+    "brand": "برند",
+    "colors": "رنگ‌ها",
+    "typography": "نوشتار",
+    "layout": "چیدمان",
+    "advanced": "کد دلخواه"
+  },
+  "colorSchemes": {
+    "default": "پیش‌فرض",
+    "surface": "سطح",
+    "inverse": "وارونه",
+    "accent": "تأکید"
+  },
+  "stylePresets": {
+    "plain": "ساده",
+    "night": "شب",
+    "paper": "کاغذ"
+  },
+  "sections": {
+    "header": "سربرگ",
+    "footer": "پاصفحه",
+    "hero": "بنر",
+    "featuredCollection": "دستهٔ برگزیده",
+    "collectionMain": "دسته",
+    "collectionList": "همهٔ دسته‌ها",
+    "productMain": "محصول",
+    "searchMain": "جست‌وجو",
+    "pageMain": "صفحه",
+    "blogMain": "وبلاگ",
+    "articleMain": "نوشته",
+    "cartMain": "سبد خرید",
+    "passwordMain": "رمز عبور",
+    "notFoundMain": "صفحه پیدا نشد"
+  },
+  "placeholders": {
+    "heroHeading": "بگویید چه چیزی فروشگاه شما را خاص می‌کند",
+    "heroText": "یکی دو جمله که به خریدار بگوید جای درستی آمده است.",
+    "newArrivals": "تازه‌ها"
+  }
+}

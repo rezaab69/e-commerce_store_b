@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "page-main"
+    }
+  },
+  "order": ["main"]
+}

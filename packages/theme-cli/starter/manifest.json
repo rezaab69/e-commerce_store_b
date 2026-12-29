@@ -1,0 +1,428 @@
+{
+  "manifestVersion": 1,
+  "name": "starter",
+  "version": "1.0.0",
+  "major": 1,
+  "settings": {
+    "logo": {
+      "kind": "image",
+      "label": "settings.logo",
+      "group": "brand"
+    },
+    "favicon": {
+      "kind": "image",
+      "label": "settings.favicon",
+      "group": "brand"
+    },
+    "socialImage": {
+      "kind": "image",
+      "label": "settings.socialImage",
+      "group": "brand"
+    },
+    "colorBackground": {
+      "kind": "color",
+      "label": "settings.colorBackground",
+      "group": "colors",
+      "default": "#ffffff"
+    },
+    "colorSurface": {
+      "kind": "color",
+      "label": "settings.colorSurface",
+      "group": "colors",
+      "default": "#f4f4f5"
+    },
+    "colorText": {
+      "kind": "color",
+      "label": "settings.colorText",
+      "group": "colors",
+      "default": "#18181b",
+      "contrastWith": [
+        "colorBackground",
+        "colorSurface"
+      ]
+    },
+    "colorAccent": {
+      "kind": "color",
+      "label": "settings.colorAccent",
+      "group": "colors",
+      "default": "#115e59"
+    },
+    "colorAccentText": {
+      "kind": "color",
+      "label": "settings.colorAccentText",
+      "group": "colors",
+      "default": "#ffffff",
+      "contrastWith": [
+        "colorAccent"
+      ]
+    },
+    "fontBody": {
+      "kind": "font",
+      "label": "settings.fontBody",
+      "group": "typography",
+      "default": "system-sans"
+    },
+    "pageWidth": {
+      "kind": "range",
+      "label": "settings.pageWidth",
+      "group": "layout",
+      "min": 60,
+      "max": 120,
+      "step": 10,
+      "unit": "rem",
+      "default": 80
+    },
+    "customCss": {
+      "kind": "css",
+      "label": "settings.customCss",
+      "group": "advanced",
+      "maxLength": 50000
+    }
+  },
+  "stylePresets": [
+    {
+      "name": "stylePresets.plain",
+      "settings": {}
+    },
+    {
+      "name": "stylePresets.night",
+      "settings": {
+        "colorBackground": "#18181b",
+        "colorSurface": "#27272a",
+        "colorText": "#fafafa",
+        "colorAccent": "#fcd34d",
+        "colorAccentText": "#18181b"
+      }
+    },
+    {
+      "name": "stylePresets.paper",
+      "settings": {
+        "colorBackground": "#fffdf7",
+        "colorSurface": "#f1ece0",
+        "colorText": "#2b2622",
+        "colorAccent": "#9f1239",
+        "fontBody": "source-serif-4"
+      }
+    }
+  ],
+  "colorSchemes": [
+    "default",
+    "surface",
+    "inverse",
+    "accent"
+  ],
+  "sections": {
+    "header": {
+      "name": "sections.header",
+      "settings": {
+        "menu": {
+          "kind": "menu",
+          "label": "settings.menu"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "group.header"
+      ],
+      "presets": [],
+      "loader": true
+    },
+    "footer": {
+      "name": "sections.footer",
+      "settings": {
+        "menu": {
+          "kind": "menu",
+          "label": "settings.menu"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "group.footer"
+      ],
+      "presets": [],
+      "loader": true
+    },
+    "hero": {
+      "name": "sections.hero",
+      "category": "banners",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "text": {
+          "kind": "textarea",
+          "label": "settings.text",
+          "maxLength": 500
+        },
+        "image": {
+          "kind": "image",
+          "label": "settings.image"
+        },
+        "buttonLabel": {
+          "kind": "text",
+          "label": "settings.buttonLabel",
+          "maxLength": 40
+        },
+        "buttonLink": {
+          "kind": "link",
+          "label": "settings.buttonLink"
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "surface"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": null,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.hero",
+          "settings": {
+            "heading": "placeholders.heroHeading",
+            "text": "placeholders.heroText"
+          },
+          "blocks": []
+        }
+      ],
+      "loader": false
+    },
+    "featured-collection": {
+      "name": "sections.featuredCollection",
+      "category": "products",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "collection": {
+          "kind": "collection",
+          "label": "settings.collection"
+        },
+        "count": {
+          "kind": "range",
+          "label": "settings.count",
+          "min": 2,
+          "max": 12,
+          "step": 1,
+          "default": 4
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": null,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.featuredCollection",
+          "settings": {
+            "heading": "placeholders.newArrivals"
+          },
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "collection-main": {
+      "name": "sections.collectionMain",
+      "settings": {
+        "count": {
+          "kind": "range",
+          "label": "settings.count",
+          "min": 4,
+          "max": 48,
+          "step": 4,
+          "default": 24
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "collection"
+      ],
+      "presets": [
+        {
+          "name": "sections.collectionMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "collection-list": {
+      "name": "sections.collectionList",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "list-collections"
+      ],
+      "presets": [
+        {
+          "name": "sections.collectionList",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "product-main": {
+      "name": "sections.productMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "product"
+      ],
+      "presets": [
+        {
+          "name": "sections.productMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "search-main": {
+      "name": "sections.searchMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "search"
+      ],
+      "presets": [
+        {
+          "name": "sections.searchMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "page-main": {
+      "name": "sections.pageMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "page",
+        "policy"
+      ],
+      "presets": [
+        {
+          "name": "sections.pageMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "blog-main": {
+      "name": "sections.blogMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "blog"
+      ],
+      "presets": [
+        {
+          "name": "sections.blogMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "article-main": {
+      "name": "sections.articleMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "article"
+      ],
+      "presets": [
+        {
+          "name": "sections.articleMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
+    "cart-main": {
+      "name": "sections.cartMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "cart"
+      ],
+      "presets": [
+        {
+          "name": "sections.cartMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
+    },
+    "password-main": {
+      "name": "sections.passwordMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "password"
+      ],
+      "presets": [
+        {
+          "name": "sections.passwordMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
+    },
+    "not-found-main": {
+      "name": "sections.notFoundMain",
+      "settings": {},
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 1,
+      "templates": [
+        "404"
+      ],
+      "presets": [
+        {
+          "name": "sections.notFoundMain",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
+    }
+  },
+  "blocks": {},
+  "migrations": []
+}

@@ -1,0 +1,44 @@
+{
+  "name": "@sb/theme-cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "`sb-theme`, the command-line tool for theme developers (THM-016): starts a theme, shows it in a browser with sample data or a store's, checks it, and submits it.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "bin": {
+    "sb-theme": "./src/cli.ts"
+  },
+  "scripts": {
+    "lint": "eslint . && sb-theme check starter",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/api-client": "workspace:*",
+    "@sb/contracts": "workspace:*",
+    "@sb/core": "workspace:*",
+    "@sb/i18n": "workspace:*",
+    "@sb/pricing": "workspace:*",
+    "@sb/theme-check": "workspace:*",
+    "@sb/theme-sdk": "workspace:*",
+    "@vitejs/plugin-react": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "use-intl": "catalog:",
+    "vite": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@sb/theme-base": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
