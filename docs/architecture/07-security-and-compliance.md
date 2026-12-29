@@ -77,7 +77,7 @@ The threat model is reviewed at the start of every phase that adds a new surface
 | MFA per organization | Its owners and admins, who need a second factor themselves, can require one: the organization's stores then answer `mfa_enrollment_required` to anyone without, and show nothing. The account itself still opens, so that one can be set up |
 | External sign-in (P7-WP5) | One OpenID Connect provider of the platform's choice (`OIDC_*`): authorization code with PKCE, `state` and `nonce`, tied to the browser by a cookie of ten minutes. Accounts are linked by the provider's `sub`, the first time by an address the provider has verified. When the account's own address was never verified, linking replaces its password, ends its sessions and removes its second factor, since a stranger may have made it. A second factor set up here is asked for as well |
 | Sign-in history and new browsers | Every attempt on an account is kept for 90 days for its owner. A browser is known by a random cookie of 180 days (stored hashed); signing in from an unknown one, and changes to the second factor, are told by email |
-| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, making, changing and rotating API tokens, and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found. Revoking an API token asks for none, and works in a store that is out of service, so that stopping a leak never waits |
+| Step-up | Payment settings, changes of a member's role (ownership among them), store closure, making, changing and rotating API tokens, letting an app into a store, and changes to MFA and external accounts require authentication within the last 15 minutes: the code for accounts with MFA, for which the password is not enough, else the password. A route says so with `stepUp` in its contract. It is asked only after the permission was found. Revoking an API token asks for none, and works in a store that is out of service, so that stopping a leak never waits |
 | Abuse protection | Rate limits per IP and per account; progressive delay; bot challenge after repeated failures |
 
 ### 5.2 Shoppers
@@ -162,6 +162,16 @@ The contact form and the newsletter (P5-WP6) take a burst of 5 and then 10 an ho
 ### 6.7 Errors and logs
 
 Error responses carry a stable code and a request identifier — never stack traces, queries, or anything about another store. Logs are structured; a redaction list removes secrets and personal data, and tests prove it. Errors in logs and error reports are serialized through an allow-list of fields, without the values drivers attach to them (query parameters, row values, command arguments). Exported traces carry no query strings, and error reports no request or user data (infrastructure §8).
+
+### 6.8 Apps (P8-WP3)
+
+[ADR-027](../adr/0027-apps-are-oauth-clients-installed-per-store.md) holds the design; these are its guarantees.
+
+- **Consent.** Only a person with `apps:manage` and a fresh proof lets an app in, sees who made it and what it may do, and cannot give what they do not hold themselves. The browser goes to an address the app registered, exactly as registered, or nowhere: a request with another address is refused on our page.
+- **Tokens.** Codes last a minute and work once; the exchange needs the client secret and the PKCE verifier. Access tokens last an hour. A refresh token is replaced at every use, and one that comes back later ends every token of the installation, since somebody else has it. The database holds hashes only.
+- **Limits at every request.** What an app may do is what the store agreed to *and* what the app is registered for at that moment. Uninstalling, deleting the app and taking a permission away hold at once. Routes for people only stay closed to it.
+- **Its page in the admin** is a sandboxed frame of another origin that cannot move the admin's window. The bridge (`@sb/contracts/app-bridge`) answers only that frame at that origin, checks the shape of every message, shows messages under the app's name, and moves only within the store's admin. The page learns who is there from a token signed for the app that lasts a minute.
+- **Events** go through the hardened fetcher (§6.5). The app is told when it is uninstalled, and has to delete what it holds of the store.
 
 ## 7. Authorization and tenant isolation
 

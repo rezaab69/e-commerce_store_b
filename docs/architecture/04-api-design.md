@@ -9,11 +9,12 @@ The APIs are the product's primary interface: the admin and the storefront are o
 | Surface | Base path | Consumers | Authentication | First ships |
 | --- | --- | --- | --- | --- |
 | **Auth API** | `/auth/v1` | Admin app | None, then session cookie | P1 |
-| **Admin API** | `/admin/v1` | Admin app; merchants' programs; third-party apps (P8) | Session cookie; API token; OAuth (P8) | P1 |
+| **Admin API** | `/admin/v1` | Admin app; merchants' programs; apps (P8-WP3) | Session cookie; API token; access token of an app | P1 |
+| **OAuth API** | `/oauth/v1` | Servers of apps | The client secret of the app | P8 (P8-WP3) |
 | **Storefront API** | `/storefront/v1` | First-party storefront server; headless storefronts | Service token (first-party); publishable key (headless); cart and customer tokens | P3 |
 | **Platform API** | `/platform/v1` | Platform console | Staff session with a second factor, in a cookie of its own; a staff role per route (security §13) | P7 |
 | **Inbound webhooks** | `/webhooks/{kind}/{provider}/…` | Payment, billing and domain providers | Provider signature | P4 |
-| **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 (merchants' own since P8-WP2) |
+| **Outbound webhooks** | Merchant or app endpoints | Third parties | Platform signature | P8 (merchants' own since P8-WP2, apps' since P8-WP3) |
 
 All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browsers on store domains never call it directly: the storefront server acts as their backend-for-frontend, so shopper cookies stay first-party on the store's own domain.
 
@@ -21,7 +22,7 @@ All surfaces are served by the `api` process at `api.<PLATFORM_DOMAIN>`. Browser
 
 | Topic | Rule |
 | --- | --- |
-| Style | REST over HTTPS; JSON request and response bodies only (other bodies answer `415`), at most 1 MiB; UTF-8 |
+| Style | REST over HTTPS; JSON request and response bodies only (other bodies answer `415`; the OAuth API takes forms, as RFC 6749 asks), at most 1 MiB; UTF-8 |
 | Resources | Plural nouns; nesting only for true ownership (`/orders/{id}/refunds`); actions that are not CRUD are sub-resources named by verb (`/orders/{id}/cancel`) |
 | Methods | `GET` read · `POST` create or act · `PATCH` partial update · `PUT` full replacement of a document (templates, settings) · `DELETE` remove |
 | Field names | `camelCase` in JSON (database columns are `snake_case`) |
@@ -67,7 +68,8 @@ A build check fails if a controller route has no contract, a contract has no han
 | **Headless storefront** | `X-Publishable-Key`: a key identifying the store (safe to expose in a browser), limited to chosen origins if the merchant wants, plus cart and customer tokens returned by the API |
 | **Shopper** | Customer session token issued after one-time email code verification; valid for one store only |
 | **API token** (P8-WP1) | `Authorization: Bearer sbt_…`: a token of one store, limited to chosen permissions, rotated with an overlap ([ADR-026](../adr/0026-api-tokens-belong-to-the-store.md)). It opens the Admin API's routes of that store, except those whose permission is for people only (`PERSON_ONLY_PERMISSIONS`) that ask for a fresh proof (`stepUp`), or that are about the person who calls (`personOnly`). Together with a session cookie, unknown, expired, revoked or of another store it answers `401`; on a route for people, `403`; when the plan lacks `api.access`, `403 plan_limit_exceeded` |
-| **App** (P8) | OAuth 2.0 authorization code with PKCE; access tokens carry granted scopes |
+| **App** (P8-WP3) | OAuth 2.0 authorization code with PKCE (S256 only) and a client secret ([ADR-027](../adr/0027-apps-are-oauth-clients-installed-per-store.md)). Someone who may manage apps agrees at the admin's `/apps/authorize`; the app exchanges the code at `POST /oauth/v1/token`. `Authorization: Bearer sba_…` lasts an hour and opens what an API token opens, within what the store agreed to and the app is registered for now. The refresh token is replaced at every use |
+| **An app's page in the admin** (P8-WP3) | The page asks the admin for a session token: a JWT signed with the client secret, valid for a minute, naming the store and the person. It opens nothing at the platform: the app's own server checks it |
 | **Platform staff** (P7) | Separate session realm on a separate origin; single sign-on and MFA mandatory |
 | **Provider webhooks** | Signature verification with the secret of the matching provider configuration; raw body preserved for verification |
 
@@ -203,7 +205,8 @@ Token-bucket limits in Valkey, per store and per client, with standard headers o
 | Surface | Initial limit (tuned from production data) |
 | --- | --- |
 | Auth API | 20 requests/s per client, burst 40, for every request; besides, 5 attempts per minute per IP and per account on sign-up, sign-in and password resets, with progressive delay (identity module) |
-| Admin API | 20 requests/s per store per client, burst 40. Each API token is a client of its own; one that is not known counts per IP address (P8-WP1) |
+| Admin API | 20 requests/s per store per client, burst 40. Each API token and each installed app is a client of its own; one that is not known counts per IP address (P8-WP1) |
+| OAuth API | 20 requests/s per client address, burst 100 (P8-WP3) |
 | Storefront API — headless | 50 requests/s per store per IP, burst 100; requests without a known credential count per IP alone, so made-up keys share one bucket |
 | Storefront API — first-party server | What the storefront sends for one shopper, whose address it names (`X-Shopper-Ip`): 50 requests/s per store per address, burst 100. Pages it renders are not limited. Needs `TRUST_PROXY_HOPS` on the storefront; without it no address is named (P0-WP8) |
 | Attempts to pay or to order through the storefront | 1 a second per store per shopper's address, burst 60, on top of the others: loose enough for many shoppers behind one mobile network's address |
@@ -317,7 +320,9 @@ Store level — all under `/stores/{storeId}`:
 | `POST /exports/store-data` · `POST /customers/{id}/erase` · `POST /close` | Compliance and lifecycle | P7 |
 | `GET, POST /api-tokens` · `PATCH, DELETE /api-tokens/{id}` · `POST /api-tokens/{id}/rotate` · `GET /api-tokens/{id}/usage` | A store's API tokens (`apps:manage`; API-004, P8-WP1), at most 25 in use. Making, changing and rotating one ask for a fresh proof; the secret is in the answer once. `rotate` takes how many hours the secret before goes on working (0 to 168; 24 unless given). `usage` counts requests by day and operation, up to 90 days back, and marks deprecated operations | P8 |
 | `GET, POST /webhooks` · `PATCH, DELETE /webhooks/{id}` · `POST /webhooks/{id}/rotate-secret` · `POST /webhooks/{id}/test` · `GET /webhooks/{id}/deliveries?status=` · `GET /webhooks/{id}/deliveries/{id}` · `POST /webhooks/{id}/deliveries/{id}/replay` | A store's webhooks (`apps:manage`, by a person; API-005, P8-WP2), at most 20, and their delivery log of 30 days. Creating, changing and a new secret ask for a fresh proof; the secret is in the answer once. Nobody has events sent, or reads a delivery's payload, whose data they may not read | P8 |
-| `/apps` | Extensibility | P8 |
+| `GET /app-installations` · `DELETE /app-installations/{id}` · `POST /app-installations/{id}/session-token` | The apps of a store (API-006, P8-WP3): everybody who works there sees them (`store:read`), `apps:manage` uninstalls. A session token for an app's page goes to people who may do all that the app may | P8 |
+| `GET, POST /app-authorizations` | What an app asks for, and agreeing to it (`apps:manage`, by a person with a fresh proof). Answers where the browser goes next | P8 |
+| `GET, PUT /organizations/{orgId}/partner` · `GET, POST /organizations/{orgId}/apps` · `PATCH, DELETE /organizations/{orgId}/apps/{id}` · `POST /organizations/{orgId}/apps/{id}/rotate-secret` | Outside every store, for owners and admins of an organization: its partner profile and the apps it makes, at most 50. The client secret is in the answer once | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`
 
@@ -430,6 +435,7 @@ Defined so far: `store.created` v1 (`storeId`, `organizationId`, `handle`) and `
 | `customer.created` · `customer.updated` | Customer changes | Segments, analytics |
 | `subscription.changed` | Plan or billing status changes | Entitlements cache, store lifecycle |
 | `webhook.disabled` | A webhook failed for seven days and was switched off (`webhookId`, `name`, `host`, `failingSince`; since P8-WP2) | The email to the store's owners |
+| `app.installed` · `app.uninstalled` | A store agreed to an app for the first time, or it was uninstalled (P8-WP3) | The `webhooks` module, which sends the app its events and tells it that it is gone |
 | `bulk_job.finished` | Import or export completes (not emitted yet: it joins with its first consumer) | Notifications |
 
 ### 11.3 Outbound webhook delivery (P8)
@@ -444,6 +450,7 @@ Built in P8-WP2 by the `webhooks` module. The guide for whoever writes a receive
 - A new secret signs from the first moment, and the one before it for 24 hours more; until then the header has two `v1`.
 - The log keeps each delivery for 30 days with its attempts, the status and the time of the last answer, and the body. What failed for good stays there and can be sent again: a replay is a new delivery with the same event identifier and body. A test (`webhook.test`) is tried once and says nothing about the endpoint's health.
 - A plan without `api.access` sends nothing new, and neither does a webhook that is off: the event is not kept for later.
+- **Apps** (P8-WP3) have one address and one list of topics for all stores, which their registration names; deliveries are signed with the client secret. Merchants do not see these webhooks, they do not count among the 20, and failing never switches them off. An app hears only of events whose data the store let it read. `app.uninstalled` is the last thing it hears of a store. A partner's app needs no `api.access` in the store's plan; a custom app does.
 - Destinations must be public HTTPS addresses; private and link-local ranges are refused (see [Security §6](07-security-and-compliance.md#6-application-security-controls)).
 
 ## 12. OpenAPI and SDKs
