@@ -79,6 +79,7 @@ export {
   type EditableAttributes,
   editableAttributes,
 } from './primitives/editor.tsx';
+export { AppBlock, type AppBlockProps } from './primitives/app-block.tsx';
 export { currentStore, type StoreInfo, storeMoney, themeSettings } from './primitives/context.ts';
 export { CustomHtml, type CustomHtmlProps } from './primitives/custom-html.tsx';
 export { Form, type FormProps } from './primitives/form.tsx';

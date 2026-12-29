@@ -57,6 +57,7 @@ export function styleValue(
     case 'image':
     case 'video_url':
     case 'link':
+    case 'app_block':
     case 'product':
     case 'collection':
     case 'page':

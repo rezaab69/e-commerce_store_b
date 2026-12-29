@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "base",
-  "version": "1.14.0",
+  "version": "1.15.0",
   "major": 1,
   "settings": {
     "logo": {
@@ -1463,6 +1463,39 @@
       ],
       "loader": false
     },
+    "app-block": {
+      "name": "sections.appBlock.name",
+      "category": "advanced",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "block": {
+          "kind": "app_block",
+          "label": "settings.appBlock",
+          "info": "settings.appBlockInfo"
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "default"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 5,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.appBlock.name",
+          "settings": {},
+          "blocks": []
+        }
+      ],
+      "loader": false
+    },
     "product-main": {
       "name": "sections.productMain.name",
       "settings": {
@@ -1494,7 +1527,8 @@
         "quantity",
         "buy-buttons",
         "description",
-        "text"
+        "text",
+        "app"
       ],
       "maxBlocks": 12,
       "maxPerTemplate": 1,
@@ -2140,6 +2174,17 @@
       "name": "blocks.description.name",
       "settings": {},
       "limit": 1
+    },
+    "app": {
+      "name": "blocks.app.name",
+      "settings": {
+        "block": {
+          "kind": "app_block",
+          "label": "settings.appBlock",
+          "info": "settings.appBlockInfo"
+        }
+      },
+      "limit": null
     }
   },
   "migrations": []

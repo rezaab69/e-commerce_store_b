@@ -73,6 +73,7 @@ describe('setting builders', () => {
     expect(s.image({ label: 'I' }).kind).toBe('image');
     expect(s.videoUrl({ label: 'V' }).kind).toBe('video_url');
     expect(s.link({ label: 'L' }).kind).toBe('link');
+    expect(s.appBlock({ label: 'B' }).kind).toBe('app_block');
     expect(
       [s.product, s.collection, s.page, s.blog, s.menu].map((build) => build({ label: 'R' }).kind),
     ).toEqual(['product', 'collection', 'page', 'blog', 'menu']);
@@ -109,6 +110,7 @@ describe('setting descriptors and the contracts', () => {
       s.menu({ label: 'a' }),
       s.productList({ label: 'a' }),
       s.collectionList({ label: 'a', max: 4 }),
+      s.appBlock({ label: 'a' }),
     ];
 
     expect(declared.map(({ kind }) => kind).toSorted()).toEqual([...SETTING_KINDS].toSorted());

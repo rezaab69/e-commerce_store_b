@@ -1,4 +1,5 @@
 import {
+  AppBlock,
   Block,
   css,
   defineBlock,
@@ -14,6 +15,7 @@ import {
 } from '@sb/theme-sdk';
 import type { JSX, ReactNode } from 'react';
 
+import { appBlock } from '../blocks/app.ts';
 import { textBlock } from '../blocks/text.ts';
 import {
   BuyFields,
@@ -138,7 +140,7 @@ export const productMain = defineSection({
   name: 'sections.productMain.name',
   templates: ['product'],
   maxPerTemplate: 1,
-  blocks: [title, price, variantPicker, quantity, buyButtons, description, textBlock],
+  blocks: [title, price, variantPicker, quantity, buyButtons, description, textBlock, appBlock],
   maxBlocks: 12,
   settings: {
     galleryLayout: s.select({
@@ -288,6 +290,12 @@ export const productMain = defineSection({
                           </h2>
                         )}
                         <RichText html={block.settings.body} className="rte" setting="body" />
+                      </Block>
+                    );
+                  case 'app':
+                    return (
+                      <Block key={block.id} block={block}>
+                        <AppBlock block={block.settings.block} />
                       </Block>
                     );
                 }

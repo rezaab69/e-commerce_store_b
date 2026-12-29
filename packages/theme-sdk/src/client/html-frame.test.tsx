@@ -3,7 +3,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HtmlFrame } from './html-frame.tsx';
+import { AppFrame, HtmlFrame } from './html-frame.tsx';
 
 const frame = () => screen.getByTitle<HTMLIFrameElement>('A booking form');
 
@@ -58,5 +58,21 @@ describe('HtmlFrame', () => {
   it('leaves clicks to the section in the editor’s preview', () => {
     render(<HtmlFrame html="<p>Hello</p>" title="A booking form" inPreview />);
     expect(frame().style.pointerEvents).toBe('none');
+  });
+});
+
+describe('AppFrame (ADR-030)', () => {
+  afterEach(cleanup);
+
+  it('shows the app’s address apart from the page, as high as it says', () => {
+    render(<AppFrame src="https://app.example.com/block" title="A booking form" inPreview />);
+    expect(frame().getAttribute('src')).toBe('https://app.example.com/block');
+    expect(frame().hasAttribute('srcdoc')).toBe(false);
+    expect(frame().getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(frame().getAttribute('sandbox')).not.toContain('top-navigation');
+    tell({ type: 'sb-html-height', height: 90 });
+    expect(frame().style.blockSize).toBe('0px');
+    tell({ type: 'sb-app-height', height: 90 });
+    expect(frame().style.blockSize).toBe('90px');
   });
 });

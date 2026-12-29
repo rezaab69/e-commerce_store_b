@@ -37,6 +37,7 @@ export const SAMPLE_STORE: StoreInfo = {
   name: 'Lamp Works',
   customerAccounts: true,
   policies: SAMPLE.policies,
+  appBlocks: SAMPLE.appBlocks,
 };
 
 type Translate = (key: string, values?: object) => string;

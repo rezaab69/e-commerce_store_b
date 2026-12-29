@@ -44,6 +44,15 @@ export interface StoreInfo {
   readonly customerAccounts: boolean;
   /** The policies the store has written, at `/policies/{type}`, in the order to link to them. */
   readonly policies: readonly PolicyType[];
+  /** The blocks of the store's apps, with their addresses for this page; `AppBlock` shows them. */
+  readonly appBlocks?: readonly AppBlockInfo[];
+}
+
+interface AppBlockInfo {
+  /** `<app id>/<handle>`, as an `app_block` setting holds it. */
+  readonly id: string;
+  readonly name: string;
+  readonly url: string;
 }
 
 let current: (() => RenderContext) | null = null;

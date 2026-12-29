@@ -1,6 +1,7 @@
 // Every section of the theme but the header, for the other first-party themes too: they share these
 // and add their own (P5.8.2).
 import { announcementBar } from './sections/announcement-bar.tsx';
+import { appBlockSection } from './sections/app-block.tsx';
 import { blogPosts } from './sections/blog-posts.tsx';
 import { collectionBanner } from './sections/collection-banner.tsx';
 import { collectionGrid } from './sections/collection-grid.tsx';
@@ -56,6 +57,7 @@ export const sharedSections = [
   contactForm,
   newsletter,
   customHtml,
+  appBlockSection,
   productMain,
   productReviews,
   productRecommendations,

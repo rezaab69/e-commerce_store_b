@@ -68,6 +68,8 @@ const HEX_COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const TOKEN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 /** An instant in UTC, to the second or the millisecond. */
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
+/** An app and the handle of one of its blocks (ADR-030). */
+const APP_BLOCK = /^app_[0-7][0-9a-hjkmnp-tv-z]{25}\/[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const URL_MAX_LENGTH = 2_048;
 const ALT_MAX_LENGTH = 512;
 /** Steps are compared with this tolerance, so that 0.1 + 0.2 is on a step of 0.1. */
@@ -258,6 +260,9 @@ export function checkValue(
       return checkVideoUrl(value);
     case 'link':
       return checkLink(value);
+    case 'app_block':
+      if (typeof value !== 'string') return { code: 'invalid_type' };
+      return APP_BLOCK.test(value) ? null : { code: 'invalid_format' };
     case 'product':
     case 'collection':
     case 'page':
