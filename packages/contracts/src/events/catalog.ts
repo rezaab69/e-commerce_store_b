@@ -566,6 +566,18 @@ export const appUninstalled = defineEvent({
   }),
 });
 
+/** What an app adds to every page of a store was switched on or off (P8-WP6). */
+export const appExtensionsChanged = defineEvent({
+  type: 'app.extensions_changed',
+  version: 1,
+  aggregate: 'appInstallation',
+  data: z.object({
+    appId: typeIdSchema('app'),
+    installationId: typeIdSchema('appInstallation'),
+    active: z.array(z.string()).meta({ description: 'The handles of those that are on.' }),
+  }),
+});
+
 export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   storeCreated,
   storeStatusChanged,
@@ -620,6 +632,7 @@ export const EVENT_CATALOG: readonly EventDefinition[] = Object.freeze([
   webhookDisabled,
   appInstalled,
   appUninstalled,
+  appExtensionsChanged,
 ]);
 
 /** The definition of `type` at `version`, if the catalog has it. */

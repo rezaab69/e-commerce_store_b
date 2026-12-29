@@ -47,6 +47,29 @@ describe('an app’s definition', () => {
     expect(accepts({ embedUrl: 'javascript:alert(1)' })).toBe(false);
   });
 
+  it('adds to pages from public addresses, each under a handle of its own (ADR-030)', () => {
+    const block = {
+      kind: 'block',
+      handle: 'size-guide',
+      name: 'Size guide',
+      url: 'https://loyalty.example.com/guide',
+      consent: 'none',
+    };
+    const pixel = { ...block, kind: 'pixel', handle: 'ads', consent: 'marketing' };
+    const adds = (...extensions: object[]) => accepts({ extensions });
+    expect(adds(block, pixel, { ...block, kind: 'embed', handle: 'chat' })).toBe(true);
+    // Whoever hears what a visitor does needs their consent; a block is part of the page.
+    expect(adds({ ...pixel, consent: 'none' })).toBe(false);
+    expect(adds({ ...block, consent: 'analytics' })).toBe(false);
+    expect(adds(block, { ...pixel, handle: block.handle })).toBe(false);
+    expect(adds({ ...block, handle: 'Size guide' })).toBe(false);
+    expect(adds({ ...block, url: 'http://loyalty.example.com/guide' })).toBe(false);
+    expect(adds({ ...block, url: 'https://127.0.0.1/guide' })).toBe(false);
+    const many = Array.from({ length: 11 }, (_, n) => ({ ...block, handle: `b-${String(n)}` }));
+    expect(adds(...many.slice(1))).toBe(true);
+    expect(adds(...many)).toBe(false);
+  });
+
   it('hears only of topics whose data it may read', () => {
     expect(topicsWithin(['customer.created', 'order.paid'], ['orders:read'])).toEqual([
       'order.paid',

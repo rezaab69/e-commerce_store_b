@@ -20,6 +20,8 @@ export type StorefrontStore = {
   readonly checkout: StorefrontCheckoutSettings;
   /** Settings → Tracking & consent. */
   readonly tracking: StorefrontTracking;
+  /** The blocks of the store’s apps, and the embeds and pixels that are switched on. An embed or a pixel waits for the visitor’s consent. */
+  readonly appExtensions: readonly StorefrontAppExtension[];
   /** The policies that have text, in the order to link to them. */
   readonly policies: readonly ('refund' | 'privacy' | 'terms' | 'shipping')[];
   /** The home page for search engines (Online store → Preferences). */
@@ -414,7 +416,7 @@ export type CreatePaymentSessionBody = {
   readonly termsAccepted?: boolean;
   /** The total the shopper was shown: 409 with `meta.reason` `total_changed` when it is another now. */
   readonly expectedTotal?: MoneyInput;
-  /** Where the provider sends the shopper back to, on the store’s own primary domain. It gains the parameter `payment`, for `complete`. */
+  /** Where the provider sends the shopper back to: on the store’s own primary domain, or on one of the origins that the publishable key is limited to. It gains the parameter `payment`, for `complete`. */
   readonly returnUrl: string;
 };
 
@@ -730,6 +732,16 @@ export type StorefrontTracking = {
   readonly metaPixelId: string;
   /** A Google Tag Manager container ID; empty for none. */
   readonly tagManagerId: string;
+};
+
+export type StorefrontAppExtension = {
+  /** `<app>/<handle>`, as an `app_block` setting holds it. */
+  readonly id: string;
+  readonly kind: 'block' | 'embed' | 'pixel';
+  readonly name: string;
+  /** Shown in a sandboxed frame, never run in the page. */
+  readonly url: string;
+  readonly consent: 'none' | 'analytics' | 'marketing';
 };
 
 export type StorefrontImage = {
