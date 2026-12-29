@@ -50,7 +50,9 @@ async function startReceiver(secret: string): Promise<void> {
   const program = /^```js\n([\s\S]*?)\n```$/m.exec(guide)?.[1] ?? '';
   const file = path.join(folder, 'receiver.mjs');
   await writeFile(file, program);
-  receiver = spawn('node', [file], { env: { WEBHOOK_SECRET: secret, PORT: String(port) } });
+  receiver = spawn(process.execPath, [file], {
+    env: { WEBHOOK_SECRET: secret, PORT: String(port) },
+  });
   receiver.stdout.on('data', (chunk: Buffer) => {
     heard += chunk.toString('utf8');
   });

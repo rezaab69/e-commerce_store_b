@@ -95,7 +95,6 @@ async function product(): Promise<{ id: string; version: number }> {
   return created.body as unknown as { id: string; version: number };
 }
 
-/** A fresh manual collection of the merchant's store. */
 function createApiToken() {
   return as(merchant.cookie)('POST', `/admin/v1/stores/${merchant.storeId}/api-tokens`, {
     name: 'Audited sync',
@@ -108,6 +107,20 @@ async function actOnApiToken(method: string, suffix: string, body?: object) {
   const { id } = made.body.token as { id: string };
   const path = `/admin/v1/stores/${merchant.storeId}/api-tokens/${id}${suffix}`;
   return as(merchant.cookie)(method, path, body);
+}
+
+const createWebhook = () =>
+  as(merchant.cookie)('POST', storePath('/webhooks'), {
+    name: 'Audited ERP',
+    url: 'https://erp.example.com/hooks',
+    topics: ['order.placed'],
+  });
+
+/** Acts on a fresh webhook, of which a store has no more than 20. */
+async function actOnWebhook(act: (path: string) => Promise<Reply>): Promise<Reply> {
+  const made = await createWebhook();
+  const { id } = made.body.webhook as { id: string };
+  return act(storePath(`/webhooks/${id}`));
 }
 
 /** A new export, queued; or a new import waiting for its file. */
@@ -123,6 +136,7 @@ async function bulkJob(kind: 'product_export' | 'product_import'): Promise<{ id:
   return (created.body as unknown as { job: { id: string } }).job;
 }
 
+/** A fresh manual collection of the merchant's store. */
 async function collection(): Promise<{ id: string; version: number }> {
   const created = await as(merchant.cookie)(
     'POST',
@@ -779,6 +793,18 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   updateApiToken: () => actOnApiToken('PATCH', '', { name: 'Audited' }),
   rotateApiToken: () => actOnApiToken('POST', '/rotate', { overlapHours: 0 }),
   revokeApiToken: () => actOnApiToken('DELETE', ''),
+  createWebhook: () => createWebhook(),
+  updateWebhook: () =>
+    actOnWebhook((path) => as(merchant.cookie)('PATCH', path, { name: 'Audited ledger' })),
+  rotateWebhookSecret: () =>
+    actOnWebhook((path) => as(merchant.cookie)('POST', `${path}/rotate-secret`)),
+  deleteWebhook: () => actOnWebhook((path) => as(merchant.cookie)('DELETE', path)),
+  testWebhook: () => actOnWebhook((path) => as(merchant.cookie)('POST', `${path}/test`)),
+  replayWebhookDelivery: () =>
+    actOnWebhook(async (path) => {
+      const { body } = await as(merchant.cookie)('POST', `${path}/test`);
+      return as(merchant.cookie)('POST', `${path}/deliveries/${String(body.id)}/replay`);
+    }),
   acceptAgreements: async () => {
     const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
     const [agreement] = body.agreements as object[];
