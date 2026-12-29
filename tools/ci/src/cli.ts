@@ -1,6 +1,6 @@
 // Entry point of the pipeline's gates, run through the root package.json: pnpm coverage:report,
 // check:budgets, security:audit, security:licenses, security:secrets, security:code,
-// security:workflows, alerts:check, api:diff and i18n:changed.
+// security:workflows, alerts:check, api:diff, themes:diff, themes:import and i18n:changed.
 // The decisions are made by the tested modules next to this file; this one only connects them to
 // pnpm, Docker, Git and the file system. Node.js runs it directly through type stripping.
 import {
@@ -15,10 +15,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { systemClock } from '@sb/core';
+import { themeSubmissionSchema } from '@sb/theme-check';
+import type { ThemeManifest } from '@sb/theme-sdk/document';
 import { z } from 'zod';
 
 import { runbookProblems } from './alerts.ts';
@@ -37,6 +39,8 @@ import { env } from './env.ts';
 import { checkLicenses, formatLicenseReport, parsePnpmLicenses } from './licenses.ts';
 import { AUDIT_POLICY, BUDGETS, CONTRACT_DIFF_POLICY, LICENSE_POLICY } from './policy.ts';
 import { type RunOptions, type RunResult, run } from './process.ts';
+import { importTheme } from './theme-import.ts';
+import { formatThemeProblems, themeProblems } from './themes.ts';
 import { outdatedTranslations } from './translations.ts';
 import {
   SEVERITY_LEVELS_FILE,
@@ -65,6 +69,8 @@ Commands (each has a root script):
   workflows        Correctness and security of the workflows      pnpm security:workflows
   alerts           Alert rules, their tests and runbooks          pnpm alerts:check
   contracts [ref]  Breaking API changes against ref (origin/main) pnpm api:diff [ref]
+  themes [ref]     Theme versions that break stores since ref     pnpm themes:diff [ref]
+  import-theme <file> <author>  An accepted submission into themes/   pnpm themes:import
   translations [ref]  Texts whose English alone changed since ref pnpm i18n:changed [ref]
 `;
 
@@ -292,19 +298,50 @@ const TRANSLATED = [
   'apps/web/src/messages',
 ] as const;
 
-/** For a person to read: it never fails a pipeline. */
-function translations(args: readonly string[]): number {
-  const ref = args[0] ?? 'origin/main';
+/** Reads JSON files as they were at a commit; `null` for one that did not exist. */
+function filesAt(ref: string): (path: string) => unknown {
   if (
     run('git', ['rev-parse', '--verify', '--quiet', ref], { cwd: ROOT, capture: true }).code !== 0
   ) {
     throw new Error(`There is no ${ref}`);
   }
-  // A folder that did not exist at `ref` has nothing that could have changed.
-  const then = (path: string): unknown => {
+  return (path) => {
     const shown = run('git', ['show', `${ref}:${path}`], { cwd: ROOT, capture: true });
-    return shown.code === 0 ? JSON.parse(shown.stdout) : null;
+    return shown.code === 0 ? (JSON.parse(shown.stdout) as unknown) : null;
   };
+}
+
+/** The themes the build ships have a generated manifest each, which their tests keep current. */
+function themes(args: readonly string[]): number {
+  const ref = args[0] ?? 'origin/main';
+  const then = filesAt(ref);
+  const listed = run('git', ['ls-tree', '-r', '--name-only', ref, '--', 'themes/'], {
+    cwd: ROOT,
+    capture: true,
+  }).stdout.split('\n');
+  // Verified boundary: `sb-theme-manifest` wrote these files.
+  const before = listed
+    .filter((path) => /^themes\/[^/]+\/manifest\.json$/.test(path))
+    .map((path) => then(path) as ThemeManifest);
+  const after = readdirSync(join(ROOT, 'themes'))
+    .map((folder) => join(ROOT, 'themes', folder, 'manifest.json'))
+    .filter((path) => existsSync(path))
+    .map((path) => readJson(path) as ThemeManifest);
+  const problems = themeProblems(before, after);
+  const report =
+    problems.length === 0
+      ? `${String(before.length)} themes at ${ref}: every design made for them stays valid.`
+      : formatThemeProblems(problems);
+  print(report);
+  summarize('Theme versions', report);
+  return problems.length === 0 ? 0 : 1;
+}
+
+/** For a person to read: it never fails a pipeline. */
+function translations(args: readonly string[]): number {
+  const ref = args[0] ?? 'origin/main';
+  // A folder that did not exist at `ref` has nothing that could have changed.
+  const then = filesAt(ref);
   const outdated = TRANSLATED.flatMap((folder) =>
     readdirSync(join(ROOT, folder))
       .filter((file) => file.endsWith('.json') && file !== 'en.json')
@@ -326,6 +363,31 @@ function translations(args: readonly string[]): number {
   return 0;
 }
 
+function themeImport([file, author]: readonly string[]): number {
+  if (file === undefined || author === undefined) {
+    print('Usage: pnpm themes:import <submission.json> "<the partner’s name>"');
+    return 2;
+  }
+  const { files } = themeSubmissionSchema.parse(readJson(resolve(file)));
+  const imported = importTheme(files, author);
+  if (!imported.ok) {
+    print(imported.problems.join('\n'));
+    return 1;
+  }
+  const { theme } = imported;
+  const folder = join(ROOT, theme.folder);
+  // An update replaces the theme's own files; Git shows what became of them.
+  for (const own of ['src', 'locales', 'templates']) {
+    rmSync(join(folder, own), { recursive: true, force: true });
+  }
+  for (const [path, text] of Object.entries(theme.files)) {
+    mkdirSync(dirname(join(folder, path)), { recursive: true });
+    writeFileSync(join(folder, path), text);
+  }
+  print([`Wrote ${theme.folder}. Next:`, ...theme.steps.map((step) => `- ${step}`)].join('\n'));
+  return 0;
+}
+
 const COMMANDS: Readonly<Record<string, (args: readonly string[]) => number | Promise<number>>> = {
   coverage,
   budgets,
@@ -336,6 +398,8 @@ const COMMANDS: Readonly<Record<string, (args: readonly string[]) => number | Pr
   workflows,
   alerts,
   contracts,
+  themes,
+  'import-theme': themeImport,
   translations,
 };
 
