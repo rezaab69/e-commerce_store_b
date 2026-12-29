@@ -160,7 +160,7 @@ describe('sb-theme with the theme’s code', { timeout: CODE_TIMEOUT }, () => {
     );
     expect(await command(['submit', folder], env), lines.join('\n')).toBe(0);
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
-    expect(url).toBe('https://api.test/admin/v1/stores/store_1/theme-submissions');
+    expect(url).toEqual(new URL('https://api.test/admin/v1/stores/store_1/theme-submissions'));
     expect(new Headers(init?.headers).get('authorization')).toBe('Bearer sbt_1');
     expect(lines.at(-1)).toContain('Sent Aurora 1.0.0');
 
