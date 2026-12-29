@@ -6,6 +6,9 @@ What changed in the APIs and the SDK, the newest first.
 
 - **New:** apps, which stores install with OAuth 2.0 and PKCE, with events of their own and a page inside the admin. See [Apps](apps).
 - **New:** partner profiles, and free development stores to build in. A store says with `isDevelopment` whether it is one.
+- **New:** themes made by partners, with a command-line tool and a review. See [Themes](themes).
+- **New:** `POST /admin/v1/stores/{storeId}/themes/{themeId}/update` prepares the next major version of a store's theme as a draft.
+- **Changed:** development stores have API access, for tokens, webhooks and custom apps.
 
 ## 28 December 2026
 

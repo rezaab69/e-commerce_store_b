@@ -9,6 +9,7 @@ Choose how your store looks, and change it without risk.
 - **Duplicate** a theme to try something out.
 - **Share a preview** gives you a link for somebody without an account.
 - **History** keeps earlier versions. Restore one to look at it and publish it.
+- **Update** appears when a theme has a new major version. You get a copy with your settings and pages, to look at and publish. Smaller improvements reach your store by themselves.
 
 What you save waits until you choose **Publish**.
 

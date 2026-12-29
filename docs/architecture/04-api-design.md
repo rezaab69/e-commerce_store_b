@@ -323,6 +323,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET /app-installations` · `DELETE /app-installations/{id}` · `POST /app-installations/{id}/session-token` | The apps of a store (API-006, P8-WP3): everybody who works there sees them (`store:read`), `apps:manage` uninstalls. A session token for an app's page goes to people who may do all that the app may | P8 |
 | `GET, POST /app-authorizations` | What an app asks for, and agreeing to it (`apps:manage`, by a person with a fresh proof). Answers where the browser goes next | P8 |
 | `GET, PUT /organizations/{orgId}/partner` · `GET, POST /organizations/{orgId}/apps` · `PATCH, DELETE /organizations/{orgId}/apps/{id}` · `POST /organizations/{orgId}/apps/{id}/rotate-secret` | Outside every store, for owners and admins of an organization: its partner profile and the apps it makes, at most 50. The client secret is in the answer once | P8 |
+| `POST /themes/{id}/update` | The next major version of an installed theme, with the store's settings and templates migrated, as a draft beside it (`themes:write`; THM-015) | P8 |
+| `POST /theme-submissions` · `GET /organizations/{orgId}/theme-submissions` | A partner sends a theme's source for review, from a development store and also with its API token (`themes:write`; THM-016, ADR-028); `422` names each problem by file and line. The organization's owners and admins read what became of each | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`
 
@@ -370,6 +372,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 | `POST /platform/v1/stores/{storeId}/actions/{suspend,reinstate,close,extend-trial}` · `PUT /stores/{storeId}/overrides/{key}` · `POST …/overrides/{key}/remove` · `POST /organizations/{orgId}/credits` · `POST /users/{userId}/actions/reset-mfa` | What staff do to a store, an organization or an account; every body carries `reason` | P7 |
 | `GET` · `POST /platform/v1/impersonations` · `POST /impersonations/{id}/end` | Visits to a store's admin. The admin exchanges the code of the address for a session with `POST /auth/v1/support-session` | P7 |
 | `GET` · `POST /platform/v1/abuse-reports` · `GET /abuse-reports/{id}` · `POST …/actions/{take,resolve}` | The abuse queue | P7 |
+| `GET /platform/v1/theme-submissions` · `GET /theme-submissions/{id}` · `POST …/actions/{take,decide}` | Partner themes to review, with their source and what changed since the version accepted last | P8 |
 | `GET` · `POST /platform/v1/announcements` · `POST /announcements/{id}/end` | Announcements to everybody who runs a store | P7 |
 | `GET /platform/v1/waitlist` · `POST /waitlist/invitations` | Who waits, the longest first; invites the next so many, or one address | P7 |
 | `/platform/v1/plans` · `/flags` · `/themes` · `GET /staff` · `/audit-log` · `/metrics` | Plans, feature flags and the theme catalog; who is staff; the platform's audit log; the figures by day | P7 |
