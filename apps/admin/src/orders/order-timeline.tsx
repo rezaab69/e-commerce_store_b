@@ -48,6 +48,7 @@ export function OrderTimeline({
 function useDescribeEvent(): (event: OrderEvent) => string {
   const t = useTranslations('admin.orders.timeline');
   const tPage = useTranslations('admin.orders.page');
+  const tDisputes = useTranslations('admin.orders.disputes');
   const format = useFormatter();
   const formatters = useStoreFormatters();
   return useCallback(
@@ -75,6 +76,15 @@ function useDescribeEvent(): (event: OrderEvent) => string {
           if (type === 'refund_failed') return t('refundFailed', { amount });
           return t(data.refundMethod === 'manual' ? 'refundedByHand' : 'refunded', { amount });
         }
+        case 'dispute_opened':
+        case 'dispute_changed': {
+          const amount = data.amount === undefined ? '' : moneyText(formatters, data.amount);
+          const status =
+            data.disputeStatus === undefined
+              ? ''
+              : tDisputes(`statuses.${messageKeyOf(data.disputeStatus)}`);
+          return t(messageKeyOf(type), { amount, status });
+        }
         case 'tracking_changed':
           return t('trackingChanged');
         case 'placed':
@@ -95,6 +105,6 @@ function useDescribeEvent(): (event: OrderEvent) => string {
           return t('captureDue');
       }
     },
-    [t, tPage, format, formatters],
+    [t, tPage, tDisputes, format, formatters],
   );
 }

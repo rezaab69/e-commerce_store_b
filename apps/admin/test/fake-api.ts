@@ -958,6 +958,8 @@ export const ORDER: Answer<'getOrder'> = {
   transactions: [],
   fulfillments: [],
   refunds: [],
+  risk: null,
+  disputes: [],
   cancelledAt: null,
   cancelReason: null,
   actions: ['cancel', 'archive', 'mark_paid', 'fulfill'],

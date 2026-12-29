@@ -1765,7 +1765,9 @@
         "captureRequested": "Taking the payment was asked for",
         "captureFailed": "The payment provider did not do what was asked about the payment",
         "voidRequested": "Giving the payment up was asked for",
-        "captureDue": "The bank gives the held payment back soon"
+        "captureDue": "The bank gives the held payment back soon",
+        "disputeOpened": "The shopper’s bank asked for {amount} back ({status})",
+        "disputeChanged": "The dispute about {amount} changed ({status})"
       },
       "fulfill": {
         "title": "Fulfill order {name}",
@@ -1858,7 +1860,57 @@
         }
       },
       "export": "Export",
-      "create": "Create order"
+      "create": "Create order",
+      "disputes": {
+        "title": "Disputes",
+        "none": "The shopper’s bank has not asked for the money back.",
+        "risk": {
+          "elevated": "The payment provider sees some risk in this payment",
+          "high": "The payment provider sees a high risk in this payment"
+        },
+        "riskHelp": "Check the order before you send anything.",
+        "riskReasons": "Check the order before you send anything. The provider names: {reasons}",
+        "record": "Record a dispute",
+        "change": "Change dispute",
+        "recordTitle": "Record a dispute",
+        "changeTitle": "Change the dispute",
+        "help": "A dispute is between you and the shopper’s bank. Recording it moves no money.",
+        "reason": "What the shopper says",
+        "amount": "Disputed amount ({currency})",
+        "amountHelp": "No more than what was paid.",
+        "status": "Where it stands",
+        "respondBy": "Answer the bank by",
+        "respondByHelp": "Optional. The time zone is that of the store.",
+        "save": "Save dispute",
+        "back": "Back",
+        "recorded": "The dispute was recorded",
+        "changed": "The dispute was changed",
+        "openedAt": "Opened {date}",
+        "respondUntil": "Answer the bank by {date}",
+        "ofProvider": "The payment provider keeps this up to date.",
+        "statuses": {
+          "needsResponse": "Needs an answer",
+          "underReview": "With the bank",
+          "won": "Decided for you",
+          "lost": "Decided for the shopper"
+        },
+        "reasons": {
+          "fraudulent": "They did not make this payment",
+          "notReceived": "The order did not arrive",
+          "notAsDescribed": "The items are not as described",
+          "duplicate": "They paid twice",
+          "other": "Another reason"
+        },
+        "errors": {
+          "amount": {
+            "invalidAmount": "Enter an amount above zero.",
+            "tooBig": "Enter no more than what was paid."
+          },
+          "respondBy": {
+            "invalidDate": "Enter a date and a time."
+          }
+        }
+      }
     },
     "products": {
       "title": "Products",
@@ -5133,7 +5185,9 @@
         "submitted": "sent for review",
         "extensionsUpdated": "what it adds to pages changed",
         "codesGenerated": "codes generated",
-        "codesWithdrawn": "codes withdrawn"
+        "codesWithdrawn": "codes withdrawn",
+        "disputeRecorded": "dispute recorded",
+        "disputeUpdated": "dispute changed"
       }
     },
     "support": {
