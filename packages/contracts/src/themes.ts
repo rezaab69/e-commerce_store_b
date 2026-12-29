@@ -101,6 +101,14 @@ export const ThemeInstance = z
     role: z.enum(THEME_INSTANCE_ROLES).meta({
       description: 'Exactly one instance of a store is `published`: the one shoppers see.',
     }),
+    update: z
+      .object({ major: z.int().min(0), version: z.string() })
+      .nullable()
+      .meta({
+        description:
+          'A newer major version of the theme that this one can become (`prepareThemeUpdate`). ' +
+          'Minor versions need no step: every instance has them already.',
+      }),
     hasUnpublishedChanges: z.boolean().meta({
       description:
         'For the published instance: whether its working copy holds changes not yet published.',
@@ -216,6 +224,10 @@ export const ThemePreviewSession = z
 export const DuplicateThemeRequest = z
   .strictObject({ name: z.string().trim().min(1).max(THEME_INSTANCE_NAME_MAX) })
   .meta({ id: 'DuplicateThemeRequest' });
+
+export const PrepareThemeUpdateRequest = z
+  .strictObject({ name: z.string().trim().min(1).max(THEME_INSTANCE_NAME_MAX) })
+  .meta({ id: 'PrepareThemeUpdateRequest' });
 
 const ChangedSection = z.object({
   id: z.string(),
@@ -726,6 +738,33 @@ export const duplicateTheme = defineRoute({
   responses: { 201: ThemeInstance, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
 });
 
+export const prepareThemeUpdate = defineRoute({
+  operationId: 'prepareThemeUpdate',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/update`,
+  summary: 'Update a theme to its newest major version',
+  description:
+    'Adds a draft of the newest major with the settings and templates of the theme, its ' +
+    'unpublished changes included, converted for it. The theme itself stays as it is; publish the ' +
+    'draft once it looks right. 409 with `meta.reason` `no_theme_update` when there is none, or ' +
+    '`theme_update_failed` when the design could not be converted. Beyond the plan’s number of ' +
+    'themes, 403 `plan_limit_exceeded`.',
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.update_prepared',
+  params: instanceParams,
+  body: PrepareThemeUpdateRequest,
+  responses: {
+    201: ThemeInstance,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    422: Problem,
+  },
+});
+
 export const listThemeRevisions = defineRoute({
   operationId: 'listThemeRevisions',
   surface: 'admin',
@@ -850,6 +889,7 @@ export const THEME_ROUTES = Object.freeze([
   getThemeChanges,
   discardThemeChanges,
   duplicateTheme,
+  prepareThemeUpdate,
   listThemeRevisions,
   restoreThemeRevision,
   listPreviewLinks,

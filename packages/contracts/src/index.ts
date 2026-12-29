@@ -355,7 +355,9 @@ export {
   deleteTheme,
   discardThemeChanges,
   duplicateTheme,
+  prepareThemeUpdate,
   DuplicateThemeRequest,
+  PrepareThemeUpdateRequest,
   getTheme,
   getThemeCatalog,
   getThemeChanges,
@@ -409,6 +411,22 @@ export {
   updateThemeTemplate,
   UpdateThemeTemplateRequest,
 } from './themes.ts';
+export {
+  decideThemeReview,
+  getThemeReview,
+  listThemeReviews,
+  listThemeSubmissions,
+  submitTheme,
+  SubmitThemeRequest,
+  takeThemeReview,
+  THEME_REVIEW_ROUTES,
+  THEME_SUBMISSION_ROUTES,
+  THEME_SUBMISSION_STATUSES,
+  ThemeReview,
+  ThemeReviewDetail,
+  ThemeSubmission,
+  ThemeSubmissionId,
+} from './theme-submissions.ts';
 export {
   ManifestSettings,
   ManifestStructure,

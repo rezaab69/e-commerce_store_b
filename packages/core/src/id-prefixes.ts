@@ -67,6 +67,8 @@ export const ID_PREFIXES = Object.freeze({
   themeRevision: 'trev',
   /** A link that shows an unpublished theme (`tenant.preview_links`). */
   previewLink: 'pvl',
+  /** A theme that a partner sent for review (`platform.theme_submissions`). */
+  themeSubmission: 'tsub',
   template: 'tpl',
   page: 'page',
   blog: 'blog',

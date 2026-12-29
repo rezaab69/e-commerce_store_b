@@ -43,6 +43,7 @@ import { STOREFRONT_FORM_ROUTES, STOREFRONT_ROUTES } from './storefront.ts';
 import { SYSTEM_ROUTES } from './system.ts';
 import { TAX_ROUTES } from './taxes.ts';
 import { TENANCY_ROUTES } from './tenancy.ts';
+import { THEME_REVIEW_ROUTES, THEME_SUBMISSION_ROUTES } from './theme-submissions.ts';
 import { THEME_ROUTES } from './themes.ts';
 import { USAGE_ROUTES } from './usage.ts';
 import { AUDIT_ROUTES } from './audit.ts';
@@ -71,6 +72,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...COLLECTION_ROUTES,
   ...BULK_ROUTES,
   ...THEME_ROUTES,
+  ...THEME_SUBMISSION_ROUTES,
   ...MENU_ROUTES,
   ...POLICY_ROUTES,
   ...PAGE_ROUTES,
@@ -123,6 +125,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...SHOPPER_REVIEW_ROUTES,
   ...CONSOLE_ACCOUNT_ROUTES,
   ...CONSOLE_ROUTES,
+  ...THEME_REVIEW_ROUTES,
   ...CONSOLE_ANNOUNCEMENT_ROUTES,
   ...CONSOLE_WAITLIST_ROUTES,
 ]);

@@ -19,11 +19,21 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { tenantTable } from '../../tenant-table.ts';
+import { users } from '../identity/index.ts';
 import { platformSchema } from '../schemas.ts';
+import { organizations } from '../tenancy/index.ts';
 
 export const THEME_STATUSES = ['available', 'retired'] as const;
 
 export const THEME_VERSION_STATUSES = ['released', 'withdrawn'] as const;
+
+export const THEME_SUBMISSION_STATUSES = [
+  'waiting',
+  'reviewing',
+  'accepted',
+  'returned',
+  'replaced',
+] as const;
 
 export const THEME_INSTANCE_ROLES = ['published', 'draft'] as const;
 
@@ -79,6 +89,52 @@ export const themeVersions = platformSchema.table(
     check(
       'theme_versions_default_templates_check',
       sql`jsonb_typeof(default_templates) = 'object'`,
+    ),
+  ],
+);
+
+/**
+ * A theme that a partner sent for review (P8.4.4; ADR-028), with its source. A decided one stays:
+ * the next version is compared with the last accepted one. One of a name is under review at a time.
+ */
+export const themeSubmissions = platformSchema.table(
+  'theme_submissions',
+  {
+    id: uuid().primaryKey(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    slug: text().notNull(),
+    name: text().notNull(),
+    version: text().notNull(),
+    manifest: jsonb().notNull(),
+    /** The text of each file by its path. */
+    files: jsonb().notNull(),
+    status: text({ enum: THEME_SUBMISSION_STATUSES }).notNull(),
+    assignedTo: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** What the review says, for the partner. */
+    note: text(),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('theme_submissions_one_open_per_slug_idx')
+      .on(table.slug)
+      .where(sql`status in ('waiting', 'reviewing')`),
+    index('theme_submissions_status_created_at_idx').on(table.status, table.createdAt, table.id),
+    index('theme_submissions_organization_id_idx').on(table.organizationId, table.createdAt),
+    check(
+      'theme_submissions_status_check',
+      sql`status in ('waiting', 'reviewing', 'accepted', 'returned', 'replaced')`,
+    ),
+    check(
+      'theme_submissions_decided_check',
+      sql`(status in ('accepted', 'returned')) = (decided_at is not null and note is not null)`,
+    ),
+    check(
+      'theme_submissions_documents_check',
+      sql`jsonb_typeof(manifest) = 'object' and jsonb_typeof(files) = 'object'`,
     ),
   ],
 );

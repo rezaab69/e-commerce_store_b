@@ -690,6 +690,11 @@ export type ThemeInstance = {
   readonly name: string;
   /** Exactly one instance of a store is `published`: the one shoppers see. */
   readonly role: 'published' | 'draft';
+  /** A newer major version of the theme that this one can become (`prepareThemeUpdate`). Minor versions need no step: every instance has them already. */
+  readonly update: {
+    readonly major: number;
+    readonly version: string;
+  } | null;
   /** For the published instance: whether its working copy holds changes not yet published. */
   readonly hasUnpublishedChanges: boolean;
   readonly version: number;
@@ -802,6 +807,10 @@ export type DuplicateThemeRequest = {
   readonly name: string;
 };
 
+export type PrepareThemeUpdateRequest = {
+  readonly name: string;
+};
+
 export type ThemeRevisionList = {
   readonly data: readonly ThemeRevision[];
   readonly page: PageInfo;
@@ -820,6 +829,25 @@ export type CreatedPreviewLink = {
   readonly link: PreviewLink;
   /** Goes in the `preview` parameter of the store’s addresses. Answered once: only its hash is stored. */
   readonly token: string;
+};
+
+export type SubmitThemeRequest = {
+  readonly format: 1;
+  /** The text of each file by its path, as `sb-theme package` writes them. */
+  readonly files: { readonly [name: string]: string };
+};
+
+export type ThemeSubmission = {
+  readonly id: string;
+  readonly slug: string;
+  readonly name: string;
+  readonly version: string;
+  /** `returned`: it needs the changes of the note. `replaced`: a newer one came before the review ended. */
+  readonly status: 'waiting' | 'reviewing' | 'accepted' | 'returned' | 'replaced';
+  /** What the review says to the partner. */
+  readonly note: string | null;
+  readonly submittedAt: string;
+  readonly decidedAt: string | null;
 };
 
 export type MenuList = {
@@ -4416,6 +4444,21 @@ export interface Operations {
     readonly response: ThemeInstance;
   };
   /**
+   * Update a theme to its newest major version.
+   * Adds a draft of the newest major with the settings and templates of the theme, its unpublished changes included, converted for it. The theme itself stays as it is; publish the draft once it looks right. 409 with `meta.reason` `no_theme_update` when there is none, or `theme_update_failed` when the design could not be converted. Beyond the plan’s number of themes, 403 `plan_limit_exceeded`.
+   * Needs the permission `themes:write`.
+   */
+  readonly prepareThemeUpdate: {
+    readonly request: {
+      readonly params: {
+        readonly themeId: string;
+      };
+      readonly body: PrepareThemeUpdateRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: ThemeInstance;
+  };
+  /**
    * List a theme’s revisions.
    * Newest first.
    * Needs the permission `themes:read`.
@@ -4488,6 +4531,18 @@ export interface Operations {
       };
     };
     readonly response: undefined;
+  };
+  /**
+   * Submit a theme for review.
+   * From a development store of a partner; elsewhere 403 with `meta.reason` `development_store_required`. The files are checked, and never run: 422 lists what is wrong, each with its file and line. 409 with `meta.reason` `theme_name_taken` when another partner has a theme of this name. One that still waits for its review is replaced.
+   * Needs the permission `themes:write`.
+   */
+  readonly submitTheme: {
+    readonly request: {
+      readonly body: SubmitThemeRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: ThemeSubmission;
   };
   /**
    * List menus.
@@ -6607,6 +6662,11 @@ export const OPERATIONS = {
     path: '/admin/v1/stores/{storeId}/themes/{themeId}/duplicate',
     idempotent: true,
   },
+  prepareThemeUpdate: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/themes/{themeId}/update',
+    idempotent: true,
+  },
   listThemeRevisions: {
     method: 'GET',
     path: '/admin/v1/stores/{storeId}/themes/{themeId}/revisions',
@@ -6627,6 +6687,11 @@ export const OPERATIONS = {
   revokePreviewLink: {
     method: 'DELETE',
     path: '/admin/v1/stores/{storeId}/themes/{themeId}/preview-links/{linkId}',
+  },
+  submitTheme: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/theme-submissions',
+    idempotent: true,
   },
   listMenus: { method: 'GET', path: '/admin/v1/stores/{storeId}/menus' },
   createMenu: { method: 'POST', path: '/admin/v1/stores/{storeId}/menus', idempotent: true },
