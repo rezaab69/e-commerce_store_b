@@ -638,6 +638,39 @@
           "turnedOff": "Two-step sign-in is no longer required",
           "failed": "The setting was not changed",
           "ownFirst": "To require it from others, <link>set it up for yourself</link> first."
+        },
+        "roles": {
+          "title": "Roles of your own",
+          "description": "When none of the shared roles fits, make one that opens exactly what is needed.",
+          "create": "Create a role",
+          "createDescription": "You can then give it to members and invite people with it.",
+          "edit": "Edit",
+          "editNamed": "Edit {name}",
+          "editDescription": "Changes apply to everyone with this role, from the next page they open.",
+          "save": "Save",
+          "saved": "The role {name} was saved",
+          "delete": "Delete",
+          "deleteNamed": "Delete {name}",
+          "deleteTitle": "Delete the role {name}?",
+          "deleteDescription": "Only a role that nobody has, and nobody is invited to, can be deleted.",
+          "deleted": "The role {name} was deleted",
+          "notDeleted": "The role was not deleted",
+          "inUse": "Members or open invitations have this role. Give them another one first.",
+          "cancel": "Cancel",
+          "name": "Name",
+          "nameHelp": "What the person does, such as Packing or Bookkeeping.",
+          "permissionsHelp": "You can give only what you may do yourself. Whoever may change something also sees it.",
+          "errors": {
+            "name": {
+              "required": "Enter a name.",
+              "tooSmall": "Enter a name.",
+              "nameTaken": "There is a role with this name already."
+            },
+            "permissions": {
+              "required": "Choose at least one permission.",
+              "tooSmall": "Choose at least one permission."
+            }
+          }
         }
       },
       "locations": {
@@ -2684,7 +2717,8 @@
         "method": "How shoppers get it",
         "methods": {
           "code": "Code",
-          "automatic": "Automatic"
+          "automatic": "Automatic",
+          "uniqueCodes": "Many codes, each for one order"
         },
         "automaticDescription": "It applies to every cart that meets the conditions. Shoppers enter nothing.",
         "automaticTitleHelp": "Shoppers read it in their cart, for example “Summer sale”.",
@@ -2705,7 +2739,8 @@
           "product": "Combines with discounts on products",
           "order": "Combines with discounts on the whole order",
           "shipping": "Combines with free shipping"
-        }
+        },
+        "uniqueCodesDescription": "You generate as many codes as you need once the discount is saved. Each works for one order."
       },
       "report": {
         "open": "Usage report",
@@ -2721,6 +2756,36 @@
           "orders": "Orders",
           "discounted": "Taken off",
           "revenue": "Revenue of these orders"
+        }
+      },
+      "codes": {
+        "title": "Unique codes",
+        "description": "Each code gives this discount once, for one order.",
+        "none": "No codes yet. Generate some to hand out.",
+        "batch": "{count, plural, one {# code} other {# codes}}, {used, number} used",
+        "made": "Made on {date}",
+        "madeWithPrefix": "Made on {date}, beginning with {prefix}",
+        "download": "Download",
+        "withdraw": "Withdraw",
+        "withdrawn": "The unused codes no longer work",
+        "withdrawTitle": "Withdraw the unused codes?",
+        "withdrawDescription": "Whoever has one of them can no longer use it. This cannot be undone. Codes that were used stay with their orders.",
+        "generate": "Generate codes",
+        "generated": "The codes are ready to download",
+        "generateDescription": "At most {max, number} at a time.",
+        "quantity": "How many",
+        "prefix": "Begin with",
+        "prefixHelp": "Optional: letters and digits, such as WELCOME.",
+        "cancel": "Cancel",
+        "failed": "That did not work",
+        "errors": {
+          "quantity": {
+            "invalidFormat": "Enter a whole number, at most 5,000."
+          },
+          "prefix": {
+            "invalidFormat": "Use letters and digits only.",
+            "tooBig": "Use at most 20 characters."
+          }
         }
       }
     },
@@ -4878,7 +4943,8 @@
           "password": "With password",
           "appCode": "With app code",
           "recoveryCode": "With recovery code",
-          "external": "With external account"
+          "external": "With external account",
+          "passkey": "With passkey"
         },
         "outcomes": {
           "wrongPassword": "Wrong password",
@@ -4973,7 +5039,8 @@
         "partner": "Partner profile",
         "themeSubmission": "Theme review",
         "appListing": "App listing",
-        "appSubmission": "App review"
+        "appSubmission": "App review",
+        "role": "Role"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5064,7 +5131,9 @@
         "withdrawn": "taken back",
         "takenDown": "taken down",
         "submitted": "sent for review",
-        "extensionsUpdated": "what it adds to pages changed"
+        "extensionsUpdated": "what it adds to pages changed",
+        "codesGenerated": "codes generated",
+        "codesWithdrawn": "codes withdrawn"
       }
     },
     "support": {
@@ -5255,7 +5324,12 @@
         "themes": "Themes",
         "settings": "Settings",
         "analytics": "Analytics",
-        "audit": "Audit log"
+        "audit": "Audit log",
+        "staff": "Staff",
+        "billing": "Plan and billing",
+        "domains": "Domains",
+        "payments": "Payments",
+        "apps": "Apps and API tokens"
       },
       "actions": {
         "read": "See",
@@ -5264,7 +5338,11 @@
         "fulfill": "Fulfill",
         "refund": "Refund",
         "export": "Export",
-        "publish": "Publish"
+        "publish": "Publish",
+        "manage": "Manage",
+        "transfer": "Transfer",
+        "close": "Close",
+        "erase": "Erase"
       }
     },
     "webhooks": {
@@ -5638,6 +5716,36 @@
       "website": "Website",
       "privacy": "Privacy policy",
       "support": "Get help"
+    },
+    "passkeys": {
+      "signIn": "Sign in with a passkey",
+      "refused": "This passkey does not open an account here. Sign in with your password.",
+      "confirm": "Use a passkey instead",
+      "notYours": "This passkey is not one of your account.",
+      "title": "Passkeys",
+      "description": "Sign in with your fingerprint, your face or your device’s PIN, without a password or a code.",
+      "synced": "On all your devices",
+      "added": "Added on {date}",
+      "lastUsed": "Last used on {date}",
+      "add": "Add a passkey",
+      "remove": "Remove",
+      "removeNamed": "Remove the passkey {name}",
+      "removed": "The passkey was removed",
+      "notRemoved": "The passkey was not removed",
+      "addTitle": "Add a passkey",
+      "addDescription": "Your browser asks where to keep it: on this device, in a password manager or on a security key.",
+      "name": "Name",
+      "nameHelp": "To tell your passkeys apart, such as “Work laptop”.",
+      "goOn": "Continue",
+      "cancel": "Cancel",
+      "addedNow": "The passkey was added",
+      "knownAlready": "This device already has a passkey for your account.",
+      "errors": {
+        "name": {
+          "tooSmall": "Enter a name.",
+          "tooBig": "Use at most 60 characters."
+        }
+      }
     }
   },
   "email": {
@@ -5906,6 +6014,20 @@
       "note": "What our reviewer writes:",
       "action": "Open your apps and themes",
       "footer": "You get this email because this is the contact address of your partner profile at {productName}."
+    },
+    "passkeyAdded": {
+      "subject": "A passkey was added to your account",
+      "greeting": "Hello {name},",
+      "body": "A passkey was added to your {productName} account. It signs in without your password and without a code.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, remove it at once, then reset your password."
+    },
+    "passkeyRemoved": {
+      "subject": "A passkey was removed from your account",
+      "greeting": "Hello {name},",
+      "body": "A passkey was removed from your {productName} account. It no longer signs in.",
+      "action": "Look at my account",
+      "ignore": "If you did not do this, reset your password at once and look at where you are signed in."
     }
   },
   "policies": {

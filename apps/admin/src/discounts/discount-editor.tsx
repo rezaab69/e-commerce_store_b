@@ -43,9 +43,16 @@ import {
   discountValues,
 } from './discount-form.ts';
 import { DISCOUNT_TONES, nameOf } from './discount-text.ts';
+import { UniqueCodes } from './unique-codes.tsx';
 
 const FORM_ID = 'discount-editor';
-const METHODS = ['code', 'automatic'] as const;
+const METHODS = ['code', 'unique_codes', 'automatic'] as const;
+
+/** One with unique codes stays that way, and no other becomes one. */
+const methodsOf = (discount: Discount | null) =>
+  METHODS.filter(
+    (method) => discount === null || (method === 'unique_codes') === discount.uniqueCodes,
+  );
 const KINDS = ['percentage', 'fixed_amount', 'buy_x_get_y', 'free_shipping'] as const;
 const AUDIENCES = ['everyone', 'segments', 'customers'] as const;
 const SCOPES = ['order', 'products', 'collections'] as const;
@@ -213,6 +220,9 @@ export function DiscountEditor({
         />
       )}
       {editable ? null : <Banner title={t('readOnly')} />}
+      {discount?.uniqueCodes === true ? (
+        <UniqueCodes api={api} store={store} discount={discount} />
+      ) : null}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Form
           id={FORM_ID}
@@ -224,12 +234,21 @@ export function DiscountEditor({
           <fieldset disabled={!editable || save.isPending} className="contents">
             <Section
               title={t('method')}
-              description={method === 'code' ? t('codeDescription') : t('automaticDescription')}
+              description={t(
+                method === 'code'
+                  ? 'codeDescription'
+                  : method === 'automatic'
+                    ? 'automaticDescription'
+                    : 'uniqueCodesDescription',
+              )}
             >
               <SelectField
                 name="method"
                 label={t('fields.method')}
-                options={METHODS.map((value) => ({ value, label: t(`methods.${value}`) }))}
+                options={methodsOf(discount).map((value) => ({
+                  value,
+                  label: t(`methods.${messageKeyOf(value)}`),
+                }))}
               />
               {method === 'code' ? (
                 <TextField
@@ -256,7 +275,7 @@ export function DiscountEditor({
               ) : null}
               <CheckboxField
                 name="enabled"
-                label={method === 'code' ? t('fields.enabled') : t('fields.enabledAutomatic')}
+                label={method === 'automatic' ? t('fields.enabledAutomatic') : t('fields.enabled')}
               />
             </Section>
             <Section title={t('value')}>

@@ -8,6 +8,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslations } from 'use-intl';
 import type { z } from 'zod';
 
+import { PasskeySignInButton } from '../../account/passkey-sign-in.tsx';
 import { SecondStep } from '../../account/second-step.tsx';
 import { useEnterAdmin } from '../../account/use-enter-admin.ts';
 import { externalSignInQuery } from '../../api.ts';
@@ -146,6 +147,13 @@ function SignInPage(): JSX.Element {
           </Button>
         </div>
       </Form>
+      <PasskeySignInButton
+        api={api}
+        onSignedIn={goOn}
+        onFailed={(message) => {
+          form.setError('root', { message });
+        }}
+      />
       {provider === null ? null : (
         <Button
           variant="secondary"

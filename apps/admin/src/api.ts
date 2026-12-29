@@ -780,6 +780,7 @@ export type OrderEvent = Answer<'listOrderEvents'>['data'][number];
 
 export type Customer = Answer<'getCustomer'>;
 export type Discount = Answer<'getDiscount'>;
+export type DiscountCodeBatch = Answer<'listDiscountCodeBatches'>['data'][number];
 export type CustomerSummary = Answer<'listCustomers'>['data'][number];
 export type Media = Answer<'getMedia'>;
 export type InventoryLevel = Answer<'listInventoryLevels'>['data'][number];
@@ -896,6 +897,22 @@ export function discountQuery(
   return queryOptions({
     queryKey: ['stores', storeId, 'discounts', discountId] as const,
     queryFn: ({ signal }) => api.getDiscount({ params: { storeId, discountId } }, { signal }),
+  });
+}
+
+/** The batches of a discount's unique codes (DSC-007). */
+export function discountCodeBatchesQuery(
+  api: AdminApi,
+  storeId: string,
+  discountId: string,
+): AdminQuery<
+  Answer<'listDiscountCodeBatches'>,
+  readonly ['stores', string, 'discounts', string, 'codes']
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'discounts', discountId, 'codes'] as const,
+    queryFn: ({ signal }) =>
+      api.listDiscountCodeBatches({ params: { storeId, discountId } }, { signal }),
   });
 }
 

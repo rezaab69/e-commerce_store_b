@@ -19,6 +19,7 @@ function security(changes: Partial<Answer<'getAccountSecurity'>> = {}) {
   return Promise.resolve({
     mfa: { enabledAt: null, recoveryCodesLeft: 0 },
     externalAccounts: [],
+    passkeys: [],
     ...changes,
   });
 }

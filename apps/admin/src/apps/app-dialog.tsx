@@ -1,5 +1,6 @@
 // Registering an app, or changing one (P8.3.1, P8.3.2; ADR-027).
 import {
+  API_TOKEN_PERMISSIONS,
   APP_NAME_MAX,
   type ApiTokenPermission,
   type AppExtension,
@@ -178,6 +179,7 @@ export function AppDialog({
           />
           <PermissionPicker
             store={null}
+            offered={API_TOKEN_PERMISSIONS}
             value={permissions}
             initial={initial}
             help={t('permissionsHelp')}

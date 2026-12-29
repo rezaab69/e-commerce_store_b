@@ -19,6 +19,7 @@ import {
   useDescribeFailure,
 } from '../errors.ts';
 import { CodeField } from './code-field.tsx';
+import { PasskeySignInButton } from './passkey-sign-in.tsx';
 
 export function SecondStep({
   api,
@@ -82,6 +83,13 @@ export function SecondStep({
           {t('submit')}
         </Button>
       </Form>
+      <PasskeySignInButton
+        api={api}
+        onSignedIn={onSignedIn}
+        onFailed={(message) => {
+          form.setError('root', { message });
+        }}
+      />
     </AuthCard>
   );
 }

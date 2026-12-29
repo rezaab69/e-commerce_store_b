@@ -1120,6 +1120,7 @@ const ABANDONED_CHECKOUTS: Answer<'listAbandonedCheckouts'>['data'] = [
 export const DISCOUNT: Answer<'getDiscount'> = {
   id: 'disc_01h455vb4pex5vsknk084sn02q',
   code: 'LAMPS15',
+  uniqueCodes: false,
   automatic: false,
   buyXGetY: null,
   eligibility: { type: 'everyone' },
