@@ -101,6 +101,7 @@ export class SendDeliveries {
   async #secrets(storeId: Uuid, webhook: WebhookRecord): Promise<readonly string[]> {
     const { clock, vault } = this.#deps;
     const { previousSecret: previous } = webhook;
+    // nosemgrep: ajinabraham.njsscan.generic.hardcoded_secrets.node_secret -- checks that a secret is stored; the text is a message
     invariant(webhook.secret !== null, 'A merchant’s webhook has a secret');
     const sealed = [
       webhook.secret,

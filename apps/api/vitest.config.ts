@@ -123,6 +123,9 @@ export default defineConfig({
         'src/modules/notifications/infrastructure/postgres-sender-domains.ts',
         // API tokens and their usage (api-tokens.int.test.ts, isolation.int.test.ts).
         'src/modules/apps/infrastructure/postgres-api-tokens.ts',
+        // Apps, their installations and their tokens (apps.int.test.ts, isolation.int.test.ts).
+        'src/modules/apps/infrastructure/postgres-apps.ts',
+        'src/modules/apps/infrastructure/postgres-app-installations.ts',
         // Webhooks and their deliveries (webhooks.int.test.ts, isolation.int.test.ts).
         'src/modules/webhooks/infrastructure/postgres-webhooks.ts',
         // The bulk module's database (bulk.int.test.ts).

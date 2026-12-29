@@ -52,6 +52,7 @@ const digest = (value: string): Buffer => createHash('sha256').update(value).dig
 
 /** Whether the verifier is the one the challenge was made from (RFC 7636 §4.6). */
 function provesChallenge(verifier: string, challenge: string): boolean {
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored, one class without nested repetition, at most 128 characters
   if (!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) return false;
   return timingSafeEqual(digest(digest(verifier).toString('base64url')), digest(challenge));
 }

@@ -16,6 +16,7 @@ export function storeSecret(
 
 /** The store a code or refresh token names; `null` when it is none of `pattern`. */
 export function storeOfSecret(pattern: RegExp, token: string): Uuid | null {
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- both patterns it is given are anchored and of a fixed length
   const hex = pattern.exec(token)?.[1];
   if (hex === undefined) return null;
   const parts = HEX.exec(hex);
