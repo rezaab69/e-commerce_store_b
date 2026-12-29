@@ -1,40 +1,61 @@
-import { randomBytes } from 'node:crypto';
-
 import {
+  type FactoryProvider,
   Injectable,
   Module,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
 import { type Deprecation, ROUTE_CONTRACTS } from '@sb/contracts';
-import type { Clock, IdGenerator } from '@sb/core';
+import { type Clock, type IdGenerator, invariant, type Uuid } from '@sb/core';
+import type { RuntimeDatabase } from '@sb/db';
 import type { Logger } from 'pino';
 
+import type { ApiEnv } from '../../env.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
-import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
-import { API_CLIENTS, CLOCK, ID_GENERATOR, LOGGER } from '../../runtime/tokens.ts';
+import type { SecretBox } from '../../runtime/security/key-management.ts';
+import { ProgramAccess } from '../../runtime/tenant/program-access.ts';
+import {
+  API_CLIENTS,
+  API_ENV,
+  CLOCK,
+  DATABASE,
+  ID_GENERATOR,
+  LOGGER,
+  SECRET_BOX,
+} from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { IdentityModule } from '../identity/index.ts';
+import { Partners, StoreDirectory, TenancyModule } from '../tenancy/index.ts';
+import { AppConsents } from './application/app-consent.ts';
+import { AppGrants, permissionsOf } from './application/app-grants.ts';
+import { AppInstallations } from './application/app-installations.ts';
+import { AppListeners } from './application/app-listeners.ts';
+import type { AppDependencies, AppRegistry } from './application/app-ports.ts';
 import { ApiTokenNames, ApiTokens } from './application/api-tokens.ts';
 import { ApiTokenAccess } from './application/token-access.ts';
+import { OrganizationApps } from './application/organization-apps.ts';
 import { UsageRecorder } from './application/usage-recorder.ts';
+import { appEvents, appSecrets, programSecrets } from './infrastructure/app-adapters.ts';
 import { PostgresApiTokens } from './infrastructure/postgres-api-tokens.ts';
+import {
+  PostgresAppCodes,
+  PostgresAppTokens,
+  PostgresInstallations,
+} from './infrastructure/postgres-app-installations.ts';
+import { appNames, PostgresAppRegistry } from './infrastructure/postgres-apps.ts';
 import { ApiTokensController } from './interface/api-tokens.controller.ts';
+import { AppInstallationsController } from './interface/app-installations.controller.ts';
+import { OAuthController } from './interface/oauth.controller.ts';
+import { OrganizationAppsController } from './interface/organization-apps.controller.ts';
 import { TokenClients } from './interface/token-clients.ts';
+
+const APP_REGISTRY = Symbol('APP_REGISTRY');
+const APP_DEPENDENCIES = Symbol('APP_DEPENDENCIES');
 
 const FLUSH_MS = 30_000;
 
-const hashes = new RandomSecretTokens();
-
-/** 256 random bits behind a prefix that scanners of repositories can look for. */
-const secrets = {
-  create(): { token: string; hash: string } {
-    const token = `sbt_${randomBytes(32).toString('base64url')}`;
-    return { token, hash: hashes.hash(token) };
-  },
-  hash: (token: string): string => hashes.hash(token),
-};
+const secrets = { ...programSecrets, create: () => programSecrets.create('sbt_') };
 
 /** The operations that will go, by `operationId`. */
 const DEPRECATIONS: ReadonlyMap<string, Deprecation> = new Map(
@@ -64,18 +85,118 @@ class UsageWriter implements OnApplicationBootstrap, OnModuleDestroy {
   }
 }
 
-const namesProvider = {
-  provide: ApiTokenNames,
-  inject: [UnitOfWork],
-  useFactory: (units: UnitOfWork) => new ApiTokenNames(() => new PostgresApiTokens(units.scope)),
-};
+/** What both processes build the same way. */
+const sharedProviders: FactoryProvider[] = [
+  {
+    provide: APP_REGISTRY,
+    inject: [DATABASE, UnitOfWork],
+    useFactory: (db: RuntimeDatabase, units: UnitOfWork) => new PostgresAppRegistry(db, units),
+  },
+  {
+    provide: ApiTokenNames,
+    inject: [UnitOfWork],
+    useFactory: (units: UnitOfWork) =>
+      new ApiTokenNames(
+        (ids) => new PostgresApiTokens(units.scope).names(ids),
+        (ids) => installationNames(units, ids),
+      ),
+  },
+];
+
+/** An app keeps its name here after it is uninstalled, and after its maker deletes it. */
+async function installationNames(
+  units: UnitOfWork,
+  ids: readonly Uuid[],
+): Promise<ReadonlyMap<Uuid, string>> {
+  const installations = await new PostgresInstallations(units.scope).everyOne(ids);
+  const transaction = units.controlTransaction();
+  invariant(transaction !== undefined, 'Names are asked for in a unit of work');
+  const names = await appNames(
+    transaction,
+    installations.map(({ appId }) => appId),
+  );
+  return new Map(
+    installations.flatMap(({ appId, id }) => {
+      const name = names.get(appId);
+      return name === undefined ? [] : [[id, name] as const];
+    }),
+  );
+}
 
 /** The apps module; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [BillingModule, IdentityModule],
-  controllers: [ApiTokensController],
+  imports: [BillingModule, IdentityModule, TenancyModule],
+  controllers: [
+    ApiTokensController,
+    AppInstallationsController,
+    OAuthController,
+    OrganizationAppsController,
+  ],
   providers: [
-    namesProvider,
+    ...sharedProviders,
+    {
+      provide: APP_DEPENDENCIES,
+      inject: [
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        SECRET_BOX,
+        APP_REGISTRY,
+        EntitlementsService,
+        StoreDirectory,
+        Partners,
+      ],
+      useFactory: (
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        box: SecretBox,
+        registry: AppRegistry,
+        entitlements: EntitlementsService,
+        stores: StoreDirectory,
+        partners: Partners,
+      ): AppDependencies => ({
+        clock,
+        ids,
+        registry,
+        secrets: appSecrets(box),
+        installations: () => new PostgresInstallations(units.scope),
+        codes: () => new PostgresAppCodes(units.scope),
+        tokens: () => new PostgresAppTokens(units.scope),
+        assertIncluded: (storeId) => entitlements.assertFeature(storeId, 'api.access'),
+        organizationOf: (storeId) => stores.organizationOf(storeId),
+        developers: (organizationIds) => partners.developers(organizationIds),
+        announce: appEvents(units, clock),
+      }),
+    },
+    {
+      provide: OrganizationApps,
+      inject: [APP_DEPENDENCIES, Partners],
+      useFactory: (deps: AppDependencies, partners: Partners) =>
+        new OrganizationApps({
+          ...deps,
+          isPartner: async (id) => (await partners.developers([id])).get(id)?.isPartner === true,
+        }),
+    },
+    {
+      provide: AppConsents,
+      inject: [APP_DEPENDENCIES],
+      useFactory: (deps: AppDependencies) => new AppConsents(deps),
+    },
+    {
+      provide: AppInstallations,
+      inject: [APP_DEPENDENCIES, API_ENV],
+      useFactory: (deps: AppDependencies, env: ApiEnv) =>
+        new AppInstallations(deps, env.ADMIN_URL.replace(/\/+$/, '')),
+    },
+    {
+      provide: AppGrants,
+      inject: [APP_DEPENDENCIES, UnitOfWork],
+      useFactory: (deps: AppDependencies, units: UnitOfWork) =>
+        new AppGrants(deps, (storeId, work) =>
+          units.run({ storeId, actor: { kind: 'system', task: 'app-token' } }, work),
+        ),
+    },
     {
       provide: ApiTokens,
       inject: [CLOCK, ID_GENERATOR, UnitOfWork, EntitlementsService],
@@ -98,17 +219,37 @@ const namesProvider = {
     },
     {
       provide: ApiTokenAccess,
-      inject: [CLOCK, UnitOfWork, EntitlementsService],
-      useFactory: (clock: Clock, units: UnitOfWork, entitlements: EntitlementsService) =>
-        new ApiTokenAccess({
+      inject: [CLOCK, UnitOfWork, EntitlementsService, APP_REGISTRY, ProgramAccess],
+      useFactory: (
+        clock: Clock,
+        units: UnitOfWork,
+        entitlements: EntitlementsService,
+        registry: AppRegistry,
+        programs: ProgramAccess,
+      ) => {
+        const access = new ApiTokenAccess({
           clock,
           hash: secrets.hash,
           find: (storeId, tokenHash) =>
             units.run({ storeId, actor: { kind: 'system', task: 'api-token' } }, () =>
               new PostgresApiTokens(units.scope).working(tokenHash, clock.now()),
             ),
+          findApp: (storeId, tokenHash) =>
+            units.run({ storeId, actor: { kind: 'system', task: 'app-token' } }, async () => {
+              const tokens = new PostgresAppTokens(units.scope);
+              const found = await tokens.working(tokenHash, clock.now());
+              if (found === null) return null;
+              const { installation } = found;
+              const app = await registry.transaction(({ apps }) => apps.find(installation.appId));
+              if (app === null) return null;
+              const permissions = permissionsOf(installation, app);
+              return { installationId: installation.id, kind: app.kind, permissions };
+            }),
           assertIncluded: (storeId) => entitlements.assertFeature(storeId, 'api.access'),
-        }),
+        });
+        programs.register(access);
+        return access;
+      },
     },
     {
       provide: UsageRecorder,
@@ -139,6 +280,22 @@ const namesProvider = {
 })
 export class AppsModule {}
 
-/** The apps module of the worker: the audit log's export names the tokens. */
-@Module({ providers: [namesProvider], exports: [ApiTokenNames] })
+/** The apps module of the worker: names for the audit log's export, and where apps hear of events. */
+@Module({
+  providers: [
+    ...sharedProviders,
+    {
+      provide: AppListeners,
+      inject: [CLOCK, UnitOfWork, SECRET_BOX, APP_REGISTRY],
+      useFactory: (clock: Clock, units: UnitOfWork, box: SecretBox, registry: AppRegistry) =>
+        new AppListeners({
+          clock,
+          registry,
+          secrets: appSecrets(box),
+          installations: () => new PostgresInstallations(units.scope),
+        }),
+    },
+  ],
+  exports: [ApiTokenNames, AppListeners],
+})
 export class AppsWorkerModule {}
