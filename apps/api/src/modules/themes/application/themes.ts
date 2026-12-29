@@ -20,6 +20,7 @@ import {
   validationError,
 } from '@sb/core';
 import {
+  migrateInstance,
   type TemplateDocument,
   type ThemeManifest,
   validateTemplate,
@@ -51,6 +52,8 @@ export interface InstanceView {
   readonly instance: LibraryInstance;
   readonly theme: CatalogEntry;
   readonly current: CatalogMajor;
+  /** The newest major that the platform offers, when it is newer than the instance's (THM-015). */
+  readonly update: { readonly major: number; readonly version: string } | null;
 }
 
 /** What an editor needs to show a form for every setting: the schemas, and their text. */
@@ -128,6 +131,16 @@ const PUBLISHED_MEANWHILE = appError(
 const NOTHING_TO_DISCARD = appError('conflict', 'This theme has no unpublished changes.', {
   meta: { reason: 'nothing_to_discard' },
 });
+
+const NO_UPDATE = appError('conflict', 'There is no newer version of this theme.', {
+  meta: { reason: 'no_theme_update' },
+});
+
+const UPDATE_FAILED = appError(
+  'conflict',
+  'Your design could not be moved to the new version of the theme. Nothing was changed.',
+  { meta: { reason: 'theme_update_failed' } },
+);
 
 const NOTHING_TO_PUBLISH = appError(
   'conflict',
@@ -598,6 +611,55 @@ export class ThemeUseCases {
     return this.get(copy);
   }
 
+  /**
+   * Adds a draft of the theme's newest major with what the instance holds, its unpublished changes
+   * included, converted by the theme's own migrations (THM-015; storefront §13). The instance stays
+   * as it is: the merchant looks at the draft and publishes it, or deletes it. A template that only
+   * the new version has begins as its default.
+   */
+  async prepareUpdate(
+    storeId: Uuid,
+    id: Uuid,
+    name: string,
+  ): Promise<Result<InstanceView, AppError>> {
+    const found = await this.#editable(id);
+    if (found === null) return err(notFoundError(THEME));
+    const { theme } = await this.#view(found.instance);
+    const next = await this.#updateOf(found.instance, theme);
+    if (next === null) return err(NO_UPDATE);
+    const repository = this.#deps.themes();
+    const allowed = await this.#deps.limits.allowsMore(storeId, await repository.count(), 1);
+    if (!allowed.ok) return allowed;
+    const { settings, templates } = snapshotOf(await this.#stateOf(found.target));
+    const { manifest, migrations } = next;
+    const migrated = migrateInstance(
+      { settings, templates },
+      { from: found.instance.major, migrations, manifest },
+    );
+    if (!migrated.ok) {
+      this.#deps.onFailedUpdate({ theme: theme.slug, to: next.version, issues: migrated.error });
+      return err(UPDATE_FAILED);
+    }
+    const documents = { ...next.templates, ...migrated.value.templates };
+    const draft = this.#deps.ids.next();
+    await repository.insert({
+      id: draft,
+      themeId: theme.id,
+      major: next.major,
+      name,
+      role: 'draft',
+      // Migrations are the theme's code: what they return is cleaned as what a merchant sends.
+      settings: sanitizeSettings(manifest.settings, migrated.value.settings, this.#deps.sanitize),
+      templates: Object.entries(documents).map(([key, document]) => ({
+        key,
+        // Verified boundary: the migration's result and the defaults were validated as documents.
+        document: sanitizeTemplate(document as TemplateDocument, manifest, this.#deps.sanitize),
+      })),
+      now: this.#deps.clock.now(),
+    });
+    return this.get(draft);
+  }
+
   /** The instance's history, newest first (THM-008). */
   async revisions(
     id: Uuid,
@@ -799,7 +861,16 @@ export class ThemeUseCases {
   async #view(instance: LibraryInstance): Promise<InstanceView> {
     const theme = await this.#deps.catalog.entry(instance.themeId);
     invariant(theme !== null, `The catalog has the theme of instance ${instance.id}`);
-    return { instance, theme, current: await this.#major(instance) };
+    const current = await this.#major(instance);
+    return { instance, theme, current, update: await this.#updateOf(instance, theme) };
+  }
+
+  /** The newest major on offer beyond the instance's. Only a theme that ships one is asked about. */
+  async #updateOf(instance: InstanceRecord, theme: CatalogEntry): Promise<CatalogMajor | null> {
+    if (!theme.majors.some(({ major }) => major > instance.major)) return null;
+    const offered = (await this.#deps.catalog.offered()).find(({ id }) => id === theme.id);
+    const newest = offered?.majors.at(-1);
+    return newest !== undefined && newest.major > instance.major ? newest : null;
   }
 
   async #done(id: Uuid): Promise<Result<Versioned<InstanceView>, AppError>> {

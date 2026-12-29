@@ -5,4 +5,5 @@ export { PREVIEW_TOKEN } from './application/preview-token.ts';
 export { type ShownTheme, ShownThemes } from './application/shown-themes.ts';
 export { DEFAULT_THEME_SLUG } from './application/themes.ts';
 export { themeLook } from './application/theme-look.ts';
+export { submissionBody } from './interface/theme-submissions.controller.ts';
 export { ThemesModule, ThemesWorkerModule } from './themes.module.ts';

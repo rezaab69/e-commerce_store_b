@@ -26,6 +26,7 @@ import {
   listThemeTemplates,
   patchThemeSettings,
   patchThemeTemplate,
+  prepareThemeUpdate,
   publishTheme,
   restoreThemeRevision,
   revokePreviewLink,
@@ -143,7 +144,7 @@ function catalogThemeBody(theme: CatalogEntry, locale: string | null): CatalogTh
   };
 }
 
-function instanceBody({ instance, theme, current }: InstanceView): InstanceBody {
+function instanceBody({ instance, theme, current, update }: InstanceView): InstanceBody {
   return {
     id: encodeTypeId(ID_PREFIXES.themeInstance, instance.id),
     theme: { id: encodeTypeId(ID_PREFIXES.theme, theme.id), slug: theme.slug, name: theme.name },
@@ -151,6 +152,7 @@ function instanceBody({ instance, theme, current }: InstanceView): InstanceBody 
     themeVersion: current.version,
     name: instance.name,
     role: instance.role,
+    update: update === null ? null : { major: update.major, version: update.version },
     hasUnpublishedChanges: instance.hasWorkingCopy,
     version: instance.version,
     createdAt: instance.createdAt.toISOString(),
@@ -521,6 +523,23 @@ export class ThemesController {
     const copy = instanceBody(view);
     noteAudit({ name: view.instance.name, copy: copy.id });
     return copy;
+  }
+
+  @Endpoint(prepareThemeUpdate)
+  async prepareThemeUpdate(
+    @ContractInput() { params, body }: RouteInput<typeof prepareThemeUpdate>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<InstanceBody> {
+    const view = orProblem(
+      await this.#useCases.prepareUpdate(
+        store.storeId,
+        uuidOf('themeInstance', params.themeId),
+        body.name,
+      ),
+    );
+    const draft = instanceBody(view);
+    noteAudit({ name: view.instance.name, draft: draft.id, version: draft.themeVersion });
+    return draft;
   }
 
   @Endpoint(listThemeRevisions)

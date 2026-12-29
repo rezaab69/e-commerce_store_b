@@ -8,6 +8,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../../../test/api-harness.ts';
+import { shipUpdatableTheme } from '../../../test/updatable-theme.ts';
 import { UnitOfWork } from '../../runtime/database/unit-of-work.ts';
 import type { ThemeUseCases } from './application/themes.ts';
 import { THEME_USE_CASES } from './themes.tokens.ts';
@@ -496,6 +497,37 @@ describe('the editing lifecycle (P5-WP4)', () => {
     expect(await revisions(copy.id)).toEqual([]);
     await remove(copy);
     expect((await admin('POST', `/${id}/discard`)).status).toBe(200);
+  });
+
+  it('moves a theme to its next major as a draft, and publishes it (THM-015)', async () => {
+    const themeId = await shipUpdatableTheme(harness.api);
+    const installed = await admin('POST', '', { themeId, major: 1, name: 'Shop' });
+    expect(installed.status, installed.text).toBe(201);
+    const old = installed.body as unknown as ThemeBody;
+    expect(installed.body.update).toEqual({ major: 2, version: '2.0.0' });
+    await setSettings(old.id, { colorAccent: '#00ff00' });
+
+    const updated = await admin('POST', `/${old.id}/update`, { name: 'Shop 2' });
+    expect(updated.status, updated.text).toBe(201);
+    expect(updated.body).toMatchObject({ role: 'draft', themeVersion: '2.0.0', update: null });
+    const draft = updated.body as unknown as ThemeBody;
+    expect((await admin('GET', `/${draft.id}/settings`)).body.settings).toEqual({
+      colorBrand: '#00ff00',
+    });
+    expect((await admin('GET', `/${old.id}/settings`)).body.settings).toEqual({
+      colorAccent: '#00ff00',
+    });
+
+    const before = await published();
+    expect((await admin('POST', `/${draft.id}/publish`)).status).toBe(200);
+    expect(await published()).toMatchObject({ id: draft.id });
+    expect((await admin('POST', `/${before.id}/publish`)).status).toBe(200);
+    await remove(old);
+    await remove(draft);
+
+    const newest = await admin('POST', `/${before.id}/update`, { name: 'Shop 3' });
+    expect(newest.status).toBe(409);
+    expect(newest.body).toMatchObject({ meta: { reason: 'no_theme_update' } });
   });
 
   it('keeps discards, restores, edits and publishes at once from waiting for each other', async () => {
