@@ -10,6 +10,7 @@ import { type MeStore, meQuery, type OwnApp, ownAppsQuery, partnerQuery } from '
 import { type MadeToken, SecretDialog } from '../../../../api-tokens/token-dialogs.tsx';
 import { AppDialog } from '../../../../apps/app-dialog.tsx';
 import { PartnerSection } from '../../../../apps/partner-section.tsx';
+import { ThemeSubmissions } from '../../../../apps/theme-submissions.tsx';
 import { useDescribeFailure } from '../../../../errors.ts';
 import { ListFailed } from '../../../../lists/list-failed.tsx';
 import { DeleteDialog, type Deletion } from '../../../../settings/settings-page.tsx';
@@ -169,6 +170,7 @@ function Develop({
         partner={partner.data}
         stores={stores.filter(({ isDevelopment, status }) => isDevelopment && status !== 'closed')}
       />
+      {isPartner ? <ThemeSubmissions api={api} organizationId={organizationId} /> : null}
       {asked?.dialog === 'create' || asked?.dialog === 'edit' ? (
         <AppDialog
           api={api}

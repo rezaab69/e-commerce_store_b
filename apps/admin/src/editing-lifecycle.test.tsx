@@ -412,6 +412,32 @@ describe('the theme library (P5.4.4)', () => {
     expect(api.publishTheme).toHaveBeenCalledWith({ params: DRAFT });
   });
 
+  it('updates a theme to its next major version as a draft (THM-015)', async () => {
+    const old = { ...DRAFT_THEME_INSTANCE, update: { major: 2, version: '2.0.0' } };
+    let fails = true;
+    const { user, api } = await openLibrary({
+      listThemes: () =>
+        Promise.resolve({
+          data: [THEME_INSTANCE, old],
+          page: { nextCursor: null, hasMore: false },
+        }),
+      prepareThemeUpdate: ({ body }) =>
+        fails
+          ? Promise.reject(problem(409, { meta: { reason: 'theme_update_failed' } }))
+          : Promise.resolve({ ...DRAFT_THEME_INSTANCE, name: body.name }),
+    });
+    const button = screen.getByRole('button', { name: 'Update Base (winter) to 2.0.0' });
+    await user.click(button);
+    expect(await screen.findByText(/Your design does not fit the new version/)).toBeTruthy();
+    fails = false;
+    await user.click(button);
+    expect(await screen.findByText('Base (winter) 2.0.0 is in your theme library')).toBeTruthy();
+    expect(api.prepareThemeUpdate).toHaveBeenLastCalledWith({
+      params: DRAFT,
+      body: { name: 'Base (winter) 2.0.0' },
+    });
+  });
+
   it('duplicates, renames and deletes', async () => {
     const { user, api } = await openLibrary({
       duplicateTheme: ({ body }) => Promise.resolve({ ...DRAFT_THEME_INSTANCE, name: body.name }),

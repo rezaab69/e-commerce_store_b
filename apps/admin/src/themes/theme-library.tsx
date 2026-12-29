@@ -27,7 +27,7 @@ import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AdminApi, MeStore, ThemeInstance } from '../api.ts';
-import { problemCodeOf, useDescribeFailure } from '../errors.ts';
+import { problemCodeOf, problemMeta, useDescribeFailure } from '../errors.ts';
 import { can } from '../shell/navigation.ts';
 import { PublishDialog } from './publish-dialog.tsx';
 
@@ -54,6 +54,7 @@ function useDescribeChange(): (error: unknown) => string {
   return (error) => {
     const code = problemCodeOf(error);
     if (code === 'plan_limit_exceeded') return t('tooManyThemes');
+    if (problemMeta(error, 'reason') === 'theme_update_failed') return t('updateNotPossible');
     return code === 'version_conflict' ? t('changedMeanwhile') : describeFailure(error);
   };
 }
@@ -86,6 +87,29 @@ export function ThemeLibrary({
       toast({ title: t('duplicateFailed'), description: describe(error), tone: 'danger' });
     },
   });
+  const update = useMutation({
+    mutationFn: ({ theme, version }: { readonly theme: ThemeInstance; readonly version: string }) =>
+      api.prepareThemeUpdate({
+        params: { storeId: store.id, themeId: theme.id },
+        body: {
+          name: t('updateName', { name: theme.name, version })
+            .slice(0, THEME_INSTANCE_NAME_MAX)
+            .trim(),
+        },
+      }),
+    meta: { failures: 'local' },
+    onSuccess: async ({ name }) => {
+      toast({
+        title: t('updatePrepared', { name }),
+        description: t('updatePreparedDescription'),
+        tone: 'success',
+      });
+      await refresh();
+    },
+    onError: (error) => {
+      toast({ title: t('updateFailed'), description: describe(error), tone: 'danger' });
+    },
+  });
   const close = () => {
     setDialog(null);
   };
@@ -111,6 +135,14 @@ export function ThemeLibrary({
               <p className="text-sm text-fg-muted">
                 {t('version', { theme: theme.theme.name, version: theme.themeVersion })}
               </p>
+              <ThemeUpdate
+                theme={theme}
+                editable={editable}
+                pending={update.isPending}
+                onUpdate={(version) => {
+                  update.mutate({ theme, version });
+                }}
+              />
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={theme.role === 'published' ? 'success' : 'neutral'}>
@@ -149,6 +181,44 @@ export function ThemeLibrary({
         <DeleteThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
       )}
     </section>
+  );
+}
+
+/** A newer major version, which a merchant looks at as a draft first (THM-015). */
+function ThemeUpdate({
+  theme,
+  editable,
+  pending,
+  onUpdate,
+}: {
+  readonly theme: ThemeInstance;
+  readonly editable: boolean;
+  readonly pending: boolean;
+  readonly onUpdate: (version: string) => void;
+}): JSX.Element | null {
+  const t = useTranslations('admin.themes');
+  if (theme.update === null) return null;
+  const { version } = theme.update;
+  return (
+    <div className="mt-2 flex max-w-prose flex-col items-start gap-2 text-sm">
+      <p>
+        <span className="font-medium">{t('updateAvailable', { version })}</span>{' '}
+        <span className="text-fg-muted">{t('updateDescription')}</span>
+      </p>
+      {editable ? (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={pending}
+          aria-label={t('updateToOf', { name: theme.name, version })}
+          onClick={() => {
+            onUpdate(version);
+          }}
+        >
+          {t('updateTo', { version })}
+        </Button>
+      ) : null}
+    </div>
   );
 }
 
