@@ -28,8 +28,8 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 0 | In progress: P8-WP1 is built; the SDK waits for the owner to publish it |
-| | **Total** | **82** | **56** | |
+| P8 | Extensibility and ecosystem | 7 | 1 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 is complete |
+| | **Total** | **82** | **57** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2598,18 +2598,26 @@ Goal: others extend the platform — integrations, apps, themes. Gate: **M4 Ecos
 - [ADR-026](../adr/0026-api-tokens-belong-to-the-store.md) decides whose tokens are, what they may never do, and why the SDK has a generator of its own: `openapi-typescript` still has no release for TypeScript 6.
 - Deviation from the security document as it was: revoking a token asks for no fresh proof, so that stopping a leak never waits.
 - The guides are in English in both languages of the site; the pages around them are translated. The permission `orders:export` can be given to a token but opens nothing: no route uses it, since the order export needs `orders:read` (P6-WP7).
-- **To do once this is on `main`:** remove `api-security-anonymous-access-removed` from `CONTRACT_DIFF_POLICY` and its test. The documents now say which credential a route needs, which the comparison with the ones before takes for 313 breaking changes; no route changed what it asks for. The owner agreed to it on 2026-12-28, and to `response-required-property-added`, which stays: API design §9 counts new response fields as additive.
+- The documents say since this work package which credential a route needs. `CONTRACT_DIFF_POLICY` had an exception for that in this change alone, removed with P8-WP2. `response-required-property-added` stays: API design §9 counts new response fields as additive.
 - No operation is deprecated yet, so the headers, the marks in the usage and the SDK's warning are shown by tests only. A merchant sees which of their tokens call a deprecated operation; a list across all stores, for the platform, is to be made with the first deprecation.
 
 ### P8-WP2 — Webhooks
 
 **Covers:** API-005 · **Depends on:** P8-WP1 · **Spec:** [API design §11.3][api] · [Security §6.5][sec]
 
-- [ ] P8.2.1 — Subscriptions: API and admin screens; topic catalog
-- [ ] P8.2.2 — Delivery worker: signature, retries with backoff, dead letters, automatic disabling
-- [ ] P8.2.3 — Delivery log and manual replay
-- [ ] P8.2.4 — Destinations validated through the hardened fetcher
-- [ ] Verify — a receiver verifies signatures using only the documented procedure; private destinations are refused
+- [x] P8.2.1 — Subscriptions: API and admin screens; topic catalog
+- [x] P8.2.2 — Delivery worker: signature, retries with backoff, dead letters, automatic disabling
+- [x] P8.2.3 — Delivery log and manual replay
+- [x] P8.2.4 — Destinations validated through the hardened fetcher
+- [x] Verify — a receiver verifies signatures using only the documented procedure; private destinations are refused
+
+Notes:
+
+- The Verify is `webhooks.int.test.ts`: it takes the receiver out of the developers' guide (`apps/web/content/developers/webhooks.md`), runs it as a program of its own and lets it check what the worker sent, also with two secrets; a changed body, a wrong secret and an old signature are refused. A private address is refused when the webhook is saved, and one that a public name points to when a delivery goes out.
+- The delivery log is the dead letter of a delivery: what was tried for 48 hours stays there as `failed` and can be sent again. The queue's own dead letters hold only runs that broke, and a run that is lost costs no delivery, since what is due is in the database.
+- Webhooks are managed by people. An API token cannot make one: it would give a program a second way out for the store's data, which outlives the token. Apps get theirs with P8-WP3.
+- 28 of the platform's events are topics. The others are left out on purpose; adding one is an additive change, taking one away is not.
+- What happens while a store has no `api.access`, or a webhook is off, is not sent later.
 
 ### P8-WP3 — Apps platform
 

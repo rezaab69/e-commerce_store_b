@@ -29,4 +29,5 @@ export * from './storefront/index.ts';
 export * from './tax/index.ts';
 export * from './tenancy/index.ts';
 export * from './themes/index.ts';
+export * from './webhooks/index.ts';
 export { platformSchema, tenantSchema } from './schemas.ts';

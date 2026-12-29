@@ -1,6 +1,7 @@
 // What the people behind a store are told about its life (P7-WP3; BIL-005, TEN-009): that it has to
-// be paid for, that it stopped, and that it was closed. Decided again when the email is about to go
-// out: a store that was paid for meanwhile is not told that it stops.
+// be paid for, that it stopped, that it was closed, and that a webhook of theirs was switched off
+// (P8-WP2). Decided again when the email is about to go out: a store that was paid for meanwhile is
+// not told that it stops.
 import { invariant, type Uuid } from '@sb/core';
 
 import { deletionAt } from '../domain/lifecycle.ts';
@@ -16,6 +17,7 @@ export const STORE_NOTICES = [
   'last_warning',
   'stopped',
   'closed',
+  'webhook_off',
 ] as const;
 
 export type StoreNoticeKind = (typeof STORE_NOTICES)[number];
@@ -23,8 +25,10 @@ export type StoreNoticeKind = (typeof STORE_NOTICES)[number];
 export interface StoreNotice {
   readonly storeId: Uuid;
   readonly kind: StoreNoticeKind;
-  /** The plan's name; empty for a store that was closed. */
+  /** The plan's name; empty where it does not matter. */
   readonly plan: string;
+  /** The webhook that was switched off, and the host of its address. */
+  readonly webhook?: { readonly name: string; readonly host: string } | undefined;
   /** When what the notice says happens, or happened. */
   readonly date: Date;
 }
@@ -61,6 +65,7 @@ export interface NoticeDependencies extends Pick<TenancyDependencies, 'store'> {
   readonly links: {
     plan(storeId: Uuid): string;
     home(storeId: Uuid): string;
+    webhooks(storeId: Uuid): string;
   };
 }
 
@@ -71,7 +76,7 @@ export class SendStoreNotice {
     this.#deps = deps;
   }
 
-  async execute({ date, kind, plan, storeId }: StoreNotice): Promise<'sent' | 'outdated'> {
+  async execute({ date, kind, plan, storeId, webhook }: StoreNotice): Promise<'sent' | 'outdated'> {
     const { links, sender, staff, store, subscriptions } = this.#deps;
     const found = await store.transaction(({ stores }) => stores.find(storeId));
     if (found === null) return 'outdated';
@@ -82,6 +87,12 @@ export class SendStoreNotice {
       const deletes = deletionAt(found.closedAt);
       for (const { email: to, locale } of owners) {
         await sender.send({ ...email, to, locale, date: deletes, link: links.home(storeId) });
+      }
+      return 'sent';
+    }
+    if (kind === 'webhook_off') {
+      for (const { email: to, locale } of owners) {
+        await sender.send({ ...email, webhook, to, locale, date, link: links.webhooks(storeId) });
       }
       return 'sent';
     }

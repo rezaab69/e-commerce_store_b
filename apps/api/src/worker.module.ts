@@ -131,6 +131,13 @@ import {
   SubscriptionStatusSubscriber,
   TenancyWorkerModule,
 } from './modules/tenancy/index.ts';
+import {
+  RESUME_WEBHOOKS_SCHEDULE,
+  ResumeWebhooksProcessor,
+  SendWebhookProcessor,
+  WebhooksWorkerModule,
+  WebhookTopicsSubscriber,
+} from './modules/webhooks/index.ts';
 import { DatabaseModule } from './runtime/database/database.module.ts';
 import { EmailModule } from './runtime/email/email.module.ts';
 import { PostgresDeliveryStore } from './runtime/events/delivery-store.ts';
@@ -198,6 +205,8 @@ export class WorkerModule {
         NotificationsWorkerModule,
         // Purchases at the end of visits, and the hourly count (P6-WP4).
         AnalyticsWorkerModule,
+        // Events for the programs of merchants (P8-WP2).
+        WebhooksWorkerModule,
         SystemWorkerModule,
       ],
       providers: [
@@ -222,6 +231,7 @@ export class WorkerModule {
             ClosedStoreDomainsSubscriber,
             SubscriptionStatusSubscriber,
             StoreNoticeSubscriber,
+            WebhookTopicsSubscriber,
           ],
           useFactory: (...subscribers: EventSubscriber[]): readonly EventSubscriber[] =>
             subscribers,
@@ -292,6 +302,9 @@ export class WorkerModule {
             LOW_STOCK_SCHEDULE,
             RequestReviewsProcessor,
             REVIEW_REQUESTS_SCHEDULE,
+            SendWebhookProcessor,
+            ResumeWebhooksProcessor,
+            RESUME_WEBHOOKS_SCHEDULE,
             PartitionMaintenanceProcessor,
             PaymentIntegrityProcessor,
             PlatformMetricsProcessor,

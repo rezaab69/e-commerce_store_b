@@ -99,7 +99,8 @@
       "settingsReviews": "Reviews",
       "settingsCustomData": "Custom data",
       "settingsAuditLog": "Audit log",
-      "settingsApiTokens": "API tokens"
+      "settingsApiTokens": "API tokens",
+      "settingsWebhooks": "Webhooks"
     },
     "home": {
       "title": "Home",
@@ -459,7 +460,8 @@
         "settingsReviews": "Whether shoppers are asked for reviews, and which wait for you.",
         "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
         "settingsAuditLog": "Who did what in this store, when and from where.",
-        "settingsApiTokens": "Tokens for your own programs and services, and what they called."
+        "settingsApiTokens": "Tokens for your own programs and services, and what they called.",
+        "settingsWebhooks": "Programs of yours that are told what happens in the store."
       },
       "general": {
         "title": "General",
@@ -4898,6 +4900,7 @@
       "areas": {
         "agreement": "Legal document",
         "apiToken": "API token",
+        "webhook": "Webhook",
         "article": "Article",
         "billingDetails": "Billing details",
         "billingInvoice": "Subscription invoice",
@@ -5025,7 +5028,10 @@
         "uploaded": "uploaded",
         "viewed": "viewed",
         "voidRequested": "payment release requested",
-        "rotated": "secret rotated"
+        "rotated": "secret rotated",
+        "secretRotated": "secret replaced",
+        "tested": "test sent",
+        "deliveryReplayed": "delivery sent again"
       }
     },
     "support": {
@@ -5226,6 +5232,130 @@
         "refund": "Refund",
         "export": "Export",
         "publish": "Publish"
+      }
+    },
+    "webhooks": {
+      "title": "Webhooks",
+      "description": "Tell your own programs what happens in this store the moment it happens.",
+      "create": "Create webhook",
+      "createDescription": "We send a signed request to the address for every event you choose.",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "editDescription": "A change applies to every event from now on. The secret stays the same.",
+      "save": "Save",
+      "saved": "Webhook saved",
+      "cancel": "Cancel",
+      "name": "Name",
+      "nameHelp": "The program that listens, such as “Accounting”.",
+      "url": "Address",
+      "urlHelp": "A public address that starts with https://. Addresses in a private network are refused.",
+      "topics": "Events",
+      "topicsHelp": "Choose what the program needs. You can choose only what you may see yourself.",
+      "switchOn": "Switch on",
+      "switchOnNamed": "Switch on {name}",
+      "switchedOn": "Webhook switched on",
+      "switchOff": "Switch off",
+      "switchOffNamed": "Switch off {name}",
+      "switchedOff": "Webhook switched off",
+      "switchFailed": "The webhook was not changed",
+      "newSecret": "New secret",
+      "newSecretNamed": "New secret for {name}",
+      "newSecretTitle": "Make a new secret for {name}?",
+      "newSecretDescription": "For a day we sign with both secrets. Put the new one into your program before that day ends.",
+      "secretFailed": "The secret was not changed",
+      "secretDescription": "Your program checks with it that a request comes from us.",
+      "delete": "Delete",
+      "deleteNamed": "Delete {name}",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "The program hears of nothing more, and the log of deliveries is deleted. This cannot be undone.",
+      "deleted": "Webhook deleted",
+      "deleteFailed": "The webhook was not deleted",
+      "loading": "Loading the webhooks",
+      "emptyTitle": "No webhooks yet",
+      "emptyDescription": "Create one when a program of yours needs to know what happens here.",
+      "full": "A store has at most {max} webhooks. Delete one to create another.",
+      "notInPlanTitle": "Your plan does not include API access",
+      "notInPlanDescription": "Change your plan to use webhooks. Nothing is sent to the ones you have until then.",
+      "hears": "{count, plural, one {# event} other {# events}}",
+      "never": "Nothing has arrived yet",
+      "lastDelivered": "Last arrived {when}",
+      "failingSince": "Nothing has arrived since {when}",
+      "off": "Off",
+      "givenUp": "Off: nothing arrived for a week",
+      "failing": "Failing",
+      "log": "Deliveries",
+      "logOf": "Deliveries to {name}",
+      "logDescription": "What we sent in the last {count, plural, one {# day} other {# days}}, and how the program answered.",
+      "loadingLog": "Loading the deliveries",
+      "emptyLog": "Nothing was sent in this time.",
+      "more": "Show more",
+      "test": "Send a test",
+      "tested": "Test sent",
+      "testFailed": "The test was not sent",
+      "replay": "Send again",
+      "replayNamed": "Send {topic} from {when} again",
+      "replayed": "Sent again",
+      "replayFailed": "It was not sent again",
+      "show": "Show content",
+      "showNamed": "Show the content of {topic} from {when}",
+      "content": "Content",
+      "event": "Event",
+      "testEvent": "Test",
+      "status": {
+        "queued": "Waiting",
+        "delivered": "Arrived",
+        "failed": "Failed",
+        "cancelled": "Not sent"
+      },
+      "filter": "Show",
+      "all": "All",
+      "answer": "Answered {status} in {duration} ms",
+      "attempts": "{count, plural, one {# attempt} other {# attempts}}",
+      "nextAttempt": "Next attempt {when}",
+      "failure": {
+        "timeout": "No answer within ten seconds",
+        "unresolved": "The address does not exist",
+        "refused": "The address is not public",
+        "network": "The connection failed"
+      },
+      "errors": {
+        "topics": {
+          "required": "Choose at least one event."
+        },
+        "url": {
+          "required": "Enter an address that starts with https://.",
+          "invalidUrl": "Enter a public address that starts with https://, without a port, user name or password."
+        }
+      },
+      "topicNames": {
+        "orderPlaced": "Order placed",
+        "orderPaid": "Order paid",
+        "orderUpdated": "Order changed",
+        "orderCancelled": "Order cancelled",
+        "orderFulfilled": "Order shipped",
+        "fulfillmentUpdated": "Shipment changed",
+        "orderRefunded": "Order refunded",
+        "checkoutAbandoned": "Checkout abandoned",
+        "productCreated": "Product created",
+        "productUpdated": "Product changed",
+        "productDeleted": "Product deleted",
+        "reviewChanged": "Review changed",
+        "collectionCreated": "Collection created",
+        "collectionUpdated": "Collection changed",
+        "collectionDeleted": "Collection deleted",
+        "inventoryLevelChanged": "Stock changed",
+        "customerCreated": "Customer created",
+        "customerUpdated": "Customer changed",
+        "pageCreated": "Page created",
+        "pageUpdated": "Page changed",
+        "pageDeleted": "Page deleted",
+        "blogChanged": "Blog changed",
+        "articleChanged": "Article changed",
+        "menuCreated": "Menu created",
+        "menuUpdated": "Menu changed",
+        "menuDeleted": "Menu deleted",
+        "themePublished": "Theme published",
+        "storeUpdated": "Store details changed"
       }
     }
   },
@@ -5441,6 +5571,11 @@
         "subject": "You closed {storeName}",
         "body": "{storeName} is closed. Until {date} you can still read and export what is in it, and reopen it. After that its data is deleted, except the records of orders and payments that the law requires to be kept.",
         "action": "Open the store"
+      },
+      "webhookOff": {
+        "subject": "{storeName}: the webhook “{webhook}” was switched off",
+        "body": "Nothing we sent to {host} has arrived since {date}, so we stopped sending. Events are not kept for it. When the program at that address works again, switch the webhook on, and let the program ask for what changed meanwhile.",
+        "action": "Open webhooks"
       },
       "footer": "You receive this email because you run a store on {productName}."
     },

@@ -43,6 +43,7 @@ export const HELP_ARTICLES = [
   'close-or-export',
   'headless',
   'api-tokens',
+  'webhooks',
   'get-help',
 ] as const;
 

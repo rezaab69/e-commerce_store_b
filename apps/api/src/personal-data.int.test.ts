@@ -77,6 +77,12 @@ async function cartOfPerson(email = EMAIL): Promise<ShopCart> {
   return cart;
 }
 
+/**
+ * Identifiers and hashes, which are random: among the many of a whole run of the suites, some hold
+ * the digits of the phone by chance.
+ */
+const RANDOM = '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,}';
+
 /** Every table with a row that names the person, whatever the column. */
 async function traces(): Promise<readonly string[]> {
   const { rows: tables } = await system.query<{ name: string }>(
@@ -89,8 +95,10 @@ async function traces(): Promise<readonly string[]> {
   const found: string[] = [];
   for (const { name } of tables) {
     const { rowCount } = await system.query(
-      `SELECT 1 FROM ${name} t WHERE t::text ILIKE ANY ($1) LIMIT 1`,
-      [TRACES.map((word) => `%${word}%`)],
+      `SELECT 1 FROM ${name} t
+        WHERE t::text ILIKE ANY ($1) AND regexp_replace(t::text, $2, '', 'g') ILIKE ANY ($1)
+        LIMIT 1`,
+      [TRACES.map((word) => `%${word}%`), RANDOM],
     );
     if (rowCount !== 0) found.push(name);
   }

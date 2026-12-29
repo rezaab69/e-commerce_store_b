@@ -50,6 +50,7 @@ import {
   THEME_PRESENCE,
   THEME_ROUTES,
   WAITLIST_ROUTES,
+  WEBHOOK_ROUTES,
 } from '@sb/contracts';
 import {
   type DataTag,
@@ -104,6 +105,7 @@ export const ADMIN_ROUTES = [
   ...USAGE_ROUTES,
   ...AUDIT_ROUTES,
   ...API_TOKEN_ROUTES,
+  ...WEBHOOK_ROUTES,
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
 ] as const;
@@ -550,6 +552,35 @@ export function apiTokenUsageQuery(
     queryKey: ['stores', storeId, 'api-tokens', apiTokenId, 'usage', days] as const,
     queryFn: ({ signal }) =>
       api.getApiTokenUsage({ params: { storeId, apiTokenId }, query: { days } }, { signal }),
+  });
+}
+
+export type Webhook = Answer<'listWebhooks'>['data'][number];
+export type WebhookDelivery = Answer<'listWebhookDeliveries'>['data'][number];
+
+export function webhooksQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listWebhooks'>, readonly ['stores', string, 'webhooks']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'webhooks'] as const,
+    queryFn: ({ signal }) => api.listWebhooks({ params: { storeId } }, { signal }),
+  });
+}
+
+export function webhookDeliveryQuery(
+  api: AdminApi,
+  storeId: string,
+  webhookId: string,
+  webhookDeliveryId: string,
+): AdminQuery<
+  Answer<'getWebhookDelivery'>,
+  readonly ['stores', string, 'webhooks', string, 'delivery', string]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'webhooks', webhookId, 'delivery', webhookDeliveryId] as const,
+    queryFn: ({ signal }) =>
+      api.getWebhookDelivery({ params: { storeId, webhookId, webhookDeliveryId } }, { signal }),
   });
 }
 

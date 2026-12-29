@@ -93,7 +93,8 @@ describe('rotating the credential keys (P7.8.5)', () => {
     await expect(boxOf(before).open(after, context)).rejects.toThrow('not configured');
     // Another run finds nothing to do.
     const again = await rotationTo(both).rotate('Ada');
-    expect(Object.values(again.sealed)).toEqual(SEALED_COLUMNS.map(() => 0));
+    // Counted by table, of which one has two such columns.
+    expect(again.sealed).toEqual(Object.fromEntries(SEALED_COLUMNS.map(({ table }) => [table, 0])));
 
     const entries = await system.query<{ summary: Record<string, unknown> }>(
       `SELECT summary FROM platform.audit_logs

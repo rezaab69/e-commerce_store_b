@@ -136,6 +136,7 @@ describe('ROUTE_CONTRACTS', () => {
     expect(working('closed')).toEqual([
       'cancelBulkJob',
       'createBulkJob',
+      'deleteWebhook',
       'reopenStore',
       'revokeApiToken',
     ]);

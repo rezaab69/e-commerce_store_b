@@ -87,6 +87,7 @@ export const ID_PREFIXES = Object.freeze({
   /** A key headless storefronts identify their store with (`platform.publishable_keys`). */
   publishableKey: 'pkey',
   webhook: 'wh',
+  webhookDelivery: 'whd',
   app: 'app',
   /** An API request: not stored, but returned in `X-Request-Id` and in problem details. */
   request: 'req',

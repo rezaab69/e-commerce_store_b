@@ -3,6 +3,8 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { WEBHOOK_EVENTS } from '@sb/contracts';
+
 import { type Article, parseArticle } from '../help/markdown.ts';
 
 export const GUIDES = [
@@ -11,6 +13,7 @@ export const GUIDES = [
   'requests',
   'errors',
   'rate-limits',
+  'webhooks',
   'versioning',
   'sdk',
   'storefront-api',
@@ -22,6 +25,16 @@ export const isGuide = (value: string): value is Guide => GUIDES.some((slug) => 
 
 /** Stands in the guides for the address of the API, which every environment has its own of. */
 const API_ADDRESS = '{API_URL}';
+
+/** Stands for the topic catalog of webhooks, which the contracts know. */
+const TOPICS = '{WEBHOOK_TOPICS}';
+
+const topicList = WEBHOOK_EVENTS.map(
+  ({ type, data }) =>
+    `- \`${type}\`: ${Object.keys(data.shape)
+      .map((field) => `\`${field}\``)
+      .join(', ')}`,
+).join('\n');
 
 let reading: Promise<ReadonlyMap<Guide, string>> | undefined;
 
@@ -43,7 +56,7 @@ export async function guides(apiUrl: string): Promise<ReadonlyMap<Guide, Article
   return new Map(
     [...(await reading)].map(([slug, text]) => [
       slug,
-      parseArticle(text.replaceAll(API_ADDRESS, apiUrl)),
+      parseArticle(text.replaceAll(API_ADDRESS, apiUrl).replace(TOPICS, topicList)),
     ]),
   );
 }

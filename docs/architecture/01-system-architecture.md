@@ -136,7 +136,7 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces, and the audit log through the audit module's | `bulk_job.finished` (planned) |
 | `apps` | Data | API tokens of a store, their admission and usage (P8-WP1); OAuth apps come with P8-WP3 | — |
-| `webhooks` (P8) | Both | Outbound webhooks | — |
+| `webhooks` | Data | Outbound webhooks of a store: subscriptions, signed deliveries, their log and replay (P8-WP2) | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
 
@@ -348,7 +348,7 @@ This gives at-least-once delivery with effectively-once processing, no events fo
 | `bulk` | Imports and exports (`bulk.run`), cleanup per store (`bulk.cleanup`) | At most two running jobs per store, claimed under a per-store advisory lock; a job over the cap is enqueued again 15 s later. Resumable: an import records its position in the unit of work of each product it writes, and a retry starts after it; an export starts again. Each step runs in its own unit of work, so no transaction stays open while a job reads object storage or fetches an image |
 | `scheduled` | Reservation reaper (each store's locked carts whose payment is over, hourly, `scheduled.checkout_sweep`, P4-WP7; since P4-WP12 also what its payment providers still hold), abandoned-checkout detection (`scheduled.abandoned_checkouts`, every ten minutes for each store, P6-WP3), retention (each store's expired carts nightly, `scheduled.cart_cleanup`, P4-WP2; ended sign-in codes and sessions, `scheduled.customer_sign_in_cleanup`, P4-WP3), payments nobody finished and old provider notifications (`scheduled.payment_nightly`, P4-WP6), payments without an order and stuck refunds of every store, every five minutes (`scheduled.payment_integrity`, P4-WP12), rollups | BullMQ job schedulers: one job per tick, whichever worker takes it |
 | `dead-letter` | Jobs that failed for good, kept for inspection | Never consumed; see §10.3 |
-| `webhooks-out` (P8) | Outbound webhook deliveries | Per-endpoint concurrency; backoff up to 48 h |
+| `webhooks-out` | Outbound webhook deliveries (`webhooks-out.send`, P8-WP2) | One run at a time per webhook, held by a lease on its row, sends up to five deliveries together outside any transaction; the next run is queued for when the next one is due. What is due is in the database, so a lost job loses no delivery. Backoff up to 48 h |
 
 A job definition may carry a schedule: a cron pattern in UTC. Every worker registers the schedules of its jobs at start (`upsertJobScheduler`, keyed by the job's name), and BullMQ keeps one of each. The first scheduled jobs are:
 
@@ -363,6 +363,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.product_feeds` (hourly at :25): a job for each store on the `bulk` queue makes the product feeds that are on and six hours old (P6-WP5).
 - `scheduled.held_payments` (hourly at :15): a job for each store reminds staff of payments whose hold ends within a day, and follows those the provider gave back (P6-WP7).
 - `scheduled.publish_products` (every ten minutes): a job for each store publishes its drafts whose `publish_at` has come (P6-WP8).
+- `scheduled.webhooks_resume` (every ten minutes): a job for each store asks again for the webhook deliveries that are late by more than a minute (P8-WP2).
 - `scheduled.review_requests` (daily at 09:20 UTC): a job for each store asks the shoppers of orders that were sent some days ago for a review, where the store asks (P6-WP8).
 - `scheduled.low_stock` (hourly at :05): a job for each store in which it is eight in the morning finds what fell to its threshold since the day before (P6-WP8).
 - `scheduled.consent_cleanup` (daily at 04:10 UTC): a job for each store deletes its records of consent of more than two years ago (security §9).

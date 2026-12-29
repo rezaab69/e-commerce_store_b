@@ -74,6 +74,7 @@ import { Route as AppStoresStoreIdSettingsShippingRouteImport } from './routes/_
 import { Route as AppStoresStoreIdSettingsStaffRouteImport } from './routes/_app/stores/$storeId/settings/staff';
 import { Route as AppStoresStoreIdSettingsTaxesRouteImport } from './routes/_app/stores/$storeId/settings/taxes';
 import { Route as AppStoresStoreIdSettingsTrackingRouteImport } from './routes/_app/stores/$storeId/settings/tracking';
+import { Route as AppStoresStoreIdSettingsWebhooksRouteImport } from './routes/_app/stores/$storeId/settings/webhooks';
 import { Route as AppStoresStoreIdEditorThemeIdRouteImport } from './routes/_app/stores/$storeId_/editor/$themeId';
 import { Route as AppStoresStoreIdAnalyticsReportsIndexRouteImport } from './routes/_app/stores/$storeId/analytics/reports/index';
 import { Route as AppStoresStoreIdAnalyticsReportsReportRouteImport } from './routes/_app/stores/$storeId/analytics/reports/$report';
@@ -463,6 +464,12 @@ const AppStoresStoreIdSettingsTrackingRoute =
     path: '/settings/tracking',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdSettingsWebhooksRoute =
+  AppStoresStoreIdSettingsWebhooksRouteImport.update({
+    id: '/settings/webhooks',
+    path: '/settings/webhooks',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdEditorThemeIdRoute =
   AppStoresStoreIdEditorThemeIdRouteImport.update({
     id: '/stores/$storeId_/editor/$themeId',
@@ -639,6 +646,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/stores/$storeId/settings/tracking': typeof AppStoresStoreIdSettingsTrackingRoute;
+  '/stores/$storeId/settings/webhooks': typeof AppStoresStoreIdSettingsWebhooksRoute;
   '/stores/$storeId/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/stores/$storeId/analytics/': typeof AppStoresStoreIdAnalyticsIndexRoute;
   '/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
@@ -723,6 +731,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/stores/$storeId/settings/tracking': typeof AppStoresStoreIdSettingsTrackingRoute;
+  '/stores/$storeId/settings/webhooks': typeof AppStoresStoreIdSettingsWebhooksRoute;
   '/stores/$storeId/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/stores/$storeId/analytics': typeof AppStoresStoreIdAnalyticsIndexRoute;
   '/stores/$storeId/collections': typeof AppStoresStoreIdCollectionsIndexRoute;
@@ -811,6 +820,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/settings/staff': typeof AppStoresStoreIdSettingsStaffRoute;
   '/_app/stores/$storeId/settings/taxes': typeof AppStoresStoreIdSettingsTaxesRoute;
   '/_app/stores/$storeId/settings/tracking': typeof AppStoresStoreIdSettingsTrackingRoute;
+  '/_app/stores/$storeId/settings/webhooks': typeof AppStoresStoreIdSettingsWebhooksRoute;
   '/_app/stores/$storeId_/editor/$themeId': typeof AppStoresStoreIdEditorThemeIdRoute;
   '/_app/stores/$storeId/analytics/': typeof AppStoresStoreIdAnalyticsIndexRoute;
   '/_app/stores/$storeId/collections/': typeof AppStoresStoreIdCollectionsIndexRoute;
@@ -898,6 +908,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/staff'
     | '/stores/$storeId/settings/taxes'
     | '/stores/$storeId/settings/tracking'
+    | '/stores/$storeId/settings/webhooks'
     | '/stores/$storeId/editor/$themeId'
     | '/stores/$storeId/analytics/'
     | '/stores/$storeId/collections/'
@@ -982,6 +993,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/settings/staff'
     | '/stores/$storeId/settings/taxes'
     | '/stores/$storeId/settings/tracking'
+    | '/stores/$storeId/settings/webhooks'
     | '/stores/$storeId/editor/$themeId'
     | '/stores/$storeId/analytics'
     | '/stores/$storeId/collections'
@@ -1069,6 +1081,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/settings/staff'
     | '/_app/stores/$storeId/settings/taxes'
     | '/_app/stores/$storeId/settings/tracking'
+    | '/_app/stores/$storeId/settings/webhooks'
     | '/_app/stores/$storeId_/editor/$themeId'
     | '/_app/stores/$storeId/analytics/'
     | '/_app/stores/$storeId/collections/'
@@ -1565,6 +1578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdSettingsTrackingRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/settings/webhooks': {
+      id: '/_app/stores/$storeId/settings/webhooks';
+      path: '/settings/webhooks';
+      fullPath: '/stores/$storeId/settings/webhooks';
+      preLoaderRoute: typeof AppStoresStoreIdSettingsWebhooksRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId_/editor/$themeId': {
       id: '/_app/stores/$storeId_/editor/$themeId';
       path: '/stores/$storeId/editor/$themeId';
@@ -1748,6 +1768,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdSettingsStaffRoute: typeof AppStoresStoreIdSettingsStaffRoute;
   AppStoresStoreIdSettingsTaxesRoute: typeof AppStoresStoreIdSettingsTaxesRoute;
   AppStoresStoreIdSettingsTrackingRoute: typeof AppStoresStoreIdSettingsTrackingRoute;
+  AppStoresStoreIdSettingsWebhooksRoute: typeof AppStoresStoreIdSettingsWebhooksRoute;
   AppStoresStoreIdAnalyticsIndexRoute: typeof AppStoresStoreIdAnalyticsIndexRoute;
   AppStoresStoreIdCollectionsIndexRoute: typeof AppStoresStoreIdCollectionsIndexRoute;
   AppStoresStoreIdCustomersIndexRoute: typeof AppStoresStoreIdCustomersIndexRoute;
@@ -1832,6 +1853,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdSettingsStaffRoute: AppStoresStoreIdSettingsStaffRoute,
   AppStoresStoreIdSettingsTaxesRoute: AppStoresStoreIdSettingsTaxesRoute,
   AppStoresStoreIdSettingsTrackingRoute: AppStoresStoreIdSettingsTrackingRoute,
+  AppStoresStoreIdSettingsWebhooksRoute: AppStoresStoreIdSettingsWebhooksRoute,
   AppStoresStoreIdAnalyticsIndexRoute: AppStoresStoreIdAnalyticsIndexRoute,
   AppStoresStoreIdCollectionsIndexRoute: AppStoresStoreIdCollectionsIndexRoute,
   AppStoresStoreIdCustomersIndexRoute: AppStoresStoreIdCustomersIndexRoute,

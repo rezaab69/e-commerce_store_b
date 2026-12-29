@@ -143,7 +143,7 @@ As built in P2-WP1:
 
 ### 6.5 Outbound requests to user-supplied addresses
 
-All such requests — importing images by URL, verifying domains, delivering webhooks (P8) — use one fetcher that:
+All such requests — importing images by URL, verifying domains, delivering webhooks — use one fetcher that:
 
 1. allows only `https` (and `http` for image import), on standard ports;
 2. resolves the hostname and rejects private, loopback, link-local and cloud-metadata addresses;
@@ -151,7 +151,7 @@ All such requests — importing images by URL, verifying domains, delivering web
 4. re-validates on every redirect, with a redirect limit;
 5. enforces response size and time limits.
 
-The fetcher is `apps/api/src/runtime/security/outbound-fetcher.ts` (P2-WP7). It refuses an address in any of the IANA special-purpose ranges of IPv4 and IPv6 — so also IPv4-mapped, NAT64 and 6to4 forms of private addresses — and any IPv6 address outside global unicast; URLs with credentials, a port other than the scheme's own, or a host that resolves to any refused address; and redirects beyond five. A request has 20 seconds in all, redirects included, and a body over its limit is cut off as it streams. Every refusal has a reason (`scheme`, `port`, `credentials`, `address`, `redirects`, `status`, `too_large`, `timeout`, …), which an import's error report shows. The request-forgery corpus (`outbound-corpus.ts`) lists the addresses, encodings and redirects that must be refused, and the tests run every entry; code owners review the fetcher and its corpus (§15).
+The fetcher is `apps/api/src/runtime/security/outbound-fetcher.ts` (P2-WP7). It refuses an address in any of the IANA special-purpose ranges of IPv4 and IPv6 — so also IPv4-mapped, NAT64 and 6to4 forms of private addresses — and any IPv6 address outside global unicast; URLs with credentials, a port other than the scheme's own, or a host that resolves to any refused address; and redirects beyond five. A request has 20 seconds in all, redirects included, and a body over its limit is cut off as it streams. Every refusal has a reason (`scheme`, `port`, `credentials`, `address`, `redirects`, `status`, `too_large`, `timeout`, …), which an import's error report shows. The request-forgery corpus (`outbound-corpus.ts`) lists the addresses, encodings and redirects that must be refused, and the tests run every entry. A webhook (P8-WP2) goes by `post`: `https` and a domain name only, no redirect followed, ten seconds, and the answer's body not read, so an endpoint learns nothing by proxy; its address is looked up and checked at every delivery, not only when it is saved. Code owners review the fetcher and its corpus (§15).
 
 ### 6.6 Rate limiting and bots
 
@@ -213,6 +213,7 @@ Retention is enforced by scheduled jobs and partition drops (NFR-PRIV-04). Perio
 | Shopper sign-in codes and sessions | 1 day after they end | Deleted nightly (`scheduled.customer_sign_in_cleanup`) |
 | Idempotency keys | 24 hours | Deleted |
 | Usage of API tokens, by day and operation | 90 days | Deleted nightly (`scheduled.retention`) |
+| Webhook deliveries with their bodies | 30 days | Deleted nightly (`scheduled.retention`) |
 | Audit logs, of stores and of the platform | 24 months (minimum 12) | A month's partition dropped once all of it is older (`scheduled.retention`, P7-WP6). The database refuses to drop the last 12 months, whoever asks |
 | Outbox events | 30 days | A month's partition dropped once all of it is older (`scheduled.retention`); a month with an event that was never published stays |
 | Record of the events a subscriber has handled | 90 days | Deleted nightly (`scheduled.retention`) |

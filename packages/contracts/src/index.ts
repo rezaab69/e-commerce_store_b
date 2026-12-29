@@ -537,7 +537,7 @@ export {
   SenderAddress,
   setSenderAddress,
 } from './notifications.ts';
-export { reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
+export { ABUSE_REPORT_CATEGORIES, reportAbuse, ReportAbuseRequest, TRUST_ROUTES } from './trust.ts';
 export {
   FUNNEL_STEPS,
   type FunnelStep,
@@ -805,6 +805,34 @@ export {
   updateApiToken,
 } from './api-tokens.ts';
 export {
+  createWebhook,
+  deleteWebhook,
+  getWebhookDelivery,
+  listWebhookDeliveries,
+  listWebhooks,
+  replayWebhookDelivery,
+  rotateWebhookSecret,
+  testWebhook,
+  updateWebhook,
+  type WebhookTopic,
+  WEBHOOK_DELIVERY_STATUSES,
+  WEBHOOK_FAILING_DAYS,
+  WEBHOOK_FAILURES,
+  WEBHOOK_HEADERS,
+  WEBHOOK_LOG_DAYS,
+  WEBHOOK_NAME_MAX,
+  WEBHOOK_RETRY_HOURS,
+  WEBHOOK_SECRET_PATTERN,
+  WEBHOOK_TEST_TOPIC,
+  WEBHOOK_TIMEOUT_SECONDS,
+  WEBHOOK_TOLERANCE_SECONDS,
+  WEBHOOK_TOPIC_NAMES,
+  WEBHOOK_ROUTES,
+  WEBHOOK_TOPICS,
+  WEBHOOKS_MAX,
+} from './webhooks.ts';
+export { WEBHOOK_EVENTS } from './webhook-events.ts';
+export {
   API_SURFACE_NAMES,
   API_SURFACES,
   type ApiSurface,
@@ -871,6 +899,7 @@ export {
   reviewChanged,
   reviewRequested,
   stockLow,
+  webhookDisabled,
   paymentActionRequested,
   refundRequested,
   paymentFailed,
@@ -1321,7 +1350,6 @@ export {
   startConsoleExternalSignIn,
 } from './console-account.ts';
 export {
-  ABUSE_REPORT_CATEGORIES,
   ABUSE_REPORT_OUTCOMES,
   ABUSE_REPORT_STATUSES,
   AbuseReport,

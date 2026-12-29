@@ -33,7 +33,11 @@ beforeEach(async () => {
         return Promise.resolve();
       },
     },
-    links: { plan: () => 'https://admin/plan', home: () => 'https://admin/home' },
+    links: {
+      plan: () => 'https://admin/plan',
+      home: () => 'https://admin/home',
+      webhooks: () => 'https://admin/webhooks',
+    },
   };
   notice = new SendStoreNotice(deps);
 });
@@ -85,6 +89,17 @@ describe('the notices of a store (BIL-005, TEN-009)', () => {
     expect(sent.map(({ to, date: until }) => [to, until.toISOString()])).toEqual([
       ['ada@example.com', '2027-02-09T08:00:00.000Z'],
       ['eve@example.com', '2027-02-09T08:00:00.000Z'],
+    ]);
+  });
+
+  it('tells every owner that a webhook was switched off, whatever the plan', async () => {
+    const webhook = { name: 'ERP', host: 'erp.example.com' };
+    status = 'active';
+    expect(await notice.execute({ storeId, kind: 'webhook_off', plan: '', date, webhook })).toBe(
+      'sent',
+    );
+    expect(sent).toMatchObject([
+      { to: 'ada@example.com', webhook, date, link: 'https://admin/webhooks' },
     ]);
   });
 

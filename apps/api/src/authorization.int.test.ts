@@ -83,6 +83,8 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   metafieldDefinitionId: 'mfd',
   reviewId: 'rev',
   apiTokenId: 'tok',
+  webhookId: 'wh',
+  webhookDeliveryId: 'whd',
   invoiceId: 'binv',
 };
 

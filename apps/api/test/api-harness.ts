@@ -22,6 +22,8 @@ import { createHttpApp } from '../src/runtime/http/http-app.ts';
 import { createLogger } from '../src/runtime/logging/logger.ts';
 import { QUEUE_PREFIX, queueConnection } from '../src/runtime/queue/job.ts';
 import { EMAIL_PROVIDER } from '../src/runtime/tokens.ts';
+import { WEBHOOK_FETCHER } from '../src/modules/webhooks/index.ts';
+import type { OutboundFetcher } from '../src/runtime/security/outbound-fetcher.ts';
 import { WorkerModule } from '../src/worker.module.ts';
 import { apiFetch } from './contract-check.ts';
 
@@ -108,6 +110,8 @@ export interface HarnessOptions {
   /** The same for the runtime role's database, and for the search engine. */
   readonly databaseUrl?: string;
   readonly searchUrl?: string;
+  /** What the worker sends webhooks with, in place of the fetcher that takes public addresses. */
+  readonly webhookFetcher?: Pick<OutboundFetcher, 'post'>;
 }
 
 export async function startHarness({
@@ -115,6 +119,7 @@ export async function startHarness({
   valkeyUrl: proxied,
   databaseUrl,
   searchUrl,
+  webhookFetcher,
 }: HarnessOptions = {}): Promise<Harness> {
   const { database, valkeyUrl, media, search } = inject('testServices');
   const env = loadApiEnv({
@@ -175,12 +180,15 @@ export async function startHarness({
   });
   await api.listen({ host: '127.0.0.1', port: 0 });
   const url = (await api.getUrl()).replace('[::1]', '127.0.0.1');
-  const workerModule = await Test.createTestingModule({
+  const workerSetup = Test.createTestingModule({
     imports: [WorkerModule.forRoot(env, logger)],
   })
     .overrideProvider(EMAIL_PROVIDER)
-    .useValue(recorder)
-    .compile();
+    .useValue(recorder);
+  if (webhookFetcher !== undefined) {
+    workerSetup.overrideProvider(WEBHOOK_FETCHER).useValue(webhookFetcher);
+  }
+  const workerModule = await workerSetup.compile();
   const worker: INestApplicationContext = await workerModule.init();
   const valkey = new Redis(valkeyUrl);
 

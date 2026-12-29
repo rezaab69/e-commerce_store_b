@@ -100,6 +100,9 @@ export const TABLES_LEFT_OUT = Object.freeze([
   'sample_records',
   'search_index_queue',
   'store_counters',
+  // Where the store's programs listen, with what signs for the platform, and what they were sent.
+  'webhook_deliveries',
+  'webhooks',
 ] as const);
 
 class StoreTableReader extends TenantRepository {

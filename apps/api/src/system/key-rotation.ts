@@ -15,6 +15,7 @@ import {
   authenticatorSecretContext,
   paymentCredentialsContext,
   senderKeyContext,
+  webhookSecretContext,
 } from '../runtime/security/sealed-contexts.ts';
 
 interface SealedColumn {
@@ -41,6 +42,20 @@ export const SEALED_COLUMNS: readonly SealedColumn[] = Object.freeze([
     keyId: 'private_key_id',
     identity: ['store_id', 'id'],
     contextOf: senderKeyContext,
+  },
+  {
+    table: 'tenant.webhooks',
+    ciphertext: 'secret_encrypted',
+    keyId: 'secret_key_id',
+    identity: ['store_id', 'id'],
+    contextOf: webhookSecretContext,
+  },
+  {
+    table: 'tenant.webhooks',
+    ciphertext: 'previous_secret_encrypted',
+    keyId: 'previous_secret_key_id',
+    identity: ['store_id', 'id'],
+    contextOf: webhookSecretContext,
   },
   {
     table: 'platform.user_mfa',
@@ -101,7 +116,7 @@ export class KeyRotation {
     let unopened = 0;
     for (const column of SEALED_COLUMNS) {
       const done = await this.#rotateTable(column);
-      sealed[column.table] = done.sealed;
+      sealed[column.table] = (sealed[column.table] ?? 0) + done.sealed;
       unopened += done.unopened;
     }
     const keyId = this.#currentKeyId;
