@@ -114,12 +114,15 @@ describe('ROUTE_CONTRACTS', () => {
       'setEntitlementOverride',
     ]);
     expect(changes('trust_safety')).toEqual([
+      'decideAppReview',
       'decideThemeReview',
       'fileAbuseReport',
       'reinstateConsoleStore',
       'resolveAbuseReport',
       'suspendConsoleStore',
       'takeAbuseReport',
+      'takeAppReview',
+      'takeDownApp',
       'takeThemeReview',
     ]);
   });

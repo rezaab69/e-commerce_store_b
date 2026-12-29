@@ -15,7 +15,7 @@ import { WEBHOOK_TOPIC_NAMES, WEBHOOK_TOPICS } from './webhooks.ts';
 const partnerTags = ['Partners'];
 const appTags = ['Apps'];
 
-const AppId = typeIdSchema('app');
+export const AppId = typeIdSchema('app');
 const AppInstallationId = typeIdSchema('appInstallation');
 
 /** `custom`: made for one store, for good. `partner`: for any store, once it is listed. */
@@ -35,7 +35,7 @@ export const APP_UNINSTALLED_TOPIC = 'app.uninstalled';
 
 const Moment = z.iso.datetime({ offset: false, precision: 3 });
 
-const HttpsUrl = z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(APP_URL_MAX);
+export const HttpsUrl = z.url({ protocol: /^https$/, hostname: z.regexes.domain }).max(APP_URL_MAX);
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1']);
 

@@ -18,6 +18,7 @@ import {
 
 import { tenantTable } from '../../tenant-table.ts';
 import { bytea } from '../columns.ts';
+import { users } from '../identity/index.ts';
 import { platformSchema } from '../schemas.ts';
 import { organizations, stores } from '../tenancy/index.ts';
 
@@ -132,6 +133,67 @@ export const apps = platformSchema.table(
       'apps_previous_check',
       sql`(previous_secret_encrypted is null) = (previous_secret_key_id is null) and (previous_secret_encrypted is null) = (previous_secret_expires_at is null)`,
     ),
+  ],
+);
+
+export const APP_SUBMISSION_STATUSES = [
+  'waiting',
+  'reviewing',
+  'accepted',
+  'returned',
+  'replaced',
+  'withdrawn',
+] as const;
+
+/**
+ * What a partner sent to be listed (P8-WP5; ADR-029): the listing's text, and what the app asked for
+ * then. The accepted one of an app is its listing in the marketplace. Rows stay, as a history.
+ */
+export const appSubmissions = platformSchema.table(
+  'app_submissions',
+  {
+    id: uuid().primaryKey(),
+    appId: uuid()
+      .notNull()
+      .references(() => apps.id),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    name: text().notNull(),
+    tagline: text().notNull(),
+    description: text().notNull(),
+    category: text().notNull(),
+    installUrl: text().notNull(),
+    supportEmail: text().notNull(),
+    privacyUrl: text().notNull(),
+    permissions: text().array().notNull(),
+    eventTopics: text().array().notNull(),
+    status: text({ enum: APP_SUBMISSION_STATUSES }).notNull(),
+    assignedTo: uuid().references(() => users.id, { onDelete: 'set null' }),
+    /** What the platform says to the partner. */
+    note: text(),
+    decidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('app_submissions_one_open_per_app_idx')
+      .on(table.appId)
+      .where(sql`status in ('waiting', 'reviewing')`),
+    uniqueIndex('app_submissions_one_listing_per_app_idx')
+      .on(table.appId)
+      .where(sql`status = 'accepted'`),
+    index('app_submissions_status_created_at_idx').on(table.status, table.createdAt, table.id),
+    index('app_submissions_organization_id_idx').on(table.organizationId, table.createdAt),
+    check(
+      'app_submissions_status_check',
+      sql`status in ('waiting', 'reviewing', 'accepted', 'returned', 'replaced', 'withdrawn')`,
+    ),
+    check(
+      'app_submissions_decided_check',
+      sql`status not in ('accepted', 'returned') or (decided_at is not null and note is not null)`,
+    ),
+    check('app_submissions_permissions_check', sql`cardinality(permissions) > 0`),
   ],
 );
 
