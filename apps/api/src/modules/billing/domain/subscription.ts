@@ -11,6 +11,14 @@ export interface SubscriptionTerms {
   readonly periodEnd: Date | null;
 }
 
+/** A partner's store to build in is never asked to pay (ADR-027). */
+export function hasEndlessTrial({
+  status,
+  trialEndsAt,
+}: Pick<SubscriptionTerms, 'status' | 'trialEndsAt'>): boolean {
+  return status === 'trialing' && trialEndsAt === null;
+}
+
 export interface Period {
   readonly start: Date;
   readonly end: Date;

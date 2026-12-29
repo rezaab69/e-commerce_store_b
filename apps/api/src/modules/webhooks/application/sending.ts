@@ -5,7 +5,7 @@
 // requests at once. A worker that dies after sending sends again: receivers know an event by its
 // identifier.
 import { WEBHOOK_HEADERS, WEBHOOK_TEST_TOPIC } from '@sb/contracts';
-import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
+import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
 import { failsForTooLong, nextAttemptAt } from './retries.ts';
 import { signatureHeader } from './signature.ts';
@@ -46,7 +46,7 @@ export class SendDeliveries {
     if (taken === null) return NOTHING;
     if (taken.batch.length === 0) return { ...NOTHING, next: taken.next };
     const { webhook, batch } = taken;
-    const secrets = await this.#secrets(storeId, webhook);
+    const secrets = taken.secrets ?? (await this.#secrets(storeId, webhook));
     const attempts = await Promise.all(
       batch.map((delivery) => this.#send(storeId, webhook.url, secrets, delivery)),
     );
@@ -59,6 +59,8 @@ export class SendDeliveries {
     readonly webhook: WebhookRecord;
     readonly batch: readonly DeliveryRecord[];
     readonly next: Date | null;
+    /** An app's, read with its address. */
+    readonly secrets?: readonly string[];
   } | null> {
     const now = this.#deps.clock.now();
     const webhook = await this.#deps.webhooks().findForUpdate(webhookId);
@@ -70,15 +72,36 @@ export class SendDeliveries {
     if (batch.length === 0) {
       return { webhook, batch, next: await deliveries.nextDue(webhookId) };
     }
+    const app = webhook.appInstallationId === null ? null : await this.#app(webhook);
+    if (app === 'gone') {
+      await deliveries.cancelQueued(webhookId);
+      return null;
+    }
     await this.#deps
       .webhooks()
       .update({ ...webhook, sendingUntil: new Date(now.getTime() + LEASE_MS) });
-    return { webhook, batch, next: null };
+    return app === null
+      ? { webhook, batch, next: null }
+      : { webhook: { ...webhook, url: app.url }, batch, next: null, secrets: app.secrets };
+  }
+
+  /** Where an app listens now, and what signs for it. */
+  async #app({
+    appInstallationId,
+  }: WebhookRecord): Promise<
+    { readonly url: string; readonly secrets: readonly string[] } | 'gone'
+  > {
+    invariant(appInstallationId !== null, 'The webhook of an app names it');
+    const { apps } = this.#deps;
+    const address = (await apps.of([appInstallationId])).get(appInstallationId);
+    if (address === undefined) return 'gone';
+    return { url: address.url, secrets: await apps.secretsOf(appInstallationId) };
   }
 
   async #secrets(storeId: Uuid, webhook: WebhookRecord): Promise<readonly string[]> {
     const { clock, vault } = this.#deps;
     const { previousSecret: previous } = webhook;
+    invariant(webhook.secret !== null, 'A merchant’s webhook has a secret');
     const sealed = [
       webhook.secret,
       ...(previous !== null && previous.until > clock.now() ? [previous] : []),
@@ -118,6 +141,8 @@ export class SendDeliveries {
     const failingSince = anyArrived ? null : (webhook.failingSince ?? (anyFailed ? now : null));
     const givesUp =
       webhook.disabledReason === null &&
+      // Nobody in the store can put an app's address right, so none of them is told of it.
+      webhook.appInstallationId === null &&
       anyFailed &&
       failingSince !== null &&
       failsForTooLong(failingSince, now);

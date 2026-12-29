@@ -35,6 +35,8 @@ export class BillingSubscriptions {
     store: {
       readonly storeId: Uuid;
       readonly organization: PayingOrganization;
+      /** A partner's store to build in: its trial has no end (ADR-027). */
+      readonly isDevelopment?: boolean;
       readonly now: Date;
     },
   ): Promise<void> {
@@ -44,7 +46,7 @@ export class BillingSubscriptions {
       storeId: store.storeId,
       organization: store.organization,
       planId: plan.id,
-      trialEndsAt: trialEndsAt(store.now),
+      trialEndsAt: store.isDevelopment === true ? null : trialEndsAt(store.now),
       now: store.now,
     });
   }

@@ -34,6 +34,7 @@ import {
   type Period,
   periodAfter,
   renewalIsDue,
+  hasEndlessTrial,
 } from '../domain/subscription.ts';
 import type {
   BillingDetailsChanges,
@@ -87,6 +88,10 @@ const PAYMENT_UNDER_WAY = conflict(
   'The bank is taking a payment for this invoice. Wait a moment, then look again.',
 );
 const NOT_PAID_PLAN = conflict('not_subscribed', 'The store has no paid plan to cancel.');
+const DEVELOPMENT_STORE = conflict(
+  'development_store',
+  'A development store is free and has no plan to choose.',
+);
 const NOTHING_TO_RESUME = conflict('not_canceling', 'The subscription is not ending.');
 
 /** What a period of the plan costs. */
@@ -600,6 +605,7 @@ export class SubscriptionBilling {
     { planId, interval }: PlanChoice,
     now: Date,
   ): Promise<Result<Quote, AppError>> {
+    if (hasEndlessTrial(subscription)) return err(DEVELOPMENT_STORE);
     const plan =
       subscription.plan.id === planId
         ? subscription.plan

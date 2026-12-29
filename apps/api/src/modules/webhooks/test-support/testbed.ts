@@ -3,6 +3,8 @@ import type { Permission } from '@sb/contracts';
 import { appError, createUuidV7Generator, err, manualClock, ok, type Uuid } from '@sb/core';
 
 import type {
+  AppAddress,
+  AppWebhook,
   DeliveryQuery,
   DeliveryRecord,
   DeliveryRepository,
@@ -30,7 +32,9 @@ class MemoryWebhooks implements WebhookRepository {
   }
 
   list(): Promise<readonly WebhookRecord[]> {
-    return Promise.resolve([...this.records.values()]);
+    return Promise.resolve(
+      [...this.records.values()].filter(({ appInstallationId }) => appInstallationId === null),
+    );
   }
 
   find(id: Uuid): Promise<WebhookRecord | null> {
@@ -41,12 +45,18 @@ class MemoryWebhooks implements WebhookRepository {
     return this.find(id);
   }
 
-  listening(topic: string): Promise<readonly Uuid[]> {
+  ofApps(): Promise<readonly AppWebhook[]> {
     return Promise.resolve(
-      [...this.records.values()]
-        .filter(({ disabledReason, topics }) => disabledReason === null && topics.includes(topic))
-        .map(({ id }) => id),
+      [...this.records.values()].flatMap(({ appInstallationId, id }) =>
+        appInstallationId === null ? [] : [{ id, appInstallationId }],
+      ),
     );
+  }
+
+  async listening(topic: string): Promise<readonly Uuid[]> {
+    return (await this.list())
+      .filter(({ disabledReason, topics }) => disabledReason === null && topics.includes(topic))
+      .map(({ id }) => id);
   }
 
   insert(webhook: WebhookRecord): Promise<void> {
@@ -146,6 +156,8 @@ interface WebhooksTestbed {
   /** What the address answers. */
   readonly address: { answer: (request: SentRequest) => SendResult | Promise<SendResult> };
   readonly gaveUp: WebhookRecord[];
+  /** The apps that listen, by installation; one that is `over` was uninstalled then. */
+  readonly apps: Map<Uuid, AppAddress & { readonly over?: Date }>;
   readonly deps: ManagingDependencies & SendingDependencies;
 }
 
@@ -158,8 +170,10 @@ export function webhooksTestbed(): WebhooksTestbed {
   const requests: SentRequest[] = [];
   const address: WebhooksTestbed['address'] = { answer: () => ({ status: 200 }) };
   const gaveUp: WebhookRecord[] = [];
+  const apps: WebhooksTestbed['apps'] = new Map();
   let made = 0;
   return {
+    apps,
     clock,
     webhooks,
     deliveries,
@@ -195,6 +209,19 @@ export function webhooksTestbed(): WebhooksTestbed {
         const request = { url, body, headers };
         requests.push(request);
         return address.answer(request);
+      },
+      apps: {
+        of: (ids) => Promise.resolve(new Map([...apps].filter(([id]) => ids.includes(id)))),
+        secretsOf: (id) => Promise.resolve([`secret of ${id}`]),
+        installedBy: () => Promise.resolve(OWNER),
+        over: (ids, before) =>
+          Promise.resolve(
+            new Set(
+              [...apps].flatMap(([id, { over }]) =>
+                ids.includes(id) && over !== undefined && over < before ? [id] : [],
+              ),
+            ),
+          ),
       },
       gaveUp: (webhook) => {
         gaveUp.push(webhook);
