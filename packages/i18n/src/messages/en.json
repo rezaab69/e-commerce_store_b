@@ -100,7 +100,8 @@
       "settingsCustomData": "Custom data",
       "settingsAuditLog": "Audit log",
       "settingsApiTokens": "API tokens",
-      "settingsWebhooks": "Webhooks"
+      "settingsWebhooks": "Webhooks",
+      "settingsApps": "Apps"
     },
     "home": {
       "title": "Home",
@@ -159,7 +160,9 @@
         "notReady": "The steps that are not optional come first.",
         "launch": "Launch store",
         "launched": "{store} is open",
-        "launchFailed": "The store was not launched"
+        "launchFailed": "The store was not launched",
+        "developmentTitle": "This is a development store",
+        "developmentDescription": "It is free and takes test payments only. It cannot be opened to shoppers."
       },
       "samples": {
         "title": "Nothing to show yet?",
@@ -440,7 +443,9 @@
           "tooSmall": "Choose a language.",
           "unknownLocale": "Choose a language."
         }
-      }
+      },
+      "developmentTitle": "Create a development store",
+      "developmentDescription": "A free store to build and test in. It takes test payments only and cannot be opened to shoppers."
     },
     "settings": {
       "title": "Settings",
@@ -461,7 +466,8 @@
         "settingsCustomData": "Fields of your own for products, collections, customers and orders.",
         "settingsAuditLog": "Who did what in this store, when and from where.",
         "settingsApiTokens": "Tokens for your own programs and services, and what they called.",
-        "settingsWebhooks": "Programs of yours that are told what happens in the store."
+        "settingsWebhooks": "Programs of yours that are told what happens in the store.",
+        "settingsApps": "Programs of others that work with this store, and what each may do."
       },
       "general": {
         "title": "General",
@@ -4948,7 +4954,9 @@
         "supportAccess": "Visit by StoreBuilder’s support",
         "taxRate": "Tax rate",
         "theme": "Theme",
-        "variantMetafields": "Custom data of a variant"
+        "variantMetafields": "Custom data of a variant",
+        "app": "App",
+        "partner": "Partner profile"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5031,7 +5039,9 @@
         "rotated": "secret rotated",
         "secretRotated": "secret replaced",
         "tested": "test sent",
-        "deliveryReplayed": "delivery sent again"
+        "deliveryReplayed": "delivery sent again",
+        "authorized": "allowed",
+        "uninstalled": "uninstalled"
       }
     },
     "support": {
@@ -5356,6 +5366,126 @@
         "menuDeleted": "Menu deleted",
         "themePublished": "Theme published",
         "storeUpdated": "Store details changed"
+      }
+    },
+    "apps": {
+      "title": "Apps",
+      "description": "Programs of others that work with this store. Each does only what somebody here agreed to.",
+      "develop": "Develop apps",
+      "cancel": "Cancel",
+      "save": "Save",
+      "saved": "App saved",
+      "loading": "Loading the apps",
+      "emptyTitle": "No apps yet",
+      "emptyDescription": "An app begins on its own site: choose “Install” there, and we ask you here whether you agree.",
+      "notInPlanTitle": "Your plan does not include API access",
+      "notInPlanDescription": "Custom apps are paused. Change your plan, and they work again.",
+      "custom": "Custom",
+      "by": "By {developer}",
+      "installedAt": "Installed {when}",
+      "lastUsed": "Last active {when}",
+      "mayDo": "{count, plural, one {# permission} other {# permissions}}",
+      "cannotOpen": "You can open this app once you may do everything it may do here.",
+      "open": "Open",
+      "openNamed": "Open {name}",
+      "opening": "Opening the app",
+      "pageOf": "A page by {name}, from {host}",
+      "uninstall": "Uninstall",
+      "uninstallNamed": "Uninstall {name}",
+      "uninstallTitle": "Uninstall {name}?",
+      "uninstallDescription": "It loses its access at once and is told to forget this store. What it changed here stays.",
+      "uninstalled": "App uninstalled",
+      "uninstallFailed": "The app was not uninstalled",
+      "developTitle": "Your apps",
+      "developDescription": "Programs you make for your own stores or for other merchants.",
+      "notManagerTitle": "You cannot manage these apps",
+      "notManager": "Only owners and admins of the organization can. Ask one of them.",
+      "noneMadeTitle": "No apps made yet",
+      "noneMadeDescription": "Register one to get its client ID and secret. The developer guide has a complete example.",
+      "create": "Register app",
+      "createDescription": "You get a client ID and a secret for your program.",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "editDescription": "Fewer permissions apply everywhere at once. For more, each store has to agree again.",
+      "name": "Name",
+      "nameHelp": "Merchants see it before they agree.",
+      "forStore": "Made for",
+      "forStoreHelp": "This cannot be changed later.",
+      "manyStores": "Many stores",
+      "forMany": "For many stores",
+      "forOne": "For one store",
+      "forNamed": "For {store}",
+      "redirectUrls": "Redirect addresses",
+      "redirectUrlsHelp": "Where people return after they agree, one on each line. They start with https://, or with http://localhost while you build.",
+      "permissionsHelp": "Ask only for what the app needs: people read this list before they agree.",
+      "embedUrl": "Page in the admin",
+      "embedUrlHelp": "Optional. We show this address in a frame.",
+      "eventsUrl": "Address for events",
+      "eventsUrlHelp": "Optional. We send events of every store here, signed with the client secret.",
+      "topics": "Events",
+      "topicsHelp": "Only events that the permissions above cover.",
+      "clientId": "Client ID:",
+      "mayAsk": "Asks for {count, plural, one {# permission} other {# permissions}}",
+      "rotate": "New secret",
+      "rotateNamed": "New secret for {name}",
+      "rotateTitle": "Make a new secret for {name}?",
+      "rotateDescription": "The old secret works for one more day. Put the new one into your program before that day ends.",
+      "secretDescription": "Your program proves with it who it is. Keep it on your server only.",
+      "delete": "Delete",
+      "deleteNamed": "Delete {name}",
+      "deleteTitle": "Delete {name}?",
+      "deleteDescription": "It stops at once in every store where it is installed. This cannot be undone.",
+      "changeFailed": "The app was not changed",
+      "errors": {
+        "permissions": {
+          "required": "Choose at least one permission."
+        },
+        "redirectUrls": {
+          "required": "Enter at least one address."
+        }
+      },
+      "consent": {
+        "title": "Install an app",
+        "store": "Store",
+        "chooseStore": "Choose a store",
+        "loading": "Checking the request",
+        "brokenTitle": "This link does not work",
+        "brokenDescription": "The app sent an incomplete request. Start again on its site, or tell its developer.",
+        "noStoreTitle": "You cannot install apps",
+        "noStoreDescription": "Your role in your stores does not include it. Ask an owner or admin of the store.",
+        "refusedTitle": "This app cannot be installed here",
+        "by": "By {developer}",
+        "asks": "It wants to:",
+        "asksAgain": "It is installed already. From now on it wants to:",
+        "missingTitle": "You cannot agree to this",
+        "missingDescription": "The app asks for more than you may do yourself. Ask an owner of the store to install it.",
+        "failed": "The app was not installed",
+        "goesTo": "You then go to {host}.",
+        "install": "Install",
+        "update": "Agree",
+        "refuse": "Do not allow",
+        "notAvailable": "This app is not made for this store. Choose another store, or ask the app’s developer.",
+        "unknownApp": "We do not know this app, or the link does not come from it. Start again on the app’s own site."
+      },
+      "partner": {
+        "title": "Partner profile",
+        "about": "Partners make apps for other merchants, and can have up to {max} free development stores.",
+        "shownAs": "Merchants see you as {name}.",
+        "stores": "Development stores",
+        "noStores": "None yet. You can have up to {max}, free of charge.",
+        "become": "Become a partner",
+        "edit": "Edit profile",
+        "newStore": "Create development store",
+        "dialogDescription": "Merchants see the name and the website before they install something of yours.",
+        "name": "Name",
+        "nameHelp": "Your company, or your own name.",
+        "contactEmail": "Contact email",
+        "contactEmailHelp": "Only we see it, to reach you about your apps.",
+        "websiteUrl": "Website",
+        "save": "Save",
+        "saved": "Partner profile saved",
+        "cancel": "Cancel",
+        "verifyEmail": "Confirm your email address first. The link is in the email we sent when you signed up."
       }
     }
   },

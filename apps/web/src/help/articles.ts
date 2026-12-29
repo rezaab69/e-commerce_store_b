@@ -55,6 +55,7 @@ export const CONTENTS: Readonly<Record<HelpCategory, readonly HelpArticle[]>> = 
     'headless',
     'api-tokens',
     'webhooks',
+    'apps',
     'get-help',
   ],
 });

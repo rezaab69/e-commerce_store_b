@@ -16,6 +16,10 @@ A token can do what its permissions allow, and never more than the person who cr
 
 A token stops working when it expires, when somebody revokes it, and while the store's plan has no API access (`plan_limit_exceeded`). It goes on working when the person who created it leaves the store.
 
+## Apps for many stores
+
+If other merchants shall use your program, do not ask them for a token. Register an app: they agree to it on a page of ours, and your program gets tokens of its own for each store. See [Apps](apps).
+
 ## Look after the secret
 
 - Keep it on a server. Never put it into a web page, an app or a repository.

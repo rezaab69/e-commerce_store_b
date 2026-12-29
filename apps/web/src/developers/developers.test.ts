@@ -10,6 +10,7 @@ import { GUIDES, guides, isGuide } from './guides.ts';
 import { API_NAMES, byTag, type Field, isApiName, referenceOf } from './reference.ts';
 
 const API = 'https://api.example.com';
+const ADMIN = 'https://admin.example.com';
 
 const linksOf = ({ blocks }: Article): string[] =>
   blocks
@@ -25,14 +26,15 @@ describe('the guides (P8.1.2)', () => {
     expect(files.toSorted()).toEqual(GUIDES.map((slug) => `${slug}.md`).toSorted());
   });
 
-  it('name the API of this environment', async () => {
-    const texts = [...(await guides(API)).values()].map(plainText).join('\n');
+  it('name the API and the admin of this environment', async () => {
+    const texts = [...(await guides(API, ADMIN)).values()].map(plainText).join('\n');
     expect(texts).toContain('https://api.example.com/admin/v1/stores/');
-    expect(texts).not.toContain('{API_URL}');
+    expect(texts).toContain('https://admin.example.com/apps/authorize');
+    expect(texts).not.toMatch(/\{(?:API|ADMIN)_URL\}/);
   });
 
   it('link only to pages that exist', async () => {
-    for (const [slug, article] of await guides(API)) {
+    for (const [slug, article] of await guides(API, ADMIN)) {
       for (const href of linksOf(article)) {
         const name = href.replace('reference/', '');
         expect(
@@ -44,7 +46,7 @@ describe('the guides (P8.1.2)', () => {
   });
 
   it('explain every error that a program can get', async () => {
-    const errors = plainText((await guides(API)).get('errors')!);
+    const errors = plainText((await guides(API, ADMIN)).get('errors')!);
     // Those of signing in, which a program never does.
     const forPeople = ['mfa_required', 'mfa_enrollment_required', 'reauthentication_required'];
     expect(ERROR_CODES.filter((code) => !errors.includes(code))).toEqual(forPeople);

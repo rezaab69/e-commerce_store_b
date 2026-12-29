@@ -59,3 +59,7 @@ export const apiAddressOf = ({
   PUBLIC_API_URL,
 }: Pick<WebEnv, 'API_URL' | 'PUBLIC_API_URL'>): string =>
   new URL(PUBLIC_API_URL ?? API_URL).href.replace(/\/$/, '');
+
+/** The admin, whose pages are all at its root: where apps send people, and what frames their pages. */
+export const adminOriginOf = ({ ADMIN_URL }: Pick<WebEnv, 'ADMIN_URL'>): string =>
+  new URL(ADMIN_URL).origin;
