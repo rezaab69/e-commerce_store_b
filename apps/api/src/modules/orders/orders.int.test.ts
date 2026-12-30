@@ -356,7 +356,11 @@ describe('disputes that staff record (PAY-010)', () => {
       financialStatus: 'paid',
       disputes: [{ id: disputeId, status: 'lost', closedAt: expect.any(String) as unknown }],
     });
-    expect((await typesOf(order.id)).slice(0, 2)).toEqual(['dispute_changed', 'dispute_opened']);
+    const { body: timeline } = await admin('GET', `/orders/${order.id}/events`);
+    expect((timeline.data as unknown[]).slice(0, 2)).toMatchObject([
+      { type: 'dispute_changed', data: { disputeStatus: 'lost' } },
+      { type: 'dispute_opened', data: { disputeStatus: 'needs_response' } },
+    ]);
 
     // Another order has nothing to do with it.
     const other = await bought(await variant(1_000, 5));

@@ -332,6 +332,7 @@ export function orderEventBody(
   names: ReadonlyMap<Uuid, { readonly name: string }>,
 ): OrderEventBody {
   const { reason, restocked, variantIds, added, removed, units, amount, refundMethod } = data;
+  const { disputeStatus = null } = data;
   return {
     id: encodeTypeId(ID_PREFIXES.orderEvent, id),
     type,
@@ -344,6 +345,7 @@ export function orderEventBody(
       ...(removed === undefined ? {} : { removed: [...removed] }),
       ...(units === undefined ? {} : { units }),
       ...(amount === undefined ? {} : { amount: { ...amount } }),
+      disputeStatus,
       ...(refundMethod === undefined ? {} : { refundMethod }),
     },
     actor: {
