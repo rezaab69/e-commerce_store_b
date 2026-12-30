@@ -1,6 +1,6 @@
 # ADR-030: What an app adds to a storefront runs in a frame of its own
 
-- **Status:** Proposed (accepted when the owner merges P8-WP6)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Relates to:** [ADR-027](0027-apps-are-oauth-clients-installed-per-store.md), [ADR-028](0028-partner-themes-are-reviewed-and-built-in.md), [ADR-029](0029-listed-apps-are-limited-to-what-was-reviewed.md), API-008, SFR-011, SFR-012
 

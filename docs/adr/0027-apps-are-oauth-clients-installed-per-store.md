@@ -1,6 +1,6 @@
 # ADR-027 — Apps are OAuth clients, installed store by store
 
-- **Status:** Proposed (accepted when the owner merges P8-WP3)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Deciders:** repository owner
 
