@@ -85,6 +85,19 @@ describe('EntitlementsService', () => {
     expect((await service.assertWithinLimit(storeA, 'staff.max', 4)).ok).toBe(true);
   });
 
+  it('gives a partner’s development store the API, which the trial’s plan lacks', async () => {
+    const { service } = setup(
+      new Map([
+        [storeA, { plan: growth, overrides: [], isDevelopment: true }],
+        [storeB, { plan: growth, overrides: [], isDevelopment: false }],
+      ]),
+    );
+
+    expect(await service.has(storeA, 'api.access')).toBe(true);
+    expect(await service.limit(storeA, 'staff.max')).toBe(5);
+    expect(await service.has(storeB, 'api.access')).toBe(false);
+  });
+
   it('caches a store for 60 s and loads several stores in one query', async () => {
     const { service, calls, clock } = setup(
       new Map([

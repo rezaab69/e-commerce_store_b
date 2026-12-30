@@ -8,8 +8,8 @@
 // while something else is shown, and put back in the end.
 import type { PreviewTarget } from '@sb/contracts/editor-bridge';
 import type { SettingsManifest } from '@sb/theme-sdk/document';
+import { styleValue, variableName } from '@sb/theme-sdk/runtime';
 
-import { styleValue, variableName } from '../render/style-variables.ts';
 import { richTextNodes } from './rich-text.ts';
 
 export interface Patch {

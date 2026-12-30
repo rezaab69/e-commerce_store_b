@@ -1,10 +1,9 @@
 import type { RichTextHtml } from '@sb/theme-sdk';
-import { SAMPLE } from '@sb/theme-sdk/runtime';
+import { matchRoute, SAMPLE } from '@sb/theme-sdk/runtime';
 import { describe, expect, it } from 'vitest';
 
 import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
 import { charactersOf } from './plain-text.ts';
-import { matchRoute } from './routes.ts';
 import { COLLECTION, image, ORIGIN, PRODUCT, productWith, STORE, t } from './seo-fixtures.ts';
 
 const ROUTE: PageSubject = { kind: 'route' };

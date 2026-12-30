@@ -3,7 +3,7 @@
 import { POLICY_TYPES, type PolicyType } from '@sb/contracts';
 import type { RouteResource, StorefrontClient, StorefrontProduct } from '@sb/theme-sdk';
 
-import type { NamedResource } from './routes.ts';
+import type { NamedResource } from '@sb/theme-sdk/runtime';
 
 export type StorefrontMetafield = StorefrontProduct['metafields'][number];
 

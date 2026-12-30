@@ -375,6 +375,35 @@ describe('the apps of an organization (P8.3.2, P8.3.4)', () => {
     expect(await screen.findByRole('heading', { name: 'Create a development store' })).toBeTruthy();
   });
 
+  it('shows a partner what the review says of their themes', async () => {
+    const submission = {
+      id: 'tsub_01h455vb4pex5vsknk084sn02q',
+      slug: 'aurora',
+      name: 'Aurora',
+      version: '1.0.0',
+      status: 'returned' as const,
+      note: 'src/header.tsx: the menu needs a name.',
+      submittedAt: '2026-12-29T10:00:00.000Z',
+      decidedAt: '2026-12-30T10:00:00.000Z',
+    };
+    const api = developing([], {
+      getPartner: () =>
+        Promise.resolve({
+          name: 'Example Ltd',
+          contactEmail: 'apps@example.com',
+          websiteUrl: null,
+          createdAt: '2026-12-29T10:00:00.000Z',
+        }),
+      listThemeSubmissions: () => Promise.resolve({ data: [submission] }),
+    });
+    renderAdmin(DEVELOP, api);
+    const themes = await screen.findByRole('list', { name: 'Themes under review' });
+
+    expect(within(themes).getByText('Aurora 1.0.0')).toBeTruthy();
+    expect(within(themes).getByText('Needs changes')).toBeTruthy();
+    expect(within(themes).getByText(submission.note)).toBeTruthy();
+  });
+
   it('tells a partner without a confirmed email address what to do', async () => {
     const api = developing([], {
       updatePartner: () => Promise.reject(problem(403, { meta: { reason: 'email_not_verified' } })),

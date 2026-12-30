@@ -36,6 +36,9 @@
       "entry": ["examples/*.ts"],
       "project": ["src/**/*.ts", "scripts/**/*.ts", "examples/**/*.ts"]
     },
+    "packages/theme-cli": {
+      "entry": ["src/preview/client.tsx"]
+    },
     "packages/theme-sdk": {
       "entry": ["src/**/*.test-d.ts"],
       "project": ["src/**/*.{ts,tsx}", "test/**/*.{ts,tsx}"]

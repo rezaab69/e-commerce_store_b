@@ -2,7 +2,7 @@
 // route of the theme's 404 template with status 404 when no route serves the path or shoppers
 // cannot see the resource it names. The proxy decides this before rendering, because Next.js
 // keeps a status set on a rewrite but renders a page that throws `notFound()` as an error shell.
-import type { NamedResource } from '../render/routes.ts';
+import type { NamedResource } from '@sb/theme-sdk/runtime';
 import type { LivePage } from './routing.ts';
 
 export interface LivePageAnswer {

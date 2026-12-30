@@ -12,6 +12,8 @@
     "api:diff": "node tools/ci/src/cli.ts contracts",
     "build": "turbo run build",
     "check:budgets": "node tools/ci/src/cli.ts budgets",
+    "themes:diff": "node tools/ci/src/cli.ts themes",
+    "themes:import": "node tools/ci/src/cli.ts import-theme",
     "i18n:changed": "node tools/ci/src/cli.ts translations",
     "coverage:report": "node tools/ci/src/cli.ts coverage",
     "db:check": "pnpm --filter @sb/db check",

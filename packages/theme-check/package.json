@@ -1,0 +1,30 @@
+{
+  "name": "@sb/theme-check",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The static check of a theme's source (storefront §14, ADR-028): the files, imports, code, styles and text a theme may have. It reads the source and never runs it.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/theme-sdk": "workspace:*",
+    "typescript": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@sb/theme-base": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

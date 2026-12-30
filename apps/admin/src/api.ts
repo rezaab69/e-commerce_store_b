@@ -50,6 +50,7 @@ import {
   TENANCY_ROUTES,
   THEME_PRESENCE,
   THEME_ROUTES,
+  THEME_SUBMISSION_ROUTES,
   WAITLIST_ROUTES,
   WEBHOOK_ROUTES,
 } from '@sb/contracts';
@@ -110,6 +111,7 @@ export const ADMIN_ROUTES = [
   ...WEBHOOK_ROUTES,
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
+  ...THEME_SUBMISSION_ROUTES,
 ] as const;
 
 export type AdminApi = ApiClient<typeof ADMIN_ROUTES>;
@@ -600,6 +602,19 @@ export function ownAppsQuery(
 }
 
 /** `null` for an organization that is no partner. */
+export function themeSubmissionsQuery(
+  api: AdminApi,
+  orgId: string,
+): AdminQuery<
+  Answer<'listThemeSubmissions'>,
+  readonly ['organizations', string, 'theme-submissions']
+> {
+  return queryOptions({
+    queryKey: ['organizations', orgId, 'theme-submissions'] as const,
+    queryFn: ({ signal }) => api.listThemeSubmissions({ params: { orgId } }, { signal }),
+  });
+}
+
 export function partnerQuery(
   api: AdminApi,
   orgId: string,

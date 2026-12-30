@@ -12,6 +12,8 @@
   "dependencies": {
     "@sb/config": "workspace:*",
     "@sb/core": "workspace:*",
+    "@sb/theme-check": "workspace:*",
+    "@sb/theme-sdk": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

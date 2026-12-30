@@ -15,6 +15,7 @@ export const GUIDES = [
   'rate-limits',
   'webhooks',
   'apps',
+  'themes',
   'versioning',
   'sdk',
   'storefront-api',

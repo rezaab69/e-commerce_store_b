@@ -16,7 +16,13 @@ import {
   storeScopeOf,
   SUPPORT_EXCLUDED_PERMISSIONS,
 } from '@sb/contracts';
-import { decodeTypeId, encodeTypeId, ID_PREFIXES, systemClock } from '@sb/core';
+import {
+  createUuidV7Generator,
+  decodeTypeId,
+  encodeTypeId,
+  ID_PREFIXES,
+  systemClock,
+} from '@sb/core';
 import { createSystemDatabase } from '@sb/db/system';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
@@ -55,7 +61,7 @@ let staff: Readonly<Record<PlatformRole, StaffMember>>;
 let merchant: Merchant;
 let other: Merchant;
 
-const uuidOf = (prefix: 'usr' | 'store' | 'org', id: string): string => {
+const uuidOf = (prefix: 'usr' | 'store' | 'org' | 'tsub', id: string): string => {
   const decoded = decodeTypeId(prefix, id);
   if (!decoded.ok) throw new Error(`not an id: ${id}`);
   return decoded.value;
@@ -78,8 +84,9 @@ async function protectedAccount(label: string): Promise<Person & { readonly secr
     body: {},
   });
   const secret = String(enrolled.body.secret);
-  // The step before this one, so that the code of the current step is still unused.
-  const code = totpCode(secret, totpStep(systemClock.now()) - 1);
+  // Signing in uses the next step's code, as this one is used here. Both are still accepted when a
+  // step ends before the request arrives; the code of the step before this one would not be.
+  const code = totpCode(secret, totpStep(systemClock.now()));
   const confirmed = await harness.call('POST', '/auth/v1/mfa/verify', {
     cookie: person.cookie,
     body: { code },
@@ -104,7 +111,7 @@ async function staffMember(role: PlatformRole): Promise<StaffMember> {
   const pending = cookieIn(await signIn(account), CONSOLE_COOKIE);
   const complete = await harness.call('POST', '/platform/v1/session/code', {
     cookie: pending,
-    body: { code: totpCode(account.secret, totpStep(systemClock.now())) },
+    body: { code: totpCode(account.secret, totpStep(systemClock.now()) + 1) },
   });
   expect(complete.status, complete.text).toBe(200);
   return { ...account, userUuid, console: cookieIn(complete, CONSOLE_COOKIE) };
@@ -163,6 +170,18 @@ async function filed(): Promise<string> {
   });
   expect(reply.status, reply.text).toBe(201);
   return String(reply.body.id);
+}
+
+/** A theme that waits for its review, as the partner of `merchant` would have sent it. */
+async function submittedTheme(): Promise<string> {
+  const id = createUuidV7Generator({ clock: systemClock }).next();
+  await system.query(
+    `insert into platform.theme_submissions
+       (id, organization_id, slug, name, version, manifest, files, status, created_at, updated_at)
+     values ($1, $2, $3, 'Aurora', '1.0.0', '{}', '{"src/theme.tsx":"code"}', 'waiting', now(), now())`,
+    [id, uuidOf('org', merchant.organizationId), `aurora-${id}`],
+  );
+  return encodeTypeId(ID_PREFIXES.themeSubmission, id);
 }
 
 async function announced(change: Readonly<Record<string, unknown>> = {}): Promise<string> {
@@ -280,6 +299,15 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       outcome: 'dismissed',
       reason,
     }),
+  listThemeReviews: () => admin('GET', '/theme-submissions'),
+  getThemeReview: async () => admin('GET', `/theme-submissions/${await submittedTheme()}`),
+  takeThemeReview: async () =>
+    admin('POST', `/theme-submissions/${await submittedTheme()}/actions/take`),
+  decideThemeReview: async () =>
+    admin('POST', `/theme-submissions/${await submittedTheme()}/actions/decide`, {
+      outcome: 'returned',
+      note: 'src/theme.tsx: name the button.',
+    }),
   listConsoleThemes: () => admin('GET', '/themes'),
   setThemeStatus: async () =>
     admin('PATCH', `/themes/${(await aTheme()).id}`, { status: 'available', reason }),
@@ -361,6 +389,45 @@ describe('every action in the audit log (Verify of P7-WP4)', () => {
   });
 });
 
+describe('the review of a partner’s theme (P8.4.4)', () => {
+  it('is decided once, and shows what changed since the version accepted before', async () => {
+    const first = await submittedTheme();
+    const path = `/theme-submissions/${first}`;
+    const taken = await as('trust_safety')('POST', `${path}/actions/take`);
+    expect(taken.body).toMatchObject({
+      status: 'reviewing',
+      assignedTo: staff.trust_safety.email,
+    });
+    const decision = { outcome: 'accepted', note: 'Well done.' };
+    const accepted = await admin('POST', `${path}/actions/decide`, decision);
+    expect(accepted.body).toMatchObject({ status: 'accepted', note: 'Well done.' });
+    expect((await admin('POST', `${path}/actions/decide`, decision)).status).toBe(409);
+    expect((await admin('POST', `${path}/actions/take`)).status).toBe(409);
+
+    const next = createUuidV7Generator({ clock: systemClock }).next();
+    await system.query(
+      `insert into platform.theme_submissions
+         (id, organization_id, slug, name, version, manifest, files, status, created_at, updated_at)
+       select $1, organization_id, slug, name, '1.1.0', manifest,
+              '{"src/theme.tsx":"more","src/new.ts":""}', 'waiting', now(), now()
+       from platform.theme_submissions where id = $2`,
+      [next, uuidOf('tsub', first)],
+    );
+    const review = await admin(
+      'GET',
+      `/theme-submissions/${encodeTypeId(ID_PREFIXES.themeSubmission, next)}`,
+    );
+    expect(review.body).toMatchObject({
+      previousVersion: '1.0.0',
+      files: [
+        { path: 'src/new.ts', change: 'added' },
+        { path: 'src/theme.tsx', text: 'more', change: 'changed' },
+      ],
+      removedFiles: [],
+    });
+  });
+});
+
 describe('who may call what (security §13)', () => {
   /** The route's path with identifiers of the right form, of nothing that exists. */
   const pathOf = ({ path }: RouteContract): string => {
@@ -371,6 +438,7 @@ describe('who may call what (security §13)', () => {
       userId: encodeTypeId(ID_PREFIXES.user, id),
       impersonationId: encodeTypeId(ID_PREFIXES.impersonation, id),
       reportId: encodeTypeId(ID_PREFIXES.abuseReport, id),
+      submissionId: encodeTypeId(ID_PREFIXES.themeSubmission, id),
       themeId: encodeTypeId(ID_PREFIXES.theme, id),
       planId: encodeTypeId(ID_PREFIXES.plan, id),
       version: '1.0.0',

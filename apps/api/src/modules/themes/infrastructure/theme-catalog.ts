@@ -149,6 +149,7 @@ export class PostgresThemeCatalog implements ThemeCatalog {
           version: manifest.version,
           manifest,
           templates,
+          migrations: pkg.migrations ?? {},
           locales: pkg.locales ?? {},
           defaultLocale: pkg.defaultLocale ?? 'en',
         },

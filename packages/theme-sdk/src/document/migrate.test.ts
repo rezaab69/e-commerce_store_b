@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { theme } from '../../test/fixture-theme/theme.tsx';
+import type { ThemeInstanceData } from '../definitions.ts';
 import { migrateInstance } from './migrate.ts';
 import { TEMPLATE_SCHEMA_VERSION, upgradeTemplate } from './template.ts';
 
@@ -103,6 +104,25 @@ describe('migrateInstance', () => {
         { in: 'product', path: '/schemaVersion', code: 'unsupported_schema_version' },
       ],
     });
+  });
+
+  it('survives a migration that throws, and keeps what the store has from being changed', () => {
+    const instance = { settings: { width: 90 }, templates: {} };
+    const throwing = () => {
+      throw new Error('A mistake of the theme');
+    };
+    expect(migrateInstance(instance, { from: 1, migrations: { 2: throwing }, manifest })).toEqual({
+      ok: false,
+      error: [{ in: 'settings', path: '', code: 'migration_failed', params: { to: 2 } }],
+    });
+    const changing = (given: ThemeInstanceData) => {
+      Object.assign(given.settings, { width: 1 });
+      return { settings: {}, templates: {} };
+    };
+    expect(migrateInstance(instance, { from: 1, migrations: { 2: changing }, manifest }).ok).toBe(
+      true,
+    );
+    expect(instance.settings).toEqual({ width: 90 });
   });
 
   it('refuses a major the theme does not have', () => {

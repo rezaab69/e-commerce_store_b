@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchRoute } from './routes.ts';
+import { matchRoute, pathSegments } from './routes.ts';
 
 const segments = (value: string) => (value === '/' ? [] : value.slice(1).split('/'));
 
@@ -49,5 +49,22 @@ describe('matchRoute', () => {
 
   it('is not fooled by an empty segment', () => {
     expect(matchRoute(['', 'products'])).toEqual({ kind: 'not-found' });
+  });
+});
+
+describe('pathSegments', () => {
+  it.each([
+    ['/', []],
+    ['/products/desk-lamp', ['products', 'desk-lamp']],
+    ['/products/desk-lamp/', ['products', 'desk-lamp']],
+    ['/products/%DA%86%D8%B1%D8%A7%D8%BA', ['products', 'چراغ']],
+    ['/pages/a%2Fb', ['pages', 'a/b']],
+    ['//products', ['', 'products']],
+  ])('splits %s and decodes it', (pathname, expected) => {
+    expect(pathSegments(pathname)).toEqual(expected);
+  });
+
+  it('gives nothing for a path that does not decode', () => {
+    expect(pathSegments('/products/%E0%A4%A')).toBeNull();
   });
 });

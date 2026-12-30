@@ -11,38 +11,49 @@ interface RegisteredTheme {
   readonly templates: () => Promise<Readonly<Record<string, unknown>>>;
 }
 
-const THEMES: Readonly<Record<string, RegisteredTheme>> = Object.freeze({
-  base: {
-    major: 1,
-    load: async () => (await import('@sb/theme-base')).theme,
-    templates: async () => (await import('@sb/theme-base/package')).BASE_THEME.templates,
-  },
-  atelier: {
-    major: 1,
-    load: async () => (await import('@sb/theme-atelier')).theme,
-    templates: async () => (await import('@sb/theme-atelier/package')).ATELIER_THEME.templates,
-  },
-  bazaar: {
-    major: 1,
-    load: async () => (await import('@sb/theme-bazaar')).theme,
-    templates: async () => (await import('@sb/theme-bazaar/package')).BAZAAR_THEME.templates,
-  },
+/** By slug, each major version the platform ships, the newest last (storefront §13). */
+type ThemeRegistry = Readonly<Record<string, readonly RegisteredTheme[]>>;
+
+const THEMES: ThemeRegistry = Object.freeze({
+  base: [
+    {
+      major: 1,
+      load: async () => (await import('@sb/theme-base')).theme,
+      templates: async () => (await import('@sb/theme-base/package')).BASE_THEME.templates,
+    },
+  ],
+  atelier: [
+    {
+      major: 1,
+      load: async () => (await import('@sb/theme-atelier')).theme,
+      templates: async () => (await import('@sb/theme-atelier/package')).ATELIER_THEME.templates,
+    },
+  ],
+  bazaar: [
+    {
+      major: 1,
+      load: async () => (await import('@sb/theme-bazaar')).theme,
+      templates: async () => (await import('@sb/theme-bazaar/package')).BAZAAR_THEME.templates,
+    },
+  ],
 });
+
+const majorsOf = (registry: ThemeRegistry, slug: string): readonly RegisteredTheme[] =>
+  Object.hasOwn(registry, slug) ? (registry[slug] ?? []) : [];
 
 /** The code of a store's theme; `null` when this storefront does not ship it. */
 export async function loadTheme(
   reference: { readonly slug: string; readonly major: number },
-  registry: Readonly<Record<string, RegisteredTheme>> = THEMES,
+  registry: ThemeRegistry = THEMES,
 ): Promise<ThemeDefinition | null> {
-  const entry = Object.hasOwn(registry, reference.slug) ? registry[reference.slug] : undefined;
-  if (entry?.major !== reference.major) return null;
-  return entry.load();
+  const entry = majorsOf(registry, reference.slug).find(({ major }) => major === reference.major);
+  return entry === undefined ? null : entry.load();
 }
 
-/** A theme this storefront ships, by slug: its code and its default templates. */
+/** The newest major of a theme this storefront ships, by slug: its code and default templates. */
 export function registeredTheme(
   slug: string,
-  registry: Readonly<Record<string, RegisteredTheme>> = THEMES,
+  registry: ThemeRegistry = THEMES,
 ): RegisteredTheme | null {
-  return Object.hasOwn(registry, slug) ? (registry[slug] ?? null) : null;
+  return majorsOf(registry, slug).at(-1) ?? null;
 }

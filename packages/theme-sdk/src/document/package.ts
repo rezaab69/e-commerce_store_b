@@ -3,6 +3,7 @@
 // without React, to fill the theme catalog (P3-WP2).
 import { err, ok, type Result } from '@sb/core';
 
+import type { ThemeMigration } from '../definitions.ts';
 import type { ThemeManifest } from './manifest.ts';
 import { SECTION_GROUPS, TEMPLATE_TYPES } from './template.ts';
 import { type TemplateIssue, validateTemplate } from './validate.ts';
@@ -21,6 +22,11 @@ export interface ThemePackage {
    * labels (P3.6.3). A theme without them shows the labels as they are.
    */
   readonly locales?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+  /**
+   * The theme's `migrations`, by the major version they convert to (storefront §13): how a store's
+   * design of an older major becomes one of this. They are plain functions, without React.
+   */
+  readonly migrations?: Readonly<Record<number, ThemeMigration>>;
   /** The language of `locales` the others fall back to. */
   readonly defaultLocale?: string;
 }
@@ -29,7 +35,8 @@ export interface ThemePackageIssue {
   /** The template key, or `''` for the package itself. */
   readonly template: string;
   readonly path: string;
-  readonly code: TemplateIssue['code'] | 'slug_mismatch' | 'missing_template';
+  readonly code:
+    TemplateIssue['code'] | 'slug_mismatch' | 'missing_template' | 'migrations_mismatch';
 }
 
 /**
@@ -40,6 +47,10 @@ export function checkThemePackage(theme: ThemePackage): Result<void, ThemePackag
   const issues: ThemePackageIssue[] = [];
   if (theme.slug !== theme.manifest.name) {
     issues.push({ template: '', path: '', code: 'slug_mismatch' });
+  }
+  const migrations = Object.keys(theme.migrations ?? {}).map(Number);
+  if (JSON.stringify(migrations) !== JSON.stringify(theme.manifest.migrations)) {
+    issues.push({ template: '', path: '', code: 'migrations_mismatch' });
   }
   const required: readonly string[] = [...TEMPLATE_TYPES, ...SECTION_GROUPS];
   for (const key of required) {

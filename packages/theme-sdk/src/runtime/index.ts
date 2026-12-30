@@ -38,6 +38,8 @@ export {
   STORE_PASSWORD_FORM,
 } from '../client/shopper-form.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';
+export { matchRoute, type NamedResource, pathSegments, type RouteMatch } from './routes.ts';
+export { styleSettings, styleValue, styleVariables, variableName } from './style-variables.ts';
 export { loadSection, type SectionLoadInput, trustedHtml } from './sections.ts';
 export {
   SAMPLE,

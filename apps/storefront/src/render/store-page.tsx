@@ -6,7 +6,12 @@ import type { FontId, FontScript } from '@sb/contracts';
 import { decimalAmount, isCurrencyCode, money } from '@sb/core';
 import { supportedLocale } from '@sb/i18n';
 import type { StorefrontClient, StorefrontProduct, ThemeDefinition } from '@sb/theme-sdk';
-import { EDITOR_ATTRIBUTES, TEMPLATE_PARAMETER } from '@sb/theme-sdk/runtime';
+import {
+  EDITOR_ATTRIBUTES,
+  matchRoute,
+  type RouteMatch,
+  TEMPLATE_PARAMETER,
+} from '@sb/theme-sdk/runtime';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import type { JSX, ReactNode } from 'react';
@@ -31,7 +36,6 @@ import {
 } from './request.ts';
 import { PlatformBadge } from './platform-badge.tsx';
 import { policyTypeOf } from './resources.ts';
-import { matchRoute, type RouteMatch } from './routes.ts';
 import { askEarlyScript } from '../tracking/ask-early.ts';
 import type { Tracking } from '../tracking/consent.ts';
 import { consentTexts, viewedProduct } from '../tracking/page-props.ts';

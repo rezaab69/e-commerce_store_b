@@ -123,6 +123,8 @@ export default defineConfig({
         'src/modules/notifications/infrastructure/postgres-sender-domains.ts',
         // API tokens and their usage (api-tokens.int.test.ts, isolation.int.test.ts).
         'src/modules/apps/infrastructure/postgres-api-tokens.ts',
+        // Partner themes sent for review (partner-theme.int.test.ts, console.int.test.ts).
+        'src/modules/themes/infrastructure/postgres-submissions.ts',
         // Apps, their installations and their tokens (apps.int.test.ts, isolation.int.test.ts).
         'src/modules/apps/infrastructure/postgres-apps.ts',
         'src/modules/apps/infrastructure/postgres-app-installations.ts',

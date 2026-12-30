@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "product-main"
+    }
+  },
+  "order": ["main"]
+}

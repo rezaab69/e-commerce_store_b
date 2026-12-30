@@ -12,7 +12,7 @@ import {
 import { and, desc, eq, inArray, ne } from 'drizzle-orm';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
-import type { SubscriptionStatus } from '../domain/subscription.ts';
+import { hasEndlessTrial, type SubscriptionStatus } from '../domain/subscription.ts';
 import type { StoredOverride } from '../application/store-entitlements.ts';
 import type {
   BillingRepository,
@@ -49,7 +49,12 @@ export class PostgresBillingRepository implements BillingRepository {
     const ids = [...storeIds];
     const [planRows, overrideRows] = await Promise.all([
       this.#db
-        .select({ storeId: subscriptions.storeId, entitlements: plans.entitlements })
+        .select({
+          storeId: subscriptions.storeId,
+          status: subscriptions.status,
+          trialEndsAt: subscriptions.trialEndsAt,
+          entitlements: plans.entitlements,
+        })
         .from(subscriptions)
         .innerJoin(plans, eq(plans.id, subscriptions.planId))
         .where(inArray(subscriptions.storeId, ids)),
@@ -71,7 +76,11 @@ export class PostgresBillingRepository implements BillingRepository {
     return new Map(
       planRows.map((row) => [
         row.storeId as Uuid,
-        { plan: row.entitlements, overrides: overrides.get(row.storeId) ?? [] },
+        {
+          plan: row.entitlements,
+          overrides: overrides.get(row.storeId) ?? [],
+          isDevelopment: hasEndlessTrial(row),
+        },
       ]),
     );
   }

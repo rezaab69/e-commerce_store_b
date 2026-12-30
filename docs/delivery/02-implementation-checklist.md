@@ -28,8 +28,8 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 2 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 and P8-WP3 are complete |
-| | **Total** | **82** | **57** | |
+| P8 | Extensibility and ecosystem | 7 | 3 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP4 are complete |
+| | **Total** | **82** | **58** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2642,11 +2642,20 @@ Notes:
 
 **Covers:** THM-015, THM-016 · **Depends on:** P7 · **Spec:** [Storefront §13, §17][theme]
 
-- [ ] P8.4.1 — ADR: execution model for third-party themes
-- [ ] P8.4.2 — CLI: scaffold, develop against a development store, theme check, package, submit
-- [ ] P8.4.3 — Theme updates: migration functions, a migrated draft for review, publish
-- [ ] P8.4.4 — Review pipeline: automated checks and manual review
-- [ ] Verify — a partner-style theme built only with the public SDK passes theme check and runs on a store
+- [x] P8.4.1 — ADR: execution model for third-party themes
+- [x] P8.4.2 — CLI: scaffold, develop against a development store, theme check, package, submit
+- [x] P8.4.3 — Theme updates: migration functions, a migrated draft for review, publish
+- [x] P8.4.4 — Review pipeline: automated checks and manual review
+- [x] Verify — a partner-style theme built only with the public SDK passes theme check and runs on a store
+
+Notes:
+
+- [ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md) decides that partners submit source, which is checked, reviewed by a person and built into the platform. It waits for the owner's acceptance with this work package.
+- The Verify is `partner-theme.int.test.ts`: it starts a theme with `sb-theme`, checks and submits it with an API token of a development store, installs and publishes it there as a release would, and opens its pages with the store's own product through the Storefront API. In a browser, the starter was not opened: `dev.test.ts` asks for its pages over HTTP.
+- The tool and the theme SDK are not on npm: that waits for the owner's name and account, as P8.1.5 does. Until then a partner gets the packages from us.
+- Development stores have `api.access` beside the trial's plan. Without it a partner could make no token to submit with, nor test an app's own tokens.
+- Partners are not told of a decision by email; they read it under **Develop apps**. The emails come with the marketplace's submissions (P8.5.2).
+- `pnpm themes:diff` proves in CI that a minor version of a theme is additive (storefront §13). Our own themes have one major each, so a theme made for the tests is what goes through an update.
 
 ### P8-WP5 — Marketplace
 

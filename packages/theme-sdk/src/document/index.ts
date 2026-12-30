@@ -1,6 +1,12 @@
 // `@sb/theme-sdk/document`: the template document model without React — its schema, manifests,
 // validation, default resolution and migrations — for the API (P3-WP2), the editor and the
 // storefront runtime.
+export {
+  type BreakingChange,
+  type BreakingChangeCode,
+  breakingChanges,
+  isLaterVersion,
+} from './compatibility.ts';
 export { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from './contrast.ts';
 export { type CssConstruct, forbiddenCss } from './custom-css.ts';
 export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
@@ -14,6 +20,7 @@ export {
   serializeManifest,
   type SettingsManifest,
   type ThemeManifest,
+  themeTextKeys,
 } from './manifest.ts';
 export { type MigrateInstanceOptions, migrateInstance, type MigrationIssue } from './migrate.ts';
 export {
@@ -88,6 +95,7 @@ export {
   validateTemplate,
   validateThemeSettings,
 } from './validate.ts';
+export { catalogKeys, checkCatalogs, type MessageTree } from '../text.ts';
 export type { ThemeInstanceData, ThemeMigration } from '../definitions.ts';
 // The descriptors an editor renders inputs for (P3-WP4).
 export type {

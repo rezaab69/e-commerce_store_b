@@ -121,6 +121,12 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: pnpm api:diff "$BASE_SHA"
+      # Storefront §13: a minor version of a theme only adds; stores get it with the deployment.
+      - name: Theme versions
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: pnpm themes:diff "$BASE_SHA"
 
   e2e-browsers:
     name: End-to-end (${{ matrix.project }})

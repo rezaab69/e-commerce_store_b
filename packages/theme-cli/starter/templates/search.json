@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "search-main"
+    }
+  },
+  "order": ["main"]
+}

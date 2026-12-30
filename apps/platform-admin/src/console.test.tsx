@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, IDS, problem, REPORT, session, STORE } from '../test/fake-api.ts';
+import { fakeApi, IDS, problem, REPORT, REVIEW_DETAIL, session, STORE } from '../test/fake-api.ts';
 import { renderConsole } from '../test/render.tsx';
 import type { PlatformRole } from './api.ts';
 
@@ -44,7 +44,10 @@ describe('what a role sees', () => {
       ['Figures', 'Stores', 'Organizations', 'Users', 'Visits', 'Waitlist', 'Announcements'],
     ],
     ['finance', ['Figures', 'Stores', 'Organizations', 'Users', 'Plans']],
-    ['trust_safety', ['Figures', 'Stores', 'Organizations', 'Users', 'Abuse reports']],
+    [
+      'trust_safety',
+      ['Figures', 'Stores', 'Organizations', 'Users', 'Abuse reports', 'Theme reviews'],
+    ],
   ] as const)('%s', async (role, pages) => {
     renderConsole('/', fakeApi({ getConsoleSession: as(role) }));
     const navigation = await screen.findByRole('navigation', { name: 'Pages' });
@@ -240,6 +243,60 @@ describe('visits (PLT-002)', () => {
     expect(api.endImpersonation.mock.lastCall?.[0]).toEqual({
       params: { impersonationId: IDS.visit },
     });
+  });
+});
+
+describe('theme reviews (P8.4.4)', () => {
+  it('reads what changed first, and sends a theme back with a note', async () => {
+    const { api, user } = renderConsole(
+      '/theme-reviews',
+      fakeApi({ getConsoleSession: as('trust_safety') }),
+    );
+    await user.click(await screen.findByRole('link', { name: 'Aurora' }));
+    const paths = await screen.findAllByText(/^src\/[ab]\.ts$/);
+    expect(paths.map(({ textContent }) => textContent)).toEqual(['src/b.ts', 'src/a.ts']);
+    expect(screen.getByText('Gone since the last version: src/old.ts')).toBeTruthy();
+
+    await act(user, 'Decide', { 'Note for the partner': 'src/b.ts: name the button.' });
+    await closed();
+    expect(api.decideThemeReview.mock.lastCall?.[0]).toEqual({
+      params: { submissionId: IDS.themeSubmission },
+      body: { outcome: 'returned', note: 'src/b.ts: name the button.' },
+    });
+  });
+
+  it('gives the source as the file that the import reads', async () => {
+    let saved: Blob | undefined;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, {
+        createObjectURL: (blob: Blob) => {
+          saved = blob;
+          return 'blob:theme';
+        },
+        revokeObjectURL: vi.fn(),
+      }),
+    );
+    const { user } = renderConsole(`/theme-reviews/${IDS.themeSubmission}`);
+    await user.click(await screen.findByRole('button', { name: 'Download the source' }));
+
+    expect(JSON.parse((await saved?.text()) ?? '')).toEqual({
+      format: 1,
+      files: { 'src/a.ts': 'export const a = 1;', 'src/b.ts': 'export const b = 2;' },
+    });
+  });
+
+  it('only shows one that is decided', async () => {
+    renderConsole(
+      `/theme-reviews/${IDS.themeSubmission}`,
+      fakeApi({
+        getThemeReview: () =>
+          Promise.resolve({ ...REVIEW_DETAIL, status: 'accepted', note: 'Well done.' }),
+      }),
+    );
+    expect(await screen.findByText('Well done.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Take it' })).toBeNull();
   });
 });
 

@@ -3458,7 +3458,16 @@
           "wide": "Computer",
           "phone": "Phone"
         }
-      }
+      },
+      "updateAvailable": "Version {version} is available",
+      "updateTo": "Update to {version}",
+      "updateToOf": "Update {name} to {version}",
+      "updateDescription": "You get a copy of your theme in the new version, with your settings and pages. Look at it, then publish it.",
+      "updateName": "{name} {version}",
+      "updatePrepared": "{name} is in your theme library",
+      "updatePreparedDescription": "Look at it in the editor, then publish it. Shoppers keep seeing your theme until then.",
+      "updateFailed": "The theme could not be updated",
+      "updateNotPossible": "Your design does not fit the new version. Nothing was changed. Ask the theme’s maker, or our support."
     },
     "editor": {
       "exit": "Exit",
@@ -4956,7 +4965,8 @@
         "theme": "Theme",
         "variantMetafields": "Custom data of a variant",
         "app": "App",
-        "partner": "Partner profile"
+        "partner": "Partner profile",
+        "themeSubmission": "Theme review"
       },
       "verbs": {
         "accepted": "accepted",
@@ -5041,7 +5051,9 @@
         "tested": "test sent",
         "deliveryReplayed": "delivery sent again",
         "authorized": "allowed",
-        "uninstalled": "uninstalled"
+        "uninstalled": "uninstalled",
+        "updatePrepared": "update prepared",
+        "decided": "decided"
       }
     },
     "support": {
@@ -5469,7 +5481,7 @@
       },
       "partner": {
         "title": "Partner profile",
-        "about": "Partners make apps for other merchants, and can have up to {max} free development stores.",
+        "about": "Partners make apps and themes for other merchants, and can have up to {max} free development stores.",
         "shownAs": "Merchants see you as {name}.",
         "stores": "Development stores",
         "noStores": "None yet. You can have up to {max}, free of charge.",
@@ -5486,6 +5498,19 @@
         "saved": "Partner profile saved",
         "cancel": "Cancel",
         "verifyEmail": "Confirm your email address first. The link is in the email we sent when you signed up."
+      },
+      "submissions": {
+        "title": "Themes under review",
+        "about": "Send a theme from its folder with <command>sb-theme submit</command>. We read its source and tell you here what to change, or that it is accepted.",
+        "failed": "Your submitted themes could not be loaded. <command>sb-theme submit</command> still works.",
+        "version": "{name} {version}",
+        "statuses": {
+          "waiting": "Waiting",
+          "reviewing": "Being reviewed",
+          "accepted": "Accepted",
+          "returned": "Needs changes",
+          "replaced": "Replaced by a newer one"
+        }
       }
     }
   },

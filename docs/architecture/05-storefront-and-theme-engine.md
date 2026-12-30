@@ -438,14 +438,14 @@ Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/
 
 | Change | Version bump | Rollout |
 | --- | --- | --- |
-| Bug fix, visual refinement, new optional setting, new section or block | Patch or minor | Automatic for every instance on deploy. A CI manifest-diff check proves the change is additive |
-| Removing or retyping a setting, removing a section or block, tightening a limit | Major | Opt-in. Both majors are bundled; an instance pins its major. A migration function converts settings and templates; the merchant receives the migrated theme as a draft to review and publish (THM-015, P8) |
+| Bug fix, visual refinement, new optional setting, new section or block | Patch or minor | Automatic for every instance on deploy. `pnpm themes:diff` compares the manifests with those of `main` in CI and proves the change is additive |
+| Removing or retyping a setting, removing a section or block, tightening a limit | Major | Opt-in. Both majors are bundled; an instance pins its major. A migration function converts settings and templates; the merchant receives the migrated theme as a draft to review and publish (THM-015, P8-WP4: `migrations` of the theme, `POST /themes/{id}/update`, **Update** in the theme library) |
 
 First-party themes are compiled into the storefront build. A registry maps theme and major version to lazily loaded section modules, so a page loads only the code of the sections it uses.
 
 ## 14. Rules every theme must pass
 
-Enforced in CI for first-party themes and, from P8, by the theme-check tool for partner themes.
+Enforced in CI for every theme in the repository, and by the theme check for what partners submit (§17).
 
 | Area | Rules |
 | --- | --- |
@@ -477,14 +477,14 @@ Enforced in CI for first-party themes and, from P8, by the theme-check tool for 
 - A **theme playground** route renders every section with each of its presets, in both text directions — the basis for visual-regression and accessibility tests. It is `/playground/<theme>/<locale>/<style>` on the stores domain itself (`http://stores.localhost:3000`), and `…/templates/<key>` renders a default template. It uses the storefront's renderer over the SDK's sample store; `?data=empty` renders sections without their data. A sample cart answers its pages' `/cart/data` (P4-WP2). It answers in development and test only, never on a store's host, with `noindex` and `no-store`. A right-to-left check uses the `ar-XB` pseudo-locale. Its visual baselines are taken in the Playwright container (`pnpm --filter @sb/e2e test:visual`).
 - Template documents for the seeded stores live in `themes/<theme>/templates` and are installed by the seed script.
 
-## 17. Third-party themes (P8, open decision)
+## 17. Partner themes (P8-WP4)
 
-Running partner-written React code on platform servers is a security and stability question that does not need answering before P8. The candidates, to be decided by ADR at the start of P8-WP4:
+Partners submit their theme's source; it is checked, reviewed by a person, and built into the platform like a first-party theme ([ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md), which also holds the alternatives). A theme imports only the SDK and React.
 
-| Option | Trade-off |
+| Step | Where |
 | --- | --- |
-| **Reviewed themes merged into the platform build** | Simplest and safest; review is a bottleneck; partners depend on platform release cadence |
-| **Separately built bundles executed in an isolated runtime** | Independent releases; significant engineering for isolation and performance |
-| **One deployment per theme, routed by the edge** | Strong isolation and independent scaling; heavier operations |
-
-Whatever is chosen, the constraint already in force — themes import only the SDK — makes each option possible.
+| **Write** | `sb-theme` of `packages/theme-cli`: `init` copies the starter theme, `dev` renders it through Vite with sample data or a store's published data through the Storefront API, `manifest` writes `manifest.json`. Partners read `apps/web/content/developers/themes.md` |
+| **Check** | `checkTheme` of `packages/theme-check`, the same code in the tool and in the API. It reads the source without running it: files and sizes, imports, globals, elements, styles, text, the manifest and templates, and the comparison with the version accepted last (§13) |
+| **Submit** | `POST /admin/v1/stores/{storeId}/theme-submissions` from a development store of an organization with a partner profile. A theme's name belongs to the first organization that submits it. A new submission replaces one that waits |
+| **Review** | The console's **Theme reviews** (`trust_safety`, `admin`): the source, changed files first, and the questions a check cannot answer. Accepted or returned, with a note the partner reads |
+| **Build in** | `pnpm themes:import <file>` writes the package under `themes/`; the pull request passes the quality matrix of §14, and the next release ships the theme |

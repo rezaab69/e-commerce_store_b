@@ -72,6 +72,7 @@
       "users": "Users",
       "visits": "Visits",
       "abuseReports": "Abuse reports",
+      "themeReviews": "Theme reviews",
       "plans": "Plans",
       "themes": "Themes",
       "flags": "Feature flags",
@@ -304,6 +305,56 @@
       "staff": "Entered by staff",
       "public": "The public form",
       "signal": "A signal of the platform, which is no proof"
+    }
+  },
+  "themeReviews": {
+    "title": "Theme reviews",
+    "reviewTitle": "{name} {version}",
+    "status": "Status",
+    "statuses": {
+      "waiting": "Waiting",
+      "reviewing": "In review",
+      "accepted": "Accepted",
+      "returned": "Sent back"
+    },
+    "none": "Nothing here.",
+    "theme": "Theme",
+    "version": "Version",
+    "partner": "Partner",
+    "assignedTo": "With",
+    "submitted": "Submitted",
+    "decided": "Decided",
+    "download": "Download the source",
+    "take": "Take it",
+    "decide": "Decide",
+    "decideHelp": "The partner reads your note on their page. An accepted theme reaches stores with a release of the platform.",
+    "outcome": "Decision",
+    "outcomes": {
+      "accepted": "Accept it",
+      "returned": "Send it back"
+    },
+    "note": "Note for the partner",
+    "noteHelp": "What to change, with the file; or what you liked.",
+    "about": "About the theme",
+    "slug": "Slug",
+    "previousVersion": "Accepted before",
+    "firstVersion": "Nothing: this is its first version",
+    "contactEmail": "Email",
+    "websiteUrl": "Website",
+    "questions": {
+      "title": "What to look for",
+      "about": "The automated check has passed. It does not know these:",
+      "data": "Does it hide what a shopper needs to know, such as a price, a delivery cost or a total?",
+      "misleading": "Does it ask for something a theme has no business with, such as a password or a card number?",
+      "load": "Does it work more than it has to: loops over all products, timers, effects that run on every change?",
+      "access": "Can everything be done by keyboard, and does it read well from right to left?",
+      "rights": "Are the name, the pictures and the text the partner’s own?"
+    },
+    "files": "{count, plural, one {# file} other {# files}}",
+    "removed": "Gone since the last version: {files}",
+    "changes": {
+      "added": "New",
+      "changed": "Changed"
     }
   },
   "themes": {

@@ -9,6 +9,7 @@ import { RandomSecretTokens } from '../../../runtime/security/secret-tokens.ts';
 import { planLimitExceeded } from '../../billing/index.ts';
 import type {
   CatalogEntry,
+  FailedUpdate,
   CreatedPosition,
   InstanceRecord,
   JsonObject,
@@ -366,29 +367,30 @@ class InMemoryLinks implements PreviewLinkRepository {
   }
 }
 
-/** A catalog of the given packages, one major each, with fixed identifiers. */
+/** A catalog of the given packages, with fixed identifiers by slug; the newest major last. */
 function catalogOf(
   packages: readonly ThemePackage[],
-  ids: readonly Uuid[],
+  ids: Readonly<Record<string, Uuid>>,
 ): ThemeCatalog & { readonly entriesList: readonly CatalogEntry[] } {
-  const entriesList = packages.map((pkg, index): CatalogEntry => {
-    const id = ids[index];
-    if (id === undefined) throw new Error('One identifier per package');
+  const entriesList = [...new Set(packages.map(({ slug }) => slug))].map((slug): CatalogEntry => {
+    const id = ids[slug];
+    const majors = packages.filter((pkg) => pkg.slug === slug);
+    const [first] = majors;
+    if (id === undefined || first === undefined) throw new Error('One identifier per theme');
     return {
       id,
-      slug: pkg.slug,
-      name: pkg.name,
-      author: pkg.author,
-      majors: [
-        {
-          major: pkg.manifest.major,
-          version: pkg.manifest.version,
-          manifest: pkg.manifest,
-          templates: pkg.templates,
-          locales: pkg.locales ?? {},
-          defaultLocale: pkg.defaultLocale ?? 'en',
-        },
-      ],
+      slug,
+      name: first.name,
+      author: first.author,
+      majors: majors.map((pkg) => ({
+        major: pkg.manifest.major,
+        version: pkg.manifest.version,
+        manifest: pkg.manifest,
+        templates: pkg.templates,
+        migrations: pkg.migrations ?? {},
+        locales: pkg.locales ?? {},
+        defaultLocale: pkg.defaultLocale ?? 'en',
+      })),
     };
   });
   return {
@@ -407,6 +409,7 @@ export interface ThemesTestbed {
   readonly themes: InMemoryThemes;
   readonly links: PreviewLinks;
   readonly storedLinks: InMemoryLinks;
+  readonly failedUpdates: readonly FailedUpdate[];
   readonly clock: ManualClock;
   readonly events: PublishedEvent[];
   readonly baseThemeId: Uuid;
@@ -415,7 +418,9 @@ export interface ThemesTestbed {
   maxInstances: number | null;
 }
 
-export function createThemesTestbed(): ThemesTestbed {
+export function createThemesTestbed(
+  packages: readonly ThemePackage[] = [BASE_THEME],
+): ThemesTestbed {
   const clock = manualClock(new Date('2026-12-10T10:00:00.000Z'));
   const ids = createUuidV7Generator({ clock });
   const baseThemeId = ids.next();
@@ -423,7 +428,8 @@ export function createThemesTestbed(): ThemesTestbed {
   const themes = new InMemoryThemes();
   const events: PublishedEvent[] = [];
   const storedLinks = new InMemoryLinks();
-  const catalog = catalogOf([BASE_THEME], [baseThemeId]);
+  const catalog = catalogOf(packages, { base: baseThemeId });
+  const failedUpdates: FailedUpdate[] = [];
   const testbed: { -readonly [K in keyof ThemesTestbed]: ThemesTestbed[K] } = {
     themes,
     storedLinks,
@@ -439,6 +445,7 @@ export function createThemesTestbed(): ThemesTestbed {
     events,
     baseThemeId,
     storeId,
+    failedUpdates,
     maxInstances: null,
     useCases: undefined as unknown as ThemeUseCases,
   };
@@ -456,6 +463,9 @@ export function createThemesTestbed(): ThemesTestbed {
             : err(planLimitExceeded('themes.max_instances', limit)),
         );
       },
+    },
+    onFailedUpdate: (failure) => {
+      failedUpdates.push(failure);
     },
     sanitize: (html) => html.replaceAll(/<script.*?<\/script>/g, ''),
     events: {

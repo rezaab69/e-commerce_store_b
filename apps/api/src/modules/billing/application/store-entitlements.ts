@@ -21,6 +21,15 @@ export interface StoredOverride {
 }
 
 /**
+ * A partner's development store is on the trial's plan and has the API beside it: apps, tokens and
+ * webhooks are what it is for, and themes are submitted with a token of it (ADR-027, ADR-028).
+ */
+export const developmentPlan = (plan: Entitlements): Entitlements => ({
+  ...plan,
+  'api.access': true,
+});
+
+/**
  * The plan's entitlements with each override that has not expired. An override whose key or value
  * does not fit the vocabulary is ignored: the plan's value stands.
  */

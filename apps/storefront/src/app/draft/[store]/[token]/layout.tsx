@@ -13,7 +13,7 @@ import {
   storeMetadata,
   storeParams,
 } from '../../../../render/store-page.tsx';
-import { styleSettings } from '../../../../render/style-variables.ts';
+import { styleSettings } from '@sb/theme-sdk/runtime';
 
 interface DraftParams {
   readonly store: string;

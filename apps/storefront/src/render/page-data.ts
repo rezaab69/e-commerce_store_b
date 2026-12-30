@@ -19,7 +19,7 @@ import {
 
 import type { StoreApi } from '../data/store-api.ts';
 import type { StoreProfile } from '../stores/host.ts';
-import type { RouteMatch } from './routes.ts';
+import type { RouteMatch } from '@sb/theme-sdk/runtime';
 import { lookUpResource, type StorefrontMetafield } from './resources.ts';
 import { sourcesOf } from './sources.ts';
 import { loadTheme, registeredTheme } from './themes.ts';

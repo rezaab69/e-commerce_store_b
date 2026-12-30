@@ -17,7 +17,9 @@ import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 
 import { type Harness, type Merchant, startHarness } from '../test/api-harness.ts';
+import { developmentStore, makePartner, submit, themeFiles } from '../test/partner-theme.ts';
 import { liftStaffLimit, setApiAccess } from '../test/staff-limit.ts';
+import { shipUpdatableTheme } from '../test/updatable-theme.ts';
 
 type Reply = Awaited<ReturnType<Harness['call']>>;
 
@@ -586,6 +588,18 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   duplicateTheme: async () => {
     const { id } = await publishedTheme();
     return as(merchant.cookie)('POST', themesPath(`/${id}/duplicate`), { name: 'Audited copy' });
+  },
+  prepareThemeUpdate: async () => {
+    const themeId = await shipUpdatableTheme(harness.api);
+    const { body } = await as(merchant.cookie)('POST', themesPath(), { themeId, major: 1 });
+    return as(merchant.cookie)('POST', themesPath(`/${String(body.id)}/update`), {
+      name: 'Audited update',
+    });
+  },
+  submitTheme: async () => {
+    await makePartner(harness, system, merchant);
+    const storeId = await developmentStore(harness, merchant);
+    return submit(harness, merchant, storeId, themeFiles('audited'));
   },
   restoreThemeRevision: async () => {
     const { id } = await changeThemeSettings();

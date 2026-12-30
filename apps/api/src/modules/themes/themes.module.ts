@@ -13,16 +13,25 @@ import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { API_ENV, CLOCK, DATABASE, ID_GENERATOR, LOGGER, VALKEY } from '../../runtime/tokens.ts';
 import { BillingModule, EntitlementsService, UsageMeters } from '../billing/index.ts';
 import { IdentityModule } from '../identity/index.ts';
-import { LaunchChecks, ProvisioningSteps, TenancyModule } from '../tenancy/index.ts';
+import {
+  LaunchChecks,
+  Partners,
+  ProvisioningSteps,
+  StoreDirectory,
+  TenancyModule,
+} from '../tenancy/index.ts';
 import { PreviewLinks } from './application/preview-links.ts';
 import { PreviewSessions } from './application/preview-sessions.ts';
 import { ShownThemes } from './application/shown-themes.ts';
+import { ThemeSubmissions } from './application/submissions.ts';
 import { ThemeUseCases } from './application/themes.ts';
 import { previewLinksOf } from './infrastructure/postgres-preview-links.ts';
+import { PostgresSubmissions } from './infrastructure/postgres-submissions.ts';
 import { themeRepositoryOf } from './infrastructure/postgres-theme-repository.ts';
 import { EntitlementThemeLimits, OutboxThemeEvents } from './infrastructure/theme-adapters.ts';
 import { PostgresThemeCatalog } from './infrastructure/theme-catalog.ts';
 import { ValkeyThemePresence } from './infrastructure/valkey-theme-presence.ts';
+import { ThemeSubmissionsController } from './interface/theme-submissions.controller.ts';
 import { ThemesController } from './interface/themes.controller.ts';
 import { PREVIEW_SESSIONS, THEME_PRESENCE_STORE, THEME_USE_CASES } from './themes.tokens.ts';
 
@@ -84,18 +93,19 @@ const shownThemesProvider = {
 /** The themes module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [IdentityModule, TenancyModule, BillingModule],
-  controllers: [ThemesController],
+  controllers: [ThemesController, ThemeSubmissionsController],
   providers: [
     catalogProvider,
     {
       provide: THEME_USE_CASES,
-      inject: [CLOCK, ID_GENERATOR, UnitOfWork, PostgresThemeCatalog, EntitlementsService],
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork, PostgresThemeCatalog, EntitlementsService, LOGGER],
       useFactory: (
         clock: Clock,
         ids: IdGenerator,
         units: UnitOfWork,
         catalog: PostgresThemeCatalog,
         entitlements: EntitlementsService,
+        logger: Logger,
       ): ThemeUseCases => {
         const sanitizer = new DomPurifyRichTextSanitizer();
         return new ThemeUseCases({
@@ -106,6 +116,12 @@ const shownThemesProvider = {
           limits: new EntitlementThemeLimits(entitlements),
           sanitize: (html) => sanitizer.sanitize(html),
           events: new OutboxThemeEvents(units),
+          onFailedUpdate: (failure) => {
+            logger.error(
+              { event: 'themes.update_failed', ...failure },
+              'A theme’s migrations left a design that its new version does not accept',
+            );
+          },
         });
       },
     },
@@ -145,6 +161,54 @@ const shownThemesProvider = {
             );
           }),
         ),
+    },
+    {
+      provide: ThemeSubmissions,
+      inject: [
+        DATABASE,
+        CLOCK,
+        ID_GENERATOR,
+        UnitOfWork,
+        PostgresThemeCatalog,
+        StoreDirectory,
+        Partners,
+      ],
+      useFactory: (
+        db: RuntimeDatabase,
+        clock: Clock,
+        ids: IdGenerator,
+        units: UnitOfWork,
+        catalog: PostgresThemeCatalog,
+        stores: StoreDirectory,
+        partners: Partners,
+      ) => {
+        // The TypeScript parser comes with it: only a process that gets a submission loads it.
+        const checker = () => import('@sb/theme-check');
+        return new ThemeSubmissions({
+          submissions: new PostgresSubmissions(db, units),
+          clock,
+          ids,
+          partnerOf: async (storeId) => {
+            if (!(await stores.isDevelopment(storeId))) return null;
+            const organizationId = await stores.organizationOf(storeId);
+            if (organizationId === null) return null;
+            const developer = (await partners.developers([organizationId])).get(organizationId);
+            return developer?.isPartner === true ? organizationId : null;
+          },
+          isShipped: async (slug) => (await catalog.bySlug(slug)) !== null,
+          slugOf: async (files) => (await checker()).themeSlugOf(files),
+          check: async (files, previous) => {
+            const { checkTheme, issuePlace, issueText } = await checker();
+            const report = checkTheme(files, previous);
+            const errors = report.issues.map((issue) => ({
+              path: issuePlace(issue),
+              code: issue.code,
+              message: issueText(issue),
+            }));
+            return { ...report, errors };
+          },
+        });
+      },
     },
     shownThemesProvider,
     ThemeRegistrations,

@@ -2,7 +2,7 @@
 // templates (`tenant.theme_*`), the catalog of themes the platform ships, the plan's limit, the
 // rich-text sanitizer and the outbox.
 import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
-import type { ThemeManifest } from '@sb/theme-sdk/document';
+import type { MigrationIssue, ThemeManifest, ThemeMigration } from '@sb/theme-sdk/document';
 
 import type { Sanitize } from './documents.ts';
 
@@ -222,6 +222,8 @@ export interface CatalogMajor {
   readonly manifest: ThemeManifest;
   /** The default document of every template type and section group, by key. */
   readonly templates: JsonObject;
+  /** By the major they convert to: how a design of an older major becomes one of this. */
+  readonly migrations: Readonly<Record<number, ThemeMigration>>;
   /** The theme's text by language, for an editor's labels; empty for a theme without it. */
   readonly locales: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
   readonly defaultLocale: string;
@@ -254,6 +256,13 @@ export interface ThemeEvents {
 /** Who acts: a user of the store, or the system (provisioning, the platform CLI). */
 export type ThemeActor = { readonly type: 'user'; readonly id: Uuid } | { readonly type: 'system' };
 
+export interface FailedUpdate {
+  readonly theme: string;
+  /** The version it was to become. */
+  readonly to: string;
+  readonly issues: readonly MigrationIssue[];
+}
+
 export interface ThemesDependencies {
   readonly clock: Clock;
   readonly ids: IdGenerator;
@@ -262,5 +271,7 @@ export interface ThemesDependencies {
   readonly catalog: ThemeCatalog;
   readonly limits: ThemeLimits;
   readonly sanitize: Sanitize;
+  /** Told when a theme's migrations did not give a valid design: a mistake of the theme's. */
+  readonly onFailedUpdate: (failure: FailedUpdate) => void;
   readonly events: ThemeEvents;
 }

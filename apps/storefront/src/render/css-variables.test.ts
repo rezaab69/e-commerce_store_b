@@ -3,7 +3,7 @@ import type { SettingsManifest } from '@sb/theme-sdk/document';
 import { describe, expect, it } from 'vitest';
 
 import { cssVariables, fontSettings } from './css-variables.ts';
-import { variableName } from './style-variables.ts';
+import { variableName } from '@sb/theme-sdk/runtime';
 
 const SCHEMA: SettingsManifest = {
   colorBackground: s.color({ label: 'Background', default: '#ffffff' }),

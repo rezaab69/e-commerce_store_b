@@ -14,6 +14,7 @@ export const IDS = {
   user: `usr_${SUFFIX}`,
   visit: `imp_${SUFFIX}`,
   report: `abr_${SUFFIX}`,
+  themeSubmission: `tsub_${SUFFIX}`,
   announcement: `ann_${SUFFIX}`,
   theme: `thm_${SUFFIX}`,
   plan: `plan_${SUFFIX}`,
@@ -92,6 +93,34 @@ export const STORE: Answer<'getConsoleStore'> = {
   entitlements: ENTITLEMENTS,
   overrides: [{ key: 'staff.max', value: 5, reason: 'A pilot', expiresAt: null }],
   staff: [{ userId: IDS.user, email: 'bob@example.com', name: 'Bob', role: 'manager' }],
+};
+
+const REVIEW: Answer<'takeThemeReview'> = {
+  id: IDS.themeSubmission,
+  slug: 'aurora',
+  name: 'Aurora',
+  version: '1.1.0',
+  status: 'reviewing',
+  note: null,
+  submittedAt: AT,
+  decidedAt: null,
+  partner: {
+    organizationId: IDS.organization,
+    name: 'Studio North',
+    contactEmail: 'hello@studio.example',
+    websiteUrl: null,
+  },
+  assignedTo: null,
+};
+
+export const REVIEW_DETAIL: Answer<'getThemeReview'> = {
+  ...REVIEW,
+  previousVersion: '1.0.0',
+  files: [
+    { path: 'src/a.ts', text: 'export const a = 1;', change: 'same' },
+    { path: 'src/b.ts', text: 'export const b = 2;', change: 'changed' },
+  ],
+  removedFiles: ['src/old.ts'],
 };
 
 export const REPORT: Answer<'getAbuseReport'> = {
@@ -279,6 +308,10 @@ const DEFAULTS: Answers = {
   fileAbuseReport: () => Promise.resolve(REPORT),
   takeAbuseReport: () => Promise.resolve(REPORT),
   resolveAbuseReport: () => Promise.resolve(REPORT),
+  listThemeReviews: () => Promise.resolve(page([REVIEW])),
+  getThemeReview: () => Promise.resolve(REVIEW_DETAIL),
+  takeThemeReview: () => Promise.resolve(REVIEW),
+  decideThemeReview: () => Promise.resolve({ ...REVIEW, status: 'accepted' }),
   listConsoleThemes: () =>
     Promise.resolve({
       data: [

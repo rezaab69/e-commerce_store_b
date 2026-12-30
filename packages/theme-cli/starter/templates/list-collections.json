@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "collection-list"
+    }
+  },
+  "order": ["main"]
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { NamedResource } from '../render/routes.ts';
+import type { NamedResource } from '@sb/theme-sdk/runtime';
 import { resolveLivePage } from './live-page.ts';
 
 const REWRITE = '/live/store_1/products/lamp?variant=v1';
