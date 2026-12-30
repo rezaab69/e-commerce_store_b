@@ -43,13 +43,18 @@ describe.each(DOCKERFILES)('%s', (path) => {
 
 /** The check names the jobs of a workflow report: their `name`, once per entry of their matrix. */
 function checkNames(workflow: string): string[] {
-  // An axis is a list of its own (`project: [a, b]`) or the entries of `include` (`- image: a`).
+  // An axis is a list of its own (`project: [a, b]`) or in the entries of `include`, of one axis
+  // (`- image: a`) or more (`- { project: a, browser: b }`).
   const axes = new Map<string, string[]>();
   for (const [, axis = '', entries = ''] of workflow.matchAll(/^ {8}(\w+): \[(.+)\]$/gm)) {
     axes.set(axis, entries.split(', '));
   }
+  const add = (axis: string, entry: string) => axes.set(axis, [...(axes.get(axis) ?? []), entry]);
   for (const [, axis = '', entry = ''] of workflow.matchAll(/^ {10}- (\w+): (\S+)$/gm)) {
-    axes.set(axis, [...(axes.get(axis) ?? []), entry]);
+    add(axis, entry);
+  }
+  for (const [, entries = ''] of workflow.matchAll(/^ {10}- \{ (.+) \}$/gm)) {
+    for (const [, axis = '', entry = ''] of entries.matchAll(/(\w+): ([^\s,]+)/g)) add(axis, entry);
   }
   return [...workflow.matchAll(/^ {4}name: (.+)$/gm)].flatMap(([, name = '']) => {
     const [expression = '', axis = ''] = /\$\{\{ matrix\.(\w+) \}\}/.exec(name) ?? [];
