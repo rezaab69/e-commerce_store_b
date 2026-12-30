@@ -2,7 +2,16 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { fakeApi, IDS, problem, REPORT, REVIEW_DETAIL, session, STORE } from '../test/fake-api.ts';
+import {
+  APP_REVIEW_DETAIL,
+  fakeApi,
+  IDS,
+  problem,
+  REPORT,
+  REVIEW_DETAIL,
+  session,
+  STORE,
+} from '../test/fake-api.ts';
 import { renderConsole } from '../test/render.tsx';
 import type { PlatformRole } from './api.ts';
 
@@ -46,7 +55,15 @@ describe('what a role sees', () => {
     ['finance', ['Figures', 'Stores', 'Organizations', 'Users', 'Plans']],
     [
       'trust_safety',
-      ['Figures', 'Stores', 'Organizations', 'Users', 'Abuse reports', 'Theme reviews'],
+      [
+        'Figures',
+        'Stores',
+        'Organizations',
+        'Users',
+        'Abuse reports',
+        'App reviews',
+        'Theme reviews',
+      ],
     ],
   ] as const)('%s', async (role, pages) => {
     renderConsole('/', fakeApi({ getConsoleSession: as(role) }));
@@ -242,6 +259,47 @@ describe('visits (PLT-002)', () => {
     await user.click(await screen.findByRole('button', { name: 'End' }));
     expect(api.endImpersonation.mock.lastCall?.[0]).toEqual({
       params: { impersonationId: IDS.visit },
+    });
+  });
+});
+
+describe('app reviews (P8.5.2)', () => {
+  it('shows what is new beside the listing, and accepts an app with a note', async () => {
+    const { api, user } = renderConsole(
+      '/app-reviews',
+      fakeApi({ getConsoleSession: as('trust_safety') }),
+    );
+    await user.click(await screen.findByRole('link', { name: 'Loyalty' }));
+    const added = await screen.findByText('Not in the listing now');
+    expect(added.nextElementSibling?.textContent).toBe('orders:read');
+    expect(screen.getByRole('heading', { name: 'In the listing now' })).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: 'Take it' }));
+    expect(api.takeAppReview).toHaveBeenCalledOnce();
+    await act(user, 'Decide', { 'Note for the partner': 'Say what it costs.' });
+    await closed();
+    expect(api.decideAppReview.mock.lastCall?.[0]).toEqual({
+      params: { submissionId: IDS.appSubmission },
+      body: { outcome: 'returned', note: 'Say what it costs.' },
+    });
+  });
+
+  it('takes a listing down, and leaves the app to the stores that have it', async () => {
+    const { api, user } = renderConsole(
+      `/app-reviews/${IDS.appSubmission}`,
+      fakeApi({
+        getConsoleSession: as('trust_safety'),
+        getAppReview: () =>
+          Promise.resolve({ ...APP_REVIEW_DETAIL, status: 'accepted', listed: null }),
+      }),
+    );
+    await screen.findByRole('button', { name: 'Take it down' });
+    expect(screen.queryByRole('button', { name: 'Decide' })).toBeNull();
+    await act(user, 'Take it down', { 'Note for the partner': 'The page is gone.' });
+    await closed();
+    expect(api.takeDownApp.mock.lastCall?.[0]).toEqual({
+      params: { submissionId: IDS.appSubmission },
+      body: { note: 'The page is gone.', stop: false },
     });
   });
 });

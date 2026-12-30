@@ -8,6 +8,7 @@ import type { z } from 'zod';
 
 import type { ControlTransaction } from '../../runtime/database/control-transaction.ts';
 import { keysetAfter } from '../../runtime/database/keyset.ts';
+import { partnerOf } from './views.ts';
 
 type ReviewBody = z.output<typeof ThemeReview>;
 type ReviewFile = z.output<typeof ThemeReviewDetail>['files'][number];
@@ -185,7 +186,7 @@ export class ThemeReviews {
       // Verified boundary: identifiers are UUIDs.
       id: row.id as Uuid,
       organizationId: row.organizationId as Uuid,
-      partner: { name: partnerName ?? organizationName, contactEmail, websiteUrl },
+      partner: partnerOf({ contactEmail, organizationName, partnerName, websiteUrl }),
     }));
   }
 }

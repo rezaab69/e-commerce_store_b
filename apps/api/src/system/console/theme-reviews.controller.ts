@@ -20,6 +20,7 @@ import {
   ok,
   type Uuid,
 } from '@sb/core';
+import type { Queue } from 'bullmq';
 import type { z } from 'zod';
 
 import { submissionBody } from '../../modules/themes/index.ts';
@@ -27,9 +28,12 @@ import type { ControlTransaction } from '../../runtime/database/control-transact
 import { ContractInput, CurrentStaff, Endpoint } from '../../runtime/http/endpoint.ts';
 import { pageOf } from '../../runtime/http/pagination.ts';
 import { AppErrorException } from '../../runtime/http/problem-filter.ts';
+import { enqueueJob } from '../../runtime/queue/job.ts';
 import type { StaffContext } from '../../runtime/tenant/staff-context.ts';
 import { CLOCK } from '../../runtime/tokens.ts';
+import { reviewDecisionJob } from '../review-emails.ts';
 import { ConsoleChanges } from './console-changes.ts';
+import { CONSOLE_EMAIL_QUEUE } from './console.tokens.ts';
 import { type ReviewRecord, ThemeReviews } from './theme-reviews.ts';
 import { positionOf, uuidOf } from './views.ts';
 
@@ -51,15 +55,18 @@ function reviewBody(review: ReviewRecord): z.input<typeof ThemeReview> {
 export class ThemeReviewsController {
   readonly #reviews: ThemeReviews;
   readonly #changes: ConsoleChanges;
+  readonly #emails: Queue;
   readonly #clock: Clock;
 
   constructor(
     @Inject(ThemeReviews) reviews: ThemeReviews,
     @Inject(ConsoleChanges) changes: ConsoleChanges,
+    @Inject(CONSOLE_EMAIL_QUEUE) emails: Queue,
     @Inject(CLOCK) clock: Clock,
   ) {
     this.#reviews = reviews;
     this.#changes = changes;
+    this.#emails = emails;
     this.#clock = clock;
   }
 
@@ -109,7 +116,7 @@ export class ThemeReviewsController {
   ): Promise<RouteReplyBody<typeof decideThemeReview, 200>> {
     const review = await this.#find(params.submissionId);
     const { outcome, note } = body;
-    return this.#change(
+    const decided = await this.#change(
       staff,
       review,
       { action: decideThemeReview.audit, outcome, organizationId: review.organizationId },
@@ -121,6 +128,8 @@ export class ThemeReviewsController {
           now: this.#clock.now(),
         }),
     );
+    await enqueueJob(this.#emails, reviewDecisionJob, { kind: 'theme', submissionId: review.id });
+    return decided;
   }
 
   async #find(id: string): Promise<ReviewRecord> {

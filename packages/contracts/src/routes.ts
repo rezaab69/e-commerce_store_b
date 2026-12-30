@@ -53,6 +53,7 @@ import { CONSOLE_ACCOUNT_ROUTES } from './console-account.ts';
 import { CONSOLE_ROUTES } from './console.ts';
 import { CONSOLE_WAITLIST_ROUTES, WAITLIST_ROUTES } from './waitlist.ts';
 import { WEBHOOK_ROUTES } from './webhooks.ts';
+import { APP_LISTING_ROUTES, APP_REVIEW_ROUTES } from './app-listings.ts';
 import { APP_ROUTES } from './apps.ts';
 import { OAUTH_ROUTES } from './oauth.ts';
 
@@ -73,6 +74,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...BULK_ROUTES,
   ...THEME_ROUTES,
   ...THEME_SUBMISSION_ROUTES,
+  ...APP_LISTING_ROUTES,
   ...MENU_ROUTES,
   ...POLICY_ROUTES,
   ...PAGE_ROUTES,
@@ -126,6 +128,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...CONSOLE_ACCOUNT_ROUTES,
   ...CONSOLE_ROUTES,
   ...THEME_REVIEW_ROUTES,
+  ...APP_REVIEW_ROUTES,
   ...CONSOLE_ANNOUNCEMENT_ROUTES,
   ...CONSOLE_WAITLIST_ROUTES,
 ]);

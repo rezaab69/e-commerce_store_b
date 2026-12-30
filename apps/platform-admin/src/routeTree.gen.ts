@@ -23,6 +23,8 @@ import { Route as ConsoleWaitlistRouteImport } from './routes/_console/waitlist'
 import { Route as SignInExternalRouteImport } from './routes/sign-in_.external';
 import { Route as ConsoleAbuseReportsIndexRouteImport } from './routes/_console/abuse-reports/index';
 import { Route as ConsoleAbuseReportsReportIdRouteImport } from './routes/_console/abuse-reports/$reportId';
+import { Route as ConsoleAppReviewsIndexRouteImport } from './routes/_console/app-reviews/index';
+import { Route as ConsoleAppReviewsSubmissionIdRouteImport } from './routes/_console/app-reviews/$submissionId';
 import { Route as ConsoleOrganizationsIndexRouteImport } from './routes/_console/organizations/index';
 import { Route as ConsoleOrganizationsOrgIdRouteImport } from './routes/_console/organizations/$orgId';
 import { Route as ConsoleStoresIndexRouteImport } from './routes/_console/stores/index';
@@ -103,6 +105,17 @@ const ConsoleAbuseReportsReportIdRoute =
     path: '/abuse-reports/$reportId',
     getParentRoute: () => ConsoleRoute,
   } as any);
+const ConsoleAppReviewsIndexRoute = ConsoleAppReviewsIndexRouteImport.update({
+  id: '/app-reviews/',
+  path: '/app-reviews/',
+  getParentRoute: () => ConsoleRoute,
+} as any);
+const ConsoleAppReviewsSubmissionIdRoute =
+  ConsoleAppReviewsSubmissionIdRouteImport.update({
+    id: '/app-reviews/$submissionId',
+    path: '/app-reviews/$submissionId',
+    getParentRoute: () => ConsoleRoute,
+  } as any);
 const ConsoleOrganizationsIndexRoute =
   ConsoleOrganizationsIndexRouteImport.update({
     id: '/organizations/',
@@ -161,11 +174,13 @@ export interface FileRoutesByFullPath {
   '/waitlist': typeof ConsoleWaitlistRoute;
   '/sign-in/external': typeof SignInExternalRoute;
   '/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
+  '/app-reviews/$submissionId': typeof ConsoleAppReviewsSubmissionIdRoute;
   '/organizations/$orgId': typeof ConsoleOrganizationsOrgIdRoute;
   '/stores/$storeId': typeof ConsoleStoresStoreIdRoute;
   '/theme-reviews/$submissionId': typeof ConsoleThemeReviewsSubmissionIdRoute;
   '/users/$userId': typeof ConsoleUsersUserIdRoute;
   '/abuse-reports/': typeof ConsoleAbuseReportsIndexRoute;
+  '/app-reviews/': typeof ConsoleAppReviewsIndexRoute;
   '/organizations/': typeof ConsoleOrganizationsIndexRoute;
   '/stores/': typeof ConsoleStoresIndexRoute;
   '/theme-reviews/': typeof ConsoleThemeReviewsIndexRoute;
@@ -184,11 +199,13 @@ export interface FileRoutesByTo {
   '/sign-in/external': typeof SignInExternalRoute;
   '/': typeof ConsoleIndexRoute;
   '/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
+  '/app-reviews/$submissionId': typeof ConsoleAppReviewsSubmissionIdRoute;
   '/organizations/$orgId': typeof ConsoleOrganizationsOrgIdRoute;
   '/stores/$storeId': typeof ConsoleStoresStoreIdRoute;
   '/theme-reviews/$submissionId': typeof ConsoleThemeReviewsSubmissionIdRoute;
   '/users/$userId': typeof ConsoleUsersUserIdRoute;
   '/abuse-reports': typeof ConsoleAbuseReportsIndexRoute;
+  '/app-reviews': typeof ConsoleAppReviewsIndexRoute;
   '/organizations': typeof ConsoleOrganizationsIndexRoute;
   '/stores': typeof ConsoleStoresIndexRoute;
   '/theme-reviews': typeof ConsoleThemeReviewsIndexRoute;
@@ -209,11 +226,13 @@ export interface FileRoutesById {
   '/sign-in_/external': typeof SignInExternalRoute;
   '/_console/': typeof ConsoleIndexRoute;
   '/_console/abuse-reports/$reportId': typeof ConsoleAbuseReportsReportIdRoute;
+  '/_console/app-reviews/$submissionId': typeof ConsoleAppReviewsSubmissionIdRoute;
   '/_console/organizations/$orgId': typeof ConsoleOrganizationsOrgIdRoute;
   '/_console/stores/$storeId': typeof ConsoleStoresStoreIdRoute;
   '/_console/theme-reviews/$submissionId': typeof ConsoleThemeReviewsSubmissionIdRoute;
   '/_console/users/$userId': typeof ConsoleUsersUserIdRoute;
   '/_console/abuse-reports/': typeof ConsoleAbuseReportsIndexRoute;
+  '/_console/app-reviews/': typeof ConsoleAppReviewsIndexRoute;
   '/_console/organizations/': typeof ConsoleOrganizationsIndexRoute;
   '/_console/stores/': typeof ConsoleStoresIndexRoute;
   '/_console/theme-reviews/': typeof ConsoleThemeReviewsIndexRoute;
@@ -234,11 +253,13 @@ export interface FileRouteTypes {
     | '/waitlist'
     | '/sign-in/external'
     | '/abuse-reports/$reportId'
+    | '/app-reviews/$submissionId'
     | '/organizations/$orgId'
     | '/stores/$storeId'
     | '/theme-reviews/$submissionId'
     | '/users/$userId'
     | '/abuse-reports/'
+    | '/app-reviews/'
     | '/organizations/'
     | '/stores/'
     | '/theme-reviews/'
@@ -257,11 +278,13 @@ export interface FileRouteTypes {
     | '/sign-in/external'
     | '/'
     | '/abuse-reports/$reportId'
+    | '/app-reviews/$submissionId'
     | '/organizations/$orgId'
     | '/stores/$storeId'
     | '/theme-reviews/$submissionId'
     | '/users/$userId'
     | '/abuse-reports'
+    | '/app-reviews'
     | '/organizations'
     | '/stores'
     | '/theme-reviews'
@@ -281,11 +304,13 @@ export interface FileRouteTypes {
     | '/sign-in_/external'
     | '/_console/'
     | '/_console/abuse-reports/$reportId'
+    | '/_console/app-reviews/$submissionId'
     | '/_console/organizations/$orgId'
     | '/_console/stores/$storeId'
     | '/_console/theme-reviews/$submissionId'
     | '/_console/users/$userId'
     | '/_console/abuse-reports/'
+    | '/_console/app-reviews/'
     | '/_console/organizations/'
     | '/_console/stores/'
     | '/_console/theme-reviews/'
@@ -398,6 +423,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAbuseReportsReportIdRouteImport;
       parentRoute: typeof ConsoleRoute;
     };
+    '/_console/app-reviews/': {
+      id: '/_console/app-reviews/';
+      path: '/app-reviews';
+      fullPath: '/app-reviews/';
+      preLoaderRoute: typeof ConsoleAppReviewsIndexRouteImport;
+      parentRoute: typeof ConsoleRoute;
+    };
+    '/_console/app-reviews/$submissionId': {
+      id: '/_console/app-reviews/$submissionId';
+      path: '/app-reviews/$submissionId';
+      fullPath: '/app-reviews/$submissionId';
+      preLoaderRoute: typeof ConsoleAppReviewsSubmissionIdRouteImport;
+      parentRoute: typeof ConsoleRoute;
+    };
     '/_console/organizations/': {
       id: '/_console/organizations/';
       path: '/organizations';
@@ -468,11 +507,13 @@ interface ConsoleRouteChildren {
   ConsoleWaitlistRoute: typeof ConsoleWaitlistRoute;
   ConsoleIndexRoute: typeof ConsoleIndexRoute;
   ConsoleAbuseReportsReportIdRoute: typeof ConsoleAbuseReportsReportIdRoute;
+  ConsoleAppReviewsSubmissionIdRoute: typeof ConsoleAppReviewsSubmissionIdRoute;
   ConsoleOrganizationsOrgIdRoute: typeof ConsoleOrganizationsOrgIdRoute;
   ConsoleStoresStoreIdRoute: typeof ConsoleStoresStoreIdRoute;
   ConsoleThemeReviewsSubmissionIdRoute: typeof ConsoleThemeReviewsSubmissionIdRoute;
   ConsoleUsersUserIdRoute: typeof ConsoleUsersUserIdRoute;
   ConsoleAbuseReportsIndexRoute: typeof ConsoleAbuseReportsIndexRoute;
+  ConsoleAppReviewsIndexRoute: typeof ConsoleAppReviewsIndexRoute;
   ConsoleOrganizationsIndexRoute: typeof ConsoleOrganizationsIndexRoute;
   ConsoleStoresIndexRoute: typeof ConsoleStoresIndexRoute;
   ConsoleThemeReviewsIndexRoute: typeof ConsoleThemeReviewsIndexRoute;
@@ -490,11 +531,13 @@ const ConsoleRouteChildren: ConsoleRouteChildren = {
   ConsoleWaitlistRoute: ConsoleWaitlistRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
   ConsoleAbuseReportsReportIdRoute: ConsoleAbuseReportsReportIdRoute,
+  ConsoleAppReviewsSubmissionIdRoute: ConsoleAppReviewsSubmissionIdRoute,
   ConsoleOrganizationsOrgIdRoute: ConsoleOrganizationsOrgIdRoute,
   ConsoleStoresStoreIdRoute: ConsoleStoresStoreIdRoute,
   ConsoleThemeReviewsSubmissionIdRoute: ConsoleThemeReviewsSubmissionIdRoute,
   ConsoleUsersUserIdRoute: ConsoleUsersUserIdRoute,
   ConsoleAbuseReportsIndexRoute: ConsoleAbuseReportsIndexRoute,
+  ConsoleAppReviewsIndexRoute: ConsoleAppReviewsIndexRoute,
   ConsoleOrganizationsIndexRoute: ConsoleOrganizationsIndexRoute,
   ConsoleStoresIndexRoute: ConsoleStoresIndexRoute,
   ConsoleThemeReviewsIndexRoute: ConsoleThemeReviewsIndexRoute,

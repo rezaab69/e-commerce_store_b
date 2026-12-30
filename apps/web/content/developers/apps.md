@@ -5,7 +5,7 @@ An app is a program that a store installs. It gets its own access to the store, 
 There are two kinds:
 
 - A **custom app** is made for one store, by the organization that owns it. The store needs a plan with API access.
-- A **partner app** is made for many stores, by an organization with a partner profile. Until the marketplace opens, it can be installed only in stores of your own organization, development stores among them.
+- A **partner app** is made for many stores, by an organization with a partner profile. Until it is listed, it can be installed only in stores of your own organization, development stores among them.
 
 ## Register an app
 
@@ -232,3 +232,21 @@ createServer(async (request, response) => {
 ## Development stores
 
 A partner can create up to ten development stores, under **Settings → Apps → Develop apps**. They are free for as long as you like and do not count towards your plan. They take test payments only and cannot be opened to shoppers.
+
+## List your app
+
+A listed app is shown to every merchant under **Apps** in the admin, and every store can install it. Send it from **Settings → Apps → Develop apps** with **Send for review**, or with `POST /admin/v1/organizations/{orgId}/apps/{appId}/listing`:
+
+- a line that says what it does for a merchant, and a description in plain text: what it does, what it costs, and why it needs each permission;
+- a category, a support address and your privacy policy;
+- the **install address**, where **Install** leads. We add the store as `store_id`. Your program starts the authorization there, as `/install` of the app above does. It may ask people to sign up first.
+
+A person reads this, with the name, the permissions and the events of the app as they are at that moment. The answer comes by email to the contact address of your partner profile, and says what to change if something is missing.
+
+What was reviewed is what merchants give:
+
+- To change the text or the permissions, send the app again. The listing before stays until the new one is accepted.
+- You can register more permissions at any time and try them in your own stores. Stores of others are offered only those that were reviewed. An authorization that asks for another in `scope` is refused, so ask for a new permission once it is accepted.
+- The name cannot change while the app is listed or waits for its review. Take it out of the marketplace first.
+
+**Take back** ends new installations. Stores that have the app keep it.

@@ -57,12 +57,13 @@ export class AppConsents {
     const app = await registry.transaction(({ apps }) => apps.find(request.appId));
     // An address that is not the app's gets nobody sent to it, not even with an error.
     if (app?.redirectUrls.includes(request.redirectUri) !== true) return err(APP_NOT_FOUND);
-    if (!(await this.#isAvailable(app, storeId))) return err(NOT_AVAILABLE);
+    const available = await this.#availableTo(app, storeId);
+    if (available.length === 0) return err(NOT_AVAILABLE);
     if (app.kind === 'custom') {
       const included = await this.#deps.assertIncluded(storeId);
       if (!included.ok) return included;
     }
-    const permissions = requested(app, request.scope);
+    const permissions = requested(available, request.scope);
     if (permissions === null) return err(WRONG_SCOPE);
     const installed = await installations().ofApp(app.id);
     return ok({
@@ -118,19 +119,29 @@ export class AppConsents {
     return ok({ app, permissions, redirectUrl });
   }
 
-  /** A custom app in its store; one of a partner that is not listed, in the partner's own stores. */
-  async #isAvailable(app: AppRecord, storeId: Uuid): Promise<boolean> {
-    if (app.kind === 'custom') return app.storeId === storeId;
-    return (await this.#deps.organizationOf(storeId)) === app.organizationId;
+  /**
+   * What the app may ask of this store; nothing when it cannot be installed here. A custom app is
+   * for its store. One of a partner is for the partner's own stores with all it asks for, and,
+   * while the marketplace has it, for every other with what was reviewed (ADR-029).
+   */
+  async #availableTo(app: AppRecord, storeId: Uuid): Promise<readonly ApiTokenPermission[]> {
+    if (app.kind === 'custom') return app.storeId === storeId ? app.permissions : [];
+    const { organizationOf, registry } = this.#deps;
+    if ((await organizationOf(storeId)) === app.organizationId) return app.permissions;
+    const listing = await registry.transaction(({ listings }) => listings.listed(app.id));
+    return app.permissions.filter((permission) => listing?.permissions.includes(permission));
   }
 }
 
-/** The permissions a scope names, all of the app's for an empty one; `null` for any it lacks. */
-function requested(app: AppRecord, scope: string): readonly ApiTokenPermission[] | null {
+/** The permissions a scope names, all available for an empty one; `null` for any that is not. */
+function requested(
+  available: readonly ApiTokenPermission[],
+  scope: string,
+): readonly ApiTokenPermission[] | null {
   const names = scope.split(' ').filter((name) => name !== '');
-  if (names.length === 0) return app.permissions;
+  if (names.length === 0) return available;
   const known = names.filter(isApiTokenPermission);
-  return known.length === names.length && known.every((name) => app.permissions.includes(name))
+  return known.length === names.length && known.every((name) => available.includes(name))
     ? inCatalogOrder(known)
     : null;
 }

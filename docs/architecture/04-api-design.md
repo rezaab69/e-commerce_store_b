@@ -325,6 +325,8 @@ Store level — all under `/stores/{storeId}`:
 | `GET, PUT /organizations/{orgId}/partner` · `GET, POST /organizations/{orgId}/apps` · `PATCH, DELETE /organizations/{orgId}/apps/{id}` · `POST /organizations/{orgId}/apps/{id}/rotate-secret` | Outside every store, for owners and admins of an organization: its partner profile and the apps it makes, at most 50. The client secret is in the answer once | P8 |
 | `POST /themes/{id}/update` | The next major version of an installed theme, with the store's settings and templates migrated, as a draft beside it (`themes:write`; THM-015) | P8 |
 | `POST /theme-submissions` · `GET /organizations/{orgId}/theme-submissions` | A partner sends a theme's source for review, from a development store and also with its API token (`themes:write`; THM-016, ADR-028); `422` names each problem by file and line. The organization's owners and admins read what became of each | P8 |
+| `GET /marketplace/apps` · `GET /marketplace/apps/{appId}` | The listed apps, by words and category, and one with its permissions and the address where its installation begins (`store:read`, people only; API-009, ADR-029) | P8 |
+| `GET /organizations/{orgId}/app-submissions` · `POST` · `DELETE /organizations/{orgId}/apps/{appId}/listing` | A partner sends an app for the marketplace, reads what became of it, and takes it back | P8 |
 
 ### 10.3 Storefront API — `/storefront/v1`
 
@@ -373,6 +375,7 @@ Where a path takes a `{handle}`, it takes the resource's identifier too. What sh
 | `GET` · `POST /platform/v1/impersonations` · `POST /impersonations/{id}/end` | Visits to a store's admin. The admin exchanges the code of the address for a session with `POST /auth/v1/support-session` | P7 |
 | `GET` · `POST /platform/v1/abuse-reports` · `GET /abuse-reports/{id}` · `POST …/actions/{take,resolve}` | The abuse queue | P7 |
 | `GET /platform/v1/theme-submissions` · `GET /theme-submissions/{id}` · `POST …/actions/{take,decide}` | Partner themes to review, with their source and what changed since the version accepted last | P8 |
+| `GET /platform/v1/app-submissions` · `GET /app-submissions/{id}` · `POST …/actions/{take,decide,take-down}` | Partner apps to review, beside their listing; accepting lists at once, `take-down` can also stop the app in every store | P8 |
 | `GET` · `POST /platform/v1/announcements` · `POST /announcements/{id}/end` | Announcements to everybody who runs a store | P7 |
 | `GET /platform/v1/waitlist` · `POST /waitlist/invitations` | Who waits, the longest first; invites the next so many, or one address | P7 |
 | `/platform/v1/plans` · `/flags` · `/themes` · `GET /staff` · `/audit-log` · `/metrics` | Plans, feature flags and the theme catalog; who is staff; the platform's audit log; the figures by day | P7 |

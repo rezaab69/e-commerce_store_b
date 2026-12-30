@@ -62,15 +62,20 @@ function AppsPage(): JSX.Element {
         title={t('title')}
         description={t('description')}
         actions={
-          develops ? (
-            <Link
-              to="/organizations/$organizationId/apps"
-              params={{ organizationId: store.organizationId }}
-              className={LINK}
-            >
-              {t('develop')}
+          <>
+            <Link to="/stores/$storeId/marketplace" params={{ storeId: store.id }} className={LINK}>
+              {t('marketplace')}
             </Link>
-          ) : null
+            {develops ? (
+              <Link
+                to="/organizations/$organizationId/apps"
+                params={{ organizationId: store.organizationId }}
+                className={LINK}
+              >
+                {t('develop')}
+              </Link>
+            ) : null}
+          </>
         }
       />
       {hasCustom && !store.entitlements['api.access'] ? (

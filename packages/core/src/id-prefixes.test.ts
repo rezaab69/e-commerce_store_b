@@ -5,8 +5,8 @@ import { ID_PREFIXES } from './id-prefixes.ts';
 const prefixes = Object.values(ID_PREFIXES);
 
 describe('ID_PREFIXES', () => {
-  it('covers the 67 identifiers of data model §2', () => {
-    expect(prefixes).toHaveLength(67);
+  it('covers the 68 identifiers of data model §2', () => {
+    expect(prefixes).toHaveLength(68);
     expect(ID_PREFIXES.request).toBe('req');
     expect(ID_PREFIXES.session).toBe('ses');
     expect(ID_PREFIXES.product).toBe('prod');

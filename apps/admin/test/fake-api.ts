@@ -1612,6 +1612,9 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     getThemeManifest: () => Promise.resolve(THEME_MANIFEST),
     getThemeChanges: () => Promise.resolve(NO_CHANGES),
     listThemeSubmissions: () => Promise.resolve({ data: [] }),
+    listAppSubmissions: () => Promise.resolve({ data: [] }),
+    listMarketplaceApps: () =>
+      Promise.resolve({ data: [], page: { nextCursor: null, hasMore: false } }),
     getThemeCatalog: () => Promise.resolve({ data: [...CATALOG] }),
     getUsage: () => Promise.resolve(USAGE),
     getBilling: () => Promise.resolve(BILLING),

@@ -1,6 +1,6 @@
 # Runbook: partner themes
 
-How a theme that a partner sent gets reviewed and into the platform ([ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md), [storefront §17](../architecture/05-storefront-and-theme-engine.md)). **Role:** Trust & safety reviews; whoever maintains the repository builds the theme in.
+How a theme that a partner sent gets reviewed and into the platform ([ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md), [storefront §17](../architecture/05-storefront-and-theme-engine.md); apps are in [app reviews](app-reviews.md)). **Role:** Trust & safety reviews; whoever maintains the repository builds the theme in.
 
 A theme's code runs on the storefront's server, beside the requests of every store. The automated check stops what is never needed, but it does not make hostile code harmless. The review is what does.
 

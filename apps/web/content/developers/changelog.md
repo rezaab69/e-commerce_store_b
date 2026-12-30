@@ -8,6 +8,8 @@ What changed in the APIs and the SDK, the newest first.
 - **New:** partner profiles, and free development stores to build in. A store says with `isDevelopment` whether it is one.
 - **New:** themes made by partners, with a command-line tool and a review. See [Themes](themes).
 - **New:** `POST /admin/v1/stores/{storeId}/themes/{themeId}/update` prepares the next major version of a store's theme as a draft.
+- **New:** the marketplace: partners send apps for review, and stores find and install the listed ones. See “List your app” in [Apps](apps).
+- **Changed:** a listed app gets no permission in stores of others that was not reviewed.
 - **Changed:** development stores have API access, for tokens, webhooks and custom apps.
 
 ## 28 December 2026

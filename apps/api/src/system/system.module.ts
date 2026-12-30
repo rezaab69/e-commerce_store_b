@@ -22,6 +22,7 @@ import { RetentionProcessor } from './retention.ts';
 import { StoreDeletionProcessor, type StoreRemains } from './store-deletion.ts';
 import { StoreArchiveTables } from './store-archive.ts';
 import { TrustSignalsProcessor } from './trust-signals.ts';
+import { ReviewDecisionProcessor } from './review-emails.ts';
 import { WaitlistInvitationProcessor } from './waitlist-emails.ts';
 import { STORE_REMAINS, SYSTEM_DATABASE, SYSTEM_PAYMENTS_QUEUE } from './system.tokens.ts';
 
@@ -121,6 +122,7 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
     OnboardingRoundProcessor,
     PlatformMetricsProcessor,
     RetentionProcessor,
+    ReviewDecisionProcessor,
     TrustSignalsProcessor,
     WaitlistInvitationProcessor,
   ],
@@ -131,6 +133,7 @@ class SystemPaymentsQueueCloser implements OnApplicationShutdown {
     OnboardingRoundProcessor,
     PlatformMetricsProcessor,
     RetentionProcessor,
+    ReviewDecisionProcessor,
     StoreDeletionProcessor,
     TrustSignalsProcessor,
     WaitlistInvitationProcessor,

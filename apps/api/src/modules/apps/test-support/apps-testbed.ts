@@ -11,12 +11,15 @@ import type {
   AppUser,
   CodeRecord,
   InstallationRecord,
+  ListingRecord,
+  ListingText,
   TokenRecord,
 } from '../application/app-ports.ts';
 import { AppConsents, type AuthorizationInput } from '../application/app-consent.ts';
 import { AppGrants } from '../application/app-grants.ts';
 import { AppInstallations } from '../application/app-installations.ts';
 import { AppListeners } from '../application/app-listeners.ts';
+import { AppListings } from '../application/app-listings.ts';
 import { type AppDefinition, OrganizationApps } from '../application/organization-apps.ts';
 
 export const STORE = '0193a9c4-1a2b-7c3d-8e4f-5a6b7c8d9e0f' as Uuid;
@@ -37,6 +40,15 @@ export const DEFINITION: AppDefinition = {
   events: { url: 'https://loyalty.example.com/events', topics: ['order.placed'] },
 };
 
+export const LISTING: ListingText = {
+  tagline: 'Points for every order',
+  description: 'Customers collect points with every order, and spend them on the next one.',
+  category: 'marketing',
+  installUrl: 'https://loyalty.example.com/install?plan=free',
+  supportEmail: 'help@loyalty.example.com',
+  privacyUrl: 'https://loyalty.example.com/privacy',
+};
+
 export const userWith = (...permissions: readonly Permission[]): AppUser => ({
   userId: OWNER,
   permissions: new Set<Permission>(permissions),
@@ -49,6 +61,8 @@ export interface AppsBed {
   readonly records: {
     readonly apps: Map<Uuid, AppRecord>;
     readonly audit: AppAuditEntry[];
+    /** The oldest first. */
+    listings: ListingRecord[];
     readonly installations: Map<Uuid, Installed>;
     codes: CodeRecord[];
     tokens: TokenRecord[];
@@ -59,6 +73,9 @@ export interface AppsBed {
   readonly partners: Set<Uuid>;
   readonly deps: AppDependencies;
   readonly apps: OrganizationApps;
+  readonly listings: AppListings;
+  /** The marketplace has it, as staff would have accepted it. */
+  readonly list: (app: AppRecord) => Promise<void>;
   readonly consents: AppConsents;
   readonly grants: AppGrants;
   readonly installations: AppInstallations;
@@ -74,7 +91,12 @@ export interface AppsBed {
     user?: AppUser,
     changes?: Partial<AuthorizationInput>,
   ) => Promise<string>;
+  /** The app trades it, and is installed. */
+  readonly trade: (app: AppRecord, code: string) => Promise<void>;
 }
+
+const OPEN: readonly ListingRecord['status'][] = ['waiting', 'reviewing'];
+const CURRENT: readonly ListingRecord['status'][] = [...OPEN, 'accepted'];
 
 export const challengeOf = (verifier: string): string =>
   createHash('sha256').update(verifier).digest('base64url');
@@ -84,6 +106,7 @@ export function appsBed(): AppsBed {
   const records: AppsBed['records'] = {
     apps: new Map(),
     audit: [],
+    listings: [],
     installations: new Map(),
     codes: [],
     tokens: [],
@@ -99,6 +122,19 @@ export function appsBed(): AppsBed {
   const hash = (token: string) => `hash of ${token}`;
   const there = () =>
     [...records.installations.values()].filter(({ uninstalledAt }) => uninstalledAt === null);
+  const changeListings = (
+    appId: Uuid,
+    from: readonly ListingRecord['status'][],
+    status: ListingRecord['status'],
+  ): boolean => {
+    let changed = false;
+    records.listings = records.listings.map((listing) => {
+      if (listing.appId !== appId || !from.includes(listing.status)) return listing;
+      changed = true;
+      return { ...listing, status };
+    });
+    return changed;
+  };
   const installationsRepository = {
     list: () => Promise.resolve(there()),
     find: (id: Uuid) => Promise.resolve(there().find((one) => one.id === id) ?? null),
@@ -146,6 +182,48 @@ export function appsBed(): AppsBed {
               records.apps.delete(id);
               return Promise.resolve();
             },
+          },
+          listings: {
+            listOf: (organizationId, limit) =>
+              Promise.resolve(
+                records.listings
+                  .filter((listing) => listing.organizationId === organizationId)
+                  .toReversed()
+                  .slice(0, limit),
+              ),
+            insert: (listing) => {
+              records.listings.push(listing);
+              return Promise.resolve();
+            },
+            replaceOpen: (appId) => {
+              changeListings(appId, OPEN, 'replaced');
+              return Promise.resolve();
+            },
+            withdraw: (appId) => Promise.resolve(changeListings(appId, CURRENT, 'withdrawn')),
+            holdsName: (appId) =>
+              Promise.resolve(
+                records.listings.some(
+                  (listing) => listing.appId === appId && CURRENT.includes(listing.status),
+                ),
+              ),
+            listed: (appId) =>
+              Promise.resolve(
+                records.listings.find(
+                  (listing) => listing.appId === appId && listing.status === 'accepted',
+                ) ?? null,
+              ),
+            search: ({ after, limit }) =>
+              Promise.resolve(
+                records.listings
+                  .filter(({ status }) => status === 'accepted')
+                  .filter(({ id, name }) =>
+                    after === null || name === after.name
+                      ? after === null || id > after.id
+                      : name > after.name,
+                  )
+                  .sort((a, b) => (`${a.name} ${a.id}` < `${b.name} ${b.id}` ? -1 : 1))
+                  .slice(0, limit),
+              ),
           },
           audit: (entry) => {
             records.audit.push(entry);
@@ -243,11 +321,14 @@ export function appsBed(): AppsBed {
       return Promise.resolve();
     },
   };
+  const isPartner = (organizationId: Uuid) => Promise.resolve(partners.has(organizationId));
   const apps = new OrganizationApps({
     ...deps,
-    isPartner: (organizationId) => Promise.resolve(partners.has(organizationId)),
+    isPartner,
   });
+  const listings = new AppListings({ ...deps, isPartner });
   const consents = new AppConsents(deps);
+  const grants = new AppGrants(deps, (_storeId, work) => work());
   const request: AppsBed['request'] = (app, changes = {}) => ({
     appId: app.id,
     redirectUri: CALLBACK,
@@ -265,7 +346,19 @@ export function appsBed(): AppsBed {
     deps,
     apps,
     consents,
-    grants: new AppGrants(deps, (_storeId, work) => work()),
+    grants,
+    listings,
+    trade: async (app, code) => {
+      const given = { code, redirectUri: CALLBACK, verifier: VERIFIER };
+      const traded = await grants.exchangeCode(app, given);
+      if (!traded.ok) throw new Error(traded.error.description);
+    },
+    list: async (app) => {
+      const sent = await listings.submit(MANAGER, app.id, LISTING);
+      if (!sent.ok) throw new Error(sent.error.message);
+      changeListings(app.id, ['accepted'], 'replaced');
+      changeListings(app.id, ['waiting'], 'accepted');
+    },
     installations: new AppInstallations(deps, 'https://admin.example.com'),
     listeners: new AppListeners({ ...deps, installations: () => installationsRepository }),
     register: async (changes = {}) => {

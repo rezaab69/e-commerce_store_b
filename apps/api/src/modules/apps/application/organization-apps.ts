@@ -15,10 +15,16 @@ const TOO_MANY = appError(
   `An organization has at most ${String(APPS_MAX)} apps. Delete one first.`,
 );
 
-const PARTNERS_ONLY = appError(
+export const NOT_A_PARTNER = appError(
   'forbidden',
   'Apps for more than one store are for partners. Fill in the partner profile first.',
   { meta: { reason: 'not_a_partner' } },
+);
+
+const LISTED_NAME = appError(
+  'conflict',
+  'An app keeps its name in the marketplace and under review. Take the listing back first.',
+  { meta: { reason: 'app_listed' } },
 );
 
 const NOT_OUR_STORE = validationError([
@@ -108,7 +114,7 @@ export class OrganizationApps {
     const issue = eventIssue(given);
     if (issue !== null) return err(issue);
     if (storeId === null) {
-      if (!(await this.#deps.isPartner(organizationId))) return err(PARTNERS_ONLY);
+      if (!(await this.#deps.isPartner(organizationId))) return err(NOT_A_PARTNER);
     } else if ((await this.#deps.organizationOf(storeId)) !== organizationId) {
       return err(NOT_OUR_STORE);
     }
@@ -188,10 +194,11 @@ export class OrganizationApps {
 
   delete({ userId, organizationId }: AppManager, appId: Uuid): Outcome<void> {
     const now = this.#deps.clock.now();
-    return this.#deps.registry.transaction(async ({ apps, audit }) => {
+    return this.#deps.registry.transaction(async ({ apps, audit, listings }) => {
       await apps.lock(organizationId);
       const app = await apps.find(appId);
       if (app?.organizationId !== organizationId) return err(APP_NOT_FOUND);
+      await listings.withdraw(appId, now);
       await apps.delete(appId, now);
       await audit({
         action: 'app.deleted',
@@ -212,12 +219,15 @@ export class OrganizationApps {
     change: (app: AppRecord, now: Date) => Outcome<AppRecord>,
   ): Outcome<AppRecord> {
     const now = this.#deps.clock.now();
-    return this.#deps.registry.transaction(async ({ apps, audit }) => {
+    return this.#deps.registry.transaction(async ({ apps, audit, listings }) => {
       await apps.lock(organizationId);
       const app = await apps.find(appId);
       if (app?.organizationId !== organizationId) return err(APP_NOT_FOUND);
       const changed = await change(app, now);
       if (!changed.ok) return changed;
+      if (changed.value.name !== app.name && (await listings.holdsName(appId))) {
+        return err(LISTED_NAME);
+      }
       await apps.update(changed.value);
       await audit({
         action,

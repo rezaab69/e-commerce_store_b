@@ -142,6 +142,37 @@ async function actOnApp(method: string, suffix: string, body?: object): Promise<
   return as(merchant.cookie)(method, organizationPath(`/apps/${id}${suffix}`), body);
 }
 
+/** Partners have confirmed their email address (ADR-027). */
+async function becomePartner(): Promise<Reply> {
+  await system.query('update platform.users set email_verified_at = now() where email = $1', [
+    merchant.email,
+  ]);
+  return as(merchant.cookie)('PUT', organizationPath('/partner'), {
+    name: 'Audited Ltd',
+    contactEmail: 'apps@example.com',
+  });
+}
+
+/** The address of a partner app's listing, sent for review. */
+async function submittedListing(): Promise<{ readonly path: string; readonly reply: Reply }> {
+  await becomePartner();
+  const made = await as(merchant.cookie)('POST', organizationPath('/apps'), {
+    name: 'Audited partner app',
+    permissions: ['products:read'],
+    redirectUrls: ['https://app.example.com/callback'],
+  });
+  const path = organizationPath(`/apps/${(made.body.app as { id: string }).id}/listing`);
+  const reply = await as(merchant.cookie)('POST', path, {
+    tagline: 'Counts products',
+    description: 'It counts the products of the store and shows the number in the admin.',
+    category: 'products',
+    installUrl: 'https://app.example.com/install',
+    supportEmail: 'help@example.com',
+    privacyUrl: 'https://app.example.com/privacy',
+  });
+  return { path, reply };
+}
+
 const APP_VERIFIER = 'v'.repeat(43);
 
 const authorizeApp = (clientId: string) =>
@@ -866,20 +897,13 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       const { body } = await as(merchant.cookie)('POST', `${path}/test`);
       return as(merchant.cookie)('POST', `${path}/deliveries/${String(body.id)}/replay`);
     }),
-  updatePartner: async () => {
-    // Partners have confirmed their email address (ADR-027).
-    await system.query('update platform.users set email_verified_at = now() where email = $1', [
-      merchant.email,
-    ]);
-    return as(merchant.cookie)('PUT', organizationPath('/partner'), {
-      name: 'Audited Ltd',
-      contactEmail: 'apps@example.com',
-    });
-  },
+  updatePartner: () => becomePartner(),
   createApp: () => createApp(),
   updateApp: () => actOnApp('PATCH', '', { name: 'Audited app 2' }),
   rotateAppSecret: () => actOnApp('POST', '/rotate-secret', {}),
   deleteApp: () => actOnApp('DELETE', ''),
+  submitAppListing: async () => (await submittedListing()).reply,
+  withdrawAppListing: async () => as(merchant.cookie)('DELETE', (await submittedListing()).path),
   authorizeApp: async () => {
     const made = await createApp();
     return authorizeApp((made.body.app as { id: string }).id);

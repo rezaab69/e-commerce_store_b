@@ -48,6 +48,8 @@ import { Route as AppStoresStoreIdDiscountsDiscountIdRouteImport } from './route
 import { Route as AppStoresStoreIdDiscountsNewRouteImport } from './routes/_app/stores/$storeId/discounts/new';
 import { Route as AppStoresStoreIdDiscountsReportRouteImport } from './routes/_app/stores/$storeId/discounts/report';
 import { Route as AppStoresStoreIdInventoryIndexRouteImport } from './routes/_app/stores/$storeId/inventory/index';
+import { Route as AppStoresStoreIdMarketplaceIndexRouteImport } from './routes/_app/stores/$storeId/marketplace/index';
+import { Route as AppStoresStoreIdMarketplaceAppIdRouteImport } from './routes/_app/stores/$storeId/marketplace/$appId';
 import { Route as AppStoresStoreIdOnlineStoreDomainsRouteImport } from './routes/_app/stores/$storeId/online-store/domains';
 import { Route as AppStoresStoreIdOnlineStorePreferencesRouteImport } from './routes/_app/stores/$storeId/online-store/preferences';
 import { Route as AppStoresStoreIdOnlineStoreThemeCatalogRouteImport } from './routes/_app/stores/$storeId/online-store/theme-catalog';
@@ -309,6 +311,18 @@ const AppStoresStoreIdInventoryIndexRoute =
   AppStoresStoreIdInventoryIndexRouteImport.update({
     id: '/inventory/',
     path: '/inventory/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdMarketplaceIndexRoute =
+  AppStoresStoreIdMarketplaceIndexRouteImport.update({
+    id: '/marketplace/',
+    path: '/marketplace/',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
+const AppStoresStoreIdMarketplaceAppIdRoute =
+  AppStoresStoreIdMarketplaceAppIdRouteImport.update({
+    id: '/marketplace/$appId',
+    path: '/marketplace/$appId',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
 const AppStoresStoreIdOnlineStoreDomainsRoute =
@@ -651,6 +665,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
   '/stores/$storeId/discounts/report': typeof AppStoresStoreIdDiscountsReportRoute;
+  '/stores/$storeId/marketplace/$appId': typeof AppStoresStoreIdMarketplaceAppIdRoute;
   '/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
   '/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
   '/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
@@ -684,6 +699,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/discounts/': typeof AppStoresStoreIdDiscountsIndexRoute;
   '/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/stores/$storeId/marketplace/': typeof AppStoresStoreIdMarketplaceIndexRoute;
   '/stores/$storeId/orders/': typeof AppStoresStoreIdOrdersIndexRoute;
   '/stores/$storeId/products/': typeof AppStoresStoreIdProductsIndexRoute;
   '/stores/$storeId/segments/': typeof AppStoresStoreIdSegmentsIndexRoute;
@@ -740,6 +756,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
   '/stores/$storeId/discounts/report': typeof AppStoresStoreIdDiscountsReportRoute;
+  '/stores/$storeId/marketplace/$appId': typeof AppStoresStoreIdMarketplaceAppIdRoute;
   '/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
   '/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
   '/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
@@ -773,6 +790,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/customers': typeof AppStoresStoreIdCustomersIndexRoute;
   '/stores/$storeId/discounts': typeof AppStoresStoreIdDiscountsIndexRoute;
   '/stores/$storeId/inventory': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/stores/$storeId/marketplace': typeof AppStoresStoreIdMarketplaceIndexRoute;
   '/stores/$storeId/orders': typeof AppStoresStoreIdOrdersIndexRoute;
   '/stores/$storeId/products': typeof AppStoresStoreIdProductsIndexRoute;
   '/stores/$storeId/segments': typeof AppStoresStoreIdSegmentsIndexRoute;
@@ -833,6 +851,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/discounts/$discountId': typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   '/_app/stores/$storeId/discounts/new': typeof AppStoresStoreIdDiscountsNewRoute;
   '/_app/stores/$storeId/discounts/report': typeof AppStoresStoreIdDiscountsReportRoute;
+  '/_app/stores/$storeId/marketplace/$appId': typeof AppStoresStoreIdMarketplaceAppIdRoute;
   '/_app/stores/$storeId/online-store/domains': typeof AppStoresStoreIdOnlineStoreDomainsRoute;
   '/_app/stores/$storeId/online-store/preferences': typeof AppStoresStoreIdOnlineStorePreferencesRoute;
   '/_app/stores/$storeId/online-store/theme-catalog': typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
@@ -866,6 +885,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/customers/': typeof AppStoresStoreIdCustomersIndexRoute;
   '/_app/stores/$storeId/discounts/': typeof AppStoresStoreIdDiscountsIndexRoute;
   '/_app/stores/$storeId/inventory/': typeof AppStoresStoreIdInventoryIndexRoute;
+  '/_app/stores/$storeId/marketplace/': typeof AppStoresStoreIdMarketplaceIndexRoute;
   '/_app/stores/$storeId/orders/': typeof AppStoresStoreIdOrdersIndexRoute;
   '/_app/stores/$storeId/products/': typeof AppStoresStoreIdProductsIndexRoute;
   '/_app/stores/$storeId/segments/': typeof AppStoresStoreIdSegmentsIndexRoute;
@@ -925,6 +945,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/discounts/$discountId'
     | '/stores/$storeId/discounts/new'
     | '/stores/$storeId/discounts/report'
+    | '/stores/$storeId/marketplace/$appId'
     | '/stores/$storeId/online-store/domains'
     | '/stores/$storeId/online-store/preferences'
     | '/stores/$storeId/online-store/theme-catalog'
@@ -958,6 +979,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/customers/'
     | '/stores/$storeId/discounts/'
     | '/stores/$storeId/inventory/'
+    | '/stores/$storeId/marketplace/'
     | '/stores/$storeId/orders/'
     | '/stores/$storeId/products/'
     | '/stores/$storeId/segments/'
@@ -1014,6 +1036,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/discounts/$discountId'
     | '/stores/$storeId/discounts/new'
     | '/stores/$storeId/discounts/report'
+    | '/stores/$storeId/marketplace/$appId'
     | '/stores/$storeId/online-store/domains'
     | '/stores/$storeId/online-store/preferences'
     | '/stores/$storeId/online-store/theme-catalog'
@@ -1047,6 +1070,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/customers'
     | '/stores/$storeId/discounts'
     | '/stores/$storeId/inventory'
+    | '/stores/$storeId/marketplace'
     | '/stores/$storeId/orders'
     | '/stores/$storeId/products'
     | '/stores/$storeId/segments'
@@ -1106,6 +1130,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/discounts/$discountId'
     | '/_app/stores/$storeId/discounts/new'
     | '/_app/stores/$storeId/discounts/report'
+    | '/_app/stores/$storeId/marketplace/$appId'
     | '/_app/stores/$storeId/online-store/domains'
     | '/_app/stores/$storeId/online-store/preferences'
     | '/_app/stores/$storeId/online-store/theme-catalog'
@@ -1139,6 +1164,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/customers/'
     | '/_app/stores/$storeId/discounts/'
     | '/_app/stores/$storeId/inventory/'
+    | '/_app/stores/$storeId/marketplace/'
     | '/_app/stores/$storeId/orders/'
     | '/_app/stores/$storeId/products/'
     | '/_app/stores/$storeId/segments/'
@@ -1445,6 +1471,20 @@ declare module '@tanstack/react-router' {
       path: '/inventory';
       fullPath: '/stores/$storeId/inventory/';
       preLoaderRoute: typeof AppStoresStoreIdInventoryIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/marketplace/': {
+      id: '/_app/stores/$storeId/marketplace/';
+      path: '/marketplace';
+      fullPath: '/stores/$storeId/marketplace/';
+      preLoaderRoute: typeof AppStoresStoreIdMarketplaceIndexRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
+    '/_app/stores/$storeId/marketplace/$appId': {
+      id: '/_app/stores/$storeId/marketplace/$appId';
+      path: '/marketplace/$appId';
+      fullPath: '/stores/$storeId/marketplace/$appId';
+      preLoaderRoute: typeof AppStoresStoreIdMarketplaceAppIdRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
     '/_app/stores/$storeId/online-store/domains': {
@@ -1823,6 +1863,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdDiscountsDiscountIdRoute: typeof AppStoresStoreIdDiscountsDiscountIdRoute;
   AppStoresStoreIdDiscountsNewRoute: typeof AppStoresStoreIdDiscountsNewRoute;
   AppStoresStoreIdDiscountsReportRoute: typeof AppStoresStoreIdDiscountsReportRoute;
+  AppStoresStoreIdMarketplaceAppIdRoute: typeof AppStoresStoreIdMarketplaceAppIdRoute;
   AppStoresStoreIdOnlineStoreDomainsRoute: typeof AppStoresStoreIdOnlineStoreDomainsRoute;
   AppStoresStoreIdOnlineStorePreferencesRoute: typeof AppStoresStoreIdOnlineStorePreferencesRoute;
   AppStoresStoreIdOnlineStoreThemeCatalogRoute: typeof AppStoresStoreIdOnlineStoreThemeCatalogRoute;
@@ -1855,6 +1896,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdCustomersIndexRoute: typeof AppStoresStoreIdCustomersIndexRoute;
   AppStoresStoreIdDiscountsIndexRoute: typeof AppStoresStoreIdDiscountsIndexRoute;
   AppStoresStoreIdInventoryIndexRoute: typeof AppStoresStoreIdInventoryIndexRoute;
+  AppStoresStoreIdMarketplaceIndexRoute: typeof AppStoresStoreIdMarketplaceIndexRoute;
   AppStoresStoreIdOrdersIndexRoute: typeof AppStoresStoreIdOrdersIndexRoute;
   AppStoresStoreIdProductsIndexRoute: typeof AppStoresStoreIdProductsIndexRoute;
   AppStoresStoreIdSegmentsIndexRoute: typeof AppStoresStoreIdSegmentsIndexRoute;
@@ -1901,6 +1943,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
     AppStoresStoreIdDiscountsDiscountIdRoute,
   AppStoresStoreIdDiscountsNewRoute: AppStoresStoreIdDiscountsNewRoute,
   AppStoresStoreIdDiscountsReportRoute: AppStoresStoreIdDiscountsReportRoute,
+  AppStoresStoreIdMarketplaceAppIdRoute: AppStoresStoreIdMarketplaceAppIdRoute,
   AppStoresStoreIdOnlineStoreDomainsRoute:
     AppStoresStoreIdOnlineStoreDomainsRoute,
   AppStoresStoreIdOnlineStorePreferencesRoute:
@@ -1943,6 +1986,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdCustomersIndexRoute: AppStoresStoreIdCustomersIndexRoute,
   AppStoresStoreIdDiscountsIndexRoute: AppStoresStoreIdDiscountsIndexRoute,
   AppStoresStoreIdInventoryIndexRoute: AppStoresStoreIdInventoryIndexRoute,
+  AppStoresStoreIdMarketplaceIndexRoute: AppStoresStoreIdMarketplaceIndexRoute,
   AppStoresStoreIdOrdersIndexRoute: AppStoresStoreIdOrdersIndexRoute,
   AppStoresStoreIdProductsIndexRoute: AppStoresStoreIdProductsIndexRoute,
   AppStoresStoreIdSegmentsIndexRoute: AppStoresStoreIdSegmentsIndexRoute,

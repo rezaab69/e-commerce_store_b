@@ -106,7 +106,7 @@ ALTER TABLE tenant.product_variants
 | Field of custom data | `mfd` | Product review | `rev` | Invoice of the platform | `binv` |
 | Audit log entry | `aud` | Sign-in of the history | `sin` | External account | `xac` |
 | Visit to a store's admin | `imp` | Abuse report | `abr` | Announcement | `ann` |
-| Installation of an app | `apin` | Theme submission | `tsub` | | |
+| Installation of an app | `apin` | Theme submission | `tsub` | App submission | `asub` |
 
 ## 3. Control plane (`platform` schema)
 
@@ -158,6 +158,7 @@ erDiagram
 | `themes` | `slug`, `name`, `author`, `status` (`available`, `retired`) | Unique `slug`. Written by the registry sync, the first time a process of the new build needs the catalog (P3-WP2): the runtime role may read, insert and change the status (P7-WP4), never delete |
 | `theme_versions` | `theme_id`, `version` (semver), `major`, `manifest jsonb`, `default_templates jsonb`, `status` (`released`, `withdrawn`), `released_at` | Unique `(theme_id, version)`. `default_templates` holds the document of every template type and section group, by key, that an install copies. A released version is never changed: the sync inserts the versions the build ships and reports, without overwriting, one recorded with another manifest. The runtime role may read and insert |
 | `theme_submissions` | `organization_id`, `slug`, `name`, `version`, `manifest jsonb`, `files jsonb`, `status` (`waiting`, `reviewing`, `accepted`, `returned`, `replaced`), `note`, `assigned_to`, `decided_at` | A partner's theme sent for review (THM-016; P8-WP4, ADR-028): its source as text, at most 1,000,000 bytes. A slug belongs to the organization that first submitted it. Unique `slug` among those `waiting` or `reviewing`. Never deleted: the version accepted last is what the next one is compared with |
+| `app_submissions` | `app_id`, `organization_id`, `name`, `tagline`, `description`, `category`, `install_url`, `support_email`, `privacy_url`, `permissions text[]`, `event_topics text[]`, `status` (`waiting`, `reviewing`, `accepted`, `returned`, `replaced`, `withdrawn`), `note`, `assigned_to`, `decided_at` | A partner's app sent for the marketplace (API-009; P8-WP5, ADR-029), as it was then. The `accepted` one is the listing, and the most that stores of others give the app. Unique `app_id` among those `waiting` or `reviewing`, and among those `accepted`. Never deleted |
 | `platform_staff` | `user_id`, `role` (`support`, `finance`, `trust_safety`, `admin`), `is_active` | Unique `user_id`. Created in P1-WP7 for staff-only flags; `sb_runtime` only reads it, the platform CLI writes it (P1-WP9) |
 | `staff_sessions` | `user_id`, `token_hash`, `ip`, `user_agent`, `created_at`, `last_seen_at`, `expires_at`, `pending_until`, `ended_at` | Unique `token_hash`. Sessions of the platform console, apart from `sessions` (P7-WP4): 8 hours, 30 minutes idle. `pending_until` while the second factor is not given |
 | `impersonations` | `staff_user_id`, `store_id`, `reason`, `elevated`, `code_hash`, `code_expires_at`, `code_used_at`, `created_at`, `expires_at`, `ended_at` | A visit to a store's admin. Unique `code_hash`; at most 60 minutes, by a constraint. The runtime may only use the code and end the visit. Deleted with the store; the audit entries stay |

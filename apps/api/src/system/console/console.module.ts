@@ -34,6 +34,8 @@ import { ConsolePlatformController } from './platform.controller.ts';
 import { ReportAbuseController } from './report-abuse.controller.ts';
 import { SiteController } from './site.controller.ts';
 import { ThemeShelf } from './theme-shelf.ts';
+import { AppReviews } from './app-reviews.ts';
+import { AppReviewsController } from './app-reviews.controller.ts';
 import { ThemeReviews } from './theme-reviews.ts';
 import { ThemeReviewsController } from './theme-reviews.controller.ts';
 import { ConsoleTrustController } from './trust.controller.ts';
@@ -59,6 +61,7 @@ class EmailQueueCloser implements OnApplicationShutdown {
     ConsoleTrustController,
     ConsolePlatformController,
     ThemeReviewsController,
+    AppReviewsController,
     ReportAbuseController,
     AnnouncementsController,
     SiteController,
@@ -108,6 +111,11 @@ class EmailQueueCloser implements OnApplicationShutdown {
       provide: Oversight,
       inject: [DATABASE],
       useFactory: (db: RuntimeDatabase) => new Oversight(db),
+    },
+    {
+      provide: AppReviews,
+      inject: [DATABASE],
+      useFactory: (db: RuntimeDatabase) => new AppReviews(db),
     },
     {
       provide: ThemeReviews,

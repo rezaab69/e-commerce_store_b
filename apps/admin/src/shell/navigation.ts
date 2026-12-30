@@ -36,6 +36,7 @@ type NavigationLabel =
   | 'themes'
   | 'domains'
   | 'preferences'
+  | 'apps'
   | 'settings'
   | 'settingsGeneral'
   | 'settingsPlan'
@@ -87,6 +88,7 @@ export type NavigationPath =
   | '/stores/$storeId/online-store/themes'
   | '/stores/$storeId/online-store/domains'
   | '/stores/$storeId/online-store/preferences'
+  | '/stores/$storeId/marketplace'
   | '/stores/$storeId/settings'
   | '/stores/$storeId/settings/general'
   | '/stores/$storeId/settings/plan'
@@ -133,6 +135,7 @@ export interface VisibleEntry {
  * All products, Collections, Inventory, Reviews and Imports & exports; Customers with All customers, Segments
  * and Subscribers; Discounts; Analytics with the Dashboard and Reports; Content with Pages, Blogs,
  * Menus, the Media library and Redirects; Online store with Themes, Domains and Preferences;
+ * Apps;
  * Settings with General, Plan, Staff & permissions, Locations, Customer accounts, Checkout, Invoices,
  * Notifications, Payments, Shipping & delivery, Taxes, Tracking & consent, Reviews, Custom data,
  * Policies and the Audit log.
@@ -240,6 +243,7 @@ const NAVIGATION: readonly NavigationEntry[] = [
       },
     ],
   },
+  { label: 'apps', to: '/stores/$storeId/marketplace', permission: 'apps:manage' },
   {
     label: 'settings',
     to: '/stores/$storeId/settings',

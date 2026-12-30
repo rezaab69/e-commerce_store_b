@@ -4,13 +4,15 @@ An app is somebody else's program that works with your store: it counts loyalty 
 
 ## Install an app
 
-1. Start on the app's own site and choose to install or connect it.
-2. You come to our page **Install an app**. Choose the store.
-3. Read what the app wants to do, and who made it. Choose **Install** if you agree.
+1. Open **Apps** and find one by its name, by what it does, or by category. Its page says what it asks for and who made it.
+2. Choose **Install**. You go to the app's own site, which may ask you to sign up there.
+3. You come back to our page **Install an app**. Read what the app wants to do, and choose **Install** if you agree.
+
+You can also start on the app's own site. We then ask you which store it is for.
 
 You need a role that may manage apps, and you cannot give an app more than you may do yourself. We may ask for your password again.
 
-Only install apps of people you trust. An app that may see customers can copy their data.
+We look at every app before it is listed: at what it says, and at what it asks for. We do not run it and cannot see what its maker does with your data. Only install apps of people you trust. An app that may see customers can copy their data.
 
 ## Open an app
 
@@ -26,4 +28,4 @@ The audit log under **Settings → Audit log** names the app beside every change
 
 ## Have an app made for you
 
-An owner or admin of your organization can register a custom app under **Settings → Apps → Develop apps**. It works in one store, and your plan has to include API access. Your developer finds everything else in the guide for developers.
+An owner or admin of your organization can register a custom app under **Settings → Apps → Develop apps**. It works in one store, and your plan has to include API access. Your developer finds everything else in the guide for developers. It is not listed under **Apps**.
