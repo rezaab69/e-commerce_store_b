@@ -5,7 +5,10 @@
   "description": "`sb-theme`, the command-line tool for theme developers (THM-016): starts a theme, shows it in a browser with sample data or a store's, checks it, and submits it.",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "types": "./src/tool.d.ts",
+      "default": "./src/index.ts"
+    }
   },
   "bin": {
     "sb-theme": "./src/cli.ts"
