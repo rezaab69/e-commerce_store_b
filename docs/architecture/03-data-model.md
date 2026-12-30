@@ -106,7 +106,7 @@ ALTER TABLE tenant.product_variants
 | Field of custom data | `mfd` | Product review | `rev` | Invoice of the platform | `binv` |
 | Audit log entry | `aud` | Sign-in of the history | `sin` | External account | `xac` |
 | Visit to a store's admin | `imp` | Abuse report | `abr` | Announcement | `ann` |
-| Installation of an app | `apin` | Theme submission | `tsub` | | |
+| Installation of an app | `apin` | Theme submission | `tsub` | App submission | `asub` |
 
 ## 3. Control plane (`platform` schema)
 

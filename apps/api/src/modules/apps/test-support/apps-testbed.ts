@@ -212,9 +212,17 @@ export function appsBed(): AppsBed {
                   (listing) => listing.appId === appId && listing.status === 'accepted',
                 ) ?? null,
               ),
-            search: ({ limit }) =>
+            search: ({ after, limit }) =>
               Promise.resolve(
-                records.listings.filter(({ status }) => status === 'accepted').slice(0, limit),
+                records.listings
+                  .filter(({ status }) => status === 'accepted')
+                  .filter(({ id, name }) =>
+                    after === null || name === after.name
+                      ? after === null || id > after.id
+                      : name > after.name,
+                  )
+                  .sort((a, b) => (`${a.name} ${a.id}` < `${b.name} ${b.id}` ? -1 : 1))
+                  .slice(0, limit),
               ),
           },
           audit: (entry) => {
