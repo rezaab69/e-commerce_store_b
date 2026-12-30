@@ -73,4 +73,6 @@ test('a passkey opens the account on its own, until it is removed', async ({
   // The device still has it, and the account does not.
   await signInWithPasskey(page);
   await expect(page.getByText(/This passkey does not open an account here/)).toBeVisible();
+  // An answer that `carryCookies` still holds when the browser closes would fail the test.
+  await context.unrouteAll({ behavior: 'wait' });
 });
