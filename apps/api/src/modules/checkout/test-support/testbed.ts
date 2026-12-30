@@ -254,6 +254,7 @@ function build(initial: CartView) {
         idempotencyKey: request.idempotencyKey,
         redirectUrl: request.returnUrlOf(id),
         errorCode: null,
+        risk: null,
         expiresAt: new Date(clock.now().getTime() + 1_800_000),
         createdAt: clock.now(),
         updatedAt: clock.now(),

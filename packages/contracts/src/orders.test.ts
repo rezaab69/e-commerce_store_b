@@ -9,8 +9,10 @@ import {
   Order,
   ORDER_ROUTES,
   OwnOrder,
+  recordOrderDispute,
   refundOrder,
   updateOrder,
+  updateOrderDispute,
 } from './orders.ts';
 
 describe('the orders contracts (P4-WP8)', () => {
@@ -95,6 +97,18 @@ describe('the orders contracts (P4-WP8)', () => {
     expect(updateOrder.body.safeParse({ tags: ['VIP', 'vip'] }).success).toBe(false);
     expect(updateOrder.body.parse({ tags: [' gift '] })).toEqual({ tags: ['gift'] });
     expect(createOrderComment.body.safeParse({ message: '   ' }).success).toBe(false);
+  });
+
+  it('record a dispute that waits for an answer, and change at least one thing of it', () => {
+    const dispute = { reason: 'not_received', amount: { amount: 2_000 } };
+    expect(recordOrderDispute.body.parse(dispute)).toEqual({
+      ...dispute,
+      status: 'needs_response',
+      respondBy: null,
+    });
+    expect(updateOrderDispute.body.parse({ status: 'won' })).toEqual({ status: 'won' });
+    expect(updateOrderDispute.body.parse({ respondBy: null })).toEqual({ respondBy: null });
+    expect(updateOrderDispute.body.safeParse({}).success).toBe(false);
   });
 
   it('show a shopper their own orders, without what staff say of them', () => {

@@ -23,6 +23,7 @@ const [SHIRT_LINE, MUG_LINE] = [id(21), id(22)] as const;
 const TEN_PERCENT: Discount = {
   id: id(100),
   code: 'TEN',
+  uniqueCodes: false,
   title: '',
   value: { kind: 'percentage', percentageBps: 1_000 },
   target: { type: 'order' },

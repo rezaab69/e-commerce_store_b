@@ -1,6 +1,12 @@
 // The discount routes over memory: what they answer, against the contracts. The same routes over
 // HTTP and PostgreSQL are in discounts.int.test.ts.
-import { createDiscount, Discount } from '@sb/contracts';
+import {
+  createDiscount,
+  createDiscountCodes,
+  Discount,
+  listDiscountCodeBatches,
+  listDiscountCodes,
+} from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES } from '@sb/core';
 import { describe, expect, it } from 'vitest';
 
@@ -14,7 +20,7 @@ const MISSING = 'disc_01h455vb4pex5vsknk084sn02q';
 function setup() {
   const bed = discountTestbed();
   const stores = { currencyOf: () => Promise.resolve('EUR') } as never;
-  const routes = new DiscountsController(bed.useCases, stores);
+  const routes = new DiscountsController(bed.useCases, stores, bed.unique);
   const create = (body: object) =>
     routes.create(STORE, input({ body: createDiscount.body.parse(body) }));
   return { bed, routes, create };
@@ -59,6 +65,41 @@ describe('the discount routes', () => {
     });
     const free = await create({ code: 'FREE', value: { kind: 'free_shipping' } });
     expect(Discount.parse(free)).toEqual(free);
+  });
+
+  it('make batches of unique codes, list them, and withdraw the unused ones', async () => {
+    const { create, routes } = setup();
+    const { id: discountId } = await create({
+      ...TEN,
+      code: '',
+      title: 'Welcome',
+      uniqueCodes: true,
+    });
+    const params = { discountId };
+    const body = createDiscountCodes.body.parse({ prefix: 'HI', quantity: 3 });
+    const batch = await routes.generateCodes(input({ params, body }));
+    expect(createDiscountCodes.responses[201].parse(batch)).toEqual(batch);
+    expect(batch).toMatchObject({ prefix: 'HI', codesCount: 3, usedCount: 0 });
+
+    const batches = await routes.batches(input({ params }));
+    expect(listDiscountCodeBatches.responses[200].parse(batches)).toEqual({ data: [batch] });
+
+    const ofBatch = input({ params: { discountId, batchId: batch.id } });
+    const { data: codes } = listDiscountCodes.responses[200].parse(await routes.codes(ofBatch));
+    expect(codes).toHaveLength(3);
+    for (const code of codes) {
+      expect(code).toEqual({ code: expect.stringMatching(/^HI-/) as unknown, used: false });
+    }
+
+    await routes.withdrawCodes(ofBatch);
+    // Nothing of it is left, as no code was used.
+    expect(await routes.batches(input({ params }))).toEqual({ data: [] });
+    await expect(routes.codes(ofBatch)).rejects.toThrow('Batch');
+    const missing = input({
+      params: { discountId, batchId: 'dcb_01h455vb4pex5vsknk084sn02q' },
+    });
+    await expect(routes.codes(missing)).rejects.toThrow('Batch');
+    await expect(routes.withdrawCodes(missing)).rejects.toThrow('Batch');
   });
 
   it('list a page at a time, by state', async () => {

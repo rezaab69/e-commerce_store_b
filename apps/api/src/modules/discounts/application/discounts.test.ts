@@ -5,6 +5,7 @@ import type { NewDiscount } from './discounts.ts';
 
 const TEN_PERCENT: NewDiscount = {
   code: 'Ten',
+  uniqueCodes: false,
   title: '',
   value: { kind: 'percentage', percentageBps: 1_000 },
   offer: null,
