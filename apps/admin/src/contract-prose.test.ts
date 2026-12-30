@@ -11,16 +11,46 @@ describe('the contracts’ prose in the build (NFR-PERF-05)', () => {
     expect(
       without(
         [
-          'const a = z.string().meta({ id: "A", description: "One" });',
+          'const a = z.string().meta({ examples: ["x"], description: "One" });',
           'const b = defineRoute({ summary: "List", description: "Two" +',
           '  `three ${4}`, path: "/x" });',
         ].join('\n'),
       ),
     ).toBe(
       [
-        `const a = z.string().meta({ id: "A", description: '' });`,
+        `const a = z.string().meta({ examples: ["x"], description: '' });`,
         `const b = defineRoute({ summary: '-', description: ''`,
         ', path: "/x" });',
+      ].join('\n'),
+    );
+  });
+
+  it('goes with its `.meta` when that says nothing else but a name', () => {
+    expect(
+      without(
+        [
+          'const a = z.object({ b: z.int().meta({ description: "B" }) }).meta({ id: "A" });',
+          'const c = z',
+          '  .string()',
+          '  .meta({',
+          '    id: "C",',
+          '    description: `One ${2}`,',
+          '  })',
+          '  .optional();',
+          'const d = z.string().meta({ id });',
+        ].join('\n'),
+      ),
+    ).toBe(
+      [
+        'const a = z.object({ b: z.int() });',
+        'const c = z',
+        '  .string()',
+        '  ',
+        '',
+        '',
+        '',
+        '  .optional();',
+        'const d = z.string().meta({ id });',
       ].join('\n'),
     );
   });
@@ -46,7 +76,7 @@ describe('the contracts’ prose in the build (NFR-PERF-05)', () => {
     const code = 'f.meta({ description: "x" })';
     expect(transform.call(context, code, '/r/apps/admin/src/a.ts')).toBeNull();
     expect(transform.call(context, code, '/r/packages/contracts/src/a.ts')).toEqual({
-      code: "f.meta({ description: '' })",
+      code: 'f',
       map: null,
     });
   });
