@@ -96,7 +96,7 @@ test('J10: support visits a store, and its merchant reads of it', async ({ page 
   await visit.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await submitPastRateLimit(
     visit,
-    visit.getByRole('button', { name: 'Sign in' }),
+    visit.getByRole('button', { name: 'Sign in', exact: true }),
     '/auth/v1/login',
   );
   await expect(visit.getByRole('heading', { level: 1, name: 'Home' })).toBeVisible();

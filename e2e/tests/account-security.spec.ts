@@ -15,7 +15,11 @@ const RUN = Date.now().toString(36);
 async function givePassword(page: Page, email: string): Promise<void> {
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), '/auth/v1/login');
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+    '/auth/v1/login',
+  );
 }
 
 async function giveCode(page: Page, code: string): Promise<void> {

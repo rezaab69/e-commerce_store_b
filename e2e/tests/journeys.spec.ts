@@ -33,7 +33,11 @@ async function signIn(page: Page, email: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), '/auth/v1/login');
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+    '/auth/v1/login',
+  );
 }
 
 /** Text as the Pseudo-Bidi locale shows it: each word forced right to left on its own. */

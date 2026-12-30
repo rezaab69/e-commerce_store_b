@@ -39,7 +39,11 @@ test('a store is protected, launched, and moved to its own domain', async ({
   await page.goto(`${ADMIN_URL}/stores/${store.id}/online-store/preferences`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), '/auth/v1/login');
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+    '/auth/v1/login',
+  );
   await page.getByRole('checkbox', { name: 'Ask visitors for a password' }).check();
   await page.getByRole('textbox', { name: 'Password' }).fill('lantern light');
   await expectAccessible(page);

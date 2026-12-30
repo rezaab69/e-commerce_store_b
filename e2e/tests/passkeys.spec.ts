@@ -1,6 +1,6 @@
 // P8-WP7 Verify, in every browser engine (playwright.config.ts): a person adds a passkey to their
 // account, signs in with it alone, and has no use for it once it is removed. Playwright's virtual
-// authenticator stands for the device; the browser's own WebAuthn conversions are what differs.
+// authenticator stands for the device; what differs is what each browser has of WebAuthn.
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
@@ -57,8 +57,8 @@ test('a passkey opens the account on its own, until it is removed', async ({
   await dialog.getByLabel('Name').fill('Work laptop');
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByText('The passkey was added')).toBeVisible();
-  await expect(page.getByText('Work laptop')).toBeVisible();
+  await expect(page.getByText('The passkey was added', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove the passkey Work laptop' })).toBeVisible();
   await signOut(page);
 
   await signInWithPasskey(page);
@@ -67,7 +67,7 @@ test('a passkey opens the account on its own, until it is removed', async ({
   await page.getByRole('button', { name: /^Account of/ }).click();
   await page.getByRole('menuitem', { name: 'Account security' }).click();
   await page.getByRole('button', { name: 'Remove the passkey Work laptop' }).click();
-  await expect(page.getByText('The passkey was removed')).toBeVisible();
+  await expect(page.getByText('The passkey was removed', { exact: true })).toBeVisible();
   await signOut(page);
 
   // The device still has it, and the account does not.
