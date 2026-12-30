@@ -61,11 +61,11 @@ function providerBody(method: PaymentMethod, canHoldPayments: boolean): Provider
 @Controller()
 export class PaymentProvidersController {
   readonly #methods: PaymentMethods;
-  readonly #stores: Pick<StoreDirectory, 'currencyOf'>;
+  readonly #stores: Pick<StoreDirectory, 'currencyOf' | 'isDevelopment'>;
 
   constructor(
     @Inject(PaymentMethods) methods: PaymentMethods,
-    @Inject(StoreDirectory) stores: Pick<StoreDirectory, 'currencyOf'>,
+    @Inject(StoreDirectory) stores: Pick<StoreDirectory, 'currencyOf' | 'isDevelopment'>,
   ) {
     this.#methods = methods;
     this.#stores = stores;
@@ -74,7 +74,7 @@ export class PaymentProvidersController {
   async #store({ storeId }: StoreContext): Promise<PaymentStore> {
     const currency = await this.#stores.currencyOf(storeId);
     invariant(currency !== null, `Store ${storeId} has no currency`);
-    return { storeId, currency };
+    return { storeId, currency, isDevelopment: await this.#stores.isDevelopment(storeId) };
   }
 
   #body(method: PaymentMethod): ProviderBody {

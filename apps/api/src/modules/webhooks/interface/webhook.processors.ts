@@ -9,6 +9,7 @@ import {
   TenantJobProcessor,
 } from '../../../runtime/queue/tenant-job.ts';
 import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
+import type { AppWebhooks } from '../application/app-webhooks.ts';
 import type { ResumeDeliveries, SendDeliveries, SendingReport } from '../application/sending.ts';
 import { queueRun, resumeWebhooksJob, sendWebhookJob } from '../infrastructure/webhook-jobs.ts';
 
@@ -48,13 +49,20 @@ export class SendWebhookProcessor extends SteppedTenantJobProcessor<typeof sendW
 export class ResumeWebhooksProcessor extends TenantJobProcessor<typeof resumeWebhooksJob.data> {
   readonly job = resumeWebhooksJob;
   readonly #resume: Pick<ResumeDeliveries, 'execute'>;
+  readonly #apps: Pick<AppWebhooks, 'tidy'>;
 
-  constructor(resume: Pick<ResumeDeliveries, 'execute'>, units: UnitOfWork) {
+  constructor(
+    resume: Pick<ResumeDeliveries, 'execute'>,
+    apps: Pick<AppWebhooks, 'tidy'>,
+    units: UnitOfWork,
+  ) {
     super(units);
     this.#resume = resume;
+    this.#apps = apps;
   }
 
   protected async processInStore(): Promise<{ readonly webhooks: number }> {
+    await this.#apps.tidy();
     return { webhooks: await this.#resume.execute() };
   }
 }

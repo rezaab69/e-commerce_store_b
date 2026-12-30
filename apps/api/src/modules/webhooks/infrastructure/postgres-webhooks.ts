@@ -2,11 +2,12 @@
 // store.
 import type { Uuid } from '@sb/core';
 import { webhookDeliveries, webhooks } from '@sb/db';
-import { and, asc, desc, eq, isNotNull, lt, lte, min, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, lt, lte, min, type SQL, sql } from 'drizzle-orm';
 
 import { keysetAfter } from '../../../runtime/database/keyset.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
 import type {
+  AppWebhook,
   DeliveryQuery,
   DeliveryRecord,
   DeliveryRepository,
@@ -22,7 +23,11 @@ function webhookOf(row: typeof webhooks.$inferSelect): WebhookRecord {
     name: row.name,
     url: row.url,
     topics: row.topics,
-    secret: { ciphertext: row.secretEncrypted, keyId: row.secretKeyId },
+    appInstallationId: row.appInstallationId as Uuid | null,
+    secret:
+      row.secretEncrypted === null || row.secretKeyId === null
+        ? null
+        : { ciphertext: row.secretEncrypted, keyId: row.secretKeyId },
     previousSecret:
       previousSecretEncrypted === null ||
       previousSecretKeyId === null ||
@@ -49,8 +54,8 @@ function valuesOf(webhook: WebhookRecord) {
     ...columns,
     topics: [...topics],
     enabled: webhook.disabledReason === null,
-    secretEncrypted: secret.ciphertext,
-    secretKeyId: secret.keyId,
+    secretEncrypted: secret?.ciphertext ?? null,
+    secretKeyId: secret?.keyId ?? null,
     previousSecretEncrypted: previousSecret?.ciphertext ?? null,
     previousSecretKeyId: previousSecret?.keyId ?? null,
     previousSecretExpiresAt: previousSecret?.until ?? null,
@@ -75,9 +80,22 @@ export class PostgresWebhooks extends TenantRepository implements WebhookReposit
     const rows = await this.tx
       .select()
       .from(webhooks)
-      .where(this.ofStore(webhooks.storeId))
+      .where(and(this.ofStore(webhooks.storeId), isNull(webhooks.appInstallationId)))
       .orderBy(asc(webhooks.createdAt), asc(webhooks.id));
     return rows.map(webhookOf);
+  }
+
+  async ofApps(): Promise<readonly AppWebhook[]> {
+    const rows = await this.tx
+      .select({ id: webhooks.id, appInstallationId: webhooks.appInstallationId })
+      .from(webhooks)
+      .where(and(this.ofStore(webhooks.storeId), isNotNull(webhooks.appInstallationId)))
+      .orderBy(asc(webhooks.id));
+    return rows.flatMap(({ appInstallationId, id }) =>
+      appInstallationId === null
+        ? []
+        : [{ id: id as Uuid, appInstallationId: appInstallationId as Uuid }],
+    );
   }
 
   async find(id: Uuid): Promise<WebhookRecord | null> {
@@ -97,6 +115,7 @@ export class PostgresWebhooks extends TenantRepository implements WebhookReposit
       .where(
         and(
           this.ofStore(webhooks.storeId),
+          isNull(webhooks.appInstallationId),
           eq(webhooks.enabled, true),
           sql`${topic} = any(${webhooks.topics})`,
         ),

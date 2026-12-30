@@ -78,7 +78,7 @@ describe('bucketOf (API design §8)', () => {
   });
 
   it('gives each API token it knows a bucket per store, wherever it calls from (P8.1.4)', () => {
-    const client = { storeId: HEADLESS_STORE, tokenId: HEADLESS_STORE };
+    const client = { storeId: HEADLESS_STORE, tokenId: HEADLESS_STORE, isApp: false };
     const params = { storeId };
     const known = bucketOf(getStore, request({ params }), null, client);
     const moved = bucketOf(getStore, request({ params, ip: '198.51.100.1' }), null, client);

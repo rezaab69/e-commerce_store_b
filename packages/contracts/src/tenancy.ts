@@ -13,6 +13,9 @@ import { listOf } from './list.ts';
 const organizationTags = ['Organizations'];
 const storeTags = ['Stores'];
 
+/** How many development stores a partner may have open. */
+export const DEVELOPMENT_STORES_MAX = 10;
+
 export const OrganizationId = typeIdSchema('organization');
 
 export const StoreId = typeIdSchema('store');
@@ -84,6 +87,11 @@ export const Store = z
     }),
     createdAt: Timestamp,
     launchedAt: Timestamp.nullable(),
+    isDevelopment: z.boolean().meta({
+      description:
+        'A partner’s store to build and test in: free without an end, never launched, never with ' +
+        'live payments.',
+    }),
     suspendedBy: StoreSuspendedBy,
     deletesAt: StoreDeletesAt,
   })
@@ -123,6 +131,14 @@ export const CreateStoreRequest = z
       .min(2)
       .max(35)
       .meta({ description: 'BCP 47 language of the storefront.', examples: ['de'] }),
+    isDevelopment: z
+      .boolean()
+      .default(false)
+      .meta({
+        description:
+          `A development store, for partners only: at most ${String(DEVELOPMENT_STORES_MAX)}, not ` +
+          'counted against the plan’s stores.',
+      }),
   })
   .meta({ id: 'CreateStoreRequest' });
 

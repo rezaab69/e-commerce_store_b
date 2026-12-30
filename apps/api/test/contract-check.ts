@@ -6,7 +6,7 @@ import { checkResponse, findRouteContract, ROUTE_CONTRACTS } from '@sb/contracts
 import { BROWSER_HEADERS, CONSOLE_HEADERS } from './browser.ts';
 
 /** Throws, failing the test, when the response does not match its route's contract. */
-function assertContract(
+export function assertContract(
   method: string,
   url: string,
   response: { readonly status: number; readonly headers: Headers },

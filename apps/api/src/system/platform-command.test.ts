@@ -100,6 +100,7 @@ function setup(overrides: Partial<PlatformCommandDependencies> = {}) {
             name: 'Northwind Lamps',
             status: change.to,
             from: 'trial' as const,
+            isDevelopment: false,
             countryCode: 'DE',
             currencyCode: 'EUR',
             timezone: 'Europe/Berlin',

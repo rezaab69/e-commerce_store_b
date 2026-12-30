@@ -105,14 +105,19 @@ describe('the programs behind requests', () => {
   it('are known by a token that was admitted, and counted on the routes of a store', () => {
     const counted: unknown[] = [];
     const clients = new TokenClients(
-      { known: (storeId, token) => (storeId === STORE && token === 'sbt_known' ? OWNER : null) },
+      {
+        known: (storeId, token) =>
+          storeId === STORE && token.endsWith('_known')
+            ? { tokenId: OWNER, isApp: token.startsWith('sba_') }
+            : null,
+      },
       { record: (...each) => counted.push(each) },
     );
     const params = { storeId: encodeTypeId(ID_PREFIXES.store, STORE) };
     const ask = (token: string, of: object = params) =>
       clients.identify({ headers: { authorization: `Bearer ${token}` }, params: of });
 
-    const client = { storeId: STORE, tokenId: OWNER };
+    const client = { storeId: STORE, tokenId: OWNER, isApp: false };
     expect(ask('sbt_known')).toEqual(client);
     expect(ask('sbt_other')).toBeNull();
     expect(ask('sbt_known', {})).toBeNull();
@@ -120,6 +125,10 @@ describe('the programs behind requests', () => {
 
     clients.record(client, listOrders, 200);
     clients.record(client, listPublicPlans, 200);
+    // An app's requests are limited and logged; how many there were is its maker's affair.
+    const app = ask('sba_known');
+    expect(app).toMatchObject({ isApp: true });
+    if (app !== null) clients.record(app, listOrders, 200);
     expect(counted).toEqual([[STORE, OWNER, 'listOrders', 200]]);
   });
 });

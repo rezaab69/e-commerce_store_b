@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 
 import { GUIDES, guides } from '../../../developers/guides.ts';
 import { API_NAMES, referenceOf } from '../../../developers/reference.ts';
-import { apiAddressOf } from '../../../env.ts';
+import { adminOriginOf, apiAddressOf } from '../../../env.ts';
 import { localPath } from '../../../locales.ts';
 import { metadataOf, pageOf, type PageProps } from '../../../request.ts';
 
@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function DevelopersPage({ params }: PageProps): Promise<JSX.Element> {
   const { env, locale, t } = await pageOf(params);
-  const articles = await guides(apiAddressOf(env));
+  const articles = await guides(apiAddressOf(env), adminOriginOf(env));
   return (
     <div className="wrap page">
       <h1>{t('developers.title')}</h1>

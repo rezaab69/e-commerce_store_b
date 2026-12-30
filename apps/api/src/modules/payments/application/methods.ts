@@ -27,6 +27,8 @@ import type { ProviderCredentials } from './provider.ts';
 export interface PaymentStore {
   readonly storeId: Uuid;
   readonly currency: string;
+  /** A partner's store to build in, where nobody pays (ADR-027). */
+  readonly isDevelopment?: boolean;
 }
 
 export interface NewMethod {
@@ -46,6 +48,14 @@ export interface MethodChange {
 }
 
 const NOT_FOUND = notFoundError('Payment method');
+
+const ONLY_TESTS = validationError([
+  {
+    path: 'mode',
+    code: 'development_store',
+    message: 'A development store takes test payments only.',
+  },
+]);
 
 const TAKEN = appError('conflict', 'The store has this payment method already.', {
   issues: [
@@ -145,6 +155,9 @@ export class PaymentMethods {
       store.currency,
     );
     if (issues.length > 0) return err(validationError(issues));
+    if (store.isDevelopment === true && !rules.manual && input.mode === 'live') {
+      return err(ONLY_TESTS);
+    }
     if (!this.#fits(provider, input.mode, credentials)) return err(WRONG_CREDENTIALS);
     const repository = this.#deps.methods();
     await repository.lock();

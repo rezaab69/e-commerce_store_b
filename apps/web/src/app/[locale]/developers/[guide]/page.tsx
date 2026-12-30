@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import { ArticleText } from '../../../../components/article-text.tsx';
 import { DeveloperPath } from '../../../../components/developer-path.tsx';
 import { GUIDES, guides, isGuide } from '../../../../developers/guides.ts';
-import { apiAddressOf } from '../../../../env.ts';
+import { adminOriginOf, apiAddressOf } from '../../../../env.ts';
 import { localPath } from '../../../../locales.ts';
 import { metadataOf, pageOf, type PageProps } from '../../../../request.ts';
 
@@ -15,7 +15,7 @@ async function guideOf({ params }: GuideProps) {
   const page = await pageOf(params);
   const { guide: slug } = await params;
   if (!isGuide(slug)) notFound();
-  const articles = await guides(apiAddressOf(page.env));
+  const articles = await guides(apiAddressOf(page.env), adminOriginOf(page.env));
   const article = articles.get(slug);
   if (article === undefined) notFound();
   return { article, articles, page, slug };

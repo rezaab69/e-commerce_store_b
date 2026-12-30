@@ -3,7 +3,7 @@
 // is called once successfully over HTTP. Its entry must then exist, under the request's identifier:
 // in the store's `tenant.audit_logs` for a route of a store, else in `platform.audit_logs`. The test
 // fails if an audited route has no scenario below, so a new route cannot go unaudited unnoticed.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import {
   CART_TOKEN_HEADER,
@@ -121,6 +121,53 @@ async function actOnWebhook(act: (path: string) => Promise<Reply>): Promise<Repl
   const made = await createWebhook();
   const { id } = made.body.webhook as { id: string };
   return act(storePath(`/webhooks/${id}`));
+}
+
+const organizationPath = (suffix: string): string =>
+  `/admin/v1/organizations/${merchant.organizationId}${suffix}`;
+
+const createApp = () =>
+  as(merchant.cookie)('POST', organizationPath('/apps'), {
+    name: 'Audited app',
+    storeId: merchant.storeId,
+    permissions: ['products:read'],
+    redirectUrls: ['https://app.example.com/callback'],
+  });
+
+async function actOnApp(method: string, suffix: string, body?: object): Promise<Reply> {
+  const made = await createApp();
+  const { id } = made.body.app as { id: string };
+  return as(merchant.cookie)(method, organizationPath(`/apps/${id}${suffix}`), body);
+}
+
+const APP_VERIFIER = 'v'.repeat(43);
+
+const authorizeApp = (clientId: string) =>
+  as(merchant.cookie)('POST', storePath('/app-authorizations'), {
+    clientId,
+    redirectUri: 'https://app.example.com/callback',
+    codeChallenge: createHash('sha256').update(APP_VERIFIER).digest('base64url'),
+    codeChallengeMethod: 'S256',
+  });
+
+/** The installation of a fresh app. */
+async function installedApp(): Promise<string> {
+  const made = await createApp();
+  const { id } = made.body.app as { id: string };
+  const agreed = await authorizeApp(id);
+  await harness.call('POST', '/oauth/v1/token', {
+    body: {
+      grant_type: 'authorization_code',
+      client_id: id,
+      client_secret: made.body.clientSecret,
+      code: new URL(String(agreed.body.redirectUrl)).searchParams.get('code'),
+      redirect_uri: 'https://app.example.com/callback',
+      code_verifier: APP_VERIFIER,
+    },
+  });
+  const listed = await as(merchant.cookie)('GET', storePath('/app-installations'));
+  const installed = listed.body.data as { id: string; appId: string }[];
+  return installed.find(({ appId }) => appId === id)?.id ?? '';
 }
 
 /** A new export, queued; or a new import waiting for its file. */
@@ -805,6 +852,26 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       const { body } = await as(merchant.cookie)('POST', `${path}/test`);
       return as(merchant.cookie)('POST', `${path}/deliveries/${String(body.id)}/replay`);
     }),
+  updatePartner: async () => {
+    // Partners have confirmed their email address (ADR-027).
+    await system.query('update platform.users set email_verified_at = now() where email = $1', [
+      merchant.email,
+    ]);
+    return as(merchant.cookie)('PUT', organizationPath('/partner'), {
+      name: 'Audited Ltd',
+      contactEmail: 'apps@example.com',
+    });
+  },
+  createApp: () => createApp(),
+  updateApp: () => actOnApp('PATCH', '', { name: 'Audited app 2' }),
+  rotateAppSecret: () => actOnApp('POST', '/rotate-secret', {}),
+  deleteApp: () => actOnApp('DELETE', ''),
+  authorizeApp: async () => {
+    const made = await createApp();
+    return authorizeApp((made.body.app as { id: string }).id);
+  },
+  uninstallApp: async () =>
+    as(merchant.cookie)('DELETE', storePath(`/app-installations/${await installedApp()}`)),
   acceptAgreements: async () => {
     const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
     const [agreement] = body.agreements as object[];

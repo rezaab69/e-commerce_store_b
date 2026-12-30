@@ -2,7 +2,7 @@
 // makes its creator its owner and provisions its defaults. Who may open and change it follows
 // from the roles of P1-WP4 (access.ts). Its status moves only along the lifecycle's transitions,
 // and every change is announced.
-import type { Permission } from '@sb/contracts';
+import { DEVELOPMENT_STORES_MAX, type Permission } from '@sb/contracts';
 import {
   type AppError,
   appError,
@@ -43,7 +43,19 @@ export interface CreateStoreInput {
   readonly currencyCode: string;
   readonly timezone: string;
   readonly defaultLocale: string;
+  /** For partners (ADR-027). */
+  readonly isDevelopment?: boolean;
 }
+
+const PARTNERS_ONLY = appError('forbidden', 'Development stores are for partners.', {
+  meta: { reason: 'not_a_partner' },
+});
+
+export const TOO_MANY_DEVELOPMENT_STORES = appError(
+  'conflict',
+  `A partner has at most ${String(DEVELOPMENT_STORES_MAX)} development stores open.`,
+  { meta: { reason: 'development_stores' } },
+);
 
 export async function view(
   domains: TenancyRepositories['domains'],
@@ -99,6 +111,7 @@ export class CreateStore {
     const { store, clock, ids, cellId } = this.#deps;
     const handle = normalizeHandle(input.handle);
     const name = input.name.trim();
+    const isDevelopment = input.isDevelopment === true;
     const issues = [...handleIssues(handle), ...storeProfileIssues({ ...input, name })];
     const now = clock.now();
     const id = ids.next();
@@ -110,6 +123,7 @@ export class CreateStore {
       async ({
         organizations,
         members,
+        partners,
         stores,
         domains,
         billing,
@@ -123,9 +137,18 @@ export class CreateStore {
         if (issues.length > 0) return { ok: false, error: validationError(issues) };
         // One creation at a time per organization, so concurrent ones cannot pass the limit.
         await organizations.lock(organizationId);
-        const open = await stores.openIdsOf(organizationId);
-        if (storeLimit !== null && open.length >= storeLimit) {
-          return { ok: false, error: planLimitExceeded('stores.max', storeLimit) };
+        if (isDevelopment) {
+          if ((await partners.find(organizationId)) === null) {
+            return { ok: false, error: PARTNERS_ONLY };
+          }
+          if ((await stores.countDevelopment(organizationId)) >= DEVELOPMENT_STORES_MAX) {
+            return { ok: false, error: TOO_MANY_DEVELOPMENT_STORES };
+          }
+        } else {
+          const open = await stores.openIdsOf(organizationId);
+          if (storeLimit !== null && open.length >= storeLimit) {
+            return { ok: false, error: planLimitExceeded('stores.max', storeLimit) };
+          }
         }
         const record: Store = {
           id,
@@ -143,6 +166,7 @@ export class CreateStore {
           suspendedBy: null,
           statusChangedAt: now,
           createdAt: now,
+          isDevelopment,
         };
         if ((await stores.insert({ ...record, cellId, now })) === 'handle_taken') {
           return { ok: false, error: HANDLE_TAKEN };

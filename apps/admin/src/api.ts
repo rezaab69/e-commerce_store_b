@@ -1,11 +1,12 @@
 // The admin's API client and its queries (engineering standards §7.1: server state through
 // TanStack Query over the typed client; no direct fetch). Query keys of store data begin with
 // the store, so that switching stores never shows another store's data.
-import { type ApiClient, createApiClient } from '@sb/api-client';
+import { type ApiClient, ApiError, createApiClient } from '@sb/api-client';
 import {
   ANNOUNCEMENT_ROUTES,
   SITE_ROUTES,
   API_TOKEN_ROUTES,
+  APP_ROUTES,
   AUDIT_ROUTES,
   BILLING_ROUTES,
   ABANDONED_CHECKOUT_ROUTES,
@@ -105,6 +106,7 @@ export const ADMIN_ROUTES = [
   ...USAGE_ROUTES,
   ...AUDIT_ROUTES,
   ...API_TOKEN_ROUTES,
+  ...APP_ROUTES,
   ...WEBHOOK_ROUTES,
   ...BILLING_ROUTES,
   ...THEME_ROUTES,
@@ -552,6 +554,66 @@ export function apiTokenUsageQuery(
     queryKey: ['stores', storeId, 'api-tokens', apiTokenId, 'usage', days] as const,
     queryFn: ({ signal }) =>
       api.getApiTokenUsage({ params: { storeId, apiTokenId }, query: { days } }, { signal }),
+  });
+}
+
+export type AppInstallation = Answer<'listAppInstallations'>['data'][number];
+export type OwnApp = Answer<'listApps'>['data'][number];
+export type Partner = Answer<'getPartner'>;
+/** What an app sent the browser with, as the API takes it. */
+export type AuthorizationRequest = Parameters<AdminApi['authorizeApp']>[0]['body'];
+
+/** The apps of a store, for everybody who works in it. */
+export function appInstallationsQuery(
+  api: AdminApi,
+  storeId: string,
+): AdminQuery<Answer<'listAppInstallations'>, readonly ['stores', string, 'app-installations']> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'app-installations'] as const,
+    queryFn: ({ signal }) => api.listAppInstallations({ params: { storeId } }, { signal }),
+  });
+}
+
+export function appConsentQuery(
+  api: AdminApi,
+  storeId: string,
+  request: AuthorizationRequest,
+): AdminQuery<
+  Answer<'getAppConsent'>,
+  readonly ['stores', string, 'app-consent', AuthorizationRequest]
+> {
+  return queryOptions({
+    queryKey: ['stores', storeId, 'app-consent', request] as const,
+    queryFn: ({ signal }) => api.getAppConsent({ params: { storeId }, query: request }, { signal }),
+  });
+}
+
+/** The apps an organization makes. */
+export function ownAppsQuery(
+  api: AdminApi,
+  orgId: string,
+): AdminQuery<Answer<'listApps'>, readonly ['organizations', string, 'apps']> {
+  return queryOptions({
+    queryKey: ['organizations', orgId, 'apps'] as const,
+    queryFn: ({ signal }) => api.listApps({ params: { orgId } }, { signal }),
+  });
+}
+
+/** `null` for an organization that is no partner. */
+export function partnerQuery(
+  api: AdminApi,
+  orgId: string,
+): AdminQuery<Partner | null, readonly ['organizations', string, 'partner']> {
+  return queryOptions({
+    queryKey: ['organizations', orgId, 'partner'] as const,
+    queryFn: async ({ signal }) => {
+      try {
+        return await api.getPartner({ params: { orgId } }, { signal });
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) return null;
+        throw error;
+      }
+    },
   });
 }
 

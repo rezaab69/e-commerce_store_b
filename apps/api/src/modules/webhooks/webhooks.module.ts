@@ -16,8 +16,10 @@ import { producerQueueOptions } from '../../runtime/queue/job.ts';
 import type { SecretBox } from '../../runtime/security/key-management.ts';
 import { OutboundFetcher } from '../../runtime/security/outbound-fetcher.ts';
 import { API_ENV, CLOCK, ID_GENERATOR, LOGGER, SECRET_BOX } from '../../runtime/tokens.ts';
+import { AppListeners, AppsWorkerModule } from '../apps/index.ts';
 import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { StoreDirectory, TenancyWorkerModule } from '../tenancy/index.ts';
+import { AppWebhooks } from './application/app-webhooks.ts';
 import type { WebhookDependencies } from './application/ports.ts';
 import { QueueDeliveries } from './application/queueing.ts';
 import { ResumeDeliveries, SendDeliveries } from './application/sending.ts';
@@ -35,6 +37,7 @@ import {
   resumeWebhooksJob,
   resumeWebhooksScheduleJob,
 } from './infrastructure/webhook-jobs.ts';
+import { AppWebhooksSubscriber } from './interface/app-webhooks.subscriber.ts';
 import { ResumeWebhooksProcessor, SendWebhookProcessor } from './interface/webhook.processors.ts';
 import { WebhookTopicsSubscriber } from './interface/webhook-topics.subscriber.ts';
 import { WebhooksController } from './interface/webhooks.controller.ts';
@@ -121,21 +124,34 @@ export class WebhooksModule {}
 
 /** The webhooks module of the worker: it turns events into deliveries, and sends them. */
 @Module({
-  imports: [BillingModule, TenancyWorkerModule],
+  imports: [AppsWorkerModule, BillingModule, TenancyWorkerModule],
   providers: [
     ...sharedProviders,
     WebhooksQueueCloser,
     {
+      provide: AppWebhooks,
+      inject: [WEBHOOK_DEPENDENCIES, AppListeners],
+      useFactory: (deps: WebhookDependencies, apps: AppListeners) =>
+        new AppWebhooks({ ...deps, apps }),
+    },
+    {
+      provide: AppWebhooksSubscriber,
+      inject: [AppWebhooks],
+      useFactory: (webhooks: AppWebhooks) => new AppWebhooksSubscriber(webhooks),
+    },
+    {
       provide: WebhookTopicsSubscriber,
-      inject: [WEBHOOK_DEPENDENCIES, UnitOfWork, EntitlementsService],
+      inject: [WEBHOOK_DEPENDENCIES, UnitOfWork, EntitlementsService, AppListeners],
       useFactory: (
         deps: WebhookDependencies,
         units: UnitOfWork,
         entitlements: EntitlementsService,
+        apps: AppListeners,
       ) =>
         new WebhookTopicsSubscriber(
           new QueueDeliveries({
             ...deps,
+            apps,
             isIncluded: (storeId) => entitlements.has(storeId, 'api.access'),
           }),
           units,
@@ -143,17 +159,26 @@ export class WebhooksModule {}
     },
     {
       provide: SendWebhookProcessor,
-      inject: [WEBHOOK_DEPENDENCIES, WEBHOOK_FETCHER, UnitOfWork, WEBHOOKS_QUEUE, CLOCK],
+      inject: [
+        WEBHOOK_DEPENDENCIES,
+        WEBHOOK_FETCHER,
+        UnitOfWork,
+        WEBHOOKS_QUEUE,
+        CLOCK,
+        AppListeners,
+      ],
       useFactory: (
         deps: WebhookDependencies,
         fetcher: OutboundFetcher,
         units: UnitOfWork,
         queue: Queue,
         clock: Clock,
+        apps: AppListeners,
       ) =>
         new SendWebhookProcessor(
           new SendDeliveries({
             ...deps,
+            apps,
             send: outboundSender(fetcher),
             gaveUp: recordGivenUp(units, clock),
           }),
@@ -164,9 +189,9 @@ export class WebhooksModule {}
     },
     {
       provide: ResumeWebhooksProcessor,
-      inject: [WEBHOOK_DEPENDENCIES, UnitOfWork],
-      useFactory: (deps: WebhookDependencies, units: UnitOfWork) =>
-        new ResumeWebhooksProcessor(new ResumeDeliveries(deps), units),
+      inject: [WEBHOOK_DEPENDENCIES, AppWebhooks, UnitOfWork],
+      useFactory: (deps: WebhookDependencies, apps: AppWebhooks, units: UnitOfWork) =>
+        new ResumeWebhooksProcessor(new ResumeDeliveries(deps), apps, units),
     },
     everyStoreSchedule({
       token: RESUME_WEBHOOKS_SCHEDULE,
@@ -177,6 +202,7 @@ export class WebhooksModule {}
     }),
   ],
   exports: [
+    AppWebhooksSubscriber,
     RESUME_WEBHOOKS_SCHEDULE,
     ResumeWebhooksProcessor,
     SendWebhookProcessor,

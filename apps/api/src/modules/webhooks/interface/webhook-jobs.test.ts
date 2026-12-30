@@ -103,6 +103,7 @@ describe('asking for a run', () => {
   it('happens for late deliveries too', async () => {
     const processor = new ResumeWebhooksProcessor(
       { execute: () => Promise.resolve(2) },
+      { tidy: () => Promise.resolve(0) },
       countedUnits().units,
     );
     expect(await processor.process({ storeId: STORE, data: {} }, jobContext())).toEqual({

@@ -28,12 +28,12 @@ export class TokenClients implements ApiClients {
     if (token === null || typeof raw !== 'string') return null;
     const storeId = decodeTypeId(ID_PREFIXES.store, raw);
     if (!storeId.ok) return null;
-    const tokenId = this.#access.known(storeId.value, token);
-    return tokenId === null ? null : { storeId: storeId.value, tokenId };
+    const program = this.#access.known(storeId.value, token);
+    return program === null ? null : { storeId: storeId.value, ...program };
   }
 
-  record({ storeId, tokenId }: ApiClient, route: RouteContract, status: number): void {
-    if (storeScopeOf(route) !== 'store-path') return;
+  record({ isApp, storeId, tokenId }: ApiClient, route: RouteContract, status: number): void {
+    if (isApp || storeScopeOf(route) !== 'store-path') return;
     this.#usage.record(storeId, tokenId, route.operationId, status);
   }
 }

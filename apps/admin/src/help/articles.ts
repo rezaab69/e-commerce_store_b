@@ -46,10 +46,13 @@ const PAGES: Readonly<Record<string, HelpArticle>> = {
   '/settings/audit-log': 'audit-log',
   '/settings/api-tokens': 'api-tokens',
   '/settings/webhooks': 'webhooks',
+  '/settings/apps': 'apps',
+  '/apps': 'apps',
 };
 
 export function articleFor(pathname: string): HelpArticle {
   if (pathname.startsWith('/account')) return 'account-security';
+  if (/^\/(?:apps|organizations)\//.test(pathname)) return 'apps';
   const inStore = /^\/stores\/store_[^/]+(\/.*)?$/.exec(pathname);
   if (inStore === null) return 'start-your-store';
   const segments = (inStore[1] ?? '').split('/');

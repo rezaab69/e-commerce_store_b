@@ -3,7 +3,7 @@
 import type { EventEnvelope } from '@sb/contracts';
 import type { Uuid } from '@sb/core';
 
-import type { DeliveryRecord, WebhookDependencies } from './ports.ts';
+import type { AppAddresses, DeliveryRecord, WebhookDependencies } from './ports.ts';
 
 export function newDelivery(
   { clock, ids }: Pick<WebhookDependencies, 'clock' | 'ids'>,
@@ -34,22 +34,31 @@ export function newDelivery(
   };
 }
 
-export class QueueDeliveries {
-  readonly #deps: WebhookDependencies & {
-    /** Whether the store's plan has `api.access`. */
-    readonly isIncluded: (storeId: Uuid) => Promise<boolean>;
-  };
+export interface QueueingDependencies extends WebhookDependencies {
+  readonly apps: Pick<AppAddresses, 'of'>;
+  /** Whether the store's plan has `api.access`. */
+  readonly isIncluded: (storeId: Uuid) => Promise<boolean>;
+}
 
-  constructor(
-    deps: WebhookDependencies & { readonly isIncluded: (storeId: Uuid) => Promise<boolean> },
-  ) {
+export class QueueDeliveries {
+  readonly #deps: QueueingDependencies;
+
+  constructor(deps: QueueingDependencies) {
     this.#deps = deps;
   }
 
   /** How many webhooks are told. */
   async execute(storeId: Uuid, eventId: Uuid, event: EventEnvelope): Promise<number> {
-    const listening = await this.#deps.webhooks().listening(event.type);
-    if (listening.length === 0 || !(await this.#deps.isIncluded(storeId))) return 0;
+    const own = await this.#deps.webhooks().listening(event.type);
+    const apps = await this.#apps(event.type);
+    if (own.length + apps.length === 0) return 0;
+    // An app of a partner is no part of the merchant's plan.
+    const isIncluded = await this.#deps.isIncluded(storeId);
+    const listening = [
+      ...(isIncluded ? own : []),
+      ...apps.filter(({ kind }) => isIncluded || kind === 'partner').map(({ id }) => id),
+    ];
+    if (listening.length === 0) return 0;
     const payload = JSON.stringify(event);
     await this.#deps
       .deliveries()
@@ -58,5 +67,19 @@ export class QueueDeliveries {
       );
     for (const id of listening) await this.#deps.requestSending(id);
     return listening.length;
+  }
+
+  async #apps(
+    topic: string,
+  ): Promise<readonly { readonly id: Uuid; readonly kind: 'custom' | 'partner' }[]> {
+    const webhooks = await this.#deps.webhooks().ofApps();
+    if (webhooks.length === 0) return [];
+    const addresses = await this.#deps.apps.of(
+      webhooks.map(({ appInstallationId }) => appInstallationId),
+    );
+    return webhooks.flatMap(({ appInstallationId, id }) => {
+      const address = addresses.get(appInstallationId);
+      return address?.topics.includes(topic) === true ? [{ id, kind: address.kind }] : [];
+    });
   }
 }

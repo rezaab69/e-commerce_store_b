@@ -285,7 +285,7 @@ const knownPrograms = new Set<string>();
 const apiClients: ApiClients = {
   identify: ({ headers }) =>
     knownPrograms.has(bearerTokenOf(headers.authorization) ?? '')
-      ? { storeId: STORE, tokenId: PROGRAM }
+      ? { storeId: STORE, tokenId: PROGRAM, isApp: false }
       : null,
   record: ({ tokenId }, route, status) => {
     world.events.push(

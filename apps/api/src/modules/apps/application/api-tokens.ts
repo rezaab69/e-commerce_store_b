@@ -11,7 +11,6 @@ import { appError, err, notFoundError, ok, type Uuid } from '@sb/core';
 import type {
   ApiTokenDependencies,
   ApiTokenRecord,
-  ApiTokenRepository,
   Outcome,
   TokenManager,
   UsageCounts,
@@ -70,15 +69,23 @@ const hasExpired = ({ expiresAt }: ApiTokenRecord, now: Date): boolean =>
   expiresAt !== null && expiresAt.getTime() <= now.getTime();
 
 /** What tokens are called, the revoked ones included, for what they did. In the open unit of work. */
-export class ApiTokenNames {
-  readonly #tokens: () => Pick<ApiTokenRepository, 'names'>;
+type NameSource = (ids: readonly Uuid[]) => Promise<ReadonlyMap<Uuid, string>>;
 
-  constructor(tokens: () => Pick<ApiTokenRepository, 'names'>) {
-    this.#tokens = tokens;
+export class ApiTokenNames {
+  readonly #sources: readonly NameSource[];
+
+  /** In the open unit of work: the store's API tokens, and its installations of apps. */
+  constructor(...sources: readonly NameSource[]) {
+    this.#sources = sources;
   }
 
-  byIds(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
-    return ids.length === 0 ? Promise.resolve(new Map()) : this.#tokens().names(ids);
+  async byIds(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, string>> {
+    if (ids.length === 0) return new Map();
+    const names = new Map<Uuid, string>();
+    for (const source of this.#sources) {
+      for (const [id, name] of await source(ids)) names.set(id, name);
+    }
+    return names;
   }
 }
 

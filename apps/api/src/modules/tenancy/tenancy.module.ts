@@ -26,7 +26,6 @@ import {
   LOGGER,
   STORE_ACCESS,
 } from '../../runtime/tokens.ts';
-import { AppsModule } from '../apps/index.ts';
 import {
   BillingModule,
   BillingSubscriptions,
@@ -85,6 +84,7 @@ import { GetTrackingSettings } from './application/tracking-settings.ts';
 import { GetCustomerAccounts } from './application/customer-accounts.ts';
 import { LaunchStore } from './application/launch.ts';
 import { LaunchChecks } from './application/launch-checks.ts';
+import { Partners } from './application/partners.ts';
 import { StorefrontDoor } from './application/storefront-settings.ts';
 import { storefrontAccessKey } from './infrastructure/access-key.ts';
 import { StoreSender } from './application/notification-settings.ts';
@@ -97,6 +97,8 @@ import { AccountOrganizationHook } from './interface/account-organization.hook.t
 import { InvitationAcceptanceController } from './interface/invitation-acceptance.controller.ts';
 import { InvitationEmailProcessor } from './interface/invitation-email.processor.ts';
 import { LaunchController } from './interface/launch.controller.ts';
+import { OrganizationAccess } from './interface/organization-access.ts';
+import { PartnersController } from './interface/partners.controller.ts';
 import { TenancyStoreAccess } from './interface/store-access.ts';
 import { StaffController } from './interface/staff.controller.ts';
 import { SettingsController } from './interface/settings.controller.ts';
@@ -258,13 +260,14 @@ const closingProvider: Provider = {
 
 /** The tenancy module of the HTTP process; its responsibility is its row in system architecture §6.1. */
 @Module({
-  imports: [AppsModule, IdentityModule, DomainsModule, BillingModule, PlatformModule],
+  imports: [IdentityModule, DomainsModule, BillingModule, PlatformModule],
   controllers: [
     TenancyController,
     SettingsController,
     LaunchController,
     StaffController,
     InvitationAcceptanceController,
+    PartnersController,
   ],
   providers: [
     {
@@ -425,6 +428,19 @@ const closingProvider: Provider = {
       useFactory: (units: UnitOfWork) => new StoreBusiness({ settings: storeSettingsOf(units) }),
     },
     AccountOrganizationHook,
+    OrganizationAccess,
+    {
+      provide: Partners,
+      inject: [DATABASE, CLOCK, PlatformDomains, BillingSubscriptions, UnitOfWork],
+      useFactory: (
+        db: RuntimeDatabase,
+        clock: Clock,
+        domains: PlatformDomains,
+        subscriptions: BillingSubscriptions,
+        units: UnitOfWork,
+      ) =>
+        new Partners({ clock, store: new PostgresTenancyStore(db, domains, subscriptions, units) }),
+    },
     // The tenant interceptor's answer to "may this request act on this store?" (P1.3.1).
     { provide: STORE_ACCESS, useClass: TenancyStoreAccess },
     {
@@ -466,6 +482,8 @@ const closingProvider: Provider = {
   ],
   exports: [
     STORE_ACCESS,
+    OrganizationAccess,
+    Partners,
     LaunchChecks,
     ProvisioningSteps,
     StorefrontDoor,

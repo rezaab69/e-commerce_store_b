@@ -14,6 +14,7 @@ export const GUIDES = [
   'errors',
   'rate-limits',
   'webhooks',
+  'apps',
   'versioning',
   'sdk',
   'storefront-api',
@@ -25,6 +26,8 @@ export const isGuide = (value: string): value is Guide => GUIDES.some((slug) => 
 
 /** Stands in the guides for the address of the API, which every environment has its own of. */
 const API_ADDRESS = '{API_URL}';
+/** And for that of the admin, where an app sends people to be let in. */
+const ADMIN_ADDRESS = '{ADMIN_URL}';
 
 /** Stands for the topic catalog of webhooks, which the contracts know. */
 const TOPICS = '{WEBHOOK_TOPICS}';
@@ -50,13 +53,21 @@ async function read(): Promise<ReadonlyMap<Guide, string>> {
   );
 }
 
-/** `apiUrl` has no slash at its end (`apiAddressOf`). */
-export async function guides(apiUrl: string): Promise<ReadonlyMap<Guide, Article>> {
+/** Neither address has a slash at its end (`apiAddressOf`). */
+export async function guides(
+  apiUrl: string,
+  adminUrl: string,
+): Promise<ReadonlyMap<Guide, Article>> {
   reading ??= read();
   return new Map(
     [...(await reading)].map(([slug, text]) => [
       slug,
-      parseArticle(text.replaceAll(API_ADDRESS, apiUrl).replace(TOPICS, topicList)),
+      parseArticle(
+        text
+          .replaceAll(API_ADDRESS, apiUrl)
+          .replaceAll(ADMIN_ADDRESS, adminUrl)
+          .replace(TOPICS, topicList),
+      ),
     ]),
   );
 }

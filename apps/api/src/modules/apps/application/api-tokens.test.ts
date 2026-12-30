@@ -242,7 +242,7 @@ describe('ApiTokenNames', () => {
     const { service, create, tokens } = start();
     const { token } = await create();
     valueOf(await service.revoke(token.id));
-    const names = new ApiTokenNames(() => tokens);
+    const names = new ApiTokenNames((ids) => tokens.names(ids));
 
     expect(await names.byIds([token.id, UNKNOWN])).toEqual(new Map([[token.id, 'Stock sync']]));
     const nobody = new ApiTokenNames(() => {

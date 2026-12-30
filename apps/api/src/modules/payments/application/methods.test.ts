@@ -30,6 +30,18 @@ describe('the merchant’s payment methods', () => {
     expect(sealed?.ciphertext.includes(Buffer.from(merchantId))).toBe(false);
   });
 
+  it('takes no real money in a development store (ADR-027)', async () => {
+    const { methods, store } = testbed('IRR');
+    const development = { ...store, isDevelopment: true };
+
+    expect(await methods.create(development, { ...zarinpal, mode: 'live' })).toMatchObject({
+      ok: false,
+      error: { code: 'validation_error', issues: [{ path: 'mode', code: 'development_store' }] },
+    });
+    expect((await methods.create(development, zarinpal)).ok).toBe(true);
+    expect((await methods.create(development, cash)).ok).toBe(true);
+  });
+
   it('keeps the order in which methods were added', async () => {
     const { methods, store } = testbed('IRR');
     await methods.create(store, cash);

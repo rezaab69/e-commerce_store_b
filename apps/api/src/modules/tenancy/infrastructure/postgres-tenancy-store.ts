@@ -7,6 +7,7 @@ import {
   invitations,
   organizationMembers,
   organizations,
+  partners,
   roles,
   type RuntimeDatabase,
   storeMembers,
@@ -66,6 +67,14 @@ const storeColumns = {
   suspendedBy: stores.suspendedBy,
   statusChangedAt: stores.statusChangedAt,
   createdAt: stores.createdAt,
+  isDevelopment: stores.isDevelopment,
+};
+
+const partnerColumns = {
+  name: partners.name,
+  contactEmail: partners.contactEmail,
+  websiteUrl: partners.websiteUrl,
+  createdAt: partners.createdAt,
 };
 
 const roleColumns = {
@@ -363,6 +372,27 @@ export class PostgresTenancyStore implements TenancyStore {
             .for('update');
         },
       },
+      partners: {
+        find: async (organizationId) => {
+          const [row] = await tx
+            .select(partnerColumns)
+            .from(partners)
+            .where(eq(partners.organizationId, organizationId));
+          return row ?? null;
+        },
+        save: async (organizationId, profile, now) => {
+          const [row] = await tx
+            .insert(partners)
+            .values({ ...profile, organizationId, createdAt: now, updatedAt: now })
+            .onConflictDoUpdate({
+              target: partners.organizationId,
+              set: { ...profile, updatedAt: now },
+            })
+            .returning(partnerColumns);
+          invariant(row !== undefined, 'A saved profile is there');
+          return row;
+        },
+      },
       members: {
         add: async (member) => {
           await tx.insert(organizationMembers).values({
@@ -616,6 +646,7 @@ export class PostgresTenancyStore implements TenancyStore {
               timezone: store.timezone,
               defaultLocale: store.defaultLocale,
               cellId: store.cellId,
+              isDevelopment: store.isDevelopment,
               statusChangedAt: store.statusChangedAt,
               createdAt: store.now,
               updatedAt: store.now,
@@ -725,12 +756,31 @@ export class PostgresTenancyStore implements TenancyStore {
           const rows = await tx
             .select({ id: stores.id })
             .from(stores)
-            .where(and(eq(stores.organizationId, organizationId), ne(stores.status, 'closed')));
+            .where(
+              and(
+                eq(stores.organizationId, organizationId),
+                ne(stores.status, 'closed'),
+                eq(stores.isDevelopment, false),
+              ),
+            );
           return rows.map((row) => row.id as Uuid);
+        },
+        countDevelopment: async (organizationId) => {
+          const [row] = await tx
+            .select({ total: count() })
+            .from(stores)
+            .where(
+              and(
+                eq(stores.organizationId, organizationId),
+                ne(stores.status, 'closed'),
+                eq(stores.isDevelopment, true),
+              ),
+            );
+          return row?.total ?? 0;
         },
       },
       billing: {
-        startTrial: async ({ id, organizationId, countryCode }, now) => {
+        startTrial: async ({ id, organizationId, countryCode, isDevelopment }, now) => {
           const [organization] = await tx
             .select({
               name: organizations.name,
@@ -747,6 +797,7 @@ export class PostgresTenancyStore implements TenancyStore {
               id: organizationId,
               countryCode: organization.countryCode ?? countryCode,
             },
+            isDevelopment,
             now,
           });
         },

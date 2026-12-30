@@ -6,6 +6,8 @@ A webhook tells your program of an event the moment it happens: an order is plac
 
 An owner or administrator of the store creates it in the admin under **Settings → Webhooks**: a name, the address of your program, and the topics to hear of. The admin then shows a secret that starts with `whsec_`. It is shown this once. Your program needs it to check that a delivery comes from us.
 
+An [app](apps) has no need of this: it names one address when it is registered and hears of every store that installed it.
+
 The address must be public and use `https` on the standard port, without a user name or password in it. An address in a private network is refused, also when only its name leads there.
 
 ## What you receive

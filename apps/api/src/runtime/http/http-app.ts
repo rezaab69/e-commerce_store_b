@@ -47,7 +47,7 @@ import {
 import { toRouterPath } from './endpoint.ts';
 import { AppErrorException } from './problem-filter.ts';
 import { bucketOf, cartBucketOf, checkoutBucketOf, type RateLimiter } from './rate-limit.ts';
-import { installJsonParser } from './raw-body.ts';
+import { installFormParser, installJsonParser } from './raw-body.ts';
 import { REFERENCE_PREFIX, registerReferenceUi } from './reference-ui.ts';
 import {
   collectBoundHandlers,
@@ -323,9 +323,11 @@ function installRequestPipeline(fastify: FastifyInstance, logger: Logger): void 
   };
   let closing = false;
 
-  // JSON only: any other body is refused with 415 before a handler runs.
+  // JSON only, and forms at the token endpoint: any other body is refused with 415 before a handler
+  // runs.
   fastify.removeContentTypeParser('text/plain');
   installJsonParser(fastify);
+  installFormParser(fastify);
 
   // While closing, responses ask clients to close their connections; otherwise a keep-alive
   // connection would hold the server open until its idle timeout.

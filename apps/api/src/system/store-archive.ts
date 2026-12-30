@@ -83,6 +83,9 @@ export const TABLES_LEFT_OUT = Object.freeze([
   // What opens the Admin API, and how much it was used.
   'api_token_usage',
   'api_tokens',
+  'app_codes',
+  'app_installations',
+  'app_tokens',
   'bulk_jobs',
   'customer_auth_codes',
   'customer_sessions',

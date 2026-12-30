@@ -1,5 +1,7 @@
-// Tables of the apps module (data model §9; API-004; ADR-026): a store's API tokens, and how much each
-// was used by day and operation. Timestamps have no database default: the writer sets them.
+// Tables of the apps module (data model §9; API-004, API-006; ADR-026, ADR-027): a store's API tokens,
+// and how much each was used by day and operation; the apps organizations make, in the control plane;
+// and, in each store, which are installed, with their codes and tokens. A row of a store names its app
+// without a foreign key into the control plane (system architecture §7.6). Timestamps have no database default: the writer sets them.
 import { sql } from 'drizzle-orm';
 import {
   check,
@@ -15,6 +17,9 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { tenantTable } from '../../tenant-table.ts';
+import { bytea } from '../columns.ts';
+import { platformSchema } from '../schemas.ts';
+import { organizations, stores } from '../tenancy/index.ts';
 
 /** A revoked token keeps its row, without a secret that works: the audit log names it. */
 export const apiTokens = tenantTable(
@@ -81,5 +86,116 @@ export const apiTokenUsage = tenantTable(
       'api_token_usage_counts_check',
       sql`requests >= refused + rate_limited + failed and least(refused, rate_limited, failed) >= 0`,
     ),
+  ],
+);
+
+/** An OAuth client; its identifier is its `client_id`. One that is deleted keeps its name. */
+export const apps = platformSchema.table(
+  'apps',
+  {
+    id: uuid().primaryKey(),
+    organizationId: uuid()
+      .notNull()
+      .references(() => organizations.id),
+    kind: text().notNull(),
+    /** The one store of a custom app. */
+    storeId: uuid().references(() => stores.id, { onDelete: 'cascade' }),
+    name: text().notNull(),
+    /** What it asks for, and the most it is ever given. */
+    permissions: text().array().notNull(),
+    redirectUrls: text().array().notNull(),
+    embedUrl: text(),
+    eventsUrl: text(),
+    eventTopics: text().array().notNull(),
+    /** Sealed for this row (`appSecretContext`): it signs events and session tokens. */
+    secretEncrypted: bytea().notNull(),
+    secretKeyId: text().notNull(),
+    /** The secret's last four characters. */
+    secretHint: text().notNull(),
+    previousSecretEncrypted: bytea(),
+    previousSecretKeyId: text(),
+    previousSecretExpiresAt: timestamp({ withTimezone: true }),
+    createdBy: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+    deletedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    index('apps_organization_id_idx').on(table.organizationId, table.createdAt),
+    index('apps_store_id_idx').on(table.storeId),
+    check(
+      'apps_kind_check',
+      sql`(kind = 'custom' and store_id is not null) or (kind = 'partner' and store_id is null)`,
+    ),
+    check('apps_permissions_check', sql`cardinality(permissions) > 0`),
+    check(
+      'apps_previous_check',
+      sql`(previous_secret_encrypted is null) = (previous_secret_key_id is null) and (previous_secret_encrypted is null) = (previous_secret_expires_at is null)`,
+    ),
+  ],
+);
+
+/** An app in the store. Once it is uninstalled the row stays: the audit log names it. */
+export const appInstallations = tenantTable(
+  'app_installations',
+  {
+    appId: uuid().notNull(),
+    /** What somebody of the store agreed to. */
+    permissions: text().array().notNull(),
+    installedBy: uuid().notNull(),
+    installedAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
+    /** When it last fetched a token. */
+    lastUsedAt: timestamp({ withTimezone: true }),
+    uninstalledAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex('app_installations_store_id_app_id_key')
+      .on(table.storeId, table.appId)
+      .where(sql`uninstalled_at is null`),
+    check('app_installations_permissions_check', sql`cardinality(permissions) > 0`),
+  ],
+);
+
+/** Somebody agreed; the app trades the code once, within a minute. Kept a day to notice a second use. */
+export const appCodes = tenantTable(
+  'app_codes',
+  {
+    appId: uuid().notNull(),
+    codeHash: text().notNull(),
+    redirectUrl: text().notNull(),
+    /** Of PKCE, `S256`. */
+    codeChallenge: text().notNull(),
+    permissions: text().array().notNull(),
+    grantedBy: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    usedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [unique('app_codes_store_id_code_hash_key').on(table.storeId, table.codeHash)],
+);
+
+/** Hashes only. An access token works until it ends; a refresh token until it is replaced. */
+export const appTokens = tenantTable(
+  'app_tokens',
+  {
+    appInstallationId: uuid().notNull(),
+    kind: text().notNull(),
+    tokenHash: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /** Of a refresh token: when the next one was given for it. */
+    replacedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [
+    foreignKey({
+      name: 'app_tokens_app_installation_fk',
+      columns: [table.storeId, table.appInstallationId],
+      foreignColumns: [appInstallations.storeId, appInstallations.id],
+    }).onDelete('cascade'),
+    unique('app_tokens_store_id_token_hash_key').on(table.storeId, table.tokenHash),
+    index('app_tokens_store_id_app_installation_id_idx').on(table.storeId, table.appInstallationId),
+    check('app_tokens_kind_check', sql`kind in ('access', 'refresh')`),
+    check('app_tokens_replaced_check', sql`replaced_at is null or kind = 'refresh'`),
   ],
 );

@@ -28,7 +28,7 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 1 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 is complete |
+| P8 | Extensibility and ecosystem | 7 | 2 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 and P8-WP3 are complete |
 | | **Total** | **82** | **57** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
@@ -2623,11 +2623,20 @@ Notes:
 
 **Covers:** API-006 · **Depends on:** P8-WP2 · **Spec:** [API design §4][api]
 
-- [ ] P8.3.1 — OAuth 2.0 authorization code with PKCE; consent screen with scopes; token lifecycle
-- [ ] P8.3.2 — Custom single-store apps; install and uninstall events
-- [ ] P8.3.3 — Embedded apps in the admin: framed, with a signed session token and an interface bridge
-- [ ] P8.3.4 — Partner accounts and development stores
-- [ ] Verify — a sample app installs, reads only data within its scopes, and uninstalls cleanly
+- [x] P8.3.1 — OAuth 2.0 authorization code with PKCE; consent screen with scopes; token lifecycle
+- [x] P8.3.2 — Custom single-store apps; install and uninstall events
+- [x] P8.3.3 — Embedded apps in the admin: framed, with a signed session token and an interface bridge
+- [x] P8.3.4 — Partner accounts and development stores
+- [x] Verify — a sample app installs, reads only data within its scopes, and uninstalls cleanly
+
+Notes:
+
+- [ADR-027](../adr/0027-apps-are-oauth-clients-installed-per-store.md) decides how apps are registered, installed and trusted. It waits for the owner's acceptance with this work package.
+- The Verify is `apps.int.test.ts`: it takes the sample app out of the developers' guide (`apps/web/content/developers/apps.md`), runs it as a program of its own, installs it through the consent, lets it read products and be refused orders, sends it an event, opens its page with a session token, and uninstalls it.
+- A partner's app can be installed only in stores of the partner's own organization until it is listed, which comes with P8-WP5. Custom apps work in their one store, whose plan needs `api.access`.
+- Apps cannot do what is for people only, as with API tokens, and an app has no access that outlives the person's consent: what counts at each request is what the store gave and what the app is registered for now.
+- Development stores are free, at most 10 for each partner, take test payments only and never launch. Handing one over to a merchant is not part of this work package.
+- No end-to-end test in a browser covers the consent page and the framed page yet; the admin's component tests do, with a stand-in for the API.
 
 ### P8-WP4 — Theme SDK, CLI and theme updates
 

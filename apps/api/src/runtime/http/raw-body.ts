@@ -4,7 +4,7 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import { surfaceOfPath } from '@sb/contracts';
 import { invariant } from '@sb/core';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { errorCodes, type FastifyInstance, type FastifyRequest } from 'fastify';
 
 const bodies = new WeakMap<FastifyRequest, Buffer>();
 
@@ -18,6 +18,25 @@ export function installJsonParser(fastify: FastifyInstance): void {
     (request, body, done) => {
       if (surfaceOfPath(request.routeOptions.url ?? '') === 'webhooks') bodies.set(request, body);
       void parse(request, body.toString('utf8'), done);
+    },
+  );
+}
+
+/**
+ * Forms, for the token endpoint of apps alone (RFC 6749 §4.1.3): anywhere else a page of another site
+ * could send one, so it stays refused.
+ */
+export function installFormParser(fastify: FastifyInstance): void {
+  fastify.addContentTypeParser<string>(
+    'application/x-www-form-urlencoded',
+    { parseAs: 'string' },
+    (request, body, done) => {
+      if (surfaceOfPath(request.routeOptions.url ?? '') !== 'oauth') {
+        const type = request.headers['content-type'];
+        done(new errorCodes.FST_ERR_CTP_INVALID_MEDIA_TYPE(type), undefined);
+        return;
+      }
+      done(null, Object.fromEntries(new URLSearchParams(body)));
     },
   );
 }

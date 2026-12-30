@@ -13,7 +13,9 @@ export interface ApiClientRequest {
 
 export interface ApiClient {
   readonly storeId: Uuid;
+  /** The API token, or the installation of the app. */
   readonly tokenId: Uuid;
+  readonly isApp: boolean;
 }
 
 export interface ApiClients {

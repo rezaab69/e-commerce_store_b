@@ -37,6 +37,7 @@ Not in a table: files of imports and exports, 7 days in object storage; answers 
 | Invitations | `platform.invitations.email` | The contract | 90 days after they were accepted, revoked or expired |
 | Waiting list | `platform.waitlist.email` | The person asked for it | 365 days after they asked, or were invited |
 | Organizations | `platform.organizations.billing_email` | The contract | The life of the organization |
+| Partners | `platform.partners.contact_email` | The contract; shown to the platform’s staff | The life of the organization |
 | Billing | `platform.billing_details.legal_name`, `platform.billing_details.email`, `platform.billing_details.tax_id`, `platform.billing_details.address`, `platform.billing_invoices.buyer` | Tax law | 10 years |
 | Acceptances of legal documents | `platform.legal_acceptances.ip`, `platform.legal_acceptances.user_agent` | To prove the agreement | The life of the account and 10 years |
 | Audit logs | `platform.audit_logs.ip`, `platform.audit_logs.user_agent`, `tenant.audit_logs.ip`, `tenant.audit_logs.user_agent` | Security; accountability | 24 months |

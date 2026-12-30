@@ -18,7 +18,13 @@ export interface WebhookRecord {
   readonly name: string;
   readonly url: string;
   readonly topics: readonly string[];
-  readonly secret: Sealed;
+  /**
+   * The app it belongs to, when it is not the merchant's own: its address, topics and secrets are the
+   * app's, asked for each time (`AppAddresses`).
+   */
+  readonly appInstallationId: Uuid | null;
+  /** Null exactly for an app's. */
+  readonly secret: Sealed | null;
   /** The secret before the last rotation, and until when it signs too. */
   readonly previousSecret: (Sealed & { readonly until: Date }) | null;
   /** Null while it is on. */
@@ -55,12 +61,19 @@ export interface DeliveryQuery {
   readonly status?: DeliveryStatus | undefined;
 }
 
+export interface AppWebhook {
+  readonly id: Uuid;
+  readonly appInstallationId: Uuid;
+}
+
 /** The webhooks of the open unit's store. */
 export interface WebhookRepository {
   /** Holds back others who add webhooks to the store until the unit ends, so that they are counted. */
   lock(): Promise<void>;
-  /** Oldest first. */
+  /** The merchant's own, oldest first. */
   list(): Promise<readonly WebhookRecord[]>;
+  /** Those of apps. */
+  ofApps(): Promise<readonly AppWebhook[]>;
   find(id: Uuid): Promise<WebhookRecord | null>;
   /** As `find`, and nobody else changes it until the unit ends. */
   findForUpdate(id: Uuid): Promise<WebhookRecord | null>;
@@ -86,6 +99,23 @@ export interface DeliveryRepository {
   /** The webhooks of the store with a delivery that was due before `before`. */
   overdue(before: Date): Promise<readonly Uuid[]>;
   cancelQueued(webhookId: Uuid): Promise<void>;
+}
+
+/** What the apps module knows of the apps that hear of events, in the open unit of work. */
+export interface AppAddresses {
+  of(installationIds: readonly Uuid[]): Promise<ReadonlyMap<Uuid, AppAddress>>;
+  secretsOf(installationId: Uuid): Promise<readonly string[]>;
+  installedBy(installationId: Uuid): Promise<Uuid | null>;
+  /** Those of `installationIds` that were uninstalled before `before`. */
+  over(installationIds: readonly Uuid[], before: Date): Promise<ReadonlySet<Uuid>>;
+}
+
+export interface AppAddress {
+  readonly kind: 'custom' | 'partner';
+  readonly name: string;
+  readonly url: string;
+  /** Those whose data it may read; none once it is uninstalled. */
+  readonly topics: readonly string[];
 }
 
 export interface SecretVault {
@@ -125,6 +155,7 @@ export type SendResult =
   { readonly status: number } | { readonly failure: Exclude<DeliveryFailure, 'status'> };
 
 export interface SendingDependencies extends WebhookDependencies {
+  readonly apps: AppAddresses;
   /** One request, which never throws: whatever goes wrong is a result. */
   readonly send: (
     url: string,

@@ -28,7 +28,8 @@ export interface NewSubscription {
   readonly storeId: Uuid;
   readonly organization: PayingOrganization;
   readonly planId: Uuid;
-  readonly trialEndsAt: Date;
+  /** `null` for a trial without an end. */
+  readonly trialEndsAt: Date | null;
   readonly now: Date;
 }
 

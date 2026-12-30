@@ -62,6 +62,7 @@ describe('visibleNavigation', () => {
           'settingsCustomData',
           'settingsPolicies',
           'settingsAuditLog',
+          'settingsApps',
           'settingsApiTokens',
           'settingsWebhooks',
         ],
@@ -85,7 +86,7 @@ describe('visibleNavigation', () => {
       },
       { label: 'onlineStore', locked: false, children: ['themes'] },
       // The policies are content, which this role writes (CNT-005).
-      { label: 'settings', locked: false, children: ['settingsPolicies'] },
+      { label: 'settings', locked: false, children: ['settingsPolicies', 'settingsApps'] },
     ]);
     const settingsOnly = storeOfMe({ permissions: ['store:read', 'settings:read'] });
     expect(labels(visibleNavigation(settingsOnly))[1]).toEqual({
@@ -108,6 +109,7 @@ describe('visibleNavigation', () => {
         'settingsTracking',
         'settingsReviews',
         'settingsCustomData',
+        'settingsApps',
       ],
     });
   });

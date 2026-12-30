@@ -6,6 +6,7 @@ import {
   periodAfter,
   renewalIsDue,
   type SubscriptionTerms,
+  hasEndlessTrial,
 } from './subscription.ts';
 
 const at = (text: string) => new Date(`${text}T09:30:00.000Z`);
@@ -82,5 +83,14 @@ describe('when things happen', () => {
   it('makes the invoice of a renewal a week before', () => {
     expect(renewalIsDue(at('2027-02-01'), at('2027-01-25'))).toBe(true);
     expect(renewalIsDue(at('2027-02-01'), at('2027-01-24'))).toBe(false);
+  });
+});
+
+describe('a trial without an end (ADR-027)', () => {
+  it('is that of a development store, and no other subscription', () => {
+    const over = new Date('2026-12-29T00:00:00.000Z');
+    expect(hasEndlessTrial({ status: 'trialing', trialEndsAt: null })).toBe(true);
+    expect(hasEndlessTrial({ status: 'trialing', trialEndsAt: over })).toBe(false);
+    expect(hasEndlessTrial({ status: 'active', trialEndsAt: null })).toBe(false);
   });
 });

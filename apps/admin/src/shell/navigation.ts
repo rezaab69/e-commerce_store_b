@@ -2,7 +2,7 @@
 // an entry the user's role does not allow is not shown; one their plan does not include is shown,
 // marked, with an upgrade path at the point of use (UX §5 "Plan limits"); one behind a flag that
 // is off is not shown. Entries join with the work packages that build their screens.
-import type { FeatureKey, Permission } from '@sb/contracts';
+import { API_TOKEN_PERMISSIONS, type FeatureKey, type Permission } from '@sb/contracts';
 
 import type { MeStore } from '../api.ts';
 
@@ -54,7 +54,14 @@ type NavigationLabel =
   | 'settingsTracking'
   | 'settingsAuditLog'
   | 'settingsApiTokens'
-  | 'settingsWebhooks';
+  | 'settingsWebhooks'
+  | 'settingsApps';
+
+/**
+ * What lets somebody open an app at all: an app is open to those who may do all that it may (P8-WP3),
+ * and to see the store's name is nothing an app is made for.
+ */
+const OPENS_AN_APP = API_TOKEN_PERMISSIONS.filter((permission) => permission !== 'store:read');
 
 export type NavigationPath =
   | '/stores/$storeId'
@@ -98,7 +105,8 @@ export type NavigationPath =
   | '/stores/$storeId/settings/tracking'
   | '/stores/$storeId/settings/audit-log'
   | '/stores/$storeId/settings/api-tokens'
-  | '/stores/$storeId/settings/webhooks';
+  | '/stores/$storeId/settings/webhooks'
+  | '/stores/$storeId/settings/apps';
 
 export interface NavigationEntry {
   readonly label: NavigationLabel;
@@ -309,6 +317,11 @@ const NAVIGATION: readonly NavigationEntry[] = [
         label: 'settingsAuditLog',
         to: '/stores/$storeId/settings/audit-log',
         permission: 'audit:read',
+      },
+      {
+        label: 'settingsApps',
+        to: '/stores/$storeId/settings/apps',
+        permission: OPENS_AN_APP,
       },
       {
         label: 'settingsApiTokens',

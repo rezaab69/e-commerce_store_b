@@ -15,6 +15,7 @@ import {
 } from '@sb/core';
 
 import type { ControlTransaction } from '../../../runtime/database/control-transaction.ts';
+import { hasEndlessTrial } from '../domain/subscription.ts';
 import { extendedTrialEnd } from '../domain/trial.ts';
 import type { BillingLedger } from './billing-ports.ts';
 
@@ -72,7 +73,11 @@ export class StaffBilling {
     return this.#ledger.transaction(async (records) => {
       const subscription = await records.subscriptions.find(storeId, { lock: true });
       if (subscription === null) return err(notFoundError('Store'));
-      if (subscription.status === 'active' || subscription.periodEnd !== null) {
+      if (
+        subscription.status === 'active' ||
+        subscription.periodEnd !== null ||
+        hasEndlessTrial(subscription)
+      ) {
         return err(NOT_ON_TRIAL);
       }
       const now = this.#clock.now();

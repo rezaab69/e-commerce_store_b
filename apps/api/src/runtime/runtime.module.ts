@@ -7,6 +7,7 @@ import type { Logger } from 'pino';
 
 import type { ApiEnv } from '../env.ts';
 import { LocalKeyManagement, SecretBox } from './security/key-management.ts';
+import { ProgramAccess } from './tenant/program-access.ts';
 import { API_ENV, CLOCK, ERROR_REPORTER, ID_GENERATOR, LOGGER, SECRET_BOX } from './tokens.ts';
 
 /**
@@ -30,13 +31,14 @@ export class RuntimeModule {
         { provide: ERROR_REPORTER, useValue: errors },
         { provide: CLOCK, useValue: systemClock },
         { provide: ID_GENERATOR, useValue: createUuidV7Generator() },
+        ProgramAccess,
         {
           provide: SECRET_BOX,
           useFactory: () =>
             new SecretBox(new LocalKeyManagement(parseKeyRing(env.CREDENTIAL_KEYS))),
         },
       ],
-      exports: [API_ENV, LOGGER, ERROR_REPORTER, CLOCK, ID_GENERATOR, SECRET_BOX],
+      exports: [API_ENV, LOGGER, ERROR_REPORTER, CLOCK, ID_GENERATOR, SECRET_BOX, ProgramAccess],
     };
   }
 }

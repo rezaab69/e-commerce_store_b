@@ -2,6 +2,11 @@
 
 What changed in the APIs and the SDK, the newest first.
 
+## 29 December 2026
+
+- **New:** apps, which stores install with OAuth 2.0 and PKCE, with events of their own and a page inside the admin. See [Apps](apps).
+- **New:** partner profiles, and free development stores to build in. A store says with `isDevelopment` whether it is one.
+
 ## 28 December 2026
 
 The Admin API is open to programs of merchants, and tells them what happens.

@@ -135,8 +135,8 @@ Each module owns its tables, exposes a public interface, and publishes events. *
 | `analytics` | Data | Event ingestion, rollups, reports, records of cookie consent | — |
 | `storefront` | Both | The Storefront API's reading routes: publishable keys (control), which credential reaches which store, and the answers put together from the modules below ([ADR-020](../adr/0020-storefront-api-module.md)); the invalidation worker of the storefront's caches (P3-WP9) | — |
 | `bulk` | Data | Background import and export jobs; reaches products, media and stock only through the catalog, media and inventory modules' public interfaces, and the audit log through the audit module's | `bulk_job.finished` (planned) |
-| `apps` | Data | API tokens of a store, their admission and usage (P8-WP1); OAuth apps come with P8-WP3 | — |
-| `webhooks` | Data | Outbound webhooks of a store: subscriptions, signed deliveries, their log and replay (P8-WP2) | — |
+| `apps` | Both | Programs that stores let in: API tokens, their admission and usage (P8-WP1); apps of organizations (control), their consent, installations, OAuth tokens and pages in the admin (P8-WP3) | `app.*` |
+| `webhooks` | Data | Outbound webhooks of a store: subscriptions, signed deliveries, their log and replay (P8-WP2); the events of installed apps (P8-WP3) | — |
 
 A module publishes an event only when something consumes it. The "Publishes" column is kept identical to the event catalog in [API design §11.2](04-api-design.md#112-event-catalog-v1).
 
@@ -363,7 +363,7 @@ A job definition may carry a schedule: a cron pattern in UTC. Every worker regis
 - `scheduled.product_feeds` (hourly at :25): a job for each store on the `bulk` queue makes the product feeds that are on and six hours old (P6-WP5).
 - `scheduled.held_payments` (hourly at :15): a job for each store reminds staff of payments whose hold ends within a day, and follows those the provider gave back (P6-WP7).
 - `scheduled.publish_products` (every ten minutes): a job for each store publishes its drafts whose `publish_at` has come (P6-WP8).
-- `scheduled.webhooks_resume` (every ten minutes): a job for each store asks again for the webhook deliveries that are late by more than a minute (P8-WP2).
+- `scheduled.webhooks_resume` (every ten minutes): a job for each store asks again for the webhook deliveries that are late by more than a minute (P8-WP2), and removes the webhooks of apps that were uninstalled three days before (P8-WP3).
 - `scheduled.review_requests` (daily at 09:20 UTC): a job for each store asks the shoppers of orders that were sent some days ago for a review, where the store asks (P6-WP8).
 - `scheduled.low_stock` (hourly at :05): a job for each store in which it is eight in the morning finds what fell to its threshold since the day before (P6-WP8).
 - `scheduled.consent_cleanup` (daily at 04:10 UTC): a job for each store deletes its records of consent of more than two years ago (security §9).

@@ -91,6 +91,7 @@ export class Webhooks {
       name: request.name,
       url: request.url,
       topics: inOrder(request.topics),
+      appInstallationId: null,
       secret: await vault.seal(id, secret),
       previousSecret: null,
       disabledReason: null,
@@ -116,7 +117,7 @@ export class Webhooks {
     },
   ): Outcome<WebhookRecord> {
     const webhooks = this.#deps.webhooks();
-    const webhook = await webhooks.findForUpdate(id);
+    const webhook = ownOnly(await webhooks.findForUpdate(id));
     if (webhook === null) return err(NOT_FOUND);
     const moves = request.url !== undefined && request.url !== webhook.url;
     if (moves && !this.#deps.isAllowedUrl(request.url)) return err(BAD_URL);
@@ -147,7 +148,7 @@ export class Webhooks {
   async rotateSecret(id: Uuid, manager: WebhookManager): Outcome<WebhookWithSecret> {
     const { clock, vault } = this.#deps;
     const webhooks = this.#deps.webhooks();
-    const webhook = await webhooks.findForUpdate(id);
+    const webhook = ownOnly(await webhooks.findForUpdate(id));
     if (webhook === null) return err(NOT_FOUND);
     const allowed = mayRead(manager, webhook.topics);
     if (!allowed.ok) return allowed;
@@ -156,7 +157,10 @@ export class Webhooks {
     const rotated: WebhookRecord = {
       ...webhook,
       secret: await vault.seal(id, secret),
-      previousSecret: { ...webhook.secret, until: new Date(now.getTime() + OVERLAP_MS) },
+      previousSecret: webhook.secret && {
+        ...webhook.secret,
+        until: new Date(now.getTime() + OVERLAP_MS),
+      },
       updatedAt: now,
     };
     await webhooks.update(rotated);
@@ -166,7 +170,7 @@ export class Webhooks {
   /** Answers the name of the webhook that is gone, for the audit log. */
   async delete(id: Uuid): Outcome<{ readonly name: string }> {
     const webhooks = this.#deps.webhooks();
-    const webhook = await webhooks.findForUpdate(id);
+    const webhook = ownOnly(await webhooks.findForUpdate(id));
     if (webhook === null) return err(NOT_FOUND);
     await webhooks.delete(id);
     return ok({ name: webhook.name });
@@ -187,7 +191,7 @@ export class Webhooks {
   }
 
   async deliveries(id: Uuid, query: DeliveryQuery): Outcome<readonly DeliveryRecord[]> {
-    if ((await this.#deps.webhooks().find(id)) === null) return err(NOT_FOUND);
+    if (ownOnly(await this.#deps.webhooks().find(id)) === null) return err(NOT_FOUND);
     return ok(await this.#deps.deliveries().list(id, query));
   }
 
@@ -207,6 +211,7 @@ export class Webhooks {
   }
 
   async #delivery(id: Uuid, deliveryId: Uuid): Outcome<DeliveryRecord> {
+    if (ownOnly(await this.#deps.webhooks().find(id)) === null) return err(DELIVERY_NOT_FOUND);
     const delivery = await this.#deps.deliveries().find(id, deliveryId);
     return delivery === null ? err(DELIVERY_NOT_FOUND) : ok(delivery);
   }
@@ -215,7 +220,7 @@ export class Webhooks {
     id: Uuid,
     event: Pick<DeliveryRecord, 'eventId' | 'topic' | 'payload'> & { readonly replayOf?: Uuid },
   ): Outcome<DeliveryRecord> {
-    const webhook = await this.#deps.webhooks().findForUpdate(id);
+    const webhook = ownOnly(await this.#deps.webhooks().findForUpdate(id));
     if (webhook === null) return err(NOT_FOUND);
     if (webhook.disabledReason !== null) return err(SWITCHED_OFF);
     const delivery = newDelivery(this.#deps, id, event);
@@ -224,6 +229,10 @@ export class Webhooks {
     return ok(delivery);
   }
 }
+
+/** Those of apps are their makers' affair, and unknown here. */
+const ownOnly = (webhook: WebhookRecord | null): WebhookRecord | null =>
+  webhook?.appInstallationId === null ? webhook : null;
 
 function mayRead(
   { permissions }: WebhookManager,

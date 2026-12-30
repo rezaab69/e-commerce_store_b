@@ -121,6 +121,7 @@ export function storeOfMe(overrides: Partial<MeStore> = {}): MeStore {
     status: 'trial',
     suspendedBy: null,
     deletesAt: null,
+    isDevelopment: false,
     needsMfa: false,
     role: OWNER,
     permissions: [...OWNER_PERMISSIONS],
@@ -183,6 +184,7 @@ export const STORE: Answer<'getStore'> = {
   launchedAt: null,
   suspendedBy: null,
   deletesAt: null,
+  isDevelopment: false,
 };
 
 export const MENU: Answer<'getMenu'> = {

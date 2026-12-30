@@ -20,6 +20,7 @@ Other modules import only `index.ts`. These rules are engineering standards §4,
 | An address that fails | `application/retries.ts`, `application/sending.ts` | 13 attempts in 48 hours, then `failed`. Nothing but failures for seven days switches the webhook off and records `webhook.disabled`; the `tenancy` module writes to the owners                                          |
 | Private addresses    | `runtime/security/outbound-fetcher.ts`   | The form of an address is checked when it is saved, and where it leads at every delivery                                                                                                                                     |
 | A queue that is down | `ResumeDeliveries`                       | What is due is in the table; every ten minutes a job for each store asks again for what is late                                                                                                                             |
+| Installed apps | `application/app-webhooks.ts`, `interface/app-webhooks.subscriber.ts` | A row for each installation, which merchants do not see. Address, topics and secrets are asked of the `apps` module each time. `app.uninstalled` is the last delivery; three days later the row goes |
 
 Adding a topic: add its event to `WEBHOOK_TOPICS` in `packages/contracts`, with the permission its data needs, and its name to `admin.webhooks.topicNames` in every language.
 

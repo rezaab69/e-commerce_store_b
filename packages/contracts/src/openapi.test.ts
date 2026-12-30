@@ -298,6 +298,7 @@ describe('buildOpenApiDocuments', { timeout: 30_000 }, () => {
       'storefront',
       'platform',
       'webhooks',
+      'oauth',
     ]);
   });
 });

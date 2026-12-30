@@ -196,6 +196,7 @@ export const Me = z
         status: z.enum(STORE_STATUSES),
         suspendedBy: StoreSuspendedBy,
         deletesAt: StoreDeletesAt,
+        isDevelopment: z.boolean().meta({ description: 'A partner’s store to build in.' }),
         needsMfa: z.boolean().meta({
           description:
             'Its organization requires a second factor that this account lacks: everything of the ' +

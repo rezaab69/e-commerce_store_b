@@ -95,6 +95,7 @@ describe('the tenancy and domains tables (data model §3, §7)', () => {
     expect(getTableConfig(stores).checks.map(({ name }) => name)).toEqual([
       'stores_status_check',
       'stores_suspended_by_check',
+      'stores_development_check',
       'stores_deleted_at_check',
     ]);
     expect(getTableConfig(domains).checks.map(({ name }) => name)).toEqual([

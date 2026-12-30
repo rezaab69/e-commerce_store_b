@@ -61,8 +61,23 @@ describe('the create-store wizard', { timeout: 60_000 }, () => {
         currencyCode: 'EUR',
         timezone: 'Europe/Berlin',
         defaultLocale: expect.any(String) as unknown,
+        isDevelopment: false,
       },
       idempotencyKey: expect.any(String) as unknown,
+    });
+  });
+
+  it('creates a partner’s development store, whatever the plan’s limit (P8.3.4)', async () => {
+    const api = fakeApi({
+      createStore: () => Promise.resolve({ ...STORE, id: NEW_STORE, isDevelopment: true }),
+    });
+    const { user } = renderAdmin(`/stores/new?development=${IDS.organization}`, api);
+    expect(await screen.findByRole('heading', { name: 'Create a development store' })).toBeTruthy();
+    await fillWizard(user);
+    await user.click(screen.getByRole('button', { name: 'Create store' }));
+
+    await waitFor(() => {
+      expect(api.createStore.mock.lastCall?.[0].body.isDevelopment).toBe(true);
     });
   });
 
