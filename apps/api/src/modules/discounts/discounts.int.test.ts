@@ -492,7 +492,7 @@ describe('simultaneous uses (P4.5.3, DSC-002)', () => {
   }
 
   const claim = async (code: string, of: Basket) => {
-    const claims = [{ id: await idOf(code), amount: OFF }];
+    const claims = [{ id: await idOf(code), code, amount: OFF }];
     return inUnit((redemptions) => redemptions.claim(claims, of));
   };
   const release = ({ cartId }: Basket) => inUnit((redemptions) => redemptions.release(cartId));
@@ -511,6 +511,58 @@ describe('simultaneous uses (P4.5.3, DSC-002)', () => {
     if (row === undefined) throw new Error('no discount');
     return row;
   }
+
+  it('of a unique code are one, however many bring it at once (P8.7.3, DSC-007)', async () => {
+    const discount = await created('/discounts', {
+      ...PERCENT,
+      title: 'A letter to everybody',
+      uniqueCodes: true,
+    });
+    const id = String(discount.id);
+    const batches = `/discounts/${id}/code-batches`;
+    const batch = await created(batches, { quantity: 20, prefix: 'hello' });
+    expect(batch).toMatchObject({ prefix: 'HELLO', codesCount: 20, usedCount: 0 });
+    const listOf = async () =>
+      (await admin('GET', `${batches}/${String(batch.id)}/codes`)).body.data as {
+        code: string;
+        used: boolean;
+      }[];
+    const codes = (await listOf()).map(({ code }) => code);
+    expect(new Set(codes).size).toBe(20);
+    for (const code of codes) expect(code).toMatch(/^HELLO-[2-9A-HJ-NP-Z]{10}$/);
+
+    // In a cart it reads as itself, however it was typed.
+    const cart = await cartOf({ lamp: 1 });
+    const applied = await apply(cart, codes[0]?.toLowerCase() ?? '');
+    expect(applied.status, applied.text).toBe(200);
+    expect(applied.body).toMatchObject({ discounts: [{ code: codes[0], applicable: true }] });
+
+    const decoded = decodeTypeId(ID_PREFIXES.discount, id);
+    if (!decoded.ok) throw new Error('not a discount');
+    const use = (code: string | null, of: Basket) =>
+      inUnit((redemptions) => redemptions.claim([{ id: decoded.value, code, amount: OFF }], of));
+    const [first = '', second = ''] = codes;
+    const baskets = Array.from({ length: 20 }, () => basket());
+    const results = await Promise.all(baskets.map((each) => use(first, each)));
+    expect(results.filter(({ ok }) => ok)).toHaveLength(1);
+    // The cart that has it now may bring it again; none claims the discount without a code.
+    const winner = baskets[results.findIndex(({ ok }) => ok)] ?? basket();
+    await expect(use(first, winner)).resolves.toMatchObject({ ok: true });
+    await expect(use(null, basket())).resolves.toMatchObject({ ok: false });
+    await expect(use(second, basket())).resolves.toMatchObject({ ok: true });
+    await expect(counted(id)).resolves.toEqual({ used: 2, redemptions: 2 });
+    const shown = await shop('GET', `/${cart.id}`, cart);
+    expect(JSON.stringify(shown.body.discounts)).toContain('usage_limit_reached');
+
+    // Given back, it works again; withdrawn, only the used ones stay.
+    await release(winner);
+    await expect(use(first, basket())).resolves.toMatchObject({ ok: true });
+    expect((await admin('DELETE', `${batches}/${String(batch.id)}`)).status).toBe(204);
+    expect((await listOf()).toSorted((a, b) => (a.code < b.code ? -1 : 1))).toEqual(
+      [first, second].toSorted().map((code) => ({ code, used: true })),
+    );
+    await expect(use(codes[2] ?? '', basket())).resolves.toMatchObject({ ok: false });
+  });
 
   it('never exceed the limit, over and over', async () => {
     const usageLimit = 5;
@@ -589,7 +641,7 @@ describe('simultaneous uses (P4.5.3, DSC-002)', () => {
     await expect(counted(id)).resolves.toEqual({ used: 1, redemptions: 1 });
 
     const failing = inUnit(async (redemptions) => {
-      await redemptions.claim([{ id: await idOf('TWICE'), amount: OFF }], basket());
+      await redemptions.claim([{ id: await idOf('TWICE'), code: 'TWICE', amount: OFF }], basket());
       throw new Error('the payment provider refused');
     });
     await expect(failing).rejects.toThrow('refused');

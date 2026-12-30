@@ -42,7 +42,11 @@ export async function openEditor(page: Page, info: TestInfo, prefix: string): Pr
   await page.goto(`${ADMIN_URL}/stores/${store.id}/online-store/themes`);
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await submitPastRateLimit(page, page.getByRole('button', { name: 'Sign in' }), '/auth/v1/login');
+  await submitPastRateLimit(
+    page,
+    page.getByRole('button', { name: 'Sign in', exact: true }),
+    '/auth/v1/login',
+  );
   await page.getByRole('link', { name: 'Customize' }).click();
 
   const preview = page.frameLocator('iframe[title="Preview of the store"]');

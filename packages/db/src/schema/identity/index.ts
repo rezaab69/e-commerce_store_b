@@ -4,7 +4,17 @@
 // the client holds, passwords an Argon2id hash. Timestamps have no database default: the writer
 // sets them from its injected clock (engineering standards §3).
 import { sql } from 'drizzle-orm';
-import { bigint, check, index, inet, text, timestamp, unique, uuid } from 'drizzle-orm/pg-core';
+import {
+  bigint,
+  boolean,
+  check,
+  index,
+  inet,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { bytea, citext } from '../columns.ts';
 import { platformSchema } from '../schemas.ts';
@@ -164,7 +174,13 @@ export const knownDevices = platformSchema.table(
 
 export const SIGN_IN_OUTCOMES = ['succeeded', 'wrong_password', 'wrong_code'] as const;
 
-export const SIGN_IN_METHODS = ['password', 'app_code', 'recovery_code', 'external'] as const;
+export const SIGN_IN_METHODS = [
+  'password',
+  'app_code',
+  'recovery_code',
+  'external',
+  'passkey',
+] as const;
 
 /** Sign-ins to an account, for its owner to look through; 90 days of them (security §9). */
 export const signIns = platformSchema.table(
@@ -186,7 +202,39 @@ export const signIns = platformSchema.table(
     check('sign_ins_outcome_check', sql`outcome in ('succeeded', 'wrong_password', 'wrong_code')`),
     check(
       'sign_ins_method_check',
-      sql`method in ('password', 'app_code', 'recovery_code', 'external')`,
+      sql`method in ('password', 'app_code', 'recovery_code', 'external', 'passkey')`,
     ),
   ],
+);
+
+/** Passkeys (IDN-011; P8.7.2): the public half of a key that a person's device holds. */
+export const passkeys = platformSchema.table(
+  'passkeys',
+  {
+    id: uuid().primaryKey(),
+    userId: uuid()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    credentialId: text().notNull().unique('passkeys_credential_id_key'),
+    publicKey: bytea().notNull(),
+    counter: bigint({ mode: 'number' }).notNull(),
+    transports: text().array().notNull(),
+    name: text().notNull(),
+    isSynced: boolean().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    lastUsedAt: timestamp({ withTimezone: true }),
+  },
+  (table) => [index('passkeys_user_id_idx').on(table.userId)],
+);
+
+/** What a passkey has to sign, once and within minutes; used ones are deleted. */
+export const passkeyChallenges = platformSchema.table(
+  'passkey_challenges',
+  {
+    challengeHash: text().primaryKey(),
+    purpose: text({ enum: ['create', 'prove'] }).notNull(),
+    userId: uuid().references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [index('passkey_challenges_expires_at_idx').on(table.expiresAt)],
 );

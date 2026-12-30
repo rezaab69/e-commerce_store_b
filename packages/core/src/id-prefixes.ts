@@ -13,6 +13,8 @@ export const ID_PREFIXES = Object.freeze({
   signIn: 'sin',
   /** An account at an external identity provider (`platform.user_identities`). */
   externalAccount: 'xac',
+  passkey: 'pky',
+  discountCodeBatch: 'dcb',
   /** A visit of platform staff to a store's admin (`platform.impersonations`). */
   impersonation: 'imp',
   /** Something reported about a store (`platform.abuse_reports`). */
@@ -44,6 +46,7 @@ export const ID_PREFIXES = Object.freeze({
   /** A payment method a store has set up (`tenant.payment_provider_configs`). */
   paymentProvider: 'pm',
   paymentSession: 'ps',
+  paymentDispute: 'pdp',
   order: 'ord',
   orderLine: 'ol',
   orderEvent: 'oev',
@@ -82,6 +85,7 @@ export const ID_PREFIXES = Object.freeze({
   menu: 'menu',
   menuItem: 'mi',
   policy: 'pol',
+  savedView: 'view',
   bulkJob: 'job',
   event: 'evt',
   shippingZone: 'sz',

@@ -266,6 +266,19 @@ export function orderBody(view: OrderView, images: ReadonlyMap<Uuid, MediaView>)
           : transaction.providerRef,
       processedAt: transaction.processedAt.toISOString(),
     })),
+    risk: view.risk === null ? null : { level: view.risk.level, reasons: [...view.risk.reasons] },
+    disputes: view.disputes.map((dispute) => ({
+      id: encodeTypeId(ID_PREFIXES.paymentDispute, dispute.id),
+      status: dispute.status,
+      reason: dispute.reason,
+      amount: { amount: dispute.amount.amount, currency: dispute.amount.currency },
+      provider: dispute.provider,
+      byHand: dispute.providerRef === null,
+      respondBy: dispute.respondBy?.toISOString() ?? null,
+      openedAt: dispute.openedAt.toISOString(),
+      updatedAt: dispute.updatedAt.toISOString(),
+      closedAt: dispute.closedAt?.toISOString() ?? null,
+    })),
     fulfillments: view.fulfillments.map((fulfillment) => ({
       id: encodeTypeId(ID_PREFIXES.fulfillment, fulfillment.id),
       status: fulfillment.status,
@@ -319,6 +332,7 @@ export function orderEventBody(
   names: ReadonlyMap<Uuid, { readonly name: string }>,
 ): OrderEventBody {
   const { reason, restocked, variantIds, added, removed, units, amount, refundMethod } = data;
+  const { disputeStatus = null } = data;
   return {
     id: encodeTypeId(ID_PREFIXES.orderEvent, id),
     type,
@@ -331,6 +345,7 @@ export function orderEventBody(
       ...(removed === undefined ? {} : { removed: [...removed] }),
       ...(units === undefined ? {} : { units }),
       ...(amount === undefined ? {} : { amount: { ...amount } }),
+      disputeStatus,
       ...(refundMethod === undefined ? {} : { refundMethod }),
     },
     actor: {

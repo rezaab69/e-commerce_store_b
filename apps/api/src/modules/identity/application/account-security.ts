@@ -3,7 +3,12 @@
 import { type AppError, notFoundError, ok, type Result, type Uuid } from '@sb/core';
 
 import { SIGN_IN_HISTORY_MS } from '../domain/sessions.ts';
-import type { ExternalAccount, IdentityDependencies, SignInRecord } from './ports.ts';
+import type {
+  ExternalAccount,
+  IdentityDependencies,
+  SignInRecord,
+  StoredPasskey,
+} from './ports.ts';
 import { recentProof } from './second-factor.ts';
 import type { Authenticated } from './sessions.ts';
 
@@ -13,6 +18,7 @@ export interface AccountSecurity {
   readonly enabledAt: Date | null;
   readonly recoveryCodesLeft: number;
   readonly externalAccounts: readonly ExternalAccount[];
+  readonly passkeys: readonly StoredPasskey[];
 }
 
 export class GetAccountSecurity {
@@ -23,12 +29,13 @@ export class GetAccountSecurity {
   }
 
   execute({ user }: Authenticated): Promise<AccountSecurity> {
-    return this.#deps.store.transaction(async ({ secondFactors, externalAccounts }) => {
+    return this.#deps.store.transaction(async ({ secondFactors, externalAccounts, passkeys }) => {
       const enabledAt = (await secondFactors.find(user.id))?.confirmedAt ?? null;
       return {
         enabledAt,
         recoveryCodesLeft: enabledAt === null ? 0 : await secondFactors.recoveryCodesLeft(user.id),
         externalAccounts: await externalAccounts.listFor(user.id),
+        passkeys: await passkeys.listFor(user.id),
       };
     });
   }

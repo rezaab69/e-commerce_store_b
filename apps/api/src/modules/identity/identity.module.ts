@@ -44,6 +44,7 @@ import { PostgresIdentityStore } from './infrastructure/postgres-identity-store.
 import { RandomSecretTokens } from '../../runtime/security/secret-tokens.ts';
 import { oncePerMinute } from '../../runtime/logging/throttled-report.ts';
 import { ValkeyAttemptLimiter } from './infrastructure/valkey-attempt-limiter.ts';
+import { WebAuthnCeremonies } from './infrastructure/webauthn-ceremonies.ts';
 import { AccountEmailProcessor } from './interface/account-email.processor.ts';
 import { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 import { IdentityAccounts } from './interface/accounts.ts';
@@ -77,6 +78,10 @@ function sharedDependencies(
     bot: new NoopBotChallenge(),
     tokens: new RandomSecretTokens(),
     vault,
+    ceremonies: new WebAuthnCeremonies(
+      env.ADMIN_URL,
+      MESSAGES[SOURCE_LOCALE].admin.shell.productName,
+    ),
     merchantLog: new UnitOfWorkMerchantLog(units),
     productName: MESSAGES[SOURCE_LOCALE].admin.shell.productName,
     links: adminAccountLinks(env.ADMIN_URL),

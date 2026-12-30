@@ -73,7 +73,7 @@ test.describe.serial('online store', () => {
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await submitPastRateLimit(
       page,
-      page.getByRole('button', { name: 'Sign in' }),
+      page.getByRole('button', { name: 'Sign in', exact: true }),
       '/auth/v1/login',
     );
 

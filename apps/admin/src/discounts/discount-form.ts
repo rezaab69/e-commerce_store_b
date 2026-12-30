@@ -32,8 +32,8 @@ export interface DiscountTargetItem {
 type Scope = Discount['target']['type'];
 
 export interface DiscountValues {
-  /** Whether shoppers enter a code, or it applies by itself (DSC-003). */
-  readonly method: 'code' | 'automatic';
+  /** Whether shoppers enter its code, or one of many (DSC-007), or it applies by itself (DSC-003). */
+  readonly method: 'code' | 'unique_codes' | 'automatic';
   readonly code: string;
   readonly title: string;
   readonly enabled: boolean;
@@ -109,7 +109,12 @@ export function discountValues(
   const combines = (kind: (typeof DISCOUNT_CLASSES)[number]) =>
     discount?.combinesWith.includes(kind) ?? false;
   return {
-    method: discount?.automatic === true ? 'automatic' : 'code',
+    method:
+      discount?.uniqueCodes === true
+        ? 'unique_codes'
+        : discount?.automatic === true
+          ? 'automatic'
+          : 'code',
     code: discount?.code ?? '',
     title: discount?.title ?? '',
     enabled: discount?.enabled ?? true,
@@ -216,12 +221,15 @@ export function discountBody(
   const startsAt = date('startsAt');
   const isAutomatic = values.method === 'automatic';
   // The contract takes a discount without a code for an automatic one; here one was asked for.
-  if (!isAutomatic && isBlank(values.code)) refuse('code', 'too_small');
-  if (isAutomatic && isBlank(values.title)) refuse('title', 'required');
+  const hasCode = values.method === 'code';
+  if (hasCode && isBlank(values.code)) refuse('code', 'too_small');
+  if (!hasCode && isBlank(values.title)) refuse('title', 'required');
   const priority = isBlank(values.priority) ? '0' : parseDecimalInput(values.priority, locale, 0);
   if (priority === null) refuse('priority', 'invalid_number');
   const request = {
-    code: isAutomatic ? '' : values.code,
+    code: hasCode ? values.code : '',
+    // Said once, when it is made.
+    ...(before === null ? { uniqueCodes: values.method === 'unique_codes' } : {}),
     title: values.title,
     enabled: values.enabled,
     value: value(),

@@ -2,7 +2,15 @@
 // hardened outbound fetcher (security §6.5), the store's currency from the registry, and the
 // catalog, media and inventory modules through their public interfaces.
 import { MEDIA_MAX_BYTES } from '@sb/contracts';
-import { currencyExponent, err, isCurrencyCode, ok, type Result, type Uuid } from '@sb/core';
+import {
+  type CurrencyCode,
+  currencyExponent,
+  err,
+  isCurrencyCode,
+  ok,
+  type Result,
+  type Uuid,
+} from '@sb/core';
 
 import { OutboundFetcher, OutboundRefused } from '../../../runtime/security/outbound-fetcher.ts';
 import type { S3ObjectStorage } from '../../../runtime/storage/s3-object-storage.ts';
@@ -81,10 +89,14 @@ export class RegistryStoreCurrency implements StoreCurrency {
     this.#stores = stores;
   }
 
-  async exponentOf(storeId: Uuid): Promise<number> {
+  async of(storeId: Uuid): Promise<CurrencyCode> {
     const code = await this.#stores.currencyOf(storeId);
     if (code === null || !isCurrencyCode(code)) throw new Error(`Store ${storeId} has no currency`);
-    return currencyExponent(code);
+    return code;
+  }
+
+  async exponentOf(storeId: Uuid): Promise<number> {
+    return currencyExponent(await this.of(storeId));
   }
 }
 

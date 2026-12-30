@@ -117,6 +117,25 @@ describe('an order as its merchant sees it (P4.8.4)', () => {
     expect(
       orderEventBody({ ...entry, actor: { type: 'system', id: null } }, names).actor.name,
     ).toBeNull();
+    expect(body.data.disputeStatus).toBeNull();
+  });
+
+  it('tells in the timeline how a dispute stands (PAY-010)', () => {
+    const amount = { amount: 2_000, currency: 'EUR' as const };
+    const body = orderEventBody(
+      {
+        id: '0193a9c4-1a2b-7c3d-8e4f-0000000000e2' as Uuid,
+        type: 'dispute_changed',
+        message: null,
+        data: { disputeStatus: 'won', amount },
+        actor: { type: 'system', id: null },
+        createdAt: new Date('2026-12-22T10:00:00.000Z'),
+      },
+      new Map(),
+    );
+
+    expect(OrderEvent.parse(body)).toEqual(body);
+    expect(body.data).toEqual({ disputeStatus: 'won', amount });
   });
 });
 

@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { AuthenticatorSection } from '../../../account/authenticator.tsx';
+import { PasskeysSection } from '../../../account/passkeys.tsx';
 import { PreferencesSection } from '../../../account/preferences.tsx';
 import { ExternalAccountsSection } from '../../../account/external-accounts.tsx';
 import { SessionsSection, SignInsSection } from '../../../account/sessions.tsx';
@@ -24,6 +25,7 @@ function AccountSecurityPage(): JSX.Element {
         <PageHeader title={t('title')} description={me.user.email} />
         <PreferencesSection api={api} />
         <AuthenticatorSection api={api} />
+        <PasskeysSection api={api} />
         <ExternalAccountsSection api={api} />
         <SessionsSection api={api} />
         <SignInsSection api={api} />

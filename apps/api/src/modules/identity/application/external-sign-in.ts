@@ -131,7 +131,7 @@ export class ExternalSignIn {
     { invited, passwordHash }: { readonly invited: boolean; readonly passwordHash: string },
   ): Promise<Result<User, AppError>> {
     const { clock, ids, locales } = this.#deps;
-    const { users, externalAccounts, sessions, secondFactors, audit } = repositories;
+    const { users, externalAccounts, passkeys, sessions, secondFactors, audit } = repositories;
     const linked = await externalAccounts.find(profile.issuer, profile.subject);
     if (linked !== null) {
       const user = await users.findById(linked.userId);
@@ -164,6 +164,7 @@ export class ExternalSignIn {
       await users.setPasswordHash(account.id, passwordHash, now);
       await sessions.revokeAll(account.id, now);
       await secondFactors.remove(account.id);
+      await passkeys.removeAll(account.id);
     }
     await users.markEmailVerified(account.id, now);
     await externalAccounts.link({

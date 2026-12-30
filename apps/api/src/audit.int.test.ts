@@ -409,6 +409,25 @@ function createCode(code: string): Promise<Reply> {
   return as(merchant.cookie)('POST', storePath('/discounts'), { code, value });
 }
 
+/** A batch of unique codes of a fresh discount. */
+async function createCodes(): Promise<{ reply: Reply; path: string }> {
+  const value = { kind: 'percentage', percentageBps: 1_000 };
+  const discount = await as(merchant.cookie)('POST', storePath('/discounts'), {
+    title: 'Audited letter',
+    uniqueCodes: true,
+    value,
+  });
+  const batches = storePath(`/discounts/${String(discount.body.id)}/code-batches`);
+  const reply = await as(merchant.cookie)('POST', batches, { quantity: 2 });
+  return { reply, path: `${batches}/${String(reply.body.id)}` };
+}
+
+async function createOwnRole(name: string): Promise<{ reply: Reply; path: string }> {
+  const roles = storePath('/roles');
+  const reply = await as(merchant.cookie)('POST', roles, { name, permissions: ['orders:read'] });
+  return { reply, path: `${roles}/${String(reply.body.id)}` };
+}
+
 async function createPaymentMethod(provider: string): Promise<{ reply: Reply; path: string }> {
   const providers = storePath('/payments/providers');
   const reply = await as(merchant.cookie)('POST', providers, {
@@ -470,6 +489,23 @@ async function shippableOrder(): Promise<{ readonly order: string; readonly line
   const [line] = rows;
   if (line === undefined) throw new Error(order);
   return { order, lineId: encodeTypeId('ol', line.id) };
+}
+
+const createSavedView = (): Promise<Reply> =>
+  as(merchant.cookie)('POST', storePath('/saved-views'), {
+    list: 'products',
+    name: `Audited ${randomUUID()}`,
+    query: { q: 'Private' },
+  });
+
+const AUDITED_DISPUTE = { reason: 'other', amount: { amount: 100 } };
+
+/** An order whose money came in: only such a payment can be disputed. */
+async function receivedOrder(): Promise<string> {
+  const order = await auditedOrder({ paid: false });
+  const received = await actOnOrder('mark-paid', undefined, order);
+  expect(received.status, received.text).toBe(200);
+  return order;
 }
 
 async function actOnOrder(
@@ -828,6 +864,12 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
       headers: { 'if-match': `"${String(body.version)}"` },
     });
   },
+  createDiscountCodes: async () => (await createCodes()).reply,
+  withdrawDiscountCodes: async () => as(merchant.cookie)('DELETE', (await createCodes()).path),
+  createRole: async () => (await createOwnRole('Audited 1')).reply,
+  updateRole: async () =>
+    as(merchant.cookie)('PATCH', (await createOwnRole('Audited 2')).path, { name: 'Audited 3' }),
+  deleteRole: async () => as(merchant.cookie)('DELETE', (await createOwnRole('Audited 4')).path),
   createPaymentProvider: async () => (await createPaymentMethod('cash_on_delivery')).reply,
   updatePaymentProvider: async () =>
     as(merchant.cookie)('PATCH', (await createPaymentMethod('bank_transfer')).path, {
@@ -872,6 +914,22 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     await actOnOrder('mark-paid', undefined, order);
     const refund = { amount: { amount: 100 }, method: 'manual', reason: 'other', note: 'Private' };
     return actOnOrder('refunds', refund, order);
+  },
+  createSavedView: () => createSavedView(),
+  deleteSavedView: async () => {
+    const { body } = await createSavedView();
+    return as(merchant.cookie)('DELETE', storePath(`/saved-views/${String(body.id)}`));
+  },
+  recordOrderDispute: () => actOnOrder('disputes', AUDITED_DISPUTE, receivedOrder()),
+  updateOrderDispute: async () => {
+    const order = await receivedOrder();
+    const { body } = await actOnOrder('disputes', AUDITED_DISPUTE, order);
+    const [dispute] = body.disputes as { id: string }[];
+    return as(merchant.cookie)(
+      'PATCH',
+      storePath(`/orders/${order}/disputes/${String(dispute?.id)}`),
+      { status: 'lost' },
+    );
   },
   createPublishableKey: () => createKey(),
   deletePublishableKey: async () => {

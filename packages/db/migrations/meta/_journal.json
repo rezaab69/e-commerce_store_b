@@ -491,6 +491,55 @@
       "when": 1798543163642,
       "tag": "0069_app_extensions",
       "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1798548315786,
+      "tag": "0070_custom_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1798548345715,
+      "tag": "0071_passkeys",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1798548350579,
+      "tag": "0072_discount_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798548392328,
+      "tag": "0073_roles_name_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798548478558,
+      "tag": "0074_passkey_sign_ins",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798551670784,
+      "tag": "0075_order_disputes",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798553051138,
+      "tag": "0076_product_edits",
+      "breakpoints": true
     }
   ]
 }

@@ -145,3 +145,4 @@ catalog:
   meilisearch: 0.64.2
   jose: 6.3.1
   uqr: 0.1.3
+  '@simplewebauthn/server': 14.2.1

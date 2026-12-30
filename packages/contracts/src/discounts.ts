@@ -223,12 +223,16 @@ const editable = {
     }),
 };
 
+const uniqueCodesDescription =
+  'It has no code of its own: each code of its batches gives it once (`createDiscountCodes`).';
+
 export const Discount = z
   .object({
     id: DiscountId,
     ...editable,
     code: z.string().meta({ description: 'Empty for an automatic discount.' }),
     automatic: z.boolean(),
+    uniqueCodes: z.boolean().meta({ description: uniqueCodesDescription }),
     buyXGetY: BuyXGetY.nullable().meta({ description: offerDescription }),
     target: DiscountTarget,
     eligibility: DiscountEligibility,
@@ -291,6 +295,12 @@ export const createDiscount = defineRoute({
       code: editable.code.default(''),
       title: editable.title.default(''),
       buyXGetY: BuyXGetYInput.nullable().default(null).meta({ description: offerDescription }),
+      uniqueCodes: z
+        .boolean()
+        .default(false)
+        .meta({
+          description: `${uniqueCodesDescription} It then needs a title, and stays that way.`,
+        }),
       priority: editable.priority.default(0),
       combinesWith: editable.combinesWith.default([]),
       eligibility: DiscountEligibilityInput.default({ type: 'everyone' }),
@@ -368,6 +378,112 @@ export const deleteDiscount = defineRoute({
   responses: { 204: null, ...refusals, 409: Problem, 412: versionConflictOf(Discount) },
 });
 
+/** Of one batch, and of all batches of a discount. */
+export const DISCOUNT_CODES_PER_BATCH_MAX = 5_000;
+export const DISCOUNT_CODES_MAX = 100_000;
+/** The random part of a code: no letter or digit that is easily taken for another. */
+export const DISCOUNT_CODE_RANDOM_LENGTH = 10;
+
+const DiscountCodeBatchId = typeIdSchema('discountCodeBatch');
+
+const DiscountCodeBatch = z
+  .object({
+    id: DiscountCodeBatchId,
+    prefix: z.string(),
+    codesCount: z.int().nonnegative(),
+    usedCount: z.int().nonnegative(),
+    createdAt: Timestamp,
+  })
+  .meta({ id: 'DiscountCodeBatch' });
+
+const BATCHES_PATH = `${DISCOUNT_PATH}/code-batches`;
+const batchParams = z.object({
+  storeId: StoreId,
+  discountId: DiscountId,
+  batchId: DiscountCodeBatchId,
+});
+
+export const CreateDiscountCodesRequest = z
+  .strictObject({
+    quantity: z.int().min(1).max(DISCOUNT_CODES_PER_BATCH_MAX),
+    prefix: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .max(20)
+      .regex(/^[A-Z0-9]*$/, { error: 'Use letters and digits.' })
+      .default('')
+      .meta({ description: 'What each code begins with, such as `WELCOME`; may be empty.' }),
+  })
+  .meta({ id: 'CreateDiscountCodesRequest' });
+
+export const createDiscountCodes = defineRoute({
+  operationId: 'createDiscountCodes',
+  surface: 'admin',
+  method: 'POST',
+  path: BATCHES_PATH,
+  summary: 'Generate unique discount codes',
+  description:
+    'Of a discount with `uniqueCodes`. Each code is random and works for one order. 409 for ' +
+    `another discount, and beyond ${String(DISCOUNT_CODES_MAX)} codes of one discount.`,
+  tags,
+  permission: 'discounts:write',
+  audit: 'discount.codes_generated',
+  params: discountParams,
+  body: CreateDiscountCodesRequest,
+  responses: { 201: DiscountCodeBatch, ...refusals, 409: Problem, 422: Problem },
+});
+
+export const listDiscountCodeBatches = defineRoute({
+  operationId: 'listDiscountCodeBatches',
+  surface: 'admin',
+  method: 'GET',
+  path: BATCHES_PATH,
+  summary: 'List the batches of unique codes of a discount',
+  description: 'Newest first; all of them.',
+  tags,
+  permission: 'discounts:read',
+  params: discountParams,
+  responses: { 200: z.object({ data: z.array(DiscountCodeBatch) }), ...refusals },
+});
+
+export const listDiscountCodes = defineRoute({
+  operationId: 'listDiscountCodes',
+  surface: 'admin',
+  method: 'GET',
+  path: `${BATCHES_PATH}/{batchId}/codes`,
+  summary: 'Get every code of a batch',
+  description: 'Not paged: a batch has a limit.',
+  tags,
+  permission: 'discounts:read',
+  params: batchParams,
+  responses: {
+    200: z.object({
+      data: z.array(
+        z.object({
+          code: z.string(),
+          used: z.boolean().meta({ description: 'By an order, or by a cart being paid for.' }),
+        }),
+      ),
+    }),
+    ...refusals,
+  },
+});
+
+export const withdrawDiscountCodes = defineRoute({
+  operationId: 'withdrawDiscountCodes',
+  surface: 'admin',
+  method: 'DELETE',
+  path: `${BATCHES_PATH}/{batchId}`,
+  summary: 'Withdraw the unused codes of a batch',
+  description: 'They stop working for good. Codes that were used stay for their orders.',
+  tags,
+  permission: 'discounts:write',
+  audit: 'discount.codes_withdrawn',
+  params: batchParams,
+  responses: { 204: null, ...refusals },
+});
+
 const Day = z.iso.date();
 
 /** What a discount did in a period: from the orders that have it (DSC-006). */
@@ -417,5 +533,9 @@ export const DISCOUNT_ROUTES = Object.freeze([
   getDiscount,
   updateDiscount,
   deleteDiscount,
+  createDiscountCodes,
+  listDiscountCodeBatches,
+  listDiscountCodes,
+  withdrawDiscountCodes,
   getDiscountReport,
 ] as const);

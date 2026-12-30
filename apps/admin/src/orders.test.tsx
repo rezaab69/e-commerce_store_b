@@ -334,10 +334,19 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
   it('takes notes onto the timeline and tells every kind of entry', async () => {
     const actor = { type: 'user' as const, name: 'Grace' };
     const entries = [
-      { type: 'cancelled' as const, data: { reason: 'fraud' as const, restocked: false } },
-      { type: 'tags_changed' as const, data: { added: ['a', 'b'], removed: ['c'] } },
-      { type: 'oversold' as const, data: { variantIds: ['var_01h455vb4pex5vsknk084sn02q'] } },
-      { type: 'comment' as const, data: {}, message: 'Call before noon' },
+      {
+        type: 'cancelled' as const,
+        data: { disputeStatus: null, reason: 'fraud' as const, restocked: false },
+      },
+      {
+        type: 'tags_changed' as const,
+        data: { disputeStatus: null, added: ['a', 'b'], removed: ['c'] },
+      },
+      {
+        type: 'oversold' as const,
+        data: { disputeStatus: null, variantIds: ['var_01h455vb4pex5vsknk084sn02q'] },
+      },
+      { type: 'comment' as const, data: { disputeStatus: null }, message: 'Call before noon' },
     ].map((entry, index) => ({
       ...ORDER_PLACED,
       ...entry,

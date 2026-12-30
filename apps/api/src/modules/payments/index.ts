@@ -13,9 +13,14 @@ export { PaymentReconciliation, type Reconciliation } from './application/reconc
 export {
   type HeldPayment,
   OrderPayments,
+  type PaymentSignals,
   type PaymentStanding,
 } from './application/order-payments.ts';
-export type { OrderTransactionRecord, PaymentSession } from './application/ports.ts';
+export type {
+  OrderTransactionRecord,
+  PaymentDispute,
+  PaymentSession,
+} from './application/ports.ts';
 export type { PaymentMethod } from './domain/method.ts';
 export {
   PaymentCheckProcessor,

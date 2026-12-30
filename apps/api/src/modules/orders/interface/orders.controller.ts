@@ -16,12 +16,14 @@ import {
   listOrders,
   markOrderPaid,
   rangeOf,
+  recordOrderDispute,
   refundOrder,
   type RouteInput,
   type RouteReplyBody,
   unarchiveOrder,
   updateFulfillment,
   updateOrder,
+  updateOrderDispute,
   voidOrderPayment,
 } from '@sb/contracts';
 import {
@@ -44,6 +46,7 @@ import { recordedActor, type StoreContext } from '../../../runtime/tenant/store-
 import { IdentityAccounts } from '../../identity/index.ts';
 import { MediaAccess } from '../../media/index.ts';
 import type { OrderView } from '../application/changes.ts';
+import { DisputeOrders } from '../application/disputing.ts';
 import { FulfillOrders } from '../application/fulfilling.ts';
 import { OrderDocuments } from '../application/documents.ts';
 import { ManageOrders } from '../application/managing.ts';
@@ -92,6 +95,7 @@ export class OrdersController {
   readonly #orders: ManageOrders;
   readonly #sending: FulfillOrders;
   readonly #refunds: RefundOrders;
+  readonly #disputes: DisputeOrders;
   readonly #media: MediaAccess;
   readonly #accounts: IdentityAccounts;
   readonly #documents: OrderDocuments;
@@ -100,6 +104,7 @@ export class OrdersController {
     @Inject(ManageOrders) orders: ManageOrders,
     @Inject(FulfillOrders) sending: FulfillOrders,
     @Inject(RefundOrders) refunds: RefundOrders,
+    @Inject(DisputeOrders) disputes: DisputeOrders,
     @Inject(MediaAccess) media: MediaAccess,
     @Inject(IdentityAccounts) accounts: IdentityAccounts,
     @Inject(OrderDocuments) documents: OrderDocuments,
@@ -107,6 +112,7 @@ export class OrdersController {
     this.#orders = orders;
     this.#sending = sending;
     this.#refunds = refunds;
+    this.#disputes = disputes;
     this.#media = media;
     this.#accounts = accounts;
     this.#documents = documents;
@@ -297,6 +303,45 @@ export class OrdersController {
           lines: linesOf(body.lines),
           amount: body.amount.amount,
           shippingAmount: body.shippingAmount.amount,
+        },
+        actorOf(store),
+      ),
+    );
+  }
+
+  @Endpoint(recordOrderDispute)
+  async recordDispute(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof recordOrderDispute>,
+  ): Promise<OrderBody> {
+    noteAudit({ amount: body.amount.amount, reason: body.reason, status: body.status });
+    return this.#acted(
+      await this.#disputes.record(
+        orderUuid(params.orderId),
+        {
+          ...body,
+          amount: body.amount.amount,
+          respondBy: body.respondBy === null ? null : new Date(body.respondBy),
+        },
+        actorOf(store),
+      ),
+    );
+  }
+
+  @Endpoint(updateOrderDispute)
+  async updateDispute(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof updateOrderDispute>,
+  ): Promise<OrderBody> {
+    if (body.status !== undefined) noteAudit({ status: body.status });
+    const { respondBy } = body;
+    return this.#acted(
+      await this.#disputes.change(
+        orderUuid(params.orderId),
+        uuidOf(ID_PREFIXES.paymentDispute, params.disputeId, 'Dispute'),
+        {
+          status: body.status,
+          respondBy: typeof respondBy === 'string' ? new Date(respondBy) : respondBy,
         },
         actorOf(store),
       ),

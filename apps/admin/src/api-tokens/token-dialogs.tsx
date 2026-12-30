@@ -1,6 +1,11 @@
 // Making, changing and rotating an API token (P8-WP1). The secret is shown once, in the dialog that
 // made it: the platform keeps only its hash.
-import { API_TOKEN_NAME_MAX, type ApiTokenPermission, isApiTokenPermission } from '@sb/contracts';
+import {
+  API_TOKEN_NAME_MAX,
+  API_TOKEN_PERMISSIONS,
+  type ApiTokenPermission,
+  isApiTokenPermission,
+} from '@sb/contracts';
 import {
   Banner,
   Button,
@@ -127,6 +132,7 @@ export function TokenDialog({
           />
           <PermissionPicker
             store={store}
+            offered={API_TOKEN_PERMISSIONS}
             value={permissions}
             initial={initial}
             error={

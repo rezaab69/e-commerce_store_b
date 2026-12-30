@@ -1,6 +1,6 @@
 // The payments module's small adapters: credentials through the platform's `SecretBox`, events into
 // the outbox, units of work, and the providers this process offers.
-import { paymentAuthorized, paymentCaptured, paymentFailed } from '@sb/contracts';
+import { paymentAuthorized, paymentCaptured, paymentDisputed, paymentFailed } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 import { z } from 'zod';
 
@@ -12,6 +12,7 @@ import { paymentCredentialsContext } from '../../../runtime/security/sealed-cont
 import type {
   CredentialVault,
   PaymentEventKind,
+  PaymentDispute,
   PaymentEvents,
   PaymentSession,
   PaymentUnits,
@@ -122,6 +123,29 @@ export class OutboxPaymentEvents implements PaymentEvents {
         paymentSessionId: encodeTypeId(ID_PREFIXES.paymentSession, session.id),
         cartId: encodeTypeId(ID_PREFIXES.cart, session.cartId),
         mode: session.mode,
+      },
+    });
+  }
+
+  async disputed(
+    session: PaymentSession,
+    { amount, id, status, updatedAt }: PaymentDispute,
+    { orderId, isNew }: { readonly orderId: Uuid | null; readonly isNew: boolean },
+  ): Promise<void> {
+    const transaction = this.#units.controlTransaction();
+    invariant(transaction !== undefined, 'Payment events are recorded in a unit of work');
+    await recordEvent(transaction, paymentDisputed, {
+      aggregateId: session.id,
+      storeId: this.#units.context.storeId,
+      actor: { type: 'system', id: null },
+      occurredAt: updatedAt,
+      data: {
+        paymentSessionId: encodeTypeId(ID_PREFIXES.paymentSession, session.id),
+        disputeId: encodeTypeId(ID_PREFIXES.paymentDispute, id),
+        orderId: orderId === null ? null : encodeTypeId(ID_PREFIXES.order, orderId),
+        isNew,
+        status,
+        amount: { amount: amount.amount, currency: amount.currency },
       },
     });
   }

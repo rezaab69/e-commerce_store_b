@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ReauthenticateRequest } from '@sb/contracts';
-import { Form, TextField } from '@sb/ui';
+import { Button, Form, TextField } from '@sb/ui';
 import { useMutation } from '@tanstack/react-query';
 import { type JSX, useId } from 'react';
 import { useForm } from 'react-hook-form';
@@ -8,10 +8,16 @@ import { useTranslations } from 'use-intl';
 import { z } from 'zod';
 
 import type { AdminApi } from '../api.ts';
-import { applyFieldIssues, useDescribeError, useDescribeFailure } from '../errors.ts';
+import {
+  applyFieldIssues,
+  problemCodeOf,
+  useDescribeError,
+  useDescribeFailure,
+} from '../errors.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
 import type { Proof } from '../step-up.ts';
 import { CodeField } from './code-field.tsx';
+import { gaveUp, offersPasskeys, provePasskey } from './passkey-browser.ts';
 
 const { password, code } = ReauthenticateRequest.shape;
 
@@ -33,6 +39,7 @@ export function StepUpDialog({
   readonly onDone: (proven: boolean) => void;
 }): JSX.Element {
   const t = useTranslations('admin.stepUp');
+  const passkeyText = useTranslations('admin.passkeys');
   const formId = useId();
   const describeError = useDescribeError('admin.stepUp.errors');
   const describeFailure = useDescribeFailure();
@@ -53,6 +60,22 @@ export function StepUpDialog({
       if (form.getFieldState(proof).error === undefined && before !== undefined) {
         form.setError('root', { message: describeFailure(error) });
       }
+    },
+  });
+  const withPasskey = useMutation({
+    mutationFn: async () => api.reauthenticate({ body: { passkey: await provePasskey(api) } }),
+    meta: { failures: 'local' },
+    onSuccess: () => {
+      onDone(true);
+    },
+    onError: (error) => {
+      if (gaveUp(error)) return;
+      form.setError('root', {
+        message:
+          problemCodeOf(error) === 'validation_error'
+            ? passkeyText('notYours')
+            : describeFailure(error),
+      });
     },
   });
   return (
@@ -92,6 +115,17 @@ export function StepUpDialog({
           />
         )}
       </Form>
+      {offersPasskeys() ? (
+        <Button
+          variant="secondary"
+          disabled={withPasskey.isPending}
+          onClick={() => {
+            withPasskey.mutate();
+          }}
+        >
+          {passkeyText('confirm')}
+        </Button>
+      ) : null}
     </FormDialog>
   );
 }

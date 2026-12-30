@@ -50,7 +50,7 @@ function uuidOf(prefix: IdPrefix, id: string | undefined): Uuid | null {
 }
 
 /** The product list's filters from the job's parameters, as the contract checked them. */
-function exportFiltersOf(
+export function exportFiltersOf(
   filters: Readonly<Partial<Record<ExportFilterKey, string>>> = {},
 ): ExportFilters {
   return {

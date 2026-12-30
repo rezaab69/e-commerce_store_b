@@ -227,6 +227,16 @@ describe('a provider whose answers are lost', () => {
   });
 });
 
+/** An order as staff see it, and what its timeline says of disputes, newest first. */
+async function disputesOf(orderId: string) {
+  const view = await shop.admin('GET', `/orders/${orderId}`);
+  const { data } = await shop.admin('GET', `/orders/${orderId}/events`);
+  const timeline = (data as { type: string }[])
+    .map(({ type }) => type)
+    .filter((type) => type.startsWith('dispute'));
+  return { view, timeline };
+}
+
 describe('notifications (testing strategy §5.4)', () => {
   const notice = ({ ref }: ShopPayment, event?: string) =>
     fakeBank.notification(shop.credentials, ref, event);
@@ -276,6 +286,38 @@ describe('notifications (testing strategy §5.4)', () => {
       expect(rows).toEqual([{ open: 0 }]);
     }, 20_000);
     expect(await shop.outcome(cart, variantId)).toEqual(PLACED);
+  });
+
+  it('of a dispute reach the order once, with the risk the bank saw (PAY-010)', async () => {
+    const { cart, payment, outcome } = await paid();
+    fakeBank.suspect(payment.ref, { level: 'high', reasons: ['card_country'] });
+    const order = await completed(cart, payment);
+    const seen = async () => (await disputesOf(order)).timeline;
+    fakeBank.dispute(payment.ref, { reason: 'not_received' });
+    await Promise.all([shop.notify(notice(payment, 'opened')), shop.notify(notice(payment))]);
+    await vi.waitFor(async () => {
+      expect(await seen()).toEqual(['dispute_opened']);
+    }, 20_000);
+
+    fakeBank.dispute(payment.ref, { status: 'won' });
+    await shop.notify(notice(payment, 'decided'));
+    await vi.waitFor(async () => {
+      expect(await seen()).toEqual(['dispute_changed', 'dispute_opened']);
+    }, 20_000);
+    const { view } = await disputesOf(order);
+    expect(view).toMatchObject({
+      financialStatus: 'paid',
+      risk: { level: 'high', reasons: ['card_country'] },
+      disputes: [{ status: 'won', reason: 'not_received', byHand: false }],
+    });
+    // What the bank decides, staff do not change.
+    const [dispute] = view.disputes as { id: string }[];
+    await expect(
+      shop.admin('PATCH', `/orders/${String(view.id)}/disputes/${dispute?.id ?? ''}`, {
+        status: 'lost',
+      }),
+    ).rejects.toThrow(/provider_dispute/);
+    expect(await outcome()).toEqual(PLACED);
   });
 
   it('of a payment the shopper gave up do not bring it back', async () => {

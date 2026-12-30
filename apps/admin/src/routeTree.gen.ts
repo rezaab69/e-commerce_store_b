@@ -60,6 +60,7 @@ import { Route as AppStoresStoreIdOrdersAbandonedRouteImport } from './routes/_a
 import { Route as AppStoresStoreIdProductsIndexRouteImport } from './routes/_app/stores/$storeId/products/index';
 import { Route as AppStoresStoreIdProductsProductIdRouteImport } from './routes/_app/stores/$storeId/products/$productId';
 import { Route as AppStoresStoreIdProductsNewRouteImport } from './routes/_app/stores/$storeId/products/new';
+import { Route as AppStoresStoreIdProductsTableRouteImport } from './routes/_app/stores/$storeId/products/table';
 import { Route as AppStoresStoreIdSegmentsIndexRouteImport } from './routes/_app/stores/$storeId/segments/index';
 import { Route as AppStoresStoreIdSegmentsSegmentIdRouteImport } from './routes/_app/stores/$storeId/segments/$segmentId';
 import { Route as AppStoresStoreIdSegmentsNewRouteImport } from './routes/_app/stores/$storeId/segments/new';
@@ -385,6 +386,12 @@ const AppStoresStoreIdProductsNewRoute =
     path: '/products/new',
     getParentRoute: () => AppStoresStoreIdRouteRoute,
   } as any);
+const AppStoresStoreIdProductsTableRoute =
+  AppStoresStoreIdProductsTableRouteImport.update({
+    id: '/products/table',
+    path: '/products/table',
+    getParentRoute: () => AppStoresStoreIdRouteRoute,
+  } as any);
 const AppStoresStoreIdSegmentsIndexRoute =
   AppStoresStoreIdSegmentsIndexRouteImport.update({
     id: '/segments/',
@@ -674,6 +681,7 @@ export interface FileRoutesByFullPath {
   '/stores/$storeId/orders/abandoned': typeof AppStoresStoreIdOrdersAbandonedRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/stores/$storeId/products/table': typeof AppStoresStoreIdProductsTableRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
   '/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
@@ -765,6 +773,7 @@ export interface FileRoutesByTo {
   '/stores/$storeId/orders/abandoned': typeof AppStoresStoreIdOrdersAbandonedRoute;
   '/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/stores/$storeId/products/table': typeof AppStoresStoreIdProductsTableRoute;
   '/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
   '/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
@@ -860,6 +869,7 @@ export interface FileRoutesById {
   '/_app/stores/$storeId/orders/abandoned': typeof AppStoresStoreIdOrdersAbandonedRoute;
   '/_app/stores/$storeId/products/$productId': typeof AppStoresStoreIdProductsProductIdRoute;
   '/_app/stores/$storeId/products/new': typeof AppStoresStoreIdProductsNewRoute;
+  '/_app/stores/$storeId/products/table': typeof AppStoresStoreIdProductsTableRoute;
   '/_app/stores/$storeId/segments/$segmentId': typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   '/_app/stores/$storeId/segments/new': typeof AppStoresStoreIdSegmentsNewRoute;
   '/_app/stores/$storeId/settings/api-tokens': typeof AppStoresStoreIdSettingsApiTokensRoute;
@@ -954,6 +964,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/orders/abandoned'
     | '/stores/$storeId/products/$productId'
     | '/stores/$storeId/products/new'
+    | '/stores/$storeId/products/table'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
     | '/stores/$storeId/settings/api-tokens'
@@ -1045,6 +1056,7 @@ export interface FileRouteTypes {
     | '/stores/$storeId/orders/abandoned'
     | '/stores/$storeId/products/$productId'
     | '/stores/$storeId/products/new'
+    | '/stores/$storeId/products/table'
     | '/stores/$storeId/segments/$segmentId'
     | '/stores/$storeId/segments/new'
     | '/stores/$storeId/settings/api-tokens'
@@ -1139,6 +1151,7 @@ export interface FileRouteTypes {
     | '/_app/stores/$storeId/orders/abandoned'
     | '/_app/stores/$storeId/products/$productId'
     | '/_app/stores/$storeId/products/new'
+    | '/_app/stores/$storeId/products/table'
     | '/_app/stores/$storeId/segments/$segmentId'
     | '/_app/stores/$storeId/segments/new'
     | '/_app/stores/$storeId/settings/api-tokens'
@@ -1557,6 +1570,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppStoresStoreIdProductsNewRouteImport;
       parentRoute: typeof AppStoresStoreIdRouteRoute;
     };
+    '/_app/stores/$storeId/products/table': {
+      id: '/_app/stores/$storeId/products/table';
+      path: '/products/table';
+      fullPath: '/stores/$storeId/products/table';
+      preLoaderRoute: typeof AppStoresStoreIdProductsTableRouteImport;
+      parentRoute: typeof AppStoresStoreIdRouteRoute;
+    };
     '/_app/stores/$storeId/segments/': {
       id: '/_app/stores/$storeId/segments/';
       path: '/segments';
@@ -1872,6 +1892,7 @@ interface AppStoresStoreIdRouteRouteChildren {
   AppStoresStoreIdOrdersAbandonedRoute: typeof AppStoresStoreIdOrdersAbandonedRoute;
   AppStoresStoreIdProductsProductIdRoute: typeof AppStoresStoreIdProductsProductIdRoute;
   AppStoresStoreIdProductsNewRoute: typeof AppStoresStoreIdProductsNewRoute;
+  AppStoresStoreIdProductsTableRoute: typeof AppStoresStoreIdProductsTableRoute;
   AppStoresStoreIdSegmentsSegmentIdRoute: typeof AppStoresStoreIdSegmentsSegmentIdRoute;
   AppStoresStoreIdSegmentsNewRoute: typeof AppStoresStoreIdSegmentsNewRoute;
   AppStoresStoreIdSettingsApiTokensRoute: typeof AppStoresStoreIdSettingsApiTokensRoute;
@@ -1957,6 +1978,7 @@ const AppStoresStoreIdRouteRouteChildren: AppStoresStoreIdRouteRouteChildren = {
   AppStoresStoreIdProductsProductIdRoute:
     AppStoresStoreIdProductsProductIdRoute,
   AppStoresStoreIdProductsNewRoute: AppStoresStoreIdProductsNewRoute,
+  AppStoresStoreIdProductsTableRoute: AppStoresStoreIdProductsTableRoute,
   AppStoresStoreIdSegmentsSegmentIdRoute:
     AppStoresStoreIdSegmentsSegmentIdRoute,
   AppStoresStoreIdSegmentsNewRoute: AppStoresStoreIdSegmentsNewRoute,

@@ -22,7 +22,7 @@ import {
   refusalError,
   stateOf,
 } from '../domain/discount.ts';
-import type { DiscountDependencies } from './ports.ts';
+import type { DiscountDependencies, UniqueCode } from './ports.ts';
 import { pricingDiscountOf } from './pricing.ts';
 
 /** A discount of a cart, by its code or automatic, and what it does. */
@@ -41,8 +41,34 @@ export interface EvaluatedDiscount {
 
 type RedeemingDependencies = Pick<
   DiscountDependencies,
-  'clock' | 'discounts' | 'catalog' | 'audience'
+  'clock' | 'codes' | 'discounts' | 'catalog' | 'audience'
 >;
+
+/** What a code that somebody entered stands for. */
+interface Entered {
+  readonly discount: Discount | null;
+  /** The unique code itself; `null` for the discount's own code. */
+  readonly unique: UniqueCode | null;
+}
+
+/** A discount's own code comes first, though a unique one be the same. */
+async function enteredAs(
+  { codes, discounts }: Pick<RedeemingDependencies, 'codes' | 'discounts'>,
+  code: string,
+): Promise<Entered> {
+  const own = await discounts().findByCode(code);
+  if (own !== null) return { discount: own, unique: null };
+  const unique = await codes().find(code);
+  return unique === null
+    ? { discount: null, unique }
+    : { discount: await discounts().find(unique.discountId, { lock: false }), unique };
+}
+
+/** Another cart had the code: it gives its discount once. */
+const isSpent = (unique: UniqueCode | null, { cartId }: Basket): boolean =>
+  unique !== null && unique.usedBy !== null && unique.usedBy !== cartId;
+
+const SPENT = { applicable: false, refusal: { reason: 'usage_limit_reached' } } as const;
 
 const NEVER_USED = { own: false, byCustomer: 0 };
 
@@ -137,7 +163,8 @@ const refusedAs = (
   refusal: DiscountRefusal,
 ): EvaluatedDiscount => ({
   id: discount?.id ?? null,
-  code: discount?.code ?? code,
+  // A unique code is the cart's own; the discount has none.
+  code: discount === null || discount.code === '' ? code : discount.code,
   title: discount?.title ?? '',
   kind: discount?.value.kind ?? null,
   pricing: null,
@@ -160,43 +187,53 @@ export class CartDiscounts {
     if (basket.lines.length === 0 && codes.length === 0) return [];
     const repository = this.#deps.discounts();
     const entered = await Promise.all(
-      codes.map(async (code) => ({ code, discount: await repository.findByCode(code) })),
+      codes.map(async (entry) => {
+        const { discount, unique } = await enteredAs(this.#deps, entry);
+        return { code: unique?.code ?? discount?.code ?? entry, discount, unique };
+      }),
     );
     const automatic =
       basket.lines.length === 0 ? [] : await repository.automatic(this.#deps.clock.now());
-    const tried: { readonly code: string; readonly discount: Discount | null }[] = [
+    const tried: (Entered & { readonly code: string })[] = [
       ...entered,
-      ...automatic.map((discount) => ({ code: '', discount })),
+      ...automatic.map((discount) => ({ code: '', discount, unique: null })),
     ];
     const known = tried.flatMap(({ discount }) => discount ?? []);
     const facts = await factsFor(this.#deps, known, basket);
     const evaluated: EvaluatedDiscount[] = [];
     const applicable: {
+      readonly code: string;
       readonly discount: Discount;
       readonly pools: Extract<DiscountEvaluation, { applicable: true }>;
     }[] = [];
-    for (const { code, discount } of tried) {
-      const { evaluation } = await evaluate(this.#deps, discount, basket, facts);
+    for (const { code, discount, unique } of tried) {
+      const evaluation = isSpent(unique, basket)
+        ? SPENT
+        : (await evaluate(this.#deps, discount, basket, facts)).evaluation;
       if (evaluation.applicable && discount !== null) {
-        applicable.push({ discount, pools: evaluation });
+        applicable.push({ code, discount, pools: evaluation });
       } else if (!evaluation.applicable && code !== '') {
         evaluated.push(refusedAs(discount, code, evaluation.refusal));
       }
     }
     const together = new Set(combined(applicable));
     for (const entry of applicable) {
-      const { discount, pools } = entry;
+      const { code, discount, pools } = entry;
       if (together.has(entry)) {
         evaluated.push({
           id: discount.id,
-          code: isAutomatic(discount) ? null : discount.code,
+          code: isAutomatic(discount) ? null : code,
           title: discount.title,
           kind: discount.value.kind,
-          pricing: pricingDiscountOf(discount, pools, basket.currency),
+          pricing: pricingDiscountOf(
+            isAutomatic(discount) ? discount : { ...discount, code },
+            pools,
+            basket.currency,
+          ),
           refusal: null,
         });
       } else if (!isAutomatic(discount)) {
-        evaluated.push(refusedAs(discount, discount.code, { reason: 'not_combinable' }));
+        evaluated.push(refusedAs(discount, code, { reason: 'not_combinable' }));
       }
     }
     return evaluated;
@@ -204,11 +241,12 @@ export class CartDiscounts {
 
   /** The code as the merchant writes it when it applies to the basket, or why it does not. */
   async check(code: string, basket: Basket): Promise<Result<string, AppError>> {
-    const discount = await this.#deps.discounts().findByCode(code);
+    const { discount, unique } = await enteredAs(this.#deps, code);
+    if (isSpent(unique, basket)) return err(refusalError(SPENT.refusal));
     const facts = await factsFor(this.#deps, discount === null ? [] : [discount], basket);
     const { evaluation } = await evaluate(this.#deps, discount, basket, facts);
     return evaluation.applicable
-      ? ok(discount?.code ?? code)
+      ? ok(unique?.code ?? discount?.code ?? code)
       : err(refusalError(evaluation.refusal));
   }
 }
@@ -228,23 +266,44 @@ export class DiscountRedemptions {
    * caller's unit then takes the others back.
    */
   async claim(
-    claims: readonly { readonly id: Uuid; readonly amount: Money }[],
+    claims: readonly {
+      readonly id: Uuid;
+      /** That the cart has it by; `null` for an automatic one. */
+      readonly code: string | null;
+      readonly amount: Money;
+    }[],
     basket: Basket,
   ): Promise<Result<null, AppError>> {
-    for (const { id, amount } of claims.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
-      const claimed = await this.#claim(id, basket, amount);
+    for (const claim of claims.toSorted((a, b) => (a.id < b.id ? -1 : 1))) {
+      const claimed = await this.#claim(claim, basket);
       if (!claimed.ok) return claimed;
     }
     return ok(null);
   }
 
-  async #claim(id: Uuid, basket: Basket, amount: Money): Promise<Result<null, AppError>> {
+  async #claim(
+    {
+      id,
+      code,
+      amount,
+    }: { readonly id: Uuid; readonly code: string | null; readonly amount: Money },
+    basket: Basket,
+  ): Promise<Result<null, AppError>> {
     const repository = this.#deps.discounts();
     const discount = await repository.find(id, { lock: true });
     const facts = await factsFor(this.#deps, discount === null ? [] : [discount], basket);
     const { own, evaluation } = await evaluate(this.#deps, discount, basket, facts, true);
     if (!evaluation.applicable) return err(refusalError(evaluation.refusal));
+    let codeId: Uuid | null = null;
+    if (discount?.uniqueCodes === true) {
+      // Read after the lock: whoever claimed the code before has written it.
+      const unique = code === null ? null : await this.#deps.codes().find(code);
+      if (unique?.discountId !== id) return err(refusalError({ reason: 'not_found' }));
+      if (isSpent(unique, basket)) return err(refusalError(SPENT.refusal));
+      codeId = unique.id;
+    }
     const redemption = {
+      codeId,
       discountId: id,
       cartId: basket.cartId,
       customerId: basket.customerId,
@@ -267,10 +326,11 @@ export class DiscountRedemptions {
 
   /** The code as the merchant writes it, while a cart could use it; whether one may is its own. */
   async offered(code: string): Promise<string | null> {
-    const discount = await this.#deps.discounts().findByCode(code);
+    const { discount, unique } = await enteredAs(this.#deps, code);
+    if (unique !== null && unique.usedBy !== null) return null;
     if (discount === null || stateOf(discount, this.#deps.clock.now()) !== 'active') return null;
     const { usageLimit, usedCount } = discount;
-    return usageLimit !== null && usedCount >= usageLimit ? null : discount.code;
+    return usageLimit !== null && usedCount >= usageLimit ? null : (unique?.code ?? discount.code);
   }
 
   /** Gives back what the cart claimed and no order has; nothing when it claimed nothing. */

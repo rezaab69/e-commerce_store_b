@@ -23,6 +23,7 @@ import { WorkerModule } from '../../worker.module.ts';
 import { totpCode, totpStep } from './application/totp.ts';
 import { CredentialCleanupProcessor } from './interface/credential-cleanup.processor.ts';
 import { apiFetch } from '../../../test/contract-check.ts';
+import { SoftwarePasskey } from '../../../test/software-passkey.ts';
 
 const { database, valkeyUrl } = inject('testServices');
 const env = loadApiEnv({
@@ -463,6 +464,76 @@ describe('a second factor (IDN-009; P7-WP5 Verify)', () => {
 
     expect(email.text).toContain('address 127.0.0.1');
     expect(email.text).toContain('/account/security');
+  });
+});
+
+describe('passkeys (IDN-011; P8-WP7 Verify)', () => {
+  /** An account that has a passkey, and its session. */
+  async function withPasskey(name = 'Laptop') {
+    const account = newAccount();
+    await post('/auth/v1/signup', account);
+    const cookie = sessionOf(await post('/auth/v1/login', account));
+    const key = new SoftwarePasskey(env.ADMIN_URL);
+    const begun = await post('/auth/v1/passkeys/options', {}, cookie);
+    expect(begun.status).toBe(200);
+    const { options } = (await begun.json()) as { options: { challenge: string } };
+    const added = await post('/auth/v1/passkeys', { name, passkey: key.create(options) }, cookie);
+    expect(added.status, await added.clone().text()).toBe(201);
+    const { id } = (await added.json()) as { id: string };
+    return { account, cookie, id, key };
+  }
+
+  const challenge = async () => {
+    const answer = await post('/auth/v1/passkeys/challenge', {});
+    expect(answer.status).toBe(200);
+    return ((await answer.json()) as { options: { challenge: string } }).options;
+  };
+
+  it('sign in without the password or a code, and are listed, told of and removed', async () => {
+    const { account, cookie, id, key } = await withPasskey();
+    const signedIn = await post('/auth/v1/passkeys/sign-in', key.get(await challenge()));
+    expect(signedIn.status, await signedIn.clone().text()).toBe(200);
+    const inside = sessionOf(signedIn);
+    expect((await withSession('/admin/v1/me', inside)).status).toBe(200);
+
+    const security = await withSession('/auth/v1/security', inside);
+    await expect(security.json()).resolves.toMatchObject({
+      passkeys: [{ id, name: 'Laptop', isSynced: true, lastUsedAt: expect.any(String) as unknown }],
+    });
+    const history = await withSession('/auth/v1/sign-ins', inside);
+    const { data } = (await history.json()) as { data: { method: string }[] };
+    expect(data.map(({ method }) => method)).toContain('passkey');
+    await emailTo(account.email, 'A passkey was added to your account');
+
+    expect((await withSession(`/auth/v1/passkeys/${id}`, cookie, 'DELETE')).status).toBe(204);
+    await emailTo(account.email, 'A passkey was removed from your account');
+    const gone = await post('/auth/v1/passkeys/sign-in', key.get(await challenge()));
+    expect(gone.status).toBe(401);
+  });
+
+  it('answer a challenge once, though two requests bring the answer at the same moment', async () => {
+    const { key } = await withPasskey();
+    const answer = key.get(await challenge());
+    const answers = await Promise.all([
+      post('/auth/v1/passkeys/sign-in', answer),
+      post('/auth/v1/passkeys/sign-in', answer),
+    ]);
+    expect(answers.map(({ status }) => status).sort()).toEqual([200, 401]);
+  });
+
+  it('stay with their account: nobody adds or removes one of another', async () => {
+    const ada = await withPasskey();
+    const eve = await withPasskey();
+    const removed = await withSession(`/auth/v1/passkeys/${ada.id}`, eve.cookie, 'DELETE');
+    expect(removed.status).toBe(404);
+    const begun = await post('/auth/v1/passkeys/options', {}, eve.cookie);
+    const { options } = (await begun.json()) as { options: { challenge: string } };
+    const again = await post(
+      '/auth/v1/passkeys',
+      { name: 'Mine now', passkey: ada.key.create(options) },
+      eve.cookie,
+    );
+    expect(again.status).toBe(422);
   });
 });
 

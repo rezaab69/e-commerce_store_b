@@ -46,3 +46,4 @@ export {
   unusedPart,
   upgradeCharge,
 } from './subscriptions.ts';
+export { changePrice, type PriceChange } from './price-changes.ts';

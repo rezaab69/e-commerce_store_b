@@ -70,7 +70,7 @@ export function useJobText(): JobText {
   // job counts rows (`BulkJobSummary`).
   const progress = useCallback(
     ({ kind: jobKind, progress: { current, total } }: Pick<BulkJob, 'kind' | 'progress'>) => {
-      if (jobKind === 'product_export') {
+      if (jobKind === 'product_export' || jobKind === 'product_edit') {
         return total === null
           ? t('productProgressUnknown', { current })
           : t('productProgress', { current, total });
@@ -81,11 +81,13 @@ export function useJobText(): JobText {
   );
   const summary = useCallback(
     (job: Pick<BulkJob, 'kind' | 'dryRun' | 'summary'>) =>
-      isImport(job)
-        ? t(job.dryRun ? 'dryRunSummary' : 'importSummary', { ...job.summary })
-        : t(EXPORT_SUMMARIES[job.kind] ?? 'inventoryExportSummary', {
-            created: job.summary.created,
-          }),
+      job.kind === 'product_edit'
+        ? t('productEditSummary', { ...job.summary })
+        : isImport(job)
+          ? t(job.dryRun ? 'dryRunSummary' : 'importSummary', { ...job.summary })
+          : t(EXPORT_SUMMARIES[job.kind] ?? 'inventoryExportSummary', {
+              created: job.summary.created,
+            }),
     [t],
   );
   const failure = useCallback(

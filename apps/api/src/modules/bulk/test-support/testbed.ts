@@ -57,6 +57,7 @@ class InMemoryJobs implements BulkJobRepository {
       errorReportKey: null,
       progressCurrent: 0,
       progressTotal: null,
+      position: null,
       summary: EMPTY_SUMMARY,
       issueCount: 0,
       failureReason: null,
@@ -108,6 +109,7 @@ class InMemoryJobs implements BulkJobRepository {
     const next: StoredJob = {
       ...job,
       progressCurrent: progress.current,
+      ...(progress.position === undefined ? {} : { position: progress.position }),
       ...(progress.total === undefined ? {} : { progressTotal: progress.total }),
       summary: {
         created: job.summary.created + progress.summary.created,
@@ -508,13 +510,22 @@ export function bulkTestbed(): BulkTestbed {
             ok({ kind, productId: next.id, variantIds: listed.map(({ id }) => id) }),
           );
         },
-        exportPage: (_filters, after, limit) => {
-          const all = [...bed.state.products.values()].sort(
+        exportPage: ({ ids: only, status }, after, limit) => {
+          const chosen = [...bed.state.products.values()].filter(
+            (product) =>
+              (only === undefined || only.includes(product.id)) &&
+              (status === null || product.status === status),
+          );
+          const all = chosen.sort(
             (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
           );
-          const start = after === null ? 0 : all.findIndex(({ id }) => id === after.id) + 1;
+          const key = (at: Date, id: Uuid) => `${at.toISOString()}|${id}`;
+          const rest = all.filter(
+            ({ createdAt, id }) =>
+              after === null || key(createdAt, id) > key(after.value, after.id),
+          );
           return Promise.resolve(
-            all.slice(start, start + limit).map((product): ExportedProduct => ({
+            rest.slice(0, limit).map((product): ExportedProduct => ({
               id: product.id,
               handle: product.handle,
               title: product.title ?? '',
@@ -636,7 +647,7 @@ export function bulkTestbed(): BulkTestbed {
           });
         },
       },
-      currency: { exponentOf: () => Promise.resolve(2) },
+      currency: { exponentOf: () => Promise.resolve(2), of: () => Promise.resolve('EUR') },
       archive: {
         tables: {
           get names() {

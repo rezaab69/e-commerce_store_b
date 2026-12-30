@@ -31,11 +31,18 @@ import {
   nextCheckAfter,
   type SessionStatus,
 } from '../domain/session.ts';
-import type { PaymentEventKind, PaymentSession, SessionDependencies } from './ports.ts';
+import { closedAtOf, isAsReported } from '../domain/dispute.ts';
+import type {
+  PaymentDispute,
+  PaymentEventKind,
+  PaymentSession,
+  SessionDependencies,
+} from './ports.ts';
 import {
   outcomeOf,
   type PaymentProvider,
   type ProviderAccount,
+  type ProviderDispute,
   type ProviderFailure,
   type ProviderPayment,
   type ProviderPaymentRef,
@@ -153,11 +160,12 @@ export class PaymentSessions {
         await this.#move(session.id, 'failed', { errorCode: answer.error.code });
         return err(failedError(answer.error.code));
       }
-      const { ref, redirectUrl, status, errorCode } = answer.value;
+      const { ref, redirectUrl, status, errorCode, risk } = answer.value;
       const moved = await this.#move(session.id, status, {
         errorCode,
         providerRef: ref,
         redirectUrl,
+        ...(risk === undefined ? {} : { risk }),
       });
       await this.#deps.work.check(moved.id, nextCheckAfter(moved, this.#deps.clock.now()));
       return ok(moved);
@@ -339,6 +347,60 @@ export class PaymentSessions {
     });
   }
 
+  /**
+   * Asks the provider for the disputes of a captured payment and keeps what is new of them
+   * (PAY-010). A notification is only the reason to ask.
+   */
+  async refreshDisputes(context: StoreContext, id: Uuid): Promise<Result<null, AppError>> {
+    this.#assertNoUnit();
+    const session = await this.get(context, id);
+    if (session?.status !== 'captured' || session.providerRef === null) return ok(null);
+    const { providerRef: ref, amount } = session;
+    if (this.#deps.providers.get(session.provider)?.capabilities.disputes !== true) return ok(null);
+    const answer = await this.#ask(context, session, (provider, account) =>
+      provider.disputes(account, { ref, amount }),
+    );
+    if (!answer.ok) {
+      return err(
+        answer.error.kind === 'unavailable' ? UNAVAILABLE : failedError(answer.error.code),
+      );
+    }
+    await this.#deps.units.run(context, async () => {
+      // One at a time: two answers about one payment otherwise both add the same dispute.
+      await this.#deps.sessions().lock(id);
+      const known = await this.#deps.disputes().ofSession(id);
+      const orderId = await this.#deps.ledger().orderOf(id);
+      for (const reported of answer.value) {
+        const before = known.find(({ providerRef }) => providerRef === reported.ref) ?? null;
+        await this.#keepDispute(session, reported, before, orderId);
+      }
+    });
+    return ok(null);
+  }
+
+  async #keepDispute(
+    session: PaymentSession,
+    { ref, ...reported }: ProviderDispute,
+    before: PaymentDispute | null,
+    orderId: Uuid | null,
+  ): Promise<void> {
+    if (before !== null && isAsReported(before, reported)) return;
+    const now = this.#deps.clock.now();
+    const dispute: PaymentDispute = {
+      ...reported,
+      id: before?.id ?? this.#deps.ids.next(),
+      orderId: null,
+      sessionId: session.id,
+      provider: session.provider,
+      providerRef: ref,
+      updatedAt: now,
+      closedAt: closedAtOf(reported.status, before?.closedAt ?? null, now),
+    };
+    if (before === null) await this.#deps.disputes().insert(dispute);
+    else await this.#deps.disputes().update(dispute);
+    await this.#deps.events.disputed(session, dispute, { orderId, isNew: before === null });
+  }
+
   /** The order a payment paid for, or `null`; in an open unit. */
   orderOf(id: Uuid): Promise<Uuid | null> {
     return this.#deps.ledger().orderOf(id);
@@ -411,6 +473,7 @@ export class PaymentSessions {
           idempotencyKey,
           redirectUrl: null,
           errorCode: null,
+          risk: null,
           expiresAt: new Date(now.getTime() + SESSION_LIFETIME_MS),
           createdAt: now,
           updatedAt: now,
@@ -486,7 +549,11 @@ export class PaymentSessions {
       // A refusal tells nothing about the payment: the session stays, but for one that is over.
       const reported = answer.ok ? answer.value.status : session.status;
       const to = isOpen(reported) && this.#isOver(session) ? 'expired' : reported;
-      const moved = await this.#move(id, to, { errorCode: code });
+      const risk = answer.ok ? answer.value.risk : undefined;
+      const moved = await this.#move(id, to, {
+        errorCode: code,
+        ...(risk === undefined ? {} : { risk }),
+      });
       if (!answer.ok) return err(failedError(answer.error.code));
       await settled?.(moved);
       return ok(moved);
@@ -545,7 +612,7 @@ export class PaymentSessions {
   async #move(
     id: Uuid,
     to: SessionStatus,
-    facts: Partial<Pick<PaymentSession, 'errorCode' | 'providerRef' | 'redirectUrl'>> = {},
+    facts: Partial<Pick<PaymentSession, 'errorCode' | 'providerRef' | 'redirectUrl' | 'risk'>> = {},
   ): Promise<PaymentSession> {
     const sessions = this.#deps.sessions();
     const current = await sessions.lock(id);

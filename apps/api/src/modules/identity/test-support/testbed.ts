@@ -22,8 +22,10 @@ import type {
   SignInRecord,
   SignInRepository,
   StoredEmailedToken,
+  StoredPasskey,
   StoredSession,
   MerchantLog,
+  PasskeyRepository,
   SupportVisit,
   SupportVisitRepository,
   User,
@@ -31,11 +33,16 @@ import type {
 } from '../application/ports.ts';
 import { isSessionActive, sessionEndedAt, tokenSpentAt } from '../domain/sessions.ts';
 import { InProcessAttemptLimiter } from '../infrastructure/in-process-attempt-limiter.ts';
+import { WebAuthnCeremonies } from '../infrastructure/webauthn-ceremonies.ts';
+
+/** Where the passkeys of the tests belong. */
+export const ADMIN_URL = 'https://admin.example.com';
 
 type UserRow = User & { readonly lastSignInAt: Date | null; readonly updatedAt: Date };
 type SessionRow = StoredSession & { readonly tokenHash: string };
 type VisitRow = SupportVisit & { readonly codeHash: string };
 type FactorRow = SecondFactor & { readonly codes: Map<string, boolean> };
+type Challenge = Parameters<PasskeyRepository['keepChallenge']>[0];
 type TokenRow = StoredEmailedToken & { readonly tokenHash: string; readonly createdAt: Date };
 
 function update<K, V>(map: Map<K, V>, key: K, change: (row: V) => V): void {
@@ -52,6 +59,8 @@ class InMemoryIdentityStore implements IdentityStore {
   /** `<user>:<token hash>` to when it was last seen. */
   readonly devices = new Map<string, Date>();
   readonly externalAccounts = new Map<Uuid, ExternalAccount>();
+  readonly passkeys = new Map<Uuid, StoredPasskey>();
+  readonly challenges = new Map<string, Challenge>();
   readonly visits = new Map<Uuid, VisitRow>();
   readonly announced: CreatedAccount[] = [];
   readonly audited: IdentityAuditEntry[] = [];
@@ -66,6 +75,7 @@ class InMemoryIdentityStore implements IdentityStore {
       signIns: signInRepository(this.signIns),
       devices: deviceRepository(this.devices),
       externalAccounts: externalAccountRepository(this.externalAccounts),
+      passkeys: passkeyRepository(this.passkeys, this.challenges),
       visits: visitRepository(this.visits),
       announceAccountCreated: (account) => {
         this.announced.push(account);
@@ -334,6 +344,52 @@ function deviceRepository(devices: Map<string, Date>): DeviceRepository {
   };
 }
 
+function passkeyRepository(
+  passkeys: Map<Uuid, StoredPasskey>,
+  challenges: Map<string, Challenge>,
+): PasskeyRepository {
+  const of = (userId: Uuid) => [...passkeys.values()].filter((row) => row.userId === userId);
+  const byCredential = (id: string) =>
+    [...passkeys.values()].find((row) => row.credentialId === id) ?? null;
+  return {
+    listFor: (userId) => Promise.resolve(of(userId)),
+    find: (credentialId) => Promise.resolve(byCredential(credentialId)),
+    add: (passkey) => {
+      if (byCredential(passkey.credentialId) !== null) return Promise.resolve(false);
+      passkeys.set(passkey.id, passkey);
+      return Promise.resolve(true);
+    },
+    use: (id, used, now) => {
+      const row = passkeys.get(id);
+      if (row === undefined || (used.counter > 0 && row.counter >= used.counter)) {
+        return Promise.resolve(false);
+      }
+      passkeys.set(id, { ...row, ...used, lastUsedAt: now });
+      return Promise.resolve(true);
+    },
+    remove: (userId, id) =>
+      Promise.resolve(passkeys.get(id)?.userId === userId && passkeys.delete(id)),
+    removeAll: (userId) =>
+      Promise.resolve(of(userId).filter(({ id }) => passkeys.delete(id)).length),
+    keepChallenge: (challenge) => {
+      challenges.set(challenge.hash, challenge);
+      return Promise.resolve();
+    },
+    takeChallenge: ({ hash, purpose, userId, now }) => {
+      const kept = challenges.get(hash);
+      if (kept?.purpose !== purpose || kept.userId !== userId || kept.expiresAt <= now) {
+        return Promise.resolve(false);
+      }
+      return Promise.resolve(challenges.delete(hash));
+    },
+    deleteChallengesBefore: (cutoff) => {
+      const old = [...challenges.values()].filter(({ expiresAt }) => expiresAt < cutoff);
+      for (const { hash } of old) challenges.delete(hash);
+      return Promise.resolve(old.length);
+    },
+  };
+}
+
 function externalAccountRepository(
   accounts: Map<Uuid, ExternalAccount>,
 ): ExternalAccountRepository {
@@ -486,6 +542,7 @@ export function identityTestbed(
         return Promise.resolve();
       },
     },
+    ceremonies: new WebAuthnCeremonies(ADMIN_URL, 'StoreBuilder'),
     vault: {
       seal: (plaintext, context) =>
         Promise.resolve({ ciphertext: Buffer.from(`${context}|${plaintext}`), keyId: 'test' }),

@@ -6,6 +6,7 @@ import {
   ROLE_DEFINITIONS,
   ROLE_KEYS,
   type RoleDefinition,
+  withPrerequisites,
 } from './permissions.ts';
 
 const roles: readonly RoleDefinition[] = ROLE_KEYS.map((key) => ROLE_DEFINITIONS[key]);
@@ -20,6 +21,16 @@ describe('the permission catalog (API design §5)', () => {
     expect(isPermission('orders:refund')).toBe(true);
     expect(isPermission('orders:sell')).toBe(false);
     expect(isPermission('account')).toBe(false);
+  });
+});
+
+describe('what a permission is no use without', () => {
+  it('is opening the store, and seeing what one may change', () => {
+    expect(withPrerequisites([])).toEqual(['store:read']);
+    const held = withPrerequisites(['orders:refund']);
+    expect([...held].sort()).toEqual(['orders:read', 'orders:refund', 'store:read']);
+    // In the catalog's order, each once.
+    expect(held).toEqual(PERMISSIONS.filter((permission) => held.includes(permission)));
   });
 });
 

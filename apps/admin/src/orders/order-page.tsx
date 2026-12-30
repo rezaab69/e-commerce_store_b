@@ -20,6 +20,7 @@ import { can } from '../shell/navigation.ts';
 import { useStoreFormatters } from '../stores/use-store-formatters.ts';
 import { Refunds, Shipments } from './after-sale-sections.tsx';
 import { CancelOrderDialog } from './cancel-order-dialog.tsx';
+import { Disputes, RiskWarning } from './disputes.tsx';
 import { FulfillDialog } from './fulfill-dialog.tsx';
 import { FINANCIAL_TONES, FULFILLMENT_TONES, moneyText, STATUS_TONES } from './order-text.ts';
 import { OrderTags } from './order-tags.tsx';
@@ -79,6 +80,7 @@ export function OrderPage({
         <Banner title={t('refundPending', { amount: moneyText(formatters, pending.amount) })} />
       )}
       <HeldPayment order={order} />
+      <RiskWarning order={order} />
       {order.test ? <Banner tone="warning" title={t('testTitle')} /> : null}
       {order.cancelledAt === null || order.cancelReason === null ? null : (
         <Banner
@@ -94,6 +96,7 @@ export function OrderPage({
           <Items order={order} />
           <Shipments api={api} store={store} order={order} />
           <Payment order={order} />
+          <Disputes api={api} ids={ids} store={store} order={order} />
           <Refunds order={order} />
           <MetafieldsSection api={api} store={store} ownerType="order" ownerId={order.id} />
           <OrderTimeline

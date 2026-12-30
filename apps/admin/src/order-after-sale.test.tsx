@@ -292,11 +292,17 @@ describe('refunding (PAY-004)', () => {
       refunds: [{ ...REFUND, status: 'failed', errorCode: 'refused', note: 'Second try' }],
     };
     const entries = [
-      { type: 'fulfilled' as const, data: { units: 2 } },
-      { type: 'tracking_changed' as const, data: {} },
-      { type: 'refunded' as const, data: { amount: EUR(100), refundMethod: 'provider' as const } },
-      { type: 'refunded' as const, data: { amount: EUR(200), refundMethod: 'manual' as const } },
-      { type: 'refund_failed' as const, data: { amount: EUR(300) } },
+      { type: 'fulfilled' as const, data: { disputeStatus: null, units: 2 } },
+      { type: 'tracking_changed' as const, data: { disputeStatus: null } },
+      {
+        type: 'refunded' as const,
+        data: { disputeStatus: null, amount: EUR(100), refundMethod: 'provider' as const },
+      },
+      {
+        type: 'refunded' as const,
+        data: { disputeStatus: null, amount: EUR(200), refundMethod: 'manual' as const },
+      },
+      { type: 'refund_failed' as const, data: { disputeStatus: null, amount: EUR(300) } },
     ].map((entry, index) => ({
       ...ORDER_PLACED,
       ...entry,

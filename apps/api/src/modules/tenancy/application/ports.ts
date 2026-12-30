@@ -228,6 +228,17 @@ export interface TenancyRepositories {
     listAssignable(storeId: Uuid): Promise<readonly RoleRecord[]>;
     /** The role if a member of the store may be given it, else `null`. */
     findAssignable(storeId: Uuid, roleId: Uuid): Promise<RoleRecord | null>;
+    /**
+     * Waits for every other change to the store's roles and to who has them, until the transaction
+     * ends: so that no role is deleted while it is given to somebody.
+     */
+    lock(storeId: Uuid): Promise<void>;
+    insert(role: RoleRecord & { readonly storeId: Uuid }, now: Date): Promise<void>;
+    update(role: RoleRecord & { readonly storeId: Uuid }, now: Date): Promise<void>;
+    /** Whether a member or an open invitation has the role. */
+    isInUse(storeId: Uuid, roleId: Uuid): Promise<boolean>;
+    /** It stays for the invitations of the past that name it, and is given to nobody. */
+    remove(storeId: Uuid, roleId: Uuid, now: Date): Promise<void>;
   };
   readonly storeMembers: {
     /** Adds the member unless the user is one already; true when this call added them. */

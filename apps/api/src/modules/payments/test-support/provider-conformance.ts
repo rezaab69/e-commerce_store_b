@@ -220,6 +220,13 @@ export function describeProviderConformance(
       expect((await from.provider.held(from.account)).ok).toBe(true);
     });
 
+    it('answers which disputes a payment has', async () => {
+      const from = setup();
+      const payment = await approved(from);
+
+      expect(await from.provider.disputes(from.account, payment)).toEqual({ ok: true, value: [] });
+    });
+
     it.runIf(listsHeld)('lists a payment while it is held, to its merchant alone', async () => {
       const from = setup();
       if (!from.provider.capabilities.listsHeld) {

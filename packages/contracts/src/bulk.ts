@@ -9,7 +9,12 @@
 import { z } from 'zod';
 
 import { auditFilterShape } from './audit.ts';
-import { PRODUCT_STATUSES } from './catalog.ts';
+import {
+  PRODUCT_STATUSES,
+  PRODUCT_TAGS_MAX,
+  PRODUCT_TEXT_MAX_LENGTH,
+  ProductId,
+} from './catalog.ts';
 import { CUSTOMER_LISTED_STATES, CUSTOMER_TAG_MAX_LENGTH } from './customer-fields.ts';
 import { CustomerId } from './customers.ts';
 import { typeIdSchema } from './ids.ts';
@@ -41,6 +46,7 @@ export const BULK_JOB_KINDS = [
   'order_export',
   'audit_export',
   'store_export',
+  'product_edit',
 ] as const;
 
 export const BULK_JOB_STATUSES = [
@@ -298,6 +304,61 @@ const importOrigin = {
     }),
 };
 
+/** The most products one edit may name; more are found by filters. */
+export const PRODUCT_EDIT_IDS_MAX = 250;
+
+/** A price ten times what it was, at the most. */
+const PRICE_CHANGE_BPS_MAX = 90_000;
+
+const Amount = z.object({ amount: z.int().nonnegative() });
+
+const PriceChange = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('set'), price: Amount }),
+    z.object({
+      kind: z.literal('by_amount'),
+      amount: z.int().meta({ description: 'In minor units; below zero to lower the price.' }),
+    }),
+    z.object({
+      kind: z.literal('by_percentage'),
+      percentageBps: z.int().min(-10_000).max(PRICE_CHANGE_BPS_MAX).meta({
+        description: 'In hundredths of a percent: `-1500` is 15% less.',
+      }),
+    }),
+  ])
+  .meta({ id: 'PriceChange' });
+
+const EditedText = z.string().trim().min(1).max(PRODUCT_TEXT_MAX_LENGTH).nullable();
+const EditedTags = z
+  .array(z.string().trim().min(1).max(PRODUCT_TEXT_MAX_LENGTH))
+  .min(1)
+  .max(PRODUCT_TAGS_MAX);
+
+export const ProductEditChanges = z
+  .strictObject({
+    status: z.enum(PRODUCT_STATUSES).optional(),
+    vendor: EditedText.optional().meta({ description: '`null` clears it.' }),
+    productType: EditedText.optional().meta({ description: '`null` clears it.' }),
+    addTags: EditedTags.optional(),
+    removeTags: EditedTags.optional().meta({ description: 'Matched case aside.' }),
+    price: PriceChange.optional().meta({ description: 'Of every variant.' }),
+    compareAtPrice: z.enum(['clear', 'previous_price']).optional().meta({
+      description:
+        'Of every variant: none, or the price it had before this edit, as for the start of a sale.',
+    }),
+  })
+  .refine((changes) => Object.values(changes).some((value) => value !== undefined), {
+    error: 'Change something.',
+  })
+  .refine(
+    ({ compareAtPrice, price }) => compareAtPrice !== 'previous_price' || price !== undefined,
+    {
+      error: 'Change the price too, or the two would be the same.',
+      path: ['compareAtPrice'],
+    },
+  )
+  .meta({ id: 'ProductEditChanges' });
+
 export const CreateBulkJobRequest = z
   .discriminatedUnion('kind', [
     z.object({
@@ -359,6 +420,27 @@ export const CreateBulkJobRequest = z
         filters: AuditExportFilters.default({}),
       })
       .meta({ id: 'CreateAuditExportRequest' }),
+    z
+      .object({
+        kind: z.literal('product_edit'),
+        products: z
+          .union([
+            z.object({ ids: z.array(ProductId).min(1).max(PRODUCT_EDIT_IDS_MAX) }),
+            z.object({ filters: ProductExportFilters }),
+          ])
+          .meta({
+            description:
+              'These products, or those the product list’s filters find; no filters are every ' +
+              'product. Products made after the job are left alone.',
+          }),
+        changes: ProductEditChanges,
+      })
+      .meta({
+        id: 'CreateProductEditRequest',
+        description:
+          'The same changes to many products (CAT-006), each written on its own: the error ' +
+          'report names those that could not be changed.',
+      }),
     z.object({ kind: z.literal('store_export') }).meta({
       id: 'CreateStoreExportRequest',
       description:
@@ -459,9 +541,9 @@ export const createBulkJob = defineRoute({
   path: JOBS_PATH,
   summary: 'Start an import or export',
   description:
-    'An export is queued at once (`queued`). An import waits for its file (`awaiting_file`): ' +
+    'An export or an edit is queued at once (`queued`). An import waits for its file (`awaiting_file`): ' +
     'upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs ' +
-    '`products:write` (product import), `inventory:write` (inventory import), ' +
+    '`products:write` (product import and product edit), `inventory:write` (inventory import), ' +
     '`inventory:read` (inventory export), `customers:write` (customer import) or ' +
     '`customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit ' +
     'log export). An export of the whole store (`store_export`) needs all of the reading ones, ' +

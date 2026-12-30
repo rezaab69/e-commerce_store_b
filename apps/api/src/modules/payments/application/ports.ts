@@ -6,7 +6,13 @@ import type { StoreContext } from '../../../runtime/tenant/store-context.ts';
 import type { PaymentMethod, PaymentMode } from '../domain/method.ts';
 import type { LedgerEntry, SessionStatus } from '../domain/session.ts';
 import type { ProviderHealth } from './health.ts';
-import type { PaymentProviders, ProviderCredentials, ProviderOutcome } from './provider.ts';
+import type {
+  PaymentProviders,
+  ProviderCredentials,
+  ProviderDispute,
+  ProviderOutcome,
+  ProviderRisk,
+} from './provider.ts';
 
 /** Credentials as they are stored. */
 export interface SealedCredentials {
@@ -51,6 +57,8 @@ export interface PaymentSession {
   readonly idempotencyKey: string;
   readonly redirectUrl: string | null;
   readonly errorCode: string | null;
+  /** What the provider thinks of the payment; `null` when it says nothing. */
+  readonly risk: ProviderRisk | null;
   readonly expiresAt: Date;
   readonly createdAt: Date;
   readonly updatedAt: Date;
@@ -120,6 +128,26 @@ export interface TransactionLedger {
   assignOrder(sessionId: Uuid, orderId: Uuid): Promise<void>;
 }
 
+/** A dispute as it is kept: a provider's, with its reference, or one staff recorded of an order. */
+export interface PaymentDispute extends Omit<ProviderDispute, 'ref'> {
+  readonly id: Uuid;
+  /** Of one staff recorded; else the ledger knows the order of the payment. */
+  readonly orderId: Uuid | null;
+  readonly sessionId: Uuid | null;
+  readonly provider: string;
+  readonly providerRef: string | null;
+  readonly updatedAt: Date;
+  readonly closedAt: Date | null;
+}
+
+export interface DisputeRepository {
+  /** Those staff recorded and those of the order's payments; the oldest first. */
+  ofOrder(orderId: Uuid): Promise<readonly PaymentDispute[]>;
+  ofSession(sessionId: Uuid): Promise<readonly PaymentDispute[]>;
+  insert(dispute: PaymentDispute): Promise<void>;
+  update(dispute: PaymentDispute): Promise<void>;
+}
+
 export type NotificationStatus =
   'received' | 'verified' | 'processed' | 'ignored' | 'rejected' | 'duplicate';
 
@@ -154,6 +182,12 @@ export type PaymentEventKind = 'authorized' | 'captured' | 'failed';
 
 export interface PaymentEvents {
   record(kind: PaymentEventKind, session: PaymentSession, occurredAt: Date): Promise<void>;
+  /** A provider reports a dispute, or another state of one. */
+  disputed(
+    session: PaymentSession,
+    dispute: PaymentDispute,
+    about: { readonly orderId: Uuid | null; readonly isNew: boolean },
+  ): Promise<void>;
 }
 
 /** What operators see of payments: numbers alone, by provider and mode (infrastructure §8). */
@@ -196,6 +230,7 @@ export interface SessionDependencies {
   readonly methods: () => MethodRepository;
   readonly sessions: () => SessionRepository;
   readonly ledger: () => TransactionLedger;
+  readonly disputes: () => DisputeRepository;
   readonly events: PaymentEvents;
   readonly measures: PaymentMeasures;
   readonly work: PaymentWork;

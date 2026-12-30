@@ -74,6 +74,7 @@ class InMemoryTenancyStore implements TenancyStore {
   storeMembers: StoreMemberRow[] = [];
   /** The seeded system roles and presets, then any a test adds. */
   readonly roles: RoleRecord[];
+  readonly deletedRoles = new Set<Uuid>();
   readonly invitations = new Map<Uuid, InvitationRow>();
   readonly stores = new Map<Uuid, Store>();
   readonly partners = new Map<Uuid, PartnerRecord>();
@@ -222,14 +223,49 @@ class InMemoryTenancyStore implements TenancyStore {
         listShared: () => Promise.resolve(this.roles.filter((role) => role.storeId === null)),
         listAssignable: (storeId) =>
           Promise.resolve(
-            this.roles.filter((role) => role.storeId === null || role.storeId === storeId),
+            this.roles.filter(
+              (role) =>
+                !this.deletedRoles.has(role.id) &&
+                (role.storeId === null || role.storeId === storeId),
+            ),
           ),
         findAssignable: (storeId, roleId) =>
           Promise.resolve(
             this.roles.find(
-              (role) => role.id === roleId && (role.storeId === null || role.storeId === storeId),
+              (role) =>
+                role.id === roleId &&
+                !this.deletedRoles.has(role.id) &&
+                (role.storeId === null || role.storeId === storeId),
             ) ?? null,
           ),
+        lock: () => Promise.resolve(),
+        insert: (role) => {
+          this.roles.push(role);
+          return Promise.resolve();
+        },
+        update: (role) => {
+          this.roles.splice(
+            this.roles.findIndex(({ id }) => id === role.id),
+            1,
+            role,
+          );
+          return Promise.resolve();
+        },
+        isInUse: (storeId, roleId) =>
+          Promise.resolve(
+            this.storeMembers.some((row) => row.storeId === storeId && row.roleId === roleId) ||
+              [...this.invitations.values()].some(
+                (row) =>
+                  row.storeId === storeId &&
+                  row.roleId === roleId &&
+                  row.acceptedAt === null &&
+                  row.revokedAt === null,
+              ),
+          ),
+        remove: (_storeId, roleId) => {
+          this.deletedRoles.add(roleId);
+          return Promise.resolve();
+        },
       },
       storeMembers: {
         addIfAbsent: ({ storeId, userId, roleId, now }) => {

@@ -20,6 +20,8 @@ export const accountEmailJob = defineJob({
       'mfa_enabled',
       'mfa_disabled',
       'recovery_code_used',
+      'passkey_added',
+      'passkey_removed',
     ]),
     userId: z.uuid(),
     signInId: z.uuid().optional(),

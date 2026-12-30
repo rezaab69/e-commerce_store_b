@@ -958,6 +958,8 @@ export const ORDER: Answer<'getOrder'> = {
   transactions: [],
   fulfillments: [],
   refunds: [],
+  risk: null,
+  disputes: [],
   cancelledAt: null,
   cancelReason: null,
   actions: ['cancel', 'archive', 'mark_paid', 'fulfill'],
@@ -1034,7 +1036,7 @@ export const ORDER_PLACED: Answer<'createOrderComment'> = {
   id: 'oev_01h455vb4pex5vsknk084sn02q',
   type: 'placed',
   message: null,
-  data: {},
+  data: { disputeStatus: null },
   actor: { type: 'shopper', name: null },
   createdAt: '2026-12-20T09:30:00.000Z',
 };
@@ -1120,6 +1122,7 @@ const ABANDONED_CHECKOUTS: Answer<'listAbandonedCheckouts'>['data'] = [
 export const DISCOUNT: Answer<'getDiscount'> = {
   id: 'disc_01h455vb4pex5vsknk084sn02q',
   code: 'LAMPS15',
+  uniqueCodes: false,
   automatic: false,
   buyXGetY: null,
   eligibility: { type: 'everyone' },
@@ -1208,7 +1211,7 @@ export const MEDIA: Answer<'getMedia'> = {
   version: 1,
 };
 
-const VARIANT: Answer<'getProduct'>['variants'][number] = {
+export const VARIANT: Answer<'getProduct'>['variants'][number] = {
   id: IDS.variant,
   title: 'Default',
   optionValues: [],
@@ -1565,6 +1568,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     signOut: () => Promise.resolve(undefined),
     listProducts: () => Promise.resolve(page([summaryOf(PRODUCT), summaryOf(OTHER_PRODUCT)])),
     getProduct: () => Promise.resolve(PRODUCT),
+    listSavedViews: () => Promise.resolve({ data: [] }),
     listCollections: () => Promise.resolve(page([COLLECTION, AUTOMATED_COLLECTION])),
     getCollection: () => Promise.resolve(COLLECTION),
     listCollectionProducts: () =>

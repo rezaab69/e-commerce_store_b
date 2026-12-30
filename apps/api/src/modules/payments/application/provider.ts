@@ -32,6 +32,8 @@ interface ProviderCapabilities {
   readonly refundWindowMinutes: number | null;
   /** Whether it notifies the platform. One that does not is asked instead. */
   readonly notifications: boolean;
+  /** Whether `disputes` can say who asked their bank for the money back; else the list is empty. */
+  readonly disputes: boolean;
 }
 
 export type ProviderCredentials = Readonly<Record<string, string>>;
@@ -48,6 +50,23 @@ export interface ProviderPaymentRef {
   readonly amount: Money;
 }
 
+/** What the provider thinks of a payment (PAY-010); one that says nothing leaves it out. */
+export interface ProviderRisk {
+  readonly level: 'normal' | 'elevated' | 'high';
+  /** In the provider's words or codes, for staff; nothing of the card or the shopper. */
+  readonly reasons: readonly string[];
+}
+
+/** A shopper asked their bank for the money of a captured payment back. */
+export interface ProviderDispute {
+  readonly ref: string;
+  readonly status: 'needs_response' | 'under_review' | 'won' | 'lost';
+  readonly reason: 'fraudulent' | 'not_received' | 'not_as_described' | 'duplicate' | 'other';
+  readonly amount: Money;
+  readonly respondBy: Date | null;
+  readonly openedAt: Date;
+}
+
 export interface ProviderPayment {
   readonly ref: string;
   readonly status: 'requires_action' | 'authorized' | 'captured' | 'failed' | 'canceled';
@@ -55,6 +74,7 @@ export interface ProviderPayment {
   readonly redirectUrl: string | null;
   /** The provider's code of a failure. */
   readonly errorCode: string | null;
+  readonly risk?: ProviderRisk;
 }
 
 /**
@@ -143,6 +163,11 @@ export interface PaymentProvider {
    * so some of them may be nobody's here.
    */
   held(account: ProviderAccount): Promise<Result<readonly string[], ProviderFailure>>;
+  /** The disputes of a payment as they are now, for a provider that has them. */
+  disputes(
+    account: ProviderAccount,
+    payment: ProviderPaymentRef,
+  ): Promise<Result<readonly ProviderDispute[], ProviderFailure>>;
   /**
    * Whether the address the provider sent the shopper back to says that they did not pay. Anyone can
    * write such an address: it is a reason to give the payment up at the provider, never an outcome.

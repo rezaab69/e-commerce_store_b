@@ -173,9 +173,96 @@ export interface SecondFactorRepository {
   recoveryCodesLeft(userId: Uuid): Promise<number>;
 }
 
+/** A passkey as it is stored (IDN-011): the public half, which opens nothing by itself. */
+export interface StoredPasskey {
+  readonly id: Uuid;
+  readonly userId: Uuid;
+  /** As the browser names it, base64url. */
+  readonly credentialId: string;
+  readonly publicKey: Buffer;
+  /** How often it signed, where the authenticator counts; a lower one means a copy. */
+  readonly counter: number;
+  readonly transports: readonly string[];
+  readonly name: string;
+  readonly isSynced: boolean;
+  readonly createdAt: Date;
+  readonly lastUsedAt: Date | null;
+}
+
+/** What a challenge is for; one made for another purpose does not count. */
+export type PasskeyPurpose = 'create' | 'prove';
+
+export interface PasskeyRepository {
+  /** Oldest first. */
+  listFor(userId: Uuid): Promise<readonly StoredPasskey[]>;
+  find(credentialId: string): Promise<StoredPasskey | null>;
+  /** False when the credential is stored already, for whomever. */
+  add(passkey: StoredPasskey): Promise<boolean>;
+  /** False when another request used it with this counter, or a higher one, meanwhile. */
+  use(
+    id: Uuid,
+    used: { readonly counter: number; readonly isSynced: boolean },
+    now: Date,
+  ): Promise<boolean>;
+  /** False when it is not the user's. */
+  remove(userId: Uuid, id: Uuid): Promise<boolean>;
+  removeAll(userId: Uuid): Promise<number>;
+  keepChallenge(challenge: {
+    readonly hash: string;
+    readonly purpose: PasskeyPurpose;
+    /** Whose passkey is made; nobody's yet at a sign-in. */
+    readonly userId: Uuid | null;
+    readonly expiresAt: Date;
+  }): Promise<void>;
+  /** Uses the challenge up; false when there is none such, or its time is over. */
+  takeChallenge(challenge: {
+    readonly hash: string;
+    readonly purpose: PasskeyPurpose;
+    readonly userId: Uuid | null;
+    readonly now: Date;
+  }): Promise<boolean>;
+  deleteChallengesBefore(cutoff: Date): Promise<number>;
+}
+
+/** The browser's answer, whose shape the contract checked. */
+export interface PasskeyAnswer {
+  readonly id: string;
+  readonly response: { readonly clientDataJSON: string };
+}
+
+export interface PasskeyOptions {
+  readonly challenge: string;
+  readonly options: Readonly<Record<string, unknown>> & { readonly challenge: string };
+}
+
+/** The WebAuthn ceremonies, for the admin's own address. */
+export interface PasskeyCeremonies {
+  creation(
+    user: Pick<User, 'id' | 'email' | 'name'>,
+    existing: readonly StoredPasskey[],
+  ): Promise<PasskeyOptions>;
+  /** For any passkey of this site that the browser has. */
+  proof(): Promise<PasskeyOptions>;
+  /** The challenge an answer was made for; null when it says none. */
+  challengeOf(answer: PasskeyAnswer): string | null;
+  /** Null when it does not verify. */
+  created(
+    answer: PasskeyAnswer,
+    challenge: string,
+  ): Promise<Pick<
+    StoredPasskey,
+    'credentialId' | 'publicKey' | 'counter' | 'transports' | 'isSynced'
+  > | null>;
+  proven(
+    answer: PasskeyAnswer,
+    challenge: string,
+    passkey: StoredPasskey,
+  ): Promise<Pick<StoredPasskey, 'counter' | 'isSynced'> | null>;
+}
+
 type SignInOutcome = 'succeeded' | 'wrong_password' | 'wrong_code';
 
-export type SignInMethod = 'password' | 'app_code' | 'recovery_code' | 'external';
+export type SignInMethod = 'password' | 'app_code' | 'recovery_code' | 'external' | 'passkey';
 
 export interface SignInRecord {
   readonly id: Uuid;
@@ -249,6 +336,8 @@ export interface IdentityAuditEntry {
     | 'user.mfa_enabled'
     | 'user.mfa_disabled'
     | 'user.recovery_codes_replaced'
+    | 'user.passkey_added'
+    | 'user.passkey_removed'
     | 'user.external_account_linked'
     | 'user.external_account_removed';
   /** The user who acted; null when nobody proved who they are, as in a failed sign-in. */
@@ -268,6 +357,7 @@ export interface IdentityRepositories {
   readonly signIns: SignInRepository;
   readonly devices: DeviceRepository;
   readonly externalAccounts: ExternalAccountRepository;
+  readonly passkeys: PasskeyRepository;
   readonly visits: SupportVisitRepository;
   readonly audit: {
     record(entry: IdentityAuditEntry): Promise<void>;
@@ -315,6 +405,8 @@ type AuthAction =
   | 'second_factor'
   | 'second_factor_hourly'
   | 'external_sign_in'
+  | 'passkey'
+  | 'passkey_challenge'
   | 'support_visit';
 
 /** What attempts are counted for: an action from one IP, or on one account (its email). */
@@ -391,7 +483,9 @@ export type AccountEmailKind =
   | 'new_device'
   | 'mfa_enabled'
   | 'mfa_disabled'
-  | 'recovery_code_used';
+  | 'recovery_code_used'
+  | 'passkey_added'
+  | 'passkey_removed';
 
 /** Asks the worker to send an account email; the request carries identifiers only. */
 export interface AccountEmailRequests {
@@ -434,6 +528,7 @@ export interface IdentityDependencies {
   readonly admits: (email: string) => Promise<boolean>;
   readonly limiter: AttemptLimiter;
   readonly tokens: SecretTokens;
+  readonly ceremonies: PasskeyCeremonies;
   readonly vault: SecretVault;
   /** Null when the platform has none. */
   readonly external: ExternalIdentityProvider | null;

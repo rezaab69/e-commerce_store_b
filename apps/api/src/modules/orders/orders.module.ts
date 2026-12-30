@@ -35,6 +35,7 @@ import {
   TenancyModule,
   TenancyWorkerModule,
 } from '../tenancy/index.ts';
+import { DisputeOrders } from './application/disputing.ts';
 import { FulfillOrders } from './application/fulfilling.ts';
 import { OrderDocuments } from './application/documents.ts';
 import { HeldPayments } from './application/holding.ts';
@@ -60,6 +61,7 @@ import {
   PaymentActionSubscriber,
   ReviewHeldPaymentsProcessor,
 } from './interface/held-payments.ts';
+import { DisputeNewsSubscriber } from './interface/dispute-news.ts';
 import { OrdersController } from './interface/orders.controller.ts';
 import { ORDER_REPORTS, OrderReportsController } from './interface/order-reports.controller.ts';
 import { OrderNotices } from './interface/order-notices.ts';
@@ -190,7 +192,7 @@ const heldPaymentsProvider = {
           pdf: pdfkitRenderer,
         }),
     },
-    ...[ManageOrders, FulfillOrders, RefundOrders].map((UseCases) => ({
+    ...[DisputeOrders, ManageOrders, FulfillOrders, RefundOrders].map((UseCases) => ({
       provide: UseCases,
       inject: [MANAGING_DEPENDENCIES],
       useFactory: (deps: ManagingDependencies) => new UseCases(deps),
@@ -298,6 +300,12 @@ class RefundsQueueCloser implements OnApplicationShutdown {
         new MakeRefundProcessor(new MakeRefunds(new RefundOrders(deps), payments, units), units),
     },
     {
+      provide: DisputeNewsSubscriber,
+      inject: [MANAGING_DEPENDENCIES],
+      useFactory: (deps: ManagingDependencies) =>
+        new DisputeNewsSubscriber(new DisputeOrders(deps)),
+    },
+    {
       provide: CustomerTotalsSubscriber,
       inject: [UnitOfWork, OrderCustomers],
       useFactory: (units: UnitOfWork, customers: OrderCustomers) =>
@@ -307,6 +315,7 @@ class RefundsQueueCloser implements OnApplicationShutdown {
   exports: [
     ActOnPaymentProcessor,
     CustomerTotalsSubscriber,
+    DisputeNewsSubscriber,
     HELD_PAYMENTS_SCHEDULE,
     HeldPayments,
     MakeRefundProcessor,

@@ -22,6 +22,7 @@ import type {
   PaymentProvider,
   ProviderAccount,
   ProviderCredentials,
+  ProviderDispute,
   ProviderFailure,
   ProviderPayment,
   ProviderPaymentRef,
@@ -68,6 +69,7 @@ export class ZibalProvider implements PaymentProvider {
     refunds: 'none',
     refundWindowMinutes: null,
     notifications: false,
+    disputes: false,
   } as const);
   readonly #fetch: FetchLike;
   readonly #testHost: string;
@@ -157,6 +159,11 @@ export class ZibalProvider implements PaymentProvider {
 
   /** It lists payments only in the service that needs a token; what is held goes back by itself. */
   held(): Promise<Result<readonly string[], ProviderFailure>> {
+    return Promise.resolve(ok([]));
+  }
+
+  /** Disputes are between the shopper's bank and the merchant: staff record them (PAY-010). */
+  disputes(): Promise<Result<readonly ProviderDispute[], ProviderFailure>> {
     return Promise.resolve(ok([]));
   }
 

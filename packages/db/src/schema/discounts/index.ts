@@ -7,6 +7,7 @@
 import { sql } from 'drizzle-orm';
 import {
   bigint,
+  boolean,
   check,
   foreignKey,
   index,
@@ -40,6 +41,8 @@ export const discounts = tenantTable(
   {
     /** What the shopper enters, in any case; null on an automatic discount (DSC-003). */
     code: citext(),
+    /** Given by the codes of its batches, each once (DSC-007); it then has no code of its own. */
+    uniqueCodes: boolean().notNull().default(false),
     /** What shoppers and orders read beside the code; empty when the code says it all. */
     title: text().notNull(),
     kind: text({ enum: DISCOUNT_KINDS }).notNull(),
@@ -101,6 +104,7 @@ export const discounts = tenantTable(
       sql`get_applies_to IN ('order', 'products', 'collections')`,
     ),
     check('discounts_automatic_title_check', sql`code IS NOT NULL OR title <> ''`),
+    check('discounts_unique_codes_check', sql`NOT unique_codes OR code IS NULL`),
     check('discounts_priority_check', sql`priority BETWEEN 0 AND 1000`),
     check(
       'discounts_combines_with_check',
@@ -210,11 +214,55 @@ export const discountCustomers = tenantTable(
   ],
 );
 
+export const discountCodeBatches = tenantTable(
+  'discount_code_batches',
+  {
+    discountId: uuid().notNull(),
+    prefix: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'discount_code_batches_discount_fk',
+      columns: [table.storeId, table.discountId],
+      foreignColumns: [discounts.storeId, discounts.id],
+    }).onDelete('cascade'),
+    index('discount_code_batches_store_id_discount_id_idx').on(table.storeId, table.discountId),
+  ],
+);
+
+/** A code that gives its discount once (DSC-007); used when a redemption names it. */
+export const discountCodes = tenantTable(
+  'discount_codes',
+  {
+    batchId: uuid().notNull(),
+    discountId: uuid().notNull(),
+    code: citext().notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: 'discount_codes_batch_fk',
+      columns: [table.storeId, table.batchId],
+      foreignColumns: [discountCodeBatches.storeId, discountCodeBatches.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'discount_codes_discount_fk',
+      columns: [table.storeId, table.discountId],
+      foreignColumns: [discounts.storeId, discounts.id],
+    }).onDelete('cascade'),
+    unique('discount_codes_store_id_code_key').on(table.storeId, table.code),
+    index('discount_codes_store_id_batch_id_idx').on(table.storeId, table.batchId),
+    index('discount_codes_store_id_discount_id_idx').on(table.storeId, table.discountId),
+  ],
+);
+
 /** One use of a discount by one cart, and by its order once placed. */
 export const discountRedemptions = tenantTable(
   'discount_redemptions',
   {
     discountId: uuid().notNull(),
+    /** The unique code that gave it. */
+    codeId: uuid(),
     /** The cart that uses it. Without a foreign key: the redemption outlives an old cart. */
     cartId: uuid().notNull(),
     /** The order the cart became; null while it is being paid for. */
@@ -237,6 +285,14 @@ export const discountRedemptions = tenantTable(
       columns: [table.storeId, table.orderId],
       foreignColumns: [orders.storeId, orders.id],
     }),
+    // Restricts too: a code that was used is kept.
+    foreignKey({
+      name: 'discount_redemptions_code_fk',
+      columns: [table.storeId, table.codeId],
+      foreignColumns: [discountCodes.storeId, discountCodes.id],
+    }),
+    // A unique code gives its discount once.
+    unique('discount_redemptions_store_id_code_id_key').on(table.storeId, table.codeId),
     // A cart uses a discount once, however often it is claimed.
     unique('discount_redemptions_store_id_discount_id_cart_id_key').on(
       table.storeId,

@@ -162,8 +162,15 @@ export const roles = platformSchema.table(
     isSystem: boolean().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
+    /** Of a store's own role (IDN-012); invitations of the past go on naming it. */
+    deletedAt: timestamp({ withTimezone: true }),
   },
-  (table) => [unique('roles_store_id_key_key').on(table.storeId, table.key).nullsNotDistinct()],
+  (table) => [
+    unique('roles_store_id_key_key').on(table.storeId, table.key).nullsNotDistinct(),
+    uniqueIndex('roles_store_id_name_key')
+      .on(table.storeId, sql`lower(${table.name})`)
+      .where(sql`store_id is not null and deleted_at is null`),
+  ],
 );
 
 export const storeMembers = platformSchema.table(
@@ -281,6 +288,30 @@ export const storeCounters = tenantTable(
       'store_counters_key_check',
       sql`key in ('order_number', 'invoice_number', 'draft_number')`,
     ),
+  ],
+);
+
+export const SAVED_VIEW_LISTS = ['products', 'orders', 'customers'] as const;
+
+/** Views of the admin's lists that staff saved under a name, for the whole team (P8.7.5). */
+export const savedViews = tenantTable(
+  'saved_views',
+  {
+    list: text({ enum: SAVED_VIEW_LISTS }).notNull(),
+    name: text().notNull(),
+    /** The search of the list's address: text by field. */
+    query: jsonb().notNull(),
+    /** The user who saved it; users live in the control plane, so no foreign key. */
+    createdBy: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('saved_views_store_id_list_name_key').on(
+      table.storeId,
+      table.list,
+      sql`lower(${table.name})`,
+    ),
+    check('saved_views_list_check', sql`list in ('products', 'orders', 'customers')`),
   ],
 );
 

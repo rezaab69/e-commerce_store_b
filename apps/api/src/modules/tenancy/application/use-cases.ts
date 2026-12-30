@@ -1,4 +1,5 @@
 // Every use case of the module, built once from its dependencies.
+import { CreateRole, DeleteRole, UpdateRole } from './custom-roles.ts';
 import { AcceptAgreements } from './agreements.ts';
 import {
   AdmitToOrganization,
@@ -79,6 +80,9 @@ export interface TenancyUseCases {
   readonly admitToOrganization: AdmitToOrganization;
   readonly listOrganizationMembers: ListOrganizationMembers;
   readonly listRoles: ListRoles;
+  readonly createRole: CreateRole;
+  readonly updateRole: UpdateRole;
+  readonly deleteRole: DeleteRole;
   readonly listMembers: ListMembers;
   readonly changeMemberRole: ChangeMemberRole;
   readonly removeMember: RemoveMember;
@@ -128,6 +132,9 @@ export function createTenancyUseCases(deps: TenancyDependencies): TenancyUseCase
     admitToOrganization: new AdmitToOrganization(deps),
     listOrganizationMembers: new ListOrganizationMembers(deps),
     listRoles: new ListRoles(deps),
+    createRole: new CreateRole(deps),
+    updateRole: new UpdateRole(deps),
+    deleteRole: new DeleteRole(deps),
     listMembers: new ListMembers(deps),
     changeMemberRole: new ChangeMemberRole(deps),
     removeMember: new RemoveMember(deps),

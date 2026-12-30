@@ -584,6 +584,7 @@ export type CreateBulkJobRequest =
   | CreateCustomerExportRequest
   | CreateOrderExportRequest
   | CreateAuditExportRequest
+  | CreateProductEditRequest
   | CreateStoreExportRequest;
 
 export type CreatedBulkJob = {
@@ -611,7 +612,8 @@ export type BulkJob = {
     | 'customer_export'
     | 'order_export'
     | 'audit_export'
-    | 'store_export';
+    | 'store_export'
+    | 'product_edit';
   readonly status: 'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
   readonly dryRun: boolean;
   /** The imported file’s name. */
@@ -1577,6 +1579,8 @@ export type Discount = {
   /** The classes of discounts that may apply beside it: on products, on the order, on shipping. Two discounts combine when each allows the other’s class. */
   readonly combinesWith: readonly ('product' | 'order' | 'shipping')[];
   readonly automatic: boolean;
+  /** It has no code of its own: each code of its batches gives it once (`createDiscountCodes`). */
+  readonly uniqueCodes: boolean;
   /** "Buy X, get Y": the percentage of `value` is off the cheapest units among `get`, `getQuantity` for each `buyQuantity` units of `target`. A unit counts once. `null`: an ordinary discount. */
   readonly buyXGetY: BuyXGetY | null;
   readonly target: DiscountTarget;
@@ -1618,6 +1622,8 @@ export type CreateDiscountBody = {
   readonly combinesWith?: readonly ('product' | 'order' | 'shipping')[];
   /** "Buy X, get Y": the percentage of `value` is off the cheapest units among `get`, `getQuantity` for each `buyQuantity` units of `target`. A unit counts once. `null`: an ordinary discount. */
   readonly buyXGetY?: BuyXGetYInput | null;
+  /** It has no code of its own: each code of its batches gives it once (`createDiscountCodes`). It then needs a title, and stays that way. */
+  readonly uniqueCodes?: boolean;
   readonly eligibility?: DiscountEligibilityInput;
   readonly target?: DiscountTargetInput;
 };
@@ -1650,11 +1656,47 @@ export type UpdateDiscountBody = {
   readonly eligibility?: DiscountEligibilityInput;
 };
 
+export type CreateDiscountCodesRequest = {
+  readonly quantity: number;
+  /** What each code begins with, such as `WELCOME`; may be empty. */
+  readonly prefix?: string;
+};
+
+export type DiscountCodeBatch = {
+  readonly id: string;
+  readonly prefix: string;
+  readonly codesCount: number;
+  readonly usedCount: number;
+  readonly createdAt: string;
+};
+
 export type DiscountReport = {
   readonly from: string;
   readonly to: string;
   readonly currency: string;
   readonly data: readonly DiscountUsage[];
+};
+
+export type SavedViewList = {
+  readonly data: readonly SavedView[];
+};
+
+export type CreateSavedViewRequest = {
+  readonly list: 'products' | 'orders' | 'customers';
+  readonly name: string;
+  /** The search of the list’s address in the admin, without its page. */
+  readonly query: { readonly [name: string]: string };
+};
+
+export type SavedView = {
+  readonly id: string;
+  readonly list: 'products' | 'orders' | 'customers';
+  readonly name: string;
+  /** The search of the list’s address in the admin, without its page. */
+  readonly query: { readonly [name: string]: string };
+  /** Whether the caller may delete it. */
+  readonly deletable: boolean;
+  readonly createdAt: string;
 };
 
 export type OrderSummary = {
@@ -1748,6 +1790,10 @@ export type Order = {
   readonly captureBefore: string | null;
   /** The oldest first. */
   readonly transactions: readonly OrderTransaction[];
+  /** `null` when the provider says nothing of it. */
+  readonly risk: OrderRisk | null;
+  /** The oldest first. */
+  readonly disputes: readonly OrderDispute[];
   /** The oldest first. */
   readonly fulfillments: readonly OrderFulfillment[];
   /** The oldest first. */
@@ -1793,7 +1839,9 @@ export type OrderEvent = {
     | 'capture_failed'
     | 'void_requested'
     | 'voided'
-    | 'capture_due';
+    | 'capture_due'
+    | 'dispute_opened'
+    | 'dispute_changed';
   /** In a staff member’s own words. */
   readonly message: string | null;
   readonly data: {
@@ -1804,8 +1852,10 @@ export type OrderEvent = {
     readonly removed?: readonly string[];
     /** How many were sent. */
     readonly units?: number;
-    /** Of the refund. */
+    /** Of the refund or the dispute. */
     readonly amount?: Money;
+    /** `null` for what is not of a dispute. */
+    readonly disputeStatus: ('needs_response' | 'under_review' | 'won' | 'lost') | null;
     readonly refundMethod?: 'provider' | 'manual';
   };
   readonly actor: {
@@ -1887,6 +1937,21 @@ export type RefundOrderBody = {
   readonly reason: 'returned' | 'damaged' | 'out_of_stock' | 'customer' | 'other';
   /** For staff; the shopper does not see it. */
   readonly note?: string;
+};
+
+export type RecordOrderDisputeBody = {
+  readonly reason: 'fraudulent' | 'not_received' | 'not_as_described' | 'duplicate' | 'other';
+  /** What the shopper wants back, up to what was paid. */
+  readonly amount: PriceInput;
+  readonly status?: 'needs_response' | 'under_review' | 'won' | 'lost';
+  /** Until when the bank takes an answer. */
+  readonly respondBy?: string | null;
+};
+
+export type UpdateOrderDisputeBody = {
+  readonly status?: 'needs_response' | 'under_review' | 'won' | 'lost';
+  /** Until when the bank takes an answer. */
+  readonly respondBy?: string | null;
 };
 
 export type OrderDocument = {
@@ -2863,6 +2928,20 @@ export type CreateAuditExportRequest = {
   readonly filters?: AuditExportFilters;
 };
 
+/** The same changes to many products, each written on its own: the error report names those that could not be changed. */
+export type CreateProductEditRequest = {
+  readonly kind: 'product_edit';
+  /** These products, or those the product list’s filters find; no filters are every product. Products made after the job are left alone. */
+  readonly products:
+    | {
+        readonly ids: readonly string[];
+      }
+    | {
+        readonly filters: ProductExportFilters;
+      };
+  readonly changes: ProductEditChanges;
+};
+
 /** Everything the store holds as one ZIP: the CSV files of the other exports, every other record as JSON in `data/`, and the original files of the media library in `media/`. Without passwords, tokens and the credentials of payment providers. */
 export type CreateStoreExportRequest = {
   readonly kind: 'store_export';
@@ -3346,6 +3425,30 @@ export type OrderTransaction = {
   readonly processedAt: string;
 };
 
+/** What the payment’s provider thinks of it. */
+export type OrderRisk = {
+  readonly level: 'normal' | 'elevated' | 'high';
+  /** In the provider’s own words or codes. */
+  readonly reasons: readonly string[];
+};
+
+/** The shopper asked their bank for the money back. It moves no money here: what is given back is a refund. */
+export type OrderDispute = {
+  readonly id: string;
+  /** `lost`: the bank took the money back; `won`: the merchant keeps it. */
+  readonly status: 'needs_response' | 'under_review' | 'won' | 'lost';
+  readonly reason: 'fraudulent' | 'not_received' | 'not_as_described' | 'duplicate' | 'other';
+  readonly amount: Money;
+  readonly provider: string;
+  /** Staff recorded it. What the provider reports is changed by the provider alone. */
+  readonly byHand: boolean;
+  /** Until when the bank takes an answer. */
+  readonly respondBy: string | null;
+  readonly openedAt: string;
+  readonly updatedAt: string;
+  readonly closedAt: string | null;
+};
+
 /** What was sent together. */
 export type OrderFulfillment = {
   readonly id: string;
@@ -3514,6 +3617,21 @@ export type AuditExportFilters = {
   readonly occurredBefore?: string;
 };
 
+export type ProductEditChanges = {
+  readonly status?: 'draft' | 'active' | 'archived';
+  /** `null` clears it. */
+  readonly vendor?: string | null;
+  /** `null` clears it. */
+  readonly productType?: string | null;
+  readonly addTags?: readonly string[];
+  /** Matched case aside. */
+  readonly removeTags?: readonly string[];
+  /** Of every variant. */
+  readonly price?: PriceChange;
+  /** Of every variant: none, or the price it had before this edit, as for the start of a sale. */
+  readonly compareAtPrice?: 'clear' | 'previous_price';
+};
+
 export type Schema0 =
   string | number | boolean | null | readonly Schema0[] | { readonly [name: string]: Schema0 };
 
@@ -3561,6 +3679,24 @@ export type StorefrontImage = {
   /** Its color on average, `#rrggbb`, to show in its place while it loads; `null` when not known, and for an image that is transparent anywhere. */
   readonly placeholder: string | null;
 };
+
+export type PriceChange =
+  | {
+      readonly kind: 'set';
+      readonly price: {
+        readonly amount: number;
+      };
+    }
+  | {
+      readonly kind: 'by_amount';
+      /** In minor units; below zero to lower the price. */
+      readonly amount: number;
+    }
+  | {
+      readonly kind: 'by_percentage';
+      /** In hundredths of a percent: `-1500` is 15% less. */
+      readonly percentageBps: number;
+    };
 
 /** What each operation takes and answers. */
 export interface Operations {
@@ -4100,7 +4236,7 @@ export interface Operations {
   };
   /**
    * Start an import or export.
-   * An export is queued at once (`queued`). An import waits for its file (`awaiting_file`): upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs `products:write` (product import), `inventory:write` (inventory import), `inventory:read` (inventory export), `customers:write` (customer import) or `customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit log export). An export of the whole store (`store_export`) needs all of the reading ones, `customers:export` included. Without them the answer is `403`.
+   * An export or an edit is queued at once (`queued`). An import waits for its file (`awaiting_file`): upload it to `upload`, then call `startBulkJob`. Besides `products:read`, the kind needs `products:write` (product import and product edit), `inventory:write` (inventory import), `inventory:read` (inventory export), `customers:write` (customer import) or `customers:export` (customer export), `orders:read` (order export) or `audit:read` (audit log export). An export of the whole store (`store_export`) needs all of the reading ones, `customers:export` included. Without them the answer is `403`.
    * Needs the permission `products:read`.
    */
   readonly createBulkJob: {
@@ -5595,6 +5731,70 @@ export interface Operations {
     readonly response: undefined;
   };
   /**
+   * Generate unique discount codes.
+   * Of a discount with `uniqueCodes`. Each code is random and works for one order. 409 for another discount, and beyond 100000 codes of one discount.
+   * Needs the permission `discounts:write`.
+   */
+  readonly createDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+      };
+      readonly body: CreateDiscountCodesRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: DiscountCodeBatch;
+  };
+  /**
+   * List the batches of unique codes of a discount.
+   * Newest first; all of them.
+   * Needs the permission `discounts:read`.
+   */
+  readonly listDiscountCodeBatches: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+      };
+    };
+    readonly response: {
+      readonly data: readonly DiscountCodeBatch[];
+    };
+  };
+  /**
+   * Get every code of a batch.
+   * Not paged: a batch has a limit.
+   * Needs the permission `discounts:read`.
+   */
+  readonly listDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+        readonly batchId: string;
+      };
+    };
+    readonly response: {
+      readonly data: readonly {
+        readonly code: string;
+        /** By an order, or by a cart being paid for. */
+        readonly used: boolean;
+      }[];
+    };
+  };
+  /**
+   * Withdraw the unused codes of a batch.
+   * They stop working for good. Codes that were used stay for their orders.
+   * Needs the permission `discounts:write`.
+   */
+  readonly withdrawDiscountCodes: {
+    readonly request: {
+      readonly params: {
+        readonly discountId: string;
+        readonly batchId: string;
+      };
+    };
+    readonly response: undefined;
+  };
+  /**
    * Report the use of discounts.
    * Of the orders placed in a period of whole days in the store’s time zone, those cancelled and test orders left out; the 500 discounts with the most revenue.
    * Needs the permission `discounts:read`.
@@ -5609,6 +5809,44 @@ export interface Operations {
       };
     };
     readonly response: DiscountReport;
+  };
+  /**
+   * List the saved views of a list.
+   * By name. Needs the permission to read what the list shows, too.
+   * Needs the permission `store:read`.
+   */
+  readonly listSavedViews: {
+    readonly request: {
+      readonly query: {
+        readonly list: 'products' | 'orders' | 'customers';
+      };
+    };
+    readonly response: SavedViewList;
+  };
+  /**
+   * Save a view of a list.
+   * Everybody who may see the list sees it. 409 for a name the list has, case aside, and beyond 30 views.
+   * Needs the permission `store:read`.
+   */
+  readonly createSavedView: {
+    readonly request: {
+      readonly body: CreateSavedViewRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: SavedView;
+  };
+  /**
+   * Delete a saved view.
+   * By the person who saved it, or with `store:manage`; 403 for others.
+   * Needs the permission `store:read`.
+   */
+  readonly deleteSavedView: {
+    readonly request: {
+      readonly params: {
+        readonly savedViewId: string;
+      };
+    };
+    readonly response: undefined;
   };
   /**
    * List orders.
@@ -5848,6 +6086,36 @@ export interface Operations {
       };
       readonly body: RefundOrderBody;
       readonly idempotencyKey?: string;
+    };
+    readonly response: Order;
+  };
+  /**
+   * Record a dispute of an order’s payment.
+   * For what the bank tells the merchant and not the platform. 409 for an order nobody paid, and beyond 20 disputes. No money moves by it.
+   * Needs the permission `orders:write`.
+   */
+  readonly recordOrderDispute: {
+    readonly request: {
+      readonly params: {
+        readonly orderId: string;
+      };
+      readonly body: RecordOrderDisputeBody;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: Order;
+  };
+  /**
+   * Change a dispute that staff recorded.
+   * 409 for one that the payment provider reports.
+   * Needs the permission `orders:write`.
+   */
+  readonly updateOrderDispute: {
+    readonly request: {
+      readonly params: {
+        readonly orderId: string;
+        readonly disputeId: string;
+      };
+      readonly body: UpdateOrderDisputeBody;
     };
     readonly response: Order;
   };
@@ -6876,7 +7144,34 @@ export const OPERATIONS = {
   getDiscount: { method: 'GET', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
   updateDiscount: { method: 'PATCH', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
   deleteDiscount: { method: 'DELETE', path: '/admin/v1/stores/{storeId}/discounts/{discountId}' },
+  createDiscountCodes: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches',
+    idempotent: true,
+  },
+  listDiscountCodeBatches: {
+    method: 'GET',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches',
+  },
+  listDiscountCodes: {
+    method: 'GET',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches/{batchId}/codes',
+  },
+  withdrawDiscountCodes: {
+    method: 'DELETE',
+    path: '/admin/v1/stores/{storeId}/discounts/{discountId}/code-batches/{batchId}',
+  },
   getDiscountReport: { method: 'GET', path: '/admin/v1/stores/{storeId}/discount-report' },
+  listSavedViews: { method: 'GET', path: '/admin/v1/stores/{storeId}/saved-views' },
+  createSavedView: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/saved-views',
+    idempotent: true,
+  },
+  deleteSavedView: {
+    method: 'DELETE',
+    path: '/admin/v1/stores/{storeId}/saved-views/{savedViewId}',
+  },
   listOrders: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders' },
   getOrder: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },
   updateOrder: { method: 'PATCH', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },
@@ -6934,6 +7229,15 @@ export const OPERATIONS = {
     method: 'POST',
     path: '/admin/v1/stores/{storeId}/orders/{orderId}/refunds',
     idempotent: true,
+  },
+  recordOrderDispute: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/orders/{orderId}/disputes',
+    idempotent: true,
+  },
+  updateOrderDispute: {
+    method: 'PATCH',
+    path: '/admin/v1/stores/{storeId}/orders/{orderId}/disputes/{disputeId}',
   },
   createOrderDocument: {
     method: 'POST',

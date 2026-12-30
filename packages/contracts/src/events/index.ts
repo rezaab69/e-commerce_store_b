@@ -23,6 +23,7 @@ export {
   policyUpdated,
   paymentAuthorized,
   paymentCaptured,
+  paymentDisputed,
   checkoutAbandoned,
   checkoutStarted,
   fulfillmentUpdated,

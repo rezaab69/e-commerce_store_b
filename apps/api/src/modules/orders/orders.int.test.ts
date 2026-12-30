@@ -319,6 +319,58 @@ describe('a payment received outside the platform', () => {
   });
 });
 
+describe('disputes that staff record (PAY-010)', () => {
+  it('are of what was paid, move no money, and are on the timeline', async () => {
+    const order = await bought(await variant(1_000, 5));
+    const total = order.totals.total?.amount ?? 0;
+    const dispute = { reason: 'not_received', amount: { amount: total } };
+    expect((await act(order.id, 'disputes', dispute)).body).toMatchObject({
+      code: 'conflict',
+      meta: { reason: 'not_paid' },
+    });
+    await act(order.id, 'mark-paid');
+    expect(
+      (await act(order.id, 'disputes', { ...dispute, amount: { amount: total + 1 } })).status,
+    ).toBe(422);
+
+    // Sent twice under one key, as a browser does whose answer was lost.
+    const key = randomUUID();
+    const recorded = await act(order.id, 'disputes', dispute, key);
+    expect(recorded.status, recorded.text).toBeLessThan(300);
+    expect((await act(order.id, 'disputes', dispute, key)).body).toEqual(recorded.body);
+    expect(recorded.body).toMatchObject({
+      financialStatus: 'paid',
+      risk: null,
+      disputes: [
+        { status: 'needs_response', reason: 'not_received', byHand: true, closedAt: null },
+      ],
+    });
+    expect(recorded.body.transactions).toHaveLength(1);
+
+    const [{ id: disputeId }] = recorded.body.disputes as [{ id: string }];
+    const lost = await admin('PATCH', `/orders/${order.id}/disputes/${disputeId}`, {
+      status: 'lost',
+    });
+    expect(lost.status, lost.text).toBe(200);
+    expect(lost.body).toMatchObject({
+      financialStatus: 'paid',
+      disputes: [{ id: disputeId, status: 'lost', closedAt: expect.any(String) as unknown }],
+    });
+    const { body: timeline } = await admin('GET', `/orders/${order.id}/events`);
+    expect((timeline.data as unknown[]).slice(0, 2)).toMatchObject([
+      { type: 'dispute_changed', data: { disputeStatus: 'lost' } },
+      { type: 'dispute_opened', data: { disputeStatus: 'needs_response' } },
+    ]);
+
+    // Another order has nothing to do with it.
+    const other = await bought(await variant(1_000, 5));
+    expect((await admin('GET', `/orders/${other.id}`)).body).toMatchObject({ disputes: [] });
+    expect(
+      (await admin('PATCH', `/orders/${other.id}/disputes/${disputeId}`, { status: 'won' })).status,
+    ).toBe(404);
+  });
+});
+
 describe('working with orders (ORD-001, ORD-005)', () => {
   it('finds them by number, email and name, and by their statuses, tag and time', async () => {
     const variantId = await variant(1_000, 20);

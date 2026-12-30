@@ -24,6 +24,65 @@ async function paid(bed: Testbed) {
 const statuses = ({ stored }: Testbed) =>
   [...stored.notifications.values()].map(({ status }) => status);
 
+describe('disputes a provider reports (PAY-010)', () => {
+  /** A captured payment, and what processing one more notification of it does. */
+  async function captured() {
+    const bed = testbed();
+    const { session, send } = await paid(bed);
+    const ref = session.providerRef ?? '';
+    await bed.sessions.sync(bed.context, session.id);
+    expect((await bed.sessions.capture(bed.context, session.id)).ok).toBe(true);
+    let event = 0;
+    const notified = async () => {
+      event += 1;
+      bed.queued.splice(0);
+      await send(`dispute-${String(event)}`);
+      return bed.notifications.process(bed.context, bed.queued[0]?.id ?? session.id);
+    };
+    return { bed, ref, notified };
+  }
+
+  it('are asked for, kept once, and told of when they change', async () => {
+    const { bed, ref, notified } = await captured();
+    await notified();
+    expect(bed.disputed).toEqual([]);
+
+    bed.bank.dispute(ref);
+    await notified();
+    await notified();
+    expect(bed.disputed).toEqual(['new needs_response']);
+
+    bed.bank.dispute(ref, { status: 'lost' });
+    await notified();
+    expect(bed.disputed).toEqual(['new needs_response', 'changed lost']);
+    expect([...bed.stored.disputes.values()]).toMatchObject([
+      { status: 'lost', providerRef: `${ref}_dispute`, orderId: null, closedAt: bed.clock.now() },
+    ]);
+  });
+
+  it('are asked for again when the provider was away', async () => {
+    const { bed, ref, notified } = await captured();
+    bed.bank.dispute(ref);
+    bed.bank.beforeAnswer = (call) => {
+      if (call === 'disputes') bed.bank.lostAnswers = 1;
+    };
+    expect(await notified()).toMatchObject({ ok: false });
+    bed.bank.beforeAnswer = null;
+    expect(bed.disputed).toEqual([]);
+    await bed.notifications.process(bed.context, bed.queued[0]?.id ?? bed.context.storeId);
+    expect(bed.disputed).toEqual(['new needs_response']);
+  });
+
+  it('keep what the provider thinks of the payment', async () => {
+    const bed = testbed();
+    const { session } = await paid(bed);
+    const risk = { level: 'high', reasons: ['card_country'] } as const;
+    bed.bank.suspect(session.providerRef ?? '', risk);
+    await bed.sessions.sync(bed.context, session.id);
+    expect((await bed.sessions.get(bed.context, session.id))?.risk).toEqual(risk);
+  });
+});
+
 describe('notifications of providers', () => {
   it('stores one as sent, checks it, and leaves it to the worker', async () => {
     const bed = testbed();

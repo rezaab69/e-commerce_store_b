@@ -16,8 +16,11 @@ import { TenancyModule } from '../tenancy/index.ts';
 import { DiscountUseCases } from './application/discounts.ts';
 import type { DiscountDependencies } from './application/ports.ts';
 import { CartDiscounts, DiscountRedemptions } from './application/redeeming.ts';
+import { UniqueCodeUseCases } from './application/unique-codes.ts';
 import { discountPersonalData } from './infrastructure/discount-personal-data.ts';
+import { discountCodeRepositoryOf } from './infrastructure/postgres-discount-code-repository.ts';
 import { discountRepositoryOf } from './infrastructure/postgres-discount-repository.ts';
+import { randomText } from './infrastructure/random-text.ts';
 import { DiscountsController } from './interface/discounts.controller.ts';
 
 const inject = [
@@ -44,6 +47,8 @@ function dependencies(
     clock,
     ids,
     discounts: discountRepositoryOf(units),
+    codes: discountCodeRepositoryOf(units),
+    random: randomText,
     catalog,
     audience: {
       segmentNames: (wanted) => segments.names(wanted),
@@ -78,6 +83,12 @@ const redemptionsProvider = {
       inject,
       useFactory: (...from: Parameters<typeof dependencies>) =>
         new CartDiscounts(dependencies(...from)),
+    },
+    {
+      provide: UniqueCodeUseCases,
+      inject,
+      useFactory: (...from: Parameters<typeof dependencies>) =>
+        new UniqueCodeUseCases(dependencies(...from)),
     },
     redemptionsProvider,
   ],

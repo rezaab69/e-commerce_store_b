@@ -5,6 +5,8 @@ import { Controller, Inject, Req } from '@nestjs/common';
 import {
   acceptAgreements,
   createInvitation,
+  createRole,
+  deleteRole,
   getMe,
   listInvitations,
   listMembers,
@@ -16,6 +18,7 @@ import {
   type RouteInput,
   type RouteReplyBody,
   updateMember,
+  updateRole,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant, type Uuid, notFoundError } from '@sb/core';
 import type { FastifyRequest } from 'fastify';
@@ -206,6 +209,43 @@ export class StaffController {
   ): Promise<RouteReplyBody<typeof listRoles, 200>> {
     const roles = await this.#useCases.listRoles.execute(store.storeId);
     return { data: roles.map(roleBody), page };
+  }
+
+  @Endpoint(createRole)
+  async createRole(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { body }: RouteInput<typeof createRole>,
+  ): Promise<RoleBody> {
+    const role = orProblem(
+      await this.#useCases.createRole.execute(actorOf(store), store.storeId, body),
+    );
+    noteAudit({ name: role.name, permissions: role.permissions.join(', ') });
+    return roleBody(role);
+  }
+
+  @Endpoint(updateRole)
+  async updateRole(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params, body }: RouteInput<typeof updateRole>,
+  ): Promise<RoleBody> {
+    const roleId = uuidOf(ID_PREFIXES.role, params.roleId, 'Role');
+    const role = orProblem(
+      await this.#useCases.updateRole.execute(actorOf(store), store.storeId, roleId, body),
+    );
+    noteAudit({ name: role.name, permissions: role.permissions.join(', ') });
+    return roleBody(role);
+  }
+
+  @Endpoint(deleteRole)
+  async deleteRole(
+    @CurrentStore() store: StoreContext,
+    @ContractInput() { params }: RouteInput<typeof deleteRole>,
+  ): Promise<void> {
+    const roleId = uuidOf(ID_PREFIXES.role, params.roleId, 'Role');
+    const role = orProblem(
+      await this.#useCases.deleteRole.execute(actorOf(store), store.storeId, roleId),
+    );
+    noteAudit({ name: role.name });
   }
 
   @Endpoint(listMembers)

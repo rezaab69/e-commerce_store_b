@@ -17,11 +17,11 @@ import {
   eq,
   gt,
   inArray,
-  isNotNull,
   isNull,
   lt,
   lte,
   ne,
+  not,
   or,
   type SQL,
   sql,
@@ -37,15 +37,12 @@ import type {
   Redeemer,
   Redemption,
 } from '../application/ports.ts';
-import {
-  type Discount,
-  type DiscountTarget,
-  type DiscountValue,
-  type Eligibility,
-  isAutomatic,
-} from '../domain/discount.ts';
+import type { Discount, DiscountTarget, DiscountValue, Eligibility } from '../domain/discount.ts';
 
 type DiscountRow = typeof discounts.$inferSelect;
+
+/** `isAutomatic`, as the table says it. */
+const isAutomaticRow = sql`(${discounts.code} IS NULL AND NOT ${discounts.uniqueCodes})`;
 
 /** What a discount's other tables hold, in the order the merchant chose. */
 interface Named {
@@ -88,6 +85,7 @@ function discountOf(row: DiscountRow, { targets, gets, who }: Named): Discount {
     // Verified boundary: identifiers are the UUIDs the database holds.
     id: row.id as Uuid,
     code: row.code ?? '',
+    uniqueCodes: row.uniqueCodes,
     title: row.title,
     value: valueOf(row, gets),
     target: scopeOf(row.appliesTo, targets),
@@ -113,7 +111,8 @@ function writableOf(discount: Discount) {
   const { value, target } = discount;
   const offer = value.kind === 'buy_x_get_y' ? value : null;
   return {
-    code: isAutomatic(discount) ? null : discount.code,
+    code: discount.code === '' ? null : discount.code,
+    uniqueCodes: discount.uniqueCodes,
     title: discount.title,
     kind: value.kind,
     percentageBps:
@@ -244,8 +243,8 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
           query.automatic === null
             ? undefined
             : query.automatic
-              ? isNull(discounts.code)
-              : isNotNull(discounts.code),
+              ? isAutomaticRow
+              : not(isAutomaticRow),
           keysetAfter(
             sort,
             direction,
@@ -290,7 +289,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
         .where(
           and(
             this.ofStore(discounts.storeId),
-            isNull(discounts.code),
+            isAutomaticRow,
             eq(discounts.status, 'active'),
             lte(discounts.startsAt, now),
             or(isNull(discounts.endsAt), gt(discounts.endsAt, now)),
@@ -307,7 +306,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       .where(
         and(
           this.ofStore(discounts.storeId),
-          isNull(discounts.code),
+          isAutomaticRow,
           eq(discounts.status, 'active'),
           except === null ? undefined : ne(discounts.id, except),
         ),
@@ -447,6 +446,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
       id: redemption.id,
       storeId: this.storeId,
       discountId: redemption.discountId,
+      codeId: redemption.codeId,
       cartId: redemption.cartId,
       customerId: redemption.customerId,
       email: redemption.email,
@@ -456,6 +456,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
   }
 
   async updateRedemption({
+    codeId,
     discountId,
     cartId,
     customerId,
@@ -464,7 +465,7 @@ class PostgresDiscountRepository extends TenantRepository implements DiscountRep
   }: Omit<Redemption, 'id'>): Promise<void> {
     await this.tx
       .update(discountRedemptions)
-      .set({ customerId, email, amount })
+      .set({ codeId, customerId, email, amount })
       .where(
         and(
           this.ofStore(discountRedemptions.storeId),

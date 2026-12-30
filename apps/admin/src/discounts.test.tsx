@@ -112,6 +112,7 @@ describe('Discounts (DSC-001, P4.5.5)', () => {
       params: { storeId: IDS.store },
       body: {
         code: 'MUGS5',
+        uniqueCodes: false,
         title: '',
         enabled: true,
         value: { kind: 'percentage', percentageBps: 500 },

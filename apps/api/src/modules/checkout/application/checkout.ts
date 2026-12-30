@@ -297,8 +297,8 @@ export class Checkout {
 
   /** Claims the discounts that apply; those that do not are not in the totals either. */
   async #claim({ basket, discounts }: CartView): Promise<Result<null, AppError>> {
-    const claims = discounts.flatMap(({ id, refusal, amount }) =>
-      refusal === null && id !== null ? [{ id, amount }] : [],
+    const claims = discounts.flatMap(({ id, code, refusal, amount }) =>
+      refusal === null && id !== null ? [{ id, code, amount }] : [],
     );
     return claims.length === 0 ? ok(null) : this.#deps.discounts.claim(claims, basket);
   }

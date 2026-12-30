@@ -11,6 +11,10 @@ What changed in the APIs and the SDK, the newest first.
 - **New:** the marketplace: partners send apps for review, and stores find and install the listed ones. See “List your app” in [Apps](apps).
 - **New:** `extensions` of apps: blocks, windows and pixels on the pages of a store. See “Add to a store's pages” in [Apps](apps).
 - **New:** `appExtensions` in the store of the Storefront API, and the setting type `app_block` for themes.
+- **New:** `risk` and `disputes` in an order, the routes to record disputes, and the entries `dispute_opened` and `dispute_changed` in its timeline.
+- **New:** discounts with `uniqueCodes`, and batches of codes that each work for one order.
+- **New:** the bulk job `product_edit`, which makes the same change to many products.
+- **New:** a store's own roles, whose `kind` is `custom`, and saved views of the admin's lists.
 - **Changed:** the `returnUrl` of a payment may be on an address that the publishable key is limited to. See [Storefronts of your own](storefront-api).
 - **Changed:** a listed app gets no permission in stores of others that was not reviewed.
 - **Changed:** development stores have API access, for tokens, webhooks and custom apps.

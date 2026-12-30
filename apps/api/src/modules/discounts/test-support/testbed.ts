@@ -4,13 +4,17 @@ import { appError, createUuidV7Generator, err, manualClock, ok, type Uuid } from
 
 import { DiscountUseCases } from '../application/discounts.ts';
 import type {
+  CodeBatch,
+  DiscountCodeRepository,
   DiscountDependencies,
   DiscountRepository,
   Redeemer,
   Redemption,
 } from '../application/ports.ts';
 import { CartDiscounts, DiscountRedemptions } from '../application/redeeming.ts';
+import { UniqueCodeUseCases } from '../application/unique-codes.ts';
 import { type Discount, isAutomatic, stateOf } from '../domain/discount.ts';
+import { randomText } from '../infrastructure/random-text.ts';
 
 type StoredRedemption = Redemption & { readonly orderId: Uuid | null };
 
@@ -126,7 +130,72 @@ class MemoryDiscounts implements DiscountRepository {
   };
 }
 
+class MemoryCodes implements DiscountCodeRepository {
+  readonly codes = new Map<string, { id: Uuid; batchId: Uuid; discountId: Uuid; code: string }>();
+  readonly #batches = new Map<Uuid, CodeBatch>();
+  readonly #redemptions: MemoryDiscounts['redemptions'];
+
+  constructor(redemptions: MemoryDiscounts['redemptions']) {
+    this.#redemptions = redemptions;
+  }
+
+  #usedBy(id: Uuid): Uuid | null {
+    return [...this.#redemptions.values()].find(({ codeId }) => codeId === id)?.cartId ?? null;
+  }
+
+  #of(batchId: Uuid) {
+    return [...this.codes.values()]
+      .filter((row) => row.batchId === batchId)
+      .map((row) => ({ ...row, usedBy: this.#usedBy(row.id) }));
+  }
+
+  find = (code: string) => {
+    const row = this.codes.get(code.toLowerCase());
+    return Promise.resolve(row === undefined ? null : { ...row, usedBy: this.#usedBy(row.id) });
+  };
+  countOf = (discountId: Uuid) =>
+    Promise.resolve([...this.codes.values()].filter((row) => row.discountId === discountId).length);
+  insertBatch = (batch: CodeBatch) => {
+    this.#batches.set(batch.id, batch);
+    return Promise.resolve();
+  };
+  add: DiscountCodeRepository['add'] = ({ id: batchId, discountId }, codes) => {
+    const fresh = codes.filter(({ code }) => !this.codes.has(code.toLowerCase()));
+    for (const { id, code } of fresh) {
+      this.codes.set(code.toLowerCase(), { id, batchId, discountId, code });
+    }
+    return Promise.resolve(fresh.length);
+  };
+  batches = (discountId: Uuid) =>
+    Promise.resolve(
+      [...this.#batches.values()]
+        .filter((batch) => batch.discountId === discountId)
+        .toReversed()
+        .map((batch) => {
+          const codes = this.#of(batch.id);
+          return {
+            ...batch,
+            codes: codes.length,
+            used: codes.filter(({ usedBy }) => usedBy !== null).length,
+          };
+        }),
+    );
+  batch = (discountId: Uuid, id: Uuid) => {
+    const batch = this.#batches.get(id);
+    return Promise.resolve(batch?.discountId === discountId ? batch : null);
+  };
+  codesOf = (batchId: Uuid) => Promise.resolve(this.#of(batchId));
+  withdraw = (batchId: Uuid) => {
+    for (const { code, usedBy } of this.#of(batchId)) {
+      if (usedBy === null) this.codes.delete(code.toLowerCase());
+    }
+    if (this.#of(batchId).length === 0) this.#batches.delete(batchId);
+    return Promise.resolve();
+  };
+}
+
 export interface DiscountTestbed {
+  readonly unique: UniqueCodeUseCases;
   readonly clock: ReturnType<typeof manualClock>;
   readonly ids: DiscountDependencies['ids'];
   /** What the store's plan includes. */
@@ -149,6 +218,7 @@ export function discountTestbed(): DiscountTestbed {
   const clock = manualClock(new Date('2026-12-22T10:00:00.000Z'));
   const ids = createUuidV7Generator({ clock });
   const repository = new MemoryDiscounts();
+  const codes = new MemoryCodes(repository.redemptions);
   const products = new Map<Uuid, string>();
   const collections = new Map<Uuid, string>();
   const memberships = new Map<Uuid, ReadonlySet<Uuid>>();
@@ -168,6 +238,8 @@ export function discountTestbed(): DiscountTestbed {
     clock,
     ids,
     discounts: () => repository,
+    codes: () => codes,
+    random: randomText,
     catalog: {
       productTitles: (wanted) => among(products, wanted),
       collectionTitles: (wanted) => among(collections, wanted),
@@ -195,6 +267,7 @@ export function discountTestbed(): DiscountTestbed {
     collections,
     memberships,
     useCases: new DiscountUseCases(deps),
+    unique: new UniqueCodeUseCases(deps),
     cart: new CartDiscounts(deps),
     redemptions: new DiscountRedemptions(deps),
   };

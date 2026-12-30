@@ -1,6 +1,6 @@
-// What an API token may do, one checkbox for each permission under the part of the store it is about.
-// Only what the person choosing may do can be chosen; what the token has already stays visible.
-import { API_TOKEN_PERMISSIONS, type ApiTokenPermission } from '@sb/contracts';
+// What an API token, an app or a role may do, one checkbox for each permission under the part of the store it is about.
+// Only what the person choosing may do can be chosen; what it has already stays visible.
+import { type Permission, PERMISSIONS } from '@sb/contracts';
 import { Checkbox, Label } from '@sb/ui';
 import { type JSX, useId } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
@@ -10,14 +10,16 @@ import { can } from '../shell/navigation.ts';
 
 type AreaOf<P extends string> = P extends `${infer Area}:${string}` ? Area : never;
 type ActionOf<P extends string> = P extends `${string}:${infer Action}` ? Action : never;
-type Area = AreaOf<ApiTokenPermission>;
-type Action = ActionOf<ApiTokenPermission>;
+type Area = AreaOf<Permission>;
+type Action = ActionOf<Permission>;
 
-const partsOf = (permission: ApiTokenPermission): readonly [Area, Action] =>
+const partsOf = (permission: Permission): readonly [Area, Action] =>
   // Verified boundary: a permission is `area:action`.
   permission.split(':') as [Area, Action];
 
-const AREAS = [...new Set(API_TOKEN_PERMISSIONS.map((permission) => partsOf(permission)[0]))];
+const areasOf = (permissions: readonly Permission[]): readonly Area[] => [
+  ...new Set(permissions.map((permission) => partsOf(permission)[0])),
+];
 
 /** Permissions in words, one line for each part of the store. */
 export function PermissionList({
@@ -27,14 +29,14 @@ export function PermissionList({
 }): JSX.Element {
   const t = useTranslations('admin.apiTokens');
   const locale = useLocale();
-  const given = API_TOKEN_PERMISSIONS.filter((permission) => permissions.includes(permission));
+  const given = PERMISSIONS.filter((permission) => permissions.includes(permission));
   return (
     <ul className="flex flex-col gap-1 text-sm">
-      {AREAS.map((area) => {
+      {areasOf(given).map((area) => {
         const actions = given
           .filter((permission) => partsOf(permission)[0] === area)
           .map((permission) => t(`actions.${partsOf(permission)[1]}`));
-        return actions.length === 0 ? null : (
+        return (
           <li key={area}>
             <span className="font-medium">{t(`areas.${area}`)}</span>{' '}
             <span className="text-fg-muted">
@@ -47,8 +49,9 @@ export function PermissionList({
   );
 }
 
-export function PermissionPicker({
+export function PermissionPicker<P extends Permission>({
   store,
+  offered,
   value,
   initial,
   error,
@@ -57,13 +60,15 @@ export function PermissionPicker({
 }: {
   /** Where the person who chooses works; `null` when what is chosen is not given yet. */
   readonly store: MeStore | null;
-  readonly value: readonly ApiTokenPermission[];
-  /** What the token has already, which may be kept or taken away. */
-  readonly initial: readonly ApiTokenPermission[];
+  /** What there is to choose from, in the catalog's order. */
+  readonly offered: readonly P[];
+  readonly value: readonly P[];
+  /** What it has already, which may be kept or taken away. */
+  readonly initial: readonly P[];
   readonly error: string | undefined;
   /** By default that of an API token. */
   readonly help?: string;
-  readonly onChange: (value: readonly ApiTokenPermission[]) => void;
+  readonly onChange: (value: readonly P[]) => void;
 }): JSX.Element {
   const t = useTranslations('admin.apiTokens');
   const id = useId();
@@ -82,7 +87,7 @@ export function PermissionPicker({
         </p>
       )}
       <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border">
-        {AREAS.map((area) => (
+        {areasOf(offered).map((area) => (
           <div
             key={area}
             role="group"
@@ -92,8 +97,9 @@ export function PermissionPicker({
             <span id={`${id}-${area}`} className="w-32 text-sm font-medium">
               {t(`areas.${area}`)}
             </span>
-            {API_TOKEN_PERMISSIONS.filter((permission) => partsOf(permission)[0] === area).map(
-              (permission) => {
+            {offered
+              .filter((permission) => partsOf(permission)[0] === area)
+              .map((permission) => {
                 const allowed =
                   store === null || can(store, permission) || initial.includes(permission);
                 const boxId = `${id}-${permission}`;
@@ -116,8 +122,7 @@ export function PermissionPicker({
                     </Label>
                   </span>
                 );
-              },
-            )}
+              })}
           </div>
         ))}
       </div>

@@ -13,4 +13,6 @@ Add what you sell, with pictures, prices, options and stock.
 
 To publish a draft later, fill in **Publish on** beside its status.
 
+**Change many at once:** choose products in the list, then **Change…** to give all of them the same status, tags or price change, or **Edit in a table** to type into up to 25 of them. **Change all** changes everything the list finds now.
+
 See also: [Stock](inventory), [Collections](collections), [Custom data](custom-data)

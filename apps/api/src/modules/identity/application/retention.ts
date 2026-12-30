@@ -10,6 +10,7 @@ export interface DeletedCredentials {
   readonly tokens: number;
   readonly signIns: number;
   readonly devices: number;
+  readonly passkeyChallenges: number;
 }
 
 export class DeleteSpentCredentials {
@@ -20,12 +21,17 @@ export class DeleteSpentCredentials {
   }
 
   execute(): Promise<DeletedCredentials> {
-    const cutoffs = retentionCutoffs(this.#deps.clock.now());
-    return this.#deps.store.transaction(async ({ sessions, tokens, signIns, devices }) => ({
-      sessions: await sessions.deleteEndedBefore(cutoffs.sessionsEndedBefore),
-      tokens: await tokens.deleteSpentBefore(cutoffs.tokensSpentBefore),
-      signIns: await signIns.deleteBefore(cutoffs.signInsBefore),
-      devices: await devices.forgetSeenBefore(cutoffs.devicesSeenBefore),
-    }));
+    const now = this.#deps.clock.now();
+    const cutoffs = retentionCutoffs(now);
+    return this.#deps.store.transaction(async (repositories) => {
+      const { sessions, tokens, signIns, devices, passkeys } = repositories;
+      return {
+        sessions: await sessions.deleteEndedBefore(cutoffs.sessionsEndedBefore),
+        tokens: await tokens.deleteSpentBefore(cutoffs.tokensSpentBefore),
+        signIns: await signIns.deleteBefore(cutoffs.signInsBefore),
+        devices: await devices.forgetSeenBefore(cutoffs.devicesSeenBefore),
+        passkeyChallenges: await passkeys.deleteChallengesBefore(now),
+      };
+    });
   }
 }

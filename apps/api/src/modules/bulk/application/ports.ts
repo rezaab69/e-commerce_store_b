@@ -3,7 +3,8 @@
 // and inventory modules through their public interfaces. Adapters live in infrastructure/; the
 // tests use in-memory ones (test-support/testbed.ts).
 import type { ImportMapping, ImportSource } from '@sb/contracts';
-import type { AppError, Clock, IdGenerator, Result, Uuid } from '@sb/core';
+import type { PriceChange } from '@sb/pricing';
+import type { AppError, Clock, CurrencyCode, IdGenerator, Result, Uuid } from '@sb/core';
 
 import type { CustomerTransfer } from '../../customers/index.ts';
 import type { AuditTrail } from '../../audit/index.ts';
@@ -26,7 +27,8 @@ export type BulkJobKind =
   | 'customer_export'
   | 'order_export'
   | 'audit_export'
-  | 'store_export';
+  | 'store_export'
+  | 'product_edit';
 
 export type BulkJobStatus =
   'awaiting_file' | 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
@@ -77,6 +79,20 @@ export interface BulkParams {
   readonly filters?: Readonly<Record<string, string>>;
   /** An inventory export's location. */
   readonly locationId?: Uuid;
+  /** The products an edit names, when `filters` do not find them. */
+  readonly productIds?: readonly Uuid[];
+  readonly changes?: ProductEdit;
+}
+
+/** What an edit does to each of its products. */
+export interface ProductEdit {
+  readonly status?: 'draft' | 'active' | 'archived' | undefined;
+  readonly vendor?: string | null | undefined;
+  readonly productType?: string | null | undefined;
+  readonly addTags?: readonly string[] | undefined;
+  readonly removeTags?: readonly string[] | undefined;
+  readonly price?: PriceChange | undefined;
+  readonly compareAtPrice?: 'clear' | 'previous_price' | undefined;
 }
 
 export interface BulkJobRecord {
@@ -90,6 +106,7 @@ export interface BulkJobRecord {
   readonly errorReportKey: string | null;
   readonly progressCurrent: number;
   readonly progressTotal: number | null;
+  readonly position: string | null;
   readonly summary: BulkSummary;
   readonly issueCount: number;
   readonly failureReason: BulkFailure | null;
@@ -117,6 +134,7 @@ export interface BulkProgress {
   /** The new position: rows read, or items written. */
   readonly current: number;
   readonly total?: number | null;
+  readonly position?: string;
   readonly summary: BulkSummary;
   readonly issues: readonly RowIssue[];
 }
@@ -281,8 +299,9 @@ export interface BulkInventory {
   ): Promise<{ readonly levels: readonly BulkLevel[]; readonly last: Uuid | null }>;
 }
 
-/** The store's currency: how many decimals its amounts have. */
+/** The store's currency, and how many decimals its amounts have. */
 export interface StoreCurrency {
+  of(storeId: Uuid): Promise<CurrencyCode>;
   exponentOf(storeId: Uuid): Promise<number>;
 }
 

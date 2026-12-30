@@ -13,10 +13,12 @@ import type {
   PaymentProvider,
   ProviderAccount,
   ProviderCredentials,
+  ProviderDispute,
   ProviderFailure,
   ProviderNotification,
   ProviderPayment,
   ProviderPaymentRef,
+  ProviderRisk,
 } from '../application/provider.ts';
 import type { PaymentMode } from '../domain/method.ts';
 
@@ -29,6 +31,8 @@ interface BankPayment {
   readonly returnUrl: string;
   status: ProviderPayment['status'];
   errorCode: string | null;
+  risk: ProviderRisk | null;
+  readonly disputes: Map<string, ProviderDispute>;
   /** By idempotency key. */
   readonly refunds: Map<string, { readonly ref: string; readonly amount: Money }>;
 }
@@ -53,6 +57,32 @@ export class FakeBank {
     if (payment?.status !== 'requires_action') throw new Error(`${ref} cannot be paid`);
     payment.status = outcome === 'approved' ? 'authorized' : 'failed';
     payment.errorCode = outcome === 'approved' ? null : 'card_declined';
+  }
+
+  /** What the bank thinks of a payment, said with every answer about it. */
+  suspect(ref: string, risk: ProviderRisk): void {
+    const payment = this.payments.get(ref);
+    if (payment === undefined) throw new Error(`${ref} is unknown`);
+    payment.risk = risk;
+  }
+
+  /** The shopper wants the money back, or the bank has gone on with it; the dispute. */
+  dispute(ref: string, change: Partial<ProviderDispute> = {}): ProviderDispute {
+    const payment = this.payments.get(ref);
+    if (payment?.status !== 'captured') throw new Error(`${ref} has no money to dispute`);
+    const disputeRef = change.ref ?? `${ref}_dispute`;
+    const dispute: ProviderDispute = {
+      status: 'needs_response',
+      reason: 'fraudulent',
+      amount: payment.amount,
+      respondBy: null,
+      openedAt: new Date('2026-12-29T08:00:00.000Z'),
+      ...payment.disputes.get(disputeRef),
+      ...change,
+      ref: disputeRef,
+    };
+    payment.disputes.set(disputeRef, dispute);
+    return dispute;
   }
 
   /** The bank gives a payment that was only held back, as it does after its time. */
@@ -98,6 +128,7 @@ export class FakePaymentProvider implements PaymentProvider {
     refunds: 'partial',
     refundWindowMinutes: null,
     notifications: true,
+    disputes: true,
   } as const);
   readonly bank: FakeBank;
 
@@ -132,6 +163,8 @@ export class FakePaymentProvider implements PaymentProvider {
         returnUrl,
         status: 'requires_action',
         errorCode: null,
+        risk: null,
+        disputes: new Map(),
         refunds: new Map(),
       });
     }
@@ -201,6 +234,14 @@ export class FakePaymentProvider implements PaymentProvider {
     );
   }
 
+  async disputes(
+    account: ProviderAccount,
+    { ref }: ProviderPaymentRef,
+  ): Promise<Result<readonly ProviderDispute[], ProviderFailure>> {
+    const known = await this.#act('disputes', account, ref, () => null);
+    return known.ok ? ok([...(this.bank.payments.get(ref)?.disputes.values() ?? [])]) : known;
+  }
+
   gaveUp(returned: URLSearchParams): boolean {
     return returned.get('outcome') === 'gave_up';
   }
@@ -254,12 +295,13 @@ export class FakePaymentProvider implements PaymentProvider {
   #answer(ref: string): Result<ProviderPayment, ProviderFailure> {
     const payment = this.bank.payments.get(ref);
     if (payment === undefined) return refused('unknown_payment');
-    const { status, errorCode } = payment;
+    const { status, errorCode, risk } = payment;
     return ok({
       ref,
       status,
       redirectUrl: status === 'requires_action' ? `https://fake.example/pay/${ref}` : null,
       errorCode,
+      ...(risk === null ? {} : { risk }),
     });
   }
 }
