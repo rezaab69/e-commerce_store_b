@@ -2,28 +2,9 @@
 // and Google Tag Manager. This file is asked for only once the visitor may be tracked, so before
 // that nothing of these services is requested. Identifiers were checked when they were saved, and
 // are written into addresses and calls, never into markup.
+import { appPixel, isAllowed } from './app-frames.ts';
+import type { CommerceEvent, TrackedItem } from './commerce-events.ts';
 import type { ConsentCategory, Tracking } from './consent.ts';
-
-export interface TrackedItem {
-  readonly id: string;
-  readonly name?: string | undefined;
-  readonly variant?: string | undefined;
-  readonly brand?: string | undefined;
-  /** In whole units of the currency, as the services want it. */
-  readonly price?: number | undefined;
-  readonly quantity: number;
-}
-
-export type CommerceEvent =
-  | { readonly type: 'page_view'; readonly path: string }
-  | {
-      readonly type: 'view_item' | 'add_to_cart' | 'begin_checkout' | 'purchase';
-      readonly currency?: string | undefined;
-      readonly value?: number | undefined;
-      readonly items: readonly TrackedItem[];
-      /** The order, so that a service counts it once. */
-      readonly orderId?: string | undefined;
-    };
 
 type Call = (...args: readonly unknown[]) => void;
 
@@ -159,7 +140,7 @@ function tagManager(id: string): Send {
  * categories.
  */
 export function startPixels(
-  { googleAnalyticsId, metaPixelId, tagManagerId }: Tracking,
+  { apps, googleAnalyticsId, metaPixelId, tagManagerId }: Tracking,
   may: (category: ConsentCategory) => boolean,
 ): Send {
   const analytics = may('analytics');
@@ -170,6 +151,9 @@ export function startPixels(
   }
   if (metaPixelId !== '' && marketing) senders.push(metaPixel(metaPixelId));
   if (tagManagerId !== '' && analytics && marketing) senders.push(tagManager(tagManagerId));
+  for (const frame of apps?.frames ?? []) {
+    if (frame.kind === 'pixel' && isAllowed(frame, may)) senders.push(appPixel(frame));
+  }
   return (event) => {
     for (const send of senders) send(event);
   };

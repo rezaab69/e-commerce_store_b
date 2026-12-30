@@ -3,7 +3,7 @@
 // install the app, and gives it at most what was reviewed.
 import { z } from 'zod';
 
-import { AppId, HttpsUrl } from './apps.ts';
+import { AppExtension, AppId, HttpsUrl } from './apps.ts';
 import { typeIdSchema } from './ids.ts';
 import { listOf, pageQuery } from './list.ts';
 import { Problem } from './problem.ts';
@@ -70,6 +70,9 @@ const submissionFields = {
     description: 'What the app asked for when it was submitted, and the most a listing gives it.',
   }),
   eventTopics: z.array(z.string()),
+  extensions: z.array(AppExtension).meta({
+    description: 'What it adds to a store’s pages, address included (ADR-030).',
+  }),
   status: z.enum(APP_SUBMISSION_STATUSES).meta({
     description:
       '`accepted`: it is the listing in the marketplace. `returned`: it needs the changes of the ' +
@@ -156,6 +159,7 @@ export const MarketplaceAppDetail = z
     supportEmail: z.string(),
     privacyUrl: z.string(),
     permissions: z.array(z.string()),
+    extensions: z.array(AppExtension),
     listedAt: Moment,
     installUrl: z.string().meta({
       description:
@@ -231,7 +235,12 @@ export const AppReviewDetail = z
   .object({
     ...reviewFields,
     listed: z
-      .object({ name: z.string(), ...listingFields, permissions: z.array(z.string()) })
+      .object({
+        name: z.string(),
+        ...listingFields,
+        permissions: z.array(z.string()),
+        extensions: z.array(AppExtension),
+      })
       .nullable()
       .meta({ description: 'What the marketplace shows now, when it is another submission.' }),
   })

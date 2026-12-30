@@ -17,6 +17,7 @@ import type {
 } from '../application/app-ports.ts';
 import { AppConsents, type AuthorizationInput } from '../application/app-consent.ts';
 import { AppGrants } from '../application/app-grants.ts';
+import { AppExtensions } from '../application/app-extensions.ts';
 import { AppInstallations } from '../application/app-installations.ts';
 import { AppListeners } from '../application/app-listeners.ts';
 import { AppListings } from '../application/app-listings.ts';
@@ -38,6 +39,7 @@ export const DEFINITION: AppDefinition = {
   redirectUrls: [CALLBACK],
   embedUrl: 'https://loyalty.example.com/admin',
   events: { url: 'https://loyalty.example.com/events', topics: ['order.placed'] },
+  extensions: [],
 };
 
 export const LISTING: ListingText = {
@@ -79,6 +81,7 @@ export interface AppsBed {
   readonly consents: AppConsents;
   readonly grants: AppGrants;
   readonly installations: AppInstallations;
+  readonly extensions: AppExtensions;
   readonly listeners: AppListeners;
   /** A custom app of the store, registered. */
   readonly register: (
@@ -360,6 +363,7 @@ export function appsBed(): AppsBed {
       changeListings(app.id, ['waiting'], 'accepted');
     },
     installations: new AppInstallations(deps, 'https://admin.example.com'),
+    extensions: new AppExtensions(deps),
     listeners: new AppListeners({ ...deps, installations: () => installationsRepository }),
     register: async (changes = {}) => {
       const created = await apps.create(MANAGER, { ...DEFINITION, storeId: STORE, ...changes });

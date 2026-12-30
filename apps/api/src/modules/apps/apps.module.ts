@@ -28,6 +28,7 @@ import { BillingModule, EntitlementsService } from '../billing/index.ts';
 import { IdentityModule } from '../identity/index.ts';
 import { Partners, StoreDirectory, TenancyModule } from '../tenancy/index.ts';
 import { AppConsents } from './application/app-consent.ts';
+import { AppExtensions } from './application/app-extensions.ts';
 import { AppGrants, permissionsOf } from './application/app-grants.ts';
 import { AppInstallations } from './application/app-installations.ts';
 import { AppListeners } from './application/app-listeners.ts';
@@ -193,6 +194,11 @@ async function installationNames(
       useFactory: (deps: AppDependencies) => new AppConsents(deps),
     },
     {
+      provide: AppExtensions,
+      inject: [APP_DEPENDENCIES],
+      useFactory: (deps: AppDependencies) => new AppExtensions(deps),
+    },
+    {
       provide: AppInstallations,
       inject: [APP_DEPENDENCIES, API_ENV],
       useFactory: (deps: AppDependencies, env: ApiEnv) =>
@@ -285,7 +291,7 @@ async function installationNames(
       useFactory: (access: ApiTokenAccess, usage: UsageRecorder) => new TokenClients(access, usage),
     },
   ],
-  exports: [ApiTokenNames, ApiTokenAccess, API_CLIENTS],
+  exports: [ApiTokenNames, ApiTokenAccess, API_CLIENTS, AppExtensions],
 })
 export class AppsModule {}
 

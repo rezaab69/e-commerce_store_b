@@ -63,6 +63,7 @@ export class AppListings {
         name: app.name,
         permissions: app.permissions,
         eventTopics: app.events?.topics ?? [],
+        extensions: app.extensions,
         status: 'waiting',
         note: null,
         createdAt: now,

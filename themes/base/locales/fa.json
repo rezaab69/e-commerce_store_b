@@ -161,7 +161,9 @@
     "socialX": "ایکس",
     "socialTelegram": "تلگرام",
     "socialPinterest": "پینترست",
-    "socialWhatsapp": "واتساپ"
+    "socialWhatsapp": "واتساپ",
+    "appBlock": "بخش برنامه",
+    "appBlockInfo": "از برنامه‌های «تنظیمات ← برنامه‌ها». در قاب خودش اجرا می‌شود و خریداران شما را نمی‌بیند."
   },
   "groups": {
     "colors": "رنگ‌ها",
@@ -380,6 +382,9 @@
     },
     "mainPassword": {
       "name": "رمز عبور"
+    },
+    "appBlock": {
+      "name": "بخش برنامه"
     }
   },
   "blocks": {
@@ -441,6 +446,9 @@
     "logo": {
       "name": "نشان",
       "info": "نام برند را به عنوان متن جایگزین آن بنویسید."
+    },
+    "app": {
+      "name": "بخش برنامه"
     }
   },
   "listing": {

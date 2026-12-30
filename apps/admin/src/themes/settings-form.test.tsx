@@ -6,6 +6,7 @@ import { type JSX, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CARE_FIELD, COLLECTION, fakeApi, IDS, MEDIA, PRODUCT } from '../../test/fake-api.ts';
+import type { AppInstallation } from '../api.ts';
 import { LocaleProvider } from '../i18n/locale-provider.tsx';
 import { SettingsForm } from './settings-form.tsx';
 import { effectiveValues, settingProblem, type SettingValues } from './settings-values.ts';
@@ -39,6 +40,7 @@ const SCHEMA: SettingsSchemaOf = {
   product: { kind: 'product', label: 'Product' },
   collection: { kind: 'collection', label: 'Collection' },
   page: { kind: 'page', label: 'Page' },
+  appBlock: { kind: 'app_block', label: 'Block of an app' },
   collections: { kind: 'collection_list', label: 'Collections', max: 2 },
 };
 
@@ -90,7 +92,19 @@ const SOURCES = [
   { ...definition('secret', 'Secret', 'text'), isVisible: false },
 ];
 
-const API = fakeApi({ getMedia: () => Promise.resolve(MEDIA) });
+const APP = {
+  appId: 'app_01h455vb4pex5vsknk084sn02q',
+  name: 'Sizes',
+  extensions: [
+    { kind: 'block', handle: 'guide', name: 'Size guide' },
+    { kind: 'pixel', handle: 'ads', name: 'Ads' },
+  ],
+} as AppInstallation;
+
+const API = fakeApi({
+  getMedia: () => Promise.resolve(MEDIA),
+  listAppInstallations: () => Promise.resolve({ data: [APP] }),
+});
 
 function renderForm(initial: SettingValues = {}, schemes?: readonly string[] | null) {
   const onValues = vi.fn<(values: SettingValues) => void>();
@@ -162,6 +176,19 @@ describe('the settings form (P3.6.3)', () => {
     expect(last()).toMatchObject({ endsAt: '2026-12-31T17:00:00.000Z' });
     fireEvent.change(screen.getByLabelText('Ends at'), { target: { value: '' } });
     expect(last()).toMatchObject({ endsAt: null });
+  });
+
+  it('chooses a block of the store’s apps, and says when one is gone (ADR-030)', async () => {
+    const { user, last } = renderForm({ appBlock: `${APP.appId}/older` });
+    const select = screen.getByRole('combobox', { name: 'Block of an app' });
+    await vi.waitFor(() => {
+      expect(select.textContent).not.toBe('');
+    });
+    await user.click(select);
+    // A pixel is no block.
+    expect(screen.queryByRole('option', { name: /Ads/ })).toBeNull();
+    await user.click(await screen.findByRole('option', { name: /Size guide.*Sizes/ }));
+    expect(last()).toMatchObject({ appBlock: `${APP.appId}/guide` });
   });
 
   it('refuses CSS that may not be used, with its reason', () => {

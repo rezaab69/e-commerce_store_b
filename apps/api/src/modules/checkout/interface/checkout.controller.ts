@@ -103,20 +103,21 @@ export class CheckoutController {
 
   @Endpoint(createPaymentSession)
   async start(
-    @CurrentStorefront() { context, profile }: StorefrontCaller,
+    @CurrentStorefront() { context, ownOrigins, profile }: StorefrontCaller,
     @ContractInput() { params, body }: RouteInput<typeof createPaymentSession>,
     @Headers(CART_TOKEN_HEADER) token: string | undefined,
   ): Promise<RouteReplyBody<typeof createPaymentSession, 201>> {
     const key = keyOf(params.cartId, token);
     // A provider sends the shopper there, with the store's name on its page.
     const returnUrl = new URL(body.returnUrl);
-    if (returnUrl.hostname !== profile.primaryDomain) {
+    if (returnUrl.hostname !== profile.primaryDomain && !ownOrigins.includes(returnUrl.origin)) {
       throw new AppErrorException(
         validationError([
           {
             path: 'returnUrl',
             code: 'foreign_host',
-            message: 'The return address must be on the store’s own domain.',
+            message:
+              'The return address must be on the store’s own domain, or on a site the publishable key names.',
           },
         ]),
       );

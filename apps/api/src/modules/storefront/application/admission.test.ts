@@ -117,6 +117,7 @@ describe('a service token', () => {
       value: {
         context: { storeId: storeA, actor: { kind: 'storefront', client: 'first_party' } },
         previewThemeId: null,
+        ownOrigins: [],
       },
     });
     expect(byId).toMatchObject({ ok: true, value: { context: { storeId: storeB } } });

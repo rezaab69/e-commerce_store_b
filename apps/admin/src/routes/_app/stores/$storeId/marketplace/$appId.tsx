@@ -6,6 +6,7 @@ import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { marketplaceAppQuery } from '../../../../../api.ts';
+import { ExtensionList } from '../../../../../apps/app-extensions.tsx';
 import { PermissionList } from '../../../../../api-tokens/permission-picker.tsx';
 import { leaveFor } from '../../../../../components/leave.ts';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
@@ -90,6 +91,7 @@ function MarketplaceAppPage(): JSX.Element {
         </h2>
         <PermissionList permissions={app.permissions} />
       </section>
+      <ExtensionList extensions={app.extensions} />
       <ul className="flex flex-wrap gap-4 text-sm">
         {outside.map(({ href, label }) =>
           href === null ? null : (

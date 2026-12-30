@@ -878,7 +878,12 @@ export {
 } from './webhooks.ts';
 export { WEBHOOK_EVENTS } from './webhook-events.ts';
 export {
+  APP_EXTENSION_CONSENTS,
+  APP_EXTENSION_HANDLE_MAX,
+  APP_EXTENSION_KINDS,
+  APP_EXTENSIONS_MAX,
   APP_KINDS,
+  type AppExtension,
   APP_NAME_MAX,
   APP_REDIRECT_URLS_MAX,
   APP_ROUTES,
@@ -898,6 +903,7 @@ export {
   rotateAppSecret,
   topicsWithin,
   uninstallApp,
+  updateAppExtensions,
   updateApp,
   UpdateAppRequest,
   updatePartner,
@@ -986,6 +992,7 @@ export {
   reviewRequested,
   stockLow,
   webhookDisabled,
+  appExtensionsChanged,
   appInstalled,
   appUninstalled,
   paymentActionRequested,

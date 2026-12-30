@@ -34,6 +34,8 @@ function installationOf(row: typeof appInstallations.$inferSelect): Installation
     id: row.id as Uuid,
     appId: row.appId as Uuid,
     permissions: row.permissions.filter(isApiTokenPermission),
+    extensions: row.extensions,
+    activeExtensions: row.activeExtensions,
     installedBy: row.installedBy as Uuid,
     installedAt: row.installedAt,
     updatedAt: row.updatedAt,
@@ -75,6 +77,7 @@ export class PostgresInstallations extends TenantRepository implements Installat
     await this.tx.insert(appInstallations).values({
       ...installation,
       permissions: [...installation.permissions],
+      activeExtensions: [...installation.activeExtensions],
       storeId: this.storeId,
     });
   }
@@ -84,6 +87,8 @@ export class PostgresInstallations extends TenantRepository implements Installat
       .update(appInstallations)
       .set({
         permissions: [...installation.permissions],
+        extensions: installation.extensions,
+        activeExtensions: [...installation.activeExtensions],
         installedBy: installation.installedBy,
         updatedAt: installation.updatedAt,
         lastUsedAt: installation.lastUsedAt,

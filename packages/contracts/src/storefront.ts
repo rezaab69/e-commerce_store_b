@@ -3,6 +3,7 @@
 // from the path. Shoppers see active products and published collections and themes only; drafts
 // of a theme need a preview token (storefront §11). Every response carries an `ETag` and the cache
 // tags of what it shows (storefront §8).
+import { APP_EXTENSION_CONSENTS, APP_EXTENSION_KINDS } from './apps.ts';
 import { parseOptionFilterValue } from '@sb/core';
 import { z } from 'zod';
 
@@ -339,6 +340,17 @@ export const StorefrontThemeReference = z
   })
   .meta({ id: 'StorefrontThemeReference', description: 'A theme of the store, by its instance.' });
 
+/** What an app of the store adds to its pages (ADR-030). */
+const StorefrontAppExtension = z
+  .object({
+    id: z.string().meta({ description: '`<app>/<handle>`, as an `app_block` setting holds it.' }),
+    kind: z.enum(APP_EXTENSION_KINDS),
+    name: z.string(),
+    url: z.string().meta({ description: 'Shown in a sandboxed frame, never run in the page.' }),
+    consent: z.enum(APP_EXTENSION_CONSENTS),
+  })
+  .meta({ id: 'StorefrontAppExtension' });
+
 export const StorefrontStore = z
   .object({
     id: StoreId,
@@ -370,6 +382,14 @@ export const StorefrontStore = z
       metaPixelId: '',
       tagManagerId: '',
     }).meta({ description: 'Settings → Tracking & consent.' }),
+    appExtensions: z
+      .array(StorefrontAppExtension)
+      .default([])
+      .meta({
+        description:
+          'The blocks of the store’s apps, and the embeds and pixels that are switched on. An embed ' +
+          'or a pixel waits for the visitor’s consent.',
+      }),
     policies: z
       .array(PolicyTypeName)
       .default([])

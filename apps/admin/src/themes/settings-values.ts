@@ -50,6 +50,7 @@ function emptyOf(descriptor: SettingDescriptor): unknown {
     case 'page':
     case 'blog':
     case 'menu':
+    case 'app_block':
       return null;
   }
 }
@@ -231,6 +232,7 @@ export function settingProblem(
     case 'page':
     case 'blog':
     case 'menu':
+    case 'app_block':
       return null;
   }
 }

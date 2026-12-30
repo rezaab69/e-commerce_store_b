@@ -7,7 +7,7 @@ import type { PolicyType } from '@sb/contracts';
 import { parseKeyRing } from '@sb/contracts/signed-token';
 import { type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
 import { createFormatters, textDirection } from '@sb/i18n';
-import type { StorefrontClient, ThemeDefinition } from '@sb/theme-sdk';
+import type { StoreInfo, StorefrontClient, ThemeDefinition } from '@sb/theme-sdk';
 import {
   configureRenderContext,
   createStorefrontClient,
@@ -19,6 +19,8 @@ import { answers } from '../data/answers.ts';
 import { createStoreApi, type StoreApi } from '../data/store-api.ts';
 import { env, storeOrigin } from '../env.ts';
 import { translatorFor, type Translator } from '../i18n.ts';
+import { appBlocks as blocksOf } from './app-extensions.ts';
+import type { AppPage } from '../tracking/consent.ts';
 import { FEED_ARTICLES, rssFeed } from './feed.ts';
 import { loadLayout, loadStore, type StoreSnapshot } from './page-data.ts';
 import { sharingReads } from './shared-reads.ts';
@@ -114,6 +116,7 @@ export function renderContextFor(
     storeName,
     customerAccounts,
     policies,
+    appBlocks = [],
     settings,
     locale,
     timeZone,
@@ -123,6 +126,7 @@ export function renderContextFor(
     readonly storeName: string;
     readonly customerAccounts: boolean;
     readonly policies: readonly PolicyType[];
+    readonly appBlocks?: StoreInfo['appBlocks'];
     /** The theme's global settings, resolved. */
     readonly settings: Readonly<Record<string, unknown>>;
     readonly locale: string;
@@ -145,7 +149,7 @@ export function renderContextFor(
       priceFrom: (price) => t('storefront.price.from', { price }),
     },
     text: themeText(theme, { locale, timeZone }),
-    store: { name: storeName, customerAccounts, policies },
+    store: { name: storeName, customerAccounts, policies, appBlocks },
     settings,
   };
 }
@@ -165,12 +169,14 @@ export function setRenderContext(
   snapshot: StoreSnapshot,
   settings: Readonly<Record<string, unknown>>,
   previewToken: string | null,
+  page: AppPage,
 ): void {
   assignRenderContext(
     renderContextFor(snapshot.definition, {
       storeName: snapshot.store.name,
       customerAccounts: snapshot.store.customerAccounts ?? false,
       policies: snapshot.store.policies ?? [],
+      appBlocks: blocksOf(snapshot, page),
       settings,
       locale: snapshot.store.defaultLocale,
       timeZone: snapshot.store.timezone,

@@ -12,6 +12,7 @@ import type { RouteContext } from '../definitions.ts';
 import type { SettingsManifest, ThemeManifest } from '../document/manifest.ts';
 import { linkKey, type References } from '../document/resolve.ts';
 import { type TemplateDocument, type TemplateKey, templateTypeOf } from '../document/template.ts';
+import type { StoreInfo } from '../primitives/context.ts';
 import type { SettingDescriptor } from '../settings.ts';
 import type {
   RichTextHtml,
@@ -415,8 +416,14 @@ function samplePolicy(type: PolicyType): StorefrontPolicy {
   };
 }
 
+/** Of no app that exists: a frame that shows nothing, and asks nobody for anything. */
+const appBlocks: NonNullable<StoreInfo['appBlocks']> = Object.freeze([
+  { id: 'app_01h455vb4pex5vsknk084sn02q/size-guide', name: 'Size guide', url: 'about:blank' },
+]);
+
 /** What the sample store holds, for tests that check what sections show. */
 export const SAMPLE = Object.freeze({
+  appBlocks,
   ids,
   images,
   products,
@@ -665,6 +672,8 @@ function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean
       return descriptor.default === undefined ? sampleText(key, descriptor.kind) : undefined;
     case 'video_url':
       return 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+    case 'app_block':
+      return appBlocks[0]?.id;
     case 'html':
       return '<p>A booking form of another service.</p>';
     case 'date_time':

@@ -9,7 +9,7 @@ import {
 
 describe('setting descriptors (P3.6.3)', () => {
   it('reads every kind a theme declares, with its constraints', () => {
-    expect(SETTING_KINDS).toHaveLength(26);
+    expect(SETTING_KINDS).toHaveLength(27);
     expect(
       SettingDescriptor.parse({
         kind: 'range',
@@ -35,6 +35,10 @@ describe('setting descriptors (P3.6.3)', () => {
       kind: 'product_list',
       label: 'Products',
       max: 12,
+    });
+    expect(SettingDescriptor.parse({ kind: 'app_block', label: 'Block' })).toEqual({
+      kind: 'app_block',
+      label: 'Block',
     });
   });
 

@@ -9,6 +9,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -21,6 +22,17 @@ import { bytea } from '../columns.ts';
 import { users } from '../identity/index.ts';
 import { platformSchema } from '../schemas.ts';
 import { organizations, stores } from '../tenancy/index.ts';
+
+/** What an app adds to a store's pages (ADR-030), as the contracts have it. */
+export interface StoredExtension {
+  readonly kind: 'block' | 'embed' | 'pixel';
+  readonly handle: string;
+  readonly name: string;
+  readonly url: string;
+  readonly consent: 'none' | 'analytics' | 'marketing';
+}
+
+const extensions = () => jsonb().$type<readonly StoredExtension[]>().notNull().default([]);
 
 /** A revoked token keeps its row, without a secret that works: the audit log names it. */
 export const apiTokens = tenantTable(
@@ -108,6 +120,7 @@ export const apps = platformSchema.table(
     embedUrl: text(),
     eventsUrl: text(),
     eventTopics: text().array().notNull(),
+    extensions: extensions(),
     /** Sealed for this row (`appSecretContext`): it signs events and session tokens. */
     secretEncrypted: bytea().notNull(),
     secretKeyId: text().notNull(),
@@ -168,6 +181,7 @@ export const appSubmissions = platformSchema.table(
     privacyUrl: text().notNull(),
     permissions: text().array().notNull(),
     eventTopics: text().array().notNull(),
+    extensions: extensions(),
     status: text({ enum: APP_SUBMISSION_STATUSES }).notNull(),
     assignedTo: uuid().references(() => users.id, { onDelete: 'set null' }),
     /** What the platform says to the partner. */
@@ -204,6 +218,10 @@ export const appInstallations = tenantTable(
     appId: uuid().notNull(),
     /** What somebody of the store agreed to. */
     permissions: text().array().notNull(),
+    /** Those they agreed to, addresses included. */
+    extensions: extensions(),
+    /** The handles of the embeds and pixels that are switched on. */
+    activeExtensions: text().array().notNull().default([]),
     installedBy: uuid().notNull(),
     installedAt: timestamp({ withTimezone: true }).notNull(),
     updatedAt: timestamp({ withTimezone: true }).notNull(),
@@ -229,6 +247,7 @@ export const appCodes = tenantTable(
     /** Of PKCE, `S256`. */
     codeChallenge: text().notNull(),
     permissions: text().array().notNull(),
+    extensions: extensions(),
     grantedBy: uuid().notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),

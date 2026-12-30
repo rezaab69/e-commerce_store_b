@@ -127,6 +127,15 @@ const APP_REVIEW: Answer<'takeAppReview'> = {
   privacyUrl: 'https://loyalty.example.com/privacy',
   permissions: ['products:read', 'orders:read'],
   eventTopics: ['order.created'],
+  extensions: [
+    {
+      kind: 'embed',
+      handle: 'chat',
+      name: 'Chat',
+      url: 'https://loyalty.example.com/chat',
+      consent: 'none',
+    },
+  ],
   status: 'reviewing',
   note: null,
   submittedAt: AT,

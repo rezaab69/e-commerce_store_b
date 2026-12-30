@@ -63,6 +63,57 @@ const Permissions = z
   .max(API_TOKEN_PERMISSIONS.length)
   .meta({ description: 'What the app asks for, and the most it is ever given.' });
 
+/**
+ * What an app adds to a store's pages, each a page of the app in a sandboxed frame (ADR-030): a
+ * `block` where the merchant places it, an `embed` in a corner of every page, and a `pixel`, which
+ * nobody sees and which is told what happens.
+ */
+export const APP_EXTENSION_KINDS = ['block', 'embed', 'pixel'] as const;
+export const APP_EXTENSION_CONSENTS = ['none', 'analytics', 'marketing'] as const;
+export const APP_EXTENSIONS_MAX = 10;
+export const APP_EXTENSION_HANDLE_MAX = 40;
+
+const extensionFields = {
+  kind: z.enum(APP_EXTENSION_KINDS).meta({
+    description:
+      '`block`: where the merchant places it. `embed`: a window in a corner of every page. ' +
+      '`pixel`: unseen, and told of views, carts and purchases.',
+  }),
+  handle: z
+    .string()
+    .max(APP_EXTENSION_HANDLE_MAX)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+    .meta({ description: 'Names it within the app, for good.', examples: ['size-guide'] }),
+  name: Name,
+  url: HttpsUrl.meta({ description: 'The page shown in the frame.' }),
+  consent: z.enum(APP_EXTENSION_CONSENTS).meta({
+    description:
+      'What a visitor agrees to before anything is asked of the app, where the store asks. A ' +
+      'block has `none`; a pixel always needs one.',
+  }),
+};
+
+export const AppExtension = z.object(extensionFields).meta({ id: 'AppExtension' });
+export type AppExtension = z.output<typeof AppExtension>;
+
+const Extensions = z
+  .array(
+    z
+      .strictObject(extensionFields)
+      .refine(({ consent, kind }) => kind !== 'pixel' || consent !== 'none', {
+        path: ['consent'],
+        error: 'A pixel needs consent',
+      })
+      .refine(({ consent, kind }) => kind !== 'block' || consent === 'none', {
+        path: ['consent'],
+        error: 'A block asks for no consent',
+      }),
+  )
+  .max(APP_EXTENSIONS_MAX)
+  .refine((all) => new Set(all.map(({ handle }) => handle)).size === all.length, {
+    error: 'Every handle once',
+  });
+
 const TOPIC_NAMES: ReadonlySet<string> = new Set(WEBHOOK_TOPIC_NAMES);
 
 const Events = z
@@ -102,6 +153,7 @@ const App = z
       description: 'The page the admin shows in a frame; null for an app without one.',
     }),
     events: z.object({ url: z.string(), topics: z.array(z.string()) }).nullable(),
+    extensions: z.array(AppExtension).meta({ description: 'What it adds to a store’s pages.' }),
     secretHint: z.string().meta({ description: 'The last four characters of the client secret.' }),
     previousSecretExpiresAt: Moment.nullable(),
     createdAt: Moment,
@@ -126,6 +178,7 @@ const definition = {
   redirectUrls: z.array(RedirectUrl).min(1).max(APP_REDIRECT_URLS_MAX),
   embedUrl: HttpsUrl.nullable(),
   events: Events.nullable(),
+  extensions: Extensions,
 };
 
 export const CreateAppRequest = z
@@ -133,6 +186,7 @@ export const CreateAppRequest = z
     ...definition,
     embedUrl: definition.embedUrl.default(null),
     events: definition.events.default(null),
+    extensions: definition.extensions.default([]),
     storeId: StoreId.nullable()
       .default(null)
       .meta({
@@ -150,6 +204,7 @@ export const UpdateAppRequest = z
     redirectUrls: definition.redirectUrls.optional(),
     embedUrl: definition.embedUrl.optional(),
     events: definition.events.optional(),
+    extensions: definition.extensions.optional(),
   })
   .meta({
     id: 'UpdateAppRequest',
@@ -195,6 +250,11 @@ const AppInstallation = z
     lastUsedAt: Moment.nullable().meta({
       description: 'When it last fetched a token: up to an hour behind.',
     }),
+    extensions: z.array(z.object({ ...extensionFields, isActive: z.boolean() })).meta({
+      description:
+        'What it adds to the store’s pages, as somebody of the store agreed. `isActive`: an ' +
+        'embed or a pixel that is switched on; a block appears where it is placed.',
+    }),
   })
   .meta({ id: 'AppInstallation' });
 
@@ -222,6 +282,9 @@ const AppConsent = z
       websiteUrl: z.string().nullable(),
     }),
     permissions: z.array(z.string()).meta({ description: 'What it would be given.' }),
+    extensions: z.array(AppExtension).meta({
+      description: 'What it would add to the store’s pages.',
+    }),
     missing: z.array(z.string()).meta({
       description: 'What it asks for and the caller may not give; with any, they cannot agree.',
     }),
@@ -385,6 +448,27 @@ export const uninstallApp = defineRoute({
   responses: { 204: null, ...refusals },
 });
 
+export const updateAppExtensions = defineRoute({
+  operationId: 'updateAppExtensions',
+  surface: 'admin',
+  method: 'PUT',
+  path: `${INSTALLATIONS_PATH}/{appInstallationId}/extensions`,
+  summary: 'Switch on what an app adds to every page',
+  description:
+    'The embeds and pixels that shoppers get from now on; all others of the app are off. A block ' +
+    'is no part of it: it appears where a theme’s template has it.',
+  tags: appTags,
+  permission: 'apps:manage',
+  audit: 'app.extensions_updated',
+  params: installationParams,
+  body: z
+    .strictObject({
+      active: z.array(extensionFields.handle).max(APP_EXTENSIONS_MAX),
+    })
+    .meta({ id: 'UpdateAppExtensionsRequest' }),
+  responses: { 200: AppInstallation, ...refusals, 422: Problem },
+});
+
 export const createAppSessionToken = defineRoute({
   operationId: 'createAppSessionToken',
   surface: 'admin',
@@ -457,6 +541,7 @@ export const APP_ROUTES = Object.freeze([
   deleteApp,
   listAppInstallations,
   uninstallApp,
+  updateAppExtensions,
   createAppSessionToken,
   getAppConsent,
   authorizeApp,

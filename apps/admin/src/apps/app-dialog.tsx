@@ -2,6 +2,7 @@
 import {
   APP_NAME_MAX,
   type ApiTokenPermission,
+  type AppExtension,
   isApiTokenPermission,
   WEBHOOK_TOPICS,
 } from '@sb/contracts';
@@ -14,6 +15,7 @@ import { useTranslations } from 'use-intl';
 import type { AdminApi, MeStore, OwnApp } from '../api.ts';
 import { PermissionPicker } from '../api-tokens/permission-picker.tsx';
 import type { MadeToken } from '../api-tokens/token-dialogs.tsx';
+import { areComplete, ExtensionsField } from './app-extensions.tsx';
 import { applyFieldIssues, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
 import { useTopicName } from '../webhooks/topics.ts';
@@ -32,6 +34,7 @@ interface AppValues {
   readonly embedUrl: string;
   readonly eventsUrl: string;
   readonly topics: readonly string[];
+  readonly extensions: readonly AppExtension[];
 }
 
 const linesOf = (text: string): readonly string[] =>
@@ -74,11 +77,12 @@ export function AppDialog({
       embedUrl: app?.embedUrl ?? '',
       eventsUrl: app?.events?.url ?? '',
       topics: app?.events?.topics ?? [],
+      extensions: app?.extensions ?? [],
     },
   });
-  const [permissions, topics, eventsUrl] = useWatch({
+  const [permissions, topics, eventsUrl, extensions] = useWatch({
     control: form.control,
-    name: ['permissions', 'topics', 'eventsUrl'],
+    name: ['permissions', 'topics', 'eventsUrl', 'extensions'],
   });
   const save = useMutation({
     mutationFn: async (values: AppValues): Promise<MadeToken | null> => {
@@ -93,6 +97,7 @@ export function AppDialog({
           url === ''
             ? null
             : { url, topics: values.topics.filter((topic) => readable.includes(topic)) },
+        extensions: values.extensions.map((one) => ({ ...one, name: one.name.trim() })),
       };
       if (app !== null) {
         await api.updateApp({ params: { orgId: organizationId, appId: app.id }, body });
@@ -120,6 +125,10 @@ export function AppDialog({
     if (values.permissions.length === 0) form.setError('permissions', { type: 'required' });
     if (redirects.length === 0) form.setError('redirectUrls', { type: 'required' });
     if (name === '' || values.permissions.length === 0 || redirects.length === 0) return;
+    if (!areComplete(values.extensions)) {
+      form.setError('root', { message: t('extensions.incomplete') });
+      return;
+    }
     save.mutate({ ...values, name });
   });
   const permissionsError = form.formState.errors.permissions;
@@ -210,6 +219,12 @@ export function AppDialog({
               }}
             />
           )}
+          <ExtensionsField
+            value={extensions}
+            onChange={(changed) => {
+              form.setValue('extensions', changed, { shouldDirty: true });
+            }}
+          />
         </fieldset>
       </Form>
     </FormDialog>

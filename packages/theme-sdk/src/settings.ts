@@ -147,6 +147,11 @@ export interface LinkDescriptor extends BaseDescriptor {
   readonly kind: 'link';
 }
 
+/** A block that an app of the store offers (ADR-030), as `<app id>/<handle>`. */
+export interface AppBlockDescriptor extends BaseDescriptor {
+  readonly kind: 'app_block';
+}
+
 export interface ResourceDescriptor extends BaseDescriptor {
   readonly kind: ResourceKind;
 }
@@ -171,6 +176,7 @@ export type SettingDescriptor =
   | ImageDescriptor
   | VideoDescriptor
   | LinkDescriptor
+  | AppBlockDescriptor
   | ResourceDescriptor
   | ResourceListDescriptor;
 
@@ -198,7 +204,14 @@ export type ResolvedSettings<S extends SettingsSchema> = {
 /** What a template document may store for one setting. */
 export type StoredSetting<S> = S extends { readonly kind: infer K }
   ? K extends
-      TextKind | 'date_time' | 'color' | 'color_scheme' | 'font' | 'video_url' | ResourceKind
+      | TextKind
+      | 'date_time'
+      | 'color'
+      | 'color_scheme'
+      | 'font'
+      | 'video_url'
+      | 'app_block'
+      | ResourceKind
     ? string
     : K extends 'number' | 'range'
       ? number
@@ -383,6 +396,9 @@ export const s = Object.freeze({
     Object.freeze({ kind: 'image' as const, ...options }),
   videoUrl: (options: Base): Setting<VideoDescriptor, string | null> =>
     Object.freeze({ kind: 'video_url' as const, ...options }),
+  /** A block of an app that the store has; show it with `AppBlock`. `null` until one is chosen. */
+  appBlock: (options: Base): Setting<AppBlockDescriptor, string | null> =>
+    Object.freeze({ kind: 'app_block' as const, ...options }),
   /** An instant, as ISO 8601 text; `null` until the merchant sets one. */
   dateTime: (options: Base): Setting<DateTimeDescriptor, string | null> =>
     Object.freeze({ kind: 'date_time' as const, ...options }),

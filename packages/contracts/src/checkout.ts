@@ -195,7 +195,8 @@ export const createPaymentSession = defineRoute({
         .max(2_000)
         .meta({
           description:
-            'Where the provider sends the shopper back to, on the store’s own primary domain. It ' +
+            'Where the provider sends the shopper back to: on the store’s own primary domain, or on ' +
+            'one of the origins that the publishable key is limited to. It ' +
             `gains the parameter \`${PAYMENT_SESSION_PARAMETER}\`, for \`complete\`.`,
         }),
     })

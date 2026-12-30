@@ -161,7 +161,9 @@
     "socialX": "X",
     "socialTelegram": "Telegram",
     "socialPinterest": "Pinterest",
-    "socialWhatsapp": "WhatsApp"
+    "socialWhatsapp": "WhatsApp",
+    "appBlock": "App block",
+    "appBlockInfo": "Of the apps under Settings → Apps. It runs in a frame of its own and cannot see your shoppers."
   },
   "groups": {
     "colors": "Colors",
@@ -380,6 +382,9 @@
     },
     "mainPassword": {
       "name": "Password"
+    },
+    "appBlock": {
+      "name": "App block"
     }
   },
   "blocks": {
@@ -441,6 +446,9 @@
     "logo": {
       "name": "Logo",
       "info": "Give it a text alternative with the name of the brand."
+    },
+    "app": {
+      "name": "App block"
     }
   },
   "listing": {

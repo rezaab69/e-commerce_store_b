@@ -30,6 +30,7 @@ const caller = {
   context: { storeId: STORE },
   profile: { id: STORE },
   previewThemeId: null,
+  ownOrigins: [],
 } as never;
 
 const document = (id: Uuid, handle: string) => ({

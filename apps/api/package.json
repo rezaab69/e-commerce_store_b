@@ -72,9 +72,11 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@sb/theme-cli": "workspace:*",
     "@nestjs/testing": "catalog:",
+    "@sb/headless-starter": "workspace:*",
+    "@sb/sdk": "workspace:*",
     "@sb/testing": "workspace:*",
+    "@sb/theme-cli": "workspace:*",
     "@types/fontkit": "catalog:",
     "@types/node": "catalog:",
     "@types/pdfkit": "catalog:",

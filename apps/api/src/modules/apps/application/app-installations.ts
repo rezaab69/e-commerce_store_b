@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import { APP_SESSION_TOKEN_SECONDS } from '@sb/contracts';
 import { appError, encodeTypeId, err, ID_PREFIXES, notFoundError, ok, type Uuid } from '@sb/core';
 
+import { extensionsOf } from './app-extensions.ts';
 import { permissionsOf, secretsOf } from './app-grants.ts';
 import type {
   AppDependencies,
@@ -74,7 +75,11 @@ export class AppInstallations {
       if (app === undefined) return [];
       return [
         {
-          installation: { ...installation, permissions: permissionsOf(installation, app) },
+          installation: {
+            ...installation,
+            permissions: permissionsOf(installation, app),
+            extensions: extensionsOf(installation, app),
+          },
           app,
           developer: developers.get(app.organizationId) ?? { name: app.name, websiteUrl: null },
           canOpen: app.embedUrl !== null && mayOpen(user, installation, app),

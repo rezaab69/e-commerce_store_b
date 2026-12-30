@@ -28,6 +28,7 @@ import {
   VALKEY,
 } from '../../runtime/tokens.ts';
 import type { StorefrontAccess } from '../../runtime/tenant/storefront-context.ts';
+import { AppsModule } from '../apps/index.ts';
 import { BillingModule } from '../billing/index.ts';
 import {
   CatalogModule,
@@ -141,6 +142,7 @@ class FeedResources implements OnApplicationShutdown {
 /** The storefront module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [
+    AppsModule,
     BillingModule,
     TenancyModule,
     DomainsModule,

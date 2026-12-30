@@ -28,7 +28,7 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 4 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP5 are complete |
+| P8 | Extensibility and ecosystem | 7 | 5 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP6 are complete |
 | | **Total** | **82** | **59** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
@@ -2679,10 +2679,18 @@ Notes:
 
 **Covers:** API-008 · **Depends on:** P8-WP3 · **Spec:** [Storefront §15][theme]
 
-- [ ] P8.6.1 — App blocks and app embeds in themes
-- [ ] P8.6.2 — App scripts and sandboxed pixels under consent categories
-- [ ] P8.6.3 — Headless starter kit on the Storefront API SDK
-- [ ] Verify — the starter kit completes a purchase against a store using only the public API
+- [x] P8.6.1 — App blocks and app embeds in themes
+- [x] P8.6.2 — App scripts and sandboxed pixels under consent categories
+- [x] P8.6.3 — Headless starter kit on the Storefront API SDK
+- [x] Verify — the starter kit completes a purchase against a store using only the public API
+
+Notes:
+
+- [ADR-030](../adr/0030-apps-reach-a-storefront-through-frames.md) decides that no code of an app runs in a store's page: blocks, embeds and pixels are pages of the app in sandboxed frames without an origin. So P8.6.2's "app scripts" are embeds and pixels, not script tags. It waits for the owner's acceptance with this work package.
+- A block asks for no consent, since the merchant places it as part of the page. A pixel always needs consent, and an embed may.
+- A payment can now return to an origin that the publishable key is limited to; before, only the store's own domain was allowed, and no headless site could take one.
+- The kit is `packages/headless-starter`. It is private in this repository until the owner decides about npm and a public download, as the SDK it stands on (P8.1.5).
+- The Verify is `storefront-extensions.int.test.ts`: the kit's `src/shop.ts` buys once with cash on delivery and once at the test provider, through the SDK and a publishable key alone. The kit's pages are tested in jsdom against a fake client, not in a browser against a running API.
 
 ### P8-WP7 — Advanced admin
 

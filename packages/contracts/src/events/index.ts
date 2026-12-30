@@ -42,6 +42,7 @@ export {
   reviewRequested,
   stockLow,
   webhookDisabled,
+  appExtensionsChanged,
   appInstalled,
   appUninstalled,
   paymentFailed,

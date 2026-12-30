@@ -3346,7 +3346,11 @@
           "unknown": "The store has no such field that shoppers can see, so the default is shown.",
           "disconnect": "Use a fixed value",
           "disconnectOf": "Use a fixed value: {label}"
-        }
+        },
+        "noAppBlock": "No block",
+        "noAppBlocks": "No app of this store has a block",
+        "missingAppBlock": "A block of an app that is gone",
+        "appBlockOf": "{name} ({app})"
       },
       "customize": "Customize",
       "published": "Changes published",
@@ -5059,7 +5063,8 @@
         "decided": "decided",
         "withdrawn": "taken back",
         "takenDown": "taken down",
-        "submitted": "sent for review"
+        "submitted": "sent for review",
+        "extensionsUpdated": "what it adds to pages changed"
       }
     },
     "support": {
@@ -5559,7 +5564,45 @@
         "supportEmailHelp": "Merchants see it.",
         "privacyUrl": "Privacy policy"
       },
-      "marketplace": "Find apps"
+      "marketplace": "Find apps",
+      "extensions": {
+        "title": "On stores’ pages",
+        "help": "Optional. Each is a page of yours in a frame of its own: it cannot read the store’s page, its cookies or its shoppers.",
+        "add": "Add one",
+        "numbered": "Number {number}",
+        "remove": "Remove",
+        "removeNumbered": "Remove number {number}",
+        "kind": "Kind",
+        "kinds": {
+          "block": "Block",
+          "embed": "Window in the corner",
+          "pixel": "Pixel"
+        },
+        "name": "Name",
+        "handle": "Handle",
+        "url": "Address",
+        "consent": "Consent it needs",
+        "consents": {
+          "none": "None",
+          "analytics": "Statistics",
+          "marketing": "Marketing"
+        },
+        "incomplete": "Give everything on stores’ pages a name, a handle and an address.",
+        "adds": "It can add to your store:",
+        "about": {
+          "block": "A block that you place in the theme editor.",
+          "embed": "A window in the corner of every page, off until you switch it on.",
+          "pixel": "Is told what shoppers view and buy, never who they are. Off until you switch it on."
+        },
+        "needs": {
+          "analytics": "Waits for consent to statistics, where your store asks.",
+          "marketing": "Waits for consent to marketing, where your store asks."
+        },
+        "onStore": "On your store",
+        "blocks": "Place in the theme editor with “App block”: {names}.",
+        "saved": "Your store’s pages were updated",
+        "failed": "Nothing was changed on your store"
+      }
     },
     "marketplace": {
       "title": "Apps",

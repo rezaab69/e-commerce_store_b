@@ -110,6 +110,19 @@ describe('checkValue', () => {
     );
   });
 
+  it('accepts a block of an app by the app and the block’s handle', () => {
+    const block = s.appBlock({ label: 'B' });
+    expect(check(block, 'app_01h455vb4pex5vsknk084sn02q/size-guide')).toBeNull();
+    for (const wrong of [
+      'app_1/size-guide',
+      'app_01h455vb4pex5vsknk084sn02q',
+      'https://a.example',
+    ]) {
+      expect(check(block, wrong)).toBe('invalid_format');
+    }
+    expect(check(block, 1)).toBe('invalid_type');
+  });
+
   it('accepts videos only over https from allowed hosts', () => {
     const video = s.videoUrl({ label: 'V' });
     expect(check(video, 'https://www.youtube.com/watch?v=abc')).toBeNull();

@@ -8,7 +8,7 @@ import { type JSX, useEffect, useRef, useState } from 'react';
 import { campaignOf } from './campaign.ts';
 import { hasPixels, isOpen, mayTrack, type Tracking } from './consent.ts';
 import { ConsentDialog, type ConsentTexts } from './consent-dialog.tsx';
-import type { CommerceEvent, TrackedItem } from './pixels.ts';
+import type { CommerceEvent, TrackedItem } from './commerce-events.ts';
 import { VISIT_PATH } from './paths.ts';
 import { choose, visitor } from './visitor.ts';
 
@@ -29,6 +29,22 @@ type Send = (event: CommerceEvent) => void;
 
 /** One start for a page's life; the pixels keep what they are told until they have loaded. */
 let started: Promise<Send> | null = null;
+
+/** Whether a window of an app is there that only a yes brought: it stays for the page's life. */
+let hasEmbeds = false;
+
+function toEmbeds({ apps, consent }: Tracking): void {
+  if (apps?.frames.some(({ kind }) => kind === 'embed') !== true) return;
+  const state = visitor();
+  void import('./app-frames.ts').then(
+    ({ showEmbeds }) => {
+      hasEmbeds = showEmbeds(apps, (category) => mayTrack(category, consent, state));
+    },
+    () => {
+      // Blocked by the browser, as pixels may be.
+    },
+  );
+}
 
 /** Whether it was told: nothing is, to pixels the visitor does not allow. */
 function toPixels(tracking: Tracking, event: CommerceEvent): boolean {
@@ -85,6 +101,11 @@ export function Visits({ path, product, tracking, texts }: VisitsProps): JSX.Ele
     seenRef.current = path;
     sendView({ path, product });
   }, [asked, path, product, tracking.consent]);
+
+  // Again on every page and after an answer: what is there already is told of the page.
+  useEffect(() => {
+    toEmbeds(tracking);
+  }, [asked, path, tracking]);
 
   const viewedRef = useRef<string | null>(null);
   useEffect(() => {
@@ -166,7 +187,7 @@ export function Visits({ path, product, tracking, texts }: VisitsProps): JSX.Ele
         onChoose={(choice) => {
           choose(choice);
           // What already runs in the page cannot be stopped but by leaving it.
-          if (started !== null) location.reload();
+          if (started !== null || hasEmbeds) location.reload();
           else setAsked('no');
         }}
       />

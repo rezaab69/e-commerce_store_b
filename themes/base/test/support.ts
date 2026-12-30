@@ -14,6 +14,7 @@ import {
   configureRenderContext,
   loadSection,
   type RenderContext,
+  SAMPLE,
   sampleStorefront,
 } from '@sb/theme-sdk/runtime';
 import type { ReactNode } from 'react';
@@ -42,7 +43,12 @@ export function configureEnglish(
       priceFrom: (price) => `From ${price}`,
     },
     text: (key, values) => (translate as (k: string, v?: object) => string)(key, values),
-    store: { name: 'Lamp Works', customerAccounts: false, policies: [] },
+    store: {
+      name: 'Lamp Works',
+      customerAccounts: false,
+      policies: [],
+      appBlocks: SAMPLE.appBlocks,
+    },
     settings: {},
     ...overrides,
   };

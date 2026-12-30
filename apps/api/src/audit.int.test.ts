@@ -910,6 +910,10 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
   },
   uninstallApp: async () =>
     as(merchant.cookie)('DELETE', storePath(`/app-installations/${await installedApp()}`)),
+  updateAppExtensions: async () =>
+    as(merchant.cookie)('PUT', storePath(`/app-installations/${await installedApp()}/extensions`), {
+      active: [],
+    }),
   acceptAgreements: async () => {
     const { body } = await harness.call('GET', '/admin/v1/me', { cookie: merchant.cookie });
     const [agreement] = body.agreements as object[];
