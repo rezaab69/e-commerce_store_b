@@ -77,6 +77,15 @@ describe('the review of apps', () => {
     privacyUrl: 'https://loyalty.example.com/privacy',
     permissions: ['products:read'],
     eventTopics: [],
+    extensions: [
+      {
+        handle: 'points',
+        name: 'Points',
+        kind: 'embed',
+        url: 'https://loyalty.example.com/points',
+        consent: 'marketing',
+      },
+    ],
     status: 'waiting',
     note: null,
     createdAt: AT,
@@ -108,9 +117,11 @@ describe('the review of apps', () => {
   it('shows the listing that would be replaced, and not the same one twice', async () => {
     const listed = { ...listing, id: LISTED_ID, status: 'accepted' as const, decidedAt: AT };
     const shown = await controllerOf({ listed: answers(listed) }).get(input({ params }));
-    // The contract gives the text and the permissions of the listing, to compare with.
+    // The contract gives the text, the permissions and the extensions of the listing, to compare
+    // with.
+    const { extensions, permissions, tagline } = listing;
     const { listed: before } = getAppReview.responses[200].parse(shown);
-    expect(before).toMatchObject({ tagline: listing.tagline, permissions: ['products:read'] });
+    expect(before).toMatchObject({ tagline, permissions, extensions });
 
     const itself = await controllerOf({ listed: answers(listing) }).get(input({ params }));
     expect(itself.listed).toBeNull();
