@@ -1,6 +1,6 @@
 # ADR-029: A listed app gets no more than what was reviewed
 
-- **Status:** Proposed (accepted when the owner merges P8-WP5)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Relates to:** [ADR-027](0027-apps-are-oauth-clients-installed-per-store.md), [ADR-028](0028-partner-themes-are-reviewed-and-built-in.md), API-009, PLT-009
 

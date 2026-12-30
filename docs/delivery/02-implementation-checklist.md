@@ -2631,7 +2631,7 @@ Notes:
 
 Notes:
 
-- [ADR-027](../adr/0027-apps-are-oauth-clients-installed-per-store.md) decides how apps are registered, installed and trusted. It waits for the owner's acceptance with this work package.
+- [ADR-027](../adr/0027-apps-are-oauth-clients-installed-per-store.md) decides how apps are registered, installed and trusted. The owner accepted it with this work package.
 - The Verify is `apps.int.test.ts`: it takes the sample app out of the developers' guide (`apps/web/content/developers/apps.md`), runs it as a program of its own, installs it through the consent, lets it read products and be refused orders, sends it an event, opens its page with a session token, and uninstalls it.
 - A partner's app can be installed only in stores of the partner's own organization until it is listed, which comes with P8-WP5. Custom apps work in their one store, whose plan needs `api.access`.
 - Apps cannot do what is for people only, as with API tokens, and an app has no access that outlives the person's consent: what counts at each request is what the store gave and what the app is registered for now.
@@ -2650,7 +2650,7 @@ Notes:
 
 Notes:
 
-- [ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md) decides that partners submit source, which is checked, reviewed by a person and built into the platform. It waits for the owner's acceptance with this work package.
+- [ADR-028](../adr/0028-partner-themes-are-reviewed-and-built-in.md) decides that partners submit source, which is checked, reviewed by a person and built into the platform. The owner accepted it with this work package.
 - The Verify is `partner-theme.int.test.ts`: it starts a theme with `sb-theme`, checks and submits it with an API token of a development store, installs and publishes it there as a release would, and opens its pages with the store's own product through the Storefront API. In a browser, the starter was not opened: `dev.test.ts` asks for its pages over HTTP.
 - The tool and the theme SDK are not on npm: that waits for the owner's name and account, as P8.1.5 does. Until then a partner gets the packages from us.
 - Development stores have `api.access` beside the trial's plan. Without it a partner could make no token to submit with, nor test an app's own tokens.
@@ -2668,7 +2668,7 @@ Notes:
 
 Notes:
 
-- [ADR-029](../adr/0029-listed-apps-are-limited-to-what-was-reviewed.md) decides that a submission is a snapshot of the listing's text and of what the app asks for, and that stores of other organizations give a listed app no more than that. It waits for the owner's acceptance with this work package.
+- [ADR-029](../adr/0029-listed-apps-are-limited-to-what-was-reviewed.md) decides that a submission is a snapshot of the listing's text and of what the app asks for, and that stores of other organizations give a listed app no more than that. The owner accepted it with this work package.
 - Merchants find apps under **Apps** in the admin, and themes in the theme catalog, which is the list of accepted themes: there is no second one. The site has no public page for the marketplace yet; its themes page shows the themes.
 - An app's installation begins on the app's own site, because only the app knows its `state` and verifier. The marketplace gives it the store.
 - Decisions on apps and on themes reach the partner by email (`email.review_decision`), also when the platform takes a listing down.
@@ -2686,7 +2686,7 @@ Notes:
 
 Notes:
 
-- [ADR-030](../adr/0030-apps-reach-a-storefront-through-frames.md) decides that no code of an app runs in a store's page: blocks, embeds and pixels are pages of the app in sandboxed frames without an origin. So P8.6.2's "app scripts" are embeds and pixels, not script tags. It waits for the owner's acceptance with this work package.
+- [ADR-030](../adr/0030-apps-reach-a-storefront-through-frames.md) decides that no code of an app runs in a store's page: blocks, embeds and pixels are pages of the app in sandboxed frames without an origin. So P8.6.2's "app scripts" are embeds and pixels, not script tags. The owner accepted it with this work package.
 - A block asks for no consent, since the merchant places it as part of the page. A pixel always needs consent, and an embed may.
 - A payment can now return to an origin that the publishable key is limited to; before, only the store's own domain was allowed, and no headless site could take one.
 - The kit is `packages/headless-starter`. It is private in this repository until the owner decides about npm and a public download, as the SDK it stands on (P8.1.5).

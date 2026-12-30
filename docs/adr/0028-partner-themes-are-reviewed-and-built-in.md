@@ -1,6 +1,6 @@
 # ADR-028: Partner themes are reviewed as source and built into the platform
 
-- **Status:** Proposed (accepted when the owner merges P8-WP4)
+- **Status:** Accepted
 - **Date:** 2026-12-29
 - **Relates to:** [Storefront §13, §14 and §17](../architecture/05-storefront-and-theme-engine.md), [ADR-023](0023-staging-on-one-linux-server.md), [ADR-027](0027-apps-are-oauth-clients-installed-per-store.md), THM-015, THM-016, PLT-009
 
