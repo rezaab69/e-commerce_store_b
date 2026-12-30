@@ -84,6 +84,18 @@ describe('sb-theme', () => {
     expect(await command(['dev', folder, '--key', 'pk_1'])).toBe(2);
   });
 
+  it(
+    'shows the theme until the developer stops it',
+    async () => {
+      expect(await command(['dev', folder, '--port', '0'])).toBe(0);
+      const url = /^(http:\/\/127\.0\.0\.1:\d+\/) {2}Stop it with Ctrl\+C\.$/.exec(
+        lines[0] ?? '',
+      )?.[1];
+      await expect(fetch(url ?? '')).rejects.toThrow('fetch failed');
+    },
+    CODE_TIMEOUT,
+  );
+
   it('asks for what submitting needs, before it checks anything', async () => {
     expect(await command(['submit', folder], { SB_API_URL: 'https://api.test' })).toBe(2);
     expect(fetchImpl).not.toHaveBeenCalled();

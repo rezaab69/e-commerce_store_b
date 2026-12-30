@@ -102,21 +102,18 @@ describe('checkTheme', () => {
     ).toContainEqual(['theme.json', 'invalid_info', 'slug']);
   });
 
-  it('refuses a manifest that the SDK did not write', () => {
-    for (const change of [
-      { major: 2 },
-      { settings: { width: 5 } },
-      { sections: null },
-      { version: '9'.repeat(400) },
-      { settings: { a: { kind: 'select', label: 'A' } } },
-    ]) {
-      const result = codes(changed('manifest.json', (it) => Object.assign(it, change)));
-      expect(result.map(([, code]) => code)).toContain(
-        change.settings !== undefined && 'a' in change.settings
-          ? 'text_missing'
-          : 'invalid_manifest',
-      );
-    }
+  it.each([
+    [{ major: 2 }, 'invalid_manifest'],
+    [{ settings: { width: 5 } }, 'invalid_manifest'],
+    [{ sections: null }, 'invalid_manifest'],
+    [{ version: '9'.repeat(400) }, 'invalid_manifest'],
+    [{ settings: { a: { kind: 'select', label: 'A' } } }, 'text_missing'],
+  ])('refuses a manifest that the SDK did not write: %j', (change, expected) => {
+    const result = codes(changed('manifest.json', (it) => Object.assign(it, change)));
+    expect(result.map(([, code]) => code)).toContain(expected);
+  });
+
+  it('asks for the migrations that the manifest names', () => {
     expect(
       codes(changed('manifest.json', (it) => Object.assign(it, { migrations: [2] }))),
     ).toContainEqual(['src/migrations.ts', 'file_missing', '']);

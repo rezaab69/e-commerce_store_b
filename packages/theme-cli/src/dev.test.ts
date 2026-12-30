@@ -100,4 +100,27 @@ describe('the preview', { timeout: 60_000 }, () => {
     const changed = await ask('/cart/change', { lineId: cart.lines[0]?.id, quantity: 0 });
     expect(changed.cart.lines).toEqual([]);
   });
+
+  it('takes a form without a script, and suggests nothing for the sample store', async () => {
+    const form = await page('/cart/note', {
+      method: 'POST',
+      body: new URLSearchParams({ note: 'Ring twice' }),
+    });
+    expect(JSON.parse(form.html)).toMatchObject({ cart: { note: 'Ring twice' } });
+
+    const suggested = await page('/search/suggest?q=lamp');
+    expect(JSON.parse(suggested.html)).toMatchObject({ query: 'lamp', products: [] });
+  });
+
+  it('answers a request it cannot read with the reason, tells it, and goes on', async () => {
+    const headers = { 'content-type': 'application/json' };
+    const broken = await page('/cart/add', { method: 'POST', headers, body: '{' });
+    expect(broken.status).toBe(500);
+    expect(broken.html).toContain('SyntaxError');
+
+    const large = await page('/cart/add', { method: 'POST', headers, body: ' '.repeat(100_001) });
+    expect(large.html).toContain('The request is too large');
+    expect(lines.splice(0)).toHaveLength(2);
+    expect((await page('/cart/data')).status).toBe(200);
+  });
 });
