@@ -48,6 +48,7 @@ const PAGES: Readonly<Record<string, HelpArticle>> = {
   '/settings/webhooks': 'webhooks',
   '/settings/apps': 'apps',
   '/apps': 'apps',
+  '/marketplace': 'apps',
 };
 
 export function articleFor(pathname: string): HelpArticle {
