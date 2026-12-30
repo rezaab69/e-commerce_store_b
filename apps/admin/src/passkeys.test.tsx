@@ -1,3 +1,4 @@
+import { addPasskey, signInWithPasskey } from '@sb/contracts';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,28 +8,66 @@ import type { Answer } from './api.ts';
 
 const signedOut = () => Promise.reject(problem(401));
 
-const CHALLENGE = { challenge: 'Y2hhbGxlbmdl' };
+const buffer = (...bytes: number[]) => new Uint8Array(bytes).buffer;
 
-/** A browser with passkeys (WebAuthn level 3), whose answers the tests choose. */
+// Bytes that base64url writes with `-`, `_` and no padding: 251, 255 is `-_8`.
+const CREATION = {
+  challenge: '-_8',
+  rp: { id: 'localhost', name: 'StoreBuilder' },
+  user: { id: 'AQI', name: 'grace@example.com', displayName: 'Grace' },
+  excludeCredentials: [{ id: 'Aw', type: 'public-key', transports: ['internal'] }],
+  authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+};
+const PROOF = { challenge: '-_8', rpId: 'localhost', userVerification: 'required' };
+
+const MADE = {
+  clientDataJSON: buffer(1),
+  attestationObject: buffer(251, 255),
+  getTransports: () => ['internal'],
+};
+const PROVEN = {
+  clientDataJSON: buffer(1),
+  authenticatorData: buffer(2),
+  signature: buffer(251, 255),
+  userHandle: buffer(1, 2),
+};
+const COMMON = {
+  id: '-_8',
+  rawId: '-_8',
+  type: 'public-key',
+  authenticatorAttachment: 'platform',
+  clientExtensionResults: {},
+};
+const MADE_JSON = {
+  ...COMMON,
+  response: { clientDataJSON: 'AQ', attestationObject: '-_8', transports: ['internal'] },
+};
+const PROVEN_JSON = {
+  ...COMMON,
+  response: { clientDataJSON: 'AQ', authenticatorData: 'Ag', signature: '-_8', userHandle: 'AQI' },
+};
+
+/** A browser with passkeys but without WebAuthn's JSON, whose answers the tests choose. */
 class FakeCredential {
-  static parseCreationOptionsFromJSON = (options: unknown) => options;
-  static parseRequestOptionsFromJSON = (options: unknown) => options;
-  readonly #answer: object;
+  readonly id = '-_8';
+  readonly rawId = buffer(251, 255);
+  readonly authenticatorAttachment = 'platform';
+  readonly response: object;
 
-  constructor(answer: object) {
-    this.#answer = answer;
+  constructor(response: object) {
+    this.response = response;
   }
 
-  toJSON(): object {
-    return this.#answer;
+  getClientExtensionResults(): object {
+    return {};
   }
 }
 
 const credentials = { create: vi.fn(), get: vi.fn() };
 
 beforeEach(() => {
-  credentials.create.mockResolvedValue(new FakeCredential({ id: 'made' }));
-  credentials.get.mockResolvedValue(new FakeCredential({ id: 'proven' }));
+  credentials.create.mockResolvedValue(new FakeCredential(MADE));
+  credentials.get.mockResolvedValue(new FakeCredential(PROVEN));
   vi.stubGlobal('PublicKeyCredential', FakeCredential);
   Object.defineProperty(navigator, 'credentials', { configurable: true, value: credentials });
 });
@@ -61,8 +100,8 @@ const account = (overrides: Parameters<typeof fakeApi>[0] = {}) =>
     getAccountSecurity: () => security([]),
     listSessions: () => Promise.resolve(EMPTY),
     listSignIns: () => Promise.resolve(EMPTY),
-    startPasskey: () => Promise.resolve({ options: CHALLENGE }),
-    startPasskeySignIn: () => Promise.resolve({ options: CHALLENGE }),
+    startPasskey: () => Promise.resolve({ options: CREATION }),
+    startPasskeySignIn: () => Promise.resolve({ options: PROOF }),
     ...overrides,
   });
 
@@ -84,8 +123,11 @@ describe('signing in with a passkey (IDN-011; P8.7.2)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(`/stores/${IDS.store}/orders`);
     });
-    expect(credentials.get).toHaveBeenCalledWith({ publicKey: CHALLENGE });
-    expect(api.signInWithPasskey).toHaveBeenCalledWith({ body: { id: 'proven' } });
+    expect(credentials.get).toHaveBeenCalledWith({
+      publicKey: { ...PROOF, challenge: new Uint8Array([251, 255]), allowCredentials: [] },
+    });
+    expect(api.signInWithPasskey).toHaveBeenCalledWith({ body: PROVEN_JSON });
+    expect(signInWithPasskey.body.parse(PROVEN_JSON)).toEqual(PROVEN_JSON);
   });
 
   it('says when the passkey opens nothing, and nothing when the person closes the window', async () => {
@@ -142,7 +184,18 @@ describe('the passkeys of an account', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
     expect(await screen.findByText('The passkey was added')).toBeTruthy();
     expect(api.addPasskey).toHaveBeenCalledWith({
-      body: { name: 'Work laptop', passkey: { id: 'made' } },
+      body: { name: 'Work laptop', passkey: MADE_JSON },
+    });
+    expect(addPasskey.body.parse({ name: 'x', passkey: MADE_JSON }).passkey).toEqual(MADE_JSON);
+    expect(credentials.create).toHaveBeenLastCalledWith({
+      publicKey: {
+        ...CREATION,
+        challenge: new Uint8Array([251, 255]),
+        user: { ...CREATION.user, id: new Uint8Array([1, 2]) },
+        excludeCredentials: [
+          { id: new Uint8Array([3]), type: 'public-key', transports: ['internal'] },
+        ],
+      },
     });
 
     await user.click(await screen.findByRole('button', { name: 'Remove the passkey Work laptop' }));
@@ -170,6 +223,6 @@ describe('the passkeys of an account', () => {
     const question = await screen.findByRole('dialog', { name: 'Confirm it is you' });
     await user.click(within(question).getByRole('button', { name: 'Use a passkey instead' }));
     expect(await screen.findByText('The passkey was removed')).toBeTruthy();
-    expect(api.reauthenticate).toHaveBeenCalledWith({ body: { passkey: { id: 'proven' } } });
+    expect(api.reauthenticate).toHaveBeenCalledWith({ body: { passkey: PROVEN_JSON } });
   });
 });
