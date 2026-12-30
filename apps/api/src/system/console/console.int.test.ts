@@ -84,8 +84,9 @@ async function protectedAccount(label: string): Promise<Person & { readonly secr
     body: {},
   });
   const secret = String(enrolled.body.secret);
-  // The step before this one, so that the code of the current step is still unused.
-  const code = totpCode(secret, totpStep(systemClock.now()) - 1);
+  // Signing in uses the next step's code, as this one is used here. Both are still accepted when a
+  // step ends before the request arrives; the code of the step before this one would not be.
+  const code = totpCode(secret, totpStep(systemClock.now()));
   const confirmed = await harness.call('POST', '/auth/v1/mfa/verify', {
     cookie: person.cookie,
     body: { code },
@@ -110,7 +111,7 @@ async function staffMember(role: PlatformRole): Promise<StaffMember> {
   const pending = cookieIn(await signIn(account), CONSOLE_COOKIE);
   const complete = await harness.call('POST', '/platform/v1/session/code', {
     cookie: pending,
-    body: { code: totpCode(account.secret, totpStep(systemClock.now())) },
+    body: { code: totpCode(account.secret, totpStep(systemClock.now()) + 1) },
   });
   expect(complete.status, complete.text).toBe(200);
   return { ...account, userUuid, console: cookieIn(complete, CONSOLE_COOKIE) };

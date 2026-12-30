@@ -368,8 +368,8 @@ describe('a second factor (IDN-009; P7-WP5 Verify)', () => {
     const enrolled = await post('/auth/v1/mfa/enroll', {}, cookie);
     expect(enrolled.status).toBe(200);
     const { secret } = (await enrolled.json()) as { secret: string };
-    // The step before this one, so that the code of the current step is still unused.
-    const first = totpCode(secret, totpStep(systemClock.now()) - 1);
+    // Still accepted when this step ends before the request arrives; later codes are the next step's.
+    const first = totpCode(secret, totpStep(systemClock.now()));
     const confirmed = await post('/auth/v1/mfa/verify', { code: first }, cookie);
     expect(confirmed.status).toBe(200);
     const { recoveryCodes } = (await confirmed.json()) as { recoveryCodes: string[] };
