@@ -23,14 +23,22 @@ const base: ThemeFiles = Object.fromEntries([
 const codes = (files: ThemeFiles, previous = null as typeof BASE_THEME.manifest | null) =>
   checkTheme(files, previous).issues.map(({ file, code, detail }) => [file, code, detail]);
 
-/** The base theme with a JSON file of it changed. */
+/**
+ * The base theme with its entry as its only code. Reading all of its code takes most of a check's
+ * time, and says nothing of its other files: the first test does so, and `source.test.ts`.
+ */
+const described: ThemeFiles = Object.fromEntries(
+  Object.entries(base).filter(([path]) => !path.startsWith('src/') || path === 'src/theme.tsx'),
+);
+
+/** The described theme with a JSON file of it changed. */
 function changed(
   path: string,
   change: (value: Record<string, Record<string, unknown>>) => void,
 ): ThemeFiles {
   const value = JSON.parse(base[path] ?? '') as Record<string, Record<string, unknown>>;
   change(value);
-  return { ...base, [path]: JSON.stringify(value) };
+  return { ...described, [path]: JSON.stringify(value) };
 }
 
 const own = codes(base);
@@ -89,7 +97,7 @@ describe('checkTheme', () => {
     expect(codes({})).toEqual(
       ['theme.json', 'manifest.json', 'src/theme.tsx'].map((file) => [file, 'file_missing', '']),
     );
-    expect(codes({ ...base, 'theme.json': '{' })).toContainEqual([
+    expect(codes({ ...described, 'theme.json': '{' })).toContainEqual([
       'theme.json',
       'invalid_json',
       '',
@@ -132,7 +140,7 @@ describe('checkTheme', () => {
       Object.assign(it.settings?.logo ?? {}, { label: 'settings.gone' });
     });
     expect(codes(label)).toContainEqual(['locales/en.json', 'text_missing', 'settings.gone']);
-    expect(codes({ ...base, 'locales/en.json': '[1]' }).map(([, code]) => code)).toContain(
+    expect(codes({ ...described, 'locales/en.json': '[1]' }).map(([, code]) => code)).toContain(
       'invalid_json',
     );
   });
@@ -140,7 +148,7 @@ describe('checkTheme', () => {
   it('validates the default templates', () => {
     const empty = { schemaVersion: 1, sections: { a: { type: 'nothing' } }, order: ['a'] };
     const files: Record<string, string> = {
-      ...base,
+      ...described,
       'templates/index.json': JSON.stringify(empty),
     };
     delete files['templates/product.json'];
