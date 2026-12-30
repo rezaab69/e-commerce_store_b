@@ -107,6 +107,8 @@ ALTER TABLE tenant.product_variants
 | Audit log entry | `aud` | Sign-in of the history | `sin` | External account | `xac` |
 | Visit to a store's admin | `imp` | Abuse report | `abr` | Announcement | `ann` |
 | Installation of an app | `apin` | Theme submission | `tsub` | App submission | `asub` |
+| Passkey | `pky` | Batch of discount codes | `dcb` | Payment dispute | `pdp` |
+| Saved view of a list | `view` | | | | |
 
 ## 3. Control plane (`platform` schema)
 
