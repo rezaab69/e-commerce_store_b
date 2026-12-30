@@ -28,8 +28,8 @@ This is the working document of the project: every work package of phases P0–P
 | P5 | Visual builder, content and domains | 9 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
-| P8 | Extensibility and ecosystem | 7 | 5 | In progress: P8-WP1 is built, and its SDK waits for the owner to publish it; P8-WP2 to P8-WP6 are complete; P8-WP7 is built, and its Verify waits for CI's browsers |
-| | **Total** | **82** | **59** | |
+| P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
+| | **Total** | **82** | **70** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2701,7 +2701,7 @@ Notes:
 - [x] P8.7.3 — Batches of unique discount codes
 - [x] P8.7.4 — Risk signals and disputes on orders
 - [x] P8.7.5 — Bulk editor and saved views
-- [ ] Verify — the authorization matrix covers custom roles; passkey flows are tested across browsers
+- [x] Verify — the authorization matrix covers custom roles; passkey flows are tested across browsers
 
 Notes:
 
@@ -2711,7 +2711,7 @@ Notes:
 - **Risk and disputes** (P8.7.4): neither Zarinpal nor Zibal tells of a risk or of disputes, so today staff record a dispute by hand. The way for a provider that does is built and tested with the fake one. A dispute moves no money on the platform.
 - **The bulk editor** (P8.7.5) is two things: a job that makes the same change to chosen products or to all that a filter finds (`product_edit`), and a table for up to 25 chosen products. This is the bulk route that the follow-up of P2-WP7 left open. The admin's older bulk actions still send one request per product.
 - **Saved views** belong to the team, not to a person. The person who saved one, or somebody with `store:manage`, deletes it.
-- **The Verify**: the role × endpoint matrix (`authorization.int.test.ts`) has two roles of a store's own that together hold every permission that such a role may have. `e2e/tests/passkeys.spec.ts` runs in Chromium on both viewports, Firefox and WebKit, with Playwright's virtual authenticator; two jobs were added to CI for it. The end-to-end tests cannot run on this machine (the live shop holds their ports), so the Verify is ticked only once CI has run them.
+- **The Verify**: the role × endpoint matrix (`authorization.int.test.ts`) has two roles of a store's own that together hold every permission that such a role may have. `e2e/tests/passkeys.spec.ts` runs in Chromium on both viewports, Firefox and WebKit, with Playwright's virtual authenticator; two jobs were added to CI for it. All four passed in CI on 2026-12-30 (pull request #99), with the integration tests that hold the matrix. They do not run on the development machine, where the live shop holds their ports.
 
 ---
 
