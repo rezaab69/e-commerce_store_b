@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 10 | 7 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people. P5-WP10 waits for its first pull request |
+| P5 | Visual builder, content and domains | 10 | 8 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **83** | **70** | |
+| | **Total** | **83** | **71** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2210,18 +2210,18 @@ Added on 2026-12-31 at the product owner's request.
 - [x] P5.10.3 — `themes/boutique`: header, campaign, categories, tabs of pieces, looks to shop, editorial, promises, product page; six looks
 - [x] P5.10.4 — Quick add, size guide with "find your size", colors as dots, wish list, large pictures, the bar to buy that stays
 - [x] P5.10.5 — A clothing store in the SDK's samples, for the theme's playground and demo
-- [ ] Verify — the theme passes the quality matrix; its visual baselines are taken
+- [x] Verify — the theme passes the quality matrix; its visual baselines are taken
 
-Notes: Built on 2026-12-31. **The Verify is open:** the visual baselines are taken by the workflow on `main`, and `pnpm test:quality` itself has not run, because the machine it was built on serves a shop on the ports it uses.
+Notes: Built and verified on 2026-12-31. The quality matrix passed in CI on the theme's pull request (#103), and the visual baselines were taken by the workflow and compared on `main` (#104). The test now waits for every picture before it takes a baseline: pictures further down a page load when they come near, and twelve baselines of Base and Atelier had lacked some too.
 
-Checked instead, on the production build at a port of its own: the checks of `themes.quality.ts` for Boutique, every template and every section with each preset in all six looks, in English and in the pseudo-locale from right to left, at 1280, 390 and 320 px: no violation of WCAG 2.2 AA, no page wider than its screen, 164.0 KB of JavaScript (gzip) of the 170 KB allowed. `src/theme.test.tsx` runs the checks of every first-party theme; the theme's own parts have tests beside them.
+Checked before that, on a production build at a port of its own: the checks of `themes.quality.ts` for Boutique, every template and every section with each preset in all six looks, in English and in the pseudo-locale from right to left, at 1280, 390 and 320 px: no violation of WCAG 2.2 AA, no page wider than its screen, 164.0 KB of JavaScript (gzip) of the 170 KB allowed. `src/theme.test.tsx` runs the checks of every first-party theme; the theme's own parts have tests beside them.
 
 - **Every store loads 6 KB more JavaScript** (gzip), whatever its theme: the build puts the client parts of all themes into the same files. 6 KB of the budget are left. The next theme with client parts of its own needs them split by theme first.
 - **The loader of a section gets the section's blocks** (`blocks`), which the looks need: each of their blocks names a product. A loader that does not ask for them is unchanged.
 - **Lists of products grew** by `secondImage`, `options` and `variants`, for every theme and the public Storefront API: additions only. A product with more than 100 variants has none in a list, and its card leads to its page.
 - **The wish list is the browser's.** It needs no account, is on one device only, and tells the store nothing. A wish list that belongs to a customer is SFR-015 (P9).
 - **The size chart is text in the theme's settings**, or a metafield `size_chart` of a product, so that no table editor was needed. The measurements a shopper types stay in the page.
-- **The header stays on the screen** because the theme makes the element around it sticky: the runtime wraps every section, and a sticky header inside its wrapper scrolls away with it. That happens in Base today (seen in a store), and Atelier and Bazaar use the same styles, so their setting "sticky" has no effect. It is left as it is here, since mending it changes what existing stores look like.
+- **The header stays on the screen in every theme** since the change after this package. The runtime wraps every section, and a sticky header inside its wrapper scrolls away with it, so the setting "Stay at the top while scrolling" had no effect in Base, Atelier and Bazaar. The shared header styles make the wrapper sticky instead, on screens at least 30em high; `e2e/tests/theme.spec.ts` checks it for every theme. The setting is on by default, so existing stores see it with the release.
 - **The garments are drawn**, as the lamps of the other sample store are: there are no photographs in the repository.
 
 ---

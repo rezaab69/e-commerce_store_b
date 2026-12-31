@@ -183,8 +183,9 @@ export const baseStyles = css`
     border: 0;
   }
 
+  /* Against the screen: the wrapper of a header that stays is a box of its own, further down. */
   .skip-link {
-    position: absolute;
+    position: fixed;
     inset-inline-start: 1rem;
     inset-block-start: 1rem;
     z-index: 100;

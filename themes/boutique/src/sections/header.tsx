@@ -235,14 +235,8 @@ export const header = defineSection({
   },
   styles: css`
     ${headerStyles}
-    /* The page wraps every section: what stays on the screen is the wrapper, which stands in the body. */
-    :has(> .boutique-header[data-sticky]) {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 10;
-    }
-    html:has(.boutique-header[data-sticky]) {
-      scroll-padding-block-start: 5.5rem;
+    html {
+      --header-height: 4.5625rem;
     }
     .boutique-header {
       border-block-end-color: var(--c-line);

@@ -2,7 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
 import { createStore, createVariantProduct, signedUpMerchant } from '../support/merchant.ts';
-import { playgroundUrl, storeUrl, THEME_TEMPLATES } from '../support/urls.ts';
+import { playgroundUrl, storeUrl, THEME_TEMPLATES, THEMES } from '../support/urls.ts';
 
 // Handles must be new on every run against the same database; nothing under test reads this time.
 // eslint-disable-next-line no-restricted-syntax -- a suffix unique to the run, not logic
@@ -50,6 +50,31 @@ test.describe('reference theme', () => {
           await expectAccessible(page);
         }
       }
+    });
+  }
+
+  for (const { slug } of THEMES) {
+    test(`the header stays on the screen, its menu within it: ${slug}`, async ({ page }) => {
+      await page.goto(playgroundUrl({ theme: slug, view: 'templates/index' }));
+      const header = page.locator('header.header');
+      // The link past the header is out of sight until a key press reaches it.
+      const skip = page.locator('.skip-link');
+      await expect(skip).not.toBeInViewport();
+      await skip.focus();
+      await expect(skip).toBeInViewport({ ratio: 1 });
+      await skip.blur();
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      await expect(header).toBeInViewport({ ratio: 1 });
+
+      // The narrow menu, on a low screen: what does not fit is scrolled to inside it.
+      await page.setViewportSize({ width: 390, height: 500 });
+      await header.getByLabel('Menu', { exact: true }).first().click();
+      const menu = header.getByRole('navigation', { name: 'Menu', exact: true });
+      await expect(menu).toBeVisible();
+      await expect(menu).toBeInViewport({ ratio: 1 });
     });
   }
 

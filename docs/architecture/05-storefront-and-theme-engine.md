@@ -457,6 +457,7 @@ Enforced in CI for every theme in the repository, and by the theme check for wha
 | **SEO** | One `h1` per page; semantic markup; no overriding of platform-generated metadata |
 | **Resilience** | Every section renders an empty state when its data or references are missing |
 | **Theme quality matrix (P5.8.3)** | Every first-party theme passes the same checks: `describeTheme` of `@sb/theme-base/testing` (package, text, contrast of every style preset in every color scheme, every section with and without data), axe on every template in both directions, the visual baselines, and the JavaScript budget per template |
+| **Sticky parts** | The runtime wraps every section, so what should stay on the screen is made sticky on the wrapper (`:has(> .header[data-sticky])`), not inside it. A header stays only where the screen is at least 30em high, says its height in `--header-height` for anchors and sticky columns, and its open menu scrolls by itself |
 | **Testing** | Each section has presets rendered in the theme playground for visual-regression, accessibility and right-to-left checks |
 
 ## 15. Custom code

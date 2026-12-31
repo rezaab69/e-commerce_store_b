@@ -51,9 +51,6 @@ const styles = css`
     text-wrap: balance;
   }
   /* The header's wrapper stays on the screen, a little below its top edge at first. */
-  .skip-link {
-    transform: translateY(-500%);
-  }
   .kicker {
     margin: 0;
     font-size: 0.8125rem;

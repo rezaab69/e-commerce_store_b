@@ -54,6 +54,15 @@ export const header = defineSection({
   },
   styles: css`
     ${headerStyles}
+    html {
+      --header-height: 6.5rem;
+    }
+    /* The menu has a line of its own. */
+    @media (min-width: 60em) {
+      html {
+        --header-height: 9.75rem;
+      }
+    }
     .header--centered .header__inner {
       grid-template-columns: 1fr auto 1fr;
       padding-block: 0.75rem;
