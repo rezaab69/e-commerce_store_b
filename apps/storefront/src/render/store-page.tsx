@@ -25,6 +25,7 @@ import { cssVariables, fontSettings } from './css-variables.ts';
 import { CustomStyles } from './custom-styles.tsx';
 import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
+import { placeOf } from './place.ts';
 import {
   rememberedPlace,
   type RequestPlace,
@@ -65,7 +66,7 @@ export interface RoutePageProps<Params> {
   readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
 }
 
-/** The route trees' parameters are URL-encoded segments; Next.js decodes them. */
+/** The parameters of the route trees: ids and tokens, which are the same encoded and decoded. */
 export function storeParams(store: string, token?: string): StoreParams {
   return { storeId: store, previewToken: token ?? null };
 }
@@ -258,12 +259,6 @@ function invalidTemplate(storeId: string) {
   return (key: string) => {
     logEvent('error', 'template.invalid', { storeId, key });
   };
-}
-
-/** The path's segments, which Next.js decodes, and the path as a shopper sees it. */
-function placeOf(segments: readonly string[] | undefined): { segments: string[]; path: string } {
-  const decoded = [...(segments ?? [])];
-  return { segments: decoded, path: `/${decoded.map(encodeURIComponent).join('/')}` };
 }
 
 /** A query as loaders receive it: every value of each parameter. */

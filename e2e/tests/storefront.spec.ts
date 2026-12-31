@@ -1,7 +1,13 @@
 import { expect, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
-import { createStore, publishTemplate, signedUpMerchant } from '../support/merchant.ts';
+import {
+  createCollection,
+  createProduct,
+  createStore,
+  publishTemplate,
+  signedUpMerchant,
+} from '../support/merchant.ts';
 import { STOREFRONT_URL, STORES_PORT, storeUrl } from '../support/urls.ts';
 
 // Handles and addresses must be new on every run against the same database; nothing under test
@@ -68,6 +74,7 @@ test.describe.serial('store pages', () => {
   test.slow();
 
   const handles = { lamps: '', tees: '' };
+  const persian = { product: '', collection: '' };
 
   // Playwright reads the fixtures a hook asks for from its first parameter: here, none.
   // eslint-disable-next-line no-empty-pattern -- the pattern Playwright requires
@@ -86,6 +93,16 @@ test.describe.serial('store pages', () => {
     });
     await publishTemplate(merchant, lamps.id, 'index', homeWith('Light for every desk'));
     await publishTemplate(merchant, tees.id, 'index', homeWith('Hemden für jeden Tag'));
+    const blouse = await createProduct(merchant, lamps.id, {
+      title: 'پیراهن بلند نخی زنانه',
+      vendor: 'Lumen',
+      productType: 'Shirt',
+      tags: [],
+      price: 5_000,
+    });
+    const clothes = await createCollection(merchant, lamps.id, 'لباس زنانه', [blouse.id]);
+    persian.product = blouse.handle;
+    persian.collection = clothes.handle;
     handles.lamps = lamps.handle;
     handles.tees = tees.handle;
   });
@@ -109,6 +126,29 @@ test.describe.serial('store pages', () => {
     // Each heading is its own store's only.
     await page.goto(storeUrl(handles.tees));
     await expect(page.getByText('Light for every desk')).toHaveCount(0);
+  });
+
+  // Browsers send such an address percent-encoded, and Next.js hands it on that way.
+  test('shows products and collections whose addresses are not Latin', async ({ page }) => {
+    expect(persian.collection).toBe('لباس-زنانه');
+    const collection = await page.goto(
+      storeUrl(handles.lamps, `/collections/${persian.collection}`),
+    );
+    expect(collection?.status()).toBe(200);
+    await expect(page.getByRole('heading', { level: 1, name: 'لباس زنانه' })).toBeVisible();
+    const link = page.locator('main').getByRole('link', { name: 'پیراهن بلند نخی زنانه' }).first();
+    await expect(link).toBeVisible();
+
+    const product = await page.goto(storeUrl(handles.lamps, `/products/${persian.product}`));
+    expect(product?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'پیراهن بلند نخی زنانه' }),
+    ).toBeVisible();
+    const path = `/products/${encodeURIComponent(persian.product)}`;
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      'href',
+      new RegExp(`${path}$`, 'u'),
+    );
   });
 
   test("answers a page that does not exist with the theme's 404 page", async ({ page }) => {
