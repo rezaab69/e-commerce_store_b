@@ -131,7 +131,8 @@ jobs:
   e2e-browsers:
     name: End-to-end (${{ matrix.project }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # The tests take 12 to 15 minutes; installing the browser took up to 7 on a slow day.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
