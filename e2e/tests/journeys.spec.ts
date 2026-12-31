@@ -7,7 +7,7 @@ import { type Browser, expect, type Page, test } from '@playwright/test';
 import { expectAccessible } from '../support/accessibility.ts';
 import { submitPastRateLimit } from '../support/auth-screens.ts';
 import { emailedLink } from '../support/mail.ts';
-import { ADMIN_URL } from '../support/urls.ts';
+import { ADMIN_URL, THEMES } from '../support/urls.ts';
 
 const PASSWORD = 'lamps and candles 2026';
 
@@ -189,7 +189,7 @@ test.describe.serial('journeys', () => {
     await expect(
       page.getByRole('heading', { level: 1, name: `Northwind ${info.project.name} is ready` }),
     ).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Choose / })).toHaveCount(3);
+    await expect(page.getByRole('button', { name: /^Choose / })).toHaveCount(THEMES.length);
     await expectAccessible(page);
     await page.getByRole('link', { name: 'Skip', exact: true }).click();
 

@@ -270,3 +270,40 @@ describe('adding to the cart', () => {
     expect(screen.getByRole('alert').textContent).toBe('It could not be added.');
   });
 });
+
+describe('what other themes add to the picker (P5-WP10)', () => {
+  it('shows a swatch beside a value and the value picked beside its option', () => {
+    render(
+      <ProductProvider
+        variants={VARIANTS}
+        initialVariantId="v-s-red"
+        initialMediaId={null}
+        formId="form-1"
+      >
+        <VariantPicker
+          options={[
+            { name: 'Size', values: [labelled('S'), labelled('M')] },
+            {
+              name: 'Color',
+              values: ['Red', 'Blue'].map((value) => ({
+                ...labelled(value),
+                swatch: <i data-testid={value} />,
+              })),
+            },
+          ]}
+          style="buttons"
+          soldOutLabel="Sold out"
+          showChosen
+        />
+      </ProductProvider>,
+    );
+
+    expect(screen.getByTestId('Red').closest('label')?.dataset.swatch).toBe('');
+    expect(screen.getByRole('radio', { name: 'M' }).closest('label')?.dataset.swatch).toBe(
+      undefined,
+    );
+    expect(screen.getByRole('group', { name: 'Color' }).textContent).toContain('Color Red');
+    fireEvent.click(screen.getByRole('radio', { name: 'Blue Sold out' }));
+    expect(screen.getByRole('group', { name: 'Color' }).textContent).toContain('Color Blue');
+  });
+});

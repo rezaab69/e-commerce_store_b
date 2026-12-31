@@ -2,6 +2,11 @@
 
 What changed in the APIs and the SDK, the newest first.
 
+## 31 December 2026
+
+- **New:** lists of products in the Storefront API have `secondImage`, `options` and `variants`, so that a card can offer sizes and colors. `variants` is empty for a product with more than 100.
+- **New:** the loader of a theme's section gets the section's blocks, as `blocks`.
+
 ## 29 December 2026
 
 - **New:** apps, which stores install with OAuth 2.0 and PKCE, with events of their own and a page inside the admin. See [Apps](apps).

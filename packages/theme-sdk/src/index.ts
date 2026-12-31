@@ -58,6 +58,7 @@ export type {
   BlockDefinition,
   BlockInstance,
   Loader,
+  LoadedBlock,
   LoaderArgs,
   PresetBlock,
   RouteContext,

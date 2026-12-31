@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "campaign": {
+      "type": "campaign",
+      "blocks": {
+        "first": {
+          "type": "campaign-slide"
+        }
+      },
+      "blockOrder": ["first"]
+    },
+    "promises": {
+      "type": "promises",
+      "blocks": {
+        "delivery": {
+          "type": "promise",
+          "settings": {
+            "icon": "delivery"
+          }
+        },
+        "returns": {
+          "type": "promise",
+          "settings": {
+            "icon": "returns"
+          }
+        },
+        "help": {
+          "type": "promise",
+          "settings": {
+            "icon": "help"
+          }
+        }
+      },
+      "blockOrder": ["delivery", "returns", "help"]
+    },
+    "categories": {
+      "type": "category-mosaic"
+    },
+    "pieces": {
+      "type": "product-rail"
+    },
+    "look": {
+      "type": "shop-the-look",
+      "blocks": {
+        "first": {
+          "type": "look-piece",
+          "settings": {
+            "x": 25,
+            "y": 45
+          }
+        },
+        "second": {
+          "type": "look-piece",
+          "settings": {
+            "x": 72,
+            "y": 55
+          }
+        }
+      },
+      "blockOrder": ["first", "second"]
+    },
+    "story": {
+      "type": "editorial"
+    },
+    "newsletter": {
+      "type": "newsletter",
+      "settings": {
+        "colorScheme": "surface"
+      }
+    }
+  },
+  "order": ["campaign", "promises", "categories", "pieces", "look", "story", "newsletter"]
+}

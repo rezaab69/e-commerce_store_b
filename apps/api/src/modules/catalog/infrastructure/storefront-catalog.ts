@@ -22,6 +22,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  lte,
   type SQL,
   sql,
 } from 'drizzle-orm';
@@ -52,8 +53,16 @@ export interface ShownProduct {
   readonly createdAt: Date;
   /** The featured image. */
   readonly mediaId: Uuid | null;
+  /** The one after it. */
+  readonly secondMediaId: Uuid | null;
+  readonly options: readonly ShownOption[];
   /** Live variants in position order, never empty. */
   readonly variants: readonly ShownVariant[];
+}
+
+interface ShownOption {
+  readonly name: string;
+  readonly values: readonly string[];
 }
 
 /** An active product with everything its page shows. */
@@ -66,7 +75,6 @@ export interface ShownProductDetails extends ShownProduct {
   readonly templateSuffix: string | null;
   readonly publishedAt: Date | null;
   readonly updatedAt: Date;
-  readonly options: readonly { readonly name: string; readonly values: readonly string[] }[];
   readonly mediaIds: readonly Uuid[];
 }
 
@@ -217,26 +225,53 @@ class ShownCatalogReader extends TenantRepository {
     );
   }
 
-  /** Summaries with their variants and first image, in the rows' order. */
+  /** Summaries with their variants, options and first two images, in the rows' order. */
   async #summaries(rows: readonly SummaryRow[]): Promise<ShownProduct[]> {
     if (rows.length === 0) return [];
     const ids = rows.map(({ id }) => id);
     const variants = await this.#variants(ids);
-    const media = await this.tx
-      .selectDistinctOn([productMedia.productId], {
+    const options = grouped(
+      await this.tx
+        .select({
+          productId: productOptions.productId,
+          name: productOptions.name,
+          values: productOptions.values,
+        })
+        .from(productOptions)
+        .where(and(this.ofStore(productOptions.storeId), inArray(productOptions.productId, ids)))
+        .orderBy(asc(productOptions.position)),
+    );
+    const ranked = this.tx
+      .select({
         productId: productMedia.productId,
         mediaId: productMedia.mediaId,
+        place: sql<number>`row_number() over (
+          partition by ${productMedia.productId} order by ${productMedia.position}
+        )`
+          .mapWith(Number)
+          .as('place'),
       })
       .from(productMedia)
       .where(and(this.ofStore(productMedia.storeId), inArray(productMedia.productId, ids)))
-      .orderBy(asc(productMedia.productId), asc(productMedia.position));
-    const mediaOf = new Map(media.map(({ productId, mediaId }) => [productId, mediaId]));
-    return rows.map((row) => ({
-      ...row,
-      id: row.id as Uuid,
-      mediaId: (mediaOf.get(row.id) ?? null) as Uuid | null,
-      variants: variants.get(row.id) ?? [],
-    }));
+      .as('ranked');
+    const media = grouped(
+      await this.tx
+        .select({ productId: ranked.productId, mediaId: ranked.mediaId })
+        .from(ranked)
+        .where(lte(ranked.place, 2))
+        .orderBy(asc(ranked.productId), asc(ranked.place)),
+    );
+    return rows.map((row) => {
+      const [first, second] = media.get(row.id) ?? [];
+      return {
+        ...row,
+        id: row.id as Uuid,
+        mediaId: (first?.mediaId ?? null) as Uuid | null,
+        secondMediaId: (second?.mediaId ?? null) as Uuid | null,
+        options: (options.get(row.id) ?? []).map(({ name, values }) => ({ name, values })),
+        variants: variants.get(row.id) ?? [],
+      };
+    });
   }
 
   async cartVariants(ids: readonly Uuid[]): Promise<ReadonlyMap<Uuid, ShownCartVariant>> {
@@ -420,6 +455,7 @@ class ShownCatalogReader extends TenantRepository {
       vendor: row.vendor,
       createdAt: row.createdAt,
       mediaId: mediaIds[0] ?? null,
+      secondMediaId: mediaIds[1] ?? null,
       variants: variants.get(row.id) ?? [],
       descriptionHtml: row.descriptionHtml,
       productType: row.productType,

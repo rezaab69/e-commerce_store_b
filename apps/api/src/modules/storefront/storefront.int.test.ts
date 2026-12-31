@@ -333,6 +333,18 @@ describe('the store of a request (P3.3.1, P3.3.4)', () => {
   });
 });
 
+/** A ready image of an owner's library, as the worker leaves it; its TypeID. */
+async function readyImage(owner: Merchant): Promise<string> {
+  const id = randomUUID();
+  await system.query(
+    `insert into tenant.media (id, store_id, kind, status, storage_key, mime_type, byte_size,
+       width, height, original_filename, created_at, updated_at)
+     values ($1, $2, 'image', 'ready', $3, 'image/png', 100, 640, 480, 'logo.png', now(), now())`,
+    [id, owner.storeUuid, `${owner.storeUuid}/${id}`],
+  );
+  return encodeTypeId(ID_PREFIXES.media, id as Uuid);
+}
+
 describe('what shoppers see (P3.3.2)', () => {
   it('shows a product with its variants, prices and availability', async () => {
     const { lamp } = fixture;
@@ -385,6 +397,52 @@ describe('what shoppers see (P3.3.2)', () => {
     // A cursor of another sort is refused.
     const foreign = await shop(`/products?limit=2&cursor=${encodeURIComponent(nextCursor)}`);
     expect(foreign.status).toBe(422);
+  });
+
+  it('says in a list what a product comes in, and shows its next image (P5-WP10)', async () => {
+    const images = [
+      await readyImage(merchant),
+      await readyImage(merchant),
+      await readyImage(merchant),
+    ];
+    const dress = await create(merchant, '/products', {
+      title: 'Slip dress',
+      status: 'active',
+      options: [
+        { name: 'Color', values: ['Rose', 'Black'] },
+        { name: 'Size', values: ['S', 'M'] },
+      ],
+      media: images,
+      variants: ['Rose', 'Black'].flatMap((color) =>
+        ['S', 'M'].map((size) => ({
+          optionValues: [color, size],
+          price: { amount: 9_000 },
+          inventoryTracked: size === 'S',
+        })),
+      ),
+    });
+    const listed = await shop(`/products?ids=${String(dress.id)}`);
+    const [summary] = listed.body.data as Record<string, unknown>[];
+
+    expect(listed.status, listed.text).toBe(200);
+    expect(summary).toMatchObject({
+      featuredImage: { id: images[0] },
+      secondImage: { id: images[1] },
+      options: [
+        { name: 'Color', values: ['Rose', 'Black'] },
+        { name: 'Size', values: ['S', 'M'] },
+      ],
+    });
+    const { variants } = (await shop('/products/slip-dress')).body as {
+      variants: { id: string; options: string[]; available: boolean }[];
+    };
+    expect(summary?.variants).toEqual(
+      variants.map(({ id, options, available }) => ({ id, options, available })),
+    );
+    const removed = await admin(merchant, 'DELETE', `/products/${String(dress.id)}`, {
+      version: dress.version,
+    });
+    expect(removed.status, removed.text).toBe(204);
   });
 
   it('recommends what is closest: shared collections, then type, then vendor', async () => {
@@ -859,18 +917,6 @@ describe('the theme (P3.3.3)', () => {
     expect(published.status, published.text).toBe(200);
     expect((await shop('/theme')).body.settings).toEqual({ colorAccent: '#123456' });
   });
-
-  /** A ready image of an owner's library, as the worker leaves it; its TypeID. */
-  async function readyImage(owner: Merchant): Promise<string> {
-    const id = randomUUID();
-    await system.query(
-      `insert into tenant.media (id, store_id, kind, status, storage_key, mime_type, byte_size,
-         width, height, original_filename, created_at, updated_at)
-       values ($1, $2, 'image', 'ready', $3, 'image/png', 100, 640, 480, 'logo.png', now(), now())`,
-      [id, owner.storeUuid, `${owner.storeUuid}/${id}`],
-    );
-    return encodeTypeId(ID_PREFIXES.media, id as Uuid);
-  }
 
   it('answers the library images its image settings name, of its own store only', async () => {
     const id = await publishedTheme();

@@ -37,6 +37,7 @@
     "@sb/theme-atelier": "workspace:*",
     "@sb/theme-base": "workspace:*",
     "@sb/theme-bazaar": "workspace:*",
+    "@sb/theme-boutique": "workspace:*",
     "@sb/theme-sdk": "workspace:*",
     "ioredis": "catalog:",
     "next": "catalog:",

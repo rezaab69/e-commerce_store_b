@@ -1,0 +1,236 @@
+{
+  "general": {
+    "close": "Close",
+    "cart": "Bag"
+  },
+  "header": {
+    "all": "All {title}"
+  },
+  "product": {
+    "addToCart": "Add to bag",
+    "enlarge": "Enlarge image {number} of {count}",
+    "about": "About this piece",
+    "facts": "Fabric and care",
+    "recommendations": "Goes well with",
+    "place": "{number, number} / {count, number}"
+  },
+  "cart": {
+    "title": "Your bag",
+    "close": "Close your bag",
+    "view": "View bag",
+    "loading": "Loading your bag…",
+    "empty": "Your bag is empty.",
+    "unavailable": "Your bag is unavailable for a moment.",
+    "failed": "Your bag could not be changed. Please try again.",
+    "changes": "What changed in your bag",
+    "needsScript": "Your bag needs JavaScript. Please turn it on in your browser to see and change it."
+  },
+  "card": {
+    "quickAdd": "Quick add",
+    "quickAddTo": "Quick add: {title}",
+    "view": "Choose options",
+    "chooseFor": "Choose options: {title}",
+    "chooseSize": "Please choose a size.",
+    "choose": "Please choose: {option}",
+    "colors": "{count, plural, one {# color} other {# colors}}",
+    "more": "+{count, number}"
+  },
+  "wishlist": {
+    "title": "Wish list",
+    "save": "Save to wish list: {title}",
+    "empty": "Nothing here yet. Press the heart on a piece you like, and find it here again.",
+    "remove": "Remove",
+    "note": "Kept in this browser only."
+  },
+  "rail": {
+    "heading": "Pieces to love",
+    "all": "See all: {title}",
+    "previous": "Previous",
+    "next": "Next"
+  },
+  "campaign": {
+    "name": "This season",
+    "show": "Show picture {number} of {count}"
+  },
+  "categories": {
+    "heading": "Shop by category"
+  },
+  "look": {
+    "heading": "Shop the look",
+    "number": "{number, number}",
+    "soldOut": "{title} (sold out)",
+    "choose": "Choose",
+    "point": "{number, number}: {title}",
+    "chooseFor": "Choose: {title}"
+  },
+  "sizeGuide": {
+    "title": "Size guide",
+    "unit": "Unit",
+    "units": {
+      "cm": "cm",
+      "in": "inches"
+    },
+    "find": "Find your size",
+    "findHelp": "Measure yourself over light clothing and type what you know. It stays on this page.",
+    "fits": "Your size is {size}.",
+    "none": "No size of this chart has room for these measurements.",
+    "choose": "Choose size {size}"
+  },
+  "facts": {
+    "yes": "Yes",
+    "no": "No",
+    "number": "{value, number}"
+  },
+  "groups": {
+    "cards": "Product cards"
+  },
+  "settings": {
+    "kicker": "Line above the heading",
+    "secondLabel": "Label of the second link",
+    "secondLink": "Second link",
+    "mirrored": "Picture on the other side",
+    "product": "Product",
+    "cardShape": "Shape of the pictures",
+    "cardShapes": {
+      "tall": "Tall",
+      "square": "Square"
+    },
+    "quickAdd": "Quick add",
+    "quickAddInfo": "Shoppers choose a size and add a piece without leaving the list.",
+    "wishlist": "Wish list",
+    "wishlistInfo": "A heart on every piece, and the list behind the heart in the header. It is kept in the shopper’s browser.",
+    "swatches": "Colors of your own",
+    "swatchesInfo": "For names the theme does not know, one in each line, such as: Desert rose = #c98b7b"
+  },
+  "stylePresets": {
+    "pearl": "Pearl",
+    "rosewood": "Rosewood",
+    "sage": "Sage",
+    "noir": "Noir",
+    "riviera": "Riviera",
+    "jasmine": "Jasmine"
+  },
+  "sections": {
+    "header": {
+      "settings": {
+        "showPictures": "Show pictures in the menu",
+        "showPicturesInfo": "An entry with entries of its own shows the picture of the collection it leads to."
+      }
+    },
+    "campaign": {
+      "name": "Campaign",
+      "settings": {
+        "layout": "Words",
+        "layouts": {
+          "over": "Over the picture",
+          "beside": "Beside the picture"
+        },
+        "shade": "Shade under the words",
+        "shadeInfo": "Darker for pictures with much light in them."
+      }
+    },
+    "categoryMosaic": {
+      "name": "Category mosaic",
+      "settings": {
+        "collectionsInfo": "The first is the largest. Without a choice, your first collections are shown."
+      }
+    },
+    "productRail": {
+      "name": "Product row with tabs",
+      "settings": {
+        "collectionsInfo": "Each becomes a tab. Without a choice, your first collections are shown."
+      }
+    },
+    "shopTheLook": {
+      "name": "Shop the look"
+    },
+    "editorial": {
+      "name": "Editorial",
+      "settings": {
+        "firstImage": "Large picture",
+        "secondImage": "Small picture over its corner"
+      }
+    },
+    "promises": {
+      "name": "Promises"
+    },
+    "productMain": {
+      "settings": {
+        "layouts": {
+          "mosaic": "Side by side",
+          "column": "One below the other"
+        },
+        "stickyBuy": "Keep the button in sight",
+        "stickyBuyInfo": "Once the buy button has scrolled away, a bar at the bottom offers it again."
+      }
+    }
+  },
+  "blocks": {
+    "campaignSlide": {
+      "name": "Picture",
+      "settings": {
+        "imageInfo": "Wide, at least 2400 pixels, with what matters in the upper half.",
+        "phoneImage": "Image for phones",
+        "phoneImageInfo": "Tall. Without one, phones show the middle of the wide image."
+      }
+    },
+    "lookPiece": {
+      "name": "Piece in the picture",
+      "settings": {
+        "x": "From the left edge",
+        "xInfo": "Where its point stands on the picture, in every language of the store.",
+        "y": "From the top edge"
+      }
+    },
+    "promise": {
+      "name": "Promise",
+      "settings": {
+        "icon": "Icon",
+        "icons": {
+          "delivery": "Delivery",
+          "returns": "Returns",
+          "payment": "Safe payment",
+          "help": "Help",
+          "gift": "Gift",
+          "quality": "Quality",
+          "leaf": "Sustainable",
+          "measure": "Sizes"
+        },
+        "promise": "Promise",
+        "detail": "In more words"
+      }
+    },
+    "variantPicker": {
+      "settings": {
+        "sizeChart": "Size chart",
+        "sizeChartInfo": "One size in each line, the first line names the columns: Size | Bust | Waist | Hips, then S | 84-88 | 66-70 | 92-96. A product with a custom field “size_chart” shows its own.",
+        "sizeUnit": "Unit of the chart",
+        "sizeHelp": "How to measure"
+      }
+    },
+    "perks": {
+      "name": "Good to know",
+      "settings": {
+        "perks": "Lines under the button",
+        "perksInfo": "One in each line, such as when you ship and how returns work."
+      }
+    },
+    "facts": {
+      "name": "Your own fields",
+      "settings": {
+        "headingInfo": "Shows the custom fields of the product that shoppers can see, such as fabric and care."
+      }
+    }
+  },
+  "presets": {
+    "season": "New season"
+  },
+  "placeholders": {
+    "seasonKicker": "New season",
+    "lookHeading": "Shop the look",
+    "lookText": "Choose a picture, and the pieces shoppers see in it."
+  },
+  "theme": {
+    "description": "For women’s clothing: tall pictures, colors and sizes on every card, a size guide that finds the right size, outfits to shop from, and a wish list."
+  }
+}

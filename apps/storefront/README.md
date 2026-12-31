@@ -31,7 +31,7 @@ The multi-tenant storefront: Next.js 16 with the App Router ([storefront & theme
 14. `GET /healthz` answers `{ "status": "ok" }` on any host and checks no dependency; the load balancer uses it.
 15. `GET /healthz/api` asks the API's readiness through the typed client (`src/api.ts`). It answers 200 `{ "status": "ok" }`, or 503 with the reason (`status`, `network`, `contract`, `timeout`). It is for deploy smoke tests and diagnosis, never for the load balancer: an API outage must not take storefront instances out of service (system architecture §15).
 
-Themes are code: `src/render/themes.ts` lists the themes this build ships (`themes/base`, `themes/atelier`, `themes/bazaar`) and loads each one only when a store using it is rendered. Server logs are JSON lines on standard error (`src/log.ts`), for example `section.render_failed`, `section.loader_timed_out`, `template.invalid` and `store.lookup_failed`.
+Themes are code: `src/render/themes.ts` lists the themes this build ships (`themes/base`, `themes/atelier`, `themes/bazaar`, `themes/boutique`) and loads each one only when a store using it is rendered. Server logs are JSON lines on standard error (`src/log.ts`), for example `section.render_failed`, `section.loader_timed_out`, `template.invalid` and `store.lookup_failed`.
 
 ## A store's door, domains and demos (P5)
 

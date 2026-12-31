@@ -121,6 +121,7 @@ describe('the catalog and provisioning (P3.2.2, P3.2.3)', () => {
       }),
       expect.objectContaining({ slug: 'atelier', name: 'Atelier' }),
       expect.objectContaining({ slug: 'bazaar', name: 'Bazaar' }),
+      expect.objectContaining({ slug: 'boutique', name: 'Boutique' }),
     ]);
     expect(
       await rows(

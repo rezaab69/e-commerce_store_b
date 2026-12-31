@@ -44,16 +44,27 @@ function ProductCard({ product, sizes, showVendor = false }: ProductCardProps): 
   );
 }
 
+export interface ProductGridProps {
+  readonly products: readonly StorefrontProductSummary[];
+  /** How many beside each other on wide screens. */
+  readonly columns: string;
+  readonly showVendor?: boolean;
+}
+
+/** How a theme shows a list of products; the sections that have one take it (`*With`). */
+export type ProductGridComponent = (props: ProductGridProps) => JSX.Element;
+
+/** A section that lists products, made for a theme's own grid. */
+export const forGrid = <Section,>(
+  make: (Grid: ProductGridComponent) => Section,
+): ((Grid: ProductGridComponent) => Section) => make;
+
 /** Product cards in a grid of `columns` on wide screens and two on narrow ones. */
 export function ProductGrid({
   products,
   columns,
   showVendor = false,
-}: {
-  readonly products: readonly StorefrontProductSummary[];
-  readonly columns: string;
-  readonly showVendor?: boolean;
-}): JSX.Element {
+}: ProductGridProps): JSX.Element {
   const sizes = `(min-width: 48em) calc(100vw / ${columns}), 50vw`;
   return (
     <ul className="grid" data-columns={columns}>

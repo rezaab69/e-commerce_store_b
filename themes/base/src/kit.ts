@@ -3,6 +3,8 @@
 // A change here reaches every theme: additive, like the base theme's own (storefront §13).
 import { settings } from './global-settings.ts';
 
+export { appBlock } from './blocks/app.ts';
+export { textBlock } from './blocks/text.ts';
 export { CollectionGrid } from './components/collection-card.tsx';
 export {
   HeaderAccount,
@@ -17,11 +19,23 @@ export {
   loadHeaderMenu,
   SkipLink,
 } from './components/header-parts.tsx';
-export { ArrowIcon } from './components/icons.tsx';
-export { ProductGrid } from './components/product-card.tsx';
+export { ArrowIcon, CloseIcon, MenuIcon, MinusIcon, PlusIcon } from './components/icons.tsx';
+export {
+  type ProductGridComponent,
+  ProductGrid,
+  type ProductGridProps,
+} from './components/product-card.tsx';
+export {
+  BuyForm,
+  clientVariants,
+  firstForSale,
+  pickerOptions,
+  renderedPrices,
+} from './components/product-parts.tsx';
+export { RatingLine } from './components/stars.tsx';
 export { SearchForm } from './components/search-form.tsx';
 export { COLOR_SCHEMES, colorScheme, columns } from './settings.ts';
-export { sharedSections } from './shared-sections.ts';
+export { sharedSections, sharedSectionsWith } from './shared-sections.ts';
 export { baseStyles } from './styles/base.ts';
 
 type GlobalSettings = typeof settings;

@@ -65,6 +65,7 @@ export const PRODUCT: StorefrontProduct = {
   title: 'Brass lamp',
   vendor: null,
   featuredImage: null,
+  secondImage: null,
   price: euro(4_900),
   compareAtPrice: null,
   priceVaries: false,

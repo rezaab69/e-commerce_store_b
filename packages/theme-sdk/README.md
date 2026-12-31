@@ -52,7 +52,7 @@ export const featuredCollection = defineSection({
 What the types infer, from the declarations alone:
 
 - `settings.heading` is `string`: a setting with a default always has a value. `settings.collection` is `string | null`: a setting without one may be empty. `settings.columns` is `'2' | '3' | '4'`.
-- An `s.image` setting arrives as `StorefrontImage | null` and an `s.link` as `ResolvedLink | null`: the runtime resolves the stored references before rendering. Resource settings stay identifiers for the loader to fetch.
+- An `s.image` setting arrives as `StorefrontImage | null` and an `s.link` as `ResolvedLink | null`: the runtime resolves the stored references before rendering. Resource settings stay identifiers for the loader to fetch. The loader gets the section's visible blocks too, typed by their `type`: `loader({ settings, blocks, storefront })`.
 - `data` is what the loader returns, or `null` when the section has no loader, or when its loader failed or ran out of time (2 seconds by default). A component renders its empty state then; the page never fails.
 - `blocks` is a union of the section's block types, each with its own typed `settings`.
 

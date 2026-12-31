@@ -295,6 +295,7 @@ const TRANSLATED = [
   'themes/base/locales',
   'themes/atelier/locales',
   'themes/bazaar/locales',
+  'themes/boutique/locales',
   'apps/web/src/messages',
 ] as const;
 

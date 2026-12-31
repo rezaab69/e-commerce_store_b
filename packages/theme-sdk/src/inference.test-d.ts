@@ -121,7 +121,12 @@ describe('sections', () => {
         collection: s.collection({ label: 'Collection' }),
         count: s.range({ label: 'Count', min: 1, max: 8, default: 4 }),
       },
-      async loader({ settings, storefront }) {
+      async loader({ settings, blocks, storefront }) {
+        for (const block of blocks) {
+          expectTypeOf(block.type).toEqualTypeOf<'heading' | 'button'>();
+          if (block.type === 'heading') expectTypeOf(block.settings.text).toEqualTypeOf<string>();
+          expectTypeOf(block).not.toHaveProperty('attributes');
+        }
         expectTypeOf(settings).toEqualTypeOf<
           ResolvedSettings<{
             collection: ReturnType<typeof s.collection>;

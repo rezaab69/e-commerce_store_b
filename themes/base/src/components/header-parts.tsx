@@ -14,7 +14,7 @@ import {
   type StorefrontMenuItem,
   themeSettings,
 } from '@sb/theme-sdk';
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import { CartCount, CartDrawer } from '../client/cart.tsx';
 import type { settings as globalSettings } from '../global-settings.ts';
@@ -116,21 +116,28 @@ function DrawerItems({ items }: { readonly items: readonly StorefrontMenuItem[] 
   );
 }
 
-function CartLink(): JSX.Element {
+function CartLink({ icon }: { readonly icon: ReactNode }): JSX.Element {
   return (
     <Link to="/cart" className="icon-button cart-link__link">
-      <CartIcon />
+      {icon}
       <span className="visually-hidden">{t('general.cart')}</span> <CartCount />
     </Link>
   );
 }
 
 /** The cart in the header: a link to its page, or what opens it in a drawer. */
-export function HeaderCart({ drawer }: { readonly drawer: boolean }): JSX.Element {
-  if (!drawer) return <CartLink />;
+export function HeaderCart({
+  drawer,
+  icon = <CartIcon />,
+}: {
+  readonly drawer: boolean;
+  /** A theme's own, such as a bag (P5-WP10). */
+  readonly icon?: ReactNode;
+}): JSX.Element {
+  if (!drawer) return <CartLink icon={icon} />;
   return (
     <CartDrawer
-      link={<CartLink />}
+      link={<CartLink icon={icon} />}
       cartPath="/cart"
       closeLabel={t('cart.close')}
       labels={cartLabels()}

@@ -39,7 +39,7 @@ export interface ClientVariant {
 /** A product has at least one variant. */
 export type ClientVariants = readonly [ClientVariant, ...ClientVariant[]];
 
-interface ProductState {
+export interface ProductState {
   readonly variants: ClientVariants;
   readonly selected: ClientVariant;
   /** The variant the server rendered. */
@@ -55,7 +55,8 @@ interface ProductState {
 
 const ProductContext = createContext<ProductState | null>(null);
 
-function useProduct(): ProductState {
+/** The product's state, for the client components a theme adds to its page (P5-WP10). */
+export function useProduct(): ProductState {
   const state = use(ProductContext);
   if (state === null) throw new Error('A product field rendered outside its ProductProvider');
   return state;
@@ -201,6 +202,8 @@ export interface PickerOption {
     /** The value with "sold out" and "unavailable", in the store's language. */
     readonly soldOut: string;
     readonly unavailable: string;
+    /** A color or a picture shown beside the value's button text, which still names it. */
+    readonly swatch?: ReactNode;
   }[];
 }
 
@@ -229,9 +232,12 @@ export function VariantPicker({
   options,
   style,
   soldOutLabel,
+  showChosen = false,
 }: {
   readonly options: readonly PickerOption[];
   readonly style: 'buttons' | 'dropdown';
+  /** Whether the value picked stands beside the name of its option. */
+  readonly showChosen?: boolean;
   /** "Sold out", shown beside a sold-out value's button. */
   readonly soldOutLabel: string;
 }): JSX.Element {
@@ -300,12 +306,26 @@ export function VariantPicker({
         }
         return (
           <fieldset className="picker__group" key={option.name}>
-            <legend className="field__label">{option.name}</legend>
+            <legend className="field__label">
+              {option.name}
+              {showChosen ? (
+                // The field picked says it already.
+                <span className="picker__chosen" aria-hidden="true">
+                  {' '}
+                  {selected.options[index]}
+                </span>
+              ) : null}
+            </legend>
             <div className="picker__values">
-              {option.values.map(({ value }) => {
+              {option.values.map(({ value, swatch }) => {
                 const state = stateOf.get(value);
                 return (
-                  <label className="picker__value" key={value} data-state={state}>
+                  <label
+                    className="picker__value"
+                    key={value}
+                    data-state={state}
+                    data-swatch={swatch === undefined ? undefined : ''}
+                  >
                     <input
                       type="radio"
                       name={optionField(index)}
@@ -317,6 +337,7 @@ export function VariantPicker({
                         choose(index, value);
                       }}
                     />
+                    {swatch}
                     <span>{value}</span>
                     {state === 'sold-out' ? (
                       // The space keeps "Blue" and "Sold out" apart in the accessible name.

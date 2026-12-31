@@ -3,6 +3,7 @@ import {
   StorefrontFacets,
   StorefrontProduct,
   StorefrontProductSummary,
+  SUMMARY_VARIANTS_MAX,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, type Uuid } from '@sb/core';
 import { describe, expect, it } from 'vitest';
@@ -68,6 +69,7 @@ const page: ProductPage = {
     vendor: 'Lumen',
     createdAt: at,
     mediaId: uuid(1),
+    secondMediaId: uuid(4),
     variants: [variant(2, 700, 900), variant(3, 500, 400)],
     descriptionHtml: '<p>Bright</p>',
     productType: null,
@@ -131,7 +133,7 @@ describe('the bodies of the Storefront API', () => {
 
   it('show a product nobody can buy, and one without an image', () => {
     const summary = summaryBody(
-      { product: page.product, image: null, forSale: new Map(), rating: null },
+      { product: page.product, image: null, secondImage: null, forSale: new Map(), rating: null },
       'JPY',
     );
 
@@ -145,12 +147,42 @@ describe('the bodies of the Storefront API', () => {
       {
         product: page.product,
         image: image({ width: null, height: null }),
+        secondImage: null,
         forSale: new Map(),
         rating: null,
       },
       'JPY',
     );
     expect(unmeasured.featuredImage).toBeNull();
+  });
+
+  it('show in a list what a shopper can choose of a product, and its next image', () => {
+    const card = { ...page, image: image(), secondImage: image({ alt: 'From behind' }) };
+    const summary = summaryBody(card, 'EUR');
+
+    expect(StorefrontProductSummary.parse(summary)).toEqual(summary);
+    expect(summary).toMatchObject({
+      secondImage: { alt: 'From behind' },
+      options: [{ name: 'Size', values: ['V2', 'V3'] }],
+      variants: [
+        { id: encodeTypeId(ID_PREFIXES.variant, uuid(2)), options: ['V2'], available: true },
+        { id: encodeTypeId(ID_PREFIXES.variant, uuid(3)), options: ['V3'], available: false },
+      ],
+    });
+  });
+
+  it('name no variants in a list when there are too many for it', () => {
+    const many = Array.from({ length: SUMMARY_VARIANTS_MAX + 1 }, () => variant(2, 700));
+    const card = {
+      ...page,
+      product: { ...page.product, variants: many },
+      image: null,
+      secondImage: null,
+    };
+    expect(summaryBody(card, 'EUR')).toMatchObject({ variants: [], available: true });
+    expect(productBody({ ...page, product: card.product }, 'EUR').variants).toHaveLength(
+      SUMMARY_VARIANTS_MAX + 1,
+    );
   });
 
   it('show a collection', () => {

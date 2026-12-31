@@ -41,6 +41,9 @@ export type BlockInstance<B> =
       }
     : never;
 
+/** A block as its section's loader receives it: a loader renders nothing. */
+export type LoadedBlock<B> = B extends unknown ? Omit<BlockInstance<B>, 'attributes'> : never;
+
 /** A block of a preset: its type, and overrides of its defaults. */
 export type PresetBlock<B> =
   B extends BlockDefinition<infer T, infer S>
@@ -83,8 +86,10 @@ export interface RouteContext {
   readonly query: Readonly<Record<string, readonly string[]>>;
 }
 
-export interface LoaderArgs<S extends SettingsSchema> {
+export interface LoaderArgs<S extends SettingsSchema, B = never> {
   readonly settings: ResolvedSettings<S>;
+  /** The section's blocks in order, without the hidden ones, for what they name (P5-WP10). */
+  readonly blocks: readonly LoadedBlock<B>[];
   readonly storefront: StorefrontClient;
   readonly route: RouteContext;
   /** Aborted when the loader's time budget runs out (storefront §7). */
@@ -92,7 +97,7 @@ export interface LoaderArgs<S extends SettingsSchema> {
 }
 
 /** Runs on the server and returns the data the section needs (storefront §3.1, §7). */
-export type Loader<S extends SettingsSchema, D> = (args: LoaderArgs<S>) => Promise<D>;
+export type Loader<S extends SettingsSchema, D, B = never> = (args: LoaderArgs<S, B>) => Promise<D>;
 
 export interface SectionProps<S extends SettingsSchema, B, D> {
   readonly section: { readonly id: string; readonly type: string };
@@ -141,7 +146,7 @@ export interface SectionDefinition<
   readonly settings: S;
   readonly blocks: B;
   readonly presets: readonly SectionPreset<S, B[number]>[];
-  readonly loader?: Loader<S, D>;
+  readonly loader?: Loader<S, D, B[number]>;
   readonly Component: SectionComponent<S, B[number], D>;
 }
 
@@ -171,7 +176,7 @@ export interface SectionInput<
   readonly templates?: readonly string[];
   readonly presets?: readonly SectionPreset<S, B[number]>[];
   /** Declared before `Component`, so that the component's `data` is typed from it. */
-  readonly loader?: Loader<S, D>;
+  readonly loader?: Loader<S, D, B[number]>;
   readonly Component: SectionComponent<S, B[number], D>;
   /** The section's CSS, written with `css`: the runtime puts it in the theme's stylesheet. */
   readonly styles?: string;

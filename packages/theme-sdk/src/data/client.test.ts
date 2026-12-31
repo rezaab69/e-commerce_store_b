@@ -17,6 +17,9 @@ const summary = (id: string): StorefrontProductSummary => ({
   priceVaries: false,
   available: true,
   rating: null,
+  secondImage: null,
+  options: [],
+  variants: [],
 });
 const html = '' as RichTextHtml;
 

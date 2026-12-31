@@ -15,10 +15,12 @@ import {
   translatePresets,
 } from '@sb/theme-sdk/document';
 import {
+  LAMP_WORKS,
   SAMPLE,
   sampleDocument,
   sampleReferences,
   sampleRoute,
+  type SampleStore,
   sampleStorefront,
   withSampleSettings,
 } from '@sb/theme-sdk/runtime';
@@ -38,8 +40,6 @@ const LABEL_STYLE = {
   fontSize: '0.75rem',
 } as const;
 
-/** The store the playground pretends to be. */
-const STORE_NAME = 'Lamp Works';
 const TIME_ZONE = 'UTC';
 
 export interface Playground {
@@ -48,6 +48,8 @@ export interface Playground {
   readonly locale: string;
   /** The global settings with the style preset applied, resolved. */
   readonly settings: Readonly<Record<string, unknown>>;
+  /** The store it pretends to be. */
+  readonly store: SampleStore;
 }
 
 /**
@@ -66,11 +68,13 @@ export async function loadPlayground(
   if (!Object.hasOwn(theme.locales, locale) && !isPseudoLocale(locale)) return null;
   const preset = theme.manifest.stylePresets.find(({ name }) => presetSlug(name) === style);
   if (preset === undefined && style !== 'default') return null;
+  const store = registered.sample?.(locale) ?? LAMP_WORKS;
   return {
     theme,
     templates,
     locale,
-    settings: resolveThemeSettings(preset?.settings ?? {}, theme.manifest, sampleReferences()),
+    settings: resolveThemeSettings(preset?.settings ?? {}, theme.manifest, sampleReferences(store)),
+    store,
   };
 }
 
@@ -80,9 +84,12 @@ interface Prepared {
   readonly text: (key: string) => string;
 }
 
-function prepare({ theme, locale, settings }: Playground, templateKey: TemplateKey): Prepared {
+function prepare(
+  { theme, locale, settings, store }: Playground,
+  templateKey: TemplateKey,
+): Prepared {
   const context = renderContextFor(theme, {
-    storeName: STORE_NAME,
+    storeName: store.name,
     customerAccounts: false,
     policies: SAMPLE.policies,
     appBlocks: SAMPLE.appBlocks,
@@ -98,8 +105,8 @@ function prepare({ theme, locale, settings }: Playground, templateKey: TemplateK
   return {
     options: {
       theme,
-      storefront: sampleStorefront(),
-      route: sampleRoute(templateKey),
+      storefront: sampleStorefront(store),
+      route: sampleRoute(templateKey, store),
       // Like a preview: a section that fails shows a placeholder instead of nothing.
       draft: true,
       failedMessage: (type) => t('storefront.section.failed', { type }),
@@ -111,13 +118,13 @@ function prepare({ theme, locale, settings }: Playground, templateKey: TemplateK
 
 /** A document of the theme's package, with sample settings unless `empty`. */
 function packaged(
-  { theme, templates }: Playground,
+  { theme, templates, store }: Playground,
   key: string,
   empty: boolean,
 ): TemplateDocument | null {
   const parsed = templateDocumentSchema.safeParse(templates[key]);
   if (!parsed.success) return null;
-  return empty ? parsed.data : withSampleSettings(theme.manifest, parsed.data);
+  return empty ? parsed.data : withSampleSettings(theme.manifest, parsed.data, store);
 }
 
 function Packaged({
@@ -133,7 +140,8 @@ function Packaged({
 }): JSX.Element | null {
   const document = packaged(playground, templateKey, empty);
   if (document === null) return null;
-  const template = resolveTemplate(document, playground.theme.manifest, sampleReferences());
+  const references = sampleReferences(playground.store);
+  const template = resolveTemplate(document, playground.theme.manifest, references);
   return <TemplateSections template={template} templateKey="index" options={options} />;
 }
 
@@ -154,7 +162,7 @@ export function PlaygroundSections({
   readonly playground: Playground;
   readonly empty: boolean;
 }): JSX.Element {
-  const { theme } = playground;
+  const { theme, store } = playground;
   const { options, text } = prepare(playground, 'index');
   // As the editor adds them: a preset's text in the language, not the keys of it.
   const manifest = translatePresets(theme.manifest, text);
@@ -173,8 +181,8 @@ export function PlaygroundSections({
         {sections.flatMap(([type, section]) =>
           section.presets.map((preset, index) => {
             const templateKey = (section.templates?.[0] ?? 'index') as TemplateKey;
-            const document = sampleDocument(manifest, type, index, { fill: !empty });
-            const template = resolveTemplate(document, manifest, sampleReferences());
+            const document = sampleDocument(manifest, type, index, { fill: !empty, store });
+            const template = resolveTemplate(document, manifest, sampleReferences(store));
             return (
               <div key={`${type}/${String(index)}`} data-playground={`${type}/${String(index)}`}>
                 <p className="page-width" style={LABEL_STYLE}>
@@ -183,7 +191,7 @@ export function PlaygroundSections({
                 <TemplateSections
                   templateKey="index"
                   template={template}
-                  options={{ ...options, route: sampleRoute(templateKey) }}
+                  options={{ ...options, route: sampleRoute(templateKey, store) }}
                 />
               </div>
             );

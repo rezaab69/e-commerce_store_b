@@ -121,6 +121,7 @@ export async function renderSection(
   }
   const outcome = await loadSection(definition, {
     settings: section.settings,
+    blocks: section.blocks,
     storefront,
     route: at,
   });

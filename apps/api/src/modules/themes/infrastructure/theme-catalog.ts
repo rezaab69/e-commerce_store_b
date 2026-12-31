@@ -13,6 +13,7 @@ import { type RuntimeDatabase, themes, themeVersions } from '@sb/db';
 import { ATELIER_THEME } from '@sb/theme-atelier/package';
 import { BASE_THEME } from '@sb/theme-base/package';
 import { BAZAAR_THEME } from '@sb/theme-bazaar/package';
+import { BOUTIQUE_THEME } from '@sb/theme-boutique/package';
 import { checkThemePackage, type ThemePackage } from '@sb/theme-sdk/document';
 import { and, eq, inArray } from 'drizzle-orm';
 
@@ -23,6 +24,7 @@ const FIRST_PARTY_THEMES: readonly ThemePackage[] = Object.freeze([
   BASE_THEME,
   ATELIER_THEME,
   BAZAAR_THEME,
+  BOUTIQUE_THEME,
 ]);
 
 export interface ThemeCatalogOptions {

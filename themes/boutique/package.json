@@ -1,0 +1,42 @@
+{
+  "name": "@sb/theme-boutique",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A first-party theme for women's clothing: large pictures, colors and sizes on every card, a size guide, looks to shop from and a wish list.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/theme.tsx",
+    "./package": "./package.ts"
+  },
+  "scripts": {
+    "lint": "eslint . && sb-theme-manifest src/theme.tsx manifest.json --check",
+    "manifest": "sb-theme-manifest src/theme.tsx manifest.json",
+    "test": "vitest run --coverage",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@sb/theme-base": "workspace:*",
+    "@sb/theme-sdk": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "catalog:"
+  },
+  "devDependencies": {
+    "@sb/config": "workspace:*",
+    "@testing-library/dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "eslint": "catalog:",
+    "jsdom": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

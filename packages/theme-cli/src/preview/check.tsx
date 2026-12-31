@@ -43,8 +43,8 @@ export async function renderProblems(theme: ThemeDefinition): Promise<readonly s
           const [resolved] = resolveTemplate(document, manifest, references).sections;
           if (resolved === undefined) continue;
           try {
-            const { settings } = resolved;
-            const outcome = await loadSection(definition, { settings, storefront, route });
+            const { settings, blocks } = resolved;
+            const outcome = await loadSection(definition, { settings, blocks, storefront, route });
             if (outcome.status === 'failed') throw outcome.error;
             const data = fill && outcome.status === 'loaded' ? outcome.data : null;
             renderToStaticMarkup(await Section(propsOf(resolved, data, route)));

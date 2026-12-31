@@ -46,7 +46,7 @@ themes/base/
   styles/                  design tokens as CSS variables driven by global settings
 ```
 
-The platform ships three first-party themes (THM-001, P5-WP8): **Base**, an all-rounder and every store's first theme; **Atelier**, for a few things with a story, with serif headings, tall pictures and a centered header; and **Bazaar**, for many products, with search always open, categories and offers first, and dense lists. Atelier and Bazaar share the base theme's sections, settings and styles through `@sb/theme-base/kit` and its text through `@sb/theme-base/locales`, and add a header, sections, looks and templates of their own. A change to the kit is therefore a change to every theme: additive, and a new minor version of each whose manifest it changes.
+The platform ships four first-party themes (THM-001, P5-WP8, P5-WP10): **Base**, an all-rounder and every store's first theme; **Atelier**, for a few things with a story, with serif headings, tall pictures and a centered header; **Bazaar**, for many products, with search always open, categories and offers first, and dense lists; and **Boutique**, for women's clothing, with tall pictures, colors and sizes in every list, a size guide, looks to shop from and a wish list kept in the shopper's browser. Atelier, Bazaar and Boutique share the base theme's sections, settings and styles through `@sb/theme-base/kit` (and `@sb/theme-base/kit/client` for what runs in the browser) and its text through `@sb/theme-base/locales`, and add a header, sections, looks and templates of their own. A change to the kit is therefore a change to every theme: additive, and a new minor version of each whose manifest it changes.
 
 Themes may import only `@sb/theme-sdk`, React, their own files and, among first-party themes, `@sb/theme-base`. This is enforced by lint and is what keeps the option of third-party themes open (§17).
 
@@ -96,7 +96,7 @@ export const featuredCollection = defineSection({
 });
 ```
 
-Sections, blocks and the theme are named exports (the repository forbids default exports); the theme's entry module exports the result of `defineTheme` as `theme`. A setting with a default always has a value (`settings.heading` is `string`); one without may be empty (`settings.collection` is `string | null`). Image and link settings reach the component resolved (`StorefrontImage | null`, `ResolvedLink | null`); resource settings stay identifiers for the loader. `defineTheme` checks the whole theme and builds its manifest, the JSON the platform stores per theme version; a theme's build writes it with `sb-theme-manifest` (`packages/theme-sdk/README.md`).
+Sections, blocks and the theme are named exports (the repository forbids default exports); the theme's entry module exports the result of `defineTheme` as `theme`. A setting with a default always has a value (`settings.heading` is `string`); one without may be empty (`settings.collection` is `string | null`). Image and link settings reach the component resolved (`StorefrontImage | null`, `ResolvedLink | null`); resource settings stay identifiers for the loader. A loader also gets the section's visible blocks with their settings (`blocks`), for a section whose blocks name what it shows. `defineTheme` checks the whole theme and builds its manifest, the JSON the platform stores per theme version; a theme's build writes it with `sb-theme-manifest` (`packages/theme-sdk/README.md`).
 
 ### 3.2 What the SDK provides
 
