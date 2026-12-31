@@ -246,7 +246,7 @@ export const productMain = defineSection({
       }
       .product__media {
         position: sticky;
-        inset-block-start: 5rem;
+        inset-block-start: calc(var(--header-offset, 0rem) + 1rem);
       }
     }
     .product__info {

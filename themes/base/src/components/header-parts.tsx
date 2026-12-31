@@ -278,10 +278,33 @@ export const headerStyles = css`
     border-block-end: 1px solid var(--c-border);
     background-color: var(--c-bg);
   }
-  .header[data-sticky] {
-    position: sticky;
-    inset-block-start: 0;
-    z-index: 10;
+  /* About how high the header is; a theme whose header is higher says so. */
+  html {
+    --header-height: 4.875rem;
+  }
+  /* The page wraps every section, and the header would scroll away inside its wrapper: the wrapper
+     is what stays. Not on a screen so low, or enlarged so much, that little would be left of it. */
+  @media (min-height: 30em) {
+    :has(> .header[data-sticky]) {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 30;
+    }
+    html:has(.header[data-sticky]) {
+      --header-offset: var(--header-height);
+      scroll-padding-block-start: calc(var(--header-offset) + 1rem);
+    }
+    /* A menu that stays with the header scrolls by itself, or its end could not be reached. */
+    .header[data-sticky] :is(.header__drawer-nav, .header__submenu ul) {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .header[data-sticky] .header__drawer-nav {
+      max-block-size: calc(100dvh - 100%);
+    }
+    .header[data-sticky] .header__submenu ul {
+      max-block-size: calc(100dvh - var(--header-height));
+    }
   }
   .header__inner {
     display: grid;

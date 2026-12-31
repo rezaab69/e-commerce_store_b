@@ -58,6 +58,9 @@ export const header = defineSection({
   },
   styles: css`
     ${headerStyles}
+    html {
+      --header-height: 9.0625rem;
+    }
     .header--market .header__inner {
       grid-template-columns: auto 1fr auto;
       padding-block: 0.5rem;
