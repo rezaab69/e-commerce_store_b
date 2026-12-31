@@ -21,6 +21,20 @@ async function open(page: Page, url: string, dir: 'ltr' | 'rtl'): Promise<void> 
   await expect(page.locator('.cart-count')).toHaveCount(1);
   await expect(page.locator('.cart[aria-busy="true"]')).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);
+  await pictures(page);
+}
+
+/** Waits until every picture is drawn: those further down load and decode when they come near. */
+async function pictures(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await Promise.all(
+      Array.from(document.images, async (image) => {
+        image.setAttribute('loading', 'eager');
+        image.setAttribute('decoding', 'sync');
+        await image.decode();
+      }),
+    );
+  });
 }
 
 for (const { locale, dir } of DIRECTIONS) {
