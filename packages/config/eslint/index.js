@@ -43,7 +43,7 @@ export const DERIVED_THEME_IMPORT_RESTRICTIONS = {
   patterns: [
     {
       regex:
-        '^(?!(?:@sb/theme-sdk|@sb/theme-sdk/client|@sb/theme-base/kit|react|react-dom)$)(?!\\.{1,2}/)',
+        '^(?!(?:@sb/theme-sdk|@sb/theme-sdk/client|@sb/theme-base/kit|@sb/theme-base/kit/client|react|react-dom)$)(?!\\.{1,2}/)',
       message: THEME_IMPORTS,
     },
   ],

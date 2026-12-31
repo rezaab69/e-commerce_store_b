@@ -27,6 +27,12 @@ const summary = (id: string) => ({
   priceVaries: false,
   available: true,
   rating: null,
+  secondImage: null,
+  options: [{ name: 'Size', values: ['S', 'M'] }],
+  variants: [
+    { id: 'var_01jcz7m3k8e4rt5v6w7x8y9zab', options: ['S'], available: true },
+    { id: 'var_01jcz7m3k8e4rt5v6w7x8y9zac', options: ['M'], available: false },
+  ],
 });
 const updatedAt = '2026-12-14T12:00:00.000Z';
 const seo = { title: null, description: null };
@@ -63,6 +69,19 @@ function clientOf(answers: Readonly<Record<string, unknown>>, missing = 404) {
 }
 
 describe('createStorefrontClient', () => {
+  it('reads a list that was kept from before products had choices in lists', async () => {
+    const choices = new Set(['secondImage', 'options', 'variants']);
+    const before = Object.fromEntries(
+      Object.entries(summary(PRODUCT)).filter(([key]) => !choices.has(key)),
+    );
+    const { storefront } = clientOf({
+      [`/products?ids=${PRODUCT}`]: { data: [before], page: { nextCursor: null, hasMore: false } },
+    });
+    expect(await storefront.products.list([PRODUCT])).toEqual([
+      { ...before, secondImage: null, options: [], variants: [] },
+    ]);
+  });
+
   it('finds a product or collection by handle and by identifier, or null', async () => {
     const product = {
       ...summary(PRODUCT),

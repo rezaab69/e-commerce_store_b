@@ -105,8 +105,8 @@ async function sectionOf(
   if (definition === undefined) {
     return { section, data: null, html: null, problem: 'The theme has no such section' };
   }
-  const { settings } = section;
-  const outcome = await loadSection(definition, { settings, storefront, route });
+  const { settings, blocks } = section;
+  const outcome = await loadSection(definition, { settings, blocks, storefront, route });
   if (outcome.status === 'failed') {
     return { section, data: null, html: null, problem: messageOf(outcome.error) };
   }

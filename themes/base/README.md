@@ -30,6 +30,7 @@ Every section has presets and an empty state. The storefront's theme playground 
 | --------------------------------------- | ---------------------- | ------------------------------------------------------------------------------ |
 | `@sb/theme-base` (`src/theme.tsx`)      | The storefront runtime | The theme definition and its sections, written with `@sb/theme-sdk` only       |
 | `@sb/theme-base/kit` (`src/kit.ts`)     | The other first-party themes | Shared sections, header parts, styles and settings: a change reaches all of them |
+| `@sb/theme-base/kit/client` (`src/kit-client.ts`) | The same, for their client components | The product form's state and picker, the price of the chosen variant, icons |
 | `@sb/theme-base/locales` (`locales.ts`) | The same, without React | The base text and `extendCatalog` |
 | `@sb/theme-base/testing` (`test/theme-checks.ts`) | Every first-party theme's test | `describeTheme`: the checks of storefront §14 |
 | `@sb/theme-base/package` (`package.ts`) | The API, without React | The `ThemePackage`: slug, name, author, the manifest and the default templates |

@@ -154,7 +154,12 @@ export async function TemplateSections({
     if (definition === undefined) return [];
     // Started here, together: the loaders run in parallel, not one after another.
     const outcome = tracked(
-      loadSection(definition, { settings: section.settings, storefront, route }),
+      loadSection(definition, {
+        settings: section.settings,
+        blocks: section.blocks,
+        storefront,
+        route,
+      }),
     );
     return [{ section, definition, outcome }];
   });

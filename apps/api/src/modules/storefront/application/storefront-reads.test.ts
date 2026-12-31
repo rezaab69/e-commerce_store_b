@@ -30,6 +30,8 @@ const product = (n: number): ShownProduct => ({
   vendor: null,
   createdAt: new Date(0),
   mediaId: null,
+  secondMediaId: null,
+  options: [],
   variants: [],
 });
 
@@ -313,7 +315,8 @@ describe('a filtered collection', () => {
 });
 
 describe('products and collections', () => {
-  const image = (n: number) => ({ id: id(n) }) as unknown as MediaView;
+  const viewOf = (of: Uuid) => ({ id: of }) as unknown as MediaView;
+  const image = (n: number) => viewOf(id(n));
 
   /** Products 1 and 2 are on sale; 1 has the images 8 and 9, of which 9 was deleted. */
   function catalogOf() {
@@ -321,6 +324,7 @@ describe('products and collections', () => {
     const details: ShownProductDetails = {
       ...product(1),
       mediaId: id(8),
+      secondMediaId: id(9),
       descriptionHtml: '',
       productType: 'Lamp',
       tags: [],
@@ -380,6 +384,27 @@ describe('products and collections', () => {
     expect(await reads.product(context, { handle: 'p-9' })).toBeNull();
     const named = await reads.productsByIds(context, [id(2), id(3)]);
     expect(named.map((card) => card.product.handle)).toEqual(['p-2', 'p-3']);
+  });
+
+  it('have their second image in a list, when it still exists', async () => {
+    const reads = catalogOf();
+    const page = { sort: { field: 'title', direction: 'asc' }, after: null, limit: 2 } as const;
+    // Image 9 was deleted.
+    const [card] = await reads.products(context, page);
+    expect(card).toMatchObject({ image: { id: id(8) }, secondImage: null });
+
+    const { deps } = dependencies({});
+    const both = new StorefrontReads({
+      ...deps,
+      catalog: {
+        ...deps.catalog,
+        products: () =>
+          Promise.resolve([{ ...product(1), mediaId: id(8), secondMediaId: id(9) }, product(2)]),
+      },
+      media: { views: (ids) => Promise.resolve(new Map(ids.map((of) => [of, viewOf(of)]))) },
+    });
+    const shown = await both.products(context, page);
+    expect(shown.map(({ secondImage }) => secondImage?.id ?? null)).toEqual([id(9), null]);
   });
 
   it('have recommendations, which a missing product does not', async () => {

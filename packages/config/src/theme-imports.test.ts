@@ -69,6 +69,9 @@ describe('the theme import rule', () => {
     const kit = "import { headerStyles } from '@sb/theme-base/kit';";
     expect(refused(kit)).toHaveLength(1);
     expect(refused(kit, DERIVED_THEME_IMPORT_RESTRICTIONS)).toEqual([]);
+    const client = "import { useProduct } from '@sb/theme-base/kit/client';";
+    expect(refused(client)).toHaveLength(1);
+    expect(refused(client, DERIVED_THEME_IMPORT_RESTRICTIONS)).toEqual([]);
     for (const source of ['@sb/theme-base', '@sb/theme-base/testing', '@sb/core', 'next/link']) {
       expect(
         refused(`import x from '${source}';`, DERIVED_THEME_IMPORT_RESTRICTIONS),

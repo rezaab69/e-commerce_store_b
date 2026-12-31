@@ -82,16 +82,19 @@ export type StorefrontProduct = {
   readonly available: boolean;
   /** `null` without a review. */
   readonly rating: Rating | null;
-  /** Sanitized rich text. */
-  readonly descriptionHtml: string;
-  readonly productType: string | null;
-  readonly tags: readonly string[];
-  readonly images: readonly StorefrontImage[];
+  /** The product’s next image, which a card may show in place of the first. */
+  readonly secondImage: StorefrontImage | null;
+  /** What it comes in, such as its sizes and colors. */
   readonly options: readonly {
     readonly name: string;
     readonly values: readonly string[];
   }[];
   readonly variants: readonly StorefrontVariant[];
+  /** Sanitized rich text. */
+  readonly descriptionHtml: string;
+  readonly productType: string | null;
+  readonly tags: readonly string[];
+  readonly images: readonly StorefrontImage[];
   readonly seo: StorefrontSeo;
   readonly templateSuffix: string | null;
   readonly publishedAt: string | null;
@@ -783,6 +786,20 @@ export type StorefrontProductSummary = {
   readonly available: boolean;
   /** `null` without a review. */
   readonly rating: Rating | null;
+  /** The product’s next image, which a card may show in place of the first. */
+  readonly secondImage: StorefrontImage | null;
+  /** What it comes in, such as its sizes and colors. */
+  readonly options: readonly {
+    readonly name: string;
+    readonly values: readonly string[];
+  }[];
+  /** What a shopper can choose from a list. Empty for a product with more than 100: its own page has them all. */
+  readonly variants: readonly {
+    readonly id: string;
+    /** One value per option, in their order. */
+    readonly options: readonly string[];
+    readonly available: boolean;
+  }[];
 };
 
 export type Money = {

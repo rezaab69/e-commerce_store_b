@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "main": {
+      "type": "product-main",
+      "blocks": {
+        "title": {
+          "type": "title"
+        },
+        "price": {
+          "type": "price"
+        },
+        "variants": {
+          "type": "variant-picker"
+        },
+        "buy": {
+          "type": "buy-buttons"
+        },
+        "perks": {
+          "type": "perks"
+        },
+        "description": {
+          "type": "description"
+        },
+        "facts": {
+          "type": "facts"
+        },
+        "delivery": {
+          "type": "text"
+        }
+      },
+      "blockOrder": [
+        "title",
+        "price",
+        "variants",
+        "buy",
+        "perks",
+        "description",
+        "facts",
+        "delivery"
+      ]
+    },
+    "recommendations": {
+      "type": "product-recommendations"
+    },
+    "reviews": {
+      "type": "product-reviews"
+    }
+  },
+  "order": ["main", "recommendations", "reviews"]
+}

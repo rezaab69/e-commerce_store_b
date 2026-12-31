@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/theme.tsx",
     "./kit": "./src/kit.ts",
+    "./kit/client": "./src/kit-client.ts",
     "./locales": "./locales.ts",
     "./package": "./package.ts",
     "./testing": "./test/theme-checks.ts"

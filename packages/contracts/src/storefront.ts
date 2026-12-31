@@ -106,6 +106,9 @@ const StorefrontMetafield = z
 /** Custom data comes with the resource itself, not with lists. */
 const metafields = z.array(StorefrontMetafield).default([]);
 
+/** The most variants that a list names of one product, so that a page of them stays small. */
+export const SUMMARY_VARIANTS_MAX = 100;
+
 const productSummaryFields = {
   id: ProductId,
   handle: z.string(),
@@ -119,6 +122,27 @@ const productSummaryFields = {
   priceVaries: z.boolean().meta({ description: 'Whether the variants’ prices differ.' }),
   available: z.boolean().meta({ description: 'Whether some variant can be bought.' }),
   rating: Rating.nullable().default(null).meta({ description: '`null` without a review.' }),
+  secondImage: StorefrontImage.nullable().default(null).meta({
+    description: 'The product’s next image, which a card may show in place of the first.',
+  }),
+  options: z
+    .array(z.object({ name: z.string(), values: z.array(z.string()) }))
+    .default([])
+    .meta({ description: 'What it comes in, such as its sizes and colors.' }),
+  variants: z
+    .array(
+      z.object({
+        id: VariantId,
+        options: z.array(z.string()).meta({ description: 'One value per option, in their order.' }),
+        available: z.boolean(),
+      }),
+    )
+    .default([])
+    .meta({
+      description:
+        'What a shopper can choose from a list. Empty for a product with more than ' +
+        `${String(SUMMARY_VARIANTS_MAX)}: its own page has them all.`,
+    }),
 };
 
 export const StorefrontProductSummary = z
@@ -146,7 +170,6 @@ export const StorefrontProduct = z
     productType: z.string().nullable(),
     tags: z.array(z.string()),
     images: z.array(StorefrontImage),
-    options: z.array(z.object({ name: z.string(), values: z.array(z.string()) })),
     variants: z.array(StorefrontVariant).min(1),
     seo: Seo,
     templateSuffix: templateSuffix,

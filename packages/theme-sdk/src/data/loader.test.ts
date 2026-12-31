@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { featuredCollection, hero, productMain } from '../../test/fixture-theme/theme.tsx';
+import { defineBlock, defineSection } from '../define.ts';
 import { loadSection } from '../runtime/sections.ts';
+import { s } from '../settings.ts';
 import type { StorefrontClient } from './client.ts';
 import { LOADER_TIMEOUT_MS, runLoader } from './loader.ts';
 
@@ -64,7 +66,7 @@ describe('loadSection', () => {
   } as unknown as StorefrontClient;
 
   it('gives null data to a section without a loader', async () => {
-    expect(await loadSection(hero, { settings: {}, storefront, route })).toEqual({
+    expect(await loadSection(hero, { settings: {}, blocks: [], storefront, route })).toEqual({
       status: 'loaded',
       data: null,
     });
@@ -73,7 +75,13 @@ describe('loadSection', () => {
   it('runs a section’s loader with its resolved settings, the client and the route', async () => {
     const settings = { heading: 'x', collection: 'col_1', count: 6, columns: '4' };
     expect(
-      await loadSection(featuredCollection, { settings, storefront, route, timeoutMs: 100 }),
+      await loadSection(featuredCollection, {
+        settings,
+        blocks: [],
+        storefront,
+        route,
+        timeoutMs: 100,
+      }),
     ).toEqual({
       status: 'loaded',
       data: { products: [] },
@@ -84,10 +92,40 @@ describe('loadSection', () => {
       templateKey: 'product' as const,
       resource: { type: 'product' as const, id: 'prod_1', handle: 'lamp' },
     };
-    expect(await loadSection(productMain, { settings: {}, storefront, route: product })).toEqual({
+    expect(
+      await loadSection(productMain, { settings: {}, blocks: [], storefront, route: product }),
+    ).toEqual({
       status: 'loaded',
       data: null,
     });
     expect(get).toHaveBeenCalledWith({ id: 'prod_1' });
+  });
+
+  it('gives the loader the section’s blocks, for what they name (P5-WP10)', async () => {
+    const look = defineSection({
+      type: 'look',
+      name: 'Look',
+      blocks: [
+        defineBlock({
+          type: 'piece',
+          name: 'Piece',
+          settings: { product: s.product({ label: 'Product' }) },
+        }),
+      ],
+      loader: ({ blocks }) =>
+        Promise.resolve(blocks.map(({ id, settings }) => [id, settings.product])),
+      Component: () => null,
+    });
+    const blocks = [
+      { id: 'a', type: 'piece', settings: { product: 'prod_1' } },
+      { id: 'b', type: 'piece', settings: { product: null } },
+    ];
+    expect(await loadSection(look, { settings: {}, blocks, storefront, route })).toEqual({
+      status: 'loaded',
+      data: [
+        ['a', 'prod_1'],
+        ['b', null],
+      ],
+    });
   });
 });

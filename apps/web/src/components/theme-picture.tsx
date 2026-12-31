@@ -5,7 +5,7 @@ import type { JSX } from 'react';
 import type { Locale } from '../locales.ts';
 
 /** The themes that have pictures; a newer one is shown by its colors alone until it has. */
-const PICTURED: ReadonlySet<string> = new Set(['base', 'atelier', 'bazaar']);
+const PICTURED: ReadonlySet<string> = new Set(['base', 'atelier', 'bazaar', 'boutique']);
 
 export function ThemePicture({
   slug,

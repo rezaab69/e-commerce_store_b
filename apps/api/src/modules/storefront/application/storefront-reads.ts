@@ -39,6 +39,7 @@ type Images = ReadonlyMap<Uuid, MediaView>;
 export interface ProductCard {
   readonly product: ShownProduct;
   readonly image: MediaView | null;
+  readonly secondImage: MediaView | null;
   readonly forSale: ReadonlyMap<Uuid, boolean>;
   /** `null` without a published review. */
   readonly rating: ProductRating | null;
@@ -460,12 +461,16 @@ export class StorefrontReads {
   }
 
   async #cards(products: readonly ShownProduct[]): Promise<readonly ProductCard[]> {
-    const images = await this.#images(products.map(({ mediaId }) => mediaId));
+    const images = await this.#images(
+      products.flatMap(({ mediaId, secondMediaId }) => [mediaId, secondMediaId]),
+    );
+    const viewOf = (id: Uuid | null) => (id === null ? null : (images.get(id) ?? null));
     const forSale = await this.#forSale(products);
     const ratings = await this.#deps.reviews.ratingsOf(products.map(({ id }) => id));
     return products.map((product) => ({
       product,
-      image: product.mediaId === null ? null : (images.get(product.mediaId) ?? null),
+      image: viewOf(product.mediaId),
+      secondImage: viewOf(product.secondMediaId),
       forSale,
       rating: ratings.get(product.id) ?? null,
     }));

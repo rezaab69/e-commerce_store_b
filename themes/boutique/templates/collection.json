@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "sections": {
+    "banner": {
+      "type": "collection-banner",
+      "settings": {
+        "showImage": false,
+        "colorScheme": "default"
+      }
+    },
+    "products": {
+      "type": "collection-products"
+    }
+  },
+  "order": ["banner", "products"]
+}

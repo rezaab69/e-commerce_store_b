@@ -97,7 +97,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 | --- | --- |
 | Journeys J3 and J8 | J3 and J8, the latter with a stand-in for DNS and certificates, run in every pull request; J8 with real ones needs staging (P5-WP7) |
 | NFR-USAB-01 | **Open:** needs sessions with merchants (P5-WP9) |
-| Three first-party themes | The quality matrix runs in every pull request (P5-WP8) |
+| Four first-party themes | The quality matrix runs in every pull request (P5-WP8, P5-WP10) |
 | Two payment providers | Zarinpal and Zibal pass the conformance suite against their own test environments (P6-WP9) |
 | Analytics and consent | The reconciliation test and `e2e/tests/tracking.spec.ts` run in every pull request |
 | Production, on-call, restore drill | **Open:** needs decision D3 for production |
@@ -271,6 +271,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 | P5-WP7 Custom domains | Domain connection with automatic certificates |
 | P5-WP8 Theme and section library | More sections, two more themes, theme quality matrix |
 | P5-WP9 Onboarding and launch | Setup guide, password page, launch, usability testing |
+| P5-WP10 Boutique theme | A theme for women's clothing: size guide, quick add, wish list, looks |
 
 **Exit criteria:**
 

@@ -13,6 +13,7 @@ import {
   sampleStorefront,
   withSampleSettings,
 } from './sample.ts';
+import { fashionSample } from './sample-fashion.ts';
 
 const routes = Object.fromEntries(STOREFRONT_ROUTES.map((route) => [route.operationId, route]));
 const answer = (operationId: string) => routes[operationId]?.responses[200];
@@ -207,5 +208,70 @@ describe('sample documents', () => {
     });
     expect(sampleRoute('search').searchParams).toEqual({ q: 'lantern' });
     expect(sampleRoute('group.header').path).toBe('/group.header');
+  });
+});
+
+describe('the sample store of clothing (P5-WP10)', () => {
+  const store = fashionSample('en-US');
+
+  it('holds what the Storefront API could answer, in English and Persian', () => {
+    const persian = fashionSample('fa-IR');
+    for (const { products, collections, menus, pages, articles } of [store, persian]) {
+      for (const [operation, items] of [
+        ['getStorefrontProduct', products],
+        ['getStorefrontCollection', collections],
+        ['getStorefrontMenu', menus],
+        ['getStorefrontPage', pages],
+        ['getStorefrontArticle', articles],
+      ] as const) {
+        for (const item of items) {
+          expect(answer(operation)?.safeParse(item).error, `${operation} ${item.handle}`).toBe(
+            undefined,
+          );
+        }
+      }
+    }
+    expect(persian.products.map(({ handle }) => handle)).toEqual(
+      store.products.map(({ handle }) => handle),
+    );
+    expect(persian.products[0]?.title).toMatch(/\p{Script=Arabic}/u);
+    // A language it does not speak reads English.
+    expect(fashionSample('de')).toBe(store);
+  });
+
+  it('names every product, variant and image apart', () => {
+    const ids = store.products.flatMap(({ id, variants }) => [id, ...variants.map((v) => v.id)]);
+    expect(new Set(ids).size).toBe(ids.length);
+    const images = store.products.flatMap((product) => product.images.map(({ id }) => id));
+    expect(new Set(images).size).toBe(images.length);
+  });
+
+  it('answers a theme’s lists, routes and documents in place of the first sample store', async () => {
+    const storefront = sampleStorefront(store);
+    const route = sampleRoute('product', store);
+    expect(route.path).toBe('/products/silk-slip-dress');
+    const product = await storefront.products.get({ id: route.resource?.id ?? '' });
+    expect((await storefront.products.reviews(product?.id ?? '')).reviews).toHaveLength(3);
+    const [card] = await storefront.products.list([product?.id ?? '']);
+    expect(card?.secondImage?.id).toBe(product?.images[1]?.id);
+    expect(card?.variants).toHaveLength(15);
+    const search = sampleRoute('search', store).searchParams.q ?? '';
+    const found = await storefront.search.products(search, {
+      sort: null,
+      available: null,
+      vendors: [],
+      productTypes: [],
+      tags: [],
+      options: [],
+      price: { min: null, max: null },
+      cursor: null,
+    });
+    expect(found).toMatchObject({ status: 'found', total: 1 });
+
+    const document = sampleDocument(theme.manifest, 'hero', 0, { fill: true, store });
+    expect(validateTemplate(document, theme.manifest, { key: 'index' }).ok).toBe(true);
+    const [hero] = resolveTemplate(document, theme.manifest, sampleReferences(store)).sections;
+    expect(hero?.settings.image).toMatchObject({ id: store.fill.images[0]?.id });
+    expect(hero?.blocks[1]?.settings).toMatchObject({ link: { href: '/collections/new-in' } });
   });
 });

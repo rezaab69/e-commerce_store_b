@@ -44,6 +44,9 @@ const product = (handle: string, priceVaries: boolean, featuredImage: typeof ima
   priceVaries,
   rating: null,
   available: true,
+  secondImage: null,
+  options: [],
+  variants: [],
 });
 
 const answered = {

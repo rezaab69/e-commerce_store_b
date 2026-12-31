@@ -8,6 +8,7 @@ import {
   type listStorefrontCollectionProducts,
   type listStorefrontReviews,
   type RouteReplyBody,
+  SUMMARY_VARIANTS_MAX,
 } from '@sb/contracts';
 import { encodeTypeId, ID_PREFIXES, invariant, type Uuid } from '@sb/core';
 
@@ -79,7 +80,8 @@ export function reviewBody({
 
 export function summaryBody(card: ProductCard, currency: string): SummaryBody {
   const { product, forSale } = card;
-  const price = shownPrice(product.variants);
+  const { variants } = product;
+  const price = shownPrice(variants);
   invariant(price !== null, `Product ${product.id} has a variant`);
   return {
     id: encodeTypeId(ID_PREFIXES.product, product.id),
@@ -90,20 +92,32 @@ export function summaryBody(card: ProductCard, currency: string): SummaryBody {
     price: moneyBody(price.amount, currency),
     compareAtPrice: optionalMoney(price.compareAtAmount, currency),
     priceVaries: price.varies,
-    available: product.variants.some(({ id }) => forSale.get(id) === true),
+    available: variants.some(({ id }) => forSale.get(id) === true),
     rating: ratingBody(card.rating),
+    secondImage: imageBody(card.secondImage),
+    options: product.options.map(({ name, values }) => ({ name, values: [...values] })),
+    variants:
+      variants.length > SUMMARY_VARIANTS_MAX
+        ? []
+        : variants.map(({ id, optionValues }) => ({
+            id: encodeTypeId(ID_PREFIXES.variant, id),
+            options: [...optionValues],
+            available: forSale.get(id) === true,
+          })),
   };
 }
 
 export function productBody(page: ProductPage, currency: string): ProductBody {
   const { product, images, forSale, rating, metafields } = page;
   return {
-    ...summaryBody({ product, image: images[0] ?? null, forSale, rating }, currency),
+    ...summaryBody(
+      { product, image: images[0] ?? null, secondImage: images[1] ?? null, forSale, rating },
+      currency,
+    ),
     descriptionHtml: product.descriptionHtml,
     productType: product.productType,
     tags: [...product.tags],
     images: images.flatMap((image) => imageBody(image) ?? []),
-    options: product.options.map(({ name, values }) => ({ name, values: [...values] })),
     variants: product.variants.map((variant) => ({
       id: encodeTypeId(ID_PREFIXES.variant, variant.id),
       title: variant.title,

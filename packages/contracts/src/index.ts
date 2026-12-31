@@ -812,6 +812,7 @@ export {
   StorefrontImage,
   StorefrontProduct,
   StorefrontProductSummary,
+  SUMMARY_VARIANTS_MAX,
   StorefrontSearchResults,
   StorefrontSearchSuggestions,
   StorefrontSitemap,

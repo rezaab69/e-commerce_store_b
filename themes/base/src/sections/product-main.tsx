@@ -5,29 +5,30 @@ import {
   defineBlock,
   defineSection,
   editable,
-  Form,
   Image,
-  Price,
   RichText,
   s,
   type StorefrontProduct,
-  type StorefrontVariant,
 } from '@sb/theme-sdk';
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 
 import { appBlock } from '../blocks/app.ts';
 import { textBlock } from '../blocks/text.ts';
 import {
-  BuyFields,
-  type ClientVariant,
   Gallery,
   type GallerySlide,
-  type PickerOption,
   ProductProvider,
   QuantityField,
   VariantPicker,
   VariantPrice,
 } from '../client/product-form.tsx';
+import {
+  BuyForm,
+  clientVariants,
+  firstForSale,
+  pickerOptions,
+  renderedPrices,
+} from '../components/product-parts.tsx';
 import { RatingLine } from '../components/stars.tsx';
 import { t } from '../text.ts';
 
@@ -62,48 +63,6 @@ const description = defineBlock({
   name: 'blocks.description.name',
   limit: 1,
 });
-
-/** Variants with the same price and former price share a key, so their price renders once. */
-function priceKey(variant: StorefrontVariant): string {
-  const former = variant.compareAtPrice;
-  return [
-    variant.price.currency,
-    variant.price.amount,
-    former === null ? '' : `${former.currency}${String(former.amount)}`,
-  ].join(':');
-}
-
-function clientVariant(variant: StorefrontVariant): ClientVariant {
-  return {
-    id: variant.id,
-    options: variant.options,
-    available: variant.available,
-    imageId: variant.imageId,
-    priceKey: priceKey(variant),
-  };
-}
-
-/** Each distinct price once, rendered here by the SDK's `Price`. */
-function renderedPrices(product: StorefrontProduct): Record<string, ReactNode> {
-  const prices: Record<string, ReactNode> = {};
-  for (const variant of product.variants) {
-    prices[priceKey(variant)] ??= (
-      <Price className="price" price={variant.price} compareAtPrice={variant.compareAtPrice} />
-    );
-  }
-  return prices;
-}
-
-function pickerOptions(product: StorefrontProduct): PickerOption[] {
-  return product.options.map(({ name, values }) => ({
-    name,
-    values: values.map((value) => ({
-      value,
-      soldOut: t('product.optionSoldOut', { value }),
-      unavailable: t('product.optionUnavailable', { value }),
-    })),
-  }));
-}
 
 function slidesOf(product: StorefrontProduct, firstId: string | null): GallerySlide[] {
   const count = product.images.length;
@@ -172,16 +131,15 @@ export const productMain = defineSection({
   },
   Component: ({ section, settings, blocks, data: product }) => {
     if (product === null) return null;
-    // The API answers a product with at least one variant.
-    const [first, ...others] = product.variants;
-    if (first === undefined) return null;
-    const initial = product.variants.find(({ available }) => available) ?? first;
+    const variants = clientVariants(product);
+    const initial = firstForSale(product);
+    if (variants === null || initial === null) return null;
     const firstMedia = initial.imageId ?? product.images[0]?.id ?? null;
     const formId = `product-form-${section.id}`;
     return (
       <section className="section product">
         <ProductProvider
-          variants={[clientVariant(first), ...others.map(clientVariant)]}
+          variants={variants}
           initialVariantId={initial.id}
           initialMediaId={firstMedia}
           formId={formId}
@@ -236,43 +194,12 @@ export const productMain = defineSection({
                   case 'buy-buttons':
                     return (
                       <Block key={block.id} block={block}>
-                        <Form action="/cart/add" method="post" id={formId}>
-                          {/* For a form sent before the page's script runs (cart.ts). */}
-                          <input type="hidden" name="product" value={product.id} />
-                          <input type="hidden" name="shown" value={initial.id} />
-                          <noscript>
-                            <div className="field">
-                              <label className="field__label" htmlFor={`${formId}-variant`}>
-                                {t('product.variant')}
-                              </label>
-                              <select
-                                className="select"
-                                id={`${formId}-variant`}
-                                name="id"
-                                defaultValue={initial.id}
-                              >
-                                {product.variants.map((variant) => (
-                                  <option
-                                    key={variant.id}
-                                    value={variant.id}
-                                    disabled={!variant.available}
-                                  >
-                                    {variant.available
-                                      ? variant.title
-                                      : t('product.optionSoldOut', { value: variant.title })}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          </noscript>
-                          <BuyFields
-                            addLabel={t('product.addToCart')}
-                            soldOutLabel={t('product.soldOut')}
-                            addingLabel={t('product.adding')}
-                            failedLabel={t('cart.failed')}
-                            buyNowLabel={block.settings.showBuyNow ? t('product.buyNow') : null}
-                          />
-                        </Form>
+                        <BuyForm
+                          product={product}
+                          initial={initial}
+                          formId={formId}
+                          showBuyNow={block.settings.showBuyNow}
+                        />
                       </Block>
                     );
                   case 'description':

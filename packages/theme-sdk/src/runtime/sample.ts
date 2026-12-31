@@ -36,18 +36,20 @@ const SEO = { title: null, description: null } as const;
 const html = (value: string) => value as RichTextHtml;
 const usd = (amount: number): Money => money(amount, 'USD');
 
-/** A placeholder picture: shapes in two tones, no text (storefront §14 Localization). */
-function picture(
+/** An image of `svg`, whose content fills `width` by `height`: no network, and no text in it. */
+export function sampleImage(
   id: string,
-  { width, height, base, shape }: { width: number; height: number; base: string; shape: string },
+  {
+    width,
+    height,
+    base,
+    content,
+  }: { width: number; height: number; base: string; content: string },
   alt: string,
 ): StorefrontImage {
-  const radius = Math.round(Math.min(width, height) / 4);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${String(width)} ${String(height)}">` +
-    `<rect width="${String(width)}" height="${String(height)}" fill="${base}"/>` +
-    `<circle cx="${String(width / 2)}" cy="${String(height / 2)}" r="${String(radius)}" fill="${shape}"/>` +
-    `</svg>`;
+    `${content}</svg>`;
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
   return {
     id,
@@ -59,6 +61,19 @@ function picture(
     sizes: [{ width, url }],
     placeholder: base,
   };
+}
+
+/** A placeholder picture: shapes in two tones, no text (storefront §14 Localization). */
+function picture(
+  id: string,
+  { width, height, base, shape }: { width: number; height: number; base: string; shape: string },
+  alt: string,
+): StorefrontImage {
+  const radius = Math.round(Math.min(width, height) / 4);
+  const content =
+    `<rect width="${String(width)}" height="${String(height)}" fill="${base}"/>` +
+    `<circle cx="${String(width / 2)}" cy="${String(height / 2)}" r="${String(radius)}" fill="${shape}"/>`;
+  return sampleImage(id, { width, height, base, content }, alt);
 }
 
 const ids = {
@@ -158,6 +173,9 @@ function summaryOf(product: StorefrontProduct): StorefrontProductSummary {
     priceVaries,
     available,
     rating,
+    options,
+    images: pictures,
+    variants,
   } = product;
   return {
     id,
@@ -170,6 +188,13 @@ function summaryOf(product: StorefrontProduct): StorefrontProductSummary {
     priceVaries,
     available,
     rating,
+    secondImage: pictures[1] ?? null,
+    options,
+    variants: variants.map((variant) => ({
+      id: variant.id,
+      options: variant.options,
+      available: variant.available,
+    })),
   };
 }
 
@@ -202,6 +227,7 @@ function simpleProduct(
     priceVaries: false,
     available,
     rating: null,
+    secondImage: null,
     metafields: [],
     descriptionHtml: html(`<p>${title}, made to last.</p>`),
     productType: null,
@@ -240,6 +266,7 @@ const lantern: StorefrontProduct = {
   priceVaries: true,
   available: true,
   rating: { average: 4.7, count: 3 },
+  secondImage: images.green,
   metafields: [],
   descriptionHtml: html(
     '<p>Folded by hand from <strong>rice paper</strong> on a bamboo frame.</p>' +
@@ -438,6 +465,76 @@ export const SAMPLE = Object.freeze({
   collection: lighting,
 });
 
+/**
+ * A store made up for the playground, a theme's demo and tests. The lists of `fill` go round: the
+ * first setting of a kind gets the first value, the next one the second.
+ */
+export interface SampleStore {
+  readonly name: string;
+  readonly products: readonly StorefrontProduct[];
+  /** Each holds every product. */
+  readonly collections: readonly StorefrontCollection[];
+  readonly menus: readonly StorefrontMenu[];
+  readonly pages: readonly StorefrontPage[];
+  readonly blog: StorefrontBlog;
+  /** Newest first. */
+  readonly articles: readonly StorefrontArticle[];
+  /** Of the product its page shows. */
+  readonly reviews: readonly StorefrontReview[];
+  /** Every image that `fill` names, besides those of products and collections. */
+  readonly images: readonly StorefrontImage[];
+  /** What the search page looks for. */
+  readonly words: string;
+  /** What settings get that nobody filled in. */
+  readonly fill: {
+    /** Of a section. */
+    readonly images: readonly StorefrontImage[];
+    /** Of a block. */
+    readonly blockImages: readonly StorefrontImage[];
+    readonly headings: readonly string[];
+    readonly labels: readonly string[];
+    readonly lines: readonly string[];
+    readonly richText: readonly string[];
+    /**
+     * Stored values for settings of themes for this kind of store, before all others: by the type of
+     * the section or block and the key (`promise.detail`), or by the key alone. `null` leaves the
+     * setting empty, as a shop would that has nothing to say there.
+     */
+    readonly named?: Readonly<Record<string, readonly unknown[] | null>>;
+    /** By their identifiers, for settings that name one. */
+    readonly products: readonly string[];
+  };
+}
+
+export const LAMP_WORKS: SampleStore = Object.freeze({
+  name: 'Lamp Works',
+  products,
+  collections,
+  menus,
+  pages,
+  blog,
+  articles,
+  reviews,
+  images: Object.values(images),
+  words: 'lantern',
+  fill: {
+    images: [images.wide],
+    blockImages: [images.mug],
+    headings: ['Light for every room'],
+    labels: ['Shop now'],
+    lines: ['Free shipping on orders over $50'],
+    richText: ['<p>Each lantern is folded by hand from <strong>rice paper</strong>, then lit.</p>'],
+    products: [ids.lantern],
+  },
+});
+
+/** The product a store's product page shows, and the collection its collection page shows. */
+function firstOf<T>(items: readonly T[]): T {
+  const [first] = items;
+  if (first === undefined) throw new Error('A sample store has at least one of each');
+  return first;
+}
+
 function find<T extends { readonly id: string; readonly handle: string }>(
   items: readonly T[],
   reference: Reference,
@@ -550,8 +647,17 @@ function samplePage(
   };
 }
 
-/** Answers immediately from `SAMPLE`; every collection holds every product. */
-export function sampleStorefront(): StorefrontClient {
+/** Answers immediately from the sample store; every collection holds every product. */
+export function sampleStorefront({
+  products,
+  collections,
+  menus,
+  pages,
+  blog,
+  articles,
+  reviews,
+}: SampleStore = LAMP_WORKS): StorefrontClient {
+  const reviewed = firstOf(products).id;
   const summaries = products.map(summaryOf);
   return Object.freeze({
     products: Object.freeze({
@@ -562,7 +668,7 @@ export function sampleStorefront(): StorefrontClient {
       reviews: (productId: string, { limit = reviews.length } = {}) =>
         Promise.resolve({
           rating: products.find(({ id }) => id === productId)?.rating ?? null,
-          reviews: productId === ids.lantern ? reviews.slice(0, limit) : [],
+          reviews: productId === reviewed ? reviews.slice(0, limit) : [],
         }),
     }),
     collections: Object.freeze({
@@ -622,54 +728,92 @@ export function sampleStorefront(): StorefrontClient {
 }
 
 /** What `sampleDocument`'s references resolve to: the sample images and the sample resources. */
-export function sampleReferences(): References {
+export function sampleReferences(store: SampleStore = LAMP_WORKS): References {
+  const product = firstOf(store.products);
+  const shown = firstOf(store.collections);
   return {
-    images: new Map(Object.values(images).map((image) => [image.id, image] as const)),
+    images: new Map(store.images.map((image) => [image.id, image] as const)),
     links: new Map([
-      [linkKey({ type: 'product', id: ids.lantern }), '/products/paper-lantern'],
-      [linkKey({ type: 'collection', id: ids.lighting }), '/collections/lighting'],
+      [linkKey({ type: 'product', id: product.id }), `/products/${product.handle}`],
+      [linkKey({ type: 'collection', id: shown.id }), `/collections/${shown.handle}`],
     ]),
   };
 }
 
+/** Counts the settings filled so far, so that lists of values go round. */
+interface Turn {
+  /** The next value of `list`, by turns for each list. */
+  readonly next: <T>(list: readonly T[]) => T | undefined;
+}
+
+function turns(): Turn {
+  const taken = new Map<readonly unknown[], number>();
+  return {
+    next: (list) => {
+      const index = taken.get(list) ?? 0;
+      taken.set(list, index + 1);
+      return list[index % list.length];
+    },
+  };
+}
+
 /** Sample text for a text setting, by what its key suggests. */
-function sampleText(key: string, kind: string): string {
-  if (kind === 'richtext') {
-    return '<p>Each lantern is folded by hand from <strong>rice paper</strong>, then lit.</p>';
-  }
+function sampleText(
+  key: string,
+  kind: string,
+  { fill }: SampleStore,
+  { next }: Turn,
+): string | undefined {
+  if (kind === 'richtext') return next(fill.richText);
   // Substrings, not regular expressions: keys are the theme's own, but plain matching is simpler.
   const name = key.toLowerCase();
-  if (name.includes('label')) return 'Shop now';
-  if (name.includes('heading') || name.includes('title')) return 'Light for every room';
-  return 'Free shipping on orders over $50';
+  if (name.includes('label')) return next(fill.labels);
+  if (name.includes('heading') || name.includes('title')) return next(fill.headings);
+  return next(fill.lines);
+}
+
+/** Where a value goes: in a block or in the section itself, of which store, and whose turn it is. */
+interface Filling {
+  /** Of the section or the block. */
+  readonly type: string;
+  readonly nested: boolean;
+  readonly store: SampleStore;
+  readonly turn: Turn;
 }
 
 /**
  * A setting's sample value when the stored settings leave it empty: an image, a resource of the
  * sample store, a link, or text. `undefined` keeps the default.
  */
-function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean): unknown {
+function sampleValue(
+  key: string,
+  descriptor: SettingDescriptor,
+  { nested, store, turn }: Filling,
+): unknown {
+  const { fill } = store;
   switch (descriptor.kind) {
     case 'image':
-      return { mediaId: (nested ? images.mug : images.wide).id };
+      return { mediaId: turn.next(nested ? fill.blockImages : fill.images)?.id };
     case 'collection':
-      return ids.lighting;
+      return firstOf(store.collections).id;
     case 'product':
-      return ids.lantern;
+      return turn.next(fill.products);
     case 'product_list':
-      return [ids.lantern, ids.lamp, ids.mug, ids.throw];
+      return store.products.slice(0, 4).map(({ id }) => id);
     case 'menu':
-      return ids.menu;
+      return firstOf(store.menus).id;
     case 'page':
-      return ids.page;
+      return firstOf(store.pages).id;
     case 'blog':
-      return ids.blog;
+      return store.blog.id;
     case 'link':
-      return { type: 'collection', id: ids.lighting };
+      return { type: 'collection', id: firstOf(store.collections).id };
     case 'text':
     case 'textarea':
     case 'richtext':
-      return descriptor.default === undefined ? sampleText(key, descriptor.kind) : undefined;
+      return descriptor.default === undefined
+        ? sampleText(key, descriptor.kind, store, turn)
+        : undefined;
     case 'video_url':
       return 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
     case 'app_block':
@@ -696,15 +840,27 @@ function sampleValue(key: string, descriptor: SettingDescriptor, nested: boolean
   }
 }
 
+function namedValues(
+  { type, store: { fill } }: Filling,
+  key: string,
+): readonly unknown[] | null | undefined {
+  const { named = {} } = fill;
+  const name = [`${type}.${key}`, key].find((candidate) => Object.hasOwn(named, candidate));
+  return name === undefined ? undefined : named[name];
+}
+
 function filled(
   schema: SettingsManifest,
   stored: Readonly<Record<string, unknown>>,
-  nested: boolean,
+  filling: Filling,
 ): Record<string, unknown> {
   const settings: Record<string, unknown> = { ...stored };
   for (const [key, descriptor] of Object.entries(schema)) {
     if (key in settings) continue;
-    const value = sampleValue(key, descriptor, nested);
+    const own = namedValues(filling, key);
+    if (own === null) continue;
+    const value =
+      own === undefined ? sampleValue(key, descriptor, filling) : filling.turn.next(own);
     if (value !== undefined) settings[key] = value;
   }
   return settings;
@@ -717,21 +873,36 @@ function filled(
 export function withSampleSettings(
   manifest: ThemeManifest,
   document: TemplateDocument,
+  store: SampleStore = LAMP_WORKS,
 ): TemplateDocument {
+  const turn = turns();
   const sections = Object.entries(document.sections).map(([id, section]) => {
     const schema = manifest.sections[section.type]?.settings ?? {};
     const blocks = Object.entries(section.blocks ?? {}).map(([blockId, block]) => {
       const blockSchema = manifest.blocks[block.type]?.settings ?? {};
       return [
         blockId,
-        { ...block, settings: filled(blockSchema, block.settings ?? {}, true) },
+        {
+          ...block,
+          settings: filled(blockSchema, block.settings ?? {}, {
+            type: block.type,
+            nested: true,
+            store,
+            turn,
+          }),
+        },
       ] as const;
     });
     return [
       id,
       {
         ...section,
-        settings: filled(schema, section.settings ?? {}, false),
+        settings: filled(schema, section.settings ?? {}, {
+          type: section.type,
+          nested: false,
+          store,
+          turn,
+        }),
         ...(section.blocks === undefined ? {} : { blocks: Object.fromEntries(blocks) }),
       },
     ] as const;
@@ -748,7 +919,7 @@ export function sampleDocument(
   manifest: ThemeManifest,
   type: string,
   presetIndex: number,
-  { fill }: { readonly fill: boolean },
+  { fill, store = LAMP_WORKS }: { readonly fill: boolean; readonly store?: SampleStore },
 ): TemplateDocument {
   const section = manifest.sections[type];
   if (section === undefined) throw new Error(`The theme has no section ${type}`);
@@ -769,32 +940,37 @@ export function sampleDocument(
     },
     order: [type],
   };
-  return fill ? withSampleSettings(manifest, document) : document;
+  return fill ? withSampleSettings(manifest, document, store) : document;
 }
 
 /**
  * Where the playground renders a template: its key, and the sample resource a route of that
  * template names (`/products/paper-lantern` for `product`).
  */
-export function sampleRoute(templateKey: TemplateKey): RouteContext {
+export function sampleRoute(
+  templateKey: TemplateKey,
+  { products, collections, pages, blog, articles, words }: SampleStore = LAMP_WORKS,
+): RouteContext {
   const type = templateTypeOf(templateKey);
+  const named = <T extends string>(kind: T, items: readonly { id: string; handle: string }[]) => {
+    const { id, handle } = firstOf(items);
+    return { type: kind, id, handle };
+  };
   const resource: RouteContext['resource'] =
     type === 'product'
-      ? { type: 'product', id: ids.lantern, handle: 'paper-lantern' }
+      ? named('product', products)
       : type === 'collection'
-        ? { type: 'collection', id: ids.lighting, handle: 'lighting' }
+        ? named('collection', collections)
         : type === 'page'
-          ? { type: 'page', id: ids.page, handle: 'about' }
+          ? named('page', pages)
           : type === 'policy'
             ? { type: 'policy', id: 'refund', handle: 'refund' }
             : type === 'blog'
-              ? { type: 'blog', id: ids.blog, handle: blog.handle }
+              ? named('blog', [blog])
               : type === 'article'
                 ? {
-                    type: 'article',
-                    id: ids.article,
-                    handle: articles[0]?.handle ?? '',
-                    blog: { id: ids.blog, handle: blog.handle },
+                    ...named('article', articles),
+                    blog: { id: blog.id, handle: blog.handle },
                   }
                 : null;
   const path =
@@ -809,7 +985,7 @@ export function sampleRoute(templateKey: TemplateKey): RouteContext {
     templateKey,
     path,
     resource,
-    searchParams: type === 'search' ? { q: 'lantern' } : {},
-    query: type === 'search' ? { q: ['lantern'] } : {},
+    searchParams: type === 'search' ? { q: words } : {},
+    query: type === 'search' ? { q: [words] } : {},
   };
 }

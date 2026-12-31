@@ -40,6 +40,7 @@ export const THEMES = [
   { slug: 'base', styles: ['default', 'midnight', 'sand', 'forest', 'studio'] },
   { slug: 'atelier', styles: ['default', 'ink', 'rose'] },
   { slug: 'bazaar', styles: ['default', 'fresh', 'night'] },
+  { slug: 'boutique', styles: ['default', 'rosewood', 'sage', 'noir', 'riviera', 'jasmine'] },
 ] as const;
 
 /** The templates of the reference theme a store's routes render (UX §8). */

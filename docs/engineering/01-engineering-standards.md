@@ -33,7 +33,8 @@ One repository, pnpm workspaces, Turborepo.
 ├─ themes/
 │  ├─ base/              Reference theme, with the kit the other first-party themes share
 │  ├─ atelier/           First-party theme for a few things with a story
-│  └─ bazaar/            First-party theme for many products
+│  ├─ bazaar/            First-party theme for many products
+│  └─ boutique/          First-party theme for women's clothing
 ├─ e2e/                  Playwright journeys across apps
 ├─ infra/
 │  ├─ alerts/            Alert rules with their tests
