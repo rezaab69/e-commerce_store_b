@@ -57,6 +57,12 @@ test.describe('reference theme', () => {
     test(`the header stays on the screen, its menu within it: ${slug}`, async ({ page }) => {
       await page.goto(playgroundUrl({ theme: slug, view: 'templates/index' }));
       const header = page.locator('header.header');
+      // The link past the header is out of sight until a key press reaches it.
+      const skip = page.locator('.skip-link');
+      await expect(skip).not.toBeInViewport();
+      await skip.focus();
+      await expect(skip).toBeInViewport({ ratio: 1 });
+      await skip.blur();
       await page.evaluate(() => {
         window.scrollTo(0, document.documentElement.scrollHeight);
       });
