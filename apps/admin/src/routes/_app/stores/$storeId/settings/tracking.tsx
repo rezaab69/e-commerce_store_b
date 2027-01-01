@@ -51,11 +51,11 @@ function TrackingPage(): JSX.Element {
   const describeError = useDescribeError('admin.settings.tracking.errors');
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="flex flex-1 flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {settings.isPending ? (
           <LoadingState label={tForm('loading')}>
-            <Skeleton className="h-64 w-full max-w-3xl" />
+            <Skeleton className="h-64 w-full" />
           </LoadingState>
         ) : settings.isError ? (
           <LoadFailed
@@ -140,7 +140,7 @@ function Feeds({ store }: { readonly store: MeStore }): JSX.Element {
         : false,
   });
   return (
-    <div className="max-w-3xl">
+    <div>
       <Section title={t('title')} description={t('description')}>
         {feeds.isPending ? (
           <Skeleton className="h-24 w-full" />

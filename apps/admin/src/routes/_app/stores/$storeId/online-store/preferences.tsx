@@ -57,11 +57,11 @@ function Preferences(): JSX.Element {
   const { api } = Route.useRouteContext();
   const settings = useQuery(storefrontSettingsQuery(api, store.id));
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <PageHeader title={t('title')} description={t('description')} />
       {settings.isPending ? (
         <LoadingState label={t('loading')}>
-          <Skeleton className="h-64 w-full max-w-3xl" />
+          <Skeleton className="h-64 w-full" />
         </LoadingState>
       ) : settings.isError ? (
         <ListFailed error={settings.error} retry={() => void settings.refetch()} />
@@ -132,7 +132,7 @@ function PreferencesForm({ settings }: { readonly settings: Settings }): JSX.Ele
         id={FORM_ID}
         form={form}
         describeError={describeError}
-        className="max-w-3xl gap-6"
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
             const { password } = values;

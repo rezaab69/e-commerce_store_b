@@ -151,7 +151,7 @@ function Card({
       onClick={() => {
         if (refused === null) onChoose();
       }}
-      className="flex w-full flex-col gap-2 rounded-lg border border-border bg-surface-raised p-2 text-start text-sm hover:border-accent focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-60"
+      className="flex w-full flex-col gap-2 rounded-lg border border-border bg-surface-raised shadow-sm p-2 text-start text-sm hover:border-accent focus-visible:outline-2 focus-visible:outline-focus aria-disabled:opacity-60"
     >
       <Sketch pieces={pieces} />
       <span className="font-medium">{name}</span>

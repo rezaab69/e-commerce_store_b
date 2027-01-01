@@ -41,7 +41,7 @@ function MarketplaceAppPage(): JSX.Element {
     { label: t('support'), href: `mailto:${app.supportEmail}` },
   ];
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <PageHeader
         title={app.name}
         description={t('by', { developer: app.developer })}
@@ -49,7 +49,7 @@ function MarketplaceAppPage(): JSX.Element {
           <Link
             to="/stores/$storeId/marketplace"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('title')}
@@ -86,7 +86,7 @@ function MarketplaceAppPage(): JSX.Element {
         </p>
       </div>
       <section aria-labelledby="app-permissions" className="flex flex-col gap-2">
-        <h2 id="app-permissions" className="font-medium">
+        <h2 id="app-permissions" className="text-base font-semibold">
           {t('permissions')}
         </h2>
         <PermissionList permissions={app.permissions} />

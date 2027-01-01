@@ -48,7 +48,7 @@ function Locations(): JSX.Element {
   const formatters = useStoreFormatters();
   const locations = useQuery(locationsQuery(api, store.id));
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -56,7 +56,7 @@ function Locations(): JSX.Element {
           <Link
             to="/stores/$storeId/settings"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {tSettings('title')}

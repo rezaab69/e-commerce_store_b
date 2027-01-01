@@ -98,12 +98,13 @@ describe('signing in', () => {
 
 describe('the app shell', () => {
   it('opens the last store, with navigation for what the role may do', async () => {
-    const { router } = renderAdmin('/');
+    const { router, user } = renderAdmin('/');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
     expect(router.state.location.pathname).toBe(HOME);
     expect(screen.getByText('Welcome, Ada Lovelace.')).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(navigation).getByRole('button', { name: 'Pages of Settings' }));
     expect(within(navigation).getByRole('link', { name: 'General' })).toBeTruthy();
     expect(within(navigation).getByRole('link', { name: 'Staff & permissions' })).toBeTruthy();
     expect(screen.getByRole('main')).toBeTruthy();
@@ -151,10 +152,11 @@ describe('the app shell', () => {
 
   it('lets an Analyst read the settings, but offers no step they cannot take', async () => {
     const api = fakeApi({ getMe: () => Promise.resolve(analystMe()) });
-    const { router } = renderAdmin(HOME, api);
+    const { router, user } = renderAdmin(HOME, api);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(navigation).getByRole('button', { name: 'Pages of Settings' }));
     expect(within(navigation).getByRole('link', { name: 'General' })).toBeTruthy();
     expect(within(navigation).queryByRole('link', { name: 'Staff & permissions' })).toBeNull();
     // The guide says how far the store is; its steps are changes, and so is the launch.

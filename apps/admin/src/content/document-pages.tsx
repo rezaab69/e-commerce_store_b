@@ -29,7 +29,10 @@ function Loading(): JSX.Element {
 
 function Back({ label, ...link }: LinkProps & { readonly label: string }): JSX.Element {
   return (
-    <Link {...link} className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg">
+    <Link
+      {...link}
+      className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
+    >
       <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
       {label}
     </Link>

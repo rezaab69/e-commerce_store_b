@@ -61,7 +61,7 @@ export function ThemesPage({
   const published = themes.data?.data.find(({ role }) => role === 'published') ?? null;
   const domain = details.data?.primaryDomain ?? null;
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -80,8 +80,8 @@ export function ThemesPage({
       <LimitNotice api={api} store={store} entitlement="themes.max_instances" />
       {themes.isPending ? (
         <LoadingState label={t('loading')}>
-          <Skeleton className="h-24 w-full max-w-3xl" />
-          <Skeleton className="h-64 w-full max-w-3xl" />
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-64 w-full" />
         </LoadingState>
       ) : themes.isError ? (
         <ListFailed error={themes.error} retry={() => void themes.refetch()} />
@@ -111,17 +111,17 @@ function CurrentTheme({
   const t = useTranslations('admin.themes');
   const theme = useQuery(themeQuery(api, store.id, themeId));
   const [publishing, setPublishing] = useState(false);
-  if (theme.data === undefined) return <Skeleton className="h-24 w-full max-w-3xl" />;
+  if (theme.data === undefined) return <Skeleton className="h-24 w-full" />;
   const instance = theme.data;
   return (
     <section
       aria-labelledby="current-theme"
-      className="flex max-w-3xl flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-col gap-1">
           <p className="text-sm text-fg-muted">{t('current')}</p>
-          <h2 id="current-theme" className="text-lg font-semibold">
+          <h2 id="current-theme" className="text-base font-semibold">
             {instance.name}
           </h2>
           <p className="text-sm text-fg-muted">
@@ -200,7 +200,7 @@ function ThemeSettingsSection({
   if (settings.isPending || answer.isPending || manifest === undefined) {
     return (
       <LoadingState label={t('loadingSettings')}>
-        <Skeleton className="h-64 w-full max-w-3xl" />
+        <Skeleton className="h-64 w-full" />
       </LoadingState>
     );
   }
@@ -316,7 +316,7 @@ function ThemeSettingsForm({
   };
 
   return (
-    <section aria-labelledby="theme-settings-title" className="flex max-w-3xl flex-col gap-4">
+    <section aria-labelledby="theme-settings-title" className="flex flex-col gap-4">
       <UnsavedChanges when={dirty && !save.isPending} />
       <div>
         <h2 id="theme-settings-title" className="text-base font-semibold">

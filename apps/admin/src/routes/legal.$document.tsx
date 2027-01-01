@@ -31,7 +31,7 @@ function LegalPage(): JSX.Element {
       <div className="flex w-full max-w-2xl flex-col gap-8">
         <article className="flex flex-col gap-6">
           <header className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold">{text.title}</h1>
+            <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{text.title}</h1>
             <p className="text-sm text-fg-muted">
               {t('version', { date: versionDate(format, LEGAL_VERSIONS[document]) })}
             </p>
@@ -40,7 +40,7 @@ function LegalPage(): JSX.Element {
           </header>
           {text.sections.map(({ heading, paragraphs }) => (
             <section key={heading} className="flex flex-col gap-2">
-              <h2 className="text-lg font-semibold">{heading}</h2>
+              <h2 className="text-base font-semibold">{heading}</h2>
               {paragraphs.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}

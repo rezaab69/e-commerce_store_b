@@ -41,7 +41,7 @@ function AnalyticsPage(): JSX.Element {
         <PageHeader title={t('title')} description={t('description')} />
         {today === null ? null : (
           <>
-            <search className="flex flex-wrap items-end gap-3">
+            <search className="flex flex-wrap items-center gap-2">
               <DateRangeFilter
                 search={search}
                 today={today}

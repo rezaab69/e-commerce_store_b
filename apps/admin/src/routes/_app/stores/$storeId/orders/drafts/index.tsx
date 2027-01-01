@@ -86,7 +86,7 @@ function Drafts(): JSX.Element {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t('title')} description={t('description')} actions={create} />
-      <search className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-wrap items-center gap-2">
         <SearchBox
           label={t('search')}
           value={search.q ?? ''}
@@ -203,6 +203,7 @@ function DraftTable({ drafts }: { readonly drafts: readonly Draft[] }): JSX.Elem
       data={drafts}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['total']}
       caption={t('title')}
       onOpenRow={({ id }) => {
         void navigate({

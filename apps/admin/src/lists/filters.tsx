@@ -9,8 +9,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@sb/ui';
-import { XIcon } from 'lucide-react';
-import { type JSX, useEffect, useEffectEvent, useId, useState } from 'react';
+import { SearchIcon, XIcon } from 'lucide-react';
+import { type JSX, type ReactNode, useEffect, useEffectEvent, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { useDebounced } from './use-debounced.ts';
@@ -43,17 +43,50 @@ export function SearchBox({
     search(settled.trim());
   }, [settled]);
   return (
-    <div className="flex min-w-48 flex-1 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <div className="relative min-w-52 flex-1">
+      <Label htmlFor={id} className="sr-only">
+        {label}
+      </Label>
+      <SearchIcon
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 start-3 my-auto size-4 text-fg-muted"
+      />
       <Input
         id={id}
         type="search"
+        className="ps-9"
+        // Repeats the label, which is read out and not shown.
+        placeholder={label}
         value={text}
         autoComplete="off"
         onChange={(event) => {
           setText(event.target.value);
         }}
       />
+    </div>
+  );
+}
+
+/** The look of a control inside a `FilterField`, which has the border and the focus ring. */
+export const IN_FIELD =
+  'h-full w-auto min-w-0 flex-1 rounded-[inherit] border-0 bg-transparent ps-1.5 font-medium shadow-none hover:border-0 focus-visible:ring-0 pointer-coarse:h-full';
+
+/** A filter on one line: its label and its control in one frame. */
+export function FilterField({
+  id,
+  label,
+  children,
+}: {
+  readonly id: string;
+  readonly label: string;
+  readonly children: ReactNode;
+}): JSX.Element {
+  return (
+    <div className="flex h-9 max-w-full min-w-0 items-center rounded-md border border-border-strong bg-surface transition-[border-color,box-shadow] duration-(--sb-duration-fast) hover:border-fg-muted has-focus-visible:border-accent has-focus-visible:ring-3 has-focus-visible:ring-accent/25 pointer-coarse:h-11 max-sm:w-full">
+      <Label htmlFor={id} className="shrink-0 ps-3 font-normal text-fg-muted">
+        {label}
+      </Label>
+      {children}
     </div>
   );
 }
@@ -74,15 +107,14 @@ export function ChoiceFilter<V extends string>({
 }): JSX.Element {
   const id = useId();
   return (
-    <div className="flex min-w-40 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <FilterField id={id} label={label}>
       <Select
         value={value ?? ANY}
         onValueChange={(next) => {
           onChange(next === ANY ? undefined : (next as V));
         }}
       >
-        <SelectTrigger id={id}>
+        <SelectTrigger id={id} className={IN_FIELD}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -94,7 +126,7 @@ export function ChoiceFilter<V extends string>({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </FilterField>
   );
 }
 
@@ -118,7 +150,7 @@ export function FilterChips({
         <li key={filter.key}>
           <button
             type="button"
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border-strong bg-surface-raised px-3 text-sm hover:bg-surface-sunken pointer-coarse:min-h-11"
+            className="inline-flex min-h-8 items-center gap-1 rounded-full bg-accent-soft px-3 text-xs font-medium text-on-accent-soft transition-colors duration-(--sb-duration-fast) hover:bg-accent hover:text-on-accent pointer-coarse:min-h-11"
             aria-label={t('removeFilter', { filter: filter.label })}
             onClick={filter.onRemove}
           >

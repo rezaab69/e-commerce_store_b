@@ -58,7 +58,7 @@ export function SetupGuide({
   if (readiness.isPending) {
     return (
       <LoadingState label={t('loading')}>
-        <Skeleton className="h-64 w-full max-w-2xl" />
+        <Skeleton className="h-64 w-full" />
       </LoadingState>
     );
   }
@@ -92,20 +92,22 @@ function Guide({
   return (
     <section
       aria-labelledby="setup-guide"
-      className="flex max-w-2xl flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-5 shadow-sm"
     >
-      <div className="flex flex-col gap-2">
-        <h2 id="setup-guide" className="text-lg font-semibold">
-          {t('title')}
-        </h2>
-        <p id="setup-progress" className="text-sm text-fg-muted">
-          {t('progress', { done, total: ORDER.length })}
-        </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="setup-guide" className="text-base font-semibold">
+            {t('title')}
+          </h2>
+          <p id="setup-progress" className="text-fg-muted tabular-nums">
+            {t('progress', { done, total: ORDER.length })}
+          </p>
+        </div>
         <progress
           value={done}
           max={ORDER.length}
           aria-labelledby="setup-progress"
-          className="h-2 w-full accent-accent"
+          className="w-full"
         />
       </div>
       <ol className="flex flex-col divide-y divide-border">
@@ -117,7 +119,7 @@ function Guide({
               {isPassed ? (
                 <CheckCircle2Icon aria-hidden className="size-5 text-success" />
               ) : (
-                <CircleIcon aria-hidden className="size-5 text-fg-muted" />
+                <CircleIcon aria-hidden className="size-5 text-border-strong" />
               )}
               <div className="flex min-w-48 flex-1 flex-col gap-0.5">
                 <p className="flex flex-wrap items-center gap-2 font-medium">
@@ -128,7 +130,7 @@ function Guide({
                 <p className="text-sm text-fg-muted">{t(`steps.${step}.description`)}</p>
               </div>
               {can(store, permission) ? (
-                <Button asChild variant={isPassed ? 'ghost' : 'secondary'}>
+                <Button asChild size="sm" variant={isPassed ? 'ghost' : 'secondary'}>
                   <Link to={to} params={{ storeId: store.id }}>
                     {t(`steps.${step}.action`)}
                   </Link>
@@ -241,10 +243,10 @@ function SampleData({
   return (
     <section
       aria-labelledby="sample-data"
-      className="flex max-w-2xl flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-5 shadow-sm"
     >
       <div className="flex min-w-48 flex-1 flex-col gap-0.5">
-        <h2 id="sample-data" className="font-medium">
+        <h2 id="sample-data" className="text-base font-semibold">
           {t(has ? 'hasTitle' : 'title')}
         </h2>
         <p className="text-sm text-fg-muted">

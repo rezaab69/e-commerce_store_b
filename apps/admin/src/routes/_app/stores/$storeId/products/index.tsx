@@ -253,8 +253,8 @@ function Products(): JSX.Element {
           }}
         />
       )}
-      <search className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchBox
             label={t('search')}
             value={search.q ?? ''}
@@ -477,6 +477,7 @@ function ProductTable({
       data={products}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['variantCount', 'priceRange']}
       caption={t('title')}
       {...(can(store, 'products:write')
         ? {

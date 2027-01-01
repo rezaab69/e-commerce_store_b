@@ -12,7 +12,6 @@ import {
   dataTableColumns,
   EmptyState,
   Input,
-  Label,
   LoadingState,
   PageHeader,
   Pagination,
@@ -20,7 +19,7 @@ import {
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ReceiptTextIcon } from 'lucide-react';
+import { ReceiptTextIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type JSX, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -33,6 +32,8 @@ import {
   type ActiveFilter,
   ChoiceFilter,
   FilterChips,
+  FilterField,
+  IN_FIELD,
   SearchBox,
 } from '../../../../../lists/filters.tsx';
 import { SavedViews } from '../../../../../lists/saved-views.tsx';
@@ -108,6 +109,8 @@ function Orders(): JSX.Element {
   const dated = search.from !== undefined || search.to !== undefined;
   const status = search.status ?? 'open';
   const [exporting, setExporting] = useState(false);
+  // The filters needed now and then; in sight from the start when one of them is at work.
+  const [showsMore, setShowsMore] = useState(dated || search.tag !== undefined);
   // What both the list and its export narrow the orders to.
   const narrowed = {
     ...(search.q === undefined ? {} : { q: search.q }),
@@ -212,8 +215,8 @@ function Orders(): JSX.Element {
         open={exporting}
         onOpenChange={setExporting}
       />
-      <search className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchBox
             label={t('search')}
             value={search.q ?? ''}
@@ -254,31 +257,6 @@ function Orders(): JSX.Element {
               filter({ fulfillment });
             }}
           />
-        </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <SearchBox
-            label={t('tag')}
-            value={search.tag ?? ''}
-            onSearch={(tag) => {
-              filter({ tag: tag === '' ? undefined : tag });
-            }}
-          />
-          <DayFilter
-            label={t('from')}
-            value={search.from}
-            max={search.to}
-            onChange={(day) => {
-              filter({ from: day });
-            }}
-          />
-          <DayFilter
-            label={t('to')}
-            value={search.to}
-            min={search.from}
-            onChange={(day) => {
-              filter({ to: day });
-            }}
-          />
           <ChoiceFilter
             label={t('sort')}
             value={search.sort ?? '-placedAt'}
@@ -287,7 +265,44 @@ function Orders(): JSX.Element {
               filter({ sort: sort === '-placedAt' ? undefined : sort });
             }}
           />
+          <Button
+            variant="secondary"
+            aria-expanded={showsMore}
+            onClick={() => {
+              setShowsMore(!showsMore);
+            }}
+          >
+            <SlidersHorizontalIcon aria-hidden />
+            {tLists('moreFilters')}
+          </Button>
         </div>
+        {showsMore ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchBox
+              label={t('tag')}
+              value={search.tag ?? ''}
+              onSearch={(tag) => {
+                filter({ tag: tag === '' ? undefined : tag });
+              }}
+            />
+            <DayFilter
+              label={t('from')}
+              value={search.from}
+              max={search.to}
+              onChange={(day) => {
+                filter({ from: day });
+              }}
+            />
+            <DayFilter
+              label={t('to')}
+              value={search.to}
+              min={search.from}
+              onChange={(day) => {
+                filter({ to: day });
+              }}
+            />
+          </div>
+        ) : null}
         <FilterChips filters={active} />
         <SavedViews
           api={api}
@@ -368,10 +383,10 @@ function DayFilter({
 }): JSX.Element {
   const id = useId();
   return (
-    <div className="flex min-w-36 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <FilterField id={id} label={label}>
       <Input
         id={id}
+        className={IN_FIELD}
         type="date"
         value={value ?? ''}
         min={min}
@@ -380,7 +395,7 @@ function DayFilter({
           onChange(event.target.value === '' ? undefined : event.target.value);
         }}
       />
-    </div>
+    </FilterField>
   );
 }
 
@@ -455,6 +470,7 @@ function OrderTable({ orders }: { readonly orders: readonly OrderSummary[] }): J
       data={orders}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['total']}
       caption={t('title')}
       onOpenRow={(order) => {
         void navigate({

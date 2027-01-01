@@ -37,7 +37,7 @@ function PlanPage(): JSX.Element {
   const usage = useQuery(usageQuery(api, store.id));
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="flex max-w-3xl flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {can(store, 'billing:manage') ? (
           <BillingSections

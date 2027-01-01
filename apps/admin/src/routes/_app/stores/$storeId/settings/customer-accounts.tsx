@@ -50,7 +50,7 @@ function CustomerAccounts({ store }: { readonly store: MeStore }): JSX.Element {
   const describeFailure = useDescribeFailure();
   const settings = useQuery(customerAccountsQuery(api, store.id));
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -58,7 +58,7 @@ function CustomerAccounts({ store }: { readonly store: MeStore }): JSX.Element {
           <Link
             to="/stores/$storeId/settings"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -67,7 +67,7 @@ function CustomerAccounts({ store }: { readonly store: MeStore }): JSX.Element {
       />
       {settings.isPending ? (
         <LoadingState label={t('loading')}>
-          <Skeleton className="h-32 w-full max-w-3xl" />
+          <Skeleton className="h-32 w-full" />
         </LoadingState>
       ) : settings.isError ? (
         <Banner
@@ -146,7 +146,7 @@ function CustomerAccountsForm({
         id={FORM_ID}
         form={form}
         describeError={describeError}
-        className="max-w-3xl gap-6"
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((body) => {
             save.mutate(body);

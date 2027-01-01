@@ -1,6 +1,6 @@
 // A period of whole days in the store's time zone (ANL-001, DSC-006): the last days, as merchants ask
 // for them most, or two days of their own.
-import { Input, Label } from '@sb/ui';
+import { Input } from '@sb/ui';
 import { type JSX, useId } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -11,7 +11,7 @@ import {
   LAST_DAYS,
   rangeOfSearch,
 } from './date-range-search.ts';
-import { ChoiceFilter } from './filters.tsx';
+import { ChoiceFilter, FilterField, IN_FIELD } from './filters.tsx';
 
 const CUSTOM = 'custom';
 
@@ -29,10 +29,10 @@ export function DateRangeFilter({
   const range = rangeOfSearch(search, today);
   const isCustom = search.from !== undefined && search.to !== undefined;
   const day = (field: 'from' | 'to') => (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={`${id}-${field}`}>{t(field)}</Label>
+    <FilterField id={`${id}-${field}`} label={t(field)}>
       <Input
         id={`${id}-${field}`}
+        className={IN_FIELD}
         type="date"
         value={range[field]}
         max={field === 'from' ? range.to : today}
@@ -44,7 +44,7 @@ export function DateRangeFilter({
           }
         }}
       />
-    </div>
+    </FilterField>
   );
   return (
     <>

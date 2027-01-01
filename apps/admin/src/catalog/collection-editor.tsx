@@ -207,7 +207,7 @@ export function CollectionEditor({
           <Link
             to="/stores/$storeId/collections"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -626,7 +626,7 @@ function ManualProducts({
       {list.length === 0 ? (
         <p className="text-sm text-fg-muted">{t('empty')}</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ol className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
           {list.map((product, index) => (
             <li key={product.id} className="flex items-center gap-3 px-3 py-2">
               <span className="w-8 text-sm text-fg-muted tabular-nums">{index + 1}</span>

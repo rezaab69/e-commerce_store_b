@@ -3,6 +3,7 @@
 import {
   Badge,
   Button,
+  cn,
   Drawer,
   DrawerContent,
   DrawerTitle,
@@ -23,19 +24,24 @@ import {
   ChevronsUpDownIcon,
   LogOutIcon,
   MenuIcon,
+  MonitorIcon,
+  MoonIcon,
   PlusIcon,
+  SearchIcon,
   ShieldCheckIcon,
   StoreIcon,
-  UserIcon,
+  SunIcon,
 } from 'lucide-react';
-import { type JSX, type ReactNode, useState } from 'react';
+import { type JSX, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
+import { Brand } from '../components/brand.tsx';
 import { LanguageSwitch } from '../components/language-switch.tsx';
 import { AnnouncementBar } from '../announcements/announcement-bar.tsx';
 import { HelpMenu } from '../help/help-menu.tsx';
-import { visibleNavigation, type VisibleEntry } from './navigation.ts';
+import { APPEARANCES, setAppearance, useAppearance } from './appearance.ts';
+import { NavigationList } from './navigation-list.tsx';
 import { useSignOut } from './use-sign-out.ts';
 
 export interface AppShellProps {
@@ -51,18 +57,30 @@ export function canCreateStores(me: Me): boolean {
   return me.organizations.some(({ role }) => role === 'owner' || role === 'admin');
 }
 
+const CommandPalette = lazy(async () => {
+  const { CommandPalette: Palette } = await import('./command-palette.tsx');
+  return { default: Palette };
+});
+
 export function AppShell({ api, me, store, children }: AppShellProps): JSX.Element {
   const t = useTranslations('admin.shell');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // The bar over a visit of platform staff keeps the top of the screen (P7-WP4).
+  const isVisit = (me.support ?? null) !== null;
   return (
     <div className="flex min-h-dvh flex-col">
       <a
         href="#main"
-        className="sr-only rounded-md bg-surface-raised px-3 py-2 focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50"
+        className="sr-only rounded-md bg-surface-raised px-3 py-2 shadow-md focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50"
       >
         {t('skipToContent')}
       </a>
-      <header className="flex min-h-14 flex-wrap items-center gap-2 border-b border-border px-2 py-2 md:px-4">
+      <header
+        className={cn(
+          'z-30 flex min-h-14 flex-wrap items-center gap-2 border-b border-border bg-surface px-2 py-2 md:px-4',
+          !isVisit && 'md:sticky md:top-0',
+        )}
+      >
         {store === null ? null : (
           <Drawer open={drawerOpen} onOpenChange={setDrawerOpen}>
             <DrawerTrigger asChild>
@@ -72,39 +90,104 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
               </Button>
             </DrawerTrigger>
             <DrawerContent closeLabel={t('closeNavigation')} aria-describedby={undefined}>
-              <DrawerTitle className="text-base font-semibold">{store.name}</DrawerTitle>
-              <Navigation
-                store={store}
-                onNavigate={() => {
-                  setDrawerOpen(false);
-                }}
-              />
+              <DrawerTitle className="truncate pe-10 text-base font-semibold">
+                {store.name}
+              </DrawerTitle>
+              <nav aria-label={t('mainNavigation')} className="flex flex-1 flex-col">
+                <NavigationList
+                  store={store}
+                  onNavigate={() => {
+                    setDrawerOpen(false);
+                  }}
+                />
+              </nav>
             </DrawerContent>
           </Drawer>
         )}
-        <p className="hidden px-2 text-base font-semibold sm:block">{t('productName')}</p>
+        <div className="hidden pe-2 sm:block md:ps-1">
+          <Brand nameClassName="hidden lg:inline" />
+        </div>
         <StoreSwitcher me={me} store={store} />
         {store === null ? null : <PaymentMode api={api} storeId={store.id} />}
-        <div className="ms-auto flex items-center gap-2">
+        {store === null ? null : <Search api={api} store={store} />}
+        <div className={cn('flex items-center gap-1', store === null && 'ms-auto')}>
           {import.meta.env.DEV ? <LanguageSwitch /> : null}
           <HelpMenu />
           <UserMenu api={api} me={me} />
         </div>
       </header>
-      <AnnouncementBar api={api} />
       <div className="flex flex-1">
         {store === null ? null : (
           <nav
             aria-label={t('mainNavigation')}
-            className="hidden w-56 shrink-0 border-e border-border p-3 md:block"
+            className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto border-e border-border px-3 py-4 md:flex"
           >
             <NavigationList store={store} />
           </nav>
         )}
-        <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col p-4 md:p-6">
-          {children}
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <AnnouncementBar api={api} />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col p-4 pb-10 outline-none md:p-8"
+          >
+            {children}
+          </main>
+        </div>
       </div>
+    </div>
+  );
+}
+
+const isApple = (): boolean => /Mac|iPhone|iPad/u.test(navigator.userAgent);
+
+/** Opens the search from the top bar, or by Ctrl K and ⌘ K from wherever the focus is. */
+function Search({ api, store }: { readonly api: AdminApi; readonly store: MeStore }): JSX.Element {
+  const t = useTranslations('admin.palette');
+  const [isOpen, setIsOpen] = useState(false);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey)) return;
+      if (event.defaultPrevented || event.altKey || event.shiftKey) return;
+      event.preventDefault();
+      setIsOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+  return (
+    <div className="ms-auto flex justify-center md:mx-auto md:w-full md:max-w-md md:flex-1 md:px-2">
+      <button
+        type="button"
+        aria-keyshortcuts="Control+K Meta+K"
+        className="inline-flex size-9 items-center justify-center gap-2.5 rounded-md text-sm text-fg-muted transition-colors duration-(--sb-duration-fast) hover:bg-surface-sunken hover:text-fg md:w-full md:justify-start md:border md:border-border md:bg-canvas md:px-3 pointer-coarse:size-11 md:pointer-coarse:w-full"
+        onClick={() => {
+          setIsOpen(true);
+        }}
+      >
+        <SearchIcon aria-hidden className="size-4 shrink-0" />
+        <span className="sr-only md:not-sr-only">{t('open')}</span>
+        <kbd
+          aria-hidden
+          className="ms-auto hidden rounded-sm border border-border bg-surface px-1.5 py-0.5 font-sans text-xs md:inline"
+        >
+          {isApple() ? '⌘ K' : 'Ctrl K'}
+        </kbd>
+      </button>
+      {isOpen ? (
+        <Suspense>
+          <CommandPalette
+            api={api}
+            store={store}
+            onClose={() => {
+              setIsOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }
@@ -127,79 +210,6 @@ function PaymentMode({
   );
 }
 
-/** The navigation in the drawer, a landmark of its own with the same name. */
-function Navigation({
-  store,
-  onNavigate,
-}: {
-  readonly store: MeStore;
-  readonly onNavigate: () => void;
-}): JSX.Element {
-  const t = useTranslations('admin.shell');
-  return (
-    <nav aria-label={t('mainNavigation')}>
-      <NavigationList store={store} onNavigate={onNavigate} />
-    </nav>
-  );
-}
-
-const LINK_CLASSES =
-  'flex items-center justify-between gap-2 rounded-md px-3 py-2 text-sm hover:bg-surface-sunken pointer-coarse:min-h-11 data-[status=active]:bg-surface-sunken data-[status=active]:font-semibold';
-
-function NavigationList({
-  store,
-  onNavigate,
-}: {
-  readonly store: MeStore;
-  readonly onNavigate?: () => void;
-}): JSX.Element {
-  return (
-    <ul className="flex flex-col gap-1">
-      {visibleNavigation(store).map((entry) => (
-        <NavigationItem key={entry.to} entry={entry} storeId={store.id} onNavigate={onNavigate} />
-      ))}
-    </ul>
-  );
-}
-
-function NavigationItem({
-  entry,
-  storeId,
-  onNavigate,
-}: {
-  readonly entry: VisibleEntry;
-  readonly storeId: string;
-  readonly onNavigate: (() => void) | undefined;
-}): JSX.Element {
-  const t = useTranslations('admin.navigation');
-  return (
-    <li>
-      <Link
-        to={entry.to}
-        params={{ storeId }}
-        activeOptions={{ exact: true }}
-        className={LINK_CLASSES}
-        onClick={onNavigate}
-      >
-        <span>{t(entry.label)}</span>
-        {entry.locked ? <Badge tone="accent">{t('upgrade')}</Badge> : null}
-      </Link>
-      {entry.children.length === 0 ? null : (
-        <ul className="ms-3 mt-1 flex flex-col gap-1 border-s border-border ps-2">
-          {entry.children.map((child) => (
-            <NavigationItem
-              key={child.to}
-              entry={child}
-              storeId={storeId}
-              onNavigate={onNavigate}
-            />
-          ))}
-        </ul>
-      )}
-    </li>
-  );
-}
-
 /** Switches between the user's stores (TEN-003), and creates another. */
 function StoreSwitcher({
   me,
@@ -214,9 +224,9 @@ function StoreSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="secondary" className="max-w-[60vw] justify-between sm:max-w-64">
-          <StoreIcon aria-hidden />
+          <StoreIcon aria-hidden className="text-fg-muted" />
           <span className="truncate">{store?.name ?? t('chooseStore')}</span>
-          <ChevronsUpDownIcon aria-hidden />
+          <ChevronsUpDownIcon aria-hidden className="text-fg-muted" />
           <span className="sr-only">{t('switchStore')}</span>
         </Button>
       </DropdownMenuTrigger>
@@ -250,7 +260,55 @@ function StoreSwitcher({
   );
 }
 
-/** The signed-in user, and signing out (IDN-002). */
+/** The first letters of the first and the last name, whole also where one takes two code units. */
+function initialsOf(name: string): string {
+  const words = name.trim().split(/\s+/u);
+  const chosen = words.length > 1 ? [words[0], words.at(-1)] : words;
+  return chosen
+    .map((word) => /^./u.exec(word ?? '')?.[0] ?? '')
+    .join('')
+    .toLocaleUpperCase();
+}
+
+const APPEARANCE_ICONS = { light: SunIcon, dark: MoonIcon, system: MonitorIcon } as const;
+
+/** Light, dark, or as the device is; kept in this browser. */
+function AppearanceChoice(): JSX.Element {
+  const t = useTranslations('admin.shell.appearance');
+  const appearance = useAppearance();
+  return (
+    <>
+      <DropdownMenuLabel>{t('title')}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup
+        aria-label={t('title')}
+        value={appearance}
+        onValueChange={(value) => {
+          const chosen = APPEARANCES.find((each) => each === value);
+          if (chosen !== undefined) setAppearance(chosen);
+        }}
+      >
+        {APPEARANCES.map((each) => {
+          const Icon = APPEARANCE_ICONS[each];
+          return (
+            <DropdownMenuRadioItem
+              key={each}
+              value={each}
+              // The menu stays open, so that the choice is seen and can be changed again.
+              onSelect={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <Icon aria-hidden />
+              {t(each)}
+            </DropdownMenuRadioItem>
+          );
+        })}
+      </DropdownMenuRadioGroup>
+    </>
+  );
+}
+
+/** The signed-in user, the look of the admin, and signing out (IDN-002). */
 function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX.Element {
   const t = useTranslations('admin.shell');
   const version = useQuery(versionQuery(api));
@@ -258,8 +316,13 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon">
-          <UserIcon aria-hidden />
+        <Button variant="ghost" size="icon" className="rounded-full">
+          <span
+            aria-hidden
+            className="flex size-8 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-on-accent-soft"
+          >
+            {initialsOf(me.user.name)}
+          </span>
           <span className="sr-only">{t('userMenu', { name: me.user.name })}</span>
         </Button>
       </DropdownMenuTrigger>
@@ -268,6 +331,8 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
           <span className="text-sm font-semibold text-fg">{me.user.name}</span>
           <span>{me.user.email}</span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <AppearanceChoice />
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           {/* A visit of platform staff opens a store, not an account. */}

@@ -489,7 +489,7 @@ function PlanCard({
   const isCurrent = isRunning && subscription.interval === interval && subscription.next === null;
   const price = interval === 'month' ? plan.priceMonthly : plan.priceAnnual;
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{plan.name}</h3>
         {isCurrent ? <Badge tone="success">{t('plans.current')}</Badge> : null}

@@ -53,7 +53,7 @@ function Catalog(): JSX.Element {
     },
   });
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title={t('catalog.title')}
         description={t('addThemeDescription')}
@@ -61,7 +61,7 @@ function Catalog(): JSX.Element {
           <Link
             to="/stores/$storeId/online-store/themes"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('title')}

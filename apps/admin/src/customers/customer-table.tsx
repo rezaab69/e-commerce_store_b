@@ -80,6 +80,7 @@ export function CustomerTable({
       data={customers}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['ordersCount', 'totalSpent']}
       caption={subscribers ? t('subscribersTitle') : t('title')}
       onOpenRow={(customer) => {
         void navigate({

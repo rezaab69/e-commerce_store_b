@@ -9,7 +9,7 @@ import type { MeStore } from '../api.ts';
 export function NeedsMfa({ store }: { readonly store: MeStore }): JSX.Element {
   const t = useTranslations('admin.needsMfa');
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
       <PageHeader title={t('title')} />
       <Banner
         tone="warning"

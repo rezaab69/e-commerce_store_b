@@ -72,7 +72,7 @@ function Taxes(): JSX.Element {
   const settings = useQuery(taxSettingsQuery(api, store.id));
   const editable = can(store, 'settings:write');
   return (
-    <div className="flex max-w-4xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}

@@ -239,7 +239,7 @@ function Wizard({
       <Form
         form={form}
         describeError={describeError}
-        className="rounded-lg border border-border bg-surface-raised p-4 md:p-6"
+        className="rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5"
         onSubmit={(event) => {
           if (step < STEPS.length - 1) {
             event.preventDefault();
@@ -251,7 +251,7 @@ function Wizard({
           })(event);
         }}
       >
-        <h2 className="text-lg font-semibold">{t(`steps.${STEP_KEYS[step] ?? 'name'}`)}</h2>
+        <h2 className="text-base font-semibold">{t(`steps.${STEP_KEYS[step] ?? 'name'}`)}</h2>
         {step === 0 ? (
           <>
             {organizations.length > 1 && development === undefined ? (

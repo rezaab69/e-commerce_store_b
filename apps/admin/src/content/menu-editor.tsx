@@ -229,7 +229,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
           <Link
             to="/stores/$storeId/content/menus"
             params={{ storeId }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -293,14 +293,14 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
       {editable ? null : <Banner title={t('readOnly')} />}
       <form
         id={FORM_ID}
-        className="flex max-w-3xl flex-col gap-6"
+        className="mx-auto flex w-full max-w-4xl flex-col gap-6"
         onSubmit={(event) => {
           event.preventDefault();
           if (canSave) save.mutate(null);
         }}
       >
         <fieldset disabled={!editable || save.isPending} className="contents">
-          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4">
+          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-title`}>{t('fields.title')}</Label>
               <Input
@@ -332,7 +332,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
           </section>
           <section
             aria-labelledby={`${id}-items`}
-            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4"
+            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id={`${id}-items`} className="text-base font-semibold">

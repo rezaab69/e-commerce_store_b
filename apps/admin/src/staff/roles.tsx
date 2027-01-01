@@ -71,13 +71,13 @@ export function OwnRoles({
   return (
     <section aria-labelledby="staff-roles" className="flex flex-col gap-3">
       <div className="flex flex-col gap-1">
-        <h2 id="staff-roles" className="text-lg font-semibold">
+        <h2 id="staff-roles" className="text-base font-semibold">
           {t('title')}
         </h2>
         <p className="text-sm text-fg-muted">{t('description')}</p>
       </div>
       {own.length === 0 ? null : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
           {own.map((role) => (
             <li key={role.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
               <div className="flex min-w-0 flex-col gap-2">

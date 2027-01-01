@@ -40,7 +40,7 @@ describe('Analytics → Dashboard (ANL-001, P6.4.3)', () => {
     expect(screen.getByText('25% less than before')).toBeTruthy();
     expect(screen.getAllByText('3%')).toHaveLength(2);
     // No visits before, and so no rate either.
-    expect(screen.getAllByText('Nothing before to compare with')).toHaveLength(2);
+    expect(screen.getAllByText('No earlier data')).toHaveLength(2);
   });
 
   it('draws each day, and says it by arrow key and as a table', async () => {
