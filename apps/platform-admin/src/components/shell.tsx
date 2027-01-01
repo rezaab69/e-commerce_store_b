@@ -67,8 +67,8 @@ export function Shell({
       >
         {t('skipToContent')}
       </a>
-      <header className="flex min-h-14 flex-wrap items-center gap-3 border-b border-border px-4 py-2">
-        <p className="font-semibold">{t('productName')}</p>
+      <header className="z-30 flex min-h-14 flex-wrap items-center gap-3 border-b border-border bg-surface px-4 py-2 md:sticky md:top-0">
+        <p className="text-base font-semibold tracking-tight">{t('productName')}</p>
         <Badge tone="accent">{t(`roles.${session.role}`)}</Badge>
         <p className="ms-auto text-sm text-fg-muted">{session.user.email}</p>
         <Button
@@ -85,7 +85,7 @@ export function Shell({
       <div className="flex flex-1 flex-col md:flex-row">
         <nav
           aria-label={t('navigation')}
-          className="border-b border-border p-3 md:w-52 md:shrink-0 md:border-e md:border-b-0"
+          className="border-b border-border p-3 md:sticky md:top-14 md:h-[calc(100dvh-3.5rem)] md:w-56 md:shrink-0 md:overflow-y-auto md:border-e md:border-b-0 md:py-4"
         >
           <ul className="flex flex-wrap gap-1 md:flex-col">
             {PAGES.filter(({ route }) => mayCall(session.role, route)).map(({ label, to }) => (
@@ -93,7 +93,7 @@ export function Shell({
                 <Link
                   to={to}
                   activeOptions={{ exact: to === '/', includeSearch: false }}
-                  className="block rounded-md px-3 py-2 text-sm hover:bg-surface-sunken data-[status=active]:bg-surface-sunken data-[status=active]:font-semibold"
+                  className="flex min-h-9 items-center rounded-md px-3 py-1.5 font-medium text-fg-muted transition-colors duration-(--sb-duration-fast) hover:bg-surface-sunken hover:text-fg data-[status=active]:bg-surface-raised data-[status=active]:font-semibold data-[status=active]:text-fg data-[status=active]:shadow-sm pointer-coarse:min-h-11"
                 >
                   {t(`pages.${label}`)}
                 </Link>
@@ -101,7 +101,11 @@ export function Shell({
             ))}
           </ul>
         </nav>
-        <main id="main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col gap-4 p-4 md:p-6">
+        <main
+          id="main"
+          tabIndex={-1}
+          className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 p-4 pb-10 outline-none md:p-8"
+        >
           {children}
         </main>
       </div>
