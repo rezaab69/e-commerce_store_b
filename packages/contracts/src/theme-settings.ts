@@ -183,8 +183,11 @@ const instance = {
   /** What the merchant calls it, instead of the theme's name for its type. */
   name: z.string().optional(),
   disabled: z.boolean().optional(),
+  locked: z.boolean().optional(),
   /** What differs from the theme's defaults. */
   settings: z.record(z.string(), z.unknown()).optional(),
+  /** Its own look (ADR-031), as the theme SDK describes it. */
+  style: z.record(z.string(), z.unknown()).optional(),
 };
 
 /** A template document (storefront §5), as the visual editor reads it. */

@@ -27,8 +27,15 @@ export const THEME_INSTANCE_ROLES = ['published', 'draft'] as const;
 /** The longest name of a theme instance. */
 export const THEME_INSTANCE_NAME_MAX = 120;
 
-/** `publish`: what a publish made the theme; `autosave`: what restoring another revision replaced. */
+/**
+ * `publish`: what a publish made the theme; `autosave`: what restoring another revision replaced;
+ * `manual`: a version somebody saved under a name (P5-WP11).
+ */
 export const THEME_REVISION_KIND_VALUES = ['publish', 'autosave', 'manual'] as const;
+
+/** The longest name of a saved version, and how many a theme may have. */
+export const THEME_REVISION_LABEL_MAX = 80;
+export const THEME_VERSIONS_MAX = 100;
 
 /** How many days a preview link may be valid. */
 export const PREVIEW_LINK_DAYS_MAX = 30;
@@ -268,7 +275,7 @@ export const ThemeRevision = z
     kind: z.enum(THEME_REVISION_KIND_VALUES).meta({
       description:
         '`publish`: the theme as it was published. `autosave`: unpublished changes that restoring ' +
-        'another revision replaced.',
+        'another revision replaced. `manual`: a version saved under a name, its `label`.',
     }),
     label: z.string().nullable(),
     createdBy: z
@@ -779,6 +786,32 @@ export const listThemeRevisions = defineRoute({
   responses: { 200: ThemeRevisionList, 401: Problem, 403: Problem, 404: Problem, 422: Problem },
 });
 
+export const createThemeRevision = defineRoute({
+  operationId: 'createThemeRevision',
+  surface: 'admin',
+  method: 'POST',
+  path: `${ONE_THEME_PATH}/revisions`,
+  summary: 'Save a version of a theme',
+  description:
+    'Keeps the theme as it is now, its unpublished changes included, under a name, to be restored ' +
+    `later. A theme has at most ${String(THEME_VERSIONS_MAX)} saved versions: 409.`,
+  tags,
+  permission: 'themes:write',
+  audit: 'theme.version_saved',
+  params: instanceParams,
+  body: z
+    .strictObject({ label: z.string().trim().min(1).max(THEME_REVISION_LABEL_MAX) })
+    .meta({ id: 'CreateThemeRevisionRequest' }),
+  responses: {
+    201: ThemeRevision,
+    401: Problem,
+    403: Problem,
+    404: Problem,
+    409: Problem,
+    422: Problem,
+  },
+});
+
 export const restoreThemeRevision = defineRoute({
   operationId: 'restoreThemeRevision',
   surface: 'admin',
@@ -891,6 +924,7 @@ export const THEME_ROUTES = Object.freeze([
   duplicateTheme,
   prepareThemeUpdate,
   listThemeRevisions,
+  createThemeRevision,
   restoreThemeRevision,
   listPreviewLinks,
   createPreviewLink,

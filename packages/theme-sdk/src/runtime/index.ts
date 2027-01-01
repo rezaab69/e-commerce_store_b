@@ -39,6 +39,15 @@ export {
 } from '../client/shopper-form.ts';
 export { createStorefrontClient, type StorefrontApi } from './api-client.ts';
 export { matchRoute, type NamedResource, pathSegments, type RouteMatch } from './routes.ts';
+export {
+  elementCss,
+  elementSelector,
+  STYLE_ATTRIBUTE,
+  type StyledElement,
+  styleDefinitions,
+  styleKey,
+  WAITING_ATTRIBUTE,
+} from './element-css.ts';
 export { styleSettings, styleValue, styleVariables, variableName } from './style-variables.ts';
 export { loadSection, type SectionLoadInput, trustedHtml } from './sections.ts';
 export {

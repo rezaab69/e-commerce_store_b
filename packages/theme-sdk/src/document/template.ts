@@ -71,9 +71,18 @@ const instanceName = z.string().trim().min(1).max(INSTANCE_NAME_MAX);
 const instanceKey = z.string().regex(INSTANCE_KEY);
 const storedSettings = z.record(z.string(), z.unknown());
 
+/** What only the platform reads of an instance, whatever its theme (ADR-031). */
+const platformMembers = {
+  /** How it looks beyond its settings (`element-style.ts`), checked by the validator. */
+  style: z.record(z.string(), z.unknown()).optional(),
+  /** The editor changes, moves and removes it only once it is unlocked. */
+  locked: z.boolean().optional(),
+};
+
 const blockInstance = z.strictObject({
   type: z.string().min(1),
   name: instanceName.optional(),
+  ...platformMembers,
   settings: storedSettings.optional(),
   disabled: z.boolean().optional(),
 });
@@ -81,6 +90,7 @@ const blockInstance = z.strictObject({
 const sectionInstance = z.strictObject({
   type: z.string().min(1),
   name: instanceName.optional(),
+  ...platformMembers,
   settings: storedSettings.optional(),
   blocks: z.record(instanceKey, blockInstance).optional(),
   blockOrder: z.array(z.string()).optional(),

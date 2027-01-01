@@ -7,8 +7,9 @@ import type { z } from 'zod';
 
 import { hasSources } from '../sources.ts';
 import { checkValue, type ValueContext } from '../values.ts';
+import { type StyleContext, styleIssues } from './element-style.ts';
 import { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
-import type { SettingsManifest, ThemeManifest } from './manifest.ts';
+import { type SettingsManifest, styleContextOf, type ThemeManifest } from './manifest.ts';
 import {
   type TemplateDocument,
   templateDocumentSchema,
@@ -132,6 +133,20 @@ function settingsIssues(
   });
 }
 
+/** Every problem of the style an instance stores. */
+function instanceStyleIssues(
+  base: readonly (string | number)[],
+  style: Readonly<Record<string, unknown>> | undefined,
+  context: StyleContext,
+): TemplateIssue[] {
+  if (style === undefined) return [];
+  return styleIssues(style, context).map(({ path, problem }) => ({
+    path: pointer(...base, 'style', ...path),
+    code: problem.code,
+    ...(problem.params === undefined ? {} : { params: problem.params }),
+  }));
+}
+
 /** Whether a section with these `templates` may go in a template type or section group. */
 export function placeAllows(templates: readonly string[] | null, place: string): boolean {
   if (templates === null) return !place.startsWith('group.');
@@ -162,6 +177,7 @@ export function validateTemplate(
     colorSchemes: manifest.colorSchemes,
     sources: hasSources(place),
   };
+  const styles = styleContextOf(manifest);
   const sectionKeys = Object.keys(document.sections);
   const issues: TemplateIssue[] = orderIssues([], 'order', document.order, sectionKeys);
 
@@ -210,6 +226,8 @@ export function validateTemplate(
       ),
     );
 
+    issues.push(...instanceStyleIssues(base, section.style, styles));
+
     const blocks = section.blocks ?? {};
     const blockKeys = Object.keys(blocks);
     issues.push(...orderIssues(base, 'blockOrder', section.blockOrder ?? [], blockKeys));
@@ -257,6 +275,7 @@ export function validateTemplate(
           block.settings ?? {},
           context,
         ),
+        ...instanceStyleIssues(blockBase, block.style, styles),
       );
     }
   }

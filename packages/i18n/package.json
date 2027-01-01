@@ -9,6 +9,7 @@
     ".": "./src/index.ts",
     "./help": "./src/help.ts",
     "./legal": "./src/legal.ts",
+    "./messages/en": "./src/messages/en.json",
     "./messages/fa": "./src/messages/fa.json",
     "./pseudo": "./src/pseudo.ts",
     "./translations": "./src/translations.ts"

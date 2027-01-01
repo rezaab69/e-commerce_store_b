@@ -68,6 +68,8 @@ export const ID_PREFIXES = Object.freeze({
   themeInstance: 'thi',
   /** A state of a theme kept in its history (`tenant.theme_revisions`). */
   themeRevision: 'trev',
+  /** Sections kept to be used again (`tenant.saved_sections`). */
+  savedSection: 'ssec',
   /** A link that shows an unpublished theme (`tenant.preview_links`). */
   previewLink: 'pvl',
   /** An app's listing that a partner sent for review (`platform.app_submissions`). */

@@ -16,6 +16,7 @@ import { COLLECTION_ROUTES } from './collections.ts';
 import { CUSTOMER_ROUTES, EMAIL_PREFERENCE_ROUTES, SHOPPER_ACCOUNT_ROUTES } from './customers.ts';
 import { DRAFT_ORDER_ROUTES } from './draft-orders.ts';
 import { DISCOUNT_ROUTES } from './discounts.ts';
+import { SAVED_SECTION_ROUTES } from './saved-sections.ts';
 import { SAVED_VIEW_ROUTES } from './saved-views.ts';
 import { INVENTORY_ROUTES } from './inventory.ts';
 import { INVOICE_SETTINGS_ROUTES, ORDER_DOCUMENT_ROUTES } from './invoices.ts';
@@ -110,6 +111,7 @@ export const ROUTE_CONTRACTS: readonly RouteContract[] = Object.freeze([
   ...TAX_ROUTES,
   ...DISCOUNT_ROUTES,
   ...SAVED_VIEW_ROUTES,
+  ...SAVED_SECTION_ROUTES,
   ...PAYMENT_ROUTES,
   ...ORDER_ROUTES,
   ...ORDER_DOCUMENT_ROUTES,

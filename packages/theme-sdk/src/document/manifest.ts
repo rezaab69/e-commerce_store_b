@@ -6,6 +6,7 @@ import { err, ok, type Result } from '@sb/core';
 import type { AnySectionDefinition, BlockDefinition, ThemeInput } from '../definitions.ts';
 import type { SettingDescriptor, SettingsSchema } from '../settings.ts';
 import { checkValue, type ValueContext } from '../values.ts';
+import type { StyleContext } from './element-style.ts';
 import { DEFAULT_TEMPLATE_LIMITS } from './limits.ts';
 import { SECTION_GROUPS, type SectionCategory, TEMPLATE_TYPES } from './template.ts';
 
@@ -341,6 +342,15 @@ export function buildManifest(
     blocks,
     migrations,
   });
+}
+
+/** What the styles of a theme's elements may name: its color settings. */
+export function styleContextOf({ settings }: Pick<ThemeManifest, 'settings'>): StyleContext {
+  return {
+    themeColors: Object.entries(settings).flatMap(([key, { kind }]) =>
+      kind === 'color' ? [key] : [],
+    ),
+  };
 }
 
 /** The manifest as the file a theme's build writes: stable, readable JSON. */

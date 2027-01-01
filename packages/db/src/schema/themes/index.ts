@@ -255,6 +255,28 @@ export const themeRevisions = tenantTable(
 );
 
 /**
+ * Sections kept under a name, to be put into any page of the store's themes (P5-WP11; THM-018).
+ * Using one copies it, so nothing refers to a row.
+ */
+export const savedSections = tenantTable(
+  'saved_sections',
+  {
+    name: text().notNull(),
+    /** The theme they were made in, whose section types they name. */
+    themeSlug: text().notNull(),
+    /** Section instances as a template document holds them, in order. */
+    sections: jsonb().notNull(),
+    /** The user who saved it; users live in the control plane, so no foreign key. */
+    createdBy: uuid(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex('saved_sections_store_id_name_key').on(table.storeId, sql`lower(${table.name})`),
+    check('saved_sections_sections_check', sql`jsonb_typeof(sections) = 'array'`),
+  ],
+);
+
+/**
  * A link that shows an instance with its unpublished changes to whoever has it (THM-011), until it
  * expires or is revoked.
  */
