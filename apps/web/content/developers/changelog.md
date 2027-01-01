@@ -2,6 +2,12 @@
 
 What changed in the APIs and the SDK, the newest first.
 
+## 1 January 2027
+
+- **New:** sections and blocks in a theme's templates may have `style`, the look a merchant gave one element, and `locked`. Themes need no change for it. See [Themes](themes).
+- **New:** `/admin/v1/stores/{storeId}/saved-sections`, sections kept under a name to be used again.
+- **New:** `POST /admin/v1/stores/{storeId}/themes/{themeId}/revisions` keeps the state of a theme as a named version.
+
 ## 31 December 2026
 
 - **New:** lists of products in the Storefront API have `secondImage`, `options` and `variants`, so that a card can offer sizes and colors. `variants` is empty for a product with more than 100.

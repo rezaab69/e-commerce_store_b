@@ -194,6 +194,34 @@ Rules:
 11. **Two kinds of migration.** Documents carry `schemaVersion`; an upgrade from an older format is applied before validation. A theme's major version may change its schemas: its `migrations` map stored instances from one major to the next, and the result is validated before it is stored (§13).
 12. **Custom data in a setting (CAT-010, P6-WP8).** In a `product` or `collection` template, a setting of a section or block may store `{ "metafield": "<key>" }` instead of a value: it shows what the page's product or collection holds in that field, or its default. Text shows text, numbers, dates and addresses, in the words of the store's language; rich text shows rich or plain text; numbers, switches, colors, images, links and videos show the type of their own. Anywhere else, and for other kinds of setting, validation answers `source_not_allowed`. Only fields the merchant shows to shoppers can be read. A value the setting could not hold, such as a number out of its bounds, shows the default; longer text is shown whole. The editor offers the fields that fit beside each setting.
 
+### 5.1 The look of one element
+
+Since P5-WP11 ([ADR-031](../adr/0031-elements-have-a-look-of-their-own.md)) a section or a block may carry, beside its settings:
+
+```json
+{
+  "type": "image-banner",
+  "locked": true,
+  "style": {
+    "base": { "minHeight": "480px", "backgroundColor": "theme:colorAccent" },
+    "mobile": { "minHeight": "320px" },
+    "hover": { "opacity": 90 },
+    "parts": { "@headings": { "mobile": { "fontSize": "28px" } } },
+    "animation": { "name": "rise", "duration": 600, "delay": 0 },
+    "transition": 200,
+    "css": "& a { text-underline-offset: 4px }"
+  }
+}
+```
+
+- **Properties** are those of `STYLE_GROUPS` in `@sb/theme-sdk/document`: layout, spacing, typography, background, border, effects and media, with logical sides. Each has a kind and bounds; validation answers a JSON Pointer to what is wrong, as for settings.
+- **States** apply in the order `base`, `tablet` (up to 1023 px), `mobile` (up to 767 px), `hover` (only where there is a pointer that can hover).
+- **Parts** are `@headings`, `@text`, `@buttons`, `@images`, `@cards`, or the key of a setting that the theme marks as `editable`; at most 30.
+- **`css`** is at most 5,000 characters, checked as the store's custom CSS is; `&` stands for the element.
+- **`locked`** is for the editor. The API does not enforce it: it protects from mistakes, not from people.
+- **Rendering** (`runtime/element-css.ts`): a `<style>` for each element that has a look, in the frame of its section, with selectors on `data-sb-style` and the block's attribute. They count for more than a theme's classes; the store's custom CSS can still be stronger. A page without styles has neither. Images of a background are resolved with the page's other images.
+- **Animations** are CSS and run as the page loads. `Entrances`, which only pages with an animation load, holds back what is out of sight until it is scrolled to. Without scripts, or with `prefers-reduced-motion`, everything is simply there.
+
 ## 6. Rendering pipeline
 
 1. **Resolve the store.** The storefront's request-interception layer (`proxy.ts` in Next.js 16) normalizes the host and looks it up in the cached host map. Unknown hosts get a platform 404. Non-primary hosts redirect to the primary domain. Every redirect starts with the address shoppers use (`STORES_SCHEME`, `STORES_PORT`), never with the scheme and port the server itself listens on, which are its own behind the edge.
@@ -360,13 +388,15 @@ The checkout and the order page (P4-WP7, `apps/storefront/src/shopper/checkout.t
 | Editor shell | Admin | Layout, top bar, device switcher, publish controls |
 | Document store | Admin | Normalized working copy of settings and templates, selection, dirty state, history |
 | Structure tree | Admin | Sections and blocks; add, remove, duplicate, hide, reorder |
-| Inspector | Admin | Schema-driven form for the selected element; the same form generator as the theme settings screen from P3 |
+| Inspector | Admin | Schema-driven form for the selected element; the same form generator as the theme settings screen from P3. Beside it, its look and its animation (§5.1, P5-WP11) |
+| Canvas | Admin, over the preview | A toolbar, handles for width, height and position, and the grip that moves the selected element (P5-WP11) |
+| Section library | Admin | The theme's sections and presets by category with search, and the store's saved sections (P5-WP11) |
 | Preview frame | Admin | Hosts the storefront in draft mode; owns the bridge |
 | Bridge runtime | Storefront, draft mode only | Selection outlines, click-to-select, applying instant patches, refreshing |
 
 ### 12.2 Bridge protocol
 
-Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin and window on both sides. Version 1 is in `@sb/contracts/editor-bridge` (P5-WP1; `patch`, `set-theme-vars` and `section-error` since P5-WP3).
+Messages are exchanged with `postMessage`, carry a protocol version, and are accepted only from the expected origin and window on both sides. Version 1 is in `@sb/contracts/editor-bridge` (P5-WP1; `patch`, `set-theme-vars` and `section-error` since P5-WP3; the last nine since P5-WP11).
 
 | Direction | Message | Purpose |
 | --- | --- | --- |
@@ -379,6 +409,15 @@ Messages are exchanged with `postMessage`, carry a protocol version, and are acc
 | Editor → preview | `navigate` | Show another page |
 | Preview → editor | `navigated` | The preview moved to another page; the editor switches template context |
 | Preview → editor | `section-error` | The sections of the page that failed to render, sent when they change |
+| Editor → preview | `style` | Show the look of an element before it is saved |
+| Editor → preview | `replay` | Play an element's animation again |
+| Preview → editor | `geometry` | Where the selected element is, how wide 100% is for it, the direction of its text and the settings it marks |
+| Preview → editor | `edit-asked` | A text was double-clicked; the editor decides whether it may be written in place |
+| Editor → preview | `edit` | Let a text be written in place, with its stored value |
+| Preview → editor | `edited` | What was written |
+| Editor → preview | `drag-over`, `drag-end` | Where the pointer drags an element, and that it stopped |
+| Preview → editor | `drop-place` | Where the element would go, which the preview also marks |
+| Preview → editor | `key` | One of the editor's keys was pressed in the preview |
 
 How version 1 behaves:
 
@@ -390,6 +429,9 @@ How version 1 behaves:
 - **`patch`** names a section or block, a setting, its new value (the default when nothing is stored) and whether it is text or formatted text. The preview writes it into the elements of that section or block marked with the setting, never as raw HTML: formatted text is built anew from the elements, attributes and links that stored rich text may hold (`@sb/contracts/rich-text`, which the API sanitizes with too). Of attributes, only marked `data-*` ones are written.
 - **`set-theme-vars`** carries settings by key. The preview turns them into variables by its own theme's schema, with the checks that the server's rendering applies, in a stylesheet above the page's own.
 - **No greeting.** A page that loads without a `ready` is not one of the preview: another site, the checkout and account pages, which refuse every frame, or an expired preview. The editor says so and offers the home page.
+- **Editing on the page (P5-WP11).** The preview measures and marks; it never decides. The canvas is drawn by the admin over the frame, so a theme cannot cover it, and pointers that drag are captured there, so nothing is lost when they cross into the frame. What the preview answers is checked again: a place to drop is one the structure's operations allow, and a text is a setting that the theme's schema has.
+- **Several elements.** `selected` says whether a key was held to add to the selection; `select` names the others, which get an outline of their own.
+- **Writing in place** is for plain texts that the theme marks as `editable` and that show a value of their own; formatted text is edited in its field. Pasting keeps the words only. Escape goes back.
 - **Not in a frame** the bridge does nothing. Live pages do not load it.
 
 ### 12.3 How a change becomes visible
@@ -417,8 +459,8 @@ Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/
 - **Publish** copies the working copy over the published instance in one database transaction, records a revision, emits `theme.published`, and removes the working copy. Publishing a different theme from the library swaps the `published` role in one transaction.
 - Since P3-WP2 the Admin API does this: a working copy starts with its instance's settings, templates and their versions, so a client's `ETag` stays valid across its creation, and the instance's settings and templates are read and written through it from then on. Every publish takes a per-store advisory lock first, so publishes of a store happen one after another, then locks the published row and the instance it publishes; an edit locks what it writes for share, so a publish waits for the edits in flight, and an edit that finds its working copy published meanwhile answers `409`. Publishing a draft that has a working copy (a theme that was published and edited, then replaced) publishes the working copy's state.
 - **What publishing changes** is asked of the API (`GET /themes/{id}/changes`, P5-WP4) and shown before it is confirmed: the settings, and for each template the sections added, removed, changed and put in another order. The same answer lists what keeps the theme from being published. Publishing checks all of it again.
-- **Revisions** are snapshots of the settings and every template, taken at each publish. The first publish of the published instance also keeps the state before it, which nobody published, so that a store can go back to how it began. Restoring a revision loads it into the working copy, or into the draft itself, for review; it goes live only when published. The unpublished state it replaces is kept as an `autosave` revision, unless the newest revision already holds it, so restoring loses nothing and does not ask. A template that the revision does not know stays. Restoring what is published already leaves no working copy. Snapshots on demand (`manual`) have no use yet.
-- **Undo and redo** operate on the session's patch history (bounded to 100 changes) and flow through the same save and preview path. Since P5-WP4 they have buttons and the usual keys (Ctrl or ⌘ with Z, with Shift or Y to redo), except while a text field has focus, whose own typing the browser undoes, and inside the preview frame, whose keys the admin does not see. Undoing a change of another page shows that page. Publishing keeps the history; discarding and restoring start it anew.
+- **Revisions** are snapshots of the settings and every template, taken at each publish. The first publish of the published instance also keeps the state before it, which nobody published, so that a store can go back to how it began. Restoring a revision loads it into the working copy, or into the draft itself, for review; it goes live only when published. The unpublished state it replaces is kept as an `autosave` revision, unless the newest revision already holds it, so restoring loses nothing and does not ask. A template that the revision does not know stays. Restoring what is published already leaves no working copy. **Named versions** (`manual`, THM-019, P5-WP11) are taken on demand, at most 100 for a theme, and are restored like the others.
+- **Undo and redo** operate on the session's patch history (bounded to 100 changes) and flow through the same save and preview path. Since P5-WP4 they have buttons and the usual keys (Ctrl or ⌘ with Z, with Shift or Y to redo), except while a text field has focus, whose own typing the browser undoes. Inside the preview the page passes on the editor's keys since P5-WP11. Undoing a change of another page shows that page. Publishing keeps the history; discarding and restoring start it anew.
 
 ### 12.5 Concurrency and permissions
 
@@ -429,7 +471,11 @@ Since P5-WP2 structural changes are saved at once, without a delay (`apps/admin/
 ### 12.6 Guardrails
 
 - The "add section" catalog only offers what the schema allows at that position; limits are enforced in the UI and on the server. The operations are in `@sb/theme-sdk/document` beside the validator (`structure.ts`, P5-WP2), and a test applies random series of them to show that the validator accepts what they make and rejects what they refuse. Each preset of a section is one choice of the catalog; a section without presets is one choice, with its defaults. A choice at its limit stays in the menu with the reason.
-- Sections stay in their template or group, and blocks in their section.
+- Dragging and the keys keep sections in their template or group. A block may move to another section that accepts its type (P5-WP11); cutting and pasting also reaches other pages.
+- **The clipboard** is the browser's storage for the store, so that it reaches other pages and tabs. What is pasted is checked against the theme like anything else: settings the theme does not know, and blocks it does not accept, are refused with the reason.
+- **Saved sections** (THM-018) are copies. Changing one page changes no other, and deleting a saved section leaves the pages as they are.
+- **What is locked** cannot be changed, moved or removed, nor can anything in it, until it is unlocked (`packages/theme-sdk/src/document/structure.ts`).
+- **Handles have keys:** arrows change a width, height or position by one step, with Shift by ten. Dragging is one change in the history.
 - Color pairs below WCAG AA contrast show a warning in the picker (§4).
 - A section that the preview cannot show is marked in the structure and in the inspector (P5-WP3).
 - Publishing is blocked while any template is invalid; the editor lists the problems and links to them.
