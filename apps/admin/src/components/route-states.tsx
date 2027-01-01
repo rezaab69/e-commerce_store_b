@@ -23,7 +23,7 @@ export function RouteError({ error, reset }: ErrorComponentProps): JSX.Element {
   const requestId = error instanceof ApiError ? error.requestId : null;
   return (
     <section role="alert" className="flex flex-col items-start gap-3 p-4 md:p-6">
-      <h1 className="text-xl font-semibold">{t('unexpectedTitle')}</h1>
+      <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{t('unexpectedTitle')}</h1>
       <p className="text-fg-muted">
         {error instanceof ApiError && error.kind === 'network'
           ? t('networkDescription')
@@ -54,7 +54,7 @@ export function NotFound(): JSX.Element {
   return (
     <section className="flex flex-col items-start gap-3 p-4 md:p-6">
       <SearchXIcon aria-hidden className="size-8 text-fg-muted" />
-      <h1 className="text-xl font-semibold">{t('notFoundTitle')}</h1>
+      <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{t('notFoundTitle')}</h1>
       <p className="text-fg-muted">{t('notFoundDescription')}</p>
       <Button asChild variant="secondary">
         <Link to="/">{t('goHome')}</Link>
@@ -69,7 +69,7 @@ export function NoAccess(): JSX.Element {
   return (
     <section className="flex flex-col items-start gap-3">
       <LockIcon aria-hidden className="size-8 text-fg-muted" />
-      <h1 className="text-xl font-semibold">{t('noAccessTitle')}</h1>
+      <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{t('noAccessTitle')}</h1>
       <p className="max-w-prose text-fg-muted">{t('noAccessDescription')}</p>
       <Button asChild variant="secondary">
         <Link to="/">{t('goHome')}</Link>

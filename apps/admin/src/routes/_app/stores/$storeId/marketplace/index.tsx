@@ -49,7 +49,7 @@ function MarketplacePage(): JSX.Element {
     }),
   );
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -119,7 +119,7 @@ function MarketplacePage(): JSX.Element {
             {apps.data.data.map((app) => (
               <li
                 key={app.appId}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised p-4 text-sm"
+                className="flex flex-col gap-2 rounded-lg border border-border bg-surface-raised shadow-sm p-4 text-sm"
               >
                 <h2 className="text-base font-semibold break-words">
                   <Link

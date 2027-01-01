@@ -31,7 +31,7 @@ function PoliciesScreen(): JSX.Element {
   const { api } = Route.useRouteContext();
   const policies = useQuery(policiesQuery(api, store.id));
   return (
-    <div className="flex max-w-3xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {policies.isPending ? (
         <LoadingState label={t('loading')}>
@@ -45,7 +45,7 @@ function PoliciesScreen(): JSX.Element {
           retry={() => void policies.refetch()}
         />
       ) : (
-        <ul className="divide-y divide-border rounded-lg border border-border bg-surface-raised">
+        <ul className="divide-y divide-border rounded-lg border border-border bg-surface-raised shadow-sm">
           {policies.data.data.map(({ type, isWritten, updatedAt }) => (
             <li key={type}>
               <Link

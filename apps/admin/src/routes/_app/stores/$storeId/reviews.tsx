@@ -93,7 +93,7 @@ function Reviews(): JSX.Element {
           ) : undefined
         }
       />
-      <search className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-wrap items-center gap-2">
         <SearchBox
           label={t('search')}
           value={q ?? ''}

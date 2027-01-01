@@ -65,7 +65,7 @@ function NotificationsPage(): JSX.Element {
   const seesOrders = can(store, 'orders:read');
   if (!seesSettings && !seesOrders) return <NoAccess />;
   return (
-    <div className="flex max-w-4xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {seesOrders ? <OwnPreferences /> : null}
       {seesSettings ? <Sender /> : null}

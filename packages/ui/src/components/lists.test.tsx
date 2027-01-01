@@ -98,6 +98,21 @@ describe('DataTable', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the figures of the columns named at the end, under their heading', () => {
+    render(
+      <DataTable
+        data={LAMPS}
+        columns={COLUMNS}
+        getRowId={({ id }) => id}
+        caption="Lamps"
+        endColumns={['price']}
+      />,
+    );
+    expect(screen.getByRole('columnheader', { name: 'Price' }).className).toContain('text-end');
+    expect(screen.getByRole('cell', { name: '90' }).className).toContain('text-end');
+    expect(screen.getByRole('cell', { name: 'Desk lamp' }).className).not.toContain('text-end');
+  });
+
   it('works without selection or row opening', () => {
     render(<DataTable data={[]} columns={COLUMNS} getRowId={({ id }) => id} caption="Lamps" />);
     expect(screen.queryByRole('checkbox')).toBeNull();

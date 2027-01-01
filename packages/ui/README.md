@@ -11,7 +11,7 @@ In the app's stylesheet, after Tailwind:
 @import '@sb/ui/styles.css';
 ```
 
-`styles.css` defines the design tokens as CSS variables (`--sb-color-*`, radii, shadows, durations) and maps them into Tailwind's theme. It is the Tailwind preset of this repository. Colors exist only as tokens, so `bg-accent`, `text-fg-muted` and `border-danger` exist and `bg-red-500` does not. Every color has a light and a dark value (`light-dark()`); `data-theme="dark"` on an ancestor selects the dark one. The stylesheet also tells Tailwind to scan this package's components (`@source`).
+`styles.css` defines the design tokens as CSS variables (`--sb-color-*`, radii, shadows, durations) and maps them into Tailwind's theme. It is the Tailwind preset of this repository. Colors exist only as tokens, so `bg-accent`, `text-fg-muted` and `border-danger` exist and `bg-red-500` does not. Every color has a light and a dark value (`light-dark()`); `data-theme="dark"` on an ancestor selects the dark one. Besides the full-strength colors there are soft pairs for larger areas and badges (`bg-success-soft text-on-success-soft`), and `canvas` for the page behind the cards. The stylesheet brings its fonts, Inter and Vazirmatn, as files the app serves itself. It also tells Tailwind to scan this package's components (`@source`).
 
 | Component | Notes |
 | --- | --- |
@@ -21,6 +21,8 @@ In the app's stylesheet, after Tailwind:
 | `Dialog` with `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | Traps and restores focus; `closeLabel` names the close button |
 | `ToastProvider`, `useToast` | `toast({ title, description?, tone? })`; announced to screen readers after `toastLabel` ("Notification"), in a region named by `regionLabel` (`{hotkey}` filled in); swipes towards the inline end |
 | `Table` with `TableHeader`, `TableBody`, `TableRow`, `TableHead`, `TableCell`, `TableCaption` | Semantic table; wide tables scroll inside their container |
+| `TableCard` | The card around a table that is the page's content, not a part of another card; `DataTable` brings its own |
+| `DataTable` | Rows with selection and opening; `endColumns` names the columns of figures, which align at the end |
 | `Skeleton` | Hidden from assistive technology; mark the loading region `aria-busy` |
 | `DirectionProvider` | Tells the components the text direction |
 | `cn` | Joins class names; the last of conflicting utilities wins |

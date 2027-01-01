@@ -70,7 +70,7 @@ function ReportPage(): JSX.Element {
             <Link
               to="/stores/$storeId/analytics/reports"
               params={{ storeId: store.id }}
-              className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+              className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
             >
               <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
               {t('back')}
@@ -80,7 +80,7 @@ function ReportPage(): JSX.Element {
         {store.entitlements['analytics.reports'] ? (
           today === null ? null : (
             <>
-              <search className="flex flex-wrap items-end gap-3">
+              <search className="flex flex-wrap items-center gap-2">
                 <DateRangeFilter
                   search={search}
                   today={today}

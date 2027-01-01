@@ -75,10 +75,10 @@ export function ThemeCards({
           <li key={theme.id}>
             <article
               aria-labelledby={`theme-${theme.id}`}
-              className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4"
+              className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
             >
               <Looks theme={theme} />
-              <h2 id={`theme-${theme.id}`} className="text-lg font-semibold">
+              <h2 id={`theme-${theme.id}`} className="text-base font-semibold">
                 {theme.name}
               </h2>
               <p className="flex-1 text-sm text-fg-muted">{theme.description}</p>

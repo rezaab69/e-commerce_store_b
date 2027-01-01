@@ -62,7 +62,7 @@ function AppsPage(): JSX.Element {
   );
   const hasCustom = apps.data?.data.some(({ kind }) => kind === 'custom') === true;
   return (
-    <div className="flex max-w-3xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -160,7 +160,7 @@ function InstalledApp({
   const format = useStoreFormatters();
   const when = (value: string) => format.dateTime(new Date(value), 'short');
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <div className="flex flex-col gap-1 text-sm">
         <h2 className="font-medium break-words">
           {app.name}

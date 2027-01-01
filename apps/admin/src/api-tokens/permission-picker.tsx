@@ -86,7 +86,7 @@ export function PermissionPicker<P extends Permission>({
           {error}
         </p>
       )}
-      <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border">
+      <div className="flex max-h-72 flex-col divide-y divide-border overflow-y-auto rounded-md border border-border bg-surface-raised">
         {areasOf(offered).map((area) => (
           <div
             key={area}

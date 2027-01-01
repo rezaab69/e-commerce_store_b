@@ -3,6 +3,7 @@ import {
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -31,26 +32,28 @@ export function Rows<T>({
 }): JSX.Element {
   if (rows.length === 0) return <EmptyState title={empty} />;
   return (
-    <Table>
-      <TableCaption className="sr-only">{caption}</TableCaption>
-      <TableHeader>
-        <TableRow>
-          {columns.map(({ name }) => (
-            <TableHead key={name} scope="col">
-              {name}
-            </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow key={rowKey(row)}>
-            {columns.map(({ cell, name }) => (
-              <TableCell key={name}>{cell(row)}</TableCell>
+    <TableCard>
+      <Table>
+        <TableCaption className="sr-only">{caption}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            {columns.map(({ name }) => (
+              <TableHead key={name} scope="col">
+                {name}
+              </TableHead>
             ))}
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={rowKey(row)}>
+              {columns.map(({ cell, name }) => (
+                <TableCell key={name}>{cell(row)}</TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableCard>
   );
 }

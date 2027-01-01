@@ -93,7 +93,7 @@ function Abandoned(): JSX.Element {
           ),
         })}
       />
-      <search className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-wrap items-center gap-2">
         <ChoiceFilter
           label={t('status')}
           value={search.status}
@@ -221,6 +221,7 @@ function CheckoutTable({ checkouts }: { readonly checkouts: readonly Checkout[] 
       data={checkouts}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['value']}
       caption={t('title')}
     />
   );

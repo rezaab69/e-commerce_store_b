@@ -5,19 +5,20 @@ import type { ComponentProps, JSX } from 'react';
 import { cn } from '../cn.ts';
 
 export const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors duration-(--sb-duration-fast) disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow] duration-(--sb-duration-fast) select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-on-accent hover:bg-accent-hover',
-        secondary: 'border border-border-strong bg-surface-raised text-fg hover:bg-surface-sunken',
-        ghost: 'text-fg hover:bg-surface-sunken',
-        danger: 'bg-danger text-on-danger hover:bg-danger-hover',
+        primary: 'bg-accent text-on-accent shadow-sm hover:bg-accent-hover',
+        secondary:
+          'border border-border bg-surface-raised text-fg shadow-sm hover:border-border-strong hover:bg-canvas active:bg-surface-sunken',
+        ghost: 'text-fg hover:bg-surface-sunken aria-expanded:bg-surface-sunken',
+        danger: 'bg-danger text-on-danger shadow-sm hover:bg-danger-hover',
       },
       // Touch targets are at least 44 px on touch screens (UX §10).
       size: {
-        md: 'h-9 px-4 pointer-coarse:h-11',
-        sm: 'h-8 px-3 text-xs pointer-coarse:h-11',
+        md: 'h-9 px-3.5 pointer-coarse:h-11',
+        sm: 'h-8 px-2.5 text-xs pointer-coarse:h-11',
         icon: 'size-9 pointer-coarse:size-11',
       },
     },

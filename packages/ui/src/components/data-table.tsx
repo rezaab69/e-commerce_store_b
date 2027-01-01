@@ -22,6 +22,7 @@ import {
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -29,6 +30,9 @@ import {
 } from './table.tsx';
 
 const features = tableFeatures({ rowSelectionFeature });
+
+/** Columns of figures: their heads and cells stand at the inline end, digit under digit. */
+const END = 'text-end tabular-nums';
 
 type DataTableFeatures = typeof features;
 
@@ -60,6 +64,8 @@ export interface DataTableProps<TData extends RowData> {
   readonly selection?: DataTableSelection<TData>;
   /** A click on a row, outside its controls, opens it. Keyboard users use the row's link. */
   readonly onOpenRow?: (row: TData) => void;
+  /** The columns, by id, that hold figures to compare down the column. */
+  readonly endColumns?: readonly string[];
   readonly className?: string;
 }
 
@@ -78,6 +84,7 @@ export function DataTable<TData extends RowData>({
   caption,
   selection,
   onOpenRow,
+  endColumns = [],
   className,
 }: DataTableProps<TData>): JSX.Element {
   const table = useTable({
@@ -96,67 +103,73 @@ export function DataTable<TData extends RowData>({
   const rows = table.getRowModel().rows;
   const onPage = rows.filter((row) => row.getIsSelected()).length;
   return (
-    <Table className={className}>
-      <TableCaption className="sr-only">{caption}</TableCaption>
-      <TableHeader>
-        {table.getHeaderGroups().map((group) => (
-          <TableRow key={group.id} className="hover:bg-transparent">
-            {selection === undefined ? null : (
-              <TableHead className="w-10">
-                <Checkbox
-                  aria-label={selection.pageLabel}
-                  checked={rows.length > 0 && onPage === rows.length}
-                  indeterminate={onPage > 0 && onPage < rows.length}
-                  disabled={rows.length === 0}
-                  onChange={table.getToggleAllPageRowsSelectedHandler()}
-                />
-              </TableHead>
-            )}
-            {group.headers.map((header) => (
-              <TableHead key={header.id} scope="col">
-                {header.isPlaceholder
-                  ? null
-                  : flexRender(header.column.columnDef.header, header.getContext())}
-              </TableHead>
-            ))}
-          </TableRow>
-        ))}
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => (
-          <TableRow
-            key={row.id}
-            data-state={row.getIsSelected() ? 'selected' : undefined}
-            className={cn(
-              'data-[state=selected]:bg-surface-sunken',
-              onOpenRow === undefined ? undefined : 'cursor-pointer',
-            )}
-            onClick={
-              onOpenRow === undefined
-                ? undefined
-                : (event) => {
-                    if (!fromControl(event)) onOpenRow(row.original);
-                  }
-            }
-          >
-            {selection === undefined ? null : (
-              <TableCell className="w-10">
-                <Checkbox
-                  aria-label={selection.rowLabel(row.original)}
-                  checked={row.getIsSelected()}
-                  onChange={row.getToggleSelectedHandler()}
-                />
-              </TableCell>
-            )}
-            {row.getAllCells().map((cell) => (
-              <TableCell key={cell.id}>
-                {flexRender(cell.column.columnDef.cell, cell.getContext())}
-              </TableCell>
-            ))}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <TableCard data-slot="data-table">
+      <Table className={className}>
+        <TableCaption className="sr-only">{caption}</TableCaption>
+        <TableHeader>
+          {table.getHeaderGroups().map((group) => (
+            <TableRow key={group.id} className="hover:bg-transparent">
+              {selection === undefined ? null : (
+                <TableHead className="w-10">
+                  <Checkbox
+                    aria-label={selection.pageLabel}
+                    checked={rows.length > 0 && onPage === rows.length}
+                    indeterminate={onPage > 0 && onPage < rows.length}
+                    disabled={rows.length === 0}
+                    onChange={table.getToggleAllPageRowsSelectedHandler()}
+                  />
+                </TableHead>
+              )}
+              {group.headers.map((header) => (
+                <TableHead
+                  key={header.id}
+                  scope="col"
+                  className={cn(endColumns.includes(header.column.id) && END)}
+                >
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(header.column.columnDef.header, header.getContext())}
+                </TableHead>
+              ))}
+            </TableRow>
+          ))}
+        </TableHeader>
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow
+              key={row.id}
+              data-state={row.getIsSelected() ? 'selected' : undefined}
+              className={cn(
+                'data-[state=selected]:bg-accent-soft/60',
+                onOpenRow === undefined ? undefined : 'cursor-pointer',
+              )}
+              onClick={
+                onOpenRow === undefined
+                  ? undefined
+                  : (event) => {
+                      if (!fromControl(event)) onOpenRow(row.original);
+                    }
+              }
+            >
+              {selection === undefined ? null : (
+                <TableCell className="w-10">
+                  <Checkbox
+                    aria-label={selection.rowLabel(row.original)}
+                    checked={row.getIsSelected()}
+                    onChange={row.getToggleSelectedHandler()}
+                  />
+                </TableCell>
+              )}
+              {row.getAllCells().map((cell) => (
+                <TableCell key={cell.id} className={cn(endColumns.includes(cell.column.id) && END)}>
+                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableCard>
   );
 }
 
@@ -183,12 +196,12 @@ export function Pagination({
 }: PaginationProps): JSX.Element | null {
   if (!hasPrevious && !hasNext) return null;
   return (
-    <nav aria-label={label} className="flex justify-center gap-2">
-      <Button variant="secondary" disabled={!hasPrevious} onClick={onPrevious}>
+    <nav aria-label={label} className="flex justify-end gap-2">
+      <Button variant="secondary" size="sm" disabled={!hasPrevious} onClick={onPrevious}>
         <ChevronLeftIcon aria-hidden className="rtl:rotate-180" />
         {previousLabel}
       </Button>
-      <Button variant="secondary" disabled={!hasNext} onClick={onNext}>
+      <Button variant="secondary" size="sm" disabled={!hasNext} onClick={onNext}>
         {nextLabel}
         <ChevronRightIcon aria-hidden className="rtl:rotate-180" />
       </Button>
@@ -215,7 +228,7 @@ export function BulkActionBar({
   return (
     <section
       aria-label={summary}
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-2 ps-4"
+      className="sticky top-16 z-20 flex animate-rise flex-wrap items-center gap-3 rounded-lg border border-accent/30 bg-accent-soft p-2 ps-4 text-on-accent-soft shadow-sm"
     >
       <p className="text-sm font-medium" role="status">
         {summary}

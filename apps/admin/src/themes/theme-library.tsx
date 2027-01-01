@@ -114,7 +114,7 @@ export function ThemeLibrary({
     setDialog(null);
   };
   return (
-    <section aria-labelledby="theme-library" className="flex max-w-3xl flex-col gap-3">
+    <section aria-labelledby="theme-library" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="theme-library" className="text-base font-semibold">
           {t('library')}
@@ -127,7 +127,7 @@ export function ThemeLibrary({
           </Button>
         ) : null}
       </div>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+      <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
         {themes.map((theme) => (
           <li key={theme.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
             <div>

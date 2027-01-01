@@ -49,7 +49,7 @@ function Domains(): JSX.Element {
   const { api } = Route.useRouteContext();
   const domains = useQuery(domainsQuery(api, store.id));
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       <PageHeader title={t('title')} description={t('description')} />
       {store.entitlements['domains.custom'] ? (
         <AddDomain />
@@ -218,10 +218,10 @@ function DomainCard({ domain }: { readonly domain: Domain }): JSX.Element {
   });
 
   return (
-    <li className="rounded-lg border border-border bg-surface-raised p-4">
+    <li className="rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <article aria-labelledby={heading} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={heading} dir="ltr" className="text-lg font-semibold break-all">
+          <h2 id={heading} dir="ltr" className="text-base font-semibold break-all">
             {domain.hostname}
           </h2>
           <Badge tone={TONES[condition]}>{t(`conditions.${condition}`)}</Badge>

@@ -243,7 +243,7 @@ function OwnAppCard({
   const t = useTranslations('admin.apps');
   const { name } = app;
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <div className="flex flex-col gap-1 text-sm">
         <h2 className="font-medium break-words">{name}</h2>
         <span className="text-fg-muted">

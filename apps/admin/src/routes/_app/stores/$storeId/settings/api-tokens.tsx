@@ -84,7 +84,7 @@ function ApiTokens(): JSX.Element {
   });
   const full = (tokens.data?.data.length ?? 0) >= API_TOKENS_MAX;
   return (
-    <div className="flex max-w-3xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -207,7 +207,7 @@ function TokenCard({
       : [t('previousWorks', { when: when(token.previousSecretExpiresAt) })]),
   ];
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <div className="flex flex-col gap-1 text-sm">
         <h2 className="font-medium break-words">
           {name} <bdi className="font-mono text-xs font-normal text-fg-muted">{`sbt_…${hint}`}</bdi>

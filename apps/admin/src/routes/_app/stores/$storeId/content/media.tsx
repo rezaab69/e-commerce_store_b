@@ -123,8 +123,8 @@ function MediaLibrary(): JSX.Element {
       <PageHeader title={t('title')} description={t('description')} actions={upload ?? null} />
       <LimitNotice api={api} store={store} entitlement="storage.max_bytes" />
       <UploadList uploads={uploads.uploads} />
-      <search className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <SearchBox
             label={t('search')}
             value={search.q ?? ''}

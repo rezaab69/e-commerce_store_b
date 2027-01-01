@@ -31,7 +31,7 @@ export function Checkbox({
       data-slot="checkbox"
       ref={inputRef}
       className={cn(
-        'size-4 shrink-0 cursor-pointer rounded-sm accent-accent disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-5',
+        'size-4 shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-5',
         className,
       )}
       {...props}

@@ -2,13 +2,13 @@ import {
   Button,
   EmptyState,
   Input,
-  Label,
   LoadingState,
   Pagination,
   Skeleton,
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -25,7 +25,7 @@ import { useBrowserName } from '../../../../../account/browser-name.ts';
 import { type AuditLogEntry, auditLogQuery, membersQuery } from '../../../../../api.ts';
 import { useAuditText } from '../../../../../audit/audit-text.ts';
 import { ExportDialog } from '../../../../../bulk/export-dialog.tsx';
-import { ChoiceFilter } from '../../../../../lists/filters.tsx';
+import { ChoiceFilter, FilterField, IN_FIELD } from '../../../../../lists/filters.tsx';
 import { ListFailed } from '../../../../../lists/list-failed.tsx';
 import {
   cursorSearchFields,
@@ -143,7 +143,7 @@ function AuditLog(): JSX.Element {
         open={exporting}
         onOpenChange={setExporting}
       />
-      <search className="flex flex-wrap items-end gap-3">
+      <search className="flex flex-wrap items-center gap-2">
         <ChoiceFilter
           label={t('person')}
           value={search.person}
@@ -241,10 +241,10 @@ function DayField({
 }): JSX.Element {
   const id = useId();
   return (
-    <div className="flex min-w-36 flex-col gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <FilterField id={id} label={label}>
       <Input
         id={id}
+        className={IN_FIELD}
         type="date"
         value={value ?? ''}
         min={min}
@@ -253,7 +253,7 @@ function DayField({
           onChange(event.target.value === '' ? undefined : event.target.value);
         }}
       />
-    </div>
+    </FilterField>
   );
 }
 
@@ -263,44 +263,46 @@ function Entries({ entries }: { readonly entries: readonly AuditLogEntry[] }): J
   const formatters = useStoreFormatters();
   const browserName = useBrowserName();
   return (
-    <Table>
-      <TableCaption className="sr-only">{t('title')}</TableCaption>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t('columns.when')}</TableHead>
-          <TableHead>{t('columns.who')}</TableHead>
-          <TableHead>{t('columns.what')}</TableHead>
-          <TableHead>{t('columns.where')}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {entries.map((entry) => (
-          <TableRow key={entry.id}>
-            <TableCell className="align-top whitespace-nowrap">
-              {formatters.dateTime(new Date(entry.occurredAt))}
-            </TableCell>
-            <TableCell className="align-top">
-              <bdi>{text.actor(entry.actor)}</bdi>
-            </TableCell>
-            <TableCell className="align-top">
-              <span className="font-medium">{text.action(entry.action)}</span>
-              <Details entry={entry} />
-            </TableCell>
-            <TableCell className="align-top text-sm">
-              {entry.ip === null && entry.userAgent === null ? (
-                '–'
-              ) : (
-                <>
-                  <bdi>{entry.ip ?? '–'}</bdi>
-                  <br />
-                  <span className="text-fg-muted">{browserName(entry.userAgent)}</span>
-                </>
-              )}
-            </TableCell>
+    <TableCard>
+      <Table>
+        <TableCaption className="sr-only">{t('title')}</TableCaption>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('columns.when')}</TableHead>
+            <TableHead>{t('columns.who')}</TableHead>
+            <TableHead>{t('columns.what')}</TableHead>
+            <TableHead>{t('columns.where')}</TableHead>
           </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+        </TableHeader>
+        <TableBody>
+          {entries.map((entry) => (
+            <TableRow key={entry.id}>
+              <TableCell className="align-top whitespace-nowrap">
+                {formatters.dateTime(new Date(entry.occurredAt))}
+              </TableCell>
+              <TableCell className="align-top">
+                <bdi>{text.actor(entry.actor)}</bdi>
+              </TableCell>
+              <TableCell className="align-top">
+                <span className="font-medium">{text.action(entry.action)}</span>
+                <Details entry={entry} />
+              </TableCell>
+              <TableCell className="align-top text-sm">
+                {entry.ip === null && entry.userAgent === null ? (
+                  '–'
+                ) : (
+                  <>
+                    <bdi>{entry.ip ?? '–'}</bdi>
+                    <br />
+                    <span className="text-fg-muted">{browserName(entry.userAgent)}</span>
+                  </>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableCard>
   );
 }
 

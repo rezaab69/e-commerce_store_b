@@ -57,7 +57,7 @@ function Welcome(): JSX.Element {
     },
   });
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <PageHeader title={t('title', { store: store.name })} description={t('description')} />
       <ThemeCards
         api={api}

@@ -60,7 +60,7 @@ function Payments(): JSX.Element {
   const { api } = Route.useRouteContext();
   const methods = useQuery(paymentMethodsQuery(api, store.id));
   return (
-    <div className="flex max-w-4xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {methods.isPending ? (
         <LoadingState label={t('loading')}>

@@ -5,7 +5,7 @@ import { cn } from '../cn.ts';
 
 /** The look shared by text fields and select triggers. */
 export const FIELD_CLASSES =
-  'h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg pointer-coarse:h-11 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger';
+  'h-9 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-sm text-fg transition-[border-color,box-shadow] duration-(--sb-duration-fast) outline-none hover:border-fg-muted focus-visible:border-accent focus-visible:ring-3 focus-visible:ring-accent/25 aria-invalid:focus-visible:ring-danger/25 pointer-coarse:h-11 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-danger';
 
 /** A single-line text field. Give it a `Label`; a placeholder is not a label. */
 export function Input({

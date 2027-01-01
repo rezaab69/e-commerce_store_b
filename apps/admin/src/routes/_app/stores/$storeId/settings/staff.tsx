@@ -20,6 +20,7 @@ import {
   Skeleton,
   Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -109,7 +110,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
       : members.data.data.length + invitations.data.data.length;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -117,7 +118,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
           <Link
             to="/stores/$storeId/settings"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -147,7 +148,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
         />
       ) : null}
       <section aria-labelledby="staff-members" className="flex flex-col gap-3">
-        <h2 id="staff-members" className="text-lg font-semibold">
+        <h2 id="staff-members" className="text-base font-semibold">
           {t('membersTitle')}
         </h2>
         {members.isPending ? (
@@ -165,7 +166,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
         )}
       </section>
       <section aria-labelledby="staff-invitations" className="flex flex-col gap-3">
-        <h2 id="staff-invitations" className="text-lg font-semibold">
+        <h2 id="staff-invitations" className="text-base font-semibold">
           {t('invitationsTitle')}
         </h2>
         {invitations.isPending ? (
@@ -219,67 +220,69 @@ function MembersTable({
   const [removing, setRemoving] = useState<Member | null>(null);
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('columns.person')}</TableHead>
-            <TableHead>{t('columns.role')}</TableHead>
-            <TableHead>{t('columns.joined')}</TableHead>
-            <TableHead>
-              <span className="sr-only">{t('columns.actions')}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {members.map((member) => {
-            // Only an owner with `store:transfer` changes or removes an owner (API design §5).
-            const manageable = member.role.key !== OWNER || can(store, 'store:transfer');
-            return (
-              <TableRow key={member.userId}>
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-medium">
-                      {member.userId === me?.user.id
-                        ? t('you', { name: member.name })
-                        : member.name}
-                    </span>
-                    <span className="text-fg-muted">{member.email}</span>
-                  </div>
-                </TableCell>
-                <TableCell>{member.role.name}</TableCell>
-                <TableCell>{format.date(new Date(member.joinedAt), 'medium')}</TableCell>
-                <TableCell>
-                  {manageable ? (
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={roles.length === 0}
-                        onClick={() => {
-                          setChanging(member);
-                        }}
-                      >
-                        {t('changeRole')}{' '}
-                        <span className="sr-only">{t('ofPerson', { name: member.name })}</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setRemoving(member);
-                        }}
-                      >
-                        {t('remove')}{' '}
-                        <span className="sr-only">{t('removeWho', { name: member.name })}</span>
-                      </Button>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('columns.person')}</TableHead>
+              <TableHead>{t('columns.role')}</TableHead>
+              <TableHead>{t('columns.joined')}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t('columns.actions')}</span>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {members.map((member) => {
+              // Only an owner with `store:transfer` changes or removes an owner (API design §5).
+              const manageable = member.role.key !== OWNER || can(store, 'store:transfer');
+              return (
+                <TableRow key={member.userId}>
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span className="font-medium">
+                        {member.userId === me?.user.id
+                          ? t('you', { name: member.name })
+                          : member.name}
+                      </span>
+                      <span className="text-fg-muted">{member.email}</span>
                     </div>
-                  ) : null}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+                  </TableCell>
+                  <TableCell>{member.role.name}</TableCell>
+                  <TableCell>{format.date(new Date(member.joinedAt), 'medium')}</TableCell>
+                  <TableCell>
+                    {manageable ? (
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          disabled={roles.length === 0}
+                          onClick={() => {
+                            setChanging(member);
+                          }}
+                        >
+                          {t('changeRole')}{' '}
+                          <span className="sr-only">{t('ofPerson', { name: member.name })}</span>
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setRemoving(member);
+                          }}
+                        >
+                          {t('remove')}{' '}
+                          <span className="sr-only">{t('removeWho', { name: member.name })}</span>
+                        </Button>
+                      </div>
+                    ) : null}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableCard>
       {changing === null ? null : (
         <ChangeRoleDialog
           store={store}
@@ -486,64 +489,66 @@ function InvitationsTable({
   });
   return (
     <>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('columns.email')}</TableHead>
-            <TableHead>{t('columns.role')}</TableHead>
-            <TableHead>{t('columns.status')}</TableHead>
-            <TableHead>{t('columns.expires')}</TableHead>
-            <TableHead>
-              <span className="sr-only">{t('columns.actions')}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {invitations.map((invitation) => (
-            <TableRow key={invitation.id}>
-              <TableCell className="font-medium">{invitation.email}</TableCell>
-              <TableCell>{invitation.role.name}</TableCell>
-              <TableCell>
-                <Badge tone={invitation.status === 'pending' ? 'accent' : 'warning'}>
-                  {t(`invitationStatus.${invitation.status}`)}
-                </Badge>
-              </TableCell>
-              <TableCell>{format.date(new Date(invitation.expiresAt), 'medium')}</TableCell>
-              <TableCell>
-                {invitation.role.key === OWNER && !can(store, 'store:transfer') ? null : (
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={resend.isPending}
-                      onClick={() => {
-                        resend.mutate(invitation);
-                      }}
-                    >
-                      {t('resend')}{' '}
-                      <span className="sr-only">
-                        {t('invitationTo', { email: invitation.email })}
-                      </span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setRevoking(invitation);
-                      }}
-                    >
-                      {t('revoke')}{' '}
-                      <span className="sr-only">
-                        {t('invitationTo', { email: invitation.email })}
-                      </span>
-                    </Button>
-                  </div>
-                )}
-              </TableCell>
+      <TableCard>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('columns.email')}</TableHead>
+              <TableHead>{t('columns.role')}</TableHead>
+              <TableHead>{t('columns.status')}</TableHead>
+              <TableHead>{t('columns.expires')}</TableHead>
+              <TableHead>
+                <span className="sr-only">{t('columns.actions')}</span>
+              </TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {invitations.map((invitation) => (
+              <TableRow key={invitation.id}>
+                <TableCell className="font-medium">{invitation.email}</TableCell>
+                <TableCell>{invitation.role.name}</TableCell>
+                <TableCell>
+                  <Badge tone={invitation.status === 'pending' ? 'accent' : 'warning'}>
+                    {t(`invitationStatus.${invitation.status}`)}
+                  </Badge>
+                </TableCell>
+                <TableCell>{format.date(new Date(invitation.expiresAt), 'medium')}</TableCell>
+                <TableCell>
+                  {invitation.role.key === OWNER && !can(store, 'store:transfer') ? null : (
+                    <div className="flex justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={resend.isPending}
+                        onClick={() => {
+                          resend.mutate(invitation);
+                        }}
+                      >
+                        {t('resend')}{' '}
+                        <span className="sr-only">
+                          {t('invitationTo', { email: invitation.email })}
+                        </span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setRevoking(invitation);
+                        }}
+                      >
+                        {t('revoke')}{' '}
+                        <span className="sr-only">
+                          {t('invitationTo', { email: invitation.email })}
+                        </span>
+                      </Button>
+                    </div>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableCard>
       <ConfirmDialog
         open={revoking !== null}
         onOpenChange={(open) => {

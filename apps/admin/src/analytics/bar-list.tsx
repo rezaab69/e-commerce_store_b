@@ -29,10 +29,10 @@ export function BarList({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5"
     >
       <div>
-        <h2 id={id} className="font-semibold">
+        <h2 id={id} className="text-base font-semibold">
           {title}
         </h2>
         {description === undefined ? null : <p className="text-sm text-fg-muted">{description}</p>}
@@ -42,7 +42,7 @@ export function BarList({
       ) : (
         <ol className="flex flex-col gap-3">
           {items.map(({ key, name, note, value, text }) => (
-            <li key={key} className="flex flex-col gap-1 text-sm">
+            <li key={key} className="flex flex-col gap-1.5 text-sm">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 break-words">
                   {name}
@@ -50,11 +50,12 @@ export function BarList({
                 </span>
                 <span className="font-medium tabular-nums">{text}</span>
               </span>
-              <span
-                aria-hidden
-                className="h-2 rounded-e bg-chart"
-                style={{ inlineSize: `${String((value * 100) / largest)}%` }}
-              />
+              <span aria-hidden className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
+                <span
+                  className="block h-full rounded-full bg-chart"
+                  style={{ inlineSize: `${String((value * 100) / largest)}%` }}
+                />
+              </span>
             </li>
           ))}
         </ol>

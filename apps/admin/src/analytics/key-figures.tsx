@@ -25,7 +25,7 @@ function Change({
   const formatters = useStoreFormatters();
   const change = changeBps(current ?? 0, previous ?? 0);
   if (change === null) {
-    return <span className="text-sm text-fg-muted">{t('nothingBefore')}</span>;
+    return <span className="block min-h-4 text-xs text-fg-muted">{t('nothingBefore')}</span>;
   }
   const share = formatters.number(Math.abs(change) / 10_000, {
     style: 'percent',
@@ -35,8 +35,8 @@ function Change({
   const Icon = { up: TrendingUpIcon, down: TrendingDownIcon, same: MinusIcon }[direction];
   const tone = { up: 'text-success', down: 'text-danger', same: 'text-fg-muted' }[direction];
   return (
-    <span className="inline-flex items-center gap-1 text-sm text-fg-muted">
-      <Icon aria-hidden className={`size-4 ${tone}`} />
+    <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
+      <Icon aria-hidden className={`size-4 shrink-0 ${tone}`} />
       {t(direction, { share })}
     </span>
   );
@@ -57,23 +57,24 @@ export function KeyFigures({ overview }: { readonly overview: Overview | undefin
   const plain = (value: number | Amount | null) =>
     value === null || typeof value === 'number' ? value : value.amount;
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-3">
+    <dl className="grid grid-cols-2 gap-px lg:grid-cols-6 xl:grid-cols-5 overflow-hidden rounded-lg border border-border bg-border shadow-sm">
       {FIGURES.map((figure) => (
         <div
           key={figure}
-          className="flex flex-col gap-1 rounded-lg border border-border bg-surface-raised p-4"
+          // Five figures fill every row: 2, 2 and 1; then 3 and 2; then all side by side.
+          className="flex flex-col gap-1.5 bg-surface-raised p-4 last:col-span-2 md:px-5 lg:col-span-2 lg:last:col-span-3 lg:nth-4:col-span-3 xl:col-span-1 xl:last:col-span-1 xl:nth-4:col-span-1"
         >
-          <dt className="text-sm text-fg-muted">{t(figure)}</dt>
+          <dt className="text-fg-muted">{t(figure)}</dt>
           {overview === undefined ? (
             <dd>
               <Skeleton className="h-8 w-24" />
             </dd>
           ) : (
             <>
-              <dd className="text-2xl font-semibold break-words">
+              <dd className="text-2xl font-semibold tracking-tight break-words tabular-nums">
                 {text(overview[figure].current, figure === 'conversionBps')}
               </dd>
-              <dd>
+              <dd className="flex min-h-5 items-center">
                 <Change
                   current={plain(overview[figure].current)}
                   previous={plain(overview[figure].previous)}

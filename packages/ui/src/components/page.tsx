@@ -28,10 +28,12 @@ export function PageHeader({
   return (
     <header data-slot="page-header" className={cn('flex flex-col gap-2', className)}>
       {back}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-2xl font-semibold break-words">{title}</h1>
-          {description === undefined ? null : <p className="text-fg-muted">{description}</p>}
+          <h1 className="text-xl font-semibold tracking-tight break-words md:text-2xl">{title}</h1>
+          {description === undefined ? null : (
+            <p className="max-w-3xl text-fg-muted">{description}</p>
+          )}
         </div>
         {actions === undefined ? null : (
           <div className="flex flex-wrap items-center gap-2">{actions}</div>
@@ -73,9 +75,12 @@ export function SaveBar({
       data-slot="save-bar"
       role="region"
       aria-label={message}
-      className="sticky bottom-0 z-40 -mx-4 mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-surface-raised px-4 py-3 shadow-lg md:-mx-6 md:px-6"
+      className="sticky bottom-3 z-40 mt-6 flex animate-rise flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface-raised py-2.5 ps-4 pe-2.5 shadow-lg md:bottom-5"
     >
-      <p className="text-sm font-medium">{message}</p>
+      <p className="flex items-center gap-2.5 text-sm font-medium">
+        <span aria-hidden className="size-2 rounded-full bg-warning" />
+        {message}
+      </p>
       <div className="flex gap-2">
         <Button variant="secondary" onClick={onDiscard} disabled={saving}>
           {discardLabel}
@@ -109,19 +114,24 @@ export function EmptyState({
     <div
       data-slot="empty-state"
       className={cn(
-        'flex flex-col items-center gap-3 rounded-lg border border-dashed border-border px-6 py-10 text-center',
+        'flex flex-col items-center gap-4 rounded-lg border border-border bg-surface-raised px-6 py-14 text-center shadow-sm',
         className,
       )}
     >
       {icon === undefined ? null : (
-        <div aria-hidden className="text-fg-muted [&_svg]:size-8">
+        <div
+          aria-hidden
+          className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-on-accent-soft [&_svg]:size-6"
+        >
           {icon}
         </div>
       )}
-      <p className="text-base font-semibold">{title}</p>
-      {description === undefined ? null : (
-        <p className="max-w-prose text-sm text-fg-muted">{description}</p>
-      )}
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-base font-semibold">{title}</p>
+        {description === undefined ? null : (
+          <p className="max-w-md text-sm text-fg-muted">{description}</p>
+        )}
+      </div>
       {action}
     </div>
   );
@@ -139,9 +149,18 @@ export interface BannerProps extends Omit<ComponentProps<'div'>, 'title'> {
 const BANNER_TONES: Readonly<
   Record<BannerTone, { readonly classes: string; readonly icon: JSX.Element }>
 > = {
-  info: { classes: 'border-border', icon: <InfoIcon aria-hidden /> },
-  warning: { classes: 'border-warning', icon: <TriangleAlertIcon aria-hidden /> },
-  danger: { classes: 'border-danger', icon: <CircleAlertIcon aria-hidden /> },
+  info: {
+    classes: 'border-border bg-surface-raised [&>svg]:text-accent',
+    icon: <InfoIcon aria-hidden />,
+  },
+  warning: {
+    classes: 'border-warning/30 bg-warning-soft/60 [&>svg]:text-on-warning-soft',
+    icon: <TriangleAlertIcon aria-hidden />,
+  },
+  danger: {
+    classes: 'border-danger/30 bg-danger-soft/70 [&>svg]:text-on-danger-soft',
+    icon: <CircleAlertIcon aria-hidden />,
+  },
 };
 
 /**
@@ -163,7 +182,7 @@ export function Banner({
       data-tone={tone}
       role={tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex gap-3 rounded-lg border border-s-4 bg-surface-raised p-4 [&>svg]:mt-0.5 [&>svg]:size-5 [&>svg]:shrink-0',
+        'flex gap-3 rounded-lg border p-4 [&>svg]:mt-px [&>svg]:size-5 [&>svg]:shrink-0',
         classes,
         className,
       )}
@@ -172,7 +191,7 @@ export function Banner({
       {icon}
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
         <p className="text-sm font-semibold">{title}</p>
-        {description === undefined ? null : <p className="text-sm text-fg-muted">{description}</p>}
+        {description === undefined ? null : <p className="text-sm text-fg/85">{description}</p>}
         {action}
       </div>
     </div>

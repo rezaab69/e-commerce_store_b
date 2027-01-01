@@ -174,6 +174,7 @@ function SegmentTable({ segments }: { readonly segments: readonly Segment[] }): 
       data={segments}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['conditions', 'customersCount']}
       caption={t('title')}
       onOpenRow={({ id }) => {
         void navigate({

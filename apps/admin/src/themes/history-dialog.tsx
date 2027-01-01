@@ -157,7 +157,7 @@ export function HistoryDialog({
         ) : (
           <ol
             aria-label={t('title', { name: theme.name })}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
+            className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised"
           >
             {revisions.map(({ id, kind, label: name, createdBy, createdAt }) => {
               const when = formatters.dateTime(new Date(createdAt), 'short');

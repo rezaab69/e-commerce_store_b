@@ -272,6 +272,7 @@ A gate is passed when every criterion is demonstrated and recorded. Failing a cr
 | P5-WP8 Theme and section library | More sections, two more themes, theme quality matrix |
 | P5-WP9 Onboarding and launch | Setup guide, password page, launch, usability testing |
 | P5-WP10 Boutique theme | A theme for women's clothing: size guide, quick add, wish list, looks |
+| P5-WP12 Admin design | A new look for the admin: shell, search, light and dark, lists, settings |
 
 **Exit criteria:**
 

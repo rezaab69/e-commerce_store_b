@@ -1,12 +1,15 @@
-import { Badge, type BadgeTone, PageHeader, Skeleton } from '@sb/ui';
+import { Badge, type BadgeTone, Button, PageHeader, Skeleton } from '@sb/ui';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { ExternalLinkIcon } from 'lucide-react';
 import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
 
 import { KeyFigures } from '../../../../analytics/key-figures.tsx';
 import { overviewQuery } from '../../../../analytics/queries.ts';
 import { meQuery, type MeStore, storeQuery } from '../../../../api.ts';
+import { storefrontUrl } from '../../../../env.ts';
+import { RecentOrders } from '../../../../home/recent-orders.tsx';
 import { SetupGuide } from '../../../../home/setup-guide.tsx';
 import { addDays } from '../../../../lists/date-range-search.ts';
 import { can } from '../../../../shell/navigation.ts';
@@ -40,32 +43,54 @@ function HomePage(): JSX.Element {
   const details = useQuery(storeQuery(api, store.id));
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={t('title')} description={t('welcome', { name: me.user.name })} />
-      <section
-        aria-labelledby="home-store"
-        aria-busy={details.isPending}
-        className="flex max-w-2xl flex-col gap-2 rounded-lg border border-border bg-surface-raised p-4"
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="home-store" className="text-lg font-semibold">
-            {store.name}
-          </h2>
-          <Badge tone={STATUS_TONES[store.status]}>
-            {t(`status.${STATUS_KEYS[store.status]}`)}
-          </Badge>
-        </div>
-        {details.data === undefined ? (
-          <Skeleton className="h-5 w-64" />
-        ) : (
-          <p className="flex flex-wrap items-center gap-1 text-sm text-fg-muted">
-            {t('address')}
-            <span className="font-medium text-fg">{details.data.primaryDomain}</span>
-          </p>
-        )}
-        {store.status === 'trial' ? <p className="text-sm">{t('trialNote')}</p> : null}
-      </section>
+      <PageHeader
+        title={t('title')}
+        description={t('welcome', { name: me.user.name })}
+        actions={
+          details.data === undefined ? undefined : (
+            <Button asChild variant="secondary">
+              <a href={storefrontUrl(details.data.primaryDomain)} target="_blank" rel="noreferrer">
+                <ExternalLinkIcon aria-hidden />
+                {t('viewStore')}
+              </a>
+            </Button>
+          )
+        }
+      />
       {can(store, 'analytics:read') ? <LastDays /> : null}
-      <SetupGuide api={api} store={store} />
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="flex min-w-0 flex-col gap-6">
+          <SetupGuide api={api} store={store} />
+          {can(store, 'orders:read') ? <RecentOrders api={api} store={store} /> : null}
+        </div>
+        <section
+          aria-labelledby="home-store"
+          aria-busy={details.isPending}
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-5 shadow-sm max-xl:row-start-1"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="home-store" className="min-w-0 text-base font-semibold break-words">
+              {store.name}
+            </h2>
+            <Badge tone={STATUS_TONES[store.status]}>
+              {t(`status.${STATUS_KEYS[store.status]}`)}
+            </Badge>
+          </div>
+          {details.data === undefined ? (
+            <Skeleton className="h-5 w-64 max-w-full" />
+          ) : (
+            <p className="flex flex-col gap-0.5">
+              <span className="text-xs text-fg-muted">{t('address')}</span>
+              <span className="font-medium break-all">
+                <bdi dir="ltr">{details.data.primaryDomain}</bdi>
+              </span>
+            </p>
+          )}
+          {store.status === 'trial' ? (
+            <p className="border-t border-border pt-3 text-fg-muted">{t('trialNote')}</p>
+          ) : null}
+        </section>
+      </div>
     </div>
   );
 }
@@ -82,13 +107,13 @@ function LastDays(): JSX.Element | null {
   return (
     <section aria-labelledby="home-figures" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="home-figures" className="text-lg font-semibold">
+        <h2 id="home-figures" className="text-base font-semibold">
           {t('title')}
         </h2>
         <Link
           to="/stores/$storeId/analytics"
           params={{ storeId: store.id }}
-          className="text-sm underline"
+          className="font-medium text-accent hover:underline"
         >
           {t('more')}
         </Link>

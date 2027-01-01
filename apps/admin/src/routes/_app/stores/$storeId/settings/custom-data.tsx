@@ -58,7 +58,7 @@ function CustomDataPage(): JSX.Element {
   });
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="flex max-w-3xl flex-1 flex-col gap-6">
+      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
         <SettingsHeader
           storeId={store.id}
           title={t('pageTitle')}

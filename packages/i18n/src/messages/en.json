@@ -49,7 +49,13 @@
         "live": "Live payments"
       },
       "accountSecurity": "Account security",
-      "language": "Language"
+      "language": "Language",
+      "appearance": {
+        "title": "Appearance",
+        "light": "Light",
+        "dark": "Dark",
+        "system": "Same as device"
+      }
     },
     "navigation": {
       "home": "Home",
@@ -102,7 +108,8 @@
       "settingsApiTokens": "API tokens",
       "settingsWebhooks": "Webhooks",
       "settingsApps": "Apps",
-      "apps": "Apps"
+      "apps": "Apps",
+      "pagesOf": "Pages of {section}"
     },
     "home": {
       "title": "Home",
@@ -119,7 +126,7 @@
       "guide": {
         "loading": "Loading the setup guide",
         "title": "Set up your store",
-        "progress": "{done} of {total} steps done",
+        "progress": "{done, number} of {total, number} steps done",
         "done": "Done",
         "open": "Not done yet",
         "optional": "Optional",
@@ -179,6 +186,14 @@
       "figures": {
         "title": "The last seven days",
         "more": "Open the dashboard"
+      },
+      "viewStore": "View store",
+      "recent": {
+        "title": "Recent orders",
+        "all": "All orders",
+        "loading": "Loading recent orders",
+        "empty": "Orders appear here as soon as the first one is placed.",
+        "failed": "The recent orders could not be loaded."
       }
     },
     "errors": {
@@ -468,7 +483,8 @@
         "settingsAuditLog": "Who did what in this store, when and from where.",
         "settingsApiTokens": "Tokens for your own programs and services, and what they called.",
         "settingsWebhooks": "Programs of yours that are told what happens in the store.",
-        "settingsApps": "Programs of others that work with this store, and what each may do."
+        "settingsApps": "Programs of others that work with this store, and what each may do.",
+        "settingsTracking": "The consent banner, and the pixels that wait for a yes."
       },
       "general": {
         "title": "General",
@@ -1519,6 +1535,12 @@
             "invalidType": "Enter a whole number of days, from 1 to 60."
           }
         }
+      },
+      "groups": {
+        "business": "Your business",
+        "selling": "Selling",
+        "customers": "Customers",
+        "data": "Data and integrations"
       }
     },
     "lists": {
@@ -4626,7 +4648,7 @@
         "up": "{share} more than before",
         "down": "{share} less than before",
         "same": "As before",
-        "nothingBefore": "Nothing before to compare with"
+        "nothingBefore": "No earlier data"
       },
       "charts": {
         "sales": "Sales by day",
@@ -6174,6 +6196,29 @@
           "tooSmall": "Enter a name.",
           "tooBig": "Use at most 60 characters."
         }
+      }
+    },
+    "palette": {
+      "open": "Search",
+      "title": "Search pages, products, orders and customers",
+      "placeholder": "Search or jump to…",
+      "results": "Results",
+      "searching": "Searching…",
+      "nothing": "Nothing found for “{text}”",
+      "count": "{count, plural, one {# result} other {# results}}",
+      "groups": {
+        "actions": "Quick actions",
+        "pages": "Go to",
+        "products": "Products",
+        "orders": "Orders",
+        "customers": "Customers"
+      },
+      "actions": {
+        "addProduct": "Add product",
+        "createOrder": "Create order",
+        "addCustomer": "Add customer",
+        "createDiscount": "Create discount",
+        "viewStore": "View store"
       }
     }
   },

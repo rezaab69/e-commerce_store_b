@@ -10,15 +10,47 @@
  * second value of the same tokens, active under [data-theme='dark'].
  */
 
+/*
+ * The typefaces, served from the app's own origin: Inter for Latin, Vazirmatn for Arabic script. Each
+ * comes in files by script, and a browser fetches only those of the letters on the page.
+ */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/vazirmatn';
+
 /* The components of this package use utilities that the apps' own sources may not. */
 @source './';
 
 /* Only tokens exist as colors: utilities such as bg-red-500 are not generated. */
 @theme {
   --color-*: initial;
+
+  --font-sans: 'Inter Variable', 'Vazirmatn Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* What opens over the page arrives quickly and from where it belongs; what closes just goes. */
+  --animate-pop: sb-pop 140ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-rise: sb-rise 180ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-slide: sb-slide 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  /* They move and never fade, so that text has its full contrast from the first frame. */
+  @keyframes sb-pop {
+    from {
+      transform: scale(0.97);
+    }
+  }
+  @keyframes sb-rise {
+    from {
+      transform: translateY(0.5rem);
+    }
+  }
+  @keyframes sb-slide {
+    from {
+      transform: translateX(var(--sb-slide-from, -2rem));
+    }
+  }
 }
 
 @theme inline {
+  --color-canvas: var(--sb-color-canvas);
   --color-surface: var(--sb-color-surface);
   --color-surface-raised: var(--sb-color-surface-raised);
   --color-surface-sunken: var(--sb-color-surface-sunken);
@@ -29,11 +61,21 @@
   --color-accent: var(--sb-color-accent);
   --color-accent-hover: var(--sb-color-accent-hover);
   --color-on-accent: var(--sb-color-on-accent);
+  --color-accent-soft: var(--sb-color-accent-soft);
+  --color-on-accent-soft: var(--sb-color-on-accent-soft);
+  --color-neutral-soft: var(--sb-color-neutral-soft);
+  --color-on-neutral-soft: var(--sb-color-on-neutral-soft);
   --color-success: var(--sb-color-success);
   --color-on-success: var(--sb-color-on-success);
+  --color-success-soft: var(--sb-color-success-soft);
+  --color-on-success-soft: var(--sb-color-on-success-soft);
   --color-warning: var(--sb-color-warning);
   --color-on-warning: var(--sb-color-on-warning);
+  --color-warning-soft: var(--sb-color-warning-soft);
+  --color-on-warning-soft: var(--sb-color-on-warning-soft);
   --color-danger: var(--sb-color-danger);
+  --color-danger-soft: var(--sb-color-danger-soft);
+  --color-on-danger-soft: var(--sb-color-on-danger-soft);
   --color-danger-hover: var(--sb-color-danger-hover);
   --color-on-danger: var(--sb-color-on-danger);
   --color-chart: var(--sb-color-chart);
@@ -53,37 +95,53 @@
 :root {
   color-scheme: light;
 
-  /* Light value first, dark value second. Text pairs meet 4.5:1, borders of controls 3:1. */
+  /*
+   * Light value first, dark value second. Text pairs meet 4.5:1, borders of controls 3:1.
+   * The page is the canvas; cards, menus and dialogs are surfaces that lie on it.
+   */
+  --sb-color-canvas: light-dark(#f7f6f4, #131110);
   --sb-color-surface: light-dark(#ffffff, #1c1917);
-  --sb-color-surface-raised: light-dark(#ffffff, #292524);
-  --sb-color-surface-sunken: light-dark(#f5f5f4, #0c0a09);
-  --sb-color-fg: light-dark(#1c1917, #fafaf9);
-  --sb-color-fg-muted: light-dark(#57534e, #a8a29e);
-  --sb-color-border: light-dark(#d6d3d1, #44403c);
-  --sb-color-border-strong: light-dark(#78716c, #a8a29e);
-  --sb-color-accent: light-dark(#1d4ed8, #60a5fa);
-  --sb-color-accent-hover: light-dark(#1e40af, #93c5fd);
-  --sb-color-on-accent: light-dark(#ffffff, #172554);
-  --sb-color-success: light-dark(#15803d, #4ade80);
+  --sb-color-surface-raised: light-dark(#ffffff, #232020);
+  --sb-color-surface-sunken: light-dark(#efedea, #2e2a28);
+  --sb-color-fg: light-dark(#1c1917, #f5f4f2);
+  --sb-color-fg-muted: light-dark(#5c5650, #aba49d);
+  --sb-color-border: light-dark(#e3e0dc, #3a3532);
+  --sb-color-border-strong: light-dark(#8a837c, #857d76);
+  --sb-color-accent: light-dark(#1d4ed8, #7aaafb);
+  --sb-color-accent-hover: light-dark(#1a41b3, #9cc1fd);
+  --sb-color-on-accent: light-dark(#ffffff, #0f1f45);
+  --sb-color-success: light-dark(#157038, #5fd08a);
   --sb-color-on-success: light-dark(#ffffff, #052e16);
-  --sb-color-warning: light-dark(#a16207, #facc15);
+  --sb-color-warning: light-dark(#8f5206, #eebb4d);
   --sb-color-on-warning: light-dark(#ffffff, #422006);
-  --sb-color-danger: light-dark(#b91c1c, #f87171);
-  --sb-color-danger-hover: light-dark(#991b1b, #fca5a5);
+  --sb-color-danger: light-dark(#b91c1c, #f98a83);
+  --sb-color-danger-hover: light-dark(#991b1b, #fcb0aa);
   --sb-color-on-danger: light-dark(#ffffff, #450a0a);
+  /* A tone as a tint, with the text that is read on it: badges, banners, marked rows. */
+  --sb-color-accent-soft: light-dark(#e8eefd, #1d2b4a);
+  --sb-color-on-accent-soft: light-dark(#1e43b8, #a9c7fd);
+  --sb-color-neutral-soft: light-dark(#eceae6, #37322f);
+  --sb-color-on-neutral-soft: light-dark(#4a443f, #d3cdc6);
+  --sb-color-success-soft: light-dark(#e0f3e6, #173324);
+  --sb-color-on-success-soft: light-dark(#14622f, #8fe0ac);
+  --sb-color-warning-soft: light-dark(#fbeecb, #3a2c0f);
+  --sb-color-on-warning-soft: light-dark(#7c4a03, #f3ce7c);
+  --sb-color-danger-soft: light-dark(#fde6e4, #45201e);
+  --sb-color-on-danger-soft: light-dark(#9d1c1c, #fcb0aa);
   /* Marks of charts, never text: what a chart is about, and what it is compared with. */
-  --sb-color-chart: light-dark(#1d4ed8, #3b82f6);
+  --sb-color-chart: light-dark(#1d4ed8, #5b93f5);
   --sb-color-chart-before: light-dark(#a8a29e, #78716c);
   --sb-color-focus: light-dark(#2563eb, #93c5fd);
-  --sb-color-overlay: light-dark(rgb(28 25 23 / 0.5), rgb(0 0 0 / 0.7));
+  --sb-color-overlay: light-dark(rgb(28 25 23 / 0.45), rgb(0 0 0 / 0.65));
 
-  --sb-radius-sm: 0.25rem;
-  --sb-radius-md: 0.375rem;
-  --sb-radius-lg: 0.5rem;
+  --sb-radius-sm: 0.375rem;
+  --sb-radius-md: 0.5rem;
+  --sb-radius-lg: 0.75rem;
 
-  --sb-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.06);
-  --sb-shadow-md: 0 4px 12px rgb(0 0 0 / 0.1);
-  --sb-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.16);
+  /* A hairline of shade close by and a softer one further off, as light from above leaves them. */
+  --sb-shadow-sm: 0 1px 2px rgb(28 25 23 / 0.06);
+  --sb-shadow-md: 0 2px 4px rgb(28 25 23 / 0.05), 0 8px 20px -4px rgb(28 25 23 / 0.14);
+  --sb-shadow-lg: 0 4px 8px rgb(28 25 23 / 0.06), 0 20px 44px -8px rgb(28 25 23 / 0.24);
 
   --sb-duration-fast: 120ms;
   --sb-duration-normal: 200ms;
@@ -99,9 +157,53 @@
 
 @layer base {
   html {
-    background-color: var(--color-surface);
+    background-color: var(--color-canvas);
     color: var(--color-fg);
     -webkit-text-size-adjust: 100%;
+  }
+
+  /* The size of the text of a working tool; what stands out says so itself. */
+  body {
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-on-accent);
+  }
+
+  /* A native progress bar, in the same look in every browser. */
+  progress {
+    appearance: none;
+    block-size: 0.5rem;
+    overflow: hidden;
+    border: 0;
+    border-radius: 999px;
+    background-color: var(--color-surface-sunken);
+  }
+
+  progress::-webkit-progress-bar {
+    background-color: transparent;
+  }
+
+  progress::-webkit-progress-value {
+    border-radius: 999px;
+    background-color: var(--color-accent);
+    transition: inline-size var(--sb-duration-normal);
+  }
+
+  progress::-moz-progress-bar {
+    border-radius: 999px;
+    background-color: var(--color-accent);
   }
 
   :focus-visible {
@@ -116,6 +218,47 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* A native checkbox drawn in the tokens; where colors are forced, the system's own. */
+  @media not (forced-colors: active) {
+    [data-slot='checkbox'] {
+      display: inline-grid;
+      place-content: center;
+      appearance: none;
+      border: 1px solid var(--color-border-strong);
+      border-radius: 0.25rem;
+      background-color: var(--color-surface);
+      vertical-align: middle;
+      transition:
+        background-color var(--sb-duration-fast),
+        border-color var(--sb-duration-fast);
+    }
+
+    [data-slot='checkbox']:hover:not(:disabled) {
+      border-color: var(--color-accent);
+    }
+
+    [data-slot='checkbox']:checked,
+    [data-slot='checkbox']:indeterminate {
+      border-color: var(--color-accent);
+      background-color: var(--color-accent);
+    }
+
+    [data-slot='checkbox']:checked::before,
+    [data-slot='checkbox']:indeterminate::before {
+      inline-size: 0.625rem;
+      block-size: 0.625rem;
+      background-color: var(--color-on-accent);
+      clip-path: polygon(14% 47%, 4% 58%, 38% 90%, 97% 21%, 86% 11%, 37% 67%);
+      content: '';
+    }
+
+    [data-slot='checkbox']:indeterminate::before {
+      clip-path: inset(42% 8%);
     }
   }
 }

@@ -140,6 +140,11 @@ Every screen is built from these patterns. They are implemented once in `package
 
 On narrow screens the navigation collapses into a drawer and the save bar stays pinned to the bottom.
 
+- **Navigation:** every section has an icon. Only the section being worked in shows its pages; another opens beside it with its own button ("Pages of Products"), without leaving the page. Settings stay at the end, apart from the daily work. The header and the navigation keep their place while the page scrolls.
+- **Search:** in the header, and by Ctrl K or ⌘ K from any page. It finds pages by name, offers what one often comes to do (add a product, create an order) and finds products, orders and customers. It offers only what the role may open, and works by keyboard alone.
+- **Width:** lists and dashboards use up to 80rem; settings and single-column forms up to 56rem, centered.
+- **Filters** name themselves inside the control ("Status: Open"), in one row with the search. What is needed now and then is behind "More filters", which is open when one of those filters is at work.
+
 ### 6.2 Visual editor
 
 ```text
@@ -227,7 +232,8 @@ One design system for the admin, the editor chrome, checkout and email; themes h
 
 | Layer | Content |
 | --- | --- |
-| **Tokens** | Color (semantic: surface, text, border, accent, success, warning, danger — each with accessible pairs), type scale, spacing scale (4 px base), radii, shadows, motion durations. Defined as CSS variables; a dark theme is a second set of values for the same tokens. |
+| **Tokens** | Color (semantic: surface, text, border, accent, success, warning, danger — each with accessible pairs), type scale, spacing scale (4 px base), radii, shadows, motion durations. Defined as CSS variables; a dark theme is a second set of values for the same tokens. Pages lie on a slightly toned canvas and their content on raised cards; statuses are soft pairs (`success-soft` with `on-success-soft`). The admin and the console use Inter and, for Persian, Vazirmatn, both served by the platform itself. |
+| **Appearance** | Light, dark, or the same as the device, chosen in the user menu and kept in the browser; light without a choice. |
 | **Primitives** | Button, link, input, textarea, select, combobox, checkbox, radio, switch, slider, date picker, color picker, tag, badge, tooltip, popover, dialog, drawer, toast, tabs, accordion, skeleton, progress. Built on accessible headless primitives. |
 | **Composites** | Page header, data table (sorting, selection, column visibility), filter bar, save bar, empty state, resource picker, media picker, rich-text editor, money input, address form, timeline, stat card, chart. |
 | **Icons** | One outline icon set, used at 16 / 20 / 24 px. Icons that convey direction mirror in right-to-left. |

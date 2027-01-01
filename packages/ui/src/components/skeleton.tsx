@@ -11,7 +11,7 @@ export function Skeleton({ className, ...props }: ComponentProps<'div'>): JSX.El
     <div
       data-slot="skeleton"
       aria-hidden="true"
-      className={cn('rounded-md bg-surface-sunken motion-safe:animate-pulse', className)}
+      className={cn('rounded-md bg-border/70 motion-safe:animate-pulse', className)}
       {...props}
     />
   );

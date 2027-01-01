@@ -102,7 +102,7 @@ function Webhooks(): JSX.Element {
   });
   const full = (webhooks.data?.data.length ?? 0) >= WEBHOOKS_MAX;
   return (
-    <div className="flex max-w-3xl flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -231,7 +231,7 @@ function WebhookCard({
   const { disabledReason, enabled, failingSince, lastDeliveredAt, name, topics, url } = webhook;
   const when = (value: string) => format.dateTime(new Date(value), 'short');
   return (
-    <li className="flex flex-col gap-3 rounded-lg border border-border p-4">
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
       <div className="flex flex-col gap-1 text-sm">
         <h2 className="font-medium break-words">
           {name}

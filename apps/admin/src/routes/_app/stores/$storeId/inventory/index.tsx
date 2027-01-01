@@ -28,6 +28,7 @@ import {
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -183,7 +184,7 @@ function Inventory(): JSX.Element {
         open={exporting}
         onOpenChange={setExporting}
       />
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         {active.length > 1 ? (
           <LocationSelect
             value={locationId}
@@ -353,99 +354,101 @@ function LevelsTable({
   const formatters = useStoreFormatters();
   const errorId = useId();
   return (
-    <Table>
-      <TableCaption className="sr-only">{t('title')}</TableCaption>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead scope="col">{t('columns.variant')}</TableHead>
-          <TableHead scope="col">{t('columns.sku')}</TableHead>
-          <TableHead scope="col" className="text-end">
-            {t('columns.committed')}
-          </TableHead>
-          <TableHead scope="col" className="text-end">
-            {t('columns.available')}
-          </TableHead>
-          <TableHead scope="col">{t('columns.onHand')}</TableHead>
-          <TableHead scope="col">
-            <span className="sr-only">{t('columns.history')}</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {levels.map((level) => {
-          const name =
-            level.variant.title === DEFAULT_VARIANT_TITLE
-              ? level.product.title
-              : `${level.product.title} — ${level.variant.title}`;
-          const wrong = invalid.has(level.variantId);
-          return (
-            <TableRow key={level.variantId}>
-              <TableCell>
-                <Link
-                  to="/stores/$storeId/products/$productId"
-                  params={{ storeId: store.id, productId: level.product.id }}
-                  className="font-medium hover:underline"
-                >
-                  {level.product.title}
-                </Link>
-                {level.variant.title === DEFAULT_VARIANT_TITLE ? null : (
-                  <span className="block text-sm text-fg-muted">{level.variant.title}</span>
-                )}
-              </TableCell>
-              <TableCell className="text-sm">{level.variant.sku ?? ''}</TableCell>
-              <TableCell className="text-end tabular-nums">
-                {formatters.number(level.committed)}
-              </TableCell>
-              <TableCell className="text-end tabular-nums">
-                {level.tracked ? formatters.number(level.available) : null}
-              </TableCell>
-              <TableCell>
-                {!level.tracked ? (
-                  <Badge tone="neutral">{t('notTracked')}</Badge>
-                ) : editable ? (
-                  <div className="flex flex-col gap-1">
-                    <Input
-                      aria-label={t('onHandOf', { variant: name })}
-                      aria-invalid={wrong}
-                      aria-describedby={wrong ? `${errorId}-${level.variantId}` : undefined}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      className="w-28"
-                      value={edits.get(level.variantId) ?? formatters.number(level.onHand)}
-                      onChange={(event) => {
-                        onEdit(level, event.target.value);
-                      }}
-                    />
-                    {wrong ? (
-                      <p
-                        id={`${errorId}-${level.variantId}`}
-                        className="text-xs font-medium text-danger"
-                      >
-                        {t('invalidCount')}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <span className="tabular-nums">{formatters.number(level.onHand)}</span>
-                )}
-              </TableCell>
-              <TableCell>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t('historyOf', { variant: name })}
-                  onClick={() => {
-                    onHistory(level);
-                  }}
-                >
-                  <HistoryIcon aria-hidden />
-                </Button>
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+    <TableCard>
+      <Table>
+        <TableCaption className="sr-only">{t('title')}</TableCaption>
+        <TableHeader>
+          <TableRow className="hover:bg-transparent">
+            <TableHead scope="col">{t('columns.variant')}</TableHead>
+            <TableHead scope="col">{t('columns.sku')}</TableHead>
+            <TableHead scope="col" className="text-end">
+              {t('columns.committed')}
+            </TableHead>
+            <TableHead scope="col" className="text-end">
+              {t('columns.available')}
+            </TableHead>
+            <TableHead scope="col">{t('columns.onHand')}</TableHead>
+            <TableHead scope="col">
+              <span className="sr-only">{t('columns.history')}</span>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {levels.map((level) => {
+            const name =
+              level.variant.title === DEFAULT_VARIANT_TITLE
+                ? level.product.title
+                : `${level.product.title} — ${level.variant.title}`;
+            const wrong = invalid.has(level.variantId);
+            return (
+              <TableRow key={level.variantId}>
+                <TableCell>
+                  <Link
+                    to="/stores/$storeId/products/$productId"
+                    params={{ storeId: store.id, productId: level.product.id }}
+                    className="font-medium hover:underline"
+                  >
+                    {level.product.title}
+                  </Link>
+                  {level.variant.title === DEFAULT_VARIANT_TITLE ? null : (
+                    <span className="block text-sm text-fg-muted">{level.variant.title}</span>
+                  )}
+                </TableCell>
+                <TableCell className="text-sm">{level.variant.sku ?? ''}</TableCell>
+                <TableCell className="text-end tabular-nums">
+                  {formatters.number(level.committed)}
+                </TableCell>
+                <TableCell className="text-end tabular-nums">
+                  {level.tracked ? formatters.number(level.available) : null}
+                </TableCell>
+                <TableCell>
+                  {!level.tracked ? (
+                    <Badge tone="neutral">{t('notTracked')}</Badge>
+                  ) : editable ? (
+                    <div className="flex flex-col gap-1">
+                      <Input
+                        aria-label={t('onHandOf', { variant: name })}
+                        aria-invalid={wrong}
+                        aria-describedby={wrong ? `${errorId}-${level.variantId}` : undefined}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        className="w-28"
+                        value={edits.get(level.variantId) ?? formatters.number(level.onHand)}
+                        onChange={(event) => {
+                          onEdit(level, event.target.value);
+                        }}
+                      />
+                      {wrong ? (
+                        <p
+                          id={`${errorId}-${level.variantId}`}
+                          className="text-xs font-medium text-danger"
+                        >
+                          {t('invalidCount')}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : (
+                    <span className="tabular-nums">{formatters.number(level.onHand)}</span>
+                  )}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={t('historyOf', { variant: name })}
+                    onClick={() => {
+                      onHistory(level);
+                    }}
+                  >
+                    <HistoryIcon aria-hidden />
+                  </Button>
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </TableCard>
   );
 }
 

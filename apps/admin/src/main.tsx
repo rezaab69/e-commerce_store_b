@@ -10,7 +10,10 @@ import { env } from './env.ts';
 import { loadLanguage, preferredLocale, SOURCE_LANGUAGE } from './i18n/locales.ts';
 import { createAdminQueryClient } from './query-client.ts';
 import { createAppRouter } from './router.ts';
+import { startAppearance } from './shell/appearance.ts';
 import { createStepUp } from './step-up.ts';
+
+startAppearance();
 
 const { queryClient, setHandlers } = createAdminQueryClient();
 const stepUp = createStepUp();

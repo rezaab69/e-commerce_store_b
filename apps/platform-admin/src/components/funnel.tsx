@@ -6,6 +6,7 @@ import {
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -55,43 +56,47 @@ export function Funnel({
         {t('title')}
       </h2>
       <p className="text-sm text-fg-muted">{t('description')}</p>
-      <Table>
-        <TableCaption className="sr-only">{t('title')}</TableCaption>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('step')}</TableHead>
-            <TableHead className="w-1/2" aria-hidden />
-            <TableHead className="text-end">{t('count')}</TableHead>
-            <TableHead className="text-end">{t('ofPrevious')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {STEPS.map(([step], index) => {
-            const count = counts[index] ?? 0;
-            const before = counts[index - 1] ?? 0;
-            return (
-              <TableRow key={step}>
-                <TableHead scope="row">{t(`steps.${step}`)}</TableHead>
-                <TableCell aria-hidden>
-                  <span
-                    className="block h-3 rounded-e-sm bg-accent"
-                    style={{ inlineSize: `${String((count / most) * 100)}%` }}
-                  />
-                </TableCell>
-                <TableCell className="text-end tabular-nums">{formatters.number(count)}</TableCell>
-                <TableCell className="text-end tabular-nums">
-                  {before === 0
-                    ? '–'
-                    : formatters.number(count / before, {
-                        style: 'percent',
-                        maximumFractionDigits: 1,
-                      })}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <TableCard>
+        <Table>
+          <TableCaption className="sr-only">{t('title')}</TableCaption>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('step')}</TableHead>
+              <TableHead className="w-1/2" aria-hidden />
+              <TableHead className="text-end">{t('count')}</TableHead>
+              <TableHead className="text-end">{t('ofPrevious')}</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {STEPS.map(([step], index) => {
+              const count = counts[index] ?? 0;
+              const before = counts[index - 1] ?? 0;
+              return (
+                <TableRow key={step}>
+                  <TableHead scope="row">{t(`steps.${step}`)}</TableHead>
+                  <TableCell aria-hidden>
+                    <span
+                      className="block h-3 rounded-e-sm bg-accent"
+                      style={{ inlineSize: `${String((count / most) * 100)}%` }}
+                    />
+                  </TableCell>
+                  <TableCell className="text-end tabular-nums">
+                    {formatters.number(count)}
+                  </TableCell>
+                  <TableCell className="text-end tabular-nums">
+                    {before === 0
+                      ? '–'
+                      : formatters.number(count / before, {
+                          style: 'percent',
+                          maximumFractionDigits: 1,
+                        })}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TableCard>
     </section>
   );
 }

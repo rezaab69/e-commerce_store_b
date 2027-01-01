@@ -55,7 +55,7 @@ function AuthorizePage(): JSX.Element {
   return (
     <AppShell api={api} me={me} store={null}>
       <div className="flex w-full max-w-xl flex-col gap-6 self-center">
-        <h1 className="text-2xl font-semibold">{t('title')}</h1>
+        <h1 className="text-xl font-semibold tracking-tight md:text-2xl">{t('title')}</h1>
         {!isCode ? (
           <Banner tone="danger" title={t('brokenTitle')} description={t('brokenDescription')} />
         ) : stores.length === 0 ? (
@@ -136,10 +136,10 @@ function Consent({
   return (
     <section
       aria-label={app.name}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 md:p-6"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5"
     >
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold break-words">{app.name}</h2>
+        <h2 className="text-base font-semibold break-words">{app.name}</h2>
         <p className="text-sm text-fg-muted">
           {t('by', { developer: app.developer })}
           {app.websiteUrl === null ? null : (

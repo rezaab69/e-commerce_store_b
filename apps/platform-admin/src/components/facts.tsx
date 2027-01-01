@@ -52,7 +52,7 @@ export function Panel({
   return (
     <section
       className={cn(
-        'flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4',
+        'flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5',
         className,
       )}
     >

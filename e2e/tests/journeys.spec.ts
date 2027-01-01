@@ -2,7 +2,7 @@
 // flow: the merchant who signs up in J1 creates the product of J2 and invites the staff member of
 // J7. Sharing the account keeps the sign-ins within the Auth API's limit of 5 a minute per IP and
 // action (API design §8).
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from '../support/accessibility.ts';
 import { submitPastRateLimit } from '../support/auth-screens.ts';
@@ -59,6 +59,13 @@ async function openNavigation(page: Page, isMobile: boolean, rtl = false) {
   return page.getByRole('navigation', { name: 'Main' });
 }
 
+/** Shows the pages of a section of the main navigation, unless they are in sight already. */
+async function openSection(navigation: Locator, section: string, rtl = false) {
+  const name = `Pages of ${section}`;
+  const pages = navigation.getByRole('button', { name: rtl ? bidi(name) : name });
+  if ((await pages.getAttribute('aria-expanded')) === 'false') await pages.click();
+}
+
 /** A small PNG; the worker inspects each upload as an image (MED-002). */
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -67,6 +74,7 @@ const PNG = Buffer.from(
 
 /** A page, opened by a navigation link and, for an editor, then a link in the page. */
 interface PageScreen {
+  readonly section: string;
   readonly link: string;
   readonly then?: string;
   readonly heading: string;
@@ -74,33 +82,34 @@ interface PageScreen {
 
 /** A dialog, opened by a button of the page a navigation link opens. */
 interface DialogScreen {
+  readonly section: string;
   readonly link: string;
   readonly open: string;
   readonly dialog: string;
 }
 
 /**
- * The screens P2 and P3 add to the admin (P2.6.6, P2.7.5, P3.6.2, P3.6.4): the navigation link
- * that opens each, and the page's heading; the editors open from their lists, and the import
+ * The screens P2 and P3 add to the admin (P2.6.6, P2.7.5, P3.6.2, P3.6.4): the section and the
+ * navigation link that open each, and the page's heading; the editors open from their lists, and the import
  * wizards and export dialogs from the buttons of their pages. Moving within the admin keeps the
  * chosen language, which the development switch holds in memory only.
  */
 const CATALOG_SCREENS: readonly (PageScreen | DialogScreen)[] = [
-  { link: 'All products', heading: 'Products' },
-  { link: 'All products', then: 'Add product', heading: 'Add product' },
-  { link: 'Collections', heading: 'Collections' },
-  { link: 'Collections', then: 'Add collection', heading: 'Add collection' },
-  { link: 'Inventory', heading: 'Inventory' },
-  { link: 'Media library', heading: 'Media library' },
-  { link: 'Locations', heading: 'Locations' },
-  { link: 'Imports & exports', heading: 'Imports & exports' },
-  { link: 'All products', open: 'Import', dialog: 'Import products' },
-  { link: 'All products', open: 'Export', dialog: 'Export products' },
-  { link: 'Inventory', open: 'Import', dialog: 'Import stock' },
-  { link: 'Inventory', open: 'Export', dialog: 'Export stock' },
-  { link: 'Menus', heading: 'Menus' },
-  { link: 'Menus', then: 'Add menu', heading: 'New menu' },
-  { link: 'Themes', heading: 'Themes' },
+  { section: 'Products', link: 'All products', heading: 'Products' },
+  { section: 'Products', link: 'All products', then: 'Add product', heading: 'Add product' },
+  { section: 'Products', link: 'Collections', heading: 'Collections' },
+  { section: 'Products', link: 'Collections', then: 'Add collection', heading: 'Add collection' },
+  { section: 'Products', link: 'Inventory', heading: 'Inventory' },
+  { section: 'Content', link: 'Media library', heading: 'Media library' },
+  { section: 'Settings', link: 'Locations', heading: 'Locations' },
+  { section: 'Products', link: 'Imports & exports', heading: 'Imports & exports' },
+  { section: 'Products', link: 'All products', open: 'Import', dialog: 'Import products' },
+  { section: 'Products', link: 'All products', open: 'Export', dialog: 'Export products' },
+  { section: 'Products', link: 'Inventory', open: 'Import', dialog: 'Import stock' },
+  { section: 'Products', link: 'Inventory', open: 'Export', dialog: 'Export stock' },
+  { section: 'Content', link: 'Menus', heading: 'Menus' },
+  { section: 'Content', link: 'Menus', then: 'Add menu', heading: 'New menu' },
+  { section: 'Online store', link: 'Themes', heading: 'Themes' },
 ];
 
 /** The heading a screen shows: its page's, or its dialog's title. */
@@ -238,6 +247,7 @@ test.describe.serial('journeys', () => {
   }) => {
     const page = owner;
     const navigation = await openNavigation(page, isMobile);
+    await openSection(navigation, 'Products');
     await navigation.getByRole('link', { name: 'All products' }).click();
     await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
     await expect(page.getByText('Add your first product')).toBeVisible();
@@ -311,6 +321,7 @@ test.describe.serial('journeys', () => {
     const page = owner;
     const toProducts = async () => {
       const navigation = await openNavigation(page, isMobile);
+      await openSection(navigation, 'Products');
       await navigation.getByRole('link', { name: 'All products', exact: true }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Products' })).toBeVisible();
     };
@@ -417,6 +428,7 @@ test.describe.serial('journeys', () => {
     const visit = async (screen: PageScreen | DialogScreen, rtl: boolean) => {
       const text = (words: string) => (rtl ? bidi(words) : words);
       const navigation = await openNavigation(page, isMobile, rtl);
+      await openSection(navigation, screen.section, rtl);
       await navigation.getByRole('link', { name: text(screen.link), exact: true }).click();
       if ('dialog' in screen) {
         await page
@@ -483,6 +495,7 @@ test.describe.serial('journeys', () => {
 
     // Settings → Staff & permissions → invite with the Analyst role.
     const navigation = await openNavigation(page, isMobile);
+    await openSection(navigation, 'Settings');
     await navigation.getByRole('link', { name: 'Staff & permissions' }).click();
     await expect(
       page.getByRole('heading', { level: 1, name: 'Staff & permissions' }),
@@ -530,6 +543,7 @@ test.describe.serial('journeys', () => {
     await expect(guide.getByRole('link')).toHaveCount(0);
     await expect(guide.getByRole('button')).toHaveCount(0);
     const restricted = await openNavigation(invitee, isMobile);
+    await openSection(restricted, 'Settings');
     // The Analyst reads everything (API design §5): the general settings, but not the staff.
     await expect(restricted.getByRole('link', { name: 'Home' })).toBeVisible();
     await expect(restricted.getByRole('link', { name: 'General' })).toBeVisible();

@@ -8,6 +8,7 @@ import {
   Banner,
   Button,
   CheckboxField,
+  cn,
   ConfirmDialog,
   Form,
   PageHeader,
@@ -173,7 +174,9 @@ export function DiscountEditor({
   const currency = { currency: conventions.currency };
   const targets = { api, storeId: store.id, editable: editable && !save.isPending };
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <div
+      className={cn('flex flex-col gap-6 pb-24', discount === null && 'mx-auto w-full max-w-4xl')}
+    >
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={discount === null ? t('newTitle') : nameOf(discount)}
@@ -181,7 +184,7 @@ export function DiscountEditor({
           <Link
             to="/stores/$storeId/discounts"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -223,7 +226,12 @@ export function DiscountEditor({
       {discount?.uniqueCodes === true ? (
         <UniqueCodes api={api} store={store} discount={discount} />
       ) : null}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div
+        className={cn(
+          'grid items-start gap-6',
+          discount !== null && 'lg:grid-cols-[minmax(0,1fr)_20rem]',
+        )}
+      >
         <Form
           id={FORM_ID}
           form={form}
@@ -496,7 +504,7 @@ function Targets({
       {items.length === 0 ? (
         <p className="text-sm text-fg-muted">{t(`targets.empty.${kind}`)}</p>
       ) : (
-        <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
           {items.map((item) => {
             const name = item.title ?? t('targets.gone');
             return (

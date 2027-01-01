@@ -150,7 +150,7 @@ export function ShareDialog({
         ) : (
           <ul
             aria-label={t('active')}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
+            className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised"
           >
             {links.data.data.map(({ id, createdAt, expiresAt }) => (
               <li

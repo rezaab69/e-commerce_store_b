@@ -100,7 +100,7 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
   const { api } = Route.useRouteContext();
   const settings = useQuery(generalSettingsQuery(api, store.id));
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -108,7 +108,7 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
           <Link
             to="/stores/$storeId/settings"
             params={{ storeId: store.id }}
-            className="inline-flex items-center gap-1 text-sm text-fg-muted hover:text-fg"
+            className="-ms-1 inline-flex w-fit items-center gap-1 text-sm text-fg-muted hover:text-fg"
           >
             <ChevronLeftIcon aria-hidden className="size-4 rtl:rotate-180" />
             {t('back')}
@@ -117,8 +117,8 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
       />
       {settings.isPending ? (
         <LoadingState label={t('loading')}>
-          <Skeleton className="h-48 w-full max-w-3xl" />
-          <Skeleton className="h-48 w-full max-w-3xl" />
+          <Skeleton className="h-48 w-full" />
+          <Skeleton className="h-48 w-full" />
         </LoadingState>
       ) : settings.isError ? (
         <SettingsFailed error={settings.error} retry={() => void settings.refetch()} />
@@ -303,7 +303,7 @@ function GeneralSettingsForm({
         id={FORM_ID}
         form={form}
         describeError={describeError}
-        className="max-w-3xl gap-6"
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((body) => {
             save.mutate({ body, expectedVersion: version });
@@ -426,9 +426,9 @@ function Section({
   readonly children: ReactNode;
 }): JSX.Element {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 md:p-6">
+    <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5">
       <div className="flex flex-col gap-1">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="text-base font-semibold">{title}</h2>
         <p className="text-sm text-fg-muted">{description}</p>
       </div>
       {children}

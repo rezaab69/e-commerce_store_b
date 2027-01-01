@@ -93,7 +93,7 @@ export function SettingsForm<S extends Versioned, V extends FieldValues>({
         id={id}
         form={form}
         describeError={describeError}
-        className="max-w-3xl gap-6"
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((values) => {
             saving.mutate(values);

@@ -175,7 +175,7 @@ export function SettingsForm({
           <section
             key={group}
             aria-label={labelOf(context.messages, `groups.${group}`)}
-            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4"
+            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
           >
             <Heading className="text-base font-semibold">
               {labelOf(context.messages, `groups.${group}`) === `groups.${group}`
@@ -957,7 +957,7 @@ function ResourceListSetting({
       {ids.length === 0 ? (
         <p className="text-sm text-fg-muted">{t(`empty.${kind}`)}</p>
       ) : (
-        <ol className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ol className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
           {ids.map((id, index) => (
             <li key={id} className="flex items-center gap-2 px-3 py-1.5">
               <span className="min-w-0 flex-1 truncate text-sm">{titleOf(id)}</span>

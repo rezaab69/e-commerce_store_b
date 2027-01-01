@@ -378,3 +378,32 @@ export function visibleNavigation(
 export function can(store: MeStore, permission: Permission): boolean {
   return store.permissions.includes(permission);
 }
+
+/** Screens that belong to an entry without lying below its address. */
+const BELONGS: Readonly<Record<string, NavigationPath>> = {
+  '/stores/$storeId/online-store/theme-catalog': '/stores/$storeId/online-store/themes',
+};
+
+/**
+ * The address of the entry the page at `pathname` belongs to: the longest one that it is or lies
+ * below, so that an order belongs to the orders. Home is only itself, as every page lies below it.
+ */
+export function currentEntry(
+  entries: readonly VisibleEntry[],
+  storeId: string,
+  pathname: string,
+): NavigationPath | null {
+  const isAt = (path: string, exact = false) => {
+    const address = path.replace('$storeId', storeId);
+    return pathname === address || (!exact && pathname.startsWith(`${address}/`));
+  };
+  const paths = entries.flatMap((entry) => [entry.to, ...entry.children.map(({ to }) => to)]);
+  const other = Object.entries(BELONGS).find(([path]) => isAt(path))?.[1];
+  if (other !== undefined && paths.includes(other)) return other;
+  return paths
+    .filter((path) => isAt(path, path === '/stores/$storeId'))
+    .reduce<NavigationPath | null>(
+      (longest, path) => (longest === null || path.length > longest.length ? path : longest),
+      null,
+    );
+}

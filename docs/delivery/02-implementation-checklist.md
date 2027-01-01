@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 11 | 9 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
+| P5 | Visual builder, content and domains | 12 | 9 | In progress: P5-WP7, P5-WP9 and P5-WP12 are built; their Verifies wait for staging, for people and for the browser tests in CI |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **84** | **72** | |
+| | **Total** | **85** | **72** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2248,6 +2248,23 @@ Notes: Built on 2026-12-31 and 2027-01-01. Checked in Chromium against the built
 - **Saved sections are copies.** A change to one does not reach the others: shared sections would need a document of their own, and a decision about what publishing one page does to the rest.
 - **The editor's texts load with the editor** (`apps/admin/admin-texts.ts`), since the admin's first script had reached its 300 KB: 297.2 KB now.
 - **The Persian texts** of the editor have not been read by a native speaker, as those of P7-WP9.
+### P5-WP12 — A new look for the admin
+
+**Covers:** NFR-A11Y, NFR-I18N for the admin · **Depends on:** P5-WP11 · **Spec:** [UX §6.1, §9](../product/04-ux-and-information-architecture.md)
+
+Added on 2027-01-01 at the product owner's request.
+
+- [x] P5.12.1 — Tokens and components of `@sb/ui`: Inter and Vazirmatn served by the platform, a toned canvas with raised cards, soft status colors, `TableCard`, columns of figures aligned at the end
+- [x] P5.12.2 — The shell: icons, sections that open one at a time, a header and navigation that stay in place, the search by Ctrl K that UX §6.1 asked for
+- [x] P5.12.3 — Light, dark or as the device, in the user menu; the dark values existed and could not be reached
+- [x] P5.12.4 — Home with the recent orders, the figures, the settings in groups, filters in one row, centered forms; the console in the same look
+- [ ] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
+
+Notes: Built on 2027-01-01. Nothing changed in the API. Checked on the development server with a store of 19 orders, in light and dark, in English and Persian, on a desktop and a phone: axe (WCAG 2.2 AA) found nothing on the pages tried, except that it objects to the page behind an open menu, which Radix hides from assistive technology. The admin's first script is 298.6 KB of 300 KB (gzip); the search loads when it is opened. The journeys were adapted to sections that open by a button, and have not been run: Verify stays open until the pull request's run.
+
+- **Behavior that changed on purpose:** the pages of a section show only while it is open; the orders' tag and date filters are behind "More filters"; figures without an earlier period say "No earlier data".
+- **The console** got the components and a calmer shell, not the search or the dark choice.
+- **The Persian texts** have not been read by a native speaker, as those of P7-WP9.
 
 ---
 
