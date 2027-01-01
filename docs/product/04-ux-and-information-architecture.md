@@ -104,14 +104,14 @@ Every screen is built from these patterns. They are implemented once in `package
 
 | Pattern | Rules |
 | --- | --- |
-| **List page** | Title and primary action top right. Search box, filter chips and sort above the table. Filters, sort and page are stored in the URL so views can be bookmarked and shared. Row click opens the detail page. Checkbox selection reveals a bulk-action bar. A list of products, orders or customers can be kept under a name for the whole team, and opened again from **Views** (P8-WP7). Chosen products can be changed alike by a job, or, up to 25, in a table with one row per variant. Cursor pagination with "previous / next". Empty state explains the feature and offers the primary action. |
+| **List page** | Title and primary action top right. Search box, filter chips and sort above the table. Filters, sort and page are stored in the URL so views can be bookmarked and shared. Row click opens the detail page. Checkbox selection reveals a bulk-action bar. A list of products, orders or customers can be kept under a name for the whole team, and opened again from **Views** (P8-WP7). Chosen products can be changed alike by a job, or, up to 25, in a table with one row per variant. Cursor pagination with "previous / next". Empty state explains the feature and offers the primary action. Where there is no room for columns a row is a card: picture and name on top, price and status below, the less important columns left out. What is needed now and then (export, import, changing all) is in the menu **More**; nothing can be exported from a list without records. |
 | **Detail / edit page** | Two-column layout on desktop (main content, side summary), single column on mobile. Editing any field reveals a sticky **save bar** with "Discard" and "Save". Navigating away with unsaved changes asks for confirmation. |
 | **Save conflicts** | If someone else changed the record since it was loaded, saving shows what changed and offers "reload" or "overwrite" — never a silent overwrite. |
-| **Destructive actions** | Confirmation dialog naming the object and the consequence. Irreversible actions on important objects require typing the name. Where possible, offer undo in a toast instead of a dialog. |
+| **Destructive actions** | Confirmation dialog naming the object and the consequence. Irreversible actions on important objects require typing the name. Where possible, offer undo in a toast instead of a dialog. Their buttons are red everywhere; what ends a store or the like is in a **danger zone** with a red border, the last part of its page, shown once the page has loaded. |
 | **Pickers** | Product, collection, page, customer and media pickers are searchable dialogs with multi-select where relevant; all share one component. |
 | **Long-running work** | Imports, exports and bulk edits run as background jobs: the UI shows progress, can be left and revisited, and ends with a result or downloadable error report. |
 | **Feedback** | Toast for success; inline message next to the field for validation errors; page-level banner for errors that block the whole screen. Every error says what to do next. |
-| **Loading** | Skeletons that match the final layout. Previously loaded data stays visible while refreshing. |
+| **Loading** | The outline of the shell is there before the script is (`index.html`, `boot.js`), then skeletons that match the final layout. Previously loaded data stays visible while refreshing. |
 | **Permissions** | Actions the user may not perform are hidden; screens they may not open show a clear "no access" page with who to ask. |
 | **Plan limits** | Features outside the plan are visible but marked, with an explanation and an upgrade path at the point of use. Approaching a limit shows a warning before the limit blocks. |
 | **Help** | Field-level help text for anything non-obvious; the help menu in the top bar of every screen opens the article about that screen, the help center, the support address and the status page (`src/help/` of the admin). |
@@ -140,9 +140,9 @@ Every screen is built from these patterns. They are implemented once in `package
 
 On narrow screens the navigation collapses into a drawer and the save bar stays pinned to the bottom.
 
-- **Navigation:** every section has an icon. Only the section being worked in shows its pages; another opens beside it with its own button ("Pages of Products"), without leaving the page. Settings stay at the end, apart from the daily work. The header and the navigation keep their place while the page scrolls.
+- **Navigation:** every section has an icon. Only the section being worked in shows its pages; another opens beside it with its own button ("Pages of Products"), without leaving the page. Settings are one entry at the foot of the navigation, always in the same place; their pages are on the settings page, in groups. The header and the navigation keep their place while the page scrolls.
 - **Search:** in the header, and by Ctrl K or ⌘ K from any page. It finds pages by name, offers what one often comes to do (add a product, create an order) and finds products, orders and customers. It offers only what the role may open, and works by keyboard alone.
-- **Width:** lists and dashboards use up to 80rem; settings and single-column forms up to 56rem, centered.
+- **Width:** `Page` of `@sb/ui` has three: `full` for lists and dashboards, `form` for settings and forms (60rem) and `editor` for a form with a column beside it. All begin at the same edge as the navigation ends; nothing is centered, and the room of the scrollbar is kept, so that pages do not shift.
 - **Filters** name themselves inside the control ("Status: Open"), in one row with the search. What is needed now and then is behind "More filters", which is open when one of those filters is at work.
 
 ### 6.2 Visual editor
@@ -237,7 +237,7 @@ One design system for the admin, the editor chrome, checkout and email; themes h
 | **Primitives** | Button, link, input, textarea, select, combobox, checkbox, radio, switch, slider, date picker, color picker, tag, badge, tooltip, popover, dialog, drawer, toast, tabs, accordion, skeleton, progress. Built on accessible headless primitives. |
 | **Composites** | Page header, data table (sorting, selection, column visibility), filter bar, save bar, empty state, resource picker, media picker, rich-text editor, money input, address form, timeline, stat card, chart. |
 | **Icons** | One outline icon set, used at 16 / 20 / 24 px. Icons that convey direction mirror in right-to-left. |
-| **Content style** | Sentence case for all headings and buttons. Buttons name the action ("Save product", not "OK"). Numbers, money and dates always through formatters, never string-built. |
+| **Content style** | Sentence case for all headings and buttons. Buttons name the action ("Save product", not "OK"). Numbers, money and dates always through formatters, never string-built. The admin writes the unit after the amount, without empty decimals (`2,850,000 IRR`), shortens amounts on an axis (`1M`) and groups digits while an amount is typed; in Persian, days are those of the Persian calendar, in fields too. |
 
 ## 10. Rules for every UI change
 

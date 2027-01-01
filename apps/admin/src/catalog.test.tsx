@@ -22,7 +22,7 @@ describe('Products → list (P2.6.1)', () => {
 
     const table = await screen.findByRole('table', { name: 'Products' });
     expect(within(table).getByRole('link', { name: 'Brass desk lamp' })).toBeTruthy();
-    expect(await within(table).findByText('€49.00')).toBeTruthy();
+    expect(await within(table).findByText('49 EUR')).toBeTruthy();
     expect(within(table).getByText('Draft')).toBeTruthy();
 
     await user.type(screen.getByLabelText('Search products'), 'brass');

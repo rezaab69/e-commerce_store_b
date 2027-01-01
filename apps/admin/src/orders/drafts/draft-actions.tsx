@@ -95,7 +95,7 @@ export function DraftActions({
         </span>
       ) : null}
       <Button
-        variant="secondary"
+        variant="danger-outline"
         onClick={() => {
           setAsking('delete');
         }}

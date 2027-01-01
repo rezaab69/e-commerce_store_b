@@ -380,7 +380,7 @@ function Editor({
   };
 
   return (
-    <div className="flex h-dvh flex-col">
+    <div data-full-window className="flex h-dvh flex-col">
       <header
         data-own-keys
         className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-2"

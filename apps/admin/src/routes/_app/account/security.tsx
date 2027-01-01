@@ -1,4 +1,4 @@
-import { PageHeader } from '@sb/ui';
+import { Page, PageHeader } from '@sb/ui';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
@@ -21,7 +21,7 @@ function AccountSecurityPage(): JSX.Element {
   const t = useTranslations('admin.accountSecurity');
   return (
     <AppShell api={api} me={me} store={null}>
-      <div className="flex w-full max-w-3xl flex-col gap-6 self-center">
+      <Page width="form">
         <PageHeader title={t('title')} description={me.user.email} />
         <PreferencesSection api={api} />
         <AuthenticatorSection api={api} />
@@ -29,7 +29,7 @@ function AccountSecurityPage(): JSX.Element {
         <ExternalAccountsSection api={api} />
         <SessionsSection api={api} />
         <SignInsSection api={api} />
-      </div>
+      </Page>
     </AppShell>
   );
 }

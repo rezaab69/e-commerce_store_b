@@ -239,7 +239,7 @@ function Wizard({
       <Form
         form={form}
         describeError={describeError}
-        className="rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5"
+        className="rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-6"
         onSubmit={(event) => {
           if (step < STEPS.length - 1) {
             event.preventDefault();

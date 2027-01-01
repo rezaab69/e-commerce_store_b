@@ -13,19 +13,22 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DropdownMenuItem,
   EmptyState,
   Input,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   type RowSelectionState,
+  RowTitle,
   Skeleton,
   useToast,
 } from '@sb/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ImageIcon, PackageIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ImageIcon, PackageIcon, SearchXIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type JSX, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -58,6 +61,8 @@ import {
 } from '../../../../../stores/use-store-formatters.ts';
 import { LimitNotice } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
+import { MoreActions } from '../../../../../lists/more-actions.tsx';
+import { groupedAmountInputOf } from '@sb/i18n';
 
 const SORTS = ['-updatedAt', 'updatedAt', '-createdAt', 'createdAt', 'title', '-title'] as const;
 const STOCKS = ['in_stock', 'out_of_stock'] as const;
@@ -142,6 +147,9 @@ function Products(): JSX.Element {
     tag: search.tag,
   };
   const filtered = FILTERS.some((key) => search[key] !== undefined);
+  const editable = can(store, 'products:write');
+  // Nothing to export or to change: the store has no product, not only this view of it.
+  const isEmpty = !filtered && search.cursor === undefined && products.data?.data.length === 0;
 
   const statusLabel = (status: (typeof PRODUCT_STATUSES)[number]) => t(`statuses.${status}`);
   const active: ActiveFilter[] = [
@@ -186,43 +194,46 @@ function Products(): JSX.Element {
   const selectedProducts = (products.data?.data ?? []).filter(({ id }) => selected[id] === true);
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         actions={
           <>
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setExporting(true);
-              }}
-            >
-              {tBulk('exportProducts')}
-            </Button>
-            {can(store, 'products:write') ? (
-              <>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setEditing('view');
-                  }}
-                >
-                  {t('changeAll')}
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setImporting(true);
-                  }}
-                >
-                  {tBulk('importProducts')}
-                </Button>
-                <Button asChild>
-                  <Link to="/stores/$storeId/products/new" params={{ storeId: store.id }}>
-                    {t('add')}
-                  </Link>
-                </Button>
-              </>
+            <MoreActions>
+              <DropdownMenuItem
+                disabled={isEmpty}
+                onSelect={() => {
+                  setExporting(true);
+                }}
+              >
+                {tBulk('exportProducts')}
+              </DropdownMenuItem>
+              {editable ? (
+                <>
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setImporting(true);
+                    }}
+                  >
+                    {tBulk('importProducts')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    disabled={isEmpty}
+                    onSelect={() => {
+                      setEditing('view');
+                    }}
+                  >
+                    {t('changeAll')}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </MoreActions>
+            {editable ? (
+              <Button asChild>
+                <Link to="/stores/$storeId/products/new" params={{ storeId: store.id }}>
+                  {t('add')}
+                </Link>
+              </Button>
             ) : null}
           </>
         }
@@ -339,6 +350,7 @@ function Products(): JSX.Element {
       ) : products.data.data.length === 0 ? (
         filtered ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -391,7 +403,7 @@ function Products(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -416,20 +428,23 @@ function ProductTable({
       columns.accessor('title', {
         header: t('columns.product'),
         cell: ({ row }) => (
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-sunken">
-              {row.original.featuredMedia?.image ? (
-                <img
-                  src={row.original.featuredMedia.image.thumbnailUrl}
-                  alt=""
-                  width={40}
-                  height={40}
-                  className="size-full object-cover"
-                />
-              ) : (
-                <ImageIcon aria-hidden className="size-4 text-fg-muted" />
-              )}
-            </span>
+          <RowTitle
+            media={
+              <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-sunken">
+                {row.original.featuredMedia?.image ? (
+                  <img
+                    src={row.original.featuredMedia.image.thumbnailUrl}
+                    alt=""
+                    width={40}
+                    height={40}
+                    className="size-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon aria-hidden className="size-4 text-fg-muted" />
+                )}
+              </span>
+            }
+          >
             <Link
               to="/stores/$storeId/products/$productId"
               params={{ storeId: store.id, productId: row.original.id }}
@@ -437,7 +452,7 @@ function ProductTable({
             >
               {row.original.title}
             </Link>
-          </div>
+          </RowTitle>
         ),
       }),
       columns.accessor('status', {
@@ -455,10 +470,14 @@ function ProductTable({
         cell: ({ getValue }) => {
           if (currency === null) return null;
           const { min, max } = getValue();
-          const low = formatters.money(money(min.amount, currency));
+          const high = formatters.money(money(max.amount, currency));
+          // The unit follows the numbers, and says it once for both.
           return min.amount === max.amount
-            ? low
-            : t('priceRange', { min: low, max: formatters.money(money(max.amount, currency)) });
+            ? high
+            : t('priceRange', {
+                min: groupedAmountInputOf(min.amount, currency, formatters.locale),
+                max: high,
+              });
         },
       }),
       columns.accessor('vendor', {
@@ -467,7 +486,9 @@ function ProductTable({
       }),
       columns.accessor('updatedAt', {
         header: t('columns.updated'),
-        cell: ({ getValue }) => formatters.date(new Date(getValue())),
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap">{formatters.date(new Date(getValue()))}</span>
+        ),
       }),
     ],
     [t, store.id, formatters, currency],
@@ -477,6 +498,7 @@ function ProductTable({
       data={products}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['priceRange', 'status'], hidden: ['variantCount', 'vendor', 'updatedAt'] }}
       endColumns={['variantCount', 'priceRange']}
       caption={t('title')}
       {...(can(store, 'products:write')

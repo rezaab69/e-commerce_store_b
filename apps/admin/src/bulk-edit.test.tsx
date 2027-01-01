@@ -3,7 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { fakeApi, IDS, OTHER_PRODUCT, problem, PRODUCT } from '../test/fake-api.ts';
-import { renderAdmin } from '../test/render.tsx';
+import { chooseMore, renderAdmin } from '../test/render.tsx';
 import type { SavedView } from './api.ts';
 
 const LIST = `/stores/${IDS.store}/products`;
@@ -76,7 +76,7 @@ describe('the same change to many products (P8.7.5)', () => {
       createBulkJob: () => new Promise(() => undefined),
     });
     const { user } = renderAdmin(`${LIST}?status=draft`, api);
-    await user.click(await screen.findByRole('button', { name: 'Change all' }));
+    await chooseMore(user, 'Change all');
     const dialog = await screen.findByRole('dialog', { name: 'Change products' });
     await user.click(within(dialog).getByRole('button', { name: 'Change products' }));
     expect(await within(dialog).findByText('Choose something to change.')).toBeTruthy();

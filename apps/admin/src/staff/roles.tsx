@@ -99,7 +99,7 @@ export function OwnRoles({
                   </Button>
                   <Button
                     size="sm"
-                    variant="ghost"
+                    variant="danger-ghost"
                     aria-label={t('deleteNamed', { name: role.name })}
                     onClick={() => {
                       setDeleting(role);

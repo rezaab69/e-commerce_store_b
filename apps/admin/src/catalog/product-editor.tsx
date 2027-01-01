@@ -9,15 +9,18 @@ import {
   Banner,
   Button,
   CheckboxField,
+  cn,
   ConfirmDialog,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  EmptyState,
   Form,
   Input,
   Label,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -35,14 +38,14 @@ import { RichTextEditor } from '@sb/ui/rich-text';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ChevronLeftIcon,
   CopyIcon,
   ImageIcon,
+  PencilIcon,
   PlusIcon,
   Trash2Icon,
-  XIcon,
 } from 'lucide-react';
 import { type JSX, useEffect, useId, useMemo, useState } from 'react';
 import {
@@ -74,6 +77,10 @@ import {
 } from './product-form.ts';
 import { useRichTextLabels } from './rich-text-labels.ts';
 import { Section } from './section.tsx';
+import { AmountField, AmountInput } from '../components/amount-field.tsx';
+import { useCurrencyUnit } from '../stores/use-store-formatters.ts';
+import { TagsField } from '../components/tags-field.tsx';
+import { DateField } from '../components/date-input.tsx';
 
 const FORM_ID = 'product-editor';
 
@@ -270,7 +277,7 @@ export function ProductEditor({
   const title = useWatch({ control: form.control, name: 'title' });
   const status = useWatch({ control: form.control, name: 'status' });
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={product === null ? t('newTitle') : title.trim() === '' ? product.title : title}
@@ -327,7 +334,7 @@ export function ProductEditor({
         id={FORM_ID}
         form={form}
         describeError={describeError}
-        className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
+        className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]"
         onSubmit={(event) => void submit(version)(event)}
       >
         <fieldset disabled={!editable || save.isPending} className="contents">
@@ -365,8 +372,9 @@ export function ProductEditor({
             />
             <SeoSection domain={domain} />
           </div>
-          <div className="flex flex-col gap-6">
-            <Section title={t('status')}>
+          {/* In one column the status comes first: whether the product is on sale at all. */}
+          <div className="contents lg:flex lg:flex-col lg:gap-6">
+            <Section title={t('status')} className="max-lg:order-first">
               <SelectField
                 name="status"
                 label={t('fields.status')}
@@ -377,9 +385,9 @@ export function ProductEditor({
                 description={t(`statusHelp.${status}`)}
               />
               {status === 'draft' ? (
-                <TextField
+                <DateField
                   name="publishAt"
-                  type="datetime-local"
+                  withTime
                   label={t('fields.publishAt')}
                   description={t('publishAtHelp', { timeZone: conventions.timeZone })}
                 />
@@ -397,12 +405,7 @@ export function ProductEditor({
             <Section title={t('organization')}>
               <TextField name="vendor" label={t('fields.vendor')} autoComplete="off" />
               <TextField name="productType" label={t('fields.productType')} autoComplete="off" />
-              <TextField
-                name="tags"
-                label={t('fields.tags')}
-                description={t('tagsHelp')}
-                autoComplete="off"
-              />
+              <TagsField name="tags" label={t('fields.tags')} description={t('tagsHelp')} />
             </Section>
           </div>
         </fieldset>
@@ -428,7 +431,7 @@ export function ProductEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -480,9 +483,9 @@ function MediaSection({
       }
     >
       {media.length === 0 ? (
-        <p className="text-sm text-fg-muted">{t('empty')}</p>
+        <EmptyState variant="inset" icon={<ImageIcon aria-hidden />} title={t('empty')} />
       ) : (
-        <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <ol className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
           {media.map((id, index) => {
             const image = images.get(id);
             const name = t('imageName', { position: index + 1 });
@@ -507,41 +510,44 @@ function MediaSection({
                   ) : null}
                 </span>
                 {editable ? (
-                  <div className="flex justify-between gap-1">
+                  <div className="flex justify-between">
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="size-11"
                       aria-label={t('moveEarlier', { name })}
                       disabled={index === 0}
                       onClick={() => {
                         move(index, -1);
                       }}
                     >
-                      <ArrowUpIcon aria-hidden />
+                      <ArrowLeftIcon aria-hidden className="rtl:rotate-180" />
                     </Button>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
+                      className="size-11"
                       aria-label={t('moveLater', { name })}
                       disabled={index === media.length - 1}
                       onClick={() => {
                         move(index, 1);
                       }}
                     >
-                      <ArrowDownIcon aria-hidden />
+                      <ArrowRightIcon aria-hidden className="rtl:rotate-180" />
                     </Button>
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="danger-ghost"
                       size="icon"
+                      className="size-11"
                       aria-label={t('remove', { name })}
                       onClick={() => {
                         set(media.filter((each) => each !== id));
                       }}
                     >
-                      <XIcon aria-hidden />
+                      <Trash2Icon aria-hidden />
                     </Button>
                   </div>
                 ) : null}
@@ -591,9 +597,12 @@ function CellField({
   const describe = useDescribeError('admin.products.editor.errors');
   const state = useFormState({ control: form.control, name });
   const { error } = form.getFieldState(name, state);
+  const Field = inputMode === 'decimal' ? AmountInput : Input;
+  // As wide as a long amount or SKU; the table scrolls beside the variant's name.
+  const width = { decimal: 'min-w-36', numeric: 'min-w-24', text: 'min-w-44' }[inputMode ?? 'text'];
   return (
-    <div className="flex min-w-24 flex-col gap-1">
-      <Input
+    <div className={cn('flex flex-col gap-1', width)}>
+      <Field
         aria-label={label}
         aria-invalid={error !== undefined}
         aria-describedby={error === undefined ? undefined : `${id}-error`}
@@ -658,7 +667,7 @@ function VariantsSection({
                 />
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="danger-ghost"
                   size="icon"
                   className="sm:mt-6"
                   aria-label={t('removeOption', { position: index + 1 })}
@@ -689,7 +698,7 @@ function VariantsSection({
       {multiple ? (
         <Section title={t('variantsTitle', { count: variants.length })}>
           <ApplyToAll stock={stock} />
-          <Table>
+          <Table stickyStart>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
                 <TableHead scope="col">{t('columns.variant')}</TableHead>
@@ -706,7 +715,9 @@ function VariantsSection({
                 const name = variant.optionValues.join(' / ');
                 return (
                   <TableRow key={variant.id ?? name}>
-                    <TableCell className="font-medium">{name}</TableCell>
+                    <TableCell className="max-w-36 min-w-28 font-medium break-words sm:max-w-56">
+                      <bdi>{name}</bdi>
+                    </TableCell>
                     <TableCell>
                       <CellField
                         name={`variants.${index}.price`}
@@ -736,13 +747,14 @@ function VariantsSection({
                     <TableCell>
                       <Button
                         type="button"
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         aria-label={t('editVariant', { variant: name })}
                         onClick={() => {
                           setEditing(index);
                         }}
                       >
+                        <PencilIcon aria-hidden />
                         {t('edit')}
                       </Button>
                     </TableCell>
@@ -786,27 +798,22 @@ function PriceFields({
   readonly conventions: Conventions;
 }): JSX.Element {
   const t = useTranslations('admin.products.editor');
+  const currency = useCurrencyUnit(conventions.currency);
   return (
     <>
-      <TextField
+      <AmountField
         name={`variants.${String(index)}.price`}
-        label={t('fields.price', { currency: conventions.currency })}
-        inputMode="decimal"
-        autoComplete="off"
+        label={t('fields.price', { currency })}
       />
-      <TextField
+      <AmountField
         name={`variants.${String(index)}.compareAtPrice`}
-        label={t('fields.compareAtPrice', { currency: conventions.currency })}
+        label={t('fields.compareAtPrice', { currency })}
         description={t('compareAtHelp')}
-        inputMode="decimal"
-        autoComplete="off"
       />
-      <TextField
+      <AmountField
         name={`variants.${String(index)}.cost`}
-        label={t('fields.cost', { currency: conventions.currency })}
+        label={t('fields.cost', { currency })}
         description={t('costHelp')}
-        inputMode="decimal"
-        autoComplete="off"
       />
       <CheckboxField
         name={`variants.${String(index)}.taxable`}
@@ -973,10 +980,9 @@ function ApplyToAll({ stock }: { readonly stock: boolean }): JSX.Element {
       <div className="flex flex-col gap-1">
         <Label htmlFor={priceId}>{t('allPrices')}</Label>
         <div className="flex gap-2">
-          <Input
+          <AmountInput
             id={priceId}
             className="w-32"
-            inputMode="decimal"
             value={price}
             onChange={(event) => {
               setPrice(event.target.value);
@@ -1064,10 +1070,10 @@ function SeoSection({ domain }: { readonly domain: string | null }): JSX.Element
         <span className="truncate text-sm text-fg-muted" dir="ltr">
           {domain === null ? '' : `https://${domain}/products/${shownHandle}`}
         </span>
-        <span className="text-lg text-accent">
+        <span className="text-lg text-accent" dir="auto">
           {seoTitle.trim() === '' ? title || t('untitled') : seoTitle}
         </span>
-        <span className="line-clamp-2 text-sm text-fg-muted">
+        <span className="line-clamp-2 text-sm text-fg-muted" dir="auto">
           {description === '' ? t('noDescription') : description}
         </span>
       </figure>
@@ -1163,7 +1169,7 @@ function ProductActions({
       ) : null}
       {can(store, 'products:delete') ? (
         <Button
-          variant="secondary"
+          variant="danger-outline"
           onClick={() => {
             setDeleting(true);
           }}

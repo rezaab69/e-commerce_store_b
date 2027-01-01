@@ -1,5 +1,5 @@
 import { REVIEW_REQUEST_DAYS_MAX } from '@sb/contracts';
-import { CheckboxField, LoadingState, SelectField, Skeleton, TextField } from '@sb/ui';
+import { CheckboxField, LoadingState, Page, SelectField, Skeleton, TextField } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
@@ -39,7 +39,7 @@ function ReviewSettingsPage(): JSX.Element {
   const describeError = useDescribeError('admin.settings.reviews.errors');
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+      <Page width="form">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {settings.isPending ? (
           <LoadingState label={tForm('loading')}>
@@ -104,7 +104,7 @@ function ReviewSettingsPage(): JSX.Element {
             </Section>
           </SettingsForm>
         )}
-      </div>
+      </Page>
     </RequirePermission>
   );
 }

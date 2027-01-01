@@ -14,6 +14,30 @@ describe('createFormatters().price', () => {
   });
 });
 
+describe('amounts as the admin writes them', () => {
+  const inAdmin = (locale: string) =>
+    createFormatters({ locale, timeZone: 'UTC', amounts: 'unit-last' });
+
+  it('puts the unit after the number, and leaves out the fraction of a whole amount', () => {
+    expect(inAdmin('en').money(money(285_000_000, 'IRR'))).toBe(`2,850,000${NBSP}IRR`);
+    expect(inAdmin('en').money(money(4_900, 'USD'))).toBe(`49${NBSP}USD`);
+    expect(inAdmin('en').price(money(123_450, 'USD'))).toBe(`1,234.50${NBSP}USD`);
+    expect(inAdmin('en').money(money(-500, 'EUR'))).toBe(`-5${NBSP}EUR`);
+    expect(inAdmin('fa').money(money(285_000_000, 'IRR'))).toBe(`۲٬۸۵۰٬۰۰۰${NBSP}ریال`);
+  });
+
+  it('never shows a part of a rial, and never hides one of another currency', () => {
+    expect(inAdmin('en').money(money(484_166_667, 'IRR'))).toBe(`4,841,667${NBSP}IRR`);
+    expect(inAdmin('en').money(money(-3, 'IRR'))).toBe(`0${NBSP}IRR`);
+    expect(inAdmin('en').money(money(1, 'USD'))).toBe(`0.01${NBSP}USD`);
+  });
+
+  it('shortens amounts for an axis', () => {
+    expect(inAdmin('en').shortMoney(money(1_500_000_00, 'IRR'))).toBe('1.5M');
+    expect(inAdmin('en').shortMoney(money(0, 'IRR'))).toBe('0');
+  });
+});
+
 describe('createFormatters().money', () => {
   const en = createFormatters({ locale: 'en-US', timeZone: 'UTC' });
 

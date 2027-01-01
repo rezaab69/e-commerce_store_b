@@ -125,7 +125,13 @@ function EmailTable({
     [t, store],
   );
   return (
-    <DataTable data={emails} columns={definitions} getRowId={({ id }) => id} caption={t('title')} />
+    <DataTable
+      data={emails}
+      columns={definitions}
+      getRowId={({ id }) => id}
+      card={{ inline: ['status'] }}
+      caption={t('title')}
+    />
   );
 }
 

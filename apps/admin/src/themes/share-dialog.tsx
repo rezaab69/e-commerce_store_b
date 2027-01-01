@@ -164,7 +164,7 @@ export function ShareDialog({
                   </span>
                 </span>
                 <Button
-                  variant="secondary"
+                  variant="danger-outline"
                   disabled={revoke.isPending}
                   aria-label={t('revokeOf', { when: when(createdAt) })}
                   onClick={() => {

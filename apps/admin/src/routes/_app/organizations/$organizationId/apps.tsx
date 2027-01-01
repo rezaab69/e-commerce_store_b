@@ -1,5 +1,14 @@
 import { APPS_MAX } from '@sb/contracts';
-import { Banner, Button, EmptyState, LoadingState, PageHeader, Skeleton, useToast } from '@sb/ui';
+import {
+  Banner,
+  Button,
+  EmptyState,
+  LoadingState,
+  Page,
+  PageHeader,
+  Skeleton,
+  useToast,
+} from '@sb/ui';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { BlocksIcon } from 'lucide-react';
@@ -39,7 +48,7 @@ function DevelopPage(): JSX.Element {
   );
   return (
     <AppShell api={api} me={me} store={null}>
-      <div className="flex w-full max-w-3xl flex-col gap-6 self-center">
+      <Page width="form">
         {manages ? (
           <Develop
             organizationId={organizationId}
@@ -48,7 +57,7 @@ function DevelopPage(): JSX.Element {
         ) : (
           <Banner tone="warning" title={t('notManagerTitle')} description={t('notManager')} />
         )}
-      </div>
+      </Page>
     </AppShell>
   );
 }
@@ -277,7 +286,7 @@ function OwnAppCard({
         </Button>
         <Button
           size="sm"
-          variant="ghost"
+          variant="danger-ghost"
           aria-label={t('deleteNamed', { name })}
           onClick={onDelete}
         >

@@ -3,8 +3,10 @@ import {
   Button,
   DataTable,
   dataTableColumns,
+  DropdownMenuItem,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -31,6 +33,7 @@ import { can } from '../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../shell/require-permission.tsx';
 import { useStoreFormatters } from '../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from './route.tsx';
+import { MoreActions } from '../../../../lists/more-actions.tsx';
 
 /** The job list's page, in the URL (UX §5 "List page"). */
 const jobSearch = z.object({ ...cursorSearchFields });
@@ -70,30 +73,30 @@ function BulkJobs(): JSX.Element {
   const [exportingAll, setExportingAll] = useState(false);
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t('description')}
         actions={
           <>
-            {mayRun(store, 'store_export') ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setExportingAll(true);
+            <MoreActions>
+              <DropdownMenuItem
+                onSelect={() => {
+                  setExporting(true);
                 }}
               >
-                {t('exportStore')}
-              </Button>
-            ) : null}
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setExporting(true);
-              }}
-            >
-              {t('exportProducts')}
-            </Button>
+                {t('exportProducts')}
+              </DropdownMenuItem>
+              {mayRun(store, 'store_export') ? (
+                <DropdownMenuItem
+                  onSelect={() => {
+                    setExportingAll(true);
+                  }}
+                >
+                  {t('exportStore')}
+                </DropdownMenuItem>
+              ) : null}
+            </MoreActions>
             {can(store, 'products:write') ? (
               <Button
                 onClick={() => {
@@ -159,7 +162,7 @@ function BulkJobs(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -198,7 +201,13 @@ function JobTable({ jobs }: { readonly jobs: readonly BulkJob[] }): JSX.Element 
     [t],
   );
   return (
-    <DataTable data={jobs} columns={definitions} getRowId={({ id }) => id} caption={t('title')} />
+    <DataTable
+      data={jobs}
+      columns={definitions}
+      getRowId={({ id }) => id}
+      card={{ inline: ['status', 'files'] }}
+      caption={t('title')}
+    />
   );
 }
 

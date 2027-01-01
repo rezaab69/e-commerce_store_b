@@ -6,6 +6,7 @@ import {
   ConfirmDialog,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -79,7 +80,7 @@ function Reviews(): JSX.Element {
   });
   const isNarrowed = q !== undefined || status !== undefined || rating !== undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -163,7 +164,7 @@ function Reviews(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -282,7 +283,7 @@ function ReviewCard({ review }: { readonly review: Review }): JSX.Element {
           )}
           <Button
             size="sm"
-            variant="ghost"
+            variant="danger-ghost"
             disabled={act.isPending}
             aria-label={t('deleteNamed', { title: heading })}
             onClick={() => {

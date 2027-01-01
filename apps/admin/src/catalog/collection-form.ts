@@ -9,7 +9,7 @@ import type {
   CollectionRule,
 } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { Collection } from '../api.ts';
@@ -146,7 +146,9 @@ export function valuesOfCollection(
       field: rule.field,
       relation: rule.relation,
       value:
-        rule.field === 'price' ? amountInputOf(rule.value, currency, locale) : String(rule.value),
+        rule.field === 'price'
+          ? groupedAmountInputOf(rule.value, currency, locale)
+          : String(rule.value),
     })),
     imageId: collection.image?.id ?? null,
     template: templateChoiceOf(collection.templateSuffix),

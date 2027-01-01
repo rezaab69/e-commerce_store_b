@@ -40,6 +40,7 @@ import {
   type OwnerType,
   valuesOf,
 } from './metafield-form.ts';
+import { DateField } from '../components/date-input.tsx';
 
 /** Reading and writing the fields of each kind of record, and who may write them. */
 const OWNERS = {
@@ -296,7 +297,7 @@ function Field({
     case 'multiline_text':
       return <TextareaField name={name} label={label} rows={4} dir="auto" {...description} />;
     case 'date':
-      return <TextField name={name} type="date" label={label} {...description} />;
+      return <DateField name={name} label={label} {...description} />;
     case 'number':
       return <TextField name={name} inputMode="decimal" label={label} {...description} />;
     case 'url':
@@ -375,7 +376,7 @@ function ImageField({
         {editable && value !== '' ? (
           <Button
             type="button"
-            variant="ghost"
+            variant="danger-ghost"
             onClick={() => {
               onChange('');
             }}

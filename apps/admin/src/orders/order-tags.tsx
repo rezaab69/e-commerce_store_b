@@ -2,7 +2,7 @@
 // change somebody else made meanwhile is shown, not overwritten.
 import { ApiError } from '@sb/api-client';
 import { Order as OrderSchema, updateOrder } from '@sb/contracts';
-import { Badge, Button, Form, TextField, useToast } from '@sb/ui';
+import { Badge, Button, Form, useToast } from '@sb/ui';
 import { useMutation } from '@tanstack/react-query';
 import type { JSX } from 'react';
 import { useForm } from 'react-hook-form';
@@ -13,6 +13,7 @@ import { splitValues } from '../catalog/product-form.ts';
 import { Section } from '../catalog/section.tsx';
 import { problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { useOrderChanged } from './use-order-changed.ts';
+import { TagsField } from '../components/tags-field.tsx';
 
 export function OrderTags({
   api,
@@ -86,12 +87,7 @@ export function OrderTags({
           })(event)
         }
       >
-        <TextField
-          name="tags"
-          label={t('tagsLabel')}
-          description={t('tagsHelp')}
-          autoComplete="off"
-        />
+        <TagsField name="tags" label={t('tagsLabel')} description={t('tagsHelp')} />
         <div>
           <Button
             type="submit"

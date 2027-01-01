@@ -6,6 +6,7 @@ import {
   CheckboxField,
   Form,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   Skeleton,
@@ -50,7 +51,7 @@ function CustomerAccounts({ store }: { readonly store: MeStore }): JSX.Element {
   const describeFailure = useDescribeFailure();
   const settings = useQuery(customerAccountsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -87,7 +88,7 @@ function CustomerAccounts({ store }: { readonly store: MeStore }): JSX.Element {
           editable={can(store, 'settings:write')}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

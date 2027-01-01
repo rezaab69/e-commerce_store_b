@@ -2,7 +2,7 @@
 // them (ORD-008). The API computes what it comes to; nothing here computes with money.
 import { DraftOrderInput } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { DraftOrder } from '../../api.ts';
@@ -56,7 +56,7 @@ export function draftValues(
       title: line.title,
       detail: detailOf(line),
       quantity: String(line.quantity),
-      price: line.hasOwnPrice ? amountInputOf(line.price.amount, currency, locale) : '',
+      price: line.hasOwnPrice ? groupedAmountInputOf(line.price.amount, currency, locale) : '',
       taxable: line.taxable,
       requiresShipping: line.requiresShipping,
     })),
@@ -65,7 +65,7 @@ export function draftValues(
     shippingPrice:
       (draft?.shipping ?? null) === null
         ? ''
-        : amountInputOf(draft?.shipping?.price.amount ?? 0, currency, locale),
+        : groupedAmountInputOf(draft?.shipping?.price.amount ?? 0, currency, locale),
     shippingAddress: draft?.shippingAddress ?? null,
     billingAddress: draft?.billingAddress ?? null,
   };

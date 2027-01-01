@@ -11,8 +11,11 @@ import {
   useState,
 } from 'react';
 
+import { ChartLineIcon } from 'lucide-react';
+
 import { axisTicks } from './axis-ticks.ts';
 import { cn } from './cn.ts';
+import { EmptyState } from './components/page.tsx';
 import {
   Table,
   TableBody,
@@ -36,6 +39,8 @@ export interface LineChartLabels {
   readonly previous?: string;
   /** What a screen reader says of the day it is on. */
   readonly value: (day: string, value: string) => string;
+  /** In place of lines along the bottom, when every day is nothing. */
+  readonly empty?: string;
 }
 
 export interface LineChartProps {
@@ -119,10 +124,32 @@ export function LineChart({
   };
   const spoken = days[shown ?? last];
 
+  if (
+    labels.empty !== undefined &&
+    [...days, ...(previousDays ?? [])].every(({ value }) => value === 0)
+  ) {
+    return (
+      <section
+        aria-labelledby={titleId}
+        className="flex min-w-0 flex-col rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
+      >
+        <h2 id={titleId} className="text-base font-semibold">
+          {title}
+        </h2>
+        <EmptyState
+          variant="inset"
+          className="min-h-48 flex-1 justify-center"
+          icon={<ChartLineIcon aria-hidden />}
+          title={labels.empty}
+        />
+      </section>
+    );
+  }
+
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id={titleId} className="text-base font-semibold">

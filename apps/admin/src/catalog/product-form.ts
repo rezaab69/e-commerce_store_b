@@ -4,7 +4,7 @@
 import type { CreateProductRequest, WEIGHT_UNITS } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
 import {
-  amountInputOf,
+  groupedAmountInputOf,
   dateTimeInputOf,
   decimalInputOf,
   parseAmountInput,
@@ -220,7 +220,7 @@ export function valuesOfProduct(
   { locale, currency, weightUnit, timeZone }: Conventions,
 ): ProductValues {
   const amount = (price: { readonly amount: number } | null) =>
-    price === null ? '' : amountInputOf(price.amount, currency, locale);
+    price === null ? '' : groupedAmountInputOf(price.amount, currency, locale);
   return {
     title: product.title,
     descriptionHtml: product.descriptionHtml,

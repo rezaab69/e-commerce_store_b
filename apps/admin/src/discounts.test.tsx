@@ -42,7 +42,7 @@ describe('Discounts (DSC-001, P4.5.5)', () => {
     expect(row('LAMPS15').getByText('7 of 100')).toBeTruthy();
     expect(row('FREESHIP').getByText('Free shipping')).toBeTruthy();
     expect(row('FREESHIP').getByText('Expired')).toBeTruthy();
-    expect(row('FIVE').getByText('€5.00 off, the whole order')).toBeTruthy();
+    expect(row('FIVE').getByText('5 EUR off, the whole order')).toBeTruthy();
 
     await user.click(screen.getByRole('combobox', { name: 'Status' }));
     await user.click(await screen.findByRole('option', { name: 'Scheduled' }));
@@ -365,7 +365,7 @@ describe('Automatic discounts and offers (P6-WP2)', () => {
     });
     const { router, user } = renderAdmin(`${DISCOUNTS}/report?from=2026-12-01&to=2026-12-24`, api);
     const table = await screen.findByRole('table', { name: 'Discount usage' });
-    for (const text of ['Summer sale', 'Automatic', '12', '€45.00', '€980.00']) {
+    for (const text of ['Summer sale', 'Automatic', '12', '45 EUR', '980 EUR']) {
       expect(within(table).getByText(text)).toBeTruthy();
     }
     expect(api.getDiscountReport).toHaveBeenCalledWith(

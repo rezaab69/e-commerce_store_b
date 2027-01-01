@@ -1,8 +1,8 @@
 import { APP_CATEGORIES } from '@sb/contracts';
-import { Badge, EmptyState, LoadingState, PageHeader, Pagination, Skeleton } from '@sb/ui';
+import { Badge, EmptyState, LoadingState, Page, PageHeader, Pagination, Skeleton } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { BlocksIcon } from 'lucide-react';
+import { BlocksIcon, SearchXIcon } from 'lucide-react';
 import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -49,7 +49,7 @@ function MarketplacePage(): JSX.Element {
     }),
   );
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -111,7 +111,11 @@ function MarketplacePage(): JSX.Element {
             description={t('emptyDescription')}
           />
         ) : (
-          <EmptyState title={t('noMatchTitle')} description={t('noMatchDescription')} />
+          <EmptyState
+            icon={<SearchXIcon aria-hidden />}
+            title={t('noMatchTitle')}
+            description={t('noMatchDescription')}
+          />
         )
       ) : (
         <>
@@ -158,6 +162,6 @@ function MarketplacePage(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }

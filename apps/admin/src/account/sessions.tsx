@@ -127,7 +127,7 @@ export function SignInsSection({ api }: OfApi): JSX.Element {
       ) : signIns.data.data.length === 0 ? (
         <p className="text-sm text-fg-muted">{t('none')}</p>
       ) : (
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead>{t('columns.when')}</TableHead>

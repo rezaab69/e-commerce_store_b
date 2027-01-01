@@ -333,7 +333,8 @@ function Handles({
   // Above the element or else below it, so that it covers nothing of it; in it when it fills the
   // preview.
   const above = box.top - TOOLBAR_HEIGHT;
-  const below = box.top + box.height + 10;
+  // Far enough below for the handle on the edge to be a target of its own (WCAG 2.5.8).
+  const below = box.top + box.height + 14;
   const beside = above >= 0 ? above : below + TOOLBAR_HEIGHT <= shown.height ? below : box.top + 4;
   const toolbar = {
     top: clamp(beside, 4, Math.max(4, shown.height - TOOLBAR_HEIGHT)),

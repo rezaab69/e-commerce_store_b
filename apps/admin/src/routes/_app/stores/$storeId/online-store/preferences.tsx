@@ -11,6 +11,7 @@ import {
   CheckboxField,
   Form,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   Skeleton,
@@ -57,7 +58,7 @@ function Preferences(): JSX.Element {
   const { api } = Route.useRouteContext();
   const settings = useQuery(storefrontSettingsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <PageHeader title={t('title')} description={t('description')} />
       {settings.isPending ? (
         <LoadingState label={t('loading')}>
@@ -68,7 +69,7 @@ function Preferences(): JSX.Element {
       ) : (
         <PreferencesForm settings={settings.data} />
       )}
-    </div>
+    </Page>
   );
 }
 

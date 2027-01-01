@@ -1,11 +1,34 @@
 // The parts every admin page is built from (UX §5, §6.1): its header, the sticky save bar of an
 // edit page, and the states a page or section shows when empty, loading or failed.
-import { CircleAlertIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
+import { CircleAlertIcon, InboxIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ComponentProps, JSX, ReactNode } from 'react';
 
 import { cn } from '../cn.ts';
 import { Button } from './button.tsx';
 import { Skeleton } from './skeleton.tsx';
+
+export interface PageProps extends ComponentProps<'div'> {
+  /**
+   * `full` for lists and dashboards, which take all the room; `form` for settings and other forms;
+   * `editor` for a form with a column beside it. All begin at the same edge, so that nothing moves
+   * sideways from page to page.
+   */
+  readonly width?: 'full' | 'form' | 'editor';
+}
+
+const PAGE_WIDTHS = { full: '', form: 'max-w-form', editor: 'max-w-editor' } as const;
+
+/** What a page of the admin stands in: its width, and the space between its parts. */
+export function Page({ width = 'full', className, ...props }: PageProps): JSX.Element {
+  return (
+    <div
+      data-slot="page"
+      data-width={width}
+      className={cn('flex w-full min-w-0 flex-1 flex-col gap-6', PAGE_WIDTHS[width], className)}
+      {...props}
+    />
+  );
+}
 
 export interface PageHeaderProps {
   readonly title: ReactNode;
@@ -98,7 +121,10 @@ export interface EmptyStateProps {
   readonly description?: ReactNode;
   /** The one obvious next step (UX §1). */
   readonly action?: ReactNode;
+  /** Of what is missing; an empty tray when nothing says it better. */
   readonly icon?: ReactNode;
+  /** `card` as the content of a page; `inset` inside a card that is there already. */
+  readonly variant?: 'card' | 'inset';
   readonly className?: string;
 }
 
@@ -107,29 +133,34 @@ export function EmptyState({
   title,
   description,
   action,
-  icon,
+  icon = <InboxIcon aria-hidden />,
+  variant = 'card',
   className,
 }: EmptyStateProps): JSX.Element {
   return (
     <div
       data-slot="empty-state"
       className={cn(
-        'flex flex-col items-center gap-4 rounded-lg border border-border bg-surface-raised px-6 py-14 text-center shadow-sm',
+        'flex flex-col items-center text-center',
+        variant === 'card'
+          ? 'gap-4 rounded-lg border border-border bg-surface-raised px-6 py-12 shadow-sm'
+          : 'gap-3 px-4 py-8',
         className,
       )}
     >
-      {icon === undefined ? null : (
-        <div
-          aria-hidden
-          className="flex size-12 items-center justify-center rounded-full bg-accent-soft text-on-accent-soft [&_svg]:size-6"
-        >
-          {icon}
-        </div>
-      )}
+      <div
+        aria-hidden
+        className={cn(
+          'flex items-center justify-center rounded-full bg-accent-soft text-on-accent-soft',
+          variant === 'card' ? 'size-12 [&_svg]:size-6' : 'size-10 [&_svg]:size-5',
+        )}
+      >
+        {icon}
+      </div>
       <div className="flex flex-col items-center gap-1">
-        <p className="text-base font-semibold">{title}</p>
+        <p className={cn('font-semibold', variant === 'card' ? 'text-base' : 'text-sm')}>{title}</p>
         {description === undefined ? null : (
-          <p className="max-w-md text-sm text-fg-muted">{description}</p>
+          <p className="max-w-md text-sm text-balance text-fg-muted">{description}</p>
         )}
       </div>
       {action}
@@ -219,8 +250,8 @@ export function LoadingState({ label, children, className }: LoadingStateProps):
       {children ?? (
         <>
           <Skeleton className="h-8 w-48" />
-          <Skeleton className="h-24 w-full max-w-xl" />
-          <Skeleton className="h-24 w-full max-w-xl" />
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-64 w-full" />
         </>
       )}
     </div>

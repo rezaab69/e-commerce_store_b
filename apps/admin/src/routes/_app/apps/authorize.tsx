@@ -136,7 +136,7 @@ function Consent({
   return (
     <section
       aria-label={app.name}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-6"
     >
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold break-words">{app.name}</h2>

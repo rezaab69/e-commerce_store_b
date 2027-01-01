@@ -1,6 +1,6 @@
 import { ApiError } from '@sb/api-client';
 import { NotificationSettings, SENDER_NAME_MAX_LENGTH } from '@sb/contracts';
-import { Checkbox, Form, LoadingState, SaveBar, Skeleton, TextField, useToast } from '@sb/ui';
+import { Checkbox, Form, LoadingState, Page, SaveBar, Skeleton, TextField, useToast } from '@sb/ui';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type JSX, useId, useState } from 'react';
@@ -65,7 +65,7 @@ function NotificationsPage(): JSX.Element {
   const seesOrders = can(store, 'orders:read');
   if (!seesSettings && !seesOrders) return <NoAccess />;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {seesOrders ? <OwnPreferences /> : null}
       {seesSettings ? <Sender /> : null}
@@ -80,7 +80,7 @@ function NotificationsPage(): JSX.Element {
           }}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 

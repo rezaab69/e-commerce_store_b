@@ -4,7 +4,7 @@ import path from 'node:path';
 import { SOURCE_MESSAGES } from '@sb/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { ADMIN_TEXT_GROUPS, adminTexts, EDITOR_TEXT_GROUPS, editorTexts } from '../admin-texts.ts';
+import { ADMIN_TEXT_GROUPS, adminTexts, editorTexts, SHARED_EDITOR_TEXTS } from '../admin-texts.ts';
 
 const ROOTS = [import.meta.dirname, path.join(import.meta.dirname, '../../../packages/ui/src')];
 
@@ -14,21 +14,32 @@ describe('the texts in the admin’s build (NFR-PERF-05)', () => {
     const catalog = JSON.stringify(SOURCE_MESSAGES);
     const first = JSON.parse(adminTexts(catalog)) as { admin: { editor: object } };
     const late = JSON.parse(editorTexts(catalog)) as object;
-    expect(Object.keys(late).sort()).toEqual([...EDITOR_TEXT_GROUPS].sort());
-    expect(Object.keys(first.admin.editor)).not.toContain('style');
+    expect(Object.keys(first.admin.editor).sort()).toEqual([...SHARED_EDITOR_TEXTS].sort());
+    expect(Object.keys(late)).toContain('style');
+    expect(Object.keys(late)).not.toContain('templates');
     const editor = { ...first.admin.editor, ...late };
     expect({ ...first, admin: { ...first.admin, editor } }).toEqual({ address, admin, ui });
   });
 
   it('leave to the editor only what nothing else names', async () => {
-    const named = new RegExp(`\\b(?:editor\\.)?(?:${EDITOR_TEXT_GROUPS.join('|')})(?:\\.|'\\))`);
     const found: string[] = [];
+    let uses = 0;
     for (const file of await readdir(import.meta.dirname, { recursive: true })) {
       if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || file.startsWith('editor'))
         continue;
       const code = await readFile(path.join(import.meta.dirname, file), 'utf8');
-      if (code.includes("'admin.editor") && named.test(code)) found.push(file);
+      // A group of the editor's, or a text in the function that takes them all.
+      if (code.includes("'admin.editor.")) found.push(file);
+      for (const [, body = ''] of code.matchAll(
+        /const t = useTranslations\('admin\.editor'\);(.*?)\n\}/gsu,
+      )) {
+        for (const [, key = ''] of body.matchAll(/\bt\(\s*['"`]([a-zA-Z]+)/gu)) {
+          uses += 1;
+          if (!SHARED_EDITOR_TEXTS.includes(key)) found.push(`${file}: ${key}`);
+        }
+      }
     }
+    expect(uses).toBeGreaterThanOrEqual(SHARED_EDITOR_TEXTS.length);
     expect(found).toEqual([]);
   });
 

@@ -14,6 +14,7 @@ import {
 import {
   Button,
   Checkbox,
+  cn,
   Input,
   Label,
   Select,
@@ -27,7 +28,14 @@ import { dateTimeInputOf, parseDateTimeInput } from '@sb/i18n';
 import { sourceKeyOf } from '@sb/theme-sdk/document';
 import { RichTextEditor } from '@sb/ui/rich-text';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownIcon, ArrowUpIcon, RotateCcwIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
+  XIcon,
+} from 'lucide-react';
 import { type JSX, type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -54,6 +62,7 @@ import {
   type SettingValues,
   visibleSettings,
 } from './settings-values.ts';
+import { DateInput } from '../components/date-input.tsx';
 
 const NONE = '__none__';
 
@@ -79,6 +88,8 @@ export interface SettingsFormProps {
   readonly context: SettingsFormContext;
   /** The level of the groups' headings: 2 unless the form is under one of that level. */
   readonly headingLevel?: 2 | 3;
+  /** Groups that open and close, the first one open, where the whole form is long. */
+  readonly collapsible?: boolean;
 }
 
 export function SettingsForm({
@@ -89,8 +100,8 @@ export function SettingsForm({
   disabled,
   context,
   headingLevel = 2,
+  collapsible = false,
 }: SettingsFormProps): JSX.Element {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const t = useTranslations('admin.themes.settingsForm');
   const links = Object.entries(schema).flatMap(([key, descriptor]) =>
     descriptor.kind === 'link' && isLink(values[key]) ? [values[key]] : [],
@@ -138,8 +149,8 @@ export function SettingsForm({
   });
   const titles = useLinkTitles(context.api, context.storeId, [...links, ...resources]);
   return (
-    <div className="flex flex-col gap-6">
-      {settingGroups(schema).map(({ group, keys }) => {
+    <div className={cn('flex flex-col', collapsible ? 'gap-3' : 'gap-6')}>
+      {settingGroups(schema).map(({ group, keys }, index) => {
         const shown = visibleSettings(schema, keys, values);
         if (shown.length === 0) return null;
         const fields = shown.map((key) => {
@@ -157,6 +168,7 @@ export function SettingsForm({
               disabled={disabled}
               context={context}
               titles={titles}
+              isRow={isLinkList(shown.map((each) => schema[each]))}
               warnings={contrastProblems(schema, values, key).map(({ partner, ratio }) =>
                 t('lowContrast', {
                   other: labelOf(context.messages, schema[partner]?.label ?? partner),
@@ -167,29 +179,91 @@ export function SettingsForm({
             />
           );
         });
-        return group === null ? (
-          <div key="" className="flex flex-col gap-4">
-            {fields}
-          </div>
-        ) : (
-          <section
+        if (group === null) {
+          return (
+            <div key="" className="flex flex-col gap-4">
+              {fields}
+            </div>
+          );
+        }
+        const name = labelOf(context.messages, `groups.${group}`);
+        return (
+          <SettingGroup
             key={group}
-            aria-label={labelOf(context.messages, `groups.${group}`)}
-            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
+            name={name === `groups.${group}` ? group : name}
+            headingLevel={headingLevel}
+            {...(collapsible
+              ? {
+                  collapsible: {
+                    isFirst: index === 0,
+                    hasProblem: shown.some((key) => errors[key] !== undefined),
+                  },
+                }
+              : {})}
           >
-            <Heading className="text-base font-semibold">
-              {labelOf(context.messages, `groups.${group}`) === `groups.${group}`
-                ? group
-                : labelOf(context.messages, `groups.${group}`)}
-            </Heading>
-            {fields}
-          </section>
+            {isLinkList(shown.map((key) => schema[key])) ? (
+              <div className="flex flex-col divide-y divide-border">{fields}</div>
+            ) : (
+              fields
+            )}
+          </SettingGroup>
         );
       })}
       {Object.keys(schema).length === 0 ? (
         <p className="text-sm text-fg-muted">{t('noSettings')}</p>
       ) : null}
     </div>
+  );
+}
+
+/** Several addresses and nothing else, such as the social networks: a line each says it all. */
+function isLinkList(descriptors: readonly (SettingDescriptor | undefined)[]): boolean {
+  return descriptors.length > 2 && descriptors.every((each) => each?.kind === 'link');
+}
+
+const GROUP = 'rounded-lg border border-border bg-surface-raised shadow-sm';
+
+/** The settings a theme puts together, under their name; a problem inside opens a closed one. */
+function SettingGroup({
+  name,
+  headingLevel,
+  collapsible,
+  children,
+}: {
+  readonly name: string;
+  readonly headingLevel: 2 | 3;
+  readonly collapsible?: { readonly isFirst: boolean; readonly hasProblem: boolean };
+  readonly children: ReactNode;
+}): JSX.Element {
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const [isOpen, setIsOpen] = useState(collapsible?.isFirst ?? true);
+  const heading = <Heading className="text-base font-semibold">{name}</Heading>;
+  if (collapsible === undefined) {
+    return (
+      <section aria-label={name} className={cn(GROUP, 'flex flex-col gap-4 p-4')}>
+        {heading}
+        {children}
+      </section>
+    );
+  }
+  return (
+    <section aria-label={name} className={GROUP}>
+      <details
+        open={isOpen || collapsible.hasProblem}
+        onToggle={(event) => {
+          setIsOpen(event.currentTarget.open);
+        }}
+      >
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 md:px-6 [&::-webkit-details-marker]:hidden [details[open]>&>svg]:rotate-180">
+          {heading}
+          <ChevronDownIcon
+            aria-hidden
+            className="size-4 shrink-0 text-fg-muted transition-transform duration-(--sb-duration-fast)"
+          />
+        </summary>
+        <div className="flex flex-col gap-4 border-t border-border p-4 md:p-6">{children}</div>
+      </details>
+    </section>
   );
 }
 
@@ -217,6 +291,8 @@ interface FieldProps {
   readonly disabled: boolean;
   readonly context: SettingsFormContext;
   readonly titles: ReadonlyMap<string, string>;
+  /** One of a list of addresses: name, address and actions on one line. */
+  readonly isRow?: boolean;
   /** What to know about the value, which may be kept all the same. */
   readonly warnings: readonly string[];
 }
@@ -330,7 +406,7 @@ function SettingField(props: FieldProps): JSX.Element {
     );
   }
   return (
-    <div ref={fieldRef} className="flex flex-col gap-1">
+    <div ref={fieldRef} className={cn('flex flex-col gap-1', props.isRow === true && 'py-2')}>
       <SettingControl {...props} />
       {disabled ? null : (
         <SourceMenu
@@ -342,7 +418,7 @@ function SettingField(props: FieldProps): JSX.Element {
           }}
         />
       )}
-      {!disabled && isChanged(descriptor, value) ? (
+      {!disabled && props.isRow !== true && isChanged(descriptor, value) ? (
         <Button
           type="button"
           variant="ghost"
@@ -622,7 +698,19 @@ function SettingControl(props: FieldProps): JSX.Element {
         'legend',
       );
     case 'link':
-      return field(<LinkSetting {...props} label={label} />, 'legend');
+      return props.isRow === true ? (
+        <div role="group" aria-labelledby={id} className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p id={id} className="w-28 shrink-0 text-sm font-medium">
+              {label}
+            </p>
+            <LinkSetting {...props} label={label} />
+          </div>
+          <Notes {...notes} />
+        </div>
+      ) : (
+        field(<LinkSetting {...props} label={label} />, 'legend')
+      );
     case 'product':
     case 'collection':
     case 'page':
@@ -747,19 +835,33 @@ function LinkSetting({
   context,
   titles,
   label,
+  isRow = false,
 }: FieldProps & { readonly label: string }): JSX.Element {
   const t = useTranslations('admin.themes.settingsForm');
   const describeLink = useDescribeLink();
   const [editing, setEditing] = useState(false);
   const link = isLink(value) ? value : null;
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <p className="text-sm" dir="auto">
+    <div className={cn('flex min-w-0 items-center', isRow ? 'flex-1 gap-1' : 'flex-wrap gap-3')}>
+      <p
+        className={cn(
+          'text-sm',
+          isRow && 'min-w-0 flex-1 truncate',
+          link === null && 'text-fg-muted',
+        )}
+        dir="auto"
+      >
         {link === null ? t('noLink') : describeLink(link, titles)}
       </p>
       <Button
         type="button"
-        variant="secondary"
+        variant={isRow ? 'ghost' : 'secondary'}
+        {...(isRow
+          ? {
+              size: 'sm',
+              'aria-label': t(link === null ? 'chooseLinkOf' : 'changeLinkOf', { label }),
+            }
+          : {})}
         disabled={disabled}
         onClick={() => {
           setEditing(true);
@@ -770,7 +872,7 @@ function LinkSetting({
       {link === null ? null : (
         <Button
           type="button"
-          variant="ghost"
+          variant="danger-ghost"
           disabled={disabled}
           aria-label={t('removeOf', { label })}
           onClick={() => {
@@ -807,15 +909,16 @@ function DateTimeSetting({
   const { timeZone } = useFormattersOf(context.api, context.storeId);
   return (
     <div className="flex flex-col gap-1.5">
-      <Input
-        {...aria}
-        type="datetime-local"
-        className="max-w-64"
-        value={typeof value === 'string' ? dateTimeInputOf(new Date(value), timeZone) : ''}
-        onChange={(event) => {
-          onChange(parseDateTimeInput(event.target.value, timeZone)?.toISOString() ?? null);
-        }}
-      />
+      <div className="max-w-72">
+        <DateInput
+          {...aria}
+          withTime
+          value={typeof value === 'string' ? dateTimeInputOf(new Date(value), timeZone) : ''}
+          onChange={(next) => {
+            onChange(parseDateTimeInput(next, timeZone)?.toISOString() ?? null);
+          }}
+        />
+      </div>
       <p className="text-sm text-fg-muted">{t('timeZone', { timeZone })}</p>
     </div>
   );
@@ -867,7 +970,7 @@ function ResourceSetting({
       {id === null ? null : (
         <Button
           type="button"
-          variant="ghost"
+          variant="danger-ghost"
           disabled={disabled}
           aria-label={t('removeOf', { label })}
           onClick={() => {
@@ -987,7 +1090,7 @@ function ResourceListSetting({
               </Button>
               <Button
                 type="button"
-                variant="ghost"
+                variant="danger-ghost"
                 size="icon"
                 disabled={disabled}
                 aria-label={t('removeItem', { title: titleOf(id) })}

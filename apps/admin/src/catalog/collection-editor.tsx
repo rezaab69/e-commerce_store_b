@@ -18,6 +18,7 @@ import {
   CheckboxField,
   ConfirmDialog,
   Form,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -58,6 +59,7 @@ import type { Conventions } from './product-form.ts';
 import { ImageSection } from './image-section.tsx';
 import { ProductPicker } from './product-picker.tsx';
 import { useRichTextLabels } from './rich-text-labels.ts';
+import { AmountField } from '../components/amount-field.tsx';
 import { Section } from './section.tsx';
 
 const FORM_ID = 'collection-editor';
@@ -199,7 +201,7 @@ export function CollectionEditor({
 
   const title = useWatch({ control: form.control, name: 'title' });
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={collection === null ? t('newTitle') : title.trim() === '' ? collection.title : title}
@@ -378,7 +380,7 @@ export function CollectionEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -481,6 +483,7 @@ function RuleRow({
   const form = useFormContext<CollectionValues>();
   const field = useWatch({ control: form.control, name: `rules.${index}.field` });
   const position = index + 1;
+  const ValueField = field === 'price' ? AmountField : TextField;
   return (
     <li className="grid gap-3 rounded-md border border-border p-3 sm:grid-cols-[10rem_12rem_minmax(0,1fr)_auto] sm:items-start">
       <SelectField
@@ -499,17 +502,16 @@ function RuleRow({
           label: t(`relations.${messageKeyOf(value)}`),
         }))}
       />
-      <TextField
+      <ValueField
         name={`rules.${String(index)}.value`}
         label={t('ruleValue', { position })}
         autoComplete="off"
-        {...(field === 'price' ? { inputMode: 'decimal' as const } : {})}
         {...(field === 'stock' ? { inputMode: 'numeric' as const } : {})}
       />
       {onRemove === null ? null : (
         <Button
           type="button"
-          variant="ghost"
+          variant="danger-ghost"
           size="icon"
           className="sm:mt-6"
           aria-label={t('removeRule', { position })}
@@ -668,7 +670,7 @@ function ManualProducts({
                   </Button>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="danger-ghost"
                     size="icon"
                     aria-label={t('remove', { title: product.title })}
                     onClick={() => {
@@ -741,7 +743,7 @@ function DeleteCollection({
   return (
     <>
       <Button
-        variant="secondary"
+        variant="danger-outline"
         onClick={() => {
           setOpen(true);
         }}

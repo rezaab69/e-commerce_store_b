@@ -3,12 +3,13 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Skeleton,
 } from '@sb/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ChevronLeftIcon } from 'lucide-react';
+import { ChevronLeftIcon, ChartNoAxesColumnIcon } from 'lucide-react';
 import { type JSX, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -40,7 +41,7 @@ function DiscountReportPage(): JSX.Element {
   const navigate = useNavigate({ from: Route.fullPath });
   return (
     <RequirePermission store={store} permission="discounts:read">
-      <div className="flex flex-col gap-4">
+      <Page>
         <PageHeader
           title={t('title')}
           description={t('description')}
@@ -69,7 +70,7 @@ function DiscountReportPage(): JSX.Element {
             <Report range={rangeOfSearch(search, today)} />
           </>
         )}
-      </div>
+      </Page>
     </RequirePermission>
   );
 }
@@ -145,7 +146,13 @@ function Report({ range }: { readonly range: DateRange }): JSX.Element {
     return <ListFailed error={report.error} retry={() => void report.refetch()} />;
   }
   if (report.data.data.length === 0) {
-    return <EmptyState title={t('emptyTitle')} description={t('emptyDescription')} />;
+    return (
+      <EmptyState
+        icon={<ChartNoAxesColumnIcon aria-hidden />}
+        title={t('emptyTitle')}
+        description={t('emptyDescription')}
+      />
+    );
   }
   return (
     <DataTable

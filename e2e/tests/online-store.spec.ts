@@ -79,6 +79,11 @@ test.describe.serial('online store', () => {
 
     // Online store → Themes: the accent color, saved, then published.
     await expect(page.getByRole('heading', { level: 1, name: 'Themes' })).toBeVisible();
+    // The settings are in parts; the first is open.
+    await page
+      .locator('summary')
+      .filter({ hasText: /^Colors$/u })
+      .click();
     const accent = page.getByRole('textbox', { name: 'Accent', exact: true });
     await expect(accent).toHaveValue('#1d4ed8');
     await expectAccessible(page);

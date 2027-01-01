@@ -197,7 +197,7 @@ function DeleteTemplate({
   return (
     <>
       <Button
-        variant="ghost"
+        variant="danger-ghost"
         size="icon"
         aria-label={t('delete')}
         title={t('delete')}

@@ -1,8 +1,8 @@
 import {
   Button,
   EmptyState,
-  Input,
   LoadingState,
+  Page,
   Pagination,
   Skeleton,
   Table,
@@ -39,6 +39,7 @@ import { can } from '../../../../../shell/navigation.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { useStoreDetails, useStoreFormatters } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
+import { DateInput } from '../../../../../components/date-input.tsx';
 
 const auditSearch = z.object({
   person: z.string().startsWith('usr_').max(60).optional().catch(undefined),
@@ -119,7 +120,7 @@ function AuditLog(): JSX.Element {
   const filtered = search.person !== undefined || search.area !== undefined || dated;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -127,7 +128,10 @@ function AuditLog(): JSX.Element {
         actions={
           <Button
             variant="secondary"
-            disabled={dated && timeZone === undefined}
+            disabled={
+              (dated && timeZone === undefined) ||
+              (!filtered && search.cursor === undefined && entries.data?.data.length === 0)
+            }
             onClick={() => {
               setExporting(true);
             }}
@@ -222,7 +226,7 @@ function AuditLog(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -242,15 +246,14 @@ function DayField({
   const id = useId();
   return (
     <FilterField id={id} label={label}>
-      <Input
+      <DateInput
         id={id}
         className={IN_FIELD}
-        type="date"
         value={value ?? ''}
         min={min}
         max={max}
-        onChange={(event) => {
-          onChange(event.target.value === '' ? undefined : event.target.value);
+        onChange={(day) => {
+          onChange(day === '' ? undefined : day);
         }}
       />
     </FilterField>
@@ -264,7 +267,7 @@ function Entries({ entries }: { readonly entries: readonly AuditLogEntry[] }): J
   const browserName = useBrowserName();
   return (
     <TableCard>
-      <Table>
+      <Table stacked>
         <TableCaption className="sr-only">{t('title')}</TableCaption>
         <TableHeader>
           <TableRow>

@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 12 | 9 | In progress: P5-WP7, P5-WP9 and P5-WP12 are built; their Verifies wait for staging, for people and for the browser tests in CI |
+| P5 | Visual builder, content and domains | 13 | 10 | In progress: P5-WP7, P5-WP9 and P5-WP13 are built; their Verifies wait for staging, for people and for the browser tests in CI |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **85** | **72** | |
+| | **Total** | **86** | **73** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2258,13 +2258,38 @@ Added on 2027-01-01 at the product owner's request.
 - [x] P5.12.2 — The shell: icons, sections that open one at a time, a header and navigation that stay in place, the search by Ctrl K that UX §6.1 asked for
 - [x] P5.12.3 — Light, dark or as the device, in the user menu; the dark values existed and could not be reached
 - [x] P5.12.4 — Home with the recent orders, the figures, the settings in groups, filters in one row, centered forms; the console in the same look
-- [ ] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
+- [x] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
 
-Notes: Built on 2027-01-01. Nothing changed in the API. Checked on the development server with a store of 19 orders, in light and dark, in English and Persian, on a desktop and a phone: axe (WCAG 2.2 AA) found nothing on the pages tried, except that it objects to the page behind an open menu, which Radix hides from assistive technology. The admin's first script is 298.6 KB of 300 KB (gzip); the search loads when it is opened. The journeys were adapted to sections that open by a button, and have not been run: Verify stays open until the pull request's run.
+Notes: Built on 2027-01-01. Nothing changed in the API. Verified by the checks of pull request #109. Checked on the development server with a store of 19 orders, in light and dark, in English and Persian, on a desktop and a phone: axe (WCAG 2.2 AA) found nothing on the pages tried, except that it objects to the page behind an open menu, which Radix hides from assistive technology. The admin's first script is 298.6 KB of 300 KB (gzip); the search loads when it is opened. The journeys were adapted to sections that open by a button.
 
 - **Behavior that changed on purpose:** the pages of a section show only while it is open; the orders' tag and date filters are behind "More filters"; figures without an earlier period say "No earlier data".
 - **The console** got the components and a calmer shell, not the search or the dark choice.
 - **The Persian texts** have not been read by a native speaker, as those of P7-WP9.
+
+### P5-WP13 — The admin, polished
+
+**Covers:** NFR-A11Y, NFR-I18N, NFR-PERF-05 for the admin · **Depends on:** P5-WP12 · **Spec:** [UX §5, §6.1, §9, §10](../product/04-ux-and-information-architecture.md)
+
+Added on 2027-01-01 at the product owner's request: what a review of the new look on a desktop and a phone found.
+
+- [x] P5.13.1 — Lists as cards on a phone (`card` of `DataTable`, `stacked` of `Table`), product names in two lines, the variants' first column in sight while the others scroll
+- [x] P5.13.2 — One `Page` with three widths that begin at the same edge; `scrollbar-gutter: stable`; the shell's outline before the script has arrived, and its skeleton while the session is read
+- [x] P5.13.3 — Amounts with the unit after the number and without empty decimals, separators while an amount is typed, short amounts on a chart's axis
+- [x] P5.13.4 — Settings as one entry in a fixed place; empty states with one action, for charts too; no export of nothing; one primary action per page, the others in "More"; `DangerZone`
+- [x] P5.13.5 — Themes: the picture of the current theme, the library above the settings, settings in parts that open, larger style presets that show which is chosen
+- [x] P5.13.6 — The product editor: tags as chips, the status first on a phone, image buttons of 44 px
+- [x] P5.13.7 — The payment badge is green only with a gateway that is connected; no version 0.0.0; "Store short name"
+- [x] P5.13.8 — Persian: days typed and picked in the Persian calendar, mirrored arrows, texts in their own direction
+- [ ] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
+
+Notes: Built on 2027-01-01. No route, contract or stored value changed. The journeys were adapted and have not been run on this machine, whose ports are the live shop's: Verify stays open until the pull request's run.
+
+- **Behavior that changed on purpose:** the navigation does not list the pages of Settings; export, import and changing all products are in the menu "More"; a list's less important columns are left out of its cards; the theme library no longer repeats the published theme; `24.00 EUR` is written `24 EUR`, while `24.50 EUR` keeps its cents, and rials never show a fraction.
+- **The payment badge** reads the store's payment methods, which takes `payments:manage`; a role without it sees the mode without a color.
+- **Amounts outside the admin** are as before: the store's price filter, its addresses and the platform console use `amountInputOf()`; the admin's fields use `groupedAmountInputOf()`.
+- **Toman** is not offered: amounts are kept and shown in the store's currency, which is the rial. Showing them in toman needs a setting of the store and a decision on what is typed.
+- **The pictures of the themes** in `apps/admin/public/themes` are those of the site; `pnpm --filter @sb/e2e theme-pictures` writes both.
+- **The first script** had no room left: the texts of the editor that no other page names now come with the editor (`admin-texts.ts`).
 
 ---
 

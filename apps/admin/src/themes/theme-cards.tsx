@@ -25,6 +25,7 @@ import { useLocale, useTranslations } from 'use-intl';
 import { type AdminApi, type Answer, themeCatalogQuery } from '../api.ts';
 import { env, storefrontUrl } from '../env.ts';
 import { ListFailed } from '../lists/list-failed.tsx';
+import { ThemePicture } from './theme-picture.tsx';
 
 export type CatalogTheme = Answer<'getThemeCatalog'>['data'][number];
 
@@ -70,13 +71,14 @@ export function ThemeCards({
   }
   return (
     <>
-      <ul className="grid gap-4 md:grid-cols-3">
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {catalog.data.data.map((theme) => (
           <li key={theme.id}>
             <article
               aria-labelledby={`theme-${theme.id}`}
               className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
             >
+              <ThemePicture theme={theme} />
               <Looks theme={theme} />
               <h2 id={`theme-${theme.id}`} className="text-base font-semibold">
                 {theme.name}
@@ -118,7 +120,7 @@ function Looks({ theme }: { readonly theme: CatalogTheme }): JSX.Element {
       {theme.styles.map(({ slug, colors }) => (
         <span key={slug} className="flex">
           {[...new Set(colors)].map((color) => (
-            <span key={color} className="h-6 flex-1" style={{ backgroundColor: color }} />
+            <span key={color} className="h-3 flex-1" style={{ backgroundColor: color }} />
           ))}
         </span>
       ))}

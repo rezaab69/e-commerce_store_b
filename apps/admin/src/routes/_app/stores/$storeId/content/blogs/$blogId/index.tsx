@@ -7,14 +7,16 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
+  RowTitle,
   Skeleton,
   useToast,
 } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ChevronLeftIcon, NewspaperIcon } from 'lucide-react';
+import { ChevronLeftIcon, NewspaperIcon, SearchXIcon } from 'lucide-react';
 import { type JSX, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -105,7 +107,7 @@ function Articles({ blog }: { readonly blog: Blog }): JSX.Element {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={blog.title}
         back={
@@ -161,7 +163,11 @@ function Articles({ blog }: { readonly blog: Blog }): JSX.Element {
             action={add}
           />
         ) : (
-          <EmptyState title={t('noMatchTitle')} description={t('noMatchDescription')} />
+          <EmptyState
+            icon={<SearchXIcon aria-hidden />}
+            title={t('noMatchTitle')}
+            description={t('noMatchDescription')}
+          />
         )
       ) : (
         <>
@@ -191,7 +197,7 @@ function Articles({ blog }: { readonly blog: Blog }): JSX.Element {
         onOpenChange={setEditing}
         onSaved={() => undefined}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -213,13 +219,15 @@ function ArticleTable({
       columns.accessor('title', {
         header: t('columns.article'),
         cell: ({ row }) => (
-          <Link
-            to="/stores/$storeId/content/blogs/$blogId/articles/$articleId"
-            params={{ storeId: store.id, blogId: blog.id, articleId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {row.original.title}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/content/blogs/$blogId/articles/$articleId"
+              params={{ storeId: store.id, blogId: blog.id, articleId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.title}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('authorName', {
@@ -238,6 +246,7 @@ function ArticleTable({
       data={articles}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['publishedAt'] }}
       caption={t('articles')}
       onOpenRow={(article) => {
         void navigate({
@@ -280,7 +289,7 @@ function DeleteBlog({ blog }: { readonly blog: Blog }): JSX.Element {
   return (
     <>
       <Button
-        variant="secondary"
+        variant="danger-outline"
         onClick={() => {
           setOpen(true);
         }}

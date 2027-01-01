@@ -1,5 +1,5 @@
 import { METAFIELD_DEFINITIONS_MAX, METAFIELD_OWNERS } from '@sb/contracts';
-import { Badge, Button, LoadingState, Skeleton, useToast } from '@sb/ui';
+import { Badge, Button, LoadingState, Page, Skeleton, useToast } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
@@ -58,7 +58,7 @@ function CustomDataPage(): JSX.Element {
   });
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+      <Page width="form">
         <SettingsHeader
           storeId={store.id}
           title={t('pageTitle')}
@@ -129,7 +129,7 @@ function CustomDataPage(): JSX.Element {
             );
           })
         )}
-      </div>
+      </Page>
       {editing === null ? null : (
         <DefinitionDialog
           api={api}
@@ -189,7 +189,11 @@ function Definition({
           <Button variant="secondary" aria-label={t('editNamed', { name })} onClick={onEdit}>
             {t('edit')}
           </Button>
-          <Button variant="secondary" aria-label={t('deleteNamed', { name })} onClick={onDelete}>
+          <Button
+            variant="danger-outline"
+            aria-label={t('deleteNamed', { name })}
+            onClick={onDelete}
+          >
             {t('delete')}
           </Button>
         </div>

@@ -10,10 +10,14 @@ import { useLocale, useTranslations } from 'use-intl';
 
 export type { ChartDay };
 
-export function LineChart(
-  props: Omit<ChartProps, 'headline' | 'isRtl' | 'labels'> &
-    Required<Pick<ChartProps, 'previousDays'>>,
-): JSX.Element {
+export function LineChart({
+  empty,
+  ...props
+}: Omit<ChartProps, 'headline' | 'isRtl' | 'labels'> &
+  Required<Pick<ChartProps, 'previousDays'>> & {
+    /** What it says when nothing was counted in any of the days. */
+    readonly empty: string;
+  }): JSX.Element {
   const t = useTranslations('admin.analytics.chart');
   return (
     <Chart
@@ -23,6 +27,7 @@ export function LineChart(
         asTable: t('asTable'),
         current: t('current'),
         day: t('day'),
+        empty,
         explore: t('explore', { title: props.title }),
         previous: t('previous'),
         value: (day, value) => t('value', { day, value }),

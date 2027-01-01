@@ -8,6 +8,7 @@ import {
   Input,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   Skeleton,
   useToast,
@@ -49,7 +50,7 @@ function Domains(): JSX.Element {
   const { api } = Route.useRouteContext();
   const domains = useQuery(domainsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <Page width="form">
       <PageHeader title={t('title')} description={t('description')} />
       {store.entitlements['domains.custom'] ? (
         <AddDomain />
@@ -73,7 +74,7 @@ function Domains(): JSX.Element {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -262,7 +263,7 @@ function DomainCard({ domain }: { readonly domain: Domain }): JSX.Element {
           ) : null}
           {domain.kind === 'custom' ? (
             <Button
-              variant="ghost"
+              variant="danger-ghost"
               aria-label={t('removeOf', { hostname: domain.hostname })}
               onClick={() => {
                 setRemoving(true);

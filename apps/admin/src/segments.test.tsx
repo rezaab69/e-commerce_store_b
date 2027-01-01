@@ -11,7 +11,7 @@ import {
   SEGMENT,
   storeOfMe,
 } from '../test/fake-api.ts';
-import { renderAdmin } from '../test/render.tsx';
+import { chooseMore, renderAdmin } from '../test/render.tsx';
 
 const STORE = `/stores/${IDS.store}`;
 const PAGE = `${STORE}/segments/${SEGMENT.id}`;
@@ -87,7 +87,7 @@ describe('Segments (CUS-004, P6.1.2)', () => {
   it('shows a saved segment’s money and region, and leads to its customers', async () => {
     renderAdmin(PAGE);
     expect(await screen.findByRole('heading', { name: 'Big spenders' })).toBeTruthy();
-    expect(screen.getByLabelText('Condition 1 value')).toHaveProperty('value', '500.00');
+    expect(screen.getByLabelText('Condition 1 value')).toHaveProperty('value', '500');
     expect(screen.getByRole('combobox', { name: 'Condition 2 region' }).textContent).toContain(
       'California',
     );
@@ -155,7 +155,7 @@ describe('Customers and subscribers (P6.1.3, P6.1.4)', () => {
       }),
       expect.anything(),
     );
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await chooseMore(user, 'Export');
     const dialog = await screen.findByRole('dialog', { name: 'Export customers' });
     expect(within(dialog).getByLabelText('The customers in the current view')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Export' }));
@@ -182,15 +182,14 @@ describe('Customers and subscribers (P6.1.3, P6.1.4)', () => {
       }),
       expect.anything(),
     );
-    await user.click(screen.getByRole('button', { name: 'Import' }));
+    await chooseMore(user, 'Import');
     expect(await screen.findByRole('dialog', { name: 'Import customers' })).toBeTruthy();
   });
 
   it('offers no export to a role that may not have it', async () => {
     renderAdmin(`${STORE}/customers`, fakeApi({ getMe: readOnly }));
     expect(await screen.findByRole('table', { name: 'Customers' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Export' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
   });
 });
 

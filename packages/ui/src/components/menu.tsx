@@ -40,14 +40,25 @@ export function DropdownMenuContent({
 const ITEM_CLASSES =
   'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-muted';
 
+export interface DropdownMenuItemProps extends ComponentProps<typeof MenuPrimitive.Item> {
+  /** `danger` for what destroys something. */
+  readonly tone?: 'neutral' | 'danger';
+}
+
 export function DropdownMenuItem({
   className,
+  tone = 'neutral',
   ...props
-}: ComponentProps<typeof MenuPrimitive.Item>): JSX.Element {
+}: DropdownMenuItemProps): JSX.Element {
   return (
     <MenuPrimitive.Item
       data-slot="dropdown-menu-item"
-      className={cn(ITEM_CLASSES, className)}
+      className={cn(
+        ITEM_CLASSES,
+        tone === 'danger' &&
+          'text-danger data-highlighted:bg-danger-soft data-highlighted:text-on-danger-soft [&_svg]:text-current',
+        className,
+      )}
       {...props}
     />
   );

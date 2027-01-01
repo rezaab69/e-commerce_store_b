@@ -5,6 +5,7 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -78,7 +79,7 @@ function Abandoned(): JSX.Element {
     placeholderData: keepPreviousData,
   });
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t.rich('description', {
@@ -140,7 +141,7 @@ function Abandoned(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -221,6 +222,7 @@ function CheckoutTable({ checkouts }: { readonly checkouts: readonly Checkout[] 
       data={checkouts}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['value', 'status'] }}
       endColumns={['value']}
       caption={t('title')}
     />

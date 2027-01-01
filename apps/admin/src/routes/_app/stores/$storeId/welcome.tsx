@@ -1,4 +1,4 @@
-import { Button, Checkbox, Label, PageHeader, useToast } from '@sb/ui';
+import { Button, Checkbox, Label, Page, PageHeader, useToast } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { CheckIcon } from 'lucide-react';
@@ -57,7 +57,7 @@ function Welcome(): JSX.Element {
     },
   });
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <Page width="editor">
       <PageHeader title={t('title', { store: store.name })} description={t('description')} />
       <ThemeCards
         api={api}
@@ -107,6 +107,6 @@ function Welcome(): JSX.Element {
           </Link>
         </Button>
       </div>
-    </div>
+    </Page>
   );
 }

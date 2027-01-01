@@ -1,4 +1,4 @@
-import { Button, PageHeader, useToast } from '@sb/ui';
+import { Button, Page, PageHeader, useToast } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -53,7 +53,7 @@ function Catalog(): JSX.Element {
     },
   });
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+    <Page>
       <PageHeader
         title={t('catalog.title')}
         description={t('addThemeDescription')}
@@ -84,6 +84,6 @@ function Catalog(): JSX.Element {
           ) : null
         }
       />
-    </div>
+    </Page>
   );
 }

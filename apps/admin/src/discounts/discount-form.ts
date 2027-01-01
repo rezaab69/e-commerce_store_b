@@ -4,7 +4,7 @@
 import { createDiscount, DISCOUNT_CLASSES } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
 import {
-  amountInputOf,
+  groupedAmountInputOf,
   dateTimeInputOf,
   decimalInputOf,
   parseAmountInput,
@@ -97,7 +97,7 @@ export function discountValues(
   { locale, currency, timeZone }: DiscountConventions,
 ): DiscountValues {
   const amount = (price: { readonly amount: number } | null) =>
-    price === null ? '' : amountInputOf(price.amount, currency, locale);
+    price === null ? '' : groupedAmountInputOf(price.amount, currency, locale);
   const count = (value: number | null) =>
     value === null ? '' : decimalInputOf(`${value}`, locale);
   const date = (value: string | null) =>

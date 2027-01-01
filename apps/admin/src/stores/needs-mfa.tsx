@@ -1,4 +1,4 @@
-import { Banner, Button, PageHeader } from '@sb/ui';
+import { Banner, Button, Page, PageHeader } from '@sb/ui';
 import { Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
@@ -9,7 +9,7 @@ import type { MeStore } from '../api.ts';
 export function NeedsMfa({ store }: { readonly store: MeStore }): JSX.Element {
   const t = useTranslations('admin.needsMfa');
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-4">
+    <Page width="form">
       <PageHeader title={t('title')} />
       <Banner
         tone="warning"
@@ -21,6 +21,6 @@ export function NeedsMfa({ store }: { readonly store: MeStore }): JSX.Element {
           </Button>
         }
       />
-    </div>
+    </Page>
   );
 }

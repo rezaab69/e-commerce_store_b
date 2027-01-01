@@ -106,7 +106,7 @@ export function CustomerAddresses({ api, store, customer, editable }: AddressesP
                     {t('edit')}
                   </Button>
                   <Button
-                    variant="secondary"
+                    variant="danger-outline"
                     aria-label={t('deleteNamed', { address: address.address1 })}
                     onClick={() => {
                       setDeleting(address);

@@ -7,10 +7,13 @@ import { chromium } from '@playwright/test';
 
 import { STORES_PORT, THEMES } from '../support/urls.ts';
 
-const FOLDER = fileURLToPath(new URL('../../apps/web/public/themes/', import.meta.url));
+/** The site shows them, and the admin beside the theme in use. */
+const FOLDERS = ['web', 'admin'].map((app) =>
+  fileURLToPath(new URL(`../../apps/${app}/public/themes/`, import.meta.url)),
+);
 const SIZE = { width: 1200, height: 825 };
 
-mkdirSync(FOLDER, { recursive: true });
+for (const folder of FOLDERS) mkdirSync(folder, { recursive: true });
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: SIZE });
 const painter = await browser.newPage();
@@ -34,10 +37,8 @@ for (const { slug } of THEMES) {
       canvas.getContext('2d')?.drawImage(image, 0, 0);
       return canvas.toDataURL('image/webp', 0.8);
     }, png);
-    writeFileSync(
-      `${FOLDER}${slug}-${locale}.webp`,
-      Buffer.from(webp.split(',')[1] ?? '', 'base64'),
-    );
+    const picture = Buffer.from(webp.split(',')[1] ?? '', 'base64');
+    for (const folder of FOLDERS) writeFileSync(`${folder}${slug}-${locale}.webp`, picture);
     process.stdout.write(`${slug}-${locale}.webp\n`);
   }
 }

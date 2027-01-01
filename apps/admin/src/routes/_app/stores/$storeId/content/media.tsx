@@ -13,6 +13,7 @@ import {
   EmptyState,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -21,7 +22,7 @@ import {
 } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ImageIcon, ImagesIcon } from 'lucide-react';
+import { ImageIcon, ImagesIcon, SearchXIcon } from 'lucide-react';
 import { type JSX, useId, useState } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -119,7 +120,7 @@ function MediaLibrary(): JSX.Element {
   ) : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={upload ?? null} />
       <LimitNotice api={api} store={store} entitlement="storage.max_bytes" />
       <UploadList uploads={uploads.uploads} />
@@ -160,6 +161,7 @@ function MediaLibrary(): JSX.Element {
       ) : media.data.data.length === 0 ? (
         filtered ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -250,7 +252,7 @@ function MediaLibrary(): JSX.Element {
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -404,7 +406,7 @@ function MediaDetails({
         <DialogFooter className="sm:justify-between">
           {editable ? (
             <Button
-              variant="secondary"
+              variant="danger-outline"
               onClick={() => {
                 setDeleting('ask');
               }}

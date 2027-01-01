@@ -363,7 +363,7 @@ function SavedShelf({
               />
               <Button
                 type="button"
-                variant="ghost"
+                variant="danger-ghost"
                 className="h-8 w-fit px-2 text-xs font-normal pointer-coarse:h-11"
                 aria-label={t('library.deleteOf', { name: item.name })}
                 onClick={() => {

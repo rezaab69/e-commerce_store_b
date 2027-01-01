@@ -4,8 +4,8 @@ import { type JSX, useEffect } from 'react';
 
 import { meQuery } from '../api.ts';
 import { useLocaleSettings } from '../i18n/locale-provider.tsx';
-import { PageSkeleton } from '../components/route-states.tsx';
 import { AgreementsPage } from '../legal/agreements-page.tsx';
+import { ShellSkeleton } from '../shell/shell-skeleton.tsx';
 import { SupportVisit } from '../shell/support-visit.tsx';
 import { isUnauthenticated } from '../errors.ts';
 
@@ -24,11 +24,9 @@ export const Route = createFileRoute('/_app')({
       throw error;
     }
   },
-  pendingComponent: () => (
-    <div className="p-4 md:p-6">
-      <PageSkeleton />
-    </div>
-  ),
+  // At once, and never an empty screen: the shell stands while the session is read.
+  pendingMs: 0,
+  pendingComponent: ShellSkeleton,
   component: SignedIn,
 });
 

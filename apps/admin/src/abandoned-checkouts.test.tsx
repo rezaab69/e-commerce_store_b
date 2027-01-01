@@ -16,7 +16,7 @@ describe('Orders → Abandoned checkouts (CHK-010, P6.3.3)', () => {
 
     expect(within(open).getByText('grace@example.com')).toBeTruthy();
     expect(within(open).getByText('Paper lantern · Large × 2')).toBeTruthy();
-    expect(within(open).getByText('$53.00')).toBeTruthy();
+    expect(within(open).getByText('53 USD')).toBeTruthy();
     expect(within(open).getByText('Not sent: no consent to marketing')).toBeTruthy();
     expect(within(open).getByText('Not recovered')).toBeTruthy();
 

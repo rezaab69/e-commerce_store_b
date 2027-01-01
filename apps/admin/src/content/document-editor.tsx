@@ -9,6 +9,7 @@ import {
   CheckboxField,
   ConfirmDialog,
   Form,
+  Page,
   PageHeader,
   SaveBar,
   TextareaField,
@@ -28,7 +29,7 @@ import {
   type Article,
   articleQuery,
   type MeStore,
-  type Page,
+  type Page as PageDocument,
   pageQuery,
 } from '../api.ts';
 import { ImageSection } from '../catalog/image-section.tsx';
@@ -45,6 +46,8 @@ import {
   documentValues,
   pageBody,
 } from './document-form.ts';
+import { TagsField } from '../components/tags-field.tsx';
+import { DateField } from '../components/date-input.tsx';
 
 const FORM_ID = 'document-editor';
 
@@ -55,7 +58,7 @@ export type DocumentEditorProps = {
   /** The way back to the list. */
   readonly back: ReactNode;
 } & (
-  | { readonly kind: 'page'; readonly document: Page | null }
+  | { readonly kind: 'page'; readonly document: PageDocument | null }
   | { readonly kind: 'article'; readonly blogId: string; readonly document: Article | null }
 );
 
@@ -70,7 +73,7 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
   const richTextLabels = useRichTextLabels();
   const editable = can(store, 'content:write');
   const [version, setVersion] = useState(document?.version ?? 0);
-  const [conflict, setConflict] = useState<Page | Article | null>(null);
+  const [conflict, setConflict] = useState<PageDocument | Article | null>(null);
   const [image, setImage] = useState(
     document !== null && 'image' in document ? document.image : null,
   );
@@ -106,7 +109,7 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
     }: {
       readonly values: DocumentValues;
       readonly expectedVersion: number;
-    }): Promise<Page | Article> => {
+    }): Promise<PageDocument | Article> => {
       const request = pageBody(values, { kept: document?.publishedAt ?? null, timeZone });
       if (!request.ok) throw new Error('The form was checked before saving');
       const { body } = request;
@@ -201,7 +204,7 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
     });
 
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={title.trim() === '' ? (document?.title ?? t(`${kind}.newTitle`)) : title}
@@ -294,9 +297,9 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
             <Section title={t('visibility')}>
               <CheckboxField name="visible" label={t('fields.visible')} />
               {visible ? (
-                <TextField
+                <DateField
                   name="publishAt"
-                  type="datetime-local"
+                  withTime
                   label={t('fields.publishAt')}
                   description={t('publishAtHelp', { timeZone })}
                 />
@@ -306,12 +309,7 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
               <>
                 <Section title={t('organization')}>
                   <TextField name="authorName" label={t('fields.authorName')} autoComplete="off" />
-                  <TextField
-                    name="tags"
-                    label={t('fields.tags')}
-                    description={t('tagsHelp')}
-                    autoComplete="off"
-                  />
+                  <TagsField name="tags" label={t('fields.tags')} description={t('tagsHelp')} />
                 </Section>
                 <ImageSection
                   api={api}
@@ -352,7 +350,7 @@ export function DocumentEditor(props: DocumentEditorProps): JSX.Element {
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -403,7 +401,7 @@ function DeleteDocument({
   return (
     <>
       <Button
-        variant="secondary"
+        variant="danger-outline"
         onClick={() => {
           setOpen(true);
         }}

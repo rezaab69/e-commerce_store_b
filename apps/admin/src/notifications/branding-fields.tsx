@@ -134,7 +134,7 @@ function LogoField({
         {value === null ? null : (
           <Button
             type="button"
-            variant="ghost"
+            variant="danger-ghost"
             disabled={disabled}
             onClick={() => {
               onChange(null);

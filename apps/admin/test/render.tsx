@@ -2,7 +2,7 @@
 // over a fake API.
 import { createUuidV7Generator } from '@sb/core';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { App } from '../src/app.tsx';
@@ -34,4 +34,10 @@ export function renderAdmin(path: string, api: FakeApi = fakeApi()): RenderedAdm
   const user = userEvent.setup();
   render(<App router={router} queryClient={queryClient} />);
   return { api, router, user };
+}
+
+/** Chooses an action of a page that is in its menu "More" rather than beside the title. */
+export async function chooseMore(user: RenderedAdmin['user'], action: string): Promise<void> {
+  await user.click(await screen.findByRole('button', { name: 'More' }));
+  await user.click(await screen.findByRole('menuitem', { name: action }));
 }

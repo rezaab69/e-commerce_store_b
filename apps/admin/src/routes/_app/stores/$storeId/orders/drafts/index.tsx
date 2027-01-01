@@ -6,6 +6,7 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -84,7 +85,7 @@ function Drafts(): JSX.Element {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={create} />
       <search className="flex flex-wrap items-center gap-2">
         <SearchBox
@@ -139,7 +140,7 @@ function Drafts(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -203,6 +204,7 @@ function DraftTable({ drafts }: { readonly drafts: readonly Draft[] }): JSX.Elem
       data={drafts}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['customer', 'total', 'status'] }}
       endColumns={['total']}
       caption={t('title')}
       onOpenRow={({ id }) => {

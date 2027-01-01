@@ -1,13 +1,12 @@
 // Closing a store (TEN-009), at the end of Settings → General for its owners: what happens and when,
 // the exports to take along first, and the store's handle to type before it is done.
-import { Button, ConfirmDialog, useToast } from '@sb/ui';
+import { Button, ConfirmDialog, DangerZone, useToast } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AdminApi, MeStore } from '../api.ts';
-import { Section } from '../catalog/section.tsx';
 import { useDescribeFailure } from '../errors.ts';
 import { can } from '../shell/navigation.ts';
 
@@ -39,7 +38,19 @@ export function CloseStore({
   });
   if (store.status === 'closed' || !can(store, 'store:close')) return null;
   return (
-    <Section title={t('title')}>
+    <DangerZone
+      title={t('title')}
+      action={
+        <Button
+          variant="danger"
+          onClick={() => {
+            setAsked(true);
+          }}
+        >
+          {t('action')}
+        </Button>
+      }
+    >
       <p className="text-sm">{t('what')}</p>
       <p className="text-sm">
         {t.rich('export', {
@@ -54,16 +65,6 @@ export function CloseStore({
           ),
         })}
       </p>
-      <div>
-        <Button
-          variant="danger"
-          onClick={() => {
-            setAsked(true);
-          }}
-        >
-          {t('action')}
-        </Button>
-      </div>
       <ConfirmDialog
         open={asked}
         onOpenChange={setAsked}
@@ -81,6 +82,6 @@ export function CloseStore({
           close.mutate();
         }}
       />
-    </Section>
+    </DangerZone>
   );
 }

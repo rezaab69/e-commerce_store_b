@@ -9,9 +9,11 @@ async function switchLocale(page: Page, option: RegExp): Promise<void> {
 }
 
 async function horizontalOverflow(page: Page): Promise<number> {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  );
+  // The element is as wide as the page's content may be: the place kept for the scroll bar is not in it.
+  return page.evaluate(() => {
+    const { scrollWidth } = document.documentElement;
+    return scrollWidth - document.documentElement.getBoundingClientRect().width;
+  });
 }
 
 // The signed-in screens are covered by the journeys (journeys.spec.ts).

@@ -112,7 +112,7 @@ describe('the canvas (P5-WP11)', () => {
     selectOnPage(SLIDE, { y: 200, height: 300 });
     expect(top()).toBe('156px');
     selectOnPage(SLIDE, { y: 0, height: 80 });
-    expect(top()).toBe('90px');
+    expect(top()).toBe('94px');
     selectOnPage(SLIDE, { y: 0, height: 790 });
     expect(top()).toBe('4px');
   });

@@ -294,7 +294,7 @@ function ExtensionFields({
       <Button
         type="button"
         size="sm"
-        variant="ghost"
+        variant="danger-ghost"
         className="self-end justify-self-start"
         aria-label={t('removeNumbered', { number: position })}
         onClick={onRemove}

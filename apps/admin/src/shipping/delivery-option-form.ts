@@ -3,7 +3,7 @@
 import { createDeliveryOption } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
 import { regionOptions } from '@sb/core/addresses';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { Answer } from '../api.ts';
@@ -53,7 +53,7 @@ export function optionValues(
 ): OptionValues {
   return {
     name: option?.name ?? '',
-    price: option === null ? '' : amountInputOf(option.price.amount, currency, locale),
+    price: option === null ? '' : groupedAmountInputOf(option.price.amount, currency, locale),
     instructions: option?.instructions ?? '',
     countryCode: option?.countryCode === '' ? country : (option?.countryCode ?? country),
     regionCode: (option?.regionCode ?? '') === '' ? ANY_REGION : (option?.regionCode ?? ''),
@@ -62,7 +62,7 @@ export function optionValues(
     minOrderAmount:
       (option?.minOrderAmount ?? 0) === 0
         ? ''
-        : amountInputOf(option?.minOrderAmount ?? 0, currency, locale),
+        : groupedAmountInputOf(option?.minOrderAmount ?? 0, currency, locale),
     isActive: option?.isActive ?? true,
   };
 }

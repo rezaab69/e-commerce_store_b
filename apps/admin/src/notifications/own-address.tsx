@@ -142,7 +142,7 @@ function Address({ sender }: { readonly sender: Sender | null }): JSX.Element {
               </Button>
             )}
             <Button
-              variant="ghost"
+              variant="danger-ghost"
               onClick={() => {
                 setRemoving(true);
               }}

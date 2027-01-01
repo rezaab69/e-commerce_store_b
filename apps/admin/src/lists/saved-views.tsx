@@ -209,7 +209,7 @@ function ManageViews({
               <span className="min-w-0 break-words">{view.name}</span>
               {view.deletable ? (
                 <Button
-                  variant="secondary"
+                  variant="danger-outline"
                   size="sm"
                   aria-label={t('deleteNamed', { name: view.name })}
                   disabled={remove.isPending}

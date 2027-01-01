@@ -1,5 +1,5 @@
 import { WEBHOOKS_MAX } from '@sb/contracts';
-import { Badge, Banner, Button, EmptyState, LoadingState, Skeleton, useToast } from '@sb/ui';
+import { Badge, Banner, Button, EmptyState, LoadingState, Page, Skeleton, useToast } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { WebhookIcon } from 'lucide-react';
@@ -102,7 +102,7 @@ function Webhooks(): JSX.Element {
   });
   const full = (webhooks.data?.data.length ?? 0) >= WEBHOOKS_MAX;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -207,7 +207,7 @@ function Webhooks(): JSX.Element {
           setQuestion(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -297,7 +297,7 @@ function WebhookCard({
         </Button>
         <Button
           size="sm"
-          variant="ghost"
+          variant="danger-ghost"
           aria-label={t('deleteNamed', { name })}
           onClick={onDelete}
         >

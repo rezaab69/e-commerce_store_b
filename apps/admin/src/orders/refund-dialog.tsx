@@ -4,8 +4,8 @@
 // record it here.
 import { ORDER_COMMENT_MAX_LENGTH, REFUND_REASONS } from '@sb/contracts';
 import { isCurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
-import { Banner, CheckboxField, Form, SelectField, TextareaField, TextField } from '@sb/ui';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
+import { Banner, CheckboxField, Form, SelectField, TextareaField } from '@sb/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { type JSX, useEffect, useId, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -15,12 +15,13 @@ import type { AdminApi, MeStore, Order } from '../api.ts';
 import { applyFieldIssues, messageKeyOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { useDebounced } from '../lists/use-debounced.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
-import { useStoreFormatters } from '../stores/use-store-formatters.ts';
+import { useCurrencyUnit, useStoreFormatters } from '../stores/use-store-formatters.ts';
 import { moneyText } from './order-text.ts';
 import { UnitsFields } from './units-fields.tsx';
 import { chosenUnits, refundableOf, type UnitValues } from './units.ts';
 import { useOrderAction, useRequestKey } from './use-order-action.ts';
 import type { Ids } from './use-order-changed.ts';
+import { AmountField } from '../components/amount-field.tsx';
 
 type CalculateBody = Parameters<AdminApi['calculateOrderRefund']>[0]['body'];
 type RefundBody = Parameters<AdminApi['refundOrder']>[0]['body'];
@@ -65,10 +66,11 @@ export function RefundDialog({
   const describeFailure = useDescribeFailure();
   const keyOf = useRequestKey(ids);
   const { currency } = order.total;
+  const unit = useCurrencyUnit(currency);
   const amountOf = (text: string): number | null =>
     isCurrencyCode(currency) ? parseAmountInput(text, currency, locale) : null;
   const inputOf = (amount: number): string =>
-    isCurrencyCode(currency) ? amountInputOf(amount, currency, locale) : '';
+    isCurrencyCode(currency) ? groupedAmountInputOf(amount, currency, locale) : '';
 
   const lines = order.lines.filter((line) => refundableOf(line) > 0);
   const form = useForm<RefundValues>({
@@ -104,7 +106,7 @@ export function RefundDialog({
     if (!everything || shippingLeft === 0 || shippingGivenRef.current) return;
     shippingGivenRef.current = true;
     if (isCurrencyCode(currency)) {
-      form.setValue('shipping', amountInputOf(shippingLeft, currency, locale));
+      form.setValue('shipping', groupedAmountInputOf(shippingLeft, currency, locale));
     }
   }, [everything, shippingLeft, currency, locale, form]);
   const chosen = chosenUnits(lines, units, refundableOf);
@@ -226,17 +228,15 @@ export function RefundDialog({
           {order.shipping === null ||
           data === undefined ||
           data.maximumShipping.amount === 0 ? null : (
-            <TextField
+            <AmountField
               name="shipping"
-              inputMode="decimal"
-              label={t('shipping', { currency })}
+              label={t('shipping', { currency: unit })}
               description={t('shippingHelp', { amount: text(data.maximumShipping) })}
             />
           )}
-          <TextField
+          <AmountField
             name="amount"
-            inputMode="decimal"
-            label={t('amount', { currency })}
+            label={t('amount', { currency: unit })}
             placeholder={data === undefined ? '' : inputOf(data.suggested.amount)}
             description={
               data === undefined

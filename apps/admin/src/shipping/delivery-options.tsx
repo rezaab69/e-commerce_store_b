@@ -175,7 +175,7 @@ function Option({
             {t('edit')}
           </Button>
           <Button
-            variant="secondary"
+            variant="danger-outline"
             aria-label={t('deleteOptionNamed', { name })}
             onClick={onDelete}
           >

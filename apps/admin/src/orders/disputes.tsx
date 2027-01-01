@@ -3,8 +3,13 @@
 // themselves; the others staff record and keep up here.
 import { DISPUTE_REASONS, DISPUTE_STATUSES } from '@sb/contracts';
 import { isCurrencyCode } from '@sb/core';
-import { amountInputOf, dateTimeInputOf, parseAmountInput, parseDateTimeInput } from '@sb/i18n';
-import { Badge, Banner, Button, Form, SelectField, TextField } from '@sb/ui';
+import {
+  groupedAmountInputOf,
+  dateTimeInputOf,
+  parseAmountInput,
+  parseDateTimeInput,
+} from '@sb/i18n';
+import { Badge, Banner, Button, Form, SelectField } from '@sb/ui';
 import { type JSX, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocale, useTranslations } from 'use-intl';
@@ -14,10 +19,16 @@ import { Section } from '../catalog/section.tsx';
 import { applyFieldIssues, messageKeyOf, useDescribeError } from '../errors.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
 import { can } from '../shell/navigation.ts';
-import { useStoreDetails, useStoreFormatters } from '../stores/use-store-formatters.ts';
+import {
+  useCurrencyUnit,
+  useStoreDetails,
+  useStoreFormatters,
+} from '../stores/use-store-formatters.ts';
 import { moneyText } from './order-text.ts';
 import { useOrderAction, useRequestKey } from './use-order-action.ts';
 import type { Ids } from './use-order-changed.ts';
+import { AmountField } from '../components/amount-field.tsx';
+import { DateField } from '../components/date-input.tsx';
 
 type Dispute = Order['disputes'][number];
 
@@ -166,10 +177,11 @@ function DisputeDialog({
   const describeError = useDescribeError('admin.orders.disputes.errors');
   const keyOf = useRequestKey(ids);
   const { amount: total, currency } = order.total;
+  const unit = useCurrencyUnit(currency);
   const form = useForm<DisputeValues>({
     defaultValues: {
       reason: dispute?.reason ?? 'fraudulent',
-      amount: isCurrencyCode(currency) ? amountInputOf(total, currency, locale) : '',
+      amount: isCurrencyCode(currency) ? groupedAmountInputOf(total, currency, locale) : '',
       status: dispute?.status ?? 'needs_response',
       respondBy:
         typeof dispute?.respondBy === 'string'
@@ -241,10 +253,9 @@ function DisputeDialog({
                   label: t(`reasons.${messageKeyOf(value)}`),
                 }))}
               />
-              <TextField
+              <AmountField
                 name="amount"
-                inputMode="decimal"
-                label={t('amount', { currency })}
+                label={t('amount', { currency: unit })}
                 description={t('amountHelp')}
               />
             </>
@@ -257,9 +268,9 @@ function DisputeDialog({
               label: t(`statuses.${messageKeyOf(value)}`),
             }))}
           />
-          <TextField
+          <DateField
             name="respondBy"
-            type="datetime-local"
+            withTime
             label={t('respondBy')}
             description={t('respondByHelp')}
           />

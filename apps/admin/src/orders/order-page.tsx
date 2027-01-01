@@ -4,7 +4,7 @@
 import { ORDER_DOCUMENT_TYPES } from '@sb/contracts';
 import { addressLines } from '@sb/core/addresses';
 import { countryOptions } from '@sb/i18n';
-import { Badge, Banner, Button, ConfirmDialog, PageHeader, useToast } from '@sb/ui';
+import { Badge, Banner, Button, ConfirmDialog, Page, PageHeader, useToast } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -45,7 +45,7 @@ export function OrderPage({
   const editable = can(store, 'orders:write');
   const pending = order.refunds.find(({ status }) => status === 'pending');
   return (
-    <div className="flex flex-col gap-6">
+    <Page width="editor">
       <PageHeader
         title={t('title', { name: order.name })}
         description={t('placed', { date: formatters.dateTime(new Date(order.placedAt)) })}
@@ -121,7 +121,7 @@ export function OrderPage({
           <OrderTags api={api} store={store} order={order} editable={editable} />
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -216,7 +216,7 @@ function OrderActions({
     <div className="flex flex-wrap gap-2">
       {offers('cancel') ? (
         <Button
-          variant="secondary"
+          variant="danger-outline"
           disabled={act.isPending}
           onClick={() => {
             setAsking('cancel');
