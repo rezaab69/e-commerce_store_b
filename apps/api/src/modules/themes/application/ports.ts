@@ -160,10 +160,13 @@ export interface ThemeRepository {
     readonly id: Uuid;
     readonly instanceId: Uuid;
     readonly kind: RevisionKind;
+    readonly label: string | null;
     readonly snapshot: ThemeSnapshot;
     readonly createdBy: Uuid | null;
     readonly now: Date;
   }): Promise<void>;
+  /** How many versions of the instance were saved under a name. */
+  countVersions(instanceId: Uuid): Promise<number>;
   /** The instance's revisions, newest first, from `after` on. */
   revisions(
     instanceId: Uuid,

@@ -1,4 +1,5 @@
 // Discarding, what a publish would change, revisions and duplicates (P5-WP4).
+import { THEME_VERSIONS_MAX } from '@sb/contracts';
 import type { Uuid } from '@sb/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -197,6 +198,36 @@ describe('revisions (P5.4.3)', () => {
     bed.clock.advance(1_000);
     value(await bed.useCases.restore(id, replaced?.id ?? NOBODY, staff));
     expect((await indexOf(id)).document).toEqual(richText('Unpublished'));
+  });
+
+  it('saves the theme as it is under a name, to be restored after other changes', async () => {
+    await setSettings(id, ACCENT);
+    const saved = value(await bed.useCases.saveVersion(id, 'Before the sale', staff));
+    expect(saved).toMatchObject({
+      kind: 'manual',
+      label: 'Before the sale',
+      createdBy: bed.storeId,
+    });
+    await setSettings(id, { colorAccent: '#0000ff' });
+    value(await bed.useCases.restore(id, saved.id, staff));
+    expect((await settingsOf(id)).settings).toEqual(ACCENT);
+    expect(value(await bed.useCases.revisions(id, null, 10))).toContainEqual(
+      expect.objectContaining(saved),
+    );
+    expect(await bed.useCases.saveVersion(NOBODY, 'Of nothing', staff)).toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+  });
+
+  it('keeps only so many saved versions of a theme', async () => {
+    for (let index = 0; index < THEME_VERSIONS_MAX; index += 1) {
+      value(await bed.useCases.saveVersion(id, `Version ${String(index)}`, staff));
+    }
+    expect(await bed.useCases.saveVersion(id, 'One more', staff)).toMatchObject({
+      ok: false,
+      error: { code: 'conflict', meta: { reason: 'theme_version_limit' } },
+    });
   });
 
   it('leaves nothing to publish when it restores what is published', async () => {

@@ -102,6 +102,7 @@ const RESOURCES: Readonly<Record<string, IdPrefix>> = {
   fulfillmentId: 'ful',
   disputeId: 'pdp',
   savedViewId: 'view',
+  savedSectionId: 'ssec',
   customerId: 'cus',
   segmentId: 'seg',
   addressId: 'addr',

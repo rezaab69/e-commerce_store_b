@@ -4,7 +4,7 @@
 // Every publish locks the store's published row first; an edit locks its own row for share.
 import type { Uuid } from '@sb/core';
 import { themeInstances, themeRevisions, themeTemplates } from '@sb/db';
-import { and, asc, eq, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, count, eq, isNull, notInArray, sql } from 'drizzle-orm';
 
 import { keysetAfter, keysetOrder } from '../../../runtime/database/keyset.ts';
 import { TenantRepository } from '../../../runtime/database/tenant-repository.ts';
@@ -437,6 +437,7 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
     readonly id: Uuid;
     readonly instanceId: Uuid;
     readonly kind: RevisionRecord['kind'];
+    readonly label: string | null;
     readonly snapshot: ThemeSnapshot;
     readonly createdBy: Uuid | null;
     readonly now: Date;
@@ -446,10 +447,25 @@ class PostgresThemeRepository extends TenantRepository implements ThemeRepositor
       storeId: this.storeId,
       themeInstanceId: revision.instanceId,
       kind: revision.kind,
+      label: revision.label,
       snapshot: revision.snapshot,
       createdBy: revision.createdBy,
       createdAt: revision.now,
     });
+  }
+
+  async countVersions(instanceId: Uuid): Promise<number> {
+    const [row] = await this.tx
+      .select({ count: count() })
+      .from(themeRevisions)
+      .where(
+        and(
+          this.ofStore(themeRevisions.storeId),
+          eq(themeRevisions.themeInstanceId, instanceId),
+          eq(themeRevisions.kind, 'manual'),
+        ),
+      );
+    return row?.count ?? 0;
   }
 
   async revisions(

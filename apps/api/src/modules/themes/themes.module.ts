@@ -22,15 +22,18 @@ import {
 } from '../tenancy/index.ts';
 import { PreviewLinks } from './application/preview-links.ts';
 import { PreviewSessions } from './application/preview-sessions.ts';
+import { SavedSections } from './application/saved-sections.ts';
 import { ShownThemes } from './application/shown-themes.ts';
 import { ThemeSubmissions } from './application/submissions.ts';
 import { ThemeUseCases } from './application/themes.ts';
 import { previewLinksOf } from './infrastructure/postgres-preview-links.ts';
+import { savedSectionsOf } from './infrastructure/postgres-saved-sections.ts';
 import { PostgresSubmissions } from './infrastructure/postgres-submissions.ts';
 import { themeRepositoryOf } from './infrastructure/postgres-theme-repository.ts';
 import { EntitlementThemeLimits, OutboxThemeEvents } from './infrastructure/theme-adapters.ts';
 import { PostgresThemeCatalog } from './infrastructure/theme-catalog.ts';
 import { ValkeyThemePresence } from './infrastructure/valkey-theme-presence.ts';
+import { SavedSectionsController } from './interface/saved-sections.controller.ts';
 import { ThemeSubmissionsController } from './interface/theme-submissions.controller.ts';
 import { ThemesController } from './interface/themes.controller.ts';
 import { PREVIEW_SESSIONS, THEME_PRESENCE_STORE, THEME_USE_CASES } from './themes.tokens.ts';
@@ -93,7 +96,7 @@ const shownThemesProvider = {
 /** The themes module; its responsibility is its row in system architecture §6.1. */
 @Module({
   imports: [IdentityModule, TenancyModule, BillingModule],
-  controllers: [ThemesController, ThemeSubmissionsController],
+  controllers: [ThemesController, SavedSectionsController, ThemeSubmissionsController],
   providers: [
     catalogProvider,
     {
@@ -146,6 +149,12 @@ const shownThemesProvider = {
           themes: themeRepositoryOf(units),
           links: previewLinksOf(units),
         }),
+    },
+    {
+      provide: SavedSections,
+      inject: [CLOCK, ID_GENERATOR, UnitOfWork],
+      useFactory: (clock: Clock, ids: IdGenerator, units: UnitOfWork) =>
+        new SavedSections({ clock, ids, saved: savedSectionsOf(units) }),
     },
     {
       provide: THEME_PRESENCE_STORE,

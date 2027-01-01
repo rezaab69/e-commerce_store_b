@@ -51,6 +51,7 @@ export const DELETED_TABLES = Object.freeze([
   'review_requests',
   'reviews',
   'sample_records',
+  'saved_sections',
   'saved_views',
   'search_index_queue',
   'shipping_rates',

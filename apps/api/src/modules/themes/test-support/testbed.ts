@@ -284,9 +284,15 @@ class InMemoryThemes implements ThemeRepository {
   addRevision({
     now,
     ...revision
-  }: Omit<StoredRevision, 'label' | 'createdAt'> & { readonly now: Date }): Promise<void> {
-    this.kept.push({ ...revision, label: null, createdAt: now });
+  }: Omit<StoredRevision, 'createdAt'> & { readonly now: Date }): Promise<void> {
+    this.kept.push({ ...revision, createdAt: now });
     return Promise.resolve();
+  }
+
+  countVersions(instanceId: Uuid): Promise<number> {
+    return Promise.resolve(
+      this.#history(instanceId).filter(({ kind }) => kind === 'manual').length,
+    );
   }
 
   #history(instanceId: Uuid): StoredRevision[] {

@@ -577,6 +577,57 @@ describe('the editing lifecycle (P5-WP4)', () => {
     ).toBeLessThanOrEqual(1);
   });
 
+  it('keeps styles and locks, and refuses a style that is not one (ADR-031)', async () => {
+    const theme = await install('Styled');
+    const path = `/${theme.id}/templates/index`;
+    const read = await admin('GET', path);
+    const styled = (style: unknown) => ({
+      schemaVersion: 1,
+      sections: { text: { type: 'rich-text', locked: true, style } },
+      order: ['text'],
+    });
+    const put = (style: unknown) =>
+      harness.call('PUT', `/admin/v1/stores/${merchant.storeId}/themes${path}`, {
+        cookie: merchant.cookie,
+        headers: ifMatch(read.body.version),
+        body: { document: styled(style) },
+      });
+    const refused = await put({ base: { color: 'red;}' }, css: '}' });
+    expect(refused.status, refused.text).toBe(422);
+    expect(refused.text).toContain('style.base.color');
+    const style = { base: { color: 'theme:colorAccent' }, mobile: { hidden: true } };
+    const kept = await put(style);
+    expect(kept.status, kept.text).toBe(200);
+    expect(kept.body.document).toEqual(styled(style));
+    await remove(theme);
+  });
+
+  it('saves a version under a name, and sections to be used again (P5-WP11)', async () => {
+    const { id } = await published();
+    const saved = await admin('POST', `/${id}/revisions`, { label: 'Before the sale' });
+    expect(saved.status, saved.text).toBe(201);
+    const listed = await admin('GET', `/${id}/revisions`);
+    expect((listed.body.data as unknown[])[0]).toEqual(saved.body);
+
+    const path = `/admin/v1/stores/${merchant.storeId}/saved-sections`;
+    const call = (method: 'GET' | 'POST' | 'PATCH' | 'DELETE', rest = '', body?: object) =>
+      harness.call(method, `${path}${rest}`, {
+        cookie: merchant.cookie,
+        ...(body === undefined ? {} : { body }),
+      });
+    const sections = [{ type: 'rich-text', style: { base: { gap: '4px' } } }];
+    const made = await call('POST', '', { name: 'Promise', themeSlug: 'base', sections });
+    expect(made.status, made.text).toBe(201);
+    expect(made.body).toMatchObject({ name: 'Promise', themeSlug: 'base', sections });
+    const again = await call('POST', '', { name: 'PROMISE', themeSlug: 'base', sections });
+    expect(again.status).toBe(409);
+    const one = `/${String(made.body.id)}`;
+    expect((await call('PATCH', one, { name: 'Our promise' })).body.name).toBe('Our promise');
+    expect((await call('GET')).body.data).toHaveLength(1);
+    expect((await call('DELETE', one)).status).toBe(204);
+    expect((await call('DELETE', one)).status).toBe(404);
+  });
+
   it('names who else has a theme open in the editor (P5.4.6)', async () => {
     const { id } = await published();
     const colleague = await harness.staff(merchant, 'admin');
