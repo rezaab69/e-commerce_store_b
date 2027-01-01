@@ -535,7 +535,7 @@ function StructureRow({
             </>
           ) : null}
           {item.hidden ? (
-            <Badge className="border-current text-inherit">{t('hidden')}</Badge>
+            <Badge className="border-current bg-transparent text-inherit">{t('hidden')}</Badge>
           ) : null}
         </button>
         {actions === null ? null : (
