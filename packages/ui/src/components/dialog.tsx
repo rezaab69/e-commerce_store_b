@@ -34,7 +34,7 @@ export function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg gap-4 overflow-y-auto rounded-lg border border-border bg-surface-raised p-5 text-fg shadow-lg data-[state=open]:animate-rise sm:p-6',
+          'fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg gap-4 overflow-y-auto rounded-lg border border-border bg-surface-raised p-6 text-fg shadow-lg data-[state=open]:animate-rise sm:p-6',
           className,
         )}
         {...props}

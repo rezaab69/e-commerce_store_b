@@ -8,17 +8,16 @@ const CATALOGS = /\/packages\/i18n\/src\/messages\/[a-z]+\.json(?:\?editor)?$/;
 export const ADMIN_TEXT_GROUPS: readonly string[] = ['address', 'admin', 'ui'];
 
 /**
- * Groups of `admin.editor` that only the visual editor names. They are the longest of any screen, so
- * they come with it (`src/i18n/editor-texts.tsx`), from the same catalog under `?editor`.
+ * The texts of `admin.editor` that pages outside the visual editor show too, such as what publishing
+ * changes. The others are the longest of any screen and come with the editor
+ * (`src/i18n/editor-texts.tsx`), from the same catalog under `?editor`.
  */
-export const EDITOR_TEXT_GROUPS: readonly string[] = [
-  'alternates',
-  'announcements',
-  'canvas',
-  'library',
-  'refusals',
-  'shortcuts',
-  'style',
+export const SHARED_EDITOR_TEXTS: readonly string[] = [
+  'alternate',
+  'footerGroup',
+  'headerGroup',
+  'templates',
+  'themeSettings',
 ];
 
 type Group = Readonly<Record<string, unknown>>;
@@ -31,13 +30,13 @@ const editorOf = (catalog: string): Group =>
 
 /** A catalog with what only the editor names. */
 export function editorTexts(catalog: string): string {
-  return JSON.stringify(pick(editorOf(catalog), (key) => EDITOR_TEXT_GROUPS.includes(key)));
+  return JSON.stringify(pick(editorOf(catalog), (key) => !SHARED_EDITOR_TEXTS.includes(key)));
 }
 
 /** A catalog with the admin's groups alone, without what comes with the editor. */
 export function adminTexts(catalog: string): string {
   const groups = pick(JSON.parse(catalog) as Group, (key) => ADMIN_TEXT_GROUPS.includes(key));
-  const editor = pick(editorOf(catalog), (key) => !EDITOR_TEXT_GROUPS.includes(key));
+  const editor = pick(editorOf(catalog), (key) => SHARED_EDITOR_TEXTS.includes(key));
   return JSON.stringify({ ...groups, admin: { ...(groups.admin as Group), editor } });
 }
 

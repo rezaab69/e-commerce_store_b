@@ -17,6 +17,7 @@ import {
   Input,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Select,
@@ -145,7 +146,7 @@ function Inventory(): JSX.Element {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-24">
+    <Page className="pb-24">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -153,6 +154,11 @@ function Inventory(): JSX.Element {
           <>
             <Button
               variant="secondary"
+              disabled={
+                search.productId === undefined &&
+                search.cursor === undefined &&
+                levels.data?.data.length === 0
+              }
               onClick={() => {
                 setExporting(true);
               }}
@@ -299,7 +305,7 @@ function Inventory(): JSX.Element {
           setHistory(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -355,7 +361,7 @@ function LevelsTable({
   const errorId = useId();
   return (
     <TableCard>
-      <Table>
+      <Table stacked>
         <TableCaption className="sr-only">{t('title')}</TableCaption>
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -381,38 +387,42 @@ function LevelsTable({
                 : `${level.product.title} — ${level.variant.title}`;
             const wrong = invalid.has(level.variantId);
             return (
-              <TableRow key={level.variantId}>
+              <TableRow key={level.variantId} className="relative">
                 <TableCell>
-                  <Link
-                    to="/stores/$storeId/products/$productId"
-                    params={{ storeId: store.id, productId: level.product.id }}
-                    className="font-medium hover:underline"
-                  >
-                    {level.product.title}
-                  </Link>
-                  {level.variant.title === DEFAULT_VARIANT_TITLE ? null : (
-                    <span className="block text-sm text-fg-muted">{level.variant.title}</span>
-                  )}
+                  <div className="@max-2xl/stack:pe-11">
+                    <Link
+                      to="/stores/$storeId/products/$productId"
+                      params={{ storeId: store.id, productId: level.product.id }}
+                      className="font-medium hover:underline"
+                    >
+                      {level.product.title}
+                    </Link>
+                    {level.variant.title === DEFAULT_VARIANT_TITLE ? null : (
+                      <span className="block text-sm text-fg-muted">{level.variant.title}</span>
+                    )}
+                  </div>
                 </TableCell>
-                <TableCell className="text-sm">{level.variant.sku ?? ''}</TableCell>
-                <TableCell className="text-end tabular-nums">
+                <TableCell className="text-sm @max-2xl/stack:basis-full">
+                  {level.variant.sku}
+                </TableCell>
+                <TableCell label={t('columns.committed')} className="text-end tabular-nums">
                   {formatters.number(level.committed)}
                 </TableCell>
-                <TableCell className="text-end tabular-nums">
+                <TableCell label={t('columns.available')} className="text-end tabular-nums">
                   {level.tracked ? formatters.number(level.available) : null}
                 </TableCell>
-                <TableCell>
+                <TableCell label={t('columns.onHand')}>
                   {!level.tracked ? (
                     <Badge tone="neutral">{t('notTracked')}</Badge>
                   ) : editable ? (
-                    <div className="flex flex-col gap-1">
+                    <div className="inline-flex flex-col gap-1 align-middle">
                       <Input
                         aria-label={t('onHandOf', { variant: name })}
                         aria-invalid={wrong}
                         aria-describedby={wrong ? `${errorId}-${level.variantId}` : undefined}
                         inputMode="numeric"
                         autoComplete="off"
-                        className="w-28"
+                        className="w-28 @max-2xl/stack:w-20"
                         value={edits.get(level.variantId) ?? formatters.number(level.onHand)}
                         onChange={(event) => {
                           onEdit(level, event.target.value);
@@ -431,7 +441,7 @@ function LevelsTable({
                     <span className="tabular-nums">{formatters.number(level.onHand)}</span>
                   )}
                 </TableCell>
-                <TableCell>
+                <TableCell className="@max-2xl/stack:absolute @max-2xl/stack:end-2 @max-2xl/stack:top-2">
                   <Button
                     variant="ghost"
                     size="icon"

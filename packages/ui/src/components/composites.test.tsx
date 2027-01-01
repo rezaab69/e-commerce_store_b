@@ -11,6 +11,7 @@ import {
   Banner,
   Button,
   ConfirmDialog,
+  DangerZone,
   Drawer,
   DrawerContent,
   DrawerTitle,
@@ -26,6 +27,7 @@ import {
   EmptyState,
   Form,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -215,6 +217,30 @@ describe('states', () => {
     );
     expect(screen.getByText('No staff yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Invite staff' })).toBeTruthy();
+  });
+
+  it('EmptyState has a picture of its own when nothing says it better', () => {
+    const { container } = render(<EmptyState variant="inset" title="Nothing here" />);
+    expect(container.querySelector('svg')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('DangerZone is a named part of the page with the one way in', () => {
+    render(
+      <DangerZone title="Close store" action={<Button variant="danger-outline">Close</Button>}>
+        <p>Nobody can buy any more.</p>
+      </DangerZone>,
+    );
+    const zone = screen.getByRole('region', { name: 'Close store' });
+    expect(zone.textContent).toContain('Nobody can buy any more.');
+    expect(screen.getByRole('heading', { level: 2, name: 'Close store' })).toBeTruthy();
+  });
+
+  it('Page has the width of its kind', () => {
+    const { rerender } = render(<Page>Orders</Page>);
+    expect(screen.getByText('Orders').getAttribute('data-width')).toBe('full');
+    rerender(<Page width="form">Orders</Page>);
+    expect(screen.getByText('Orders').getAttribute('data-width')).toBe('form');
   });
 
   it('a danger Banner is an alert, the others a status', () => {

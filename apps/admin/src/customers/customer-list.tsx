@@ -1,10 +1,19 @@
 // The list of customers (CUS-001, P4.3.6) with its filters, and that of the subscribers (MKT-003),
 // which is the same list with the marketing filter set: search, export and import are the same.
 import { CUSTOMER_LISTED_STATES } from '@sb/contracts';
-import { Button, EmptyState, LoadingState, PageHeader, Pagination, Skeleton } from '@sb/ui';
+import {
+  Button,
+  DropdownMenuItem,
+  EmptyState,
+  LoadingState,
+  Page,
+  PageHeader,
+  Pagination,
+  Skeleton,
+} from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { UsersIcon } from 'lucide-react';
+import { SearchXIcon, UsersIcon } from 'lucide-react';
 import { type JSX, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -24,6 +33,7 @@ import {
   MARKETING_ANSWERS,
 } from './customer-search.ts';
 import { CustomerTable } from './customer-table.tsx';
+import { MoreActions } from '../lists/more-actions.tsx';
 
 const PAGE_SIZE = 25;
 
@@ -95,6 +105,8 @@ export function CustomerList({
   ];
   const filtered = search.q !== undefined || active.length > 0;
   const editable = can(store, 'customers:write');
+  const mayExport = can(store, 'customers:export');
+  const isEmpty = !filtered && search.cursor === undefined && customers.data?.data.length === 0;
   const add = editable ? (
     <Button asChild>
       <Link to="/stores/$storeId/customers/new" params={{ storeId: store.id }}>
@@ -104,31 +116,34 @@ export function CustomerList({
   ) : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={subscribers ? t('subscribersTitle') : t('title')}
         {...(subscribers ? { description: t('subscribersDescription') } : {})}
         actions={
           <>
-            {can(store, 'customers:export') ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setExporting(true);
-                }}
-              >
-                {tBulk('exportCustomers')}
-              </Button>
-            ) : null}
-            {editable ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  setImporting(true);
-                }}
-              >
-                {tBulk('importCustomers')}
-              </Button>
+            {editable || mayExport ? (
+              <MoreActions>
+                {mayExport ? (
+                  <DropdownMenuItem
+                    disabled={isEmpty}
+                    onSelect={() => {
+                      setExporting(true);
+                    }}
+                  >
+                    {tBulk('exportCustomers')}
+                  </DropdownMenuItem>
+                ) : null}
+                {editable ? (
+                  <DropdownMenuItem
+                    onSelect={() => {
+                      setImporting(true);
+                    }}
+                  >
+                    {tBulk('importCustomers')}
+                  </DropdownMenuItem>
+                ) : null}
+              </MoreActions>
             ) : null}
             {subscribers ? null : add}
           </>
@@ -217,6 +232,7 @@ export function CustomerList({
       ) : customers.data.data.length === 0 ? (
         filtered ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -258,6 +274,6 @@ export function CustomerList({
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }

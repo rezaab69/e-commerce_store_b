@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, LoadingState, PageHeader, Skeleton } from '@sb/ui';
+import { Badge, Banner, Button, LoadingState, Page, PageHeader, Skeleton } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -41,7 +41,7 @@ function MarketplaceAppPage(): JSX.Element {
     { label: t('support'), href: `mailto:${app.supportEmail}` },
   ];
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={app.name}
         description={t('by', { developer: app.developer })}
@@ -103,6 +103,6 @@ function MarketplaceAppPage(): JSX.Element {
           ),
         )}
       </ul>
-    </div>
+    </Page>
   );
 }

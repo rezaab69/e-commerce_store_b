@@ -100,6 +100,7 @@ export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Ele
           <StylePresets
             theme={text.theme}
             messages={text.messages}
+            values={effectiveValues(text.theme.settings, isValues(document) ? document : {})}
             onApply={(preset) => {
               applyStylePreset(props, preset);
             }}

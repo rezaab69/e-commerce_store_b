@@ -36,6 +36,42 @@ function symbolsOf(locale: string): NumberSymbols {
 /** Spaces of any width: a locale that groups with one accepts any of them. */
 const SPACE = /^[\s\u00a0\u202f]$/u;
 
+/** Arabic-Indic and Persian digits: a keyboard may write them whatever the admin's language is. */
+const EASTERN_ZEROS = [0x06_60, 0x06_f0];
+
+/** The digit `character` stands for, in the locale's digits, in ASCII or in Eastern Arabic ones. */
+function digitOf(character: string, { digits }: NumberSymbols): string | null {
+  const own = digits.indexOf(character);
+  if (own >= 0) return String(own);
+  if (/^[0-9]$/u.test(character)) return character;
+  const code = character.codePointAt(0) ?? 0;
+  const zero = EASTERN_ZEROS.find((start) => code >= start && code < start + 10);
+  return zero === undefined ? null : String(code - zero);
+}
+
+/** A separator as `.` or `,`, whichever it means in the locale; `null` for anything else. */
+function separatorOf(character: string, { decimal, group }: NumberSymbols): '.' | ',' | null {
+  if (character === decimal) return '.';
+  if (character === group || (SPACE.test(group) && SPACE.test(character))) return ',';
+  if (character === '.' && group !== '.') return '.';
+  // Where the language has a comma of its own, the keyboard's comma groups as well.
+  return (character === ',' || character === '،') && group === '٬' ? ',' : null;
+}
+
+/** `text` in ASCII digits with `.` and `,`; `null` when it has anything else. */
+function normalized(text: string, symbols: NumberSymbols): string | null {
+  let result = '';
+  for (const character of text.trim()) {
+    const plain = digitOf(character, symbols) ?? separatorOf(character, symbols);
+    if (plain === null) return null;
+    result += plain;
+  }
+  return result;
+}
+
+/** Digits, grouped by threes or not at all, and at most one decimal point. */
+const DECIMAL = /^(?<whole>\d{1,3}(?:,\d{3})*|\d*)(?:\.(?<fraction>\d*))?$/u;
+
 /**
  * The decimal `text` typed in `locale`'s way, as a plain decimal string (`"1234.5"`), with at most
  * `fractionDigits` decimals; `null` for anything else: a sign, an exponent, misplaced grouping.
@@ -45,26 +81,57 @@ export function parseDecimalInput(
   locale: string,
   fractionDigits: number,
 ): `${number}` | null {
-  const { decimal, group, digits } = symbolsOf(locale);
-  const groupsWithSpace = SPACE.test(group);
-  let normalized = '';
-  for (const character of text.trim()) {
-    const digit = digits.indexOf(character);
-    if (digit >= 0) normalized += String(digit);
-    else if (character === decimal || (character === '.' && decimal !== '.' && group !== '.')) {
-      normalized += '.';
-    } else if (character === group || (groupsWithSpace && SPACE.test(character))) {
-      normalized += ',';
-    } else if (/^[0-9]$/u.test(character)) normalized += character;
-    else return null;
-  }
-  const match = /^(?<whole>\d{1,3}(?:,\d{3})*|\d*)(?:\.(?<fraction>\d*))?$/u.exec(normalized);
+  const match = DECIMAL.exec(normalized(text, symbolsOf(locale)) ?? 'not a number');
   if (match?.groups === undefined) return null;
   const whole = (match.groups.whole ?? '').replaceAll(',', '');
   const fraction = match.groups.fraction ?? '';
   if ((whole === '' && fraction === '') || fraction.length > fractionDigits) return null;
   // Verified boundary: digits, then at most one point and digits.
   return `${whole === '' ? '0' : whole}${fraction === '' ? '' : `.${fraction}`}` as `${number}`;
+}
+
+export interface TypedAmount {
+  readonly text: string;
+  /** Where the cursor stands in `text`. */
+  readonly cursor: number;
+}
+
+/**
+ * What an amount field shows after an edit (`2850000` becomes `2,850,000`), with the cursor after the
+ * same digit as before. `before` is what the field held. Text that is not a well-formed amount stays
+ * as it was typed, so that `12,5` is refused as it stands and never turns into 125.
+ */
+export function groupAmountInput(before: string, typed: TypedAmount, locale: string): TypedAmount {
+  const symbols = symbolsOf(locale);
+  const after = normalized(typed.text, symbols);
+  if (after === null || after === '') return typed;
+  const wasWellFormed = DECIMAL.test(normalized(before, symbols) ?? 'not a number');
+  // With a separator that came from the keyboard or a paste, the separators are the merchant's own.
+  const separators = (text: string) => text.replaceAll(/[^,]/gu, '').length;
+  const addedSeparator = separators(after) > separators(normalized(before, symbols) ?? '');
+  if (!DECIMAL.test(after) && (!wasWellFormed || addedSeparator)) return typed;
+  const [whole = '', ...rest] = after.replaceAll(',', '').split('.');
+  if (rest.length > 1) return typed;
+
+  const significant = whole.replace(/^0+(?=\d)/u, '');
+  const grouped = significant.replaceAll(/\B(?=(?:\d{3})+$)/gu, ',');
+  const plain = rest.length === 0 ? grouped : `${grouped}.${rest[0] ?? ''}`;
+  const beforeCursor = normalized(typed.text.slice(0, typed.cursor), symbols) ?? '';
+  // Digits and the point keep their place; separators come and go.
+  let left = beforeCursor.replaceAll(',', '').length - (whole.length - significant.length);
+  let cursor = 0;
+  while (left > 0 && cursor < plain.length) {
+    if (plain[cursor] !== ',') left -= 1;
+    cursor += 1;
+  }
+  const text = Array.from(plain, (character) =>
+    character === ','
+      ? symbols.group
+      : character === '.'
+        ? symbols.decimal
+        : (symbols.digits[Number(character)] ?? character),
+  ).join('');
+  return { text, cursor };
 }
 
 /**
@@ -94,12 +161,15 @@ export function decimalInputOf(decimal: `${number}`, locale: string, fractionDig
   }).format(decimal);
 }
 
-/** `amount` minor units as a field shows them: the locale's digits and decimal, no grouping. */
+/**
+ * `amount` minor units as a field shows them: the locale's digits, grouped, and the decimals only when
+ * there are any (`2,850,000`, `24.50`).
+ */
 export function amountInputOf(amount: number, currency: CurrencyCode, locale: string): string {
   const exponent = currencyExponent(currency);
   return new Intl.NumberFormat(locale, {
-    useGrouping: false,
     minimumFractionDigits: exponent,
     maximumFractionDigits: exponent,
+    trailingZeroDisplay: 'stripIfInteger',
   }).format(toDecimalString(amount, exponent));
 }

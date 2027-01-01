@@ -30,10 +30,10 @@ describe('Settings → Shipping & delivery (FUL-001, P4.4.5)', () => {
     expect(screen.getByText('Germany, United States (2 regions)')).toBeTruthy();
     const [free, parcel] = within(table).getAllByRole('row').slice(1);
     if (free === undefined || parcel === undefined) throw new Error('two rates are listed');
-    expect(within(free).getByText('Orders from €50.00')).toBeTruthy();
+    expect(within(free).getByText('Orders from 50 EUR')).toBeTruthy();
     expect(within(free).getByText('Off')).toBeTruthy();
     expect(within(parcel).getByText('Below 2.5 kg')).toBeTruthy();
-    expect(within(parcel).getByText('€4.90')).toBeTruthy();
+    expect(within(parcel).getByText('4.90 EUR')).toBeTruthy();
   });
 
   it('adds the first zone: countries found by name, with regions', async () => {

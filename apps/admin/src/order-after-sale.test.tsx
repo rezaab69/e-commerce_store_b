@@ -154,13 +154,13 @@ describe('refunding (PAY-004)', () => {
     const { user } = renderAdmin(PAGE, api);
     await user.click(await screen.findByRole('button', { name: 'Refund' }));
     const dialog = await screen.findByRole('dialog', { name: 'Refund order #1001' });
-    expect(await within(dialog).findByText('Up to €52.50 can be refunded.')).toBeTruthy();
+    expect(await within(dialog).findByText('Up to 52.50 EUR can be refunded.')).toBeTruthy();
     const units = within(dialog).getByLabelText('Desk lamp, Brass');
     await user.clear(units);
     await user.type(units, '1');
-    await user.click(await within(dialog).findByRole('button', { name: 'Refund €23.80' }));
+    await user.click(await within(dialog).findByRole('button', { name: 'Refund 23.80\u00a0EUR' }));
 
-    expect(await screen.findByText(/A refund of €23\.80 is waiting/)).toBeTruthy();
+    expect(await screen.findByText(/A refund of 23\.80\sEUR is waiting/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refund' })).toBeNull();
     expect(api.refundOrder).toHaveBeenCalledWith({
       params: { storeId: IDS.store, orderId: ORDER.id },
@@ -189,7 +189,7 @@ describe('refunding (PAY-004)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Refund order #1001' });
     expect(await within(dialog).findByText(/only for a short time after/)).toBeTruthy();
     await user.type(within(dialog).getByLabelText('Amount (EUR)'), '10');
-    const submit = await within(dialog).findByRole('button', { name: 'Refund €10.00' });
+    const submit = await within(dialog).findByRole('button', { name: 'Refund 10\u00a0EUR' });
     await user.click(submit);
     await waitFor(() => {
       expect(api.refundOrder).toHaveBeenCalledTimes(1);
@@ -238,7 +238,7 @@ describe('refunding (PAY-004)', () => {
     const { user } = renderAdmin(PAGE, api);
     await user.click(await screen.findByRole('button', { name: 'Refund' }));
     const dialog = await screen.findByRole('dialog', { name: 'Refund order #1001' });
-    await within(dialog).findByText('Up to €52.50 can be refunded.');
+    await within(dialog).findByText('Up to 52.50 EUR can be refunded.');
     const units = within(dialog).getByLabelText('Desk lamp, Brass');
     await user.clear(units);
     await user.type(units, '1');
@@ -248,7 +248,7 @@ describe('refunding (PAY-004)', () => {
     });
     expect(within(dialog).getByRole('button', { name: 'Refund' })).toHaveProperty('disabled', true);
     answer?.();
-    const ready = await within(dialog).findByRole('button', { name: 'Refund €23.80' });
+    const ready = await within(dialog).findByRole('button', { name: 'Refund 23.80\u00a0EUR' });
     expect(ready).toHaveProperty('disabled', false);
   }, 15_000);
 
@@ -321,9 +321,9 @@ describe('refunding (PAY-004)', () => {
     for (const text of [
       '2 items were sent',
       'The tracking was changed',
-      '€1.00 refunded through the payment provider',
-      '€2.00 paid back by staff',
-      'The payment provider refused a refund of €3.00',
+      '1 EUR refunded through the payment provider',
+      '2 EUR paid back by staff',
+      'The payment provider refused a refund of 3 EUR',
     ]) {
       expect(within(timeline).getByText(text)).toBeTruthy();
     }

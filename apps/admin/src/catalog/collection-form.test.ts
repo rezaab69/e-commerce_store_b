@@ -97,7 +97,7 @@ describe('a collection in the form and back', () => {
       rulesMatch: 'any',
       rules: [
         { field: 'tag', relation: 'equals', value: 'summer' },
-        { field: 'price', relation: 'less_than', value: '50.00' },
+        { field: 'price', relation: 'less_than', value: '50' },
       ],
       imageId: null,
       seoTitle: 'Summer sale',

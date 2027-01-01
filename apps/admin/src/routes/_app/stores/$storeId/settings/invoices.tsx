@@ -1,5 +1,5 @@
 import { INVOICE_PREFIX_MAX_LENGTH, INVOICE_TEXT_MAX_LENGTH } from '@sb/contracts';
-import { LoadingState, SelectField, Skeleton, TextareaField, TextField } from '@sb/ui';
+import { LoadingState, Page, SelectField, Skeleton, TextareaField, TextField } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
@@ -40,7 +40,7 @@ function InvoicesPage(): JSX.Element {
   const describeError = useDescribeError('admin.settings.invoices.errors');
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+      <Page width="form">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {settings.isPending ? (
           <LoadingState label={tForm('loading')}>
@@ -92,7 +92,7 @@ function InvoicesPage(): JSX.Element {
             </Section>
           </SettingsForm>
         )}
-      </div>
+      </Page>
     </RequirePermission>
   );
 }

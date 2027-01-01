@@ -78,6 +78,30 @@ describe('a line chart', () => {
     expect(table.getByText('16 orders')).toBeTruthy();
   });
 
+  it('says that there is nothing yet instead of drawing a line along the bottom', () => {
+    const labels = {
+      asTable: 'As a table',
+      current: 'Now',
+      day: 'Day',
+      explore: 'Explore orders',
+      value: (day: string, value: string) => `${day}: ${value}`,
+      empty: 'No orders yet',
+    };
+    const nothing = DAYS.map(({ date }) => ({ date, value: 0 }));
+    chart({ labels, days: nothing, previousDays: nothing });
+    const region = screen.getByRole('region', { name: 'Orders' });
+    expect(within(region).getByText('No orders yet')).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
+  });
+
+  it('is drawn while the days before had something', () => {
+    chart({
+      days: DAYS.map(({ date }) => ({ date, value: 0 })),
+      previousDays: BEFORE,
+    });
+    expect(screen.getByRole('slider')).toBeTruthy();
+  });
+
   it('needs no key and no second column for one line', () => {
     chart({ headline: <p>16 in all</p> });
     expect(screen.queryByText('Before')).toBeNull();

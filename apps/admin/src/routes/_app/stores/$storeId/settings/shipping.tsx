@@ -3,6 +3,7 @@ import {
   Button,
   EmptyState,
   LoadingState,
+  Page,
   Skeleton,
   Table,
   TableBody,
@@ -42,6 +43,7 @@ import {
   useStoreFormatters,
 } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
+import { TruckIcon } from 'lucide-react';
 
 /** Settings → Shipping & delivery (FUL-001, P4.4.5). */
 export const Route = createFileRoute('/_app/stores/$storeId/settings/shipping')({
@@ -130,6 +132,7 @@ function Shipping(): JSX.Element {
       <>
         {all.length === 0 ? (
           <EmptyState
+            icon={<TruckIcon aria-hidden />}
             title={t('empty')}
             description={t('emptyDescription')}
             {...(editable ? { action: addZone } : {})}
@@ -196,7 +199,7 @@ function Shipping(): JSX.Element {
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -214,7 +217,7 @@ function Shipping(): JSX.Element {
           setDeletion(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -300,7 +303,7 @@ function Zone({
               {t('edit')}
             </Button>
             <Button
-              variant="secondary"
+              variant="danger-outline"
               aria-label={t('deleteZoneNamed', { name: zone.name })}
               onClick={onDeleteZone}
             >
@@ -313,7 +316,7 @@ function Zone({
       {zone.rates.length === 0 ? (
         <p className="text-sm">{t('noRates')}</p>
       ) : (
-        <Table>
+        <Table stacked>
           <TableCaption className="sr-only">{t('rates', { name: zone.name })}</TableCaption>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -355,7 +358,7 @@ function Zone({
                         {t('edit')}
                       </Button>
                       <Button
-                        variant="secondary"
+                        variant="danger-outline"
                         aria-label={t('deleteRateNamed', { name: rate.name })}
                         onClick={() => {
                           onDeleteRate(rate);

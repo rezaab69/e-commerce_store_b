@@ -5,7 +5,9 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -56,7 +58,7 @@ function Blogs(): JSX.Element {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={add ?? null} />
       {blogs.isPending ? (
         <LoadingState label={t('loading')}>
@@ -87,7 +89,7 @@ function Blogs(): JSX.Element {
           });
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -103,13 +105,15 @@ function BlogTable({ blogs }: { readonly blogs: readonly Blog[] }): JSX.Element 
       columns.accessor('title', {
         header: t('columns.blog'),
         cell: ({ row }) => (
-          <Link
-            to="/stores/$storeId/content/blogs/$blogId"
-            params={{ storeId: store.id, blogId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {row.original.title}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/content/blogs/$blogId"
+              params={{ storeId: store.id, blogId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.title}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('handle', {
@@ -132,6 +136,7 @@ function BlogTable({ blogs }: { readonly blogs: readonly Blog[] }): JSX.Element 
       data={blogs}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['articlesCount']}
       caption={t('title')}
       onOpenRow={(blog) => {
         void navigate({

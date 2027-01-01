@@ -11,15 +11,15 @@ import {
   DataTable,
   dataTableColumns,
   EmptyState,
-  Input,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { ReceiptTextIcon, SlidersHorizontalIcon } from 'lucide-react';
+import { ReceiptTextIcon, SearchXIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { type JSX, useId, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -56,6 +56,7 @@ import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { can } from '../../../../../shell/navigation.ts';
 import { useStoreDetails, useStoreFormatters } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
+import { DateInput } from '../../../../../components/date-input.tsx';
 
 const SORTS = ['-placedAt', 'placedAt'] as const;
 
@@ -132,6 +133,12 @@ function Orders(): JSX.Element {
     // The store's days cannot be told before its time zone is known.
     enabled: !dated || timeZone !== undefined,
   });
+  // The list shows the open orders first: without one there may still be others to export.
+  const any = useQuery({
+    ...ordersQuery(api, store.id, { limit: 1, sort: search.sort }),
+    enabled: orders.data?.data.length === 0,
+  });
+  const isEmpty = orders.data?.data.length === 0 && any.data?.data.length === 0;
   // The chip names the customer whose orders these are, for a role that may see customers.
   const customer = useQuery({
     ...customerQuery(api, store.id, search.customer ?? ''),
@@ -180,14 +187,14 @@ function Orders(): JSX.Element {
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
               variant="secondary"
-              disabled={dated && timeZone === undefined}
+              disabled={isEmpty || (dated && timeZone === undefined)}
               onClick={() => {
                 setExporting(true);
               }}
@@ -324,6 +331,7 @@ function Orders(): JSX.Element {
       ) : orders.data.data.length === 0 ? (
         search.q !== undefined || active.length > 0 ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -342,6 +350,15 @@ function Orders(): JSX.Element {
             icon={<ReceiptTextIcon aria-hidden />}
             title={t('emptyTitle')}
             description={t('emptyDescription')}
+            action={
+              can(store, 'orders:write') ? (
+                <Button asChild>
+                  <Link to="/stores/$storeId/orders/drafts/new" params={{ storeId: store.id }}>
+                    {t('create')}
+                  </Link>
+                </Button>
+              ) : undefined
+            }
           />
         )
       ) : (
@@ -364,7 +381,7 @@ function Orders(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -384,15 +401,14 @@ function DayFilter({
   const id = useId();
   return (
     <FilterField id={id} label={label}>
-      <Input
+      <DateInput
         id={id}
         className={IN_FIELD}
-        type="date"
         value={value ?? ''}
         min={min}
         max={max}
-        onChange={(event) => {
-          onChange(event.target.value === '' ? undefined : event.target.value);
+        onChange={(day) => {
+          onChange(day === '' ? undefined : day);
         }}
       />
     </FilterField>
@@ -470,6 +486,10 @@ function OrderTable({ orders }: { readonly orders: readonly OrderSummary[] }): J
       data={orders}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{
+        inline: ['customer', 'total', 'financialStatus', 'fulfillmentStatus'],
+        hidden: ['itemCount'],
+      }}
       endColumns={['total']}
       caption={t('title')}
       onOpenRow={(order) => {

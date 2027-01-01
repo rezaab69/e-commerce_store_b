@@ -1,11 +1,13 @@
 import {
   Badge,
   LoadingState,
+  Page,
   PageHeader,
   Skeleton,
   Table,
   TableBody,
   TableCaption,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
@@ -48,7 +50,7 @@ function Locations(): JSX.Element {
   const formatters = useStoreFormatters();
   const locations = useQuery(locationsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -70,38 +72,42 @@ function Locations(): JSX.Element {
       ) : locations.isError ? (
         <ListFailed error={locations.error} retry={() => void locations.refetch()} />
       ) : (
-        <Table>
-          <TableCaption className="sr-only">{t('title')}</TableCaption>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead scope="col">{t('columns.name')}</TableHead>
-              <TableHead scope="col">{t('columns.status')}</TableHead>
-              <TableHead scope="col">{t('columns.created')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {locations.data.data.map((location) => (
-              <TableRow key={location.id}>
-                <TableCell className="font-medium">
-                  {location.name}
-                  {location.isDefault ? (
-                    <Badge tone="accent" className="ms-2">
-                      {t('default')}
-                    </Badge>
-                  ) : null}
-                </TableCell>
-                <TableCell>
-                  <Badge tone={location.isActive ? 'success' : 'neutral'}>
-                    {location.isActive ? t('active') : t('inactive')}
-                  </Badge>
-                </TableCell>
-                <TableCell>{formatters.date(new Date(location.createdAt))}</TableCell>
+        <TableCard>
+          <Table stacked>
+            <TableCaption className="sr-only">{t('title')}</TableCaption>
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead scope="col">{t('columns.name')}</TableHead>
+                <TableHead scope="col">{t('columns.status')}</TableHead>
+                <TableHead scope="col">{t('columns.created')}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {locations.data.data.map((location) => (
+                <TableRow key={location.id}>
+                  <TableCell className="font-medium">
+                    {location.name}
+                    {location.isDefault ? (
+                      <Badge tone="accent" className="ms-2">
+                        {t('default')}
+                      </Badge>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <Badge tone={location.isActive ? 'success' : 'neutral'}>
+                      {location.isActive ? t('active') : t('inactive')}
+                    </Badge>
+                  </TableCell>
+                  <TableCell label={t('columns.created')}>
+                    {formatters.date(new Date(location.createdAt))}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableCard>
       )}
       <p className="text-sm text-fg-muted">{t('more')}</p>
-    </div>
+    </Page>
   );
 }

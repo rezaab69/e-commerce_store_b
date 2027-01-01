@@ -1,5 +1,5 @@
 import { PRODUCT_STATUSES, PRODUCT_TEXT_MAX_LENGTH } from '@sb/contracts';
-import { Banner, Button, Input, LoadingState, PageHeader, Skeleton, useToast } from '@sb/ui';
+import { Banner, Button, Input, LoadingState, Page, PageHeader, Skeleton, useToast } from '@sb/ui';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ChevronLeftIcon } from 'lucide-react';
@@ -25,6 +25,7 @@ import { runBulk } from '../../../../../lists/pages.ts';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 import { useMoneyConventions } from '../../../../../stores/use-store-formatters.ts';
 import { useCurrentStore } from '../route.tsx';
+import { AmountInput } from '../../../../../components/amount-field.tsx';
 
 /** As many as a page of the list has. */
 const PRODUCTS_MAX = 25;
@@ -117,7 +118,7 @@ function EditTable(): JSX.Element {
 
   const failed = products.find(({ isError }) => isError);
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -177,7 +178,7 @@ function EditTable(): JSX.Element {
           </table>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -206,16 +207,16 @@ function ProductRows({
     const name = cellOf(id, field);
     const error = errors[name];
     const label = t('cell', { field: t(`fields.${field}`), of });
+    const Field = field === 'price' || field === 'compareAtPrice' ? AmountInput : Input;
     return (
       <>
-        <Input
+        <Field
           aria-label={label}
           aria-invalid={error !== undefined}
           aria-describedby={error === undefined ? undefined : `${name}-error`}
           value={typed[name] ?? before}
           maxLength={PRODUCT_TEXT_MAX_LENGTH}
           disabled={disabled}
-          {...(field === 'price' || field === 'compareAtPrice' ? { inputMode: 'decimal' } : {})}
           onChange={(event) => {
             onType(name, event.target.value);
           }}

@@ -11,7 +11,7 @@ import {
   STORE as STORE_BODY,
   storeOfMe,
 } from '../test/fake-api.ts';
-import { renderAdmin } from '../test/render.tsx';
+import { chooseMore, renderAdmin } from '../test/render.tsx';
 
 const STORE = `/stores/${IDS.store}`;
 
@@ -105,7 +105,7 @@ describe('Imports & exports (P2.7.5)', () => {
     vi.stubGlobal('fetch', put);
     const { user, router } = renderAdmin(`${STORE}/products`, api);
 
-    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    await chooseMore(user, 'Import');
     const dialog = await screen.findByRole('dialog', { name: 'Import products' });
     const file = new File(['Handle,Title\r\nlamp,Lamp\r\n'], 'lamps.csv', { type: 'text/csv' });
     await user.upload(within(dialog).getByLabelText('CSV file'), file);
@@ -169,7 +169,7 @@ describe('Imports & exports (P2.7.5)', () => {
     });
     const { user, router } = renderAdmin(`${STORE}/products?vendor=Lumen&status=active`, api);
 
-    await user.click(await screen.findByRole('button', { name: 'Export' }));
+    await chooseMore(user, 'Export');
     const dialog = await screen.findByRole('dialog', { name: 'Export products' });
     expect(
       within(dialog).getByRole<HTMLInputElement>('radio', {
@@ -190,9 +190,11 @@ describe('Imports & exports (P2.7.5)', () => {
 
   it('lets an analyst export but not import, nor cancel an import', async () => {
     const api = fakeApi({ getMe: () => Promise.resolve(analystMe()) });
-    renderAdmin(`${STORE}/bulk-jobs`, api);
+    const { user } = renderAdmin(`${STORE}/bulk-jobs`, api);
 
-    expect(await screen.findByRole('button', { name: 'Export' })).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: 'More' }));
+    expect(await screen.findByRole('menuitem', { name: 'Export' })).toBeTruthy();
+    await user.keyboard('{Escape}');
     expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
     // Exporting is reading: an analyst may stop an export of theirs.
     expect(await screen.findByRole('button', { name: 'Cancel Product export' })).toBeTruthy();
@@ -213,7 +215,7 @@ describe('importing from another platform (P6.10.2)', () => {
       vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
     );
     const { user } = renderAdmin(`${STORE}/products`, api);
-    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    await chooseMore(user, 'Import');
     const dialog = await screen.findByRole('dialog', { name: 'Import products' });
     await user.upload(within(dialog).getByLabelText('CSV file'), new File([csv], 'export.csv'));
     await user.click(within(dialog).getByRole('button', { name: 'Check file' }));
@@ -339,7 +341,7 @@ describe('exporting everything (DAT-002)', () => {
         Promise.resolve({ job: { ...EXPORT_JOB, kind: 'store_export' }, upload: null }),
     });
     const { user } = renderAdmin(`${STORE}/bulk-jobs`, api);
-    await user.click(await screen.findByRole('button', { name: 'Export everything' }));
+    await chooseMore(user, 'Export everything');
     const dialog = await screen.findByRole('dialog', { name: 'Export everything in the store' });
     expect(within(dialog).getByText(/personal data of your customers/)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Start the export' }));

@@ -172,7 +172,7 @@ describe('a product in the form and back', () => {
     expect(values.variants[0]).toMatchObject({
       id: 'variant_1',
       price: '19.99',
-      cost: '5.00',
+      cost: '5',
       compareAtPrice: '',
       weight: '1.25',
       onHand: '7',

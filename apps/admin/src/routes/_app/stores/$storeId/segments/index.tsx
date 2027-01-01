@@ -5,13 +5,15 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { UsersIcon } from 'lucide-react';
+import { SearchXIcon, UsersIcon } from 'lucide-react';
 import { type JSX, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -74,7 +76,7 @@ function Segments(): JSX.Element {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={add ?? null} />
       <search>
         <SearchBox
@@ -103,7 +105,11 @@ function Segments(): JSX.Element {
             action={add}
           />
         ) : (
-          <EmptyState title={t('noMatchTitle')} description={t('noMatchDescription')} />
+          <EmptyState
+            icon={<SearchXIcon aria-hidden />}
+            title={t('noMatchTitle')}
+            description={t('noMatchDescription')}
+          />
         )
       ) : (
         <>
@@ -125,7 +131,7 @@ function Segments(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -141,13 +147,15 @@ function SegmentTable({ segments }: { readonly segments: readonly Segment[] }): 
       columns.accessor('name', {
         header: t('columns.name'),
         cell: ({ row, getValue }) => (
-          <Link
-            to="/stores/$storeId/segments/$segmentId"
-            params={{ storeId: store.id, segmentId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {getValue()}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/segments/$segmentId"
+              params={{ storeId: store.id, segmentId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {getValue()}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor(({ conditions }) => conditions.length, {

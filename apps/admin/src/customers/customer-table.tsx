@@ -1,6 +1,6 @@
 // The table of customers, in the list of all of them and in that of the subscribers (CUS-001, MKT-003).
 import { isCurrencyCode, money } from '@sb/core';
-import { Badge, DataTable, dataTableColumns } from '@sb/ui';
+import { Badge, DataTable, dataTableColumns, RowTitle } from '@sb/ui';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { type JSX, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
@@ -34,13 +34,15 @@ export function CustomerTable({
         id: 'name',
         header: t('columns.customer'),
         cell: ({ row, getValue }) => (
-          <Link
-            to="/stores/$storeId/customers/$customerId"
-            params={{ storeId: store.id, customerId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {getValue()}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/customers/$customerId"
+              params={{ storeId: store.id, customerId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {getValue()}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('email', { header: t('columns.email') }),
@@ -80,6 +82,7 @@ export function CustomerTable({
       data={customers}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['email', 'state'], hidden: subscribers ? [] : ['marketing'] }}
       endColumns={['ordersCount', 'totalSpent']}
       caption={subscribers ? t('subscribersTitle') : t('title')}
       onOpenRow={(customer) => {

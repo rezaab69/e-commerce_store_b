@@ -1,4 +1,4 @@
-import { LoadingState, Skeleton } from '@sb/ui';
+import { LoadingState, Page, Skeleton } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import type { JSX } from 'react';
@@ -37,7 +37,7 @@ function PlanPage(): JSX.Element {
   const usage = useQuery(usageQuery(api, store.id));
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+      <Page width="form">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {can(store, 'billing:manage') ? (
           <BillingSections
@@ -64,7 +64,7 @@ function PlanPage(): JSX.Element {
             <UsageMeters meters={usage.data.meters} />
           )}
         </Section>
-      </div>
+      </Page>
     </RequirePermission>
   );
 }

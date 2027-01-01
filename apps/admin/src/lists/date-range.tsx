@@ -1,6 +1,5 @@
 // A period of whole days in the store's time zone (ANL-001, DSC-006): the last days, as merchants ask
 // for them most, or two days of their own.
-import { Input } from '@sb/ui';
 import { type JSX, useId } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -12,6 +11,7 @@ import {
   rangeOfSearch,
 } from './date-range-search.ts';
 import { ChoiceFilter, FilterField, IN_FIELD } from './filters.tsx';
+import { DateInput } from '../components/date-input.tsx';
 
 const CUSTOM = 'custom';
 
@@ -30,17 +30,16 @@ export function DateRangeFilter({
   const isCustom = search.from !== undefined && search.to !== undefined;
   const day = (field: 'from' | 'to') => (
     <FilterField id={`${id}-${field}`} label={t(field)}>
-      <Input
+      <DateInput
         id={`${id}-${field}`}
         className={IN_FIELD}
-        type="date"
         value={range[field]}
         max={field === 'from' ? range.to : today}
         min={field === 'to' ? range.from : undefined}
-        onChange={(event) => {
+        onChange={(next) => {
           // A field that is being typed in is empty in between.
-          if (Day.safeParse(event.target.value).success) {
-            onChange({ ...range, [field]: event.target.value });
+          if (Day.safeParse(next).success) {
+            onChange({ ...range, [field]: next });
           }
         }}
       />

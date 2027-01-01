@@ -6,13 +6,15 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { FileTextIcon } from 'lucide-react';
+import { FileTextIcon, SearchXIcon } from 'lucide-react';
 import { type JSX, useMemo, useState } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -78,7 +80,7 @@ function Pages(): JSX.Element {
     </Button>
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={add ?? null} />
       <search>
         <SearchBox
@@ -107,7 +109,11 @@ function Pages(): JSX.Element {
             action={add}
           />
         ) : (
-          <EmptyState title={t('noMatchTitle')} description={t('noMatchDescription')} />
+          <EmptyState
+            icon={<SearchXIcon aria-hidden />}
+            title={t('noMatchTitle')}
+            description={t('noMatchDescription')}
+          />
         )
       ) : (
         <>
@@ -129,7 +135,7 @@ function Pages(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -146,13 +152,15 @@ function PageTable({ pages }: { readonly pages: readonly PageSummary[] }): JSX.E
       columns.accessor('title', {
         header: t('columns.page'),
         cell: ({ row }) => (
-          <Link
-            to="/stores/$storeId/content/pages/$pageId"
-            params={{ storeId: store.id, pageId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {row.original.title}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/content/pages/$pageId"
+              params={{ storeId: store.id, pageId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.title}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('handle', {
@@ -169,7 +177,9 @@ function PageTable({ pages }: { readonly pages: readonly PageSummary[] }): JSX.E
       }),
       columns.accessor('updatedAt', {
         header: t('columns.updated'),
-        cell: ({ getValue }) => formatters.date(new Date(getValue())),
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap">{formatters.date(new Date(getValue()))}</span>
+        ),
       }),
     ],
     [t, store.id, formatters, now],
@@ -179,6 +189,7 @@ function PageTable({ pages }: { readonly pages: readonly PageSummary[] }): JSX.E
       data={pages}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['publishedAt'], hidden: ['updatedAt'] }}
       caption={t('title')}
       onOpenRow={(page) => {
         void navigate({

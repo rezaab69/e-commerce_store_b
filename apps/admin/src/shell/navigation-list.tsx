@@ -56,18 +56,37 @@ export function NavigationList({
       // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- jsdom has no layout
       ?.scrollIntoView?.({ block: 'nearest' });
   }, [current]);
+  const settings = entries.find(({ label }) => label === 'settings');
   return (
-    <ul ref={listRef} className="flex flex-1 flex-col gap-0.5">
-      {entries.map((entry) => (
-        <NavigationSection
-          key={entry.label}
-          entry={entry}
-          storeId={store.id}
-          current={current}
-          onNavigate={onNavigate}
-        />
-      ))}
-    </ul>
+    <>
+      <ul
+        ref={listRef}
+        className="scrollbar-slim -mx-1 flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1"
+      >
+        {entries.map((entry) =>
+          entry === settings ? null : (
+            <NavigationSection
+              key={entry.label}
+              entry={entry}
+              storeId={store.id}
+              current={current}
+              onNavigate={onNavigate}
+            />
+          ),
+        )}
+      </ul>
+      {/* Always in the same place, whatever is open above; its page has the settings in groups. */}
+      {settings === undefined ? null : (
+        <ul className="mt-2 border-t border-border pt-2">
+          <NavigationSection
+            entry={{ ...settings, children: [] }}
+            storeId={store.id}
+            current={settings.children.some(({ to }) => to === current) ? settings.to : current}
+            onNavigate={onNavigate}
+          />
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -97,8 +116,7 @@ function NavigationSection({
   const Icon = SECTION_ICONS[entry.label];
   const hasChildren = entry.children.length > 0;
   return (
-    // The settings keep to the end, apart from the daily work.
-    <li className={cn(entry.label === 'settings' && 'mt-auto border-t border-border pt-2')}>
+    <li>
       <div
         className={cn(
           ROW,
@@ -110,6 +128,8 @@ function NavigationSection({
           to={entry.to}
           params={{ storeId }}
           activeOptions={{ exact: true, includeSearch: false }}
+          // On one of its pages; on its own page the link says so itself.
+          aria-current={isCurrent && !hasChildren ? 'true' : undefined}
           className="flex min-h-[inherit] min-w-0 flex-1 items-center gap-2.5 rounded-md ps-2.5 pe-2"
           onClick={onNavigate}
         >

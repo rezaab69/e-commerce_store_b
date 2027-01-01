@@ -11,6 +11,7 @@ import {
   cn,
   ConfirmDialog,
   Form,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -33,7 +34,7 @@ import { UnsavedChanges } from '../components/unsaved-changes.tsx';
 import { messageKeyOf, problemCodeOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { customerName } from '../customers/customer-form.ts';
 import { can } from '../shell/navigation.ts';
-import { useStoreFormatters } from '../stores/use-store-formatters.ts';
+import { useCurrencyUnit, useStoreFormatters } from '../stores/use-store-formatters.ts';
 import {
   COMBINES,
   discountBody,
@@ -45,6 +46,8 @@ import {
 } from './discount-form.ts';
 import { DISCOUNT_TONES, nameOf } from './discount-text.ts';
 import { UniqueCodes } from './unique-codes.tsx';
+import { AmountField } from '../components/amount-field.tsx';
+import { DateField } from '../components/date-input.tsx';
 
 const FORM_ID = 'discount-editor';
 const METHODS = ['code', 'unique_codes', 'automatic'] as const;
@@ -171,12 +174,10 @@ export function DiscountEditor({
       });
     });
 
-  const currency = { currency: conventions.currency };
+  const currency = { currency: useCurrencyUnit(conventions.currency) };
   const targets = { api, storeId: store.id, editable: editable && !save.isPending };
   return (
-    <div
-      className={cn('flex flex-col gap-6 pb-24', discount === null && 'mx-auto w-full max-w-4xl')}
-    >
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={discount === null ? t('newTitle') : nameOf(discount)}
@@ -301,9 +302,8 @@ export function DiscountEditor({
                   <TextField name="percent" inputMode="decimal" label={t('fields.percent')} />
                 ) : null}
                 {kind === 'fixed_amount' ? (
-                  <TextField
+                  <AmountField
                     name="amount"
-                    inputMode="decimal"
                     label={t('fields.amount', currency)}
                     description={t('amountHelp')}
                   />
@@ -382,11 +382,7 @@ export function DiscountEditor({
             </Section>
             <Section title={t('conditions')} description={t('conditionsDescription')}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
-                  name="minSubtotal"
-                  inputMode="decimal"
-                  label={t('fields.minSubtotal', currency)}
-                />
+                <AmountField name="minSubtotal" label={t('fields.minSubtotal', currency)} />
                 <TextField name="minQuantity" inputMode="numeric" label={t('fields.minQuantity')} />
               </div>
             </Section>
@@ -411,15 +407,15 @@ export function DiscountEditor({
               description={t('datesDescription', { timeZone: conventions.timeZone })}
             >
               <div className="grid gap-4 sm:grid-cols-2">
-                <TextField
+                <DateField
                   name="startsAt"
-                  type="datetime-local"
+                  withTime
                   label={t('fields.startsAt')}
                   {...(discount === null ? { description: t('startsHelp') } : {})}
                 />
-                <TextField
+                <DateField
                   name="endsAt"
-                  type="datetime-local"
+                  withTime
                   label={t('fields.endsAt')}
                   description={t('endsHelp')}
                 />
@@ -451,7 +447,7 @@ export function DiscountEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -521,7 +517,7 @@ function Targets({
                 {editable ? (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="danger-ghost"
                     size="icon"
                     aria-label={t('targets.remove', { title: name })}
                     onClick={() => {
@@ -664,7 +660,7 @@ function Usage({
       ) : editable ? (
         <div>
           <Button
-            variant="secondary"
+            variant="danger-outline"
             onClick={() => {
               setAsking(true);
             }}

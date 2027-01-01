@@ -20,6 +20,8 @@ import {
   type OptionValues,
   optionValues,
 } from './delivery-option-form.ts';
+import { AmountField } from '../components/amount-field.tsx';
+import { useCurrencyUnit } from '../stores/use-store-formatters.ts';
 
 /** Adds a place of pickup or an area of local delivery, or edits `option`. */
 export function DeliveryOptionDialog({
@@ -49,6 +51,7 @@ export function DeliveryOptionDialog({
   const describeError = useDescribeError('admin.settings.shipping.option.errors');
   const describeFailure = useDescribeFailure();
   const { currency, locale } = conventions;
+  const unit = useCurrencyUnit(currency);
   const form = useForm<OptionValues>({
     defaultValues: optionValues(option, storeCountry, conventions),
   });
@@ -113,10 +116,9 @@ export function DeliveryOptionDialog({
             description={t(`nameHelp.${word}`)}
             maxLength={SHIPPING_NAME_MAX_LENGTH}
           />
-          <TextField
+          <AmountField
             name="price"
-            inputMode="decimal"
-            label={t('fields.price', { currency })}
+            label={t('fields.price', { currency: unit })}
             description={t('priceHelp')}
           />
           <TextareaField
@@ -152,10 +154,9 @@ export function DeliveryOptionDialog({
               />
             </>
           )}
-          <TextField
+          <AmountField
             name="minOrderAmount"
-            inputMode="decimal"
-            label={t('fields.minOrderAmount', { currency })}
+            label={t('fields.minOrderAmount', { currency: unit })}
             description={t('minOrderHelp')}
           />
           <CheckboxField name="isActive" label={t('fields.isActive')} />

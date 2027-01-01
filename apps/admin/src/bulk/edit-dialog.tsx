@@ -13,7 +13,8 @@ import type { AdminApi, MeStore } from '../api.ts';
 import { messageKeyOf, useDescribeError, useDescribeFailure } from '../errors.ts';
 import { useRequestKey } from '../orders/use-order-action.ts';
 import { FormDialog } from '../settings/settings-page.tsx';
-import { useMoneyConventions } from '../stores/use-store-formatters.ts';
+import { useCurrencyUnit, useMoneyConventions } from '../stores/use-store-formatters.ts';
+import { AmountField, DecimalField } from '../components/amount-field.tsx';
 
 type CreateBody = Parameters<AdminApi['createBulkJob']>[0]['body'];
 type EditBody = Extract<CreateBody, { kind: 'product_edit' }>;
@@ -127,6 +128,7 @@ export function EditProductsDialog({
   const tStatuses = useTranslations('admin.products.statuses');
   const { api, ids } = useRouteContext({ from: '/_app/stores/$storeId' });
   const conventions = useMoneyConventions();
+  const unit = useCurrencyUnit(conventions?.currency ?? '');
   const formId = useId();
   const keyOf = useRequestKey(ids);
   const navigate = useNavigate();
@@ -168,6 +170,7 @@ export function EditProductsDialog({
     start.mutate({ kind: 'product_edit', products, changes });
   });
   const isPercent = price === 'raise_percent' || price === 'lower_percent';
+  const PriceField = isPercent ? DecimalField : AmountField;
   return (
     <FormDialog
       title={t('title')}
@@ -199,10 +202,9 @@ export function EditProductsDialog({
             options={PRICES.map((value) => ({ value, label: t(`prices.${messageKeyOf(value)}`) }))}
           />
           {price === '' ? null : (
-            <TextField
+            <PriceField
               name="priceValue"
-              inputMode="decimal"
-              label={isPercent ? t('percent') : t('amount', { currency })}
+              label={isPercent ? t('percent') : t('amount', { currency: unit })}
             />
           )}
           <SelectField

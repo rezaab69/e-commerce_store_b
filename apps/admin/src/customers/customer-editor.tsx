@@ -11,6 +11,7 @@ import {
   CheckboxField,
   ConfirmDialog,
   Form,
+  Page,
   PageHeader,
   SaveBar,
   TextareaField,
@@ -41,6 +42,7 @@ import {
   type CustomerValues,
   customerValues,
 } from './customer-form.ts';
+import { TagsField } from '../components/tags-field.tsx';
 
 const FORM_ID = 'customer-editor';
 
@@ -156,7 +158,7 @@ export function CustomerEditor({
     });
 
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={customer === null ? t('newTitle') : customerName(customer)}
@@ -236,12 +238,7 @@ export function CustomerEditor({
               </Section>
               <Section title={t('internal')} description={t('internalDescription')}>
                 <TextareaField name="note" label={t('fields.note')} rows={3} />
-                <TextField
-                  name="tags"
-                  label={t('fields.tags')}
-                  description={t('tagsHelp')}
-                  autoComplete="off"
-                />
+                <TagsField name="tags" label={t('fields.tags')} description={t('tagsHelp')} />
               </Section>
             </fieldset>
           </Form>
@@ -302,7 +299,7 @@ export function CustomerEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -387,7 +384,7 @@ function AccountSection({
       ) : null}
       {can(store, 'customers:write') ? (
         <Button
-          variant="secondary"
+          variant={disabled ? 'secondary' : 'danger-outline'}
           disabled={!editable || change.isPending}
           onClick={() => {
             if (disabled) change.mutate();

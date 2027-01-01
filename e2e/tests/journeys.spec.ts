@@ -66,11 +66,27 @@ async function openSection(navigation: Locator, section: string, rtl = false) {
   if ((await pages.getAttribute('aria-expanded')) === 'false') await pages.click();
 }
 
+/** The settings are one entry of the navigation; each has a card, named first, on their page. */
+async function openSettings(page: Page, navigation: Locator, link: string, rtl = false) {
+  const text = (words: string) => (rtl ? bidi(words) : words);
+  await navigation.getByRole('link', { name: text('Settings'), exact: true }).click();
+  await settingsCard(page, text(link)).click();
+}
+
+const settingsCard = (page: Page, name: string): Locator =>
+  page.getByRole('main').getByRole('link', { name: new RegExp(`^${RegExp.escape(name)}`, 'u') });
+
+/** The actions of a page that are in its menu rather than beside the title. */
+const IN_MENU: ReadonlySet<string> = new Set(['All products']);
+
 /** A small PNG; the worker inspects each upload as an image (MED-002). */
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
   'base64',
 );
+
+/** 24 euros as the admin writes amounts: no empty decimals, and the unit after the number. */
+const PRICE = /^24\sEUR$/u;
 
 /** A page, opened by a navigation link and, for an editor, then a link in the page. */
 interface PageScreen {
@@ -210,9 +226,10 @@ test.describe.serial('journeys', () => {
     storeUrl = new URL(page.url()).pathname;
     expect(storeUrl).toMatch(/^\/stores\/store_[0-9a-z]{26}$/);
 
-    // The user menu shows the API's version, read through the typed client.
+    // The user menu does not name a version while the product has none.
     await page.getByRole('button', { name: 'Account of Ada Lovelace' }).click();
-    await expect(page.getByText(/^Version \d+\.\d+\.\d+/)).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeVisible();
+    await expect(page.getByText(/^Version 0\.0\.0/)).toHaveCount(0);
     await page.keyboard.press('Escape');
   });
 
@@ -309,8 +326,11 @@ test.describe.serial('journeys', () => {
     await page.getByRole('main').getByRole('link', { name: 'Products', exact: true }).click();
     const row = page.getByRole('row', { name: /Paper lantern/ });
     await expect(row).toBeVisible();
-    await expect(row.getByRole('cell', { name: '12', exact: true })).toBeVisible();
-    await expect(row.getByRole('cell', { name: '€24.00' })).toBeVisible();
+    // On a phone the row is a card, which leaves the number of variants to the product's page.
+    if (!isMobile) {
+      await expect(row.getByRole('cell', { name: '12', exact: true })).toBeVisible();
+    }
+    await expect(row.getByRole('cell', { name: PRICE })).toBeVisible();
     await expect(row.getByText('Active', { exact: true })).toBeVisible();
     await expectAccessible(page);
   });
@@ -329,7 +349,8 @@ test.describe.serial('journeys', () => {
     await toProducts();
 
     // The list has no filters, so the dialog exports every product without asking which.
-    await page.getByRole('main').getByRole('button', { name: 'Export', exact: true }).click();
+    await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Export', exact: true }).click();
     const exporting = page.getByRole('dialog', { name: 'Export products' });
     await expect(exporting).toBeVisible();
     await expectAccessible(page);
@@ -360,7 +381,8 @@ test.describe.serial('journeys', () => {
       exportedText.replaceAll(handle, 'paper-lamp').replaceAll('Paper lantern', 'Paper lamp'),
     );
     const chooseFile = async () => {
-      await page.getByRole('main').getByRole('button', { name: 'Import', exact: true }).click();
+      await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
       const wizard = page.getByRole('dialog', { name: 'Import products' });
       await expect(wizard).toBeVisible();
       return wizard;
@@ -402,8 +424,10 @@ test.describe.serial('journeys', () => {
     await toProducts();
     const lamp = page.getByRole('row', { name: /Paper lamp/ });
     await expect(lamp).toHaveCount(1);
-    await expect(lamp.getByRole('cell', { name: '12', exact: true })).toBeVisible();
-    await expect(lamp.getByRole('cell', { name: '€24.00' })).toBeVisible();
+    if (!isMobile) {
+      await expect(lamp.getByRole('cell', { name: '12', exact: true })).toBeVisible();
+    }
+    await expect(lamp.getByRole('cell', { name: PRICE })).toBeVisible();
 
     // Importing the same file again, this time without the check, changes nothing.
     const again = await chooseFile();
@@ -428,13 +452,20 @@ test.describe.serial('journeys', () => {
     const visit = async (screen: PageScreen | DialogScreen, rtl: boolean) => {
       const text = (words: string) => (rtl ? bidi(words) : words);
       const navigation = await openNavigation(page, isMobile, rtl);
-      await openSection(navigation, screen.section, rtl);
-      await navigation.getByRole('link', { name: text(screen.link), exact: true }).click();
+      if (screen.section === 'Settings') {
+        await openSettings(page, navigation, screen.link, rtl);
+      } else {
+        await openSection(navigation, screen.section, rtl);
+        await navigation.getByRole('link', { name: text(screen.link), exact: true }).click();
+      }
       if ('dialog' in screen) {
-        await page
-          .getByRole('main')
-          .getByRole('button', { name: text(screen.open), exact: true })
-          .click();
+        const main = page.getByRole('main');
+        if (IN_MENU.has(screen.link)) {
+          await main.getByRole('button', { name: text('More'), exact: true }).click();
+          await page.getByRole('menuitem', { name: text(screen.open), exact: true }).click();
+        } else {
+          await main.getByRole('button', { name: text(screen.open), exact: true }).click();
+        }
         await expect(page.getByRole('dialog', { name: text(screen.dialog) })).toBeVisible();
         return;
       }
@@ -495,8 +526,7 @@ test.describe.serial('journeys', () => {
 
     // Settings → Staff & permissions → invite with the Analyst role.
     const navigation = await openNavigation(page, isMobile);
-    await openSection(navigation, 'Settings');
-    await navigation.getByRole('link', { name: 'Staff & permissions' }).click();
+    await openSettings(page, navigation, 'Staff & permissions');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Staff & permissions' }),
     ).toBeVisible();
@@ -543,13 +573,12 @@ test.describe.serial('journeys', () => {
     await expect(guide.getByRole('link')).toHaveCount(0);
     await expect(guide.getByRole('button')).toHaveCount(0);
     const restricted = await openNavigation(invitee, isMobile);
-    await openSection(restricted, 'Settings');
-    // The Analyst reads everything (API design §5): the general settings, but not the staff.
     await expect(restricted.getByRole('link', { name: 'Home' })).toBeVisible();
-    await expect(restricted.getByRole('link', { name: 'General' })).toBeVisible();
-    await expect(restricted.getByRole('link', { name: 'Staff & permissions' })).toHaveCount(0);
+    // The Analyst reads everything (API design §5): the general settings, but not the staff.
+    await restricted.getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(settingsCard(invitee, 'General')).toBeVisible();
+    await expect(settingsCard(invitee, 'Staff & permissions')).toHaveCount(0);
     await expectAccessible(invitee);
-    if (isMobile) await invitee.getByRole('button', { name: 'Close navigation' }).click();
 
     // An address outside the role shows no access, not the page.
     await invitee.goto(`${ADMIN_URL}${storeUrl}/settings/staff`);

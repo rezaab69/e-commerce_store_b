@@ -29,7 +29,7 @@ export function BarList({
   return (
     <section
       aria-labelledby={id}
-      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
     >
       <div>
         <h2 id={id} className="text-base font-semibold">
@@ -45,8 +45,8 @@ export function BarList({
             <li key={key} className="flex flex-col gap-1.5 text-sm">
               <span className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="min-w-0 break-words">
-                  {name}
-                  {note === undefined ? null : <span className="ms-2 text-fg-muted">{note}</span>}
+                  <bdi>{name}</bdi>
+                  {note === undefined ? null : <bdi className="ms-2 text-fg-muted">{note}</bdi>}
                 </span>
                 <span className="font-medium tabular-nums">{text}</span>
               </span>

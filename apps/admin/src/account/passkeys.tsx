@@ -57,7 +57,7 @@ export function PasskeysSection({ api }: { readonly api: AdminApi }): JSX.Elemen
                 </span>
               </span>
               <Button
-                variant="secondary"
+                variant="danger-outline"
                 size="sm"
                 disabled={remove.isPending}
                 aria-label={t('removeNamed', { name: passkey.name })}

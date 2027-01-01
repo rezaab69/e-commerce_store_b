@@ -104,11 +104,12 @@ describe('the app shell', () => {
     expect(router.state.location.pathname).toBe(HOME);
     expect(screen.getByText('Welcome, Ada Lovelace.')).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Main' });
-    await user.click(within(navigation).getByRole('button', { name: 'Pages of Settings' }));
-    expect(within(navigation).getByRole('link', { name: 'General' })).toBeTruthy();
-    expect(within(navigation).getByRole('link', { name: 'Staff & permissions' })).toBeTruthy();
-    expect(screen.getByRole('main')).toBeTruthy();
+    const main = screen.getByRole('main');
     expect(screen.getByRole('link', { name: 'Skip to main content' })).toBeTruthy();
+    // The settings are one entry; their page has them in groups.
+    await user.click(within(navigation).getByRole('link', { name: 'Settings' }));
+    expect(await within(main).findByRole('link', { name: /^General/u })).toBeTruthy();
+    expect(within(main).getByRole('link', { name: /^Staff & permissions/u })).toBeTruthy();
   });
 
   it('sends a user without stores to create one', async () => {
@@ -156,13 +157,15 @@ describe('the app shell', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
     const navigation = screen.getByRole('navigation', { name: 'Main' });
-    await user.click(within(navigation).getByRole('button', { name: 'Pages of Settings' }));
-    expect(within(navigation).getByRole('link', { name: 'General' })).toBeTruthy();
-    expect(within(navigation).queryByRole('link', { name: 'Staff & permissions' })).toBeNull();
     // The guide says how far the store is; its steps are changes, and so is the launch.
     const guide = await screen.findByRole('region', { name: 'Set up your store' });
     expect(within(guide).queryAllByRole('link')).toEqual([]);
     expect(within(guide).queryByRole('button', { name: 'Launch store' })).toBeNull();
+
+    await user.click(within(navigation).getByRole('link', { name: 'Settings' }));
+    const main = screen.getByRole('main');
+    expect(await within(main).findByRole('link', { name: /^General/u })).toBeTruthy();
+    expect(within(main).queryByRole('link', { name: /^Staff & permissions/u })).toBeNull();
 
     await router.navigate({
       to: '/stores/$storeId/settings/staff',

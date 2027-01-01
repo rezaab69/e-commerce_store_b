@@ -1,6 +1,6 @@
 import { API_TOKENS_MAX } from '@sb/contracts';
 import { systemClock } from '@sb/core';
-import { Badge, Banner, Button, EmptyState, LoadingState, Skeleton, useToast } from '@sb/ui';
+import { Badge, Banner, Button, EmptyState, LoadingState, Page, Skeleton, useToast } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { KeyRoundIcon } from 'lucide-react';
@@ -84,7 +84,7 @@ function ApiTokens(): JSX.Element {
   });
   const full = (tokens.data?.data.length ?? 0) >= API_TOKENS_MAX;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -177,7 +177,7 @@ function ApiTokens(): JSX.Element {
           setDeletion(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -259,7 +259,7 @@ function TokenCard({
         )}
         <Button
           size="sm"
-          variant="ghost"
+          variant="danger-ghost"
           aria-label={t('revokeNamed', { name })}
           onClick={onRevoke}
         >

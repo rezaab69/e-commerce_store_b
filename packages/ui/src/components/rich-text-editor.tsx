@@ -113,6 +113,8 @@ export function RichTextEditor({
     editorProps: {
       attributes: {
         role: 'textbox',
+        // In the direction of what is written, which may not be that of the admin.
+        dir: 'auto',
         'aria-multiline': 'true',
         'aria-labelledby': labelId,
         ...(id === undefined ? {} : { id }),
@@ -271,13 +273,13 @@ function Toolbar({
     },
     {
       label: labels.undo,
-      icon: <Undo2Icon />,
+      icon: <Undo2Icon className="rtl:-scale-x-100" />,
       enabled: state.canUndo,
       run: () => chain().undo().run(),
     },
     {
       label: labels.redo,
-      icon: <Redo2Icon />,
+      icon: <Redo2Icon className="rtl:-scale-x-100" />,
       enabled: state.canRedo,
       run: () => chain().redo().run(),
     },

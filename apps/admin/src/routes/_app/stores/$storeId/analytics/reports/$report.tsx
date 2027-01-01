@@ -7,12 +7,13 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Skeleton,
 } from '@sb/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router';
-import { ChevronLeftIcon, DownloadIcon } from 'lucide-react';
+import { ChevronLeftIcon, DownloadIcon, ChartNoAxesColumnIcon } from 'lucide-react';
 import { type JSX, useMemo } from 'react';
 import { useLocale, useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -62,7 +63,7 @@ function ReportPage(): JSX.Element {
   const navigate = useNavigate({ from: Route.fullPath });
   return (
     <RequirePermission store={store} permission="analytics:read">
-      <div className="flex flex-col gap-4">
+      <Page>
         <PageHeader
           title={t(`names.${messageKeyOf(report)}`)}
           description={t(`descriptions.${messageKeyOf(report)}`)}
@@ -95,7 +96,7 @@ function ReportPage(): JSX.Element {
         ) : (
           <ReportsNotIncluded store={store} />
         )}
-      </div>
+      </Page>
     </RequirePermission>
   );
 }
@@ -166,7 +167,13 @@ function ReportTable({
     return <ListFailed error={answer.error} retry={() => void answer.refetch()} />;
   }
   if (rows.length === 0) {
-    return <EmptyState title={t('emptyTitle')} description={t('emptyDescription')} />;
+    return (
+      <EmptyState
+        icon={<ChartNoAxesColumnIcon aria-hidden />}
+        title={t('emptyTitle')}
+        description={t('emptyDescription')}
+      />
+    );
   }
   return (
     <div className="flex flex-col items-start gap-3">

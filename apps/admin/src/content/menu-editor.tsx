@@ -11,7 +11,17 @@ import {
   MENU_TITLE_MAX_LENGTH,
   Menu as MenuSchema,
 } from '@sb/contracts';
-import { Banner, Button, ConfirmDialog, Input, Label, PageHeader, SaveBar, useToast } from '@sb/ui';
+import {
+  Banner,
+  Button,
+  ConfirmDialog,
+  Input,
+  Label,
+  Page,
+  PageHeader,
+  SaveBar,
+  useToast,
+} from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -221,7 +231,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
   const canSave = draft.title.trim() !== '' && total <= MENU_ITEMS_MAX;
 
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <Page width="editor">
       <UnsavedChanges when={dirty && !save.isPending && !remove.isPending} />
       <PageHeader
         title={saved === null ? t('newTitle') : saved.title}
@@ -238,7 +248,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
         actions={
           saved !== null && editable ? (
             <Button
-              variant="secondary"
+              variant="danger-outline"
               onClick={() => {
                 setRemoving(true);
               }}
@@ -425,7 +435,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }
 

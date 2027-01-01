@@ -32,7 +32,7 @@ import {
 const features = tableFeatures({ rowSelectionFeature });
 
 /** Columns of figures: their heads and cells stand at the inline end, digit under digit. */
-const END = 'text-end tabular-nums';
+const END = 'text-end whitespace-nowrap tabular-nums';
 
 type DataTableFeatures = typeof features;
 
@@ -66,8 +66,26 @@ export interface DataTableProps<TData extends RowData> {
   readonly onOpenRow?: (row: TData) => void;
   /** The columns, by id, that hold figures to compare down the column. */
   readonly endColumns?: readonly string[];
+  /**
+   * How a row looks as a card, where there is no room for columns. The first column comes on top; then
+   * those of `inline`, in that order, side by side and without their heads; then the others, a line
+   * each with its head; those of `hidden` are left to the row's own page.
+   */
+  readonly card?: {
+    readonly inline?: readonly string[];
+    readonly hidden?: readonly string[];
+  };
   readonly className?: string;
 }
+
+/** What makes cards of the rows when the table has less than 42rem. */
+const CARD = {
+  block: '@max-2xl:block',
+  row: '@max-2xl:flex @max-2xl:flex-wrap @max-2xl:items-center @max-2xl:gap-x-3 @max-2xl:gap-y-2 @max-2xl:px-4 @max-2xl:py-3',
+  cell: '@max-2xl:order-1 @max-2xl:min-w-0 @max-2xl:p-0 @max-2xl:first:ps-0 @max-2xl:last:pe-0',
+  labelled:
+    '@max-2xl:flex @max-2xl:w-full @max-2xl:items-baseline @max-2xl:justify-between @max-2xl:gap-4 @max-2xl:text-end',
+} as const;
 
 /** Clicks on links, buttons and fields act on themselves, not on the row. */
 function fromControl(event: MouseEvent): boolean {
@@ -85,6 +103,7 @@ export function DataTable<TData extends RowData>({
   selection,
   onOpenRow,
   endColumns = [],
+  card = {},
   className,
 }: DataTableProps<TData>): JSX.Element {
   const table = useTable({
@@ -102,15 +121,46 @@ export function DataTable<TData extends RowData>({
   });
   const rows = table.getRowModel().rows;
   const onPage = rows.filter((row) => row.getIsSelected()).length;
+  const { inline = [], hidden = [] } = card;
+  const heads = new Map(
+    table
+      .getHeaderGroups()
+      .flatMap(({ headers }) =>
+        headers.map((header) => [
+          header.column.id,
+          flexRender(header.column.columnDef.header, header.getContext()),
+        ]),
+      ),
+  );
+  /** The cell's place in the card; `order` and the widths mean nothing to a table. */
+  const cardClasses = (id: string, index: number): string => {
+    if (index === 0) {
+      return cn(
+        CARD.cell,
+        selection === undefined
+          ? '@max-2xl:w-full'
+          : // All of the first line but the checkbox.
+            '@max-2xl:grow @max-2xl:basis-[calc(100%-3rem)]',
+      );
+    }
+    if (hidden.includes(id)) return '@max-2xl:hidden';
+    const place = inline.indexOf(id);
+    if (place < 0) return cn(CARD.cell, CARD.labelled, '@max-2xl:order-9');
+    return cn(CARD.cell, place === 0 && selection !== undefined && '@max-2xl:ms-8');
+  };
   return (
-    <TableCard data-slot="data-table">
-      <Table className={className}>
+    <TableCard data-slot="data-table" className="@container">
+      <Table className={cn(CARD.block, className)}>
         <TableCaption className="sr-only">{caption}</TableCaption>
-        <TableHeader>
+        <TableHeader className={selection === undefined ? '@max-2xl:sr-only' : CARD.block}>
           {table.getHeaderGroups().map((group) => (
-            <TableRow key={group.id} className="hover:bg-transparent">
+            <TableRow
+              key={group.id}
+
+              className="hover:bg-transparent @max-2xl:flex @max-2xl:items-center"
+            >
               {selection === undefined ? null : (
-                <TableHead className="w-10">
+                <TableHead className="w-10 @max-2xl:flex @max-2xl:w-full @max-2xl:items-center @max-2xl:gap-3">
                   <Checkbox
                     aria-label={selection.pageLabel}
                     checked={rows.length > 0 && onPage === rows.length}
@@ -118,13 +168,20 @@ export function DataTable<TData extends RowData>({
                     disabled={rows.length === 0}
                     onChange={table.getToggleAllPageRowsSelectedHandler()}
                   />
+                  <span aria-hidden className="hidden @max-2xl:inline">
+                    {selection.pageLabel}
+                  </span>
                 </TableHead>
               )}
               {group.headers.map((header) => (
                 <TableHead
                   key={header.id}
+
                   scope="col"
-                  className={cn(endColumns.includes(header.column.id) && END)}
+                  className={cn(
+                    hidden.includes(header.column.id) ? '@max-2xl:hidden' : '@max-2xl:sr-only',
+                    endColumns.includes(header.column.id) && END,
+                  )}
                 >
                   {header.isPlaceholder
                     ? null
@@ -134,13 +191,15 @@ export function DataTable<TData extends RowData>({
             </TableRow>
           ))}
         </TableHeader>
-        <TableBody>
+        <TableBody className={CARD.block}>
           {rows.map((row) => (
             <TableRow
               key={row.id}
+
               data-state={row.getIsSelected() ? 'selected' : undefined}
               className={cn(
                 'data-[state=selected]:bg-accent-soft/60',
+                CARD.row,
                 onOpenRow === undefined ? undefined : 'cursor-pointer',
               )}
               onClick={
@@ -152,7 +211,7 @@ export function DataTable<TData extends RowData>({
               }
             >
               {selection === undefined ? null : (
-                <TableCell className="w-10">
+                <TableCell className={cn('w-10', CARD.cell, '@max-2xl:w-auto')}>
                   <Checkbox
                     aria-label={selection.rowLabel(row.original)}
                     checked={row.getIsSelected()}
@@ -160,11 +219,25 @@ export function DataTable<TData extends RowData>({
                   />
                 </TableCell>
               )}
-              {row.getAllCells().map((cell) => (
-                <TableCell key={cell.id} className={cn(endColumns.includes(cell.column.id) && END)}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </TableCell>
-              ))}
+              {row.getAllCells().map((cell, index) => {
+                const { id } = cell.column;
+                const place = inline.indexOf(id);
+                return (
+                  <TableCell
+                    key={cell.id}
+
+                    className={cn(endColumns.includes(id) && END, cardClasses(id, index))}
+                    {...(place < 0 ? {} : { style: { order: place + 2 } })}
+                  >
+                    {index === 0 || place >= 0 || hidden.includes(id) ? null : (
+                      <span aria-hidden className="hidden text-fg-muted @max-2xl:inline">
+                        {heads.get(id)}
+                      </span>
+                    )}
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                );
+              })}
             </TableRow>
           ))}
         </TableBody>

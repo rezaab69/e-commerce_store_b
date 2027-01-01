@@ -5,6 +5,7 @@ import {
   Button,
   Input,
   LoadingState,
+  Page,
   SelectField,
   Skeleton,
   TextField,
@@ -51,7 +52,7 @@ function TrackingPage(): JSX.Element {
   const describeError = useDescribeError('admin.settings.tracking.errors');
   return (
     <RequirePermission store={store} permission="settings:read">
-      <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+      <Page width="form">
         <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
         {settings.isPending ? (
           <LoadingState label={tForm('loading')}>
@@ -117,7 +118,7 @@ function TrackingPage(): JSX.Element {
           </SettingsForm>
         )}
         <Feeds store={store} />
-      </div>
+      </Page>
     </RequirePermission>
   );
 }

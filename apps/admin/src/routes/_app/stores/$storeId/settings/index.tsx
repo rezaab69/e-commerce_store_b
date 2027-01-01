@@ -1,4 +1,4 @@
-import { PageHeader } from '@sb/ui';
+import { Page, PageHeader } from '@sb/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import {
   BanknoteIcon,
@@ -104,7 +104,7 @@ function SettingsPage(): JSX.Element {
     visibleNavigation(store).find(({ label }) => label === 'settings')?.children ?? [];
   if (entries.length === 0) return <NoAccess />;
   return (
-    <div className="flex flex-col gap-6">
+    <Page width="form">
       <PageHeader title={t('title')} />
       {GROUPS.map(({ group, labels }) => {
         const shown = labels.flatMap((label) => entries.filter((entry) => entry.label === label));
@@ -127,7 +127,7 @@ function SettingsPage(): JSX.Element {
           </section>
         );
       })}
-    </div>
+    </Page>
   );
 }
 

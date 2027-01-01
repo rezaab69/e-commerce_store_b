@@ -208,7 +208,7 @@ test.describe.serial('after the sale', () => {
     await expect(
       refund.getByText('The provider refunds only the whole payment at once.'),
     ).toBeVisible();
-    await expect(refund.getByLabel(/^Shipping/)).toHaveValue('50000.00');
+    await expect(refund.getByLabel(/^Shipping/)).toHaveValue('50,000');
     const submit = button(refund, /930,000/);
     await expect(submit).toBeEnabled();
     await expect(refund.getByRole('combobox', { name: 'How is it paid back?' })).toContainText(

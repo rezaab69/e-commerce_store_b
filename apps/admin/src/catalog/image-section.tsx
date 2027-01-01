@@ -56,7 +56,7 @@ export function ImageSection({
           {image === null ? null : (
             <Button
               type="button"
-              variant="ghost"
+              variant="danger-ghost"
               onClick={() => {
                 onImage(null);
               }}

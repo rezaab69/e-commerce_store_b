@@ -57,7 +57,7 @@ async function openEditor(api: FakeApi = fakeApi()) {
 type User = Awaited<ReturnType<typeof openEditor>>['user'];
 
 async function choose(user: User, opener: string, item: string): Promise<void> {
-  await user.click(screen.getByRole('button', { name: opener }));
+  await user.click(await screen.findByRole('button', { name: opener }));
   await user.click(await screen.findByRole('menuitem', { name: item }));
 }
 
@@ -473,7 +473,9 @@ describe('the theme library (P5.4.4)', () => {
     const { user } = await openLibrary({
       duplicateTheme: () => Promise.reject(problem(403, { code: 'plan_limit_exceeded' })),
     });
-    fireEvent.keyDown(button('Actions for Base'), { key: 'Enter' });
+    fireEvent.keyDown(await screen.findByRole('button', { name: 'Actions for Base' }), {
+      key: 'Enter',
+    });
     await screen.findByRole('menuitem', { name: 'Rename' });
     expect(screen.queryByRole('menuitem', { name: /Delete|Publish/ })).toBeNull();
     await user.click(screen.getByRole('menuitem', { name: 'Duplicate' }));

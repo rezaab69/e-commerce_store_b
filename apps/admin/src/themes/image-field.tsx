@@ -162,7 +162,7 @@ export function ImageField({
           {image === null ? null : (
             <Button
               type="button"
-              variant="ghost"
+              variant="danger-ghost"
               disabled={disabled}
               aria-label={t('removeOf', { label })}
               onClick={() => {

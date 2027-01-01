@@ -15,6 +15,7 @@ import {
   EmptyState,
   Form,
   LoadingState,
+  Page,
   PageHeader,
   SelectField,
   Skeleton,
@@ -110,7 +111,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
       : members.data.data.length + invitations.data.data.length;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -199,7 +200,7 @@ function Staff({ store }: { readonly store: MeStore }): JSX.Element {
           roles={assignableRoles(store, roles.data.data)}
         />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -221,7 +222,7 @@ function MembersTable({
   return (
     <>
       <TableCard>
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead>{t('columns.person')}</TableHead>
@@ -249,7 +250,9 @@ function MembersTable({
                     </div>
                   </TableCell>
                   <TableCell>{member.role.name}</TableCell>
-                  <TableCell>{format.date(new Date(member.joinedAt), 'medium')}</TableCell>
+                  <TableCell label={t('columns.joined')} className="whitespace-nowrap">
+                    {format.date(new Date(member.joinedAt), 'medium')}
+                  </TableCell>
                   <TableCell>
                     {manageable ? (
                       <div className="flex justify-end gap-2">
@@ -266,7 +269,7 @@ function MembersTable({
                         </Button>
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="danger-ghost"
                           onClick={() => {
                             setRemoving(member);
                           }}
@@ -490,7 +493,7 @@ function InvitationsTable({
   return (
     <>
       <TableCard>
-        <Table>
+        <Table stacked>
           <TableHeader>
             <TableRow>
               <TableHead>{t('columns.email')}</TableHead>
@@ -512,7 +515,9 @@ function InvitationsTable({
                     {t(`invitationStatus.${invitation.status}`)}
                   </Badge>
                 </TableCell>
-                <TableCell>{format.date(new Date(invitation.expiresAt), 'medium')}</TableCell>
+                <TableCell label={t('columns.expires')} className="whitespace-nowrap">
+                  {format.date(new Date(invitation.expiresAt), 'medium')}
+                </TableCell>
                 <TableCell>
                   {invitation.role.key === OWNER && !can(store, 'store:transfer') ? null : (
                     <div className="flex justify-end gap-2">
@@ -531,7 +536,7 @@ function InvitationsTable({
                       </Button>
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="danger-ghost"
                         onClick={() => {
                           setRevoking(invitation);
                         }}

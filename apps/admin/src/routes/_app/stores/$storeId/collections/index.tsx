@@ -6,13 +6,15 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { LayersIcon } from 'lucide-react';
+import { LayersIcon, SearchXIcon } from 'lucide-react';
 import { type JSX, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -106,7 +108,7 @@ function Collections(): JSX.Element {
   ) : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} actions={add ?? null} />
       <search className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -147,6 +149,7 @@ function Collections(): JSX.Element {
       ) : collections.data.data.length === 0 ? (
         filtered ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -188,7 +191,7 @@ function Collections(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -208,13 +211,15 @@ function CollectionTable({
       columns.accessor('title', {
         header: t('columns.collection'),
         cell: ({ row }) => (
-          <Link
-            to="/stores/$storeId/collections/$collectionId"
-            params={{ storeId: store.id, collectionId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {row.original.title}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/collections/$collectionId"
+              params={{ storeId: store.id, collectionId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.title}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('kind', {
@@ -238,7 +243,9 @@ function CollectionTable({
       }),
       columns.accessor('updatedAt', {
         header: t('columns.updated'),
-        cell: ({ getValue }) => formatters.date(new Date(getValue())),
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap">{formatters.date(new Date(getValue()))}</span>
+        ),
       }),
     ],
     [t, store.id, formatters],
@@ -248,6 +255,7 @@ function CollectionTable({
       data={collections}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['published'], hidden: ['updatedAt'] }}
       endColumns={['productsCount']}
       caption={t('title')}
       onOpenRow={(collection) => {

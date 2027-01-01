@@ -92,7 +92,7 @@ function Guide({
   return (
     <section
       aria-labelledby="setup-guide"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-5 shadow-sm"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
     >
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -243,7 +243,7 @@ function SampleData({
   return (
     <section
       aria-labelledby="sample-data"
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-5 shadow-sm"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
     >
       <div className="flex min-w-48 flex-1 flex-col gap-0.5">
         <h2 id="sample-data" className="text-base font-semibold">

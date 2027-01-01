@@ -7,6 +7,7 @@ import {
   CheckboxField,
   Form,
   LoadingState,
+  Page,
   SaveBar,
   Skeleton,
   Table,
@@ -72,7 +73,7 @@ function Taxes(): JSX.Element {
   const settings = useQuery(taxSettingsQuery(api, store.id));
   const editable = can(store, 'settings:write');
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -93,7 +94,7 @@ function Taxes(): JSX.Element {
         <SettingsForm settings={settings.data} editable={editable} />
       )}
       <Rates editable={editable} />
-    </div>
+    </Page>
   );
 }
 
@@ -256,7 +257,7 @@ function Rates({ editable }: { readonly editable: boolean }): JSX.Element {
       ) : rates.data.length === 0 ? (
         <p className="text-sm">{t('noRates')}</p>
       ) : (
-        <Table>
+        <Table stacked>
           <TableCaption className="sr-only">{t('rates')}</TableCaption>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
@@ -291,7 +292,7 @@ function Rates({ editable }: { readonly editable: boolean }): JSX.Element {
                           {t('edit')}
                         </Button>
                         <Button
-                          variant="secondary"
+                          variant="danger-outline"
                           aria-label={t('deleteNamed', named)}
                           onClick={() => {
                             setDeletion({

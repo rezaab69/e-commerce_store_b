@@ -6,13 +6,15 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-import { TagIcon } from 'lucide-react';
+import { SearchXIcon, TagIcon } from 'lucide-react';
 import { type JSX, useMemo } from 'react';
 import { useTranslations } from 'use-intl';
 import { z } from 'zod';
@@ -111,7 +113,7 @@ function Discounts(): JSX.Element {
   ) : undefined;
 
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader
         title={t('title')}
         actions={
@@ -167,6 +169,7 @@ function Discounts(): JSX.Element {
       ) : discounts.data.data.length === 0 ? (
         filtered ? (
           <EmptyState
+            icon={<SearchXIcon aria-hidden />}
             title={t('noMatchTitle')}
             description={t('noMatchDescription')}
             action={
@@ -208,7 +211,7 @@ function Discounts(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -226,13 +229,15 @@ function DiscountTable({ discounts }: { readonly discounts: readonly Discount[] 
         id: 'code',
         header: t('columns.code'),
         cell: ({ row, getValue }) => (
-          <Link
-            to="/stores/$storeId/discounts/$discountId"
-            params={{ storeId: store.id, discountId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {getValue()}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/discounts/$discountId"
+              params={{ storeId: store.id, discountId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {getValue()}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('automatic', {
@@ -275,6 +280,7 @@ function DiscountTable({ discounts }: { readonly discounts: readonly Discount[] 
       data={discounts}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['discount', 'state'], hidden: ['automatic'] }}
       endColumns={['usedCount']}
       caption={t('title')}
       onOpenRow={(discount) => {

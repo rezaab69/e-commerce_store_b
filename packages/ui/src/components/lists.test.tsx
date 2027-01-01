@@ -79,7 +79,8 @@ describe('DataTable', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((cell) => cell.textContent),
-    ).toEqual(['', 'Title', 'Price']);
+      // The first names its checkbox where the rows are cards, and only there.
+    ).toEqual(['Select all on this page', 'Title', 'Price']);
     await user.click(screen.getByRole('checkbox', { name: 'Select Floor lamp' }));
     expect(screen.getByRole('status').textContent).toBe('b');
     const page = screen.getByRole<HTMLInputElement>('checkbox', {
@@ -111,6 +112,42 @@ describe('DataTable', () => {
     expect(screen.getByRole('columnheader', { name: 'Price' }).className).toContain('text-end');
     expect(screen.getByRole('cell', { name: '90' }).className).toContain('text-end');
     expect(screen.getByRole('cell', { name: 'Desk lamp' }).className).not.toContain('text-end');
+  });
+
+  it('makes a card of a row: its name, what is beside it, the rest under their heads', () => {
+    render(
+      <DataTable
+        data={LAMPS}
+        columns={COLUMNS}
+        getRowId={({ id }) => id}
+        caption="Lamps"
+        card={{ inline: ['price'] }}
+      />,
+    );
+    const price = screen.getByRole('cell', { name: '90' });
+    expect(price.style.order).toBe('2');
+    expect(price.textContent).toBe('90');
+  });
+
+  it('names a value that stands on a line of its own in the card, for the eye alone', () => {
+    render(<DataTable data={LAMPS} columns={COLUMNS} getRowId={({ id }) => id} caption="Lamps" />);
+    const price = screen.getByRole('cell', { name: '90' });
+    expect(price.textContent).toBe('Price90');
+  });
+
+  it('leaves a hidden column out of the card, and in the table', () => {
+    render(
+      <DataTable
+        data={LAMPS}
+        columns={COLUMNS}
+        getRowId={({ id }) => id}
+        caption="Lamps"
+        card={{ hidden: ['price'] }}
+      />,
+    );
+    expect(screen.getByRole('cell', { name: '90' }).className).toContain('@max-2xl:hidden');
+    // Cards are laid out without the table's own display: the roles say what they are.
+    expect(screen.getByRole('table').getAttribute('role')).toBe('table');
   });
 
   it('works without selection or row opening', () => {

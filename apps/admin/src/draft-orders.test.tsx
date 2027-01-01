@@ -26,7 +26,7 @@ describe('Orders → Drafts (ORD-008, P6.7.3)', () => {
   it('lists drafts with whose they are, and finds them in the address', async () => {
     const { api, router, user } = renderAdmin(DRAFTS);
     const table = await screen.findByRole('table', { name: 'Drafts' });
-    for (const text of ['#D7', 'Ada Byron', 'Open', '€57.50']) {
+    for (const text of ['#D7', 'Ada Byron', 'Open', '57.50 EUR']) {
       expect(within(table).getByText(text)).toBeTruthy();
     }
     await user.type(screen.getByLabelText('Search drafts'), 'ada');
@@ -134,7 +134,7 @@ describe('Orders → Drafts (ORD-008, P6.7.3)', () => {
     });
     const { user } = renderAdmin(PAGE, api);
     expect(await screen.findByRole('heading', { name: 'Draft #D7' })).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Total' }).textContent).toContain('€57.50');
+    expect(screen.getByRole('region', { name: 'Total' }).textContent).toContain('57.50\u00a0EUR');
     await user.type(screen.getByLabelText('Note (optional)'), 'Blue');
     expect(screen.getByRole('button', { name: 'Send link' })).toHaveProperty('disabled', true);
     await user.click(screen.getByRole('button', { name: 'Save' }));

@@ -7,6 +7,7 @@ import {
   Button,
   Form,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -100,7 +101,7 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
   const { api } = Route.useRouteContext();
   const settings = useQuery(generalSettingsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -123,14 +124,17 @@ function GeneralSettingsSection({ store }: { readonly store: MeStore }): JSX.Ele
       ) : settings.isError ? (
         <SettingsFailed error={settings.error} retry={() => void settings.refetch()} />
       ) : (
-        <GeneralSettingsForm
-          key={store.id}
-          settings={settings.data}
-          editable={can(store, 'settings:write')}
-        />
+        <>
+          <GeneralSettingsForm
+            key={store.id}
+            settings={settings.data}
+            editable={can(store, 'settings:write')}
+          />
+          {/* After what the page is for, and never before it has arrived. */}
+          <CloseStore api={api} store={store} />
+        </>
       )}
-      <CloseStore api={api} store={store} />
-    </div>
+    </Page>
   );
 }
 
@@ -426,7 +430,7 @@ function Section({
   readonly children: ReactNode;
 }): JSX.Element {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-5">
+    <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4 md:p-6">
       <div className="flex flex-col gap-1">
         <h2 className="text-base font-semibold">{title}</h2>
         <p className="text-sm text-fg-muted">{description}</p>

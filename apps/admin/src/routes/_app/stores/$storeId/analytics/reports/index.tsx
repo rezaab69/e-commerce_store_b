@@ -1,5 +1,5 @@
 import { ANALYTICS_REPORTS } from '@sb/contracts';
-import { PageHeader } from '@sb/ui';
+import { Page, PageHeader } from '@sb/ui';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import type { JSX } from 'react';
 import { useTranslations } from 'use-intl';
@@ -19,7 +19,7 @@ function ReportsPage(): JSX.Element {
   const store = useCurrentStore();
   return (
     <RequirePermission store={store} permission="analytics:read">
-      <div className="flex flex-col gap-4">
+      <Page>
         <PageHeader title={t('title')} description={t('description')} />
         {store.entitlements['analytics.reports'] ? (
           <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -42,7 +42,7 @@ function ReportsPage(): JSX.Element {
         ) : (
           <ReportsNotIncluded store={store} />
         )}
-      </div>
+      </Page>
     </RequirePermission>
   );
 }

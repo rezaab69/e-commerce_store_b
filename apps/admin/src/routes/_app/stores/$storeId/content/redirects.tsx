@@ -10,6 +10,7 @@ import {
   Input,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   Pagination,
   Skeleton,
@@ -79,7 +80,7 @@ function Redirects(): JSX.Element {
     }),
   );
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} />
       {editable ? (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -130,7 +131,7 @@ function Redirects(): JSX.Element {
           />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -335,7 +336,7 @@ function RedirectTable({
         cell: ({ row }) =>
           editable ? (
             <Button
-              variant="ghost"
+              variant="danger-ghost"
               size="icon"
               aria-label={t('deleteOf', { from: row.original.from })}
               disabled={isPending}
@@ -355,6 +356,7 @@ function RedirectTable({
       data={redirects}
       columns={definitions}
       getRowId={({ id }) => id}
+      card={{ inline: ['kind', 'actions'] }}
       caption={t('title')}
     />
   );

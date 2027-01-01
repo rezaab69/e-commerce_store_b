@@ -4,6 +4,7 @@ import {
   CheckboxField,
   Form,
   LoadingState,
+  Page,
   SaveBar,
   SelectField,
   Skeleton,
@@ -100,7 +101,7 @@ function CheckoutScreen(): JSX.Element {
   const settings = useQuery(checkoutSettingsQuery(api, store.id));
   const editable = can(store, 'settings:write');
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -120,7 +121,7 @@ function CheckoutScreen(): JSX.Element {
       ) : (
         <SettingsForm settings={settings.data} editable={editable} />
       )}
-    </div>
+    </Page>
   );
 }
 

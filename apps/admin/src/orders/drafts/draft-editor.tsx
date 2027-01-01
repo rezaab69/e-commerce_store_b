@@ -14,6 +14,7 @@ import {
   Form,
   Input,
   Label,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -48,7 +49,11 @@ import {
   useDescribeFailure,
 } from '../../errors.ts';
 import { can } from '../../shell/navigation.ts';
-import { useStoreDetails, useStoreFormatters } from '../../stores/use-store-formatters.ts';
+import {
+  useCurrencyUnit,
+  useStoreDetails,
+  useStoreFormatters,
+} from '../../stores/use-store-formatters.ts';
 import { moneyText } from '../order-text.ts';
 import type { Ids } from '../use-order-changed.ts';
 import { DraftActions } from './draft-actions.tsx';
@@ -63,6 +68,7 @@ import {
 } from './draft-form.ts';
 import { DRAFT_TONES } from './draft-text.ts';
 import { VariantPicker } from './variant-picker.tsx';
+import { AmountField } from '../../components/amount-field.tsx';
 
 const FORM_ID = 'draft-order-editor';
 
@@ -157,7 +163,7 @@ export function DraftEditor({
     else say(request.issues);
   });
   return (
-    <div className="flex flex-1 flex-col gap-6">
+    <Page width="editor">
       <UnsavedChanges when={isDirty && !save.isPending} />
       <PageHeader
         title={draft === null ? t('newTitle') : t('title', { name: draft.name })}
@@ -231,7 +237,7 @@ export function DraftEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -422,6 +428,7 @@ function Line({
   readonly onRemove: () => void;
 }): JSX.Element {
   const t = useTranslations('admin.draftOrders.editor');
+  const unit = useCurrencyUnit(currency);
   const line = useWatch<DraftValues, `lines.${number}`>({ name: `lines.${index}` });
   const isOwn = line.variantId === null;
   const name = line.title === '' ? t('ownItem') : line.title;
@@ -442,7 +449,7 @@ function Line({
             {isShort ? <span className="text-warning">{t('tooFew')}</span> : null}
           </div>
         )}
-        <Button variant="ghost" aria-label={t('removeNamed', { name })} onClick={onRemove}>
+        <Button variant="danger-ghost" aria-label={t('removeNamed', { name })} onClick={onRemove}>
           {t('remove')}
         </Button>
       </div>
@@ -453,12 +460,10 @@ function Line({
           inputMode="numeric"
           autoComplete="off"
         />
-        <TextField
+        <AmountField
           name={`lines.${index}.price`}
-          label={t('fields.price', { currency })}
+          label={t('fields.price', { currency: unit })}
           {...(isOwn ? {} : { description: t('priceHelp') })}
-          inputMode="decimal"
-          autoComplete="off"
         />
       </div>
       {isOwn ? (
@@ -477,6 +482,7 @@ function Shipping({
   readonly conventions: MoneyConventions;
 }): JSX.Element {
   const t = useTranslations('admin.draftOrders.editor');
+  const unit = useCurrencyUnit(currency);
   const shipping = useWatch<DraftValues, 'shipping'>({ name: 'shipping' });
   return (
     <Section title={t('shipping')}>
@@ -495,11 +501,7 @@ function Shipping({
             label={t('fields.shippingName')}
             maxLength={DRAFT_TITLE_MAX_LENGTH}
           />
-          <TextField
-            name="shippingPrice"
-            label={t('fields.shippingPrice', { currency })}
-            inputMode="decimal"
-          />
+          <AmountField name="shippingPrice" label={t('fields.shippingPrice', { currency: unit })} />
         </div>
       ) : null}
     </Section>
@@ -653,7 +655,7 @@ function CustomerSection({
             </Button>
             {address === null ? null : (
               <Button
-                variant="ghost"
+                variant="danger-ghost"
                 onClick={() => {
                   setValue('shippingAddress', null, change);
                 }}

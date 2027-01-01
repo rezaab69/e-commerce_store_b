@@ -5,7 +5,9 @@ import {
   dataTableColumns,
   EmptyState,
   LoadingState,
+  Page,
   PageHeader,
+  RowTitle,
   Skeleton,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
@@ -57,7 +59,7 @@ function Menus(): JSX.Element {
     )
   ) : undefined;
   return (
-    <div className="flex flex-col gap-4">
+    <Page>
       <PageHeader title={t('title')} description={t('description')} actions={add ?? null} />
       {menus.isPending ? (
         <LoadingState label={t('loading')}>
@@ -76,7 +78,7 @@ function Menus(): JSX.Element {
       ) : (
         <MenuTable menus={menus.data.data} />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -92,13 +94,15 @@ function MenuTable({ menus }: { readonly menus: readonly MenuSummary[] }): JSX.E
       columns.accessor('title', {
         header: t('columns.menu'),
         cell: ({ row }) => (
-          <Link
-            to="/stores/$storeId/content/menus/$menuId"
-            params={{ storeId: store.id, menuId: row.original.id }}
-            className="font-medium hover:underline"
-          >
-            {row.original.title}
-          </Link>
+          <RowTitle>
+            <Link
+              to="/stores/$storeId/content/menus/$menuId"
+              params={{ storeId: store.id, menuId: row.original.id }}
+              className="font-medium hover:underline"
+            >
+              {row.original.title}
+            </Link>
+          </RowTitle>
         ),
       }),
       columns.accessor('handle', {
@@ -115,7 +119,9 @@ function MenuTable({ menus }: { readonly menus: readonly MenuSummary[] }): JSX.E
       }),
       columns.accessor('updatedAt', {
         header: t('columns.updated'),
-        cell: ({ getValue }) => formatters.date(new Date(getValue())),
+        cell: ({ getValue }) => (
+          <span className="whitespace-nowrap">{formatters.date(new Date(getValue()))}</span>
+        ),
       }),
     ],
     [t, store.id, formatters],
@@ -125,6 +131,8 @@ function MenuTable({ menus }: { readonly menus: readonly MenuSummary[] }): JSX.E
       data={menus}
       columns={definitions}
       getRowId={({ id }) => id}
+      endColumns={['itemCount']}
+      card={{ hidden: ['updatedAt'] }}
       caption={t('title')}
       onOpenRow={(menu) => {
         void navigate({

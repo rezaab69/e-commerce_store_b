@@ -83,6 +83,13 @@
   --color-focus: var(--sb-color-focus);
   --color-overlay: var(--sb-color-overlay);
 
+  /*
+   * Widths of pages, for utilities such as max-w-form: a form is read down its fields, and no wider
+   * than that; an editor has a column beside its fields. Lists take all the room there is.
+   */
+  --container-form: var(--sb-page-form);
+  --container-editor: var(--sb-page-editor);
+
   --radius-sm: var(--sb-radius-sm);
   --radius-md: var(--sb-radius-md);
   --radius-lg: var(--sb-radius-lg);
@@ -134,6 +141,9 @@
   --sb-color-focus: light-dark(#2563eb, #93c5fd);
   --sb-color-overlay: light-dark(rgb(28 25 23 / 0.45), rgb(0 0 0 / 0.65));
 
+  --sb-page-form: 60rem;
+  --sb-page-editor: 80rem;
+
   --sb-radius-sm: 0.375rem;
   --sb-radius-md: 0.5rem;
   --sb-radius-lg: 0.75rem;
@@ -160,6 +170,13 @@
     background-color: var(--color-canvas);
     color: var(--color-fg);
     -webkit-text-size-adjust: 100%;
+    /* The place of the scroll bar is kept, so that no page is wider than the next. */
+    scrollbar-gutter: stable;
+  }
+
+  /* Behind a dialog the page does not scroll; its place for the scroll bar stays, so nothing moves. */
+  html body[data-scroll-locked] {
+    margin-inline: 0 !important;
   }
 
   /* The size of the text of a working tool; what stands out says so itself. */
@@ -219,6 +236,16 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@utility scrollbar-slim {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+
+  &:hover,
+  &:focus-within {
+    scrollbar-color: var(--color-border-strong) transparent;
   }
 }
 

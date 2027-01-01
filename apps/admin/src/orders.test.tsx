@@ -33,7 +33,7 @@ describe('Orders (ORD-001, P4.8.5)', () => {
     renderAdmin(ORDERS);
     const table = await screen.findByRole('table', { name: 'Orders' });
     expect(within(table).getByRole('link', { name: '#1001' })).toBeTruthy();
-    for (const text of ['Ada Byron', 'Payment pending', 'Unfulfilled', '2 items', '€52.50']) {
+    for (const text of ['Ada Byron', 'Payment pending', 'Unfulfilled', '2 items', '52.50 EUR']) {
       expect(within(table).getByText(text)).toBeTruthy();
     }
   });
@@ -142,7 +142,7 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
       'Engraving',
       'Discount (TEN)',
       'MwSt 19%',
-      '€52.50',
+      '52.50 EUR',
     ]) {
       expect(within(items).getByText(text)).toBeTruthy();
     }
@@ -175,7 +175,7 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
     const { user } = renderAdmin(PAGE, api);
     await user.click(await screen.findByRole('button', { name: 'Mark as paid' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Mark order #1001 as paid?' });
-    expect(within(dialog).getByText(/€52\.50/)).toBeTruthy();
+    expect(within(dialog).getByText(/52\.50\sEUR/)).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Mark as paid' }));
 
     expect(await screen.findByText('Recorded by staff')).toBeTruthy();
@@ -200,7 +200,7 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
     });
     const { user } = renderAdmin(PAGE, api);
     expect(
-      await screen.findByText('The payment of €52.50 is held and not taken yet.'),
+      await screen.findByText('The payment of 52.50 EUR is held and not taken yet.'),
     ).toBeTruthy();
     expect(screen.getByText(/^Take it before Dec 26, 2026/)).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'Give payment up' }));
@@ -314,8 +314,8 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
     await user.type(tags, `, ${'x'.repeat(41)}`);
     await user.click(screen.getByRole('button', { name: 'Save tags' }));
     expect(await screen.findByText('Use at most 50 different tags of 40 characters.')).toBeTruthy();
-    await user.clear(tags);
-    await user.type(tags, 'gift, vip');
+    await user.click(screen.getByRole('button', { name: `Remove tag ${'x'.repeat(41)}` }));
+    await user.type(tags, 'gift, vip, gift');
     await user.click(screen.getByRole('button', { name: 'Save tags' }));
     expect(await screen.findByText('Tags saved')).toBeTruthy();
     expect(api.updateOrder).toHaveBeenLastCalledWith(
@@ -327,8 +327,9 @@ describe('an order (ORD-002, ORD-003, ORD-005, P4.8.5)', () => {
     await user.type(tags, ', mine');
     await user.click(screen.getByRole('button', { name: 'Save tags' }));
     await waitFor(() => {
-      expect(screen.getByLabelText('Tags of this order')).toHaveProperty('value', 'theirs');
+      expect(screen.getByRole('button', { name: 'Remove tag theirs' })).toBeTruthy();
     });
+    expect(screen.queryByRole('button', { name: 'Remove tag mine' })).toBeNull();
   });
 
   it('takes notes onto the timeline and tells every kind of entry', async () => {

@@ -22,6 +22,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useRouter } from '@tanstack/react-router';
 import {
   ChevronsUpDownIcon,
+  CreditCardIcon,
   LogOutIcon,
   MenuIcon,
   MonitorIcon,
@@ -35,7 +36,15 @@ import {
 import { type JSX, lazy, type ReactNode, Suspense, useEffect, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
-import { type AdminApi, type Me, type MeStore, paymentModeQuery, versionQuery } from '../api.ts';
+import {
+  type AdminApi,
+  type Answer,
+  type Me,
+  type MeStore,
+  paymentMethodsQuery,
+  paymentModeQuery,
+  versionQuery,
+} from '../api.ts';
 import { Brand } from '../components/brand.tsx';
 import { LanguageSwitch } from '../components/language-switch.tsx';
 import { AnnouncementBar } from '../announcements/announcement-bar.tsx';
@@ -43,6 +52,7 @@ import { HelpMenu } from '../help/help-menu.tsx';
 import { APPEARANCES, setAppearance, useAppearance } from './appearance.ts';
 import { NavigationList } from './navigation-list.tsx';
 import { useSignOut } from './use-sign-out.ts';
+import { can } from './navigation.ts';
 
 export interface AppShellProps {
   readonly api: AdminApi;
@@ -77,8 +87,10 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
       </a>
       <header
         className={cn(
-          'z-30 flex min-h-14 flex-wrap items-center gap-2 border-b border-border bg-surface px-2 py-2 md:px-4',
+          'z-30 flex min-h-14 items-center gap-2 border-b border-border bg-surface px-2 py-2 md:px-4',
           !isVisit && 'md:sticky md:top-0',
+          // One line, where a long store name gives way; the language switch of development needs two.
+          import.meta.env.DEV && 'flex-wrap',
         )}
       >
         {store === null ? null : (
@@ -89,11 +101,15 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
                 <span className="sr-only">{t('openNavigation')}</span>
               </Button>
             </DrawerTrigger>
-            <DrawerContent closeLabel={t('closeNavigation')} aria-describedby={undefined}>
+            <DrawerContent
+              closeLabel={t('closeNavigation')}
+              aria-describedby={undefined}
+              className="overflow-hidden"
+            >
               <DrawerTitle className="truncate pe-10 text-base font-semibold">
                 {store.name}
               </DrawerTitle>
-              <nav aria-label={t('mainNavigation')} className="flex flex-1 flex-col">
+              <nav aria-label={t('mainNavigation')} className="flex min-h-0 flex-1 flex-col">
                 <NavigationList
                   store={store}
                   onNavigate={() => {
@@ -108,7 +124,7 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
           <Brand nameClassName="hidden lg:inline" />
         </div>
         <StoreSwitcher me={me} store={store} />
-        {store === null ? null : <PaymentMode api={api} storeId={store.id} />}
+        {store === null ? null : <PaymentMode api={api} store={store} />}
         {store === null ? null : <Search api={api} store={store} />}
         <div className={cn('flex items-center gap-1', store === null && 'ms-auto')}>
           {import.meta.env.DEV ? <LanguageSwitch /> : null}
@@ -120,7 +136,7 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
         {store === null ? null : (
           <nav
             aria-label={t('mainNavigation')}
-            className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col overflow-y-auto border-e border-border px-3 py-4 md:flex"
+            className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-60 shrink-0 flex-col border-e border-border px-3 py-4 md:flex"
           >
             <NavigationList store={store} />
           </nav>
@@ -130,7 +146,7 @@ export function AppShell({ api, me, store, children }: AppShellProps): JSX.Eleme
           <main
             id="main"
             tabIndex={-1}
-            className="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col p-4 pb-10 outline-none md:p-8"
+            className="flex w-full min-w-0 flex-1 flex-col p-4 pb-12 outline-none md:p-8"
           >
             {children}
           </main>
@@ -194,19 +210,48 @@ function Search({ api, store }: { readonly api: AdminApi; readonly store: MeStor
 
 /**
  * Whether the store takes real money (PAY-006): on every page, so that nobody takes a test for a
- * sale. It says nothing while no payment method is on, or while the mode is not known.
+ * sale. Green is for a payment gateway that is connected and live; without any method, or with
+ * nothing but cash and bank transfers, it warns. Only those who manage payments may see the methods:
+ * to others a live store says so without a color. It says nothing while the mode is not known.
  */
 function PaymentMode({
   api,
-  storeId,
+  store,
 }: {
   readonly api: AdminApi;
-  readonly storeId: string;
+  readonly store: MeStore;
 }): JSX.Element | null {
   const t = useTranslations('admin.shell.paymentMode');
-  const mode = useQuery(paymentModeQuery(api, storeId)).data?.mode ?? null;
-  return mode === null ? null : (
-    <Badge tone={mode === 'test' ? 'warning' : 'success'}>{t(mode)}</Badge>
+  const mode = useQuery(paymentModeQuery(api, store.id)).data?.mode;
+  const managesPayments = can(store, 'payments:manage');
+  const methods = useQuery({
+    ...paymentMethodsQuery(api, store.id),
+    enabled: managesPayments && mode === 'live',
+  }).data;
+  if (mode === undefined || (mode === 'live' && managesPayments && methods === undefined)) {
+    return null;
+  }
+  // A manual method has no credentials.
+  const hasGateway = methods?.some((each) => each.enabled && each.credentialsHint !== null);
+  const state = mode === 'live' && hasGateway === false ? 'manual' : (mode ?? 'none');
+  const tone = state !== 'live' ? 'warning' : hasGateway === true ? 'success' : 'neutral';
+  // On a phone a sign of the same color, with the words for those who listen.
+  const badge = (
+    <Badge tone={tone} title={t(state)} className="max-sm:size-8 max-sm:justify-center max-sm:px-0">
+      <CreditCardIcon aria-hidden className="size-4 sm:hidden" />
+      <span className="sr-only sm:not-sr-only">{t(state)}</span>
+    </Badge>
+  );
+  return managesPayments ? (
+    <Link
+      to="/stores/$storeId/settings/payments"
+      params={{ storeId: store.id }}
+      className="inline-flex rounded-full"
+    >
+      {badge}
+    </Link>
+  ) : (
+    badge
   );
 }
 
@@ -223,7 +268,7 @@ function StoreSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="secondary" className="max-w-[60vw] justify-between sm:max-w-64">
+        <Button variant="secondary" className="min-w-0 max-w-64 shrink justify-between">
           <StoreIcon aria-hidden className="text-fg-muted" />
           <span className="truncate">{store?.name ?? t('chooseStore')}</span>
           <ChevronsUpDownIcon aria-hidden className="text-fg-muted" />
@@ -308,10 +353,17 @@ function AppearanceChoice(): JSX.Element {
   );
 }
 
+/** What runs here: the version, or while the product has none the commit; `null` when neither is known. */
+function releaseOf(running: Answer<'getVersion'> | undefined): string | null {
+  if (running === undefined) return null;
+  return running.version === '0.0.0' ? (running.commit?.slice(0, 8) ?? null) : running.version;
+}
+
 /** The signed-in user, the look of the admin, and signing out (IDN-002). */
 function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX.Element {
   const t = useTranslations('admin.shell');
   const version = useQuery(versionQuery(api));
+  const release = releaseOf(version.data);
   const signOut = useSignOut(api);
   return (
     <DropdownMenu>
@@ -354,10 +406,10 @@ function UserMenu({ api, me }: { readonly api: AdminApi; readonly me: Me }): JSX
             {t('signOut')}
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        {version.data === undefined ? null : (
+        {release === null ? null : (
           <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel>{t('version', { version: version.data.version })}</DropdownMenuLabel>
+            <DropdownMenuLabel>{t('version', { version: release })}</DropdownMenuLabel>
           </>
         )}
       </DropdownMenuContent>

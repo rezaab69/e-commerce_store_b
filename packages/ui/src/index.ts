@@ -57,12 +57,14 @@ export {
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  type DropdownMenuItemProps,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './components/menu.tsx';
+export { DangerZone, type DangerZoneProps } from './components/danger-zone.tsx';
 export {
   Banner,
   type BannerProps,
@@ -71,8 +73,10 @@ export {
   type EmptyStateProps,
   LoadingState,
   type LoadingStateProps,
+  Page,
   PageHeader,
   type PageHeaderProps,
+  type PageProps,
   SaveBar,
   type SaveBarProps,
 } from './components/page.tsx';
@@ -91,6 +95,8 @@ export {
 } from './components/resource-picker.tsx';
 export { Skeleton } from './components/skeleton.tsx';
 export {
+  RowTitle,
+  type RowTitleProps,
   Table,
   TableBody,
   TableCaption,
@@ -108,3 +114,4 @@ export {
   useToast,
 } from './components/toast.tsx';
 export { DirectionProvider } from './direction.ts';
+export { Popover, PopoverContent, PopoverTrigger } from './components/popover.tsx';

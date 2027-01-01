@@ -15,6 +15,7 @@ import {
   Form,
   Label,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   Select,
@@ -89,7 +90,7 @@ export function EmailEditor({
   const details = useQuery(storeQuery(api, store.id));
   const chosen = language ?? details.data?.defaultLocale;
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <PageHeader
         title={t(`types.${messageKeyOf(type)}`)}
         description={can(store, 'settings:write') ? t('editor.description') : t('readOnly')}
@@ -116,7 +117,7 @@ export function EmailEditor({
       ) : (
         <TemplateLoader key={chosen} {...props} language={chosen} />
       )}
-    </div>
+    </Page>
   );
 }
 

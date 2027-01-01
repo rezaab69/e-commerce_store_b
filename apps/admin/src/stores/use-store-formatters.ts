@@ -1,7 +1,7 @@
 // The store's own conventions in its admin: dates in its time zone (NFR-I18N-03) and amounts in
 // its currency, in the admin's language.
 import { type CurrencyCode, isCurrencyCode, systemClock } from '@sb/core';
-import { createFormatters, dateTimeInputOf, type Formatters } from '@sb/i18n';
+import { createFormatters, currencyUnitOf, dateTimeInputOf, type Formatters } from '@sb/i18n';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useParams, useRouteContext } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
@@ -19,7 +19,10 @@ export function useStoreDetails(): UseQueryResult<Answer<'getStore'>> {
 function useFormattersIn(timeZone: string | undefined): Formatters {
   const locale = useLocale();
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return useMemo(() => createFormatters({ locale, timeZone: zone }), [locale, zone]);
+  return useMemo(
+    () => createFormatters({ locale, timeZone: zone, amounts: 'unit-last' }),
+    [locale, zone],
+  );
 }
 
 export function useStoreFormatters(): Formatters {
@@ -45,6 +48,12 @@ export function useMoneyConventions(): {
   const locale = useLocale();
   const currency = useStoreCurrency();
   return useMemo(() => (currency === null ? null : { locale, currency }), [locale, currency]);
+}
+
+/** What a field's label calls the currency: its code, or in Persian the word for it, `ریال`. */
+export function useCurrencyUnit(currency: string): string {
+  const locale = useLocale();
+  return isCurrencyCode(currency) ? currencyUnitOf(currency, locale) : currency;
 }
 
 /** The store's day today, as `2026-12-31`; `null` until its time zone is known. */

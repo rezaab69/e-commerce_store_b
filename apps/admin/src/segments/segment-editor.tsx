@@ -15,6 +15,7 @@ import {
   Button,
   ConfirmDialog,
   Form,
+  Page,
   PageHeader,
   SaveBar,
   SelectField,
@@ -44,6 +45,7 @@ import {
   type SegmentValues,
   segmentValues,
 } from './segment-form.ts';
+import { AmountField } from '../components/amount-field.tsx';
 
 const FORM_ID = 'segment-editor';
 
@@ -144,7 +146,7 @@ export function SegmentEditor({
     });
 
   return (
-    <div className="flex flex-col gap-6 pb-24">
+    <Page width="editor" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending && !save.isSuccess} />
       <PageHeader
         title={segment === null ? t('newTitle') : segment.name}
@@ -222,7 +224,7 @@ export function SegmentEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }
 
@@ -343,7 +345,7 @@ function ConditionRow({
       {onRemove === null ? null : (
         <Button
           type="button"
-          variant="ghost"
+          variant="danger-ghost"
           size="icon"
           className="sm:mt-6"
           aria-label={t('remove', { position })}
@@ -390,14 +392,13 @@ function ConditionValue({
       />
     );
   }
+  if (field === 'totalSpent') return <AmountField name={name} label={label} />;
   return (
     <TextField
       name={name}
       label={label}
       autoComplete="off"
-      {...(field === 'tag'
-        ? {}
-        : { inputMode: field === 'totalSpent' ? ('decimal' as const) : ('numeric' as const) })}
+      {...(field === 'tag' ? {} : { inputMode: 'numeric' as const })}
     />
   );
 }
@@ -483,7 +484,7 @@ function DeleteSegment({
   return (
     <>
       <Button
-        variant="secondary"
+        variant="danger-outline"
         onClick={() => {
           setAsking(true);
         }}

@@ -1,7 +1,15 @@
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { fakeApi, IDS, me, problem, storeOfMe } from '../test/fake-api.ts';
+import {
+  analystMe,
+  fakeApi,
+  IDS,
+  me,
+  PAYMENT_METHODS,
+  problem,
+  storeOfMe,
+} from '../test/fake-api.ts';
 import { renderAdmin } from '../test/render.tsx';
 import type { Policy } from './api.ts';
 
@@ -119,21 +127,35 @@ describe('Settings → Policies (CNT-005)', () => {
 });
 
 describe('the payment mode in the shell (PAY-006)', () => {
+  const gateway = { ...PAYMENT_METHODS.zarinpal, enabled: true, mode: 'live' as const };
+  const tone = async (label: string) =>
+    (await screen.findByText(label)).closest('[data-slot="badge"]')?.getAttribute('data-tone');
+
   it.each([
-    ['test', 'Test payments'],
-    ['live', 'Live payments'],
-  ] as const)('says when the store is in %s mode', async (mode, label) => {
+    ['test', [], 'Test payments', 'warning'],
+    ['live', [gateway], 'Live payments', 'success'],
+    // Cash on delivery alone takes real money, and is no gateway.
+    ['live', [{ ...PAYMENT_METHODS.cash, enabled: true }], 'No payment gateway', 'warning'],
+    ['live', [{ ...gateway, enabled: false }], 'No payment gateway', 'warning'],
+    [null, [], 'Payments not set up', 'warning'],
+  ] as const)('of a store in %s mode with %o is “%s”, %s', async (mode, data, label, expected) => {
     renderAdmin(
       `/stores/${IDS.store}/settings`,
-      fakeApi({ getPaymentMode: () => Promise.resolve({ mode }) }),
+      fakeApi({
+        getPaymentMode: () => Promise.resolve({ mode }),
+        listPaymentProviders: () => Promise.resolve({ data: [...data] }),
+      }),
     );
-    expect(await screen.findByText(label)).toBeTruthy();
+    expect(await tone(label)).toBe(expected);
   });
 
-  it('says nothing while no payment method is on', async () => {
-    const api = fakeApi();
+  it('has no color for a live store to somebody who may not see its methods', async () => {
+    const api = fakeApi({
+      getMe: () => Promise.resolve(analystMe()),
+      getPaymentMode: () => Promise.resolve({ mode: 'live' }),
+    });
     renderAdmin(`/stores/${IDS.store}/settings`, api);
-    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(screen.queryByText(/ payments$/)).toBeNull();
+    expect(await tone('Live payments')).toBe('neutral');
+    expect(api.listPaymentProviders).not.toHaveBeenCalled();
   });
 });

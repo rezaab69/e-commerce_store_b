@@ -6,6 +6,7 @@ import {
   CUSTOMER,
   fakeApi,
   IDS,
+  me,
   ORDER,
   problem,
   storeOfMe,
@@ -13,6 +14,7 @@ import {
 import { renderAdmin } from '../../test/render.tsx';
 import { setAppearance, startAppearance } from './appearance.ts';
 import { currentEntry, visibleNavigation } from './navigation.ts';
+import { opensInShell } from './shell-skeleton.tsx';
 
 const HOME = `/stores/${IDS.store}`;
 const NO_PAGE = { nextCursor: null, hasMore: false };
@@ -31,17 +33,27 @@ describe('the navigation (UX §3)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Products' });
     const navigation = screen.getByRole('navigation', { name: 'Main' });
     expect(within(navigation).getByRole('link', { name: 'Collections' })).toBeTruthy();
-    expect(within(navigation).queryByRole('link', { name: 'Payments' })).toBeNull();
+    expect(within(navigation).queryByRole('link', { name: 'Menus' })).toBeNull();
 
-    const settings = within(navigation).getByRole('button', { name: 'Pages of Settings' });
-    expect(settings.getAttribute('aria-expanded')).toBe('false');
-    await user.click(settings);
-    expect(settings.getAttribute('aria-expanded')).toBe('true');
-    expect(within(navigation).getByRole('link', { name: 'Payments' })).toBeTruthy();
+    const content = within(navigation).getByRole('button', { name: 'Pages of Content' });
+    expect(content.getAttribute('aria-expanded')).toBe('false');
+    await user.click(content);
+    expect(content.getAttribute('aria-expanded')).toBe('true');
+    expect(within(navigation).getByRole('link', { name: 'Menus' })).toBeTruthy();
     expect(within(navigation).getByRole('link', { name: 'Collections' })).toBeTruthy();
 
     await user.click(within(navigation).getByRole('button', { name: 'Pages of Products' }));
     expect(within(navigation).queryByRole('link', { name: 'Collections' })).toBeNull();
+  });
+
+  it('has the settings as one entry, marked on every page of them', async () => {
+    renderAdmin(`${HOME}/settings/taxes`);
+    await screen.findByRole('heading', { level: 1, name: 'Taxes' });
+    const navigation = screen.getByRole('navigation', { name: 'Main' });
+    const settings = within(navigation).getByRole('link', { name: 'Settings' });
+    expect(settings.getAttribute('aria-current')).toBe('true');
+    expect(within(navigation).queryByRole('button', { name: 'Pages of Settings' })).toBeNull();
+    expect(within(navigation).queryByRole('link', { name: 'Taxes' })).toBeNull();
   });
 
   it('knows which entry a page belongs to', () => {
@@ -192,5 +204,49 @@ describe('recent orders on Home', () => {
     renderAdmin(HOME, fakeApi({ listOrders: () => Promise.reject(problem(403)) }));
     expect(await screen.findByText('The recent orders could not be loaded.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeTruthy();
+  });
+});
+
+describe('the first moments of a page', () => {
+  it('shows the outline of the shell while the session is read', async () => {
+    const { promise, resolve } = Promise.withResolvers<ReturnType<typeof me>>();
+    renderAdmin(`${HOME}/orders`, fakeApi({ getMe: () => promise }));
+    expect(await screen.findByRole('status', { name: 'Loading' })).toBeTruthy();
+    resolve(me());
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orders' })).toBeTruthy();
+  });
+
+  it('knows which pages have the shell around them', () => {
+    expect(opensInShell(HOME)).toBe(true);
+    expect(opensInShell(`${HOME}/settings/taxes`)).toBe(true);
+    expect(opensInShell('/stores/new')).toBe(false);
+    expect(opensInShell(`${HOME}/editor/thm_1`)).toBe(false);
+    expect(opensInShell('/sign-in')).toBe(false);
+    expect(opensInShell('/')).toBe(false);
+    localStorage.setItem('sb.admin.lastStore', IDS.store);
+    expect(opensInShell('/')).toBe(true);
+  });
+});
+
+describe('the release in the user menu', () => {
+  const COMMIT = 'ebfac05712345678';
+  it.each([
+    ['1.4.0', COMMIT, 'Version 1.4.0'],
+    ['0.0.0', COMMIT, 'Version ebfac057'],
+  ])('of %s at %s is “%s”', async (version, commit, label) => {
+    const api = fakeApi({ getVersion: () => Promise.resolve({ service: 'api', version, commit }) });
+    const { user } = renderAdmin(HOME, api);
+    await user.click(await screen.findByRole('button', { name: /^Account of/u }));
+    expect(await screen.findByText(label)).toBeTruthy();
+  });
+
+  it('is not named while there is none', async () => {
+    const api = fakeApi({
+      getVersion: () => Promise.resolve({ service: 'api', version: '0.0.0', commit: null }),
+    });
+    const { user } = renderAdmin(HOME, api);
+    await user.click(await screen.findByRole('button', { name: /^Account of/u }));
+    expect(await screen.findByRole('menuitem', { name: 'Sign out' })).toBeTruthy();
+    expect(screen.queryByText(/^Version/u)).toBeNull();
   });
 });

@@ -9,6 +9,7 @@ import {
   Banner,
   Button,
   LoadingState,
+  Page,
   PageHeader,
   SaveBar,
   Skeleton,
@@ -42,7 +43,8 @@ import { PublishDialog } from './publish-dialog.tsx';
 import { SettingsForm } from './settings-form.tsx';
 import { effectiveValues, settingProblem, storedValues } from './settings-values.ts';
 import { StylePresets } from './style-presets.tsx';
-import { ThemeLibrary } from './theme-library.tsx';
+import { ThemeLibrary, useThemeActions, useThemeVersion } from './theme-library.tsx';
+import { ThemePicture } from './theme-picture.tsx';
 
 type Settings = Answer<'getThemeSettings'>;
 
@@ -61,7 +63,7 @@ export function ThemesPage({
   const published = themes.data?.data.find(({ role }) => role === 'published') ?? null;
   const domain = details.data?.primaryDomain ?? null;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <PageHeader
         title={t('title')}
         description={t('description')}
@@ -80,8 +82,8 @@ export function ThemesPage({
       <LimitNotice api={api} store={store} entitlement="themes.max_instances" />
       {themes.isPending ? (
         <LoadingState label={t('loading')}>
-          <Skeleton className="h-24 w-full" />
           <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-32 w-full" />
         </LoadingState>
       ) : themes.isError ? (
         <ListFailed error={themes.error} retry={() => void themes.refetch()} />
@@ -90,11 +92,15 @@ export function ThemesPage({
       ) : (
         <>
           <CurrentTheme api={api} store={store} themeId={published.id} />
+          <ThemeLibrary
+            api={api}
+            store={store}
+            themes={themes.data.data.filter(({ id }) => id !== published.id)}
+          />
           <ThemeSettingsSection key={published.id} api={api} store={store} themeId={published.id} />
-          <ThemeLibrary api={api} store={store} themes={themes.data.data} />
         </>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -111,37 +117,34 @@ function CurrentTheme({
   const t = useTranslations('admin.themes');
   const theme = useQuery(themeQuery(api, store.id, themeId));
   const [publishing, setPublishing] = useState(false);
-  if (theme.data === undefined) return <Skeleton className="h-24 w-full" />;
+  const { menu, update, dialogs } = useThemeActions({ api, store });
+  const versionOf = useThemeVersion();
+  if (theme.data === undefined) return <Skeleton className="h-64 w-full" />;
   const instance = theme.data;
   return (
     <section
       aria-labelledby="current-theme"
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
+      className="grid gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-6 md:p-6"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <p className="text-sm text-fg-muted">{t('current')}</p>
-          <h2 id="current-theme" className="text-base font-semibold">
-            {instance.name}
-          </h2>
-          <p className="text-sm text-fg-muted">
-            {t('version', { theme: instance.theme.name, version: instance.themeVersion })}
-          </p>
+      <ThemePicture theme={instance.theme} className="w-full self-start" />
+      <div className="flex min-w-0 flex-col items-start gap-4">
+        <div className="flex w-full items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <p className="text-sm text-fg-muted">{t('current')}</p>
+            <h2 id="current-theme" className="text-lg font-semibold break-words">
+              {instance.name}
+            </h2>
+            <p className="text-sm text-fg-muted">{versionOf(instance)}</p>
+          </div>
+          {menu(instance)}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {instance.hasUnpublishedChanges ? (
-            <Badge tone="warning">{t('unpublishedChanges')}</Badge>
-          ) : (
-            <Badge tone="success">{t('upToDate')}</Badge>
-          )}
-          <Button variant="secondary" asChild>
-            <Link
-              to="/stores/$storeId/editor/$themeId"
-              params={{ storeId: store.id, themeId: instance.id }}
-            >
-              {t('customize')}
-            </Link>
-          </Button>
+        {instance.hasUnpublishedChanges ? (
+          <Badge tone="warning">{t('unpublishedChanges')}</Badge>
+        ) : (
+          <Badge tone="success">{t('upToDate')}</Badge>
+        )}
+        {update(instance)}
+        <div className="mt-auto flex flex-wrap items-center gap-2">
           {can(store, 'themes:publish') ? (
             <Button
               disabled={!instance.hasUnpublishedChanges}
@@ -152,8 +155,17 @@ function CurrentTheme({
               {t('publish')}
             </Button>
           ) : null}
+          <Button variant="secondary" asChild>
+            <Link
+              to="/stores/$storeId/editor/$themeId"
+              params={{ storeId: store.id, themeId: instance.id }}
+            >
+              {t('customize')}
+            </Link>
+          </Button>
         </div>
       </div>
+      {dialogs}
       {publishing ? (
         <PublishDialog
           api={api}
@@ -337,6 +349,7 @@ function ThemeSettingsForm({
             );
             setServerErrors({});
           }}
+          values={values}
         />
       ) : null}
       {conflict === null ? null : (
@@ -378,6 +391,7 @@ function ThemeSettingsForm({
         }}
       >
         <SettingsForm
+          collapsible
           schema={schema}
           values={values}
           onChange={(key, value) => {

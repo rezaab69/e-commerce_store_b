@@ -4,6 +4,7 @@ import {
   Banner,
   Button,
   LoadingState,
+  Page,
   Skeleton,
   Table,
   TableBody,
@@ -60,7 +61,7 @@ function Payments(): JSX.Element {
   const { api } = Route.useRouteContext();
   const methods = useQuery(paymentMethodsQuery(api, store.id));
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader storeId={store.id} title={t('title')} description={t('description')} />
       {methods.isPending ? (
         <LoadingState label={t('loading')}>
@@ -76,7 +77,7 @@ function Payments(): JSX.Element {
       ) : (
         <Methods methods={methods.data} />
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -146,7 +147,7 @@ function Methods({ methods }: { readonly methods: readonly PaymentMethod[] }): J
         {methods.length === 0 ? (
           <p className="text-sm">{t('noMethods')}</p>
         ) : (
-          <Table>
+          <Table stacked>
             <TableCaption className="sr-only">{t('methods')}</TableCaption>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
@@ -215,7 +216,7 @@ function Methods({ methods }: { readonly methods: readonly PaymentMethod[] }): J
                           {t('edit')}
                         </Button>
                         <Button
-                          variant="secondary"
+                          variant="danger-outline"
                           aria-label={t('deleteNamed', named)}
                           onClick={() => {
                             setDeletion({

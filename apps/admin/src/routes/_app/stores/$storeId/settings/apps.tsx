@@ -1,4 +1,4 @@
-import { Badge, Banner, Button, EmptyState, LoadingState, Skeleton, useToast } from '@sb/ui';
+import { Badge, Banner, Button, EmptyState, LoadingState, Page, Skeleton, useToast } from '@sb/ui';
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { BlocksIcon } from 'lucide-react';
@@ -62,7 +62,7 @@ function AppsPage(): JSX.Element {
   );
   const hasCustom = apps.data?.data.some(({ kind }) => kind === 'custom') === true;
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6">
+    <Page width="form">
       <SettingsHeader
         storeId={store.id}
         title={t('title')}
@@ -141,7 +141,7 @@ function AppsPage(): JSX.Element {
           setDeletion(null);
         }}
       />
-    </div>
+    </Page>
   );
 }
 
@@ -198,7 +198,7 @@ function InstalledApp({
         {onUninstall === null ? null : (
           <Button
             size="sm"
-            variant="ghost"
+            variant="danger-ghost"
             aria-label={t('uninstallNamed', { name: app.name })}
             onClick={onUninstall}
           >

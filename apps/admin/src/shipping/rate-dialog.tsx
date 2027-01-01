@@ -17,6 +17,8 @@ import {
   type ShippingRate,
   type ShippingZone,
 } from './rate-form.ts';
+import { AmountField, DecimalField } from '../components/amount-field.tsx';
+import { useCurrencyUnit } from '../stores/use-store-formatters.ts';
 
 /** Adds a rate to the zone, or edits `rate`. */
 export function RateDialog({
@@ -45,6 +47,7 @@ export function RateDialog({
   const describeFailure = useDescribeFailure();
   const form = useForm<RateValues>({ defaultValues: rateValues(rate, conventions) });
   const kind = useWatch({ control: form.control, name: 'kind' });
+  const ValueField = kind === 'price_based' ? AmountField : DecimalField;
   const save = useMutation({
     mutationFn: (body: Parameters<AdminApi['createShippingRate']>[0]['body']) =>
       rate === null
@@ -72,7 +75,7 @@ export function RateDialog({
       form.setError(path, { type: code }, { shouldFocus: index === 0 });
     });
   });
-  const currency = { currency: conventions.currency };
+  const currency = { currency: useCurrencyUnit(conventions.currency) };
   const unit = { unit: conventions.weightUnit };
   return (
     <FormDialog
@@ -93,9 +96,8 @@ export function RateDialog({
       >
         <fieldset disabled={save.isPending} className="contents">
           <TextField name="name" label={t('fields.name')} description={t('nameHelp')} />
-          <TextField
+          <AmountField
             name="price"
-            inputMode="decimal"
             label={t('fields.price', currency)}
             description={t('priceHelp')}
           />
@@ -109,18 +111,16 @@ export function RateDialog({
           />
           {kind === 'flat' ? null : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <TextField
+              <ValueField
                 name="minValue"
-                inputMode="decimal"
                 label={
                   kind === 'price_based'
                     ? t('fields.minAmount', currency)
                     : t('fields.minWeight', unit)
                 }
               />
-              <TextField
+              <ValueField
                 name="maxValue"
-                inputMode="decimal"
                 label={
                   kind === 'price_based'
                     ? t('fields.maxAmount', currency)

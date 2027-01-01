@@ -2,7 +2,7 @@
 // what someone else saved meanwhile, as the collection editor resolves it.
 import { ApiError } from '@sb/api-client';
 import { Policy as PolicySchema } from '@sb/contracts';
-import { Banner, Button, Form, PageHeader, SaveBar, useToast } from '@sb/ui';
+import { Banner, Button, Form, Page, PageHeader, SaveBar, useToast } from '@sb/ui';
 import { RichTextEditor } from '@sb/ui/rich-text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -104,7 +104,7 @@ export function PolicyEditor({
     });
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-6 pb-24">
+    <Page width="form" className="pb-24">
       <UnsavedChanges when={isDirty && !save.isPending} />
       <PageHeader
         title={t(`types.${policy.type}`)}
@@ -213,6 +213,6 @@ export function PolicyEditor({
           saving={save.isPending}
         />
       ) : null}
-    </div>
+    </Page>
   );
 }

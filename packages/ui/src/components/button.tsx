@@ -13,7 +13,11 @@ export const buttonVariants = cva(
         secondary:
           'border border-border bg-surface-raised text-fg shadow-sm hover:border-border-strong hover:bg-canvas active:bg-surface-sunken',
         ghost: 'text-fg hover:bg-surface-sunken aria-expanded:bg-surface-sunken',
+        /* What destroys: filled where it is the last word, as in its dialog; outlined where it asks. */
         danger: 'bg-danger text-on-danger shadow-sm hover:bg-danger-hover',
+        'danger-outline':
+          'border border-danger/40 bg-surface-raised text-danger shadow-sm hover:border-danger hover:bg-danger-soft hover:text-on-danger-soft',
+        'danger-ghost': 'text-danger hover:bg-danger-soft hover:text-on-danger-soft',
       },
       // Touch targets are at least 44 px on touch screens (UX §10).
       size: {

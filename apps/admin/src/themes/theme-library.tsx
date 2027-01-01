@@ -16,13 +16,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  EmptyState,
   Input,
   Label,
   useToast,
 } from '@sb/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { EllipsisIcon } from 'lucide-react';
+import { EllipsisIcon, PaletteIcon, PlusIcon } from 'lucide-react';
 import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
@@ -30,6 +31,7 @@ import type { AdminApi, MeStore, ThemeInstance } from '../api.ts';
 import { problemCodeOf, problemMeta, useDescribeFailure } from '../errors.ts';
 import { can } from '../shell/navigation.ts';
 import { PublishDialog } from './publish-dialog.tsx';
+import { ThemePicture } from './theme-picture.tsx';
 
 interface LibraryProps {
   readonly api: AdminApi;
@@ -59,11 +61,12 @@ function useDescribeChange(): (error: unknown) => string {
   };
 }
 
-export function ThemeLibrary({
-  api,
-  store,
-  themes,
-}: LibraryProps & { readonly themes: readonly ThemeInstance[] }): JSX.Element {
+/** What can be done with a theme: a menu of it, the newer version it has, and their dialogs. */
+export function useThemeActions({ api, store }: LibraryProps): {
+  readonly menu: (theme: ThemeInstance) => JSX.Element;
+  readonly update: (theme: ThemeInstance) => JSX.Element | null;
+  readonly dialogs: JSX.Element | null;
+} {
   const t = useTranslations('admin.themes');
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const toast = useToast();
@@ -113,42 +116,100 @@ export function ThemeLibrary({
   const close = () => {
     setDialog(null);
   };
+  return {
+    menu: (theme) => (
+      <Actions
+        theme={theme}
+        editable={editable}
+        publishable={can(store, 'themes:publish')}
+        duplicating={duplicate.isPending}
+        onOpen={setDialog}
+        onDuplicate={() => {
+          duplicate.mutate(theme);
+        }}
+      />
+    ),
+    update: (theme) => (
+      <ThemeUpdate
+        theme={theme}
+        editable={editable}
+        pending={update.isPending}
+        onUpdate={(version) => {
+          update.mutate({ theme, version });
+        }}
+      />
+    ),
+    dialogs:
+      dialog === null ? null : dialog.kind === 'publish' ? (
+        <PublishDialog api={api} store={store} theme={dialog.theme} onClose={close} />
+      ) : dialog.kind === 'rename' ? (
+        <RenameThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
+      ) : (
+        <DeleteThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
+      ),
+  };
+}
+
+/** The theme's own name and version, without the name again when the merchant kept it. */
+export function useThemeVersion(): (theme: ThemeInstance) => string {
+  const t = useTranslations('admin.themes');
+  return ({ name, theme, themeVersion }) =>
+    name === theme.name
+      ? t('versionOnly', { version: themeVersion })
+      : t('version', { theme: theme.name, version: themeVersion });
+}
+
+/** The other themes of the store: `themes` are its drafts. */
+export function ThemeLibrary({
+  api,
+  store,
+  themes,
+}: LibraryProps & { readonly themes: readonly ThemeInstance[] }): JSX.Element {
+  const t = useTranslations('admin.themes');
+  const { menu, update, dialogs } = useThemeActions({ api, store });
+  const versionOf = useThemeVersion();
+  const addTheme = can(store, 'themes:write') ? (
+    <Button variant="secondary" asChild>
+      <Link to="/stores/$storeId/online-store/theme-catalog" params={{ storeId: store.id }}>
+        <PlusIcon aria-hidden />
+        {t('addTheme')}
+      </Link>
+    </Button>
+  ) : undefined;
   return (
-    <section aria-labelledby="theme-library" className="flex flex-col gap-3">
+    <section
+      aria-labelledby="theme-library"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="theme-library" className="text-base font-semibold">
           {t('library')}
         </h2>
-        {editable ? (
-          <Button variant="secondary" asChild>
-            <Link to="/stores/$storeId/online-store/theme-catalog" params={{ storeId: store.id }}>
-              {t('addTheme')}
-            </Link>
-          </Button>
-        ) : null}
+        {themes.length === 0 ? null : addTheme}
       </div>
-      <ul className="flex flex-col divide-y divide-border rounded-md border border-border bg-surface-raised">
-        {themes.map((theme) => (
-          <li key={theme.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
-            <div>
-              <p className="font-medium">{theme.name}</p>
-              <p className="text-sm text-fg-muted">
-                {t('version', { theme: theme.theme.name, version: theme.themeVersion })}
-              </p>
-              <ThemeUpdate
-                theme={theme}
-                editable={editable}
-                pending={update.isPending}
-                onUpdate={(version) => {
-                  update.mutate({ theme, version });
-                }}
-              />
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={theme.role === 'published' ? 'success' : 'neutral'}>
-                {t(`roles.${theme.role}`)}
-              </Badge>
-              {theme.role === 'draft' ? (
+      {themes.length === 0 ? (
+        <EmptyState
+          variant="inset"
+          icon={<PaletteIcon aria-hidden />}
+          title={t('libraryEmpty')}
+          description={t('libraryEmptyDescription')}
+          action={addTheme}
+        />
+      ) : (
+        <ul className="flex flex-col divide-y divide-border">
+          {themes.map((theme) => (
+            <li
+              key={theme.id}
+              className="flex flex-wrap items-center gap-x-4 gap-y-3 py-3 first:pt-0 last:pb-0"
+            >
+              <ThemePicture theme={theme.theme} className="w-24 shrink-0" />
+              <div className="min-w-40 flex-1">
+                <p className="font-medium">{theme.name}</p>
+                <p className="text-sm text-fg-muted">{versionOf(theme)}</p>
+                {update(theme)}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge>{t(`roles.${theme.role}`)}</Badge>
                 <Button variant="secondary" asChild>
                   <Link
                     to="/stores/$storeId/editor/$themeId"
@@ -158,28 +219,13 @@ export function ThemeLibrary({
                     {t('customize')}
                   </Link>
                 </Button>
-              ) : null}
-              <Actions
-                theme={theme}
-                editable={editable}
-                publishable={can(store, 'themes:publish')}
-                duplicating={duplicate.isPending}
-                onOpen={setDialog}
-                onDuplicate={() => {
-                  duplicate.mutate(theme);
-                }}
-              />
-            </div>
-          </li>
-        ))}
-      </ul>
-      {dialog === null ? null : dialog.kind === 'publish' ? (
-        <PublishDialog api={api} store={store} theme={dialog.theme} onClose={close} />
-      ) : dialog.kind === 'rename' ? (
-        <RenameThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
-      ) : (
-        <DeleteThemeDialog api={api} store={store} theme={dialog.theme} onClose={close} />
+                {menu(theme)}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
+      {dialogs}
     </section>
   );
 }
@@ -242,6 +288,7 @@ function Actions({
   if (!editable && !(publishable && draft)) return null;
   const item = (kind: 'publish' | 'rename' | 'delete', label: string) => (
     <DropdownMenuItem
+      tone={kind === 'delete' ? 'danger' : 'neutral'}
       onSelect={() => {
         onOpen({ kind, theme });
       }}

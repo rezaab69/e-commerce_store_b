@@ -57,24 +57,24 @@ export function KeyFigures({ overview }: { readonly overview: Overview | undefin
   const plain = (value: number | Amount | null) =>
     value === null || typeof value === 'number' ? value : value.amount;
   return (
-    <dl className="grid grid-cols-2 gap-px lg:grid-cols-6 xl:grid-cols-5 overflow-hidden rounded-lg border border-border bg-border shadow-sm">
+    <dl className="grid grid-cols-2 gap-3 md:grid-cols-6 md:gap-4 xl:grid-cols-5">
       {FIGURES.map((figure) => (
         <div
           key={figure}
-          // Five figures fill every row: 2, 2 and 1; then 3 and 2; then all side by side.
-          className="flex flex-col gap-1.5 bg-surface-raised p-4 last:col-span-2 md:px-5 lg:col-span-2 lg:last:col-span-3 lg:nth-4:col-span-3 xl:col-span-1 xl:last:col-span-1 xl:nth-4:col-span-1"
+          // Five figures fill every row, as high as the highest: 1, 2 and 2; then 2 and 3; then all.
+          className="flex flex-col gap-1 rounded-lg border border-border bg-surface-raised p-4 shadow-sm first:col-span-2 md:col-span-2 md:first:col-span-3 md:nth-2:col-span-3 xl:col-span-1 xl:first:col-span-1 xl:nth-2:col-span-1"
         >
-          <dt className="text-fg-muted">{t(figure)}</dt>
+          <dt className="text-sm text-fg-muted">{t(figure)}</dt>
           {overview === undefined ? (
             <dd>
               <Skeleton className="h-8 w-24" />
             </dd>
           ) : (
             <>
-              <dd className="text-2xl font-semibold tracking-tight break-words tabular-nums">
+              <dd className="text-xl font-semibold tracking-tight break-words tabular-nums md:text-2xl xl:text-xl 2xl:text-2xl">
                 {text(overview[figure].current, figure === 'conversionBps')}
               </dd>
-              <dd className="flex min-h-5 items-center">
+              <dd className="mt-auto flex min-h-5 items-center pt-1">
                 <Change
                   current={plain(overview[figure].current)}
                   previous={plain(overview[figure].previous)}

@@ -45,6 +45,8 @@ function buildRouter(context: RouterContext, { history }: AppRouterOptions) {
     // Each route has an error boundary, a loading skeleton and a not-found state (§7.1).
     defaultErrorComponent: RouteError,
     defaultPendingComponent: PageSkeleton,
+    // A page that takes longer than a blink says so; one that does not never flickers.
+    defaultPendingMs: 200,
     defaultNotFoundComponent: NotFound,
     scrollRestoration: true,
   });

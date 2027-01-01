@@ -46,7 +46,9 @@
       "version": "Version {version}",
       "paymentMode": {
         "test": "Test payments",
-        "live": "Live payments"
+        "live": "Live payments",
+        "manual": "No payment gateway",
+        "none": "Payments not set up"
       },
       "accountSecurity": "Account security",
       "language": "Language",
@@ -121,7 +123,7 @@
         "suspended": "Suspended",
         "closed": "Closed"
       },
-      "address": "Store address:",
+      "address": "Store address",
       "trialNote": "Your store is on a free trial, with everything in the Growth plan. Choose a plan in Settings → Plan when you are ready.",
       "guide": {
         "loading": "Loading the setup guide",
@@ -193,7 +195,9 @@
         "all": "All orders",
         "loading": "Loading recent orders",
         "empty": "Orders appear here as soon as the first one is placed.",
-        "failed": "The recent orders could not be loaded."
+        "failed": "The recent orders could not be loaded.",
+        "emptyTitle": "No orders yet",
+        "create": "Create order"
       }
     },
     "errors": {
@@ -503,10 +507,10 @@
         "readOnly": "You can view these settings. Changing them needs a role with access to settings.",
         "storeSection": "Store details",
         "storeSectionDescription": "The name appears in your storefront and emails.",
-        "handle": "Address",
+        "handle": "Store short name",
         "country": "Country",
         "currency": "Currency",
-        "fixedNote": "The address, country and currency were set when the store was created and cannot be changed.",
+        "fixedNote": "The short name, country and currency were set when the store was created and cannot be changed.",
         "contactSection": "Contact",
         "contactSectionDescription": "Where customers write to you.",
         "contactEmailHelp": "Customers’ replies to store emails go here.",
@@ -1578,7 +1582,8 @@
             "nameTaken": "This list has a view with this name."
           }
         }
-      }
+      },
+      "moreActions": "More"
     },
     "richText": {
       "toolbar": "Formatting",
@@ -3593,7 +3598,9 @@
         "appBlockOf": "{name} ({app})",
         "focalPoint": "Point to keep in sight",
         "focalPointAt": "{x} across, {y} down",
-        "focalPointHint": "Click the picture, or use the arrow keys. Where the picture is cropped, this point stays."
+        "focalPointHint": "Click the picture, or use the arrow keys. Where the picture is cropped, this point stays.",
+        "chooseLinkOf": "Choose link: {label}",
+        "changeLinkOf": "Change link: {label}"
       },
       "customize": "Customize",
       "published": "Changes published",
@@ -3720,7 +3727,11 @@
       "updatePrepared": "{name} is in your theme library",
       "updatePreparedDescription": "Look at it in the editor, then publish it. Shoppers keep seeing your theme until then.",
       "updateFailed": "The theme could not be updated",
-      "updateNotPossible": "Your design does not fit the new version. Nothing was changed. Ask the theme’s maker, or our support."
+      "updateNotPossible": "Your design does not fit the new version. Nothing was changed. Ask the theme’s maker, or our support.",
+      "pictureOf": "The look of {name}",
+      "versionOnly": "Version {version}",
+      "libraryEmpty": "No other themes yet",
+      "libraryEmptyDescription": "Add one to try another look. Shoppers see it only once you publish it."
     },
     "editor": {
       "exit": "Exit",
@@ -4652,7 +4663,9 @@
       },
       "charts": {
         "sales": "Sales by day",
-        "sessions": "Visits by day"
+        "sessions": "Visits by day",
+        "noSales": "No sales recorded yet",
+        "noSessions": "No visits recorded yet"
       },
       "chart": {
         "current": "This period",
@@ -6220,6 +6233,16 @@
         "createDiscount": "Create discount",
         "viewStore": "View store"
       }
+    },
+    "tags": {
+      "remove": "Remove tag {tag}"
+    },
+    "calendar": {
+      "placeholder": "1405/10/11",
+      "open": "Choose a date",
+      "time": "Time",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month"
     }
   },
   "email": {

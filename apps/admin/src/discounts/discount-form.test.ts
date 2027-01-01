@@ -26,7 +26,7 @@ describe('the discount form', () => {
     const values = discountValues(DISCOUNT, GERMAN);
     expect(values).toMatchObject({
       percent: '12,5',
-      minSubtotal: '50,00',
+      minSubtotal: '50',
       usageLimit: '100',
       startsAt: '2026-12-01T10:00',
       endsAt: '',

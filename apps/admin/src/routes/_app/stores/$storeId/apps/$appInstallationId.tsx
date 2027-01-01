@@ -1,4 +1,4 @@
-import { LoadingState, PageHeader, Skeleton } from '@sb/ui';
+import { LoadingState, Page, PageHeader, Skeleton } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { type JSX, useState } from 'react';
@@ -44,7 +44,7 @@ function OpenApp({ installationId }: { readonly installationId: string }): JSX.E
   if (page.isError) return <ListFailed error={page.error} retry={() => void page.refetch()} />;
   const { embedUrl, name } = page.data;
   return (
-    <div className="flex flex-1 flex-col gap-4">
+    <Page>
       <PageHeader
         title={title === null || title.trim() === '' ? name : title}
         description={t('pageOf', { name, host: new URL(embedUrl).host })}
@@ -57,6 +57,6 @@ function OpenApp({ installationId }: { readonly installationId: string }): JSX.E
         embedUrl={embedUrl}
         onTitle={setTitle}
       />
-    </div>
+    </Page>
   );
 }

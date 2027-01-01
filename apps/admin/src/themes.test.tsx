@@ -20,7 +20,9 @@ describe('Online store → Themes (P3.6.4)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Base' })).toBeTruthy();
     const current = screen.getByRole('region', { name: 'Base' });
-    expect(within(current).getByText('Base 1.2.0')).toBeTruthy();
+    // The theme keeps its own name: it is said once.
+    expect(within(current).getByText('Version 1.2.0')).toBeTruthy();
+    expect(within(current).getByRole('img', { name: 'The look of Base' })).toBeTruthy();
     expect(within(current).getByText('Published')).toBeTruthy();
     const library = screen.getByRole('region', { name: 'Theme library' });
     expect(within(library).getByText('Base (winter)')).toBeTruthy();

@@ -72,7 +72,7 @@ test('sets up shipping and taxes; the cart says that tax is included', async ({
   await expectAccessible(page);
   await rate.getByRole('button', { name: 'Save rate' }).click();
   const rates = page.getByRole('table', { name: 'Rates of North America' });
-  await expect(rates.getByText(/^Orders from .*50\.00$/)).toBeVisible();
+  await expect(rates.getByText(/^Orders from 50\s[A-Z]{3}$/u)).toBeVisible();
   await expect(rates.getByText('Free', { exact: true })).toBeVisible();
   await expectAccessible(page);
 

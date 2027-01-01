@@ -15,7 +15,16 @@ export interface FormatterOptions {
   readonly locale: string;
   /** An IANA time zone, normally the store's (NFR-I18N-03). */
   readonly timeZone: string;
+  /**
+   * How amounts are written: `locale` as the language does for shoppers (`$1,234.50`); `unit-last` as
+   * the admin does, the same for every currency: the number, then its unit (`2,850,000 IRR`), without
+   * the fraction of a whole amount.
+   */
+  readonly amounts?: 'locale' | 'unit-last';
 }
+
+/** Currencies whose fraction exists on paper only: nobody prices, pays or reads a part of a rial. */
+const WITHOUT_FRACTION: ReadonlySet<string> = new Set(['IRR']);
 
 export interface Formatters {
   readonly locale: string;
@@ -24,6 +33,8 @@ export interface Formatters {
   money(value: Money): string;
   /** The same for a price list: without the fraction of a whole amount, `$49` for `$49.00`. */
   price(value: Money): string;
+  /** An amount shortened for the axis of a chart: `1.5M`, and its unit is said elsewhere. */
+  shortMoney(value: Money): string;
   number(value: number, options?: NumberOptions): string;
   /** The calendar date of an instant in the time zone. */
   date(value: Date, style?: DateStyle): string;
@@ -37,7 +48,11 @@ export interface Formatters {
  *
  * @throws {RangeError} when the locale or the time zone is invalid.
  */
-export function createFormatters({ locale, timeZone }: FormatterOptions): Formatters {
+export function createFormatters({
+  locale,
+  timeZone,
+  amounts = 'locale',
+}: FormatterOptions): Formatters {
   // Fail on a bad locale or time zone now rather than at the first date displayed.
   new Intl.DateTimeFormat(locale, { timeZone });
 
@@ -81,16 +96,46 @@ export function createFormatters({ locale, timeZone }: FormatterOptions): Format
   const written = ({ amount, currency }: Money, zeros: 'auto' | 'stripIfInteger'): string =>
     currencyFormat(currency, zeros).format(toDecimalString(amount, currencyExponent(currency)));
 
+  const unitLast = ({ amount, currency }: Money): string => {
+    const exponent = currencyExponent(currency);
+    const fraction = WITHOUT_FRACTION.has(currency) ? 0 : exponent;
+    const number = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: fraction,
+      maximumFractionDigits: fraction,
+      trailingZeroDisplay: 'stripIfInteger',
+      // An amount that rounds to nothing is nothing, not "-0".
+      signDisplay: 'negative',
+    }).format(toDecimalString(amount, exponent));
+    return `${number}\u00a0${currencyUnitOf(currency, locale)}`;
+  };
+  const isUnitLast = amounts === 'unit-last';
+
   return Object.freeze({
     locale,
     timeZone,
-    money: (value: Money) => written(value, 'auto'),
-    price: (value: Money) => written(value, 'stripIfInteger'),
+    money: (value: Money) => (isUnitLast ? unitLast(value) : written(value, 'auto')),
+    price: (value: Money) => (isUnitLast ? unitLast(value) : written(value, 'stripIfInteger')),
+    shortMoney: ({ amount, currency }: Money) =>
+      new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(
+        toDecimalString(amount, currencyExponent(currency)),
+      ),
     number: (value: number, options?: NumberOptions) =>
       new Intl.NumberFormat(locale, options).format(value),
     date: (value: Date, style: DateStyle = 'medium') => dateFormat(style, false).format(value),
     dateTime: (value: Date, style: DateStyle = 'medium') => dateFormat(style, true).format(value),
   });
+}
+
+/**
+ * What stands after an amount: the currency's code, or in Persian the word or sign people use for it,
+ * such as `ریال`.
+ */
+export function currencyUnitOf(currency: CurrencyCode, locale: string): string {
+  if (new Intl.Locale(locale).language !== 'fa') return currency;
+  const sign = new Intl.NumberFormat(locale, { style: 'currency', currency })
+    .formatToParts(0)
+    .find(({ type }) => type === 'currency');
+  return sign?.value ?? currency;
 }
 
 /**

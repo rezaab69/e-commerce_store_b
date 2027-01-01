@@ -1,4 +1,4 @@
-import { Badge, type BadgeTone, Button, PageHeader, Skeleton } from '@sb/ui';
+import { Badge, type BadgeTone, Button, Page, PageHeader, Skeleton } from '@sb/ui';
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { ExternalLinkIcon } from 'lucide-react';
@@ -42,7 +42,7 @@ function HomePage(): JSX.Element {
   const { data: me } = useSuspenseQuery(meQuery(api));
   const details = useQuery(storeQuery(api, store.id));
   return (
-    <div className="flex flex-col gap-6">
+    <Page>
       <PageHeader
         title={t('title')}
         description={t('welcome', { name: me.user.name })}
@@ -66,7 +66,7 @@ function HomePage(): JSX.Element {
         <section
           aria-labelledby="home-store"
           aria-busy={details.isPending}
-          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-5 shadow-sm max-xl:row-start-1"
+          className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6 max-xl:row-start-1"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="home-store" className="min-w-0 text-base font-semibold break-words">
@@ -91,7 +91,7 @@ function HomePage(): JSX.Element {
           ) : null}
         </section>
       </div>
-    </div>
+    </Page>
   );
 }
 

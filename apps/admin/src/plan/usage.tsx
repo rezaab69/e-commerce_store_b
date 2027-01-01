@@ -98,7 +98,7 @@ function UsageMeterRow({ meter }: { readonly meter: Meter }): JSX.Element {
 
 export function UsageMeters({ meters }: { readonly meters: readonly Meter[] }): JSX.Element {
   return (
-    <ul className="flex flex-col gap-5">
+    <ul className="flex flex-col gap-6">
       {meters.map((meter) => (
         <UsageMeterRow key={meter.entitlement} meter={meter} />
       ))}
