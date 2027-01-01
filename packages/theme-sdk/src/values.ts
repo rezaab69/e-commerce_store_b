@@ -130,7 +130,7 @@ function checkVideoUrl(value: unknown): ValueProblem | null {
     : { code: 'host_not_allowed' };
 }
 
-function checkImage(value: unknown): ValueProblem | null {
+export function checkImage(value: unknown): ValueProblem | null {
   if (!isRecord(value)) return { code: 'invalid_type' };
   const extra = unknownKeys(value, ['mediaId', 'alt', 'focalPoint']);
   if (extra !== null) return extra;

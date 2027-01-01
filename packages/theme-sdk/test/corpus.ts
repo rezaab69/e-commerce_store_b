@@ -122,6 +122,24 @@ export const VALID: readonly ValidCase[] = [
     document: doc({ notes: { type: 'rich-text' } }),
   },
   {
+    name: 'sections and blocks with a style of their own, and locked ones (ADR-031)',
+    key: 'index',
+    document: doc({
+      hero: {
+        type: 'hero',
+        locked: true,
+        style: {
+          base: { paddingBlockStart: '24px', color: 'theme:accent' },
+          mobile: { hidden: true },
+          parts: { '@headings': { hover: { opacity: 50 } } },
+          animation: { name: 'fade' },
+        },
+        blocks: { title: { type: 'heading', locked: false, style: { css: 'color: red' } } },
+        blockOrder: ['title'],
+      },
+    }),
+  },
+  {
     name: 'exactly the per-template maximum of a section',
     key: 'index',
     document: doc(
@@ -387,6 +405,24 @@ export const INVALID: readonly InvalidCase[] = [
       { path: '/sections/a/settings/related', code: 'too_many', params: { maximum: 4 } },
       { path: '/sections/b/type', code: 'section_not_allowed', params: { type: 'rich-text' } },
       { path: '/sections/b/settings/collections/1', code: 'duplicate' },
+    ],
+  },
+  {
+    name: 'styles with values that are not allowed',
+    key: 'index',
+    document: doc({
+      a: {
+        type: 'hero',
+        style: { base: { gap: '900px', color: 'theme:scheme' }, css: '}' },
+        blocks: { t: { type: 'heading', style: { hover: { position: 'fixed' } } } },
+        blockOrder: ['t'],
+      },
+    }),
+    issues: [
+      { path: '/sections/a/style/base/gap', code: 'too_big', params: { maximum: 300 } },
+      { path: '/sections/a/style/base/color', code: 'not_an_option' },
+      { path: '/sections/a/style/css', code: 'invalid_format' },
+      { path: '/sections/a/blocks/t/style/hover/position', code: 'unknown_key' },
     ],
   },
   {

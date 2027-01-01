@@ -24,6 +24,9 @@ export interface LiveValues {
   patch(change: Patch): void;
   /** Shows new values of the theme's settings that its styles read. */
   setThemeVars(settings: Readonly<Record<string, unknown>>): void;
+  /** Leaves the page to what is typed in it until `resume`; what is set meanwhile shows then. */
+  pause(): void;
+  resume(): void;
   /** The page is about to be rendered again with everything shown so far. */
   refreshing(): void;
   /** It has been. */
@@ -64,6 +67,7 @@ export function createLiveValues({ view, schema, targetOf }: LiveValuesOptions):
   let sheet: HTMLStyleElement | null = null;
   let turn = 0;
   let refreshTurn = 0;
+  let paused = false;
 
   /** The value held for `setting` of the element or block that `element` is in. */
   const heldFor = (element: Element, setting: string): Patch | null => {
@@ -129,6 +133,7 @@ export function createLiveValues({ view, schema, targetOf }: LiveValuesOptions):
   };
 
   const show = () => {
+    if (paused) return;
     absorb(changed.takeRecords());
     for (const element of document.querySelectorAll(`[${CONTENT}]`)) showContent(element);
     for (const element of document.querySelectorAll(`[${ATTRIBUTES}]`)) showAttributes(element);
@@ -138,6 +143,7 @@ export function createLiveValues({ view, schema, targetOf }: LiveValuesOptions):
 
   // Runs before the browser paints what React changed.
   const changed = new view.MutationObserver((records) => {
+    if (paused) return;
     if (patches.size === 0 && contents.size === 0 && attributes.size === 0) return;
     absorb(records);
     show();
@@ -186,6 +192,15 @@ export function createLiveValues({ view, schema, targetOf }: LiveValuesOptions):
           variables.set(variableName(key), { value: value ?? 'initial', turn });
       }
       showVariables();
+    },
+    pause() {
+      paused = true;
+    },
+    resume() {
+      // What was typed is no change of React's.
+      changed.takeRecords();
+      paused = false;
+      show();
     },
     refreshing() {
       refreshTurn = turn;

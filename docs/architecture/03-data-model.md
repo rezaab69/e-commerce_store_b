@@ -108,7 +108,7 @@ ALTER TABLE tenant.product_variants
 | Visit to a store's admin | `imp` | Abuse report | `abr` | Announcement | `ann` |
 | Installation of an app | `apin` | Theme submission | `tsub` | App submission | `asub` |
 | Passkey | `pky` | Batch of discount codes | `dcb` | Payment dispute | `pdp` |
-| Saved view of a list | `view` | | | | |
+| Saved view of a list | `view` | Saved section | `ssec` | | |
 
 ## 3. Control plane (`platform` schema)
 
@@ -301,8 +301,9 @@ erDiagram
 | --- | --- | --- |
 | `theme_instances` | `theme_id`, `theme_major`, `name`, `role` (`published`, `draft`), `working_copy_of`, `settings jsonb`, `custom_css` (unused since P5-WP5, where it became a setting; a later release drops it), `version` | At most one `published` instance per store (partial unique index); provisioning gives every store one (P3-WP2). `working_copy_of` links an editor working copy to the instance it edits — at most one per instance (partial unique `(store_id, working_copy_of)`), always a `draft`, deleted with its instance. Publishing copies the working copy over its instance, or swaps the `published` role, in one transaction; every publish locks the store's published row first. Index `(store_id, created_at, id)` for the library |
 | `theme_templates` | `theme_instance_id`, `key` (for example `index`, `product`, `product.sale`, `group.header`, `group.footer`), `document jsonb`, `version` | Unique `(store_id, theme_instance_id, key)`. Documents are validated against the theme manifest on write, and their rich text sanitized. A working copy starts with its instance's templates and versions; publishing it gives a changed template of the instance a new version and keeps the version of one that did not change |
-| `theme_revisions` | `theme_instance_id`, `kind` (`publish`, `autosave`, `manual`), `label`, `snapshot jsonb`, `created_by` | Snapshot of settings and all templates, deleted with its instance. `autosave` is unpublished work that a restore replaced (P5-WP4); `manual` is not written yet |
+| `theme_revisions` | `theme_instance_id`, `kind` (`publish`, `autosave`, `manual`), `label`, `snapshot jsonb`, `created_by` | Snapshot of settings and all templates, deleted with its instance. `autosave` is unpublished work that a restore replaced (P5-WP4); `manual` is a version somebody named (THM-019), at most 100 for a theme, and publishing never removes it |
 | `preview_links` | `theme_instance_id`, `token_hash`, `created_by`, `expires_at`, `revoked_at` | Unique `(store_id, token_hash)`; the token itself is never stored. Deleted with its instance. Expired and revoked ones are deleted when the theme gets its next link (P5-WP4) |
+| `saved_sections` | `name`, `theme_slug`, `sections jsonb`, `created_by` | Sections kept to be used again (THM-018, P5-WP11): one, or up to 25 in their order, 200,000 characters at most. Unique `(store_id, lower(name))`, at most 100 for a store. They belong to the store and survive the theme; `theme_slug` says which theme's sections they are |
 | `menus` | `handle`, `title` | Unique `(store_id, handle)`. `main-menu` and `footer` are created at provisioning |
 | `menu_items` | `menu_id`, `parent_id`, `position`, `title`, `link_type`, `link_id`, `url` | Depth limited to three |
 | `pages` | `title`, `handle` (citext), `body_html`, `template_suffix`, `seo_title`, `seo_description`, `published_at`, `version` | Unique `(store_id, handle)`. `published_at` alone says whether shoppers see it: null is hidden, a later moment scheduled (P5-WP6) |

@@ -1,9 +1,38 @@
-import { css, defineSection, editable, editableAttributes, Link, s } from '@sb/theme-sdk';
+import {
+  css,
+  defineSection,
+  editable,
+  editableAttributes,
+  Link,
+  type ProductSort,
+  s,
+} from '@sb/theme-sdk';
 
 import { ArrowIcon } from '../components/icons.tsx';
 import { forGrid } from '../components/product-card.tsx';
+import { ProductDisplay, productDisplay, productLayout } from '../components/product-display.tsx';
 import { colorScheme, columns } from '../settings.ts';
 import { t } from '../text.ts';
+
+/** The merchant's words for the sorts a shopper knows; `collection` is the collection's own order. */
+const SORTS = {
+  collection: null,
+  newest: '-createdAt',
+  'price-up': 'price',
+  'price-down': '-price',
+  title: 'title',
+} as const satisfies Readonly<Record<string, ProductSort | null>>;
+
+/** Everything of a collection, on its first page. */
+const EVERYTHING = {
+  available: null,
+  vendors: [],
+  productTypes: [],
+  tags: [],
+  options: [],
+  price: { min: null, max: null },
+  cursor: null,
+} as const;
 
 /** Products of a collection the merchant picks; nothing until one is picked. */
 export const featuredCollectionWith = forGrid((ProductGrid) =>
@@ -16,12 +45,25 @@ export const featuredCollectionWith = forGrid((ProductGrid) =>
       heading: s.text({ label: 'settings.heading', maxLength: 120 }),
       collection: s.collection({ label: 'settings.collection' }),
       count: s.range({ label: 'settings.productCount', min: 2, max: 12, step: 1, default: 4 }),
+      sort: s.select({
+        label: 'productDisplay.sort',
+        options: [
+          { value: 'collection', label: 'productDisplay.sorts.collection' },
+          { value: 'newest', label: 'productDisplay.sorts.newest' },
+          { value: 'price-up', label: 'productDisplay.sorts.price_up' },
+          { value: 'price-down', label: 'productDisplay.sorts.price_down' },
+          { value: 'title', label: 'productDisplay.sorts.title' },
+        ],
+        default: 'collection',
+      }),
+      layout: productLayout,
       columns: columns('4'),
       showVendor: s.checkbox({ label: 'settings.showVendor' }),
       showViewAll: s.checkbox({
         label: 'sections.featuredCollection.settings.showViewAll',
         default: true,
       }),
+      ...productDisplay,
       colorScheme: colorScheme(),
     },
     presets: [
@@ -30,12 +72,22 @@ export const featuredCollectionWith = forGrid((ProductGrid) =>
         name: 'presets.newArrivals',
         settings: { heading: 'placeholders.newArrivals', count: 8, columns: '4', showVendor: true },
       },
+      {
+        name: 'presets.collectionCarousel',
+        settings: { count: 10, layout: 'carousel', imageShape: 'portrait' },
+      },
     ],
     async loader({ settings, storefront }) {
       if (settings.collection === null) return null;
+      const { collection: id, count: limit } = settings;
+      const sort = SORTS[settings.sort];
       const [collection, products] = await Promise.all([
-        storefront.collections.get({ id: settings.collection }),
-        storefront.collections.products(settings.collection, { limit: settings.count }),
+        storefront.collections.get({ id }),
+        sort === null
+          ? storefront.collections.products(id, { limit })
+          : storefront.collections
+              .listing(id, { ...EVERYTHING, sort }, { limit, facets: false })
+              .then((page) => page?.products ?? []),
       ]);
       return collection === null ? null : { collection, products };
     },
@@ -60,11 +112,13 @@ export const featuredCollectionWith = forGrid((ProductGrid) =>
                 </Link>
               ) : null}
             </div>
-            <ProductGrid
-              products={data.products}
-              columns={settings.columns}
-              showVendor={settings.showVendor}
-            />
+            <ProductDisplay settings={settings}>
+              <ProductGrid
+                products={data.products}
+                columns={settings.columns}
+                showVendor={settings.showVendor}
+              />
+            </ProductDisplay>
           </div>
         </section>
       ),

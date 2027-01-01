@@ -1,6 +1,7 @@
 import { defineSection, editable, editableAttributes, s } from '@sb/theme-sdk';
 
 import { forGrid } from '../components/product-card.tsx';
+import { ProductDisplay, productDisplay, productLayout } from '../components/product-display.tsx';
 import { colorScheme, columns } from '../settings.ts';
 import { t } from '../text.ts';
 
@@ -15,7 +16,9 @@ export const productRecommendationsWith = forGrid((ProductGrid) =>
     settings: {
       heading: s.text({ label: 'settings.heading', maxLength: 120 }),
       count: s.range({ label: 'settings.productCount', min: 2, max: 12, step: 1, default: 4 }),
+      layout: productLayout,
       columns: columns('4'),
+      ...productDisplay,
       colorScheme: colorScheme(),
     },
     presets: [{ name: 'sections.productRecommendations.name' }],
@@ -34,7 +37,9 @@ export const productRecommendationsWith = forGrid((ProductGrid) =>
             <div className="section__header">
               <h2 {...editable('heading')}>{settings.heading ?? t('product.recommendations')}</h2>
             </div>
-            <ProductGrid products={data} columns={settings.columns} />
+            <ProductDisplay settings={settings}>
+              <ProductGrid products={data} columns={settings.columns} />
+            </ProductDisplay>
           </div>
         </section>
       ),

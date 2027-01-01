@@ -5,7 +5,8 @@ import type { StorefrontImage } from '../data/types.ts';
 import type { ImageValue, LinkValue, ResolvedLink, SettingDescriptor } from '../settings.ts';
 import { type SourceData, sourceKeyOf, valueOfSource } from '../sources.ts';
 import { checkValue, type ValueContext } from '../values.ts';
-import type { SettingsManifest, ThemeManifest } from './manifest.ts';
+import { type InstanceStyle, shownStyle, styleImages } from './element-style.ts';
+import { type SettingsManifest, styleContextOf, type ThemeManifest } from './manifest.ts';
 import type { TemplateDocument } from './template.ts';
 
 /** What the runtime looked up for a document's images and resource links. */
@@ -103,16 +104,25 @@ export function resolveSettings(
   return Object.freeze(resolved);
 }
 
+/** The own style of an instance as a page shows it (ADR-031). */
+export interface ResolvedStyle {
+  readonly rules: InstanceStyle;
+  /** The library images it names, those that were found. */
+  readonly images: readonly StorefrontImage[];
+}
+
 export interface ResolvedBlock {
   readonly id: string;
   readonly type: string;
   readonly settings: Readonly<Record<string, unknown>>;
+  readonly style?: ResolvedStyle;
 }
 
 export interface ResolvedSection {
   readonly id: string;
   readonly type: string;
   readonly settings: Readonly<Record<string, unknown>>;
+  readonly style?: ResolvedStyle;
   readonly blocks: readonly ResolvedBlock[];
 }
 
@@ -143,6 +153,15 @@ export function resolveTemplate(
     colorSchemes: manifest.colorSchemes,
     sources: references.sources !== undefined,
   };
+  const styles = styleContextOf(manifest);
+  const styleOf = (stored: unknown): { readonly style?: ResolvedStyle } => {
+    const rules = shownStyle(stored, styles);
+    if (rules === null) return {};
+    const images = styleImages(rules).flatMap(
+      ({ mediaId }) => references.images.get(mediaId) ?? [],
+    );
+    return { style: { rules, images } };
+  };
   const sections: ResolvedSection[] = [];
   const skipped: SkippedInstance[] = [];
   for (const id of new Set(document.order)) {
@@ -170,12 +189,14 @@ export function resolveTemplate(
         id: blockId,
         type: block.type,
         settings: resolveSettings(blockDefinition.settings, block.settings, references, context),
+        ...styleOf(block.style),
       });
     }
     sections.push({
       id,
       type: section.type,
       settings: resolveSettings(definition.settings, section.settings, references, context),
+      ...styleOf(section.style),
       blocks,
     });
   }
@@ -223,15 +244,22 @@ export function referencesOf(
   const context: ValueContext = { colorSchemes: manifest.colorSchemes };
   const mediaIds = new Set<string>();
   const links = new Map<string, Extract<LinkValue, { readonly id: string }>>();
+  const styles = styleContextOf(manifest);
+  const collectStyle = (stored: unknown) => {
+    const rules = shownStyle(stored, styles);
+    if (rules !== null) for (const { mediaId } of styleImages(rules)) mediaIds.add(mediaId);
+  };
   collect(manifest.settings, settings, context, mediaIds, links);
   for (const section of templates.flatMap((document) => Object.values(document.sections))) {
     const definition = manifest.sections[section.type];
     if (definition === undefined) continue;
     collect(definition.settings, section.settings, context, mediaIds, links);
+    collectStyle(section.style);
     for (const block of Object.values(section.blocks ?? {})) {
       const blockDefinition = manifest.blocks[block.type];
       if (blockDefinition !== undefined) {
         collect(blockDefinition.settings, block.settings, context, mediaIds, links);
+        collectStyle(block.style);
       }
     }
   }

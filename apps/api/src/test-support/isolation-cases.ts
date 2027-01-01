@@ -83,6 +83,7 @@ const FIXTURE_IDENTIFIERS = [
   'fulfillmentId',
   'disputeId',
   'savedViewId',
+  'savedSectionId',
   'orderToken',
   'returnUrl',
   'type',

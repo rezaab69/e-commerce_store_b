@@ -4,7 +4,6 @@
 // when text would be hard to read (P5.3.1, P5.3.2). Controlled: it shows `values` and reports each
 // change, so that the theme settings page (P3.6.4) and the theme editor's inspector share it.
 import {
-  FONT_CATALOG,
   type MenuLink,
   SETTING_ALIGNMENTS,
   SETTING_SPACINGS,
@@ -35,7 +34,6 @@ import { useTranslations } from 'use-intl';
 import {
   type AdminApi,
   appInstallationsQuery,
-  type Media,
   menusQuery,
   type MetafieldDefinition,
 } from '../api.ts';
@@ -44,9 +42,10 @@ import { ProductPicker } from '../catalog/product-picker.tsx';
 import { useRichTextLabels } from '../catalog/rich-text-labels.ts';
 import { ContentPicker } from '../content/content-picker.tsx';
 import { LinkDialog, linkKey, useDescribeLink, useLinkTitles } from '../content/links.tsx';
-import { MediaPicker } from '../media/media-picker.tsx';
 import { useFormattersOf } from '../stores/use-store-formatters.ts';
+import { useFontOptions } from './font-options.ts';
 import { ConnectedSource, SourceMenu, sourcesFor } from './custom-data-source.tsx';
+import { ImageField } from './image-field.tsx';
 import {
   baselineOf,
   contrastProblems,
@@ -196,10 +195,6 @@ export function SettingsForm({
 
 function isLink(value: unknown): value is MenuLink {
   return typeof value === 'object' && value !== null && 'type' in value;
-}
-
-function isImage(value: unknown): value is { readonly mediaId: string; readonly alt?: string } {
-  return typeof value === 'object' && value !== null && 'mediaId' in value;
 }
 
 function stringsOf(value: unknown): string[] {
@@ -375,6 +370,7 @@ function SettingControl(props: FieldProps): JSX.Element {
   const { descriptor, value, onChange, error, disabled, context, warnings } = props;
   const t = useTranslations('admin.themes.settingsForm');
   const richTextLabels = useRichTextLabels();
+  const fontOptions = useFontOptions();
   const id = `setting-${props.name}-${useId()}`;
   const label = labelOf(context.messages, descriptor.label);
   const info = descriptor.info === undefined ? null : labelOf(context.messages, descriptor.info);
@@ -595,20 +591,7 @@ function SettingControl(props: FieldProps): JSX.Element {
     case 'font':
       // The curated catalog (P3.8.5): a family's own name, the system stacks' in words.
       return field(
-        <ChoiceSelect
-          {...aria}
-          value={text}
-          options={FONT_CATALOG.map((font) => ({
-            value: font.id,
-            label:
-              font.id === 'system-sans'
-                ? t('systemSans')
-                : font.id === 'system-serif'
-                  ? t('systemSerif')
-                  : font.name,
-          }))}
-          onChange={onChange}
-        />,
+        <ChoiceSelect {...aria} value={text} options={fontOptions} onChange={onChange} />,
       );
     case 'video_url':
       return field(
@@ -625,7 +608,19 @@ function SettingControl(props: FieldProps): JSX.Element {
         />,
       );
     case 'image':
-      return field(<ImageSetting {...props} id={id} label={label} />, 'legend');
+      return field(
+        <ImageField
+          api={context.api}
+          storeId={context.storeId}
+          canUpload={context.canUpload}
+          value={value}
+          onChange={onChange}
+          disabled={disabled}
+          id={id}
+          label={label}
+        />,
+        'legend',
+      );
     case 'link':
       return field(<LinkSetting {...props} label={label} />, 'legend');
     case 'product':
@@ -741,105 +736,6 @@ function Segmented({
           {option.label}
         </label>
       ))}
-    </div>
-  );
-}
-
-function ImageSetting({
-  value,
-  onChange,
-  disabled,
-  context,
-  id,
-  label,
-}: FieldProps & { readonly id: string; readonly label: string }): JSX.Element {
-  const t = useTranslations('admin.themes.settingsForm');
-  const [picking, setPicking] = useState(false);
-  const [known, setKnown] = useState<Media | null>(null);
-  const image = isImage(value) ? value : null;
-  const media = useQuery({
-    queryKey: ['stores', context.storeId, 'media', image?.mediaId ?? ''] as const,
-    queryFn: ({ signal }) =>
-      context.api.getMedia(
-        { params: { storeId: context.storeId, mediaId: image?.mediaId ?? '' } },
-        { signal },
-      ),
-    enabled: image !== null && known?.id !== image.mediaId,
-  });
-  const shown = image === null ? null : known?.id === image.mediaId ? known : media.data;
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="flex size-20 items-center justify-center overflow-hidden rounded-md border border-border bg-surface-sunken">
-          {shown?.image ? (
-            <img src={shown.image.thumbnailUrl} alt="" className="size-full object-cover" />
-          ) : (
-            <span className="text-xs text-fg-muted">{image === null ? t('noImage') : '…'}</span>
-          )}
-        </span>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={disabled}
-            onClick={() => {
-              setPicking(true);
-            }}
-          >
-            {image === null ? t('chooseImage') : t('replaceImage')}
-          </Button>
-          {image === null ? null : (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={disabled}
-              aria-label={t('removeOf', { label })}
-              onClick={() => {
-                onChange(null);
-              }}
-            >
-              {t('remove')}
-            </Button>
-          )}
-        </div>
-      </div>
-      {image === null ? null : (
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${id}-alt`}>{t('alt')}</Label>
-          <Input
-            id={`${id}-alt`}
-            value={image.alt ?? ''}
-            maxLength={512}
-            disabled={disabled}
-            placeholder={shown?.alt ?? ''}
-            onChange={(event) => {
-              const alt = event.target.value;
-              // Keeps the focal point and anything else the image holds.
-              const rest = Object.fromEntries(
-                Object.entries(image).filter(([field]) => field !== 'alt'),
-              );
-              onChange(alt === '' ? rest : { ...rest, alt });
-            }}
-          />
-        </div>
-      )}
-      <MediaPicker
-        api={context.api}
-        storeId={context.storeId}
-        open={picking}
-        onOpenChange={setPicking}
-        multiple={false}
-        title={t('chooseImage')}
-        confirmLabel={() => t('useImage')}
-        initialSelected={image === null ? [] : [image.mediaId]}
-        canUpload={context.canUpload}
-        onConfirm={([mediaId], media) => {
-          setPicking(false);
-          if (mediaId === undefined) return;
-          setKnown(media.get(mediaId) ?? null);
-          onChange({ mediaId });
-        }}
-      />
     </div>
   );
 }

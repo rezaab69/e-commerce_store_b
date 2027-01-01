@@ -35,7 +35,8 @@ const NOT_EDITABLE: EditableAttributes = Object.freeze({});
  * the setting's key as `setting`.
  */
 export function editable(setting: string): EditableAttributes {
-  return renderContext().mode === 'draft' ? { 'data-sb-setting': setting } : NOT_EDITABLE;
+  const { mode, marksSettings } = renderContext();
+  return mode === 'draft' || marksSettings === true ? { 'data-sb-setting': setting } : NOT_EDITABLE;
 }
 
 /**
@@ -63,20 +64,33 @@ export interface SectionFrameProps {
   readonly type: string;
   /** The template or section group it is in; given in draft mode only, for the editor. */
   readonly template?: string | undefined;
+  /** What its own style names it by (`styleKey`), when it has one or may get one. */
+  readonly styleKey?: string | undefined;
   readonly children: ReactNode;
 }
 
 /** The element around a rendered section. */
-export function SectionFrame({ id, type, template, children }: SectionFrameProps): JSX.Element {
+export function SectionFrame({
+  id,
+  type,
+  template,
+  styleKey,
+  children,
+}: SectionFrameProps): JSX.Element {
   return (
-    <div data-sb-section-id={id} data-sb-section-type={type} data-sb-template={template}>
+    <div
+      data-sb-section-id={id}
+      data-sb-section-type={type}
+      data-sb-template={template}
+      data-sb-style={styleKey}
+    >
       {children}
     </div>
   );
 }
 
 /** The elements a block may be rendered as. */
-export type BlockElement = 'div' | 'li' | 'article' | 'p' | 'span' | 'figure';
+export type BlockElement = 'div' | 'li' | 'article' | 'p' | 'span' | 'figure' | 'tr';
 
 export interface BlockProps {
   readonly block: { readonly attributes: BlockAttributes };

@@ -170,9 +170,10 @@ export function setRenderContext(
   settings: Readonly<Record<string, unknown>>,
   previewToken: string | null,
   page: AppPage,
+  marksSettings: boolean,
 ): void {
-  assignRenderContext(
-    renderContextFor(snapshot.definition, {
+  assignRenderContext({
+    ...renderContextFor(snapshot.definition, {
       storeName: snapshot.store.name,
       customerAccounts: snapshot.store.customerAccounts ?? false,
       policies: snapshot.store.policies ?? [],
@@ -183,7 +184,8 @@ export function setRenderContext(
       currency: storeCurrency(snapshot.store.currencyCode),
       previewToken,
     }),
-  );
+    marksSettings,
+  });
 }
 
 /**

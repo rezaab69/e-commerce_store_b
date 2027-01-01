@@ -62,6 +62,38 @@ const home: TemplateDocument = {
   order: ['hero', 'old', 'off', 'ghost', 'notes', 'featured', 'hero'],
 };
 
+describe('the style of an element (ADR-031)', () => {
+  const styled: TemplateDocument = {
+    schemaVersion: 1,
+    sections: {
+      hero: {
+        type: 'hero',
+        style: {
+          base: { gap: '4px', color: 'theme:gone', backgroundImage: { mediaId: IDS.media } },
+        },
+        blocks: { title: { type: 'heading', style: { base: { gap: 'wide' } } } },
+        blockOrder: ['title'],
+      },
+      featured: { type: 'featured-collection' },
+    },
+    order: ['hero', 'featured'],
+  };
+
+  it('comes with the images it names, without what is not valid', () => {
+    const { sections } = resolveTemplate(styled, manifest, REFERENCES);
+    expect(sections[0]?.style).toEqual({
+      rules: { base: { gap: '4px', backgroundImage: { mediaId: IDS.media } } },
+      images: [IMAGE],
+    });
+    expect(sections[0]?.blocks[0]).not.toHaveProperty('style');
+    expect(sections[1]).not.toHaveProperty('style');
+  });
+
+  it('names its images for the page to look up', () => {
+    expect(referencesOf(manifest, { templates: [styled] }).mediaIds).toEqual([IDS.media]);
+  });
+});
+
 describe('resolveTemplate', () => {
   const resolved = resolveTemplate(home, manifest, REFERENCES);
 

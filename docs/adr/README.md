@@ -58,6 +58,7 @@ The decisions made at the inception of the project are recorded together in [000
 | [ADR-028](0028-partner-themes-are-reviewed-and-built-in.md) | Partner themes are reviewed as source and built into the platform | Accepted |
 | [ADR-029](0029-listed-apps-are-limited-to-what-was-reviewed.md) | A listed app gets no more than what was reviewed | Accepted |
 | [ADR-030](0030-apps-reach-a-storefront-through-frames.md) | What an app adds to a storefront runs in a frame of its own | Accepted |
+| [ADR-031](0031-elements-have-a-look-of-their-own.md) | What a merchant sets on one element belongs to the platform, not to the theme | Accepted |
 
 Decisions already scheduled for the future:
 

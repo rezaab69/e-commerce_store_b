@@ -818,6 +818,23 @@ export type ThemeRevisionList = {
   readonly page: PageInfo;
 };
 
+export type CreateThemeRevisionRequest = {
+  readonly label: string;
+};
+
+/** A state of a theme, kept. */
+export type ThemeRevision = {
+  readonly id: string;
+  /** `publish`: the theme as it was published. `autosave`: unpublished changes that restoring another revision replaced. `manual`: a version saved under a name, its `label`. */
+  readonly kind: 'publish' | 'autosave' | 'manual';
+  readonly label: string | null;
+  /** The member of staff; `null` for the platform. */
+  readonly createdBy: {
+    readonly name: string | null;
+  } | null;
+  readonly createdAt: string;
+};
+
 /** The theme’s valid links, newest first. */
 export type PreviewLinkList = {
   readonly data: readonly PreviewLink[];
@@ -1697,6 +1714,32 @@ export type SavedView = {
   /** Whether the caller may delete it. */
   readonly deletable: boolean;
   readonly createdAt: string;
+};
+
+export type SavedSectionList = {
+  readonly data: readonly SavedSection[];
+};
+
+export type CreateSavedSectionRequest = {
+  readonly name: string;
+  readonly themeSlug: string;
+  /** Sections as a template document holds them (`type`, `settings`, `style`, `blocks`, `blockOrder`), in order. They are checked against a theme when they are put into it. */
+  readonly sections: readonly { readonly [name: string]: unknown }[];
+};
+
+/** Sections kept to be used again. */
+export type SavedSection = {
+  readonly id: string;
+  readonly name: string;
+  /** The theme they were made in. */
+  readonly themeSlug: string;
+  /** Sections as a template document holds them (`type`, `settings`, `style`, `blocks`, `blockOrder`), in order. They are checked against a theme when they are put into it. */
+  readonly sections: readonly { readonly [name: string]: unknown }[];
+  readonly createdAt: string;
+};
+
+export type RenameSavedSectionRequest = {
+  readonly name: string;
 };
 
 export type OrderSummary = {
@@ -3024,19 +3067,6 @@ export type ThemeTemplateSummary = {
 
 /** `{ schemaVersion, sections, order }`, validated against the theme’s manifest. */
 export type TemplateDocument = { readonly [name: string]: unknown };
-
-/** A state of a theme, kept. */
-export type ThemeRevision = {
-  readonly id: string;
-  /** `publish`: the theme as it was published. `autosave`: unpublished changes that restoring another revision replaced. */
-  readonly kind: 'publish' | 'autosave' | 'manual';
-  readonly label: string | null;
-  /** The member of staff; `null` for the platform. */
-  readonly createdBy: {
-    readonly name: string | null;
-  } | null;
-  readonly createdAt: string;
-};
 
 /** A link that shows a theme to who has it. */
 export type PreviewLink = {
@@ -4614,6 +4644,21 @@ export interface Operations {
     readonly response: ThemeRevisionList;
   };
   /**
+   * Save a version of a theme.
+   * Keeps the theme as it is now, its unpublished changes included, under a name, to be restored later. A theme has at most 100 saved versions: 409.
+   * Needs the permission `themes:write`.
+   */
+  readonly createThemeRevision: {
+    readonly request: {
+      readonly params: {
+        readonly themeId: string;
+      };
+      readonly body: CreateThemeRevisionRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: ThemeRevision;
+  };
+  /**
    * Restore a revision.
    * Makes the revision the theme’s unpublished state, to review and publish; shoppers see nothing of it before. The unpublished state it replaces is kept as an `autosave` revision.
    * Needs the permission `themes:write`.
@@ -5849,6 +5894,54 @@ export interface Operations {
     readonly response: undefined;
   };
   /**
+   * List the saved sections.
+   * All of them, by name.
+   * Needs the permission `themes:read`.
+   */
+  readonly listSavedSections: {
+    readonly request: { readonly params?: never };
+    readonly response: SavedSectionList;
+  };
+  /**
+   * Save sections to use again.
+   * One section, or several that belong together. 409 for a name that is taken, case aside, and beyond 100.
+   * Needs the permission `themes:write`.
+   */
+  readonly createSavedSection: {
+    readonly request: {
+      readonly body: CreateSavedSectionRequest;
+      readonly idempotencyKey?: string;
+    };
+    readonly response: SavedSection;
+  };
+  /**
+   * Rename a saved section.
+   * 409 for a name that is taken, case aside.
+   * Needs the permission `themes:write`.
+   */
+  readonly renameSavedSection: {
+    readonly request: {
+      readonly params: {
+        readonly savedSectionId: string;
+      };
+      readonly body: RenameSavedSectionRequest;
+    };
+    readonly response: SavedSection;
+  };
+  /**
+   * Delete a saved section.
+   * Pages it was put into keep their copies.
+   * Needs the permission `themes:write`.
+   */
+  readonly deleteSavedSection: {
+    readonly request: {
+      readonly params: {
+        readonly savedSectionId: string;
+      };
+    };
+    readonly response: undefined;
+  };
+  /**
    * List orders.
    * `q` finds a part of the number, the email or the name on the addresses.
    * Needs the permission `orders:read`.
@@ -6939,6 +7032,11 @@ export const OPERATIONS = {
     method: 'GET',
     path: '/admin/v1/stores/{storeId}/themes/{themeId}/revisions',
   },
+  createThemeRevision: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/themes/{themeId}/revisions',
+    idempotent: true,
+  },
   restoreThemeRevision: {
     method: 'POST',
     path: '/admin/v1/stores/{storeId}/themes/{themeId}/revisions/{revisionId}/restore',
@@ -7171,6 +7269,20 @@ export const OPERATIONS = {
   deleteSavedView: {
     method: 'DELETE',
     path: '/admin/v1/stores/{storeId}/saved-views/{savedViewId}',
+  },
+  listSavedSections: { method: 'GET', path: '/admin/v1/stores/{storeId}/saved-sections' },
+  createSavedSection: {
+    method: 'POST',
+    path: '/admin/v1/stores/{storeId}/saved-sections',
+    idempotent: true,
+  },
+  renameSavedSection: {
+    method: 'PATCH',
+    path: '/admin/v1/stores/{storeId}/saved-sections/{savedSectionId}',
+  },
+  deleteSavedSection: {
+    method: 'DELETE',
+    path: '/admin/v1/stores/{storeId}/saved-sections/{savedSectionId}',
   },
   listOrders: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders' },
   getOrder: { method: 'GET', path: '/admin/v1/stores/{storeId}/orders/{orderId}' },

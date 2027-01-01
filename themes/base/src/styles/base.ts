@@ -5,6 +5,8 @@
 // properties, so the theme lays out right to left as it does left to right (NFR-I18N-02).
 import { css } from '@sb/theme-sdk';
 
+import { productDisplayStyles } from '../components/product-display.tsx';
+
 export const baseStyles = css`
   *,
   *::before,
@@ -769,6 +771,8 @@ export const baseStyles = css`
   .price s {
     margin-inline-start: 0.25rem;
   }
+
+  ${productDisplayStyles}
 
   @media (prefers-reduced-motion: reduce) {
     *,

@@ -201,7 +201,13 @@
         "showCartDrawer": "Open the cart in a drawer",
         "showCartDrawerInfo": "Otherwise the cart opens on its own page.",
         "menuInfo": "Without a choice, the store’s main menu.",
-        "logoInfo": "Without one, the logo of the theme settings."
+        "logoInfo": "Without one, the logo of the theme settings.",
+        "menuStyle": "Submenus on wide screens",
+        "menuStyleInfo": "A wide panel also shows the third level of the menu.",
+        "menuStyles": {
+          "dropdown": "Below their entry",
+          "mega": "In a wide panel"
+        }
       }
     },
     "footer": {
@@ -385,6 +391,22 @@
     },
     "appBlock": {
       "name": "App block"
+    },
+    "productPicks": {
+      "name": "Chosen products",
+      "settings": {
+        "products": "Products"
+      }
+    },
+    "stats": {
+      "name": "Figures"
+    },
+    "comparison": {
+      "name": "Comparison",
+      "settings": {
+        "ours": "Name of the first column",
+        "theirs": "Name of the second column"
+      }
     }
   },
   "blocks": {
@@ -449,6 +471,22 @@
     },
     "app": {
       "name": "App block"
+    },
+    "announcement": {
+      "name": "Message"
+    },
+    "stat": {
+      "name": "Figure",
+      "settings": {
+        "value": "Figure"
+      }
+    },
+    "comparisonPoint": {
+      "name": "Point",
+      "settings": {
+        "ours": "The first column has it",
+        "theirs": "The second column has it"
+      }
     }
   },
   "listing": {
@@ -494,7 +532,11 @@
     "story": "Our story",
     "promises": "Store promises",
     "steps": "How it works",
-    "newArrivals": "New arrivals"
+    "newArrivals": "New arrivals",
+    "picksCarousel": "Chosen products to swipe",
+    "collectionCarousel": "Collection to swipe",
+    "announcements": "Several messages",
+    "team": "Our team"
   },
   "placeholders": {
     "button": "Shop now",
@@ -534,7 +576,18 @@
     "logosHeading": "As seen in",
     "visitHeading": "Visit us",
     "visitText": "Write your address and your opening hours here.",
-    "countdownHeading": "Announce what is coming"
+    "countdownHeading": "Announce what is coming",
+    "picksHeading": "Our favorites",
+    "statsHeading": "Our store in figures",
+    "statValue": "100",
+    "statYears": "years of experience",
+    "statOrders": "orders sent",
+    "statMakers": "makers we work with",
+    "comparisonHeading": "Why us?",
+    "comparisonPoint": "Say what sets you apart",
+    "announcement": "Say something short, such as when you ship for free",
+    "teamHeading": "Who we are",
+    "teamText": "What they do in the store."
   },
   "customHtml": {
     "title": "Embedded content"
@@ -592,5 +645,36 @@
   },
   "theme": {
     "description": "An all-rounder for any store: clear, quiet, and quick to make your own."
+  },
+  "comparison": {
+    "ours": "Our store",
+    "theirs": "Others",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "productDisplay": {
+    "layout": "Layout",
+    "layouts": {
+      "grid": "Grid",
+      "carousel": "Row to swipe"
+    },
+    "imageShape": "Shape of the pictures",
+    "imageShapes": {
+      "theme": "As the theme has it",
+      "square": "Square",
+      "portrait": "Portrait",
+      "landscape": "Landscape"
+    },
+    "cardAlignment": "Alignment of the words",
+    "showRating": "Show the rating",
+    "showBadges": "Show “Sale” and “Sold out”",
+    "sort": "Order",
+    "sorts": {
+      "collection": "As in the collection",
+      "newest": "Newest first",
+      "price_up": "Lowest price first",
+      "price_down": "Highest price first",
+      "title": "By name"
+    }
   }
 }

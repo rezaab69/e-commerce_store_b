@@ -498,6 +498,13 @@ const createSavedView = (): Promise<Reply> =>
     query: { q: 'Private' },
   });
 
+const createSavedSection = (): Promise<Reply> =>
+  as(merchant.cookie)('POST', storePath('/saved-sections'), {
+    name: `Audited ${randomUUID()}`,
+    themeSlug: 'base',
+    sections: [{ type: 'rich-text' }],
+  });
+
 const AUDITED_DISPUTE = { reason: 'other', amount: { amount: 100 } };
 
 /** An order whose money came in: only such a payment can be disputed. */
@@ -674,6 +681,21 @@ const SCENARIOS: Readonly<Record<string, () => Promise<Reply>>> = {
     const revisions = await as(merchant.cookie)('GET', themesPath(`/${id}/revisions`));
     const oldest = (revisions.body.data as { id: string }[]).at(-1)?.id;
     return as(merchant.cookie)('POST', themesPath(`/${id}/revisions/${String(oldest)}/restore`));
+  },
+  createThemeRevision: async () => {
+    const { id } = await publishedTheme();
+    return as(merchant.cookie)('POST', themesPath(`/${id}/revisions`), { label: 'Audited' });
+  },
+  createSavedSection: () => createSavedSection(),
+  renameSavedSection: async () => {
+    const { body } = await createSavedSection();
+    return as(merchant.cookie)('PATCH', storePath(`/saved-sections/${String(body.id)}`), {
+      name: `Renamed ${randomUUID()}`,
+    });
+  },
+  deleteSavedSection: async () => {
+    const { body } = await createSavedSection();
+    return as(merchant.cookie)('DELETE', storePath(`/saved-sections/${String(body.id)}`));
   },
   createPreviewLink: async () => (await auditedPreviewLink()).reply,
   revokePreviewLink: async () => {

@@ -40,6 +40,7 @@ import {
   ArrowLeftIcon,
   EllipsisIcon,
   ExternalLinkIcon,
+  KeyboardIcon,
   ListTreeIcon,
   MonitorIcon,
   PanelRightIcon,
@@ -81,14 +82,22 @@ import {
   isDirty,
   THEME_SETTINGS,
 } from './document-store.ts';
+import { Canvas } from './canvas.tsx';
+import { createCanvasStore } from './canvas-store.ts';
+import { createClipboard } from './clipboard.ts';
+import { editableText, storeText } from './element-settings.ts';
 import { type Device, DEVICES, type Zoom, ZOOMS } from './frame-layout.ts';
 import { HistoryControls, SaveStatus } from './history-controls.tsx';
 import { Inspector } from './inspector.tsx';
 import { PreviewFrame, type PreviewHandle } from './preview-frame.tsx';
 import { PresenceNotice } from './presence.tsx';
 import { createSaver } from './saver.ts';
+import type { LibraryPlace } from './section-library.tsx';
+import { repeatKey } from './shortcuts.ts';
 import { StructureTree } from './structure-tree.tsx';
+import { followStyles } from './style-changes.ts';
 import { TemplateSwitcher } from './template-switcher.tsx';
+import { Workbench, type WorkbenchHandle } from './workbench.tsx';
 
 const DEVICE_ICONS = { desktop: MonitorIcon, tablet: TabletIcon, mobile: SmartphoneIcon };
 
@@ -231,6 +240,9 @@ function Editor({
 }): JSX.Element {
   const t = useTranslations('admin.editor');
   const [editor] = useState(createEditorStore);
+  const [canvas] = useState(createCanvasStore);
+  const [clipboard] = useState(() => createClipboard(store.id));
+  const workbenchRef = useRef<WorkbenchHandle>(null);
   const page = useStore(editor, (state) => state.page);
   const selection = useStore(editor, (state) => state.selection);
   const templates = useTemplates({ api, store, themeId }, editor, page.template);
@@ -270,27 +282,91 @@ function Editor({
   const send = useCallback((message: EditorMessage) => {
     previewRef.current?.send(message);
   }, []);
+  const showSelection = useCallback(() => {
+    const { selection: target, others } = editor.getState();
+    send({
+      type: 'select',
+      target,
+      ...(others.length === 0 ? {} : { others: others.slice(0, 100) }),
+    });
+  }, [editor, send]);
   const select = useCallback(
-    (target: PreviewTarget | null) => {
-      editor.getState().select(target);
-      send({ type: 'select', target });
+    (target: PreviewTarget | null, others: readonly PreviewTarget[] = []) => {
+      editor.getState().select(target, others);
+      showSelection();
     },
-    [editor, send],
+    [editor, showSelection],
   );
+  const toggle = useCallback(
+    (target: PreviewTarget) => {
+      editor.getState().toggle(target);
+      showSelection();
+    },
+    [editor, showSelection],
+  );
+  const act = useCallback<WorkbenchHandle['act']>((run) => {
+    workbenchRef.current?.act(run);
+  }, []);
+  const openLibrary = useCallback((place: LibraryPlace) => {
+    workbenchRef.current?.openLibrary(place);
+  }, []);
+  const saveSections = useCallback((targets: readonly PreviewTarget[]) => {
+    workbenchRef.current?.save(targets);
+  }, []);
+  useEffect(() => followStyles(editor, send), [editor, send]);
+
+  /** Lets a text be edited where it stands, or takes whoever wants to change it to its field. */
+  const editText = (target: PreviewTarget, setting: string) => {
+    select(target);
+    if (!editable) return;
+    const field = editableText(editor, text, target, setting);
+    if (field !== null) {
+      send({ type: 'edit', target, setting, ...field });
+      return;
+    }
+    setPane('inspector');
+    setTimeout(() => {
+      const controls = document.querySelectorAll<HTMLElement>(
+        `#editor-inspector [id^="setting-${CSS.escape(setting)}-"]`,
+      );
+      controls[0]?.focus();
+    });
+  };
   const nextId = useCallback(() => ids.next(), [ids]);
   const onMessage = (message: PreviewMessage) => {
     const state = editor.getState();
-    if (message.type === 'selected') {
-      state.select(message.target);
-      return;
+    switch (message.type) {
+      case 'selected':
+        if (message.additive === true) toggle(message.target);
+        else state.select(message.target);
+        return;
+      case 'section-error':
+        setFailing(message.targets);
+        return;
+      case 'geometry':
+        canvas.setState({ geometry: message.geometry });
+        return;
+      case 'drop-place':
+        canvas.setState({ dropPlace: message.place });
+        return;
+      case 'key':
+        repeatKey(message.pressed);
+        return;
+      case 'edit-asked':
+        editText(message.target, message.setting);
+        return;
+      case 'edited':
+        if (editable) storeText(editor, text, message.target, message.setting, message.value);
+        return;
+      case 'ready':
+        setFailing([]);
+        canvas.setState({ geometry: null, dropPlace: null });
+        break;
+      case 'navigated':
+        break;
     }
-    if (message.type === 'section-error') {
-      setFailing(message.targets);
-      return;
-    }
-    if (message.type === 'ready') setFailing([]);
     state.show({ path: message.path, template: message.template });
-    send({ type: 'select', target: editor.getState().selection });
+    showSelection();
   };
 
   const selectedPart = selection?.template ?? THEME_SETTINGS;
@@ -305,7 +381,10 @@ function Editor({
 
   return (
     <div className="flex h-dvh flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-2">
+      <header
+        data-own-keys
+        className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-2"
+      >
         <Button variant="ghost" asChild>
           <Link
             to="/stores/$storeId/online-store/themes"
@@ -377,6 +456,17 @@ function Editor({
           <Button
             variant="ghost"
             size="icon"
+            aria-label={t('shortcuts.title')}
+            title={t('shortcuts.title')}
+            onClick={() => {
+              workbenchRef.current?.openHelp();
+            }}
+          >
+            <KeyboardIcon aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
             aria-label={t('refresh')}
             title={t('refresh')}
             onClick={() => {
@@ -437,6 +527,10 @@ function Editor({
               selection={selection}
               failing={failing}
               onSelect={select}
+              onToggle={toggle}
+              onLibrary={openLibrary}
+              onSave={saveSections}
+              clipboard={clipboard}
               editable={editable}
               nextId={nextId}
             />
@@ -458,10 +552,22 @@ function Editor({
               setStart(({ attempt }) => ({ attempt: attempt + 1, path: '/' }));
               renewSession();
             }}
-          />
+          >
+            {(layout) =>
+              editable ? (
+                <Canvas
+                  {...{ editor, canvas, text, device, layout, send, act }}
+                  onAddAfter={({ template, sectionId }) => {
+                    openLibrary({ template, after: sectionId });
+                  }}
+                />
+              ) : null
+            }
+          </PreviewFrame>
         </main>
         <aside
           id="editor-inspector"
+          data-own-keys
           aria-label={t('inspector')}
           data-open={pane === 'inspector'}
           className="hidden w-80 max-w-full shrink-0 overflow-y-auto border-s border-border bg-surface p-4 data-[open=true]:absolute data-[open=true]:inset-y-0 data-[open=true]:end-0 data-[open=true]:z-10 data-[open=true]:block data-[open=true]:shadow-lg lg:static! lg:block lg:shadow-none!"
@@ -480,10 +586,21 @@ function Editor({
               editable={editable}
               canUpload={can(store, 'media:write')}
               send={send}
+              canvas={canvas}
+              device={device}
+              onDevice={setDevice}
+              act={act}
+              onSave={saveSections}
             />
           )}
         </aside>
       </div>
+      <Workbench
+        ref={workbenchRef}
+        {...{ api, editor, text, clipboard, nextId, select, editable }}
+        storeId={store.id}
+        themeSlug={theme.theme.slug}
+      />
     </div>
   );
 }

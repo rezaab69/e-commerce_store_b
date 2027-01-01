@@ -1,6 +1,6 @@
-// A theme's history (THM-008; P5.4.3): what was published, and the unpublished changes a restore
-// replaced. Restoring puts a revision into the theme's unpublished changes; nothing is lost by it,
-// so it is not asked about.
+// A theme's history (THM-008, THM-019; P5.4.3): what was published, the unpublished changes a
+// restore replaced, and versions saved under a name. Restoring puts a revision into the theme's
+// unpublished changes; nothing is lost by it, so it is not asked about.
 import {
   Badge,
   Banner,
@@ -10,12 +10,14 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  Input,
+  Label,
   LoadingState,
   Skeleton,
   useToast,
 } from '@sb/ui';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
-import type { JSX } from 'react';
+import { type JSX, useId, useState } from 'react';
 import { useTranslations } from 'use-intl';
 
 import type { AdminApi, MeStore, ThemeInstance } from '../api.ts';
@@ -43,6 +45,7 @@ export function HistoryDialog({
   const tDialog = useTranslations('ui.dialog');
   const toast = useToast();
   const describeFailure = useDescribeFailure();
+  const labelId = useId();
   const formatters = useFormattersOf(api, store.id);
   const params = { storeId: store.id, themeId: theme.id };
   const history = useInfiniteQuery({
@@ -72,6 +75,19 @@ export function HistoryDialog({
       toast({ title: t('restoreFailed'), description: describeFailure(error), tone: 'danger' });
     },
   });
+  const [label, setLabel] = useState('');
+  const save = useMutation({
+    mutationFn: () => api.createThemeRevision({ params, body: { label: label.trim() } }),
+    meta: { failures: 'local' },
+    onSuccess: async () => {
+      setLabel('');
+      toast({ title: t('saved'), tone: 'success' });
+      await history.refetch();
+    },
+    onError: (error) => {
+      toast({ title: t('saveFailed'), description: describeFailure(error), tone: 'danger' });
+    },
+  });
   const revisions = history.data?.pages.flatMap(({ data }) => data) ?? [];
   // What shoppers see now is the last publish of the published theme.
   const live =
@@ -88,6 +104,39 @@ export function HistoryDialog({
           <DialogTitle>{t('title', { name: theme.name })}</DialogTitle>
           <DialogDescription>{t('description')}</DialogDescription>
         </DialogHeader>
+        {editable ? (
+          <form
+            className="flex flex-col gap-1.5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (label.trim() !== '') save.mutate();
+            }}
+          >
+            <Label htmlFor={labelId}>{t('saveLabel')}</Label>
+            <div className="flex gap-2">
+              <Input
+                id={labelId}
+                autoComplete="off"
+                maxLength={80}
+                aria-describedby={`${labelId}-hint`}
+                value={label}
+                onChange={(event) => {
+                  setLabel(event.target.value);
+                }}
+              />
+              <Button
+                type="submit"
+                variant="secondary"
+                disabled={save.isPending || label.trim() === ''}
+              >
+                {t('save')}
+              </Button>
+            </div>
+            <p id={`${labelId}-hint`} className="text-xs text-fg-muted">
+              {t('saveHint')}
+            </p>
+          </form>
+        ) : null}
         {history.isPending ? (
           <LoadingState label={t('loading')}>
             <Skeleton className="h-24 w-full" />
@@ -110,16 +159,17 @@ export function HistoryDialog({
             aria-label={t('title', { name: theme.name })}
             className="flex flex-col divide-y divide-border rounded-md border border-border"
           >
-            {revisions.map(({ id, kind, createdBy, createdAt }) => {
+            {revisions.map(({ id, kind, label: name, createdBy, createdAt }) => {
               const when = formatters.dateTime(new Date(createdAt), 'short');
               const by = createdBy?.name ?? null;
               return (
                 <li key={id} className="flex flex-wrap items-center justify-between gap-2 p-3">
                   <div className="text-sm">
                     <p className="flex items-center gap-2 font-medium">
-                      {when}
+                      {name ?? when}
                       {id === live ? <Badge tone="success">{t('live')}</Badge> : null}
                     </p>
+                    {name === null ? null : <p>{when}</p>}
                     <p className="text-fg-muted">
                       {by === null ? t(`kinds.${kind}`) : t(`kindsBy.${kind}`, { name: by })}
                     </p>
@@ -128,7 +178,7 @@ export function HistoryDialog({
                     <Button
                       variant="secondary"
                       disabled={restore.isPending}
-                      aria-label={t('restoreOf', { when })}
+                      aria-label={t('restoreOf', { when: name ?? when })}
                       onClick={() => {
                         restore.mutate(id);
                       }}

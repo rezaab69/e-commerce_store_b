@@ -195,6 +195,18 @@ describe('the history of a theme (P5.4.3)', () => {
     await expect(routes.getThemeSettings(theme())).resolves.toMatchObject({ settings: {} });
   });
 
+  it('take a version under a name, which the audit log has too', async () => {
+    const { result, notes } = await collectAuditNotes(() =>
+      routes.createThemeRevision(input({ params: { themeId }, body: { label: 'Spring' } }), store),
+    );
+    expect(result).toMatchObject({
+      kind: 'manual',
+      label: 'Spring',
+      createdBy: { name: 'Ada Lovelace' },
+    });
+    expect(notes).toMatchObject({ name: 'Spring' });
+  });
+
   it('names nobody whose account is gone', async () => {
     store = { storeId: bed.storeId, actor: { kind: 'user', userId: GONE } } as never;
     await setSettings({ colorAccent: '#00ff00' });

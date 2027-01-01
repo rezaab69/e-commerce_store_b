@@ -2,6 +2,23 @@
 // validation, default resolution and migrations — for the API (P3-WP2), the editor and the
 // storefront runtime.
 export {
+  type ArrangeChange,
+  changeStyle,
+  type Fragment,
+  fragmentOf,
+  insertBlocks,
+  type InsertOutcome,
+  type InsertProblem,
+  insertSections,
+  moveBlockTo,
+  removeElements,
+  replaceStyle,
+  sectionAccepts,
+  setAll,
+  stepElements,
+  topmost,
+} from './arrange.ts';
+export {
   type BreakingChange,
   type BreakingChangeCode,
   breakingChanges,
@@ -9,6 +26,35 @@ export {
 } from './compatibility.ts';
 export { contrastPartners, contrastRatio, MIN_TEXT_CONTRAST } from './contrast.ts';
 export { type CssConstruct, forbiddenCss } from './custom-css.ts';
+export {
+  ANIMATION_LIMITS,
+  checkElementCss,
+  checkStyleValue,
+  ELEMENT_CSS_MAX_LENGTH,
+  type EntranceAnimation,
+  ENTRANCES,
+  type GradientValue,
+  type InstanceStyle,
+  type Length,
+  parseLength,
+  type ShadowValue,
+  shownStyle,
+  STYLE_BREAKPOINTS,
+  STYLE_GROUPS,
+  STYLE_PARTS,
+  STYLE_PROPERTIES,
+  STYLE_STATES,
+  type StyleContext,
+  styleFonts,
+  type StyleGroup,
+  type StyleProperty,
+  type StyleRules,
+  type StyleSet,
+  type StyleState,
+  stylesMarkedParts,
+  themeColor,
+  themeColorOf,
+} from './element-style.ts';
 export { DEFAULT_TEMPLATE_LIMITS, type TemplateLimits } from './limits.ts';
 export { checkThemePackage, type ThemePackage, type ThemePackageIssue } from './package.ts';
 export {
@@ -18,6 +64,7 @@ export {
   type PresetManifest,
   type SectionManifest,
   serializeManifest,
+  styleContextOf,
   type SettingsManifest,
   type ThemeManifest,
   themeTextKeys,
@@ -39,6 +86,7 @@ export {
   referencesOf,
   type ResolvedBlock,
   type ResolvedSection,
+  type ResolvedStyle,
   type ResolvedTemplate,
   resolveSettings,
   resolveTemplate,
@@ -54,6 +102,7 @@ export {
   changeSetting,
   duplicateElement,
   duplicateRefusal,
+  isLocked,
   type ElementRef,
   moveElement,
   type Refusal,
@@ -61,6 +110,7 @@ export {
   renameElement,
   sectionChoices,
   setElementHidden,
+  setElementLocked,
   settingPatch,
   type StructureChange,
   type StructureDocument,

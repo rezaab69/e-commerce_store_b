@@ -12,7 +12,7 @@ import {
   templateTypeOf,
   withStylePreset,
 } from '@sb/theme-sdk/document';
-import { Badge, Banner, Skeleton } from '@sb/ui';
+import { Badge, Banner, Button, Skeleton } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type JSX, memo, useState } from 'react';
 import { useTranslations } from 'use-intl';
@@ -23,7 +23,10 @@ import { useDescribeProblem } from '../themes/describe-problem.ts';
 import { SettingsForm } from '../themes/settings-form.tsx';
 import { effectiveValues, settingProblem, type SettingValues } from '../themes/settings-values.ts';
 import { StylePresets } from '../themes/style-presets.tsx';
-import { type EditorStore, THEME_SETTINGS } from './document-store.ts';
+import { type Act, BulkPanel } from './bulk-panel.tsx';
+import type { CanvasStore } from './canvas-store.ts';
+import { chosenOf, type EditorStore, THEME_SETTINGS } from './document-store.ts';
+import type { Device } from './frame-layout.ts';
 import {
   effectiveOf,
   isContinuous,
@@ -33,6 +36,8 @@ import {
 } from './setting-changes.ts';
 import type { ThemeText } from '../themes/theme-text.ts';
 import { readTemplate, sameTarget, structureOf } from './structure.ts';
+import { styleOf } from './style-changes.ts';
+import { AdvancedPanel, StylePanel } from './style-panel.tsx';
 
 export interface InspectorProps {
   readonly api: AdminApi;
@@ -48,7 +53,16 @@ export interface InspectorProps {
   readonly editable: boolean;
   readonly canUpload: boolean;
   readonly send: (message: EditorMessage) => void;
+  readonly canvas: CanvasStore;
+  /** The screen the preview shows, which a look is for. */
+  readonly device: Device;
+  readonly onDevice: (device: Device) => void;
+  readonly act: Act;
+  readonly onSave: (targets: readonly PreviewTarget[]) => void;
 }
+
+const TABS = ['settings', 'style', 'advanced'] as const;
+type Tab = (typeof TABS)[number];
 
 /** With the document of the part that is selected; `undefined` until the API has answered. */
 type LoadedProps = InspectorProps & { readonly document: unknown };
@@ -63,6 +77,9 @@ export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Ele
   const t = useTranslations('admin.editor');
   const part = selection?.template ?? THEME_SETTINGS;
   const document = useStore(editor, ({ parts }) => parts[part]?.document);
+  const others = useStore(editor, (state) => state.others);
+  // Stays as one element after another is selected, so that they can be styled in a row.
+  const [tab, setTab] = useState<Tab>('settings');
   if (document === undefined) {
     return (
       <div className="flex flex-col gap-3">
@@ -97,7 +114,25 @@ export const Inspector = memo(function Inspector(props: InspectorProps): JSX.Ele
       </div>
     );
   }
-  return <ElementInspector {...props} document={document} selection={selection} />;
+  if (others.length > 0) {
+    return (
+      <BulkPanel
+        chosen={chosenOf({ selection, others })}
+        act={props.act}
+        editable={editable}
+        onSave={props.onSave}
+      />
+    );
+  }
+  return (
+    <ElementInspector
+      {...props}
+      document={document}
+      selection={selection}
+      tab={tab}
+      onTab={setTab}
+    />
+  );
 });
 
 /** A whole look as one change, so that one undo takes it back; shown at once but for its fonts. */
@@ -119,8 +154,14 @@ function ReadOnly({ editable }: Pick<InspectorProps, 'editable'>): JSX.Element |
   return editable ? null : <Banner title={t('readOnly')} />;
 }
 
-function ElementInspector(props: LoadedProps & { readonly selection: PreviewTarget }): JSX.Element {
-  const { document, selection, text, failing } = props;
+function ElementInspector(
+  props: LoadedProps & {
+    readonly selection: PreviewTarget;
+    readonly tab: Tab;
+    readonly onTab: (tab: Tab) => void;
+  },
+): JSX.Element {
+  const { document, selection, text, failing, tab, onTab, act } = props;
   const t = useTranslations('admin.editor');
   const section = structureOf(selection.template, document, text)?.find(
     ({ target }) => target.sectionId === selection.sectionId,
@@ -135,6 +176,9 @@ function ElementInspector(props: LoadedProps & { readonly selection: PreviewTarg
   const settings = blockId === null ? stored.settings : stored.blocks?.[blockId]?.settings;
   const schema = text.manifest[blockId === null ? 'sections' : 'blocks'][element.type]?.settings;
   const place = ['document', 'sections', sectionId];
+  const editable = props.editable && !element.locked;
+  const looks = { ...props, target: selection, disabled: !editable };
+  const style = styleOf(document, selection);
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-start gap-1">
@@ -151,12 +195,53 @@ function ElementInspector(props: LoadedProps & { readonly selection: PreviewTarg
         <Banner tone="danger" title={t('notShown')} description={t('notShownDescription')} />
       ) : null}
       <ReadOnly {...props} />
-      {schema === undefined ? (
+      {element.locked ? (
+        <Banner
+          title={t('lockedTitle')}
+          description={t(element.ownLock ? 'lockedHint' : 'lockedBySection')}
+          action={
+            props.editable && element.ownLock ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  act((actions) => {
+                    actions.setLocked(selection, false);
+                  });
+                }}
+              >
+                {t('unlock')}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+      <div role="group" aria-label={t('tabs.label')} className="grid grid-cols-3 gap-1">
+        {TABS.map((it) => (
+          <Button
+            key={it}
+            type="button"
+            variant={it === tab ? 'secondary' : 'ghost'}
+            aria-pressed={it === tab}
+            className="h-8 px-2 text-sm pointer-coarse:h-11"
+            onClick={() => {
+              onTab(it);
+            }}
+          >
+            {t(`tabs.${it}`)}
+          </Button>
+        ))}
+      </div>
+      {tab === 'style' ? (
+        <StylePanel key={JSON.stringify(selection)} {...looks} style={style} />
+      ) : tab === 'advanced' ? (
+        <AdvancedPanel key={JSON.stringify(selection)} {...looks} style={style} />
+      ) : schema === undefined ? (
         <p className="text-sm text-fg-muted">{t('unknownType')}</p>
       ) : (
         <Settings
           key={JSON.stringify(selection)}
           {...props}
+          editable={editable}
           schema={schema}
           stored={settings ?? {}}
           path={

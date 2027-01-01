@@ -532,6 +532,20 @@ async function viewOf({ cookie, storeId }: Merchant): Promise<string> {
   return String(made.body.id);
 }
 
+/** A saved section, made again once a route has deleted it. */
+async function savedSectionOf({ cookie, storeId }: Merchant): Promise<string> {
+  const path = `/admin/v1/stores/${storeId}/saved-sections`;
+  const listed = await call('GET', path, { cookie });
+  const [known] = listed.body.data as { id: string }[];
+  if (known !== undefined) return known.id;
+  const made = await call('POST', path, {
+    cookie,
+    body: { name: 'Our promise', themeSlug: 'base', sections: [{ type: 'rich-text' }] },
+  });
+  expect(made.status, made.text).toBe(201);
+  return String(made.body.id);
+}
+
 /** A role of the store's own, made again once a route has deleted it. */
 async function roleOf(merchant: Merchant): Promise<string> {
   const path = `/admin/v1/stores/${merchant.storeId}/roles`;
@@ -719,6 +733,7 @@ async function identifiers(merchant: Merchant): Promise<StoreIdentifiers> {
     batchId: await codeBatchOf(merchant, discountId),
     roleId: await roleOf(merchant),
     savedViewId: await viewOf(merchant),
+    savedSectionId: await savedSectionOf(merchant),
     disputeId: await disputeOf(merchant, order.orderId),
     paymentProviderId: await paymentMethodOf(merchant),
     code: 'TEN',

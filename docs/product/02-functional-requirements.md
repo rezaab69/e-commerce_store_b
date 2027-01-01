@@ -143,6 +143,12 @@ There are 197 requirements in 25 areas:
 | THM-015 | When a theme receives a new version, a store can update while keeping its customizations. | S | P8 |
 | THM-016 | Partners can build themes with a theme SDK and CLI and submit them for review. | C | P8 |
 | THM-017 | An assistant generates a starting design and content from a short description of the business. | C | P9 |
+| THM-018 | Merchants can save sections under a name and insert copies of them into any page. | S | P5 |
+| THM-019 | Merchants can keep the state of a theme as a named version, without publishing, and restore it. | S | P5 |
+| THM-020 | Any section or block, and its headings, texts, buttons, images and cards, can be given a look of its own: dimensions, position, spacing, typography, background, border, shadow and effects, for all screens, for tablets, for phones and under the pointer. | S | P5 |
+| THM-021 | Merchants can edit on the preview itself: write texts in place, change width, height and position by dragging, and move sections and blocks. Every such change also has a way by keyboard. | S | P5 |
+| THM-022 | Several sections or blocks can be selected, and copied, pasted, duplicated, hidden, locked, moved or removed together. A locked element cannot be changed until it is unlocked. | S | P5 |
+| THM-023 | Sections and blocks can come in with an animation as the page loads or is scrolled to them, and change smoothly under the pointer. Nothing moves for visitors who ask for less motion. | C | P5 |
 
 ## 8. Content
 

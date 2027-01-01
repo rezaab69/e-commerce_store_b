@@ -75,6 +75,14 @@ export function CloseIcon(): JSX.Element {
   );
 }
 
+export function CheckIcon(): JSX.Element {
+  return (
+    <Icon>
+      <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </Icon>
+  );
+}
+
 export function MinusIcon(): JSX.Element {
   return (
     <Icon>

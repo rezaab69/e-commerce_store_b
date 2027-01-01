@@ -39,6 +39,14 @@ Your code runs beside the data of every store, so it may do less than a site of 
 
 What a check cannot see, a person looks at: whether it works with the keyboard and a screen reader, whether contrast is enough, whether sections make sense without data, and whether the code is what it says.
 
+## What merchants change beyond your settings
+
+The editor gives every section and block a **Style** tab: colors, fonts, spacing, borders, shadows and more, for all screens, for tablets and for phones. The platform keeps and writes it, so you have nothing to do and no setting to add for it.
+
+- Render a block with `Block`, so that its frame is there to be styled, measured and moved.
+- Mark what shows a setting with `editable('heading')`. Merchants can then write the text on the page, and style that part alone.
+- Avoid `!important`: it would win over what the merchant set.
+
 ## Send it
 
 Make an [API token](authentication) in your development store with the permissions `themes:read` and `themes:write`, then:

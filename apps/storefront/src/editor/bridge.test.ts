@@ -4,6 +4,7 @@ import { s } from '@sb/theme-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Bridge, startBridge } from './bridge.ts';
+import type { DragInto } from './drop-places.ts';
 
 const ADMIN = 'https://admin.example.com';
 const SCHEMA = { colorAccent: s.color({ label: 'Accent', default: '#0000ff' }) };
@@ -61,7 +62,7 @@ function click(id: string, detail = 1): MouseEvent {
 }
 
 /** Which element an outline is over: each has a width of its own. */
-function outlined(kind: 'hover' | 'selected'): string | null {
+function outlined(kind: 'hover' | 'selected' | 'drop'): string | null {
   const box = document.querySelector<HTMLElement>(`[data-sb-outline="${kind}"]`);
   return box === null || box.hidden ? null : box.style.width;
 }
@@ -272,6 +273,162 @@ describe('the bridge in the preview (P5.1.4)', () => {
     await vi.waitFor(() => {
       expect(errors()).toEqual([[target('product', 'main')], []]);
     });
+  });
+
+  const sent = (type: string) =>
+    parent.postMessage.mock.calls
+      .map(([message]) => message as Record<string, unknown>)
+      .filter((message) => message.type === type);
+
+  it('tells where the selected element is, when that changes (P5-WP11)', async () => {
+    start();
+    bridge?.announce();
+    await nextFrame();
+    expect(sent('geometry')).toEqual([]);
+    tell({ type: 'select', target: target('product', 'main', 'one') });
+    await nextFrame();
+    await nextFrame();
+    expect(sent('geometry').map(({ geometry }) => geometry)).toEqual([
+      {
+        target: target('product', 'main', 'one'),
+        ...{ x: 0, y: 0, width: 30, height: 5, around: 0, rtl: false, marked: [] },
+      },
+    ]);
+    tell({ type: 'select', target: null });
+    await nextFrame();
+    expect(sent('geometry').at(-1)).toMatchObject({ geometry: null });
+  });
+
+  it('tells how wide a cell of a grid is, and leaves the element as it was', async () => {
+    const link = element('link');
+    const block = link.closest<HTMLElement>('[data-sb-block-id]');
+    if (!block?.parentElement) throw new Error('The fixture has no block.');
+    block.parentElement.style.display = 'grid';
+    block.style.inlineSize = '40px';
+    link.dataset.sbSetting = 'label';
+    const widths: string[] = [];
+    vi.spyOn(block, 'offsetWidth', 'get').mockImplementation(() => {
+      widths.push(block.style.inlineSize);
+      return 120;
+    });
+    start();
+    bridge?.announce();
+    tell({ type: 'select', target: target('product', 'main', 'one') });
+    await nextFrame();
+    await nextFrame();
+    expect(sent('geometry').at(-1)).toMatchObject({ geometry: { around: 120, marked: ['label'] } });
+    expect(widths).toEqual(['100%']);
+    expect(block.style.inlineSize).toBe('40px');
+  });
+
+  it('asks the editor to choose one more on a click with a key, and outlines them', async () => {
+    start();
+    const event = new MouseEvent('click', {
+      ...{ bubbles: true, cancelable: true, detail: 1, ctrlKey: true },
+    });
+    element('link').dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(sent('selected')).toEqual([
+      expect.objectContaining({ target: target('product', 'main', 'one'), additive: true }),
+    ]);
+    tell({
+      type: 'select',
+      target: target('product', 'main', 'one'),
+      others: [target('group.header', 'main')],
+    });
+    await nextFrame();
+    expect(document.querySelectorAll('[data-sb-outline="other"]')).toHaveLength(1);
+    // A plain click chooses it alone.
+    expect(click('link').defaultPrevented).toBe(true);
+    expect(document.querySelector('[data-sb-outline="other"]')).toBeNull();
+  });
+
+  it('passes the editor’s keys on, but not those of a field or of marked text', () => {
+    start();
+    const press = (id: string, init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      element(id).dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press('more', { key: 'Z', ctrlKey: true, shiftKey: true })).toBe(true);
+    expect(sent('key')).toEqual([
+      expect.objectContaining({
+        pressed: { key: 'z', command: true, shift: true, alt: false },
+      }),
+    ]);
+    expect(press('more', { key: 'ArrowUp', altKey: true })).toBe(true);
+    expect(press('more', { key: 'Delete' })).toBe(true);
+    expect(press('more', { key: 'ArrowUp' })).toBe(false);
+    expect(press('more', { key: 'r', ctrlKey: true })).toBe(false);
+    document.body.insertAdjacentHTML('beforeend', '<input id="field">');
+    expect(press('field', { key: 'Delete' })).toBe(false);
+    document.getSelection()?.selectAllChildren(element('more'));
+    expect(press('more', { key: 'c', metaKey: true })).toBe(false);
+    document.getSelection()?.removeAllRanges();
+    expect(press('more', { key: 'c', metaKey: true })).toBe(true);
+  });
+
+  it('edits a text in place, and is rendered again only after that', () => {
+    element('more').dataset.sbSetting = 'label';
+    start();
+    click('more');
+    // The second click of a double one does not follow the link.
+    expect(click('more', 2).defaultPrevented).toBe(true);
+    element('more').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    const label = { target: target('product', 'main'), setting: 'label' };
+    expect(sent('edit-asked')).toEqual([expect.objectContaining(label)]);
+    tell({ type: 'edit', ...label, value: 'Raw', multiline: false, maxLength: null });
+    expect(element('more').textContent).toBe('Raw');
+    element('more').textContent = 'Typed';
+    element('more').dispatchEvent(new Event('input'));
+    expect(sent('edited').at(-1)).toMatchObject({ ...label, value: 'Typed', done: false });
+    tell({ type: 'patch', ...label, format: 'text', value: 'Typed' });
+    tell({ type: 'refresh' });
+    expect(refresh).not.toHaveBeenCalled();
+    expect(click('more').defaultPrevented).toBe(true);
+    element('more').dispatchEvent(new Event('blur'));
+    expect(sent('edited').at(-1)).toMatchObject({ value: 'Typed', done: true });
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(element('more').textContent).toBe('Typed');
+    // What React believes is there is what the rendering then changes.
+    bridge?.refreshed();
+    expect(element('more').textContent).toBe('y');
+    tell({ type: 'edit', ...label, setting: 'gone', value: '', multiline: false, maxLength: null });
+    expect(element('more').hasAttribute('contenteditable')).toBe(false);
+  });
+
+  it('shows a style ahead of the server, and lets an element enter again', () => {
+    start();
+    tell({ type: 'style', target: target('product', 'main'), style: { base: { gap: '3px' } } });
+    expect(document.head.innerHTML).toContain('gap:3px');
+    tell({ type: 'refresh' });
+    bridge?.refreshed();
+    expect(document.head.innerHTML).not.toContain('gap:3px');
+    tell({ type: 'replay', target: target('product', 'main') });
+    expect(document.querySelector('[data-sb-wait]')).toBeNull();
+  });
+
+  it('finds where a drag goes, scrolling at the edge, until it ends', async () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    start();
+    const into: DragInto = { kind: 'section', templates: ['product'] };
+    tell({ type: 'drag-over', x: 5, y: 300, into });
+    expect(sent('drop-place').at(-1)).toMatchObject({
+      place: { template: 'product', sectionId: 'main', blockId: null, edge: 'after' },
+    });
+    expect(outlined('drop')).toBe('20px');
+    expect(scrollBy).not.toHaveBeenCalled();
+    tell({ type: 'drag-over', x: 5, y: 1, into: { kind: 'section', templates: ['none'] } });
+    expect(sent('drop-place').at(-1)).toMatchObject({ place: null });
+    expect(scrollBy).toHaveBeenCalled();
+    const block: DragInto = { kind: 'block', sections: [target('product', 'main')] };
+    tell({ type: 'drag-over', x: 5, y: 300, into: block });
+    expect(sent('drop-place').at(-1)).toMatchObject({ place: { blockId: 'one' } });
+    tell({ type: 'drag-end' });
+    expect(outlined('drop')).toBeNull();
+    const calls = scrollBy.mock.calls.length;
+    await nextFrame();
+    expect(scrollBy.mock.calls.length).toBe(calls);
   });
 
   it('hears only its parent, at the admin’s origin', async () => {

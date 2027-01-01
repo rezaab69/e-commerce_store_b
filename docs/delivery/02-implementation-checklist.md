@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 10 | 8 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
+| P5 | Visual builder, content and domains | 11 | 8 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people. P5-WP11 is built; its visual baselines are still to be taken |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **83** | **71** | |
+| | **Total** | **84** | **71** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2223,6 +2223,31 @@ Checked before that, on a production build at a port of its own: the checks of `
 - **The size chart is text in the theme's settings**, or a metafield `size_chart` of a product, so that no table editor was needed. The measurements a shopper types stay in the page.
 - **The header stays on the screen in every theme** since the change after this package. The runtime wraps every section, and a sticky header inside its wrapper scrolls away with it, so the setting "Stay at the top while scrolling" had no effect in Base, Atelier and Bazaar. The shared header styles make the wrapper sticky instead, on screens at least 30em high; `e2e/tests/theme.spec.ts` checks it for every theme. The setting is on by default, so existing stores see it with the release.
 - **The garments are drawn**, as the lamps of the other sample store are: there are no photographs in the repository.
+
+### P5-WP11 — Editing on the page, and a look for every element
+
+**Covers:** THM-018, THM-019, THM-020, THM-021, THM-022, THM-023, THM-013 · **Depends on:** P5-WP4, P5-WP5, P5-WP8 · **Spec:** [Storefront §5.1, §12][theme] · [ADR-031](../adr/0031-elements-have-a-look-of-their-own.md)
+
+Added on 2026-12-31 at the product owner's request. No assistant and nothing generated is part of it (THM-017 is P9).
+
+- [x] P5.11.1 — `style` and `locked` on sections and blocks: vocabulary, validation, CSS, screens, hover, parts, entrance animations
+- [x] P5.11.2 — The canvas: toolbar, handles for width, height and position, dragging in the preview, writing texts in place
+- [x] P5.11.3 — The inspector's Style and Advanced tabs, copying a look, the focal point of images
+- [x] P5.11.4 — Several elements at once, copy, cut and paste across pages, locks, the editor's keys and their list
+- [x] P5.11.5 — The section library with search and categories; saved sections; named versions
+- [x] P5.11.6 — Themes: chosen products, figures, comparison, rows to swipe, shapes of pictures, sorting, wide menu panels, several announcements
+- [ ] Verify — the editor's browser tests pass on a desktop and a phone, the themes pass the quality matrix, and their visual baselines are taken
+
+Notes: Built on 2026-12-31 and 2027-01-01. Checked in Chromium against the built admin and storefront, on a desktop and a phone: `editor-canvas.spec.ts` and the four older editor specs pass; every section and template of the four themes passes axe in all looks, from left to right and right to left, and fits screens of 320 px. The storefront loads 164.4 KB of JavaScript (gzip) of the 170 KB allowed, 0.4 KB more than before. Preview timings (NFR-PERF-08), 95th percentile: 53 ms of 150 for what the browser shows itself, 558 ms of 800 for what the server renders. Still open: the checks of the pull request, and new visual baselines, which the three new sections need and only the workflow takes.
+
+- **The style layer is the platform's** ([ADR-031](../adr/0031-elements-have-a-look-of-their-own.md)): all four themes have it without a change, and documents without a style are byte for byte what they were.
+- **Only the look differs by screen.** Settings of a section, such as the number of columns, are the same on all screens, as before. An element can be hidden on one screen and not on another.
+- **Positions are offsets** from where the layout puts an element, not free coordinates, which would fall apart on other screens.
+- **Images are framed, not cut:** a focal point, an aspect ratio and how the picture fills it. The file stays as it was uploaded. **Videos** are still given by address: the media library takes images only, and hosted video is MED-005 (P9).
+- **Formatted text** is edited in its field, not on the page.
+- **Saved sections are copies.** A change to one does not reach the others: shared sections would need a document of their own, and a decision about what publishing one page does to the rest.
+- **The editor's texts load with the editor** (`apps/admin/admin-texts.ts`), since the admin's first script had reached its 300 KB: 297.2 KB now.
+- **The Persian texts** of the editor have not been read by a native speaker, as those of P7-WP9.
 
 ---
 

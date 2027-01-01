@@ -129,10 +129,11 @@ export default {
       name: 'not-to-unresolvable',
       comment:
         'Every import must resolve. A deep import into another workspace package fails here, ' +
-        'because packages expose only their entry point.',
+        'because packages expose only their entry point. Only the texts the admin splits from its ' +
+        'catalogs are made by its build (apps/admin/admin-texts.ts), which fails without them.',
       severity: 'error',
       from: {},
-      to: { couldNotResolve: true },
+      to: { couldNotResolve: true, pathNot: '^@sb/i18n/messages/(?:en|fa)[?]editor$' },
     },
     {
       name: 'no-undeclared-dependencies',

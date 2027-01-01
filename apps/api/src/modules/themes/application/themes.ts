@@ -5,6 +5,7 @@
 // versions, so that the `ETag` a client read stays valid. Publishing takes the store's published
 // row first (`lockPublished`), so publishes of a store happen one after another, and an edit takes
 // its instance for share, so a publish waits for the edits in flight and they for it.
+import { THEME_VERSIONS_MAX } from '@sb/contracts';
 import {
   type AppError,
   appError,
@@ -670,6 +671,26 @@ export class ThemeUseCases {
     return ok(await this.#deps.themes().revisions(id, after, limit));
   }
 
+  /** Keeps the instance as it is now, unpublished changes included, under a name (THM-019). */
+  async saveVersion(
+    id: Uuid,
+    label: string,
+    actor: ThemeActor,
+  ): Promise<Result<RevisionRecord, AppError>> {
+    // Locked, so that two at once do not pass the limit together, and no publish comes between.
+    const locked = await this.#lockWithCopy(id);
+    if (locked === null) return err(notFoundError(THEME));
+    if ((await this.#deps.themes().countVersions(id)) >= THEME_VERSIONS_MAX) {
+      return err(
+        appError('conflict', 'This theme has too many saved versions.', {
+          meta: { reason: 'theme_version_limit' },
+        }),
+      );
+    }
+    const state = await this.#stateOf(locked.workingCopy ?? locked.instance);
+    return ok(await this.#keep(id, 'manual', state, actor, this.#deps.clock.now(), label));
+  }
+
   /**
    * Makes a revision the unpublished state of the instance (P5.4.3): of its working copy, made when
    * there is none, or of the draft itself. A template that the revision does not know stays. The
@@ -773,19 +794,19 @@ export class ThemeUseCases {
 
   async #keep(
     instanceId: Uuid,
-    kind: 'publish' | 'autosave',
+    kind: RevisionRecord['kind'],
     content: ThemeContent,
     actor: ThemeActor | null,
     now: Date,
-  ): Promise<void> {
-    await this.#deps.themes().addRevision({
-      id: this.#deps.ids.next(),
-      instanceId,
-      kind,
-      snapshot: snapshotOf(content),
-      createdBy: actor?.type === 'user' ? actor.id : null,
-      now,
-    });
+    label: string | null = null,
+  ): Promise<RevisionRecord> {
+    const id = this.#deps.ids.next();
+    const createdBy = actor?.type === 'user' ? actor.id : null;
+    const snapshot = snapshotOf(content);
+    await this.#deps
+      .themes()
+      .addRevision({ id, instanceId, kind, label, snapshot, createdBy, now });
+    return { id, kind, label, createdBy, createdAt: now };
   }
 
   /** An instance of the library; working copies are reached only through their instance. */

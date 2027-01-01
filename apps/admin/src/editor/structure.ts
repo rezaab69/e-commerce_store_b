@@ -13,6 +13,10 @@ export interface StructureItem {
   /** What the theme calls its type, when the merchant calls it something else. */
   readonly typeName: string | null;
   readonly hidden: boolean;
+  /** Not to be changed until it is unlocked; a block also when its section is. */
+  readonly locked: boolean;
+  /** Whether the lock is its own, not its section's. */
+  readonly ownLock: boolean;
 }
 
 export interface StructureSection extends StructureItem {
@@ -43,13 +47,17 @@ export function readTemplate(document: unknown): TemplateStructure | null {
 }
 
 /**
- * The structure of a part without its settings, as text, which stays the same while only settings
- * change: the tree is not rendered again for every letter typed. `null` when the part is unreadable.
+ * The structure of a part without its settings and looks, as text, which stays the same while only
+ * they change: the tree is not rendered again for every letter typed. `null` when the part is unreadable.
  */
 export function structureKey(document: unknown): string | null {
   const template = readTemplate(document);
   if (template === null) return null;
-  const bare = (instance: object): object => ({ ...instance, settings: undefined });
+  const bare = (instance: object): object => ({
+    ...instance,
+    settings: undefined,
+    style: undefined,
+  });
   const sections = Object.entries(template.sections).map(([id, section]): [string, object] => {
     const blocks = Object.entries(section.blocks ?? {}).map(([it, block]): [string, object] => [
       it,
@@ -81,8 +89,10 @@ export function structureOf(
       readonly type: string;
       readonly name?: string | undefined;
       readonly disabled?: boolean | undefined;
+      readonly locked?: boolean | undefined;
     },
     target: PreviewTarget,
+    holderLocked = false,
   ): StructureItem => {
     const typeName = typeNameIn(text, kind, instance.type);
     return {
@@ -91,6 +101,8 @@ export function structureOf(
       name: instance.name ?? typeName,
       typeName: instance.name === undefined ? null : typeName,
       hidden: instance.disabled ?? false,
+      locked: holderLocked || instance.locked === true,
+      ownLock: instance.locked ?? false,
     };
   };
   return order.flatMap((sectionId) => {
@@ -98,7 +110,9 @@ export function structureOf(
     if (section === undefined) return [];
     const blocks = (section.blockOrder ?? []).flatMap((blockId): StructureItem[] => {
       const block = section.blocks?.[blockId];
-      return block === undefined ? [] : [itemOf('blocks', block, { template, sectionId, blockId })];
+      return block === undefined
+        ? []
+        : [itemOf('blocks', block, { template, sectionId, blockId }, section.locked)];
     });
     return [{ ...itemOf('sections', section, { template, sectionId, blockId: null }), blocks }];
   });

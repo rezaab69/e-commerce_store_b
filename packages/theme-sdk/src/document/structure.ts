@@ -36,7 +36,10 @@ interface StructureInstance {
   readonly type: string;
   readonly name?: string | undefined;
   readonly disabled?: boolean | undefined;
+  /** Not to be changed, moved or removed until it is unlocked (P5-WP11). */
+  readonly locked?: boolean | undefined;
   readonly settings?: Readonly<Record<string, unknown>> | undefined;
+  readonly style?: Readonly<Record<string, unknown>> | undefined;
 }
 
 /** A template document, as far as structure goes. */
@@ -76,6 +79,17 @@ export interface AddableSection {
   /** Its presets' names; none for a type to add with its defaults. */
   readonly presets: readonly string[];
   readonly refusal: Refusal | null;
+}
+
+/** Whether an element, or the section it is in, is locked. */
+export function isLocked(
+  { sections }: StructureDocument,
+  { sectionId, blockId }: ElementRef,
+): boolean {
+  const section = sections[sectionId];
+  return (
+    section?.locked === true || (blockId !== null && section?.blocks?.[blockId]?.locked === true)
+  );
 }
 
 const countOf = (instances: Readonly<Record<string, StructureInstance>>, type: string): number =>
@@ -242,16 +256,22 @@ export function addBlock(
   },
 ): StructureChange | null {
   const choice = blockChoices(document, manifest, sectionId).find((each) => each.type === type);
-  if (choice?.refusal !== null) return null;
+  if (choice?.refusal !== null || isLocked(document, { sectionId, blockId: null })) return null;
   return insertBlock(document, sectionId, { type }, after, nextId());
 }
 
-function instanceOf(document: StructureDocument, { sectionId, blockId }: ElementRef) {
+export function instanceOf(
+  document: StructureDocument,
+  { sectionId, blockId }: ElementRef,
+): StructureInstance | undefined {
   const section = document.sections[sectionId];
   return blockId === null ? section : section?.blocks?.[blockId];
 }
 
-function pathTo({ sectionId, blockId }: ElementRef, ...rest: readonly (string | number)[]): string {
+export function pathTo(
+  { sectionId, blockId }: ElementRef,
+  ...rest: readonly (string | number)[]
+): string {
   return blockId === null
     ? pointer('sections', sectionId, ...rest)
     : pointer('sections', sectionId, 'blocks', blockId, ...rest);
@@ -278,6 +298,14 @@ export function duplicateRefusal(
   return block === undefined ? null : blockRefusal(section, manifest, block.type);
 }
 
+/** A copy is there to be changed, whatever it was made of. */
+export function unlocked<T extends { readonly locked?: boolean | undefined }>(
+  instance: T,
+): Omit<T, 'locked'> {
+  const kept = Object.entries(instance).filter(([key]) => key !== 'locked');
+  return Object.fromEntries(kept) as Omit<T, 'locked'>;
+}
+
 /** Puts a copy of an element after it, a section's blocks under identifiers of their own. */
 export function duplicateElement(
   document: StructureDocument,
@@ -288,13 +316,17 @@ export function duplicateElement(
   const instance = instanceOf(document, element);
   if (instance === undefined || duplicateRefusal(document, manifest, element) !== null) return null;
   const { sectionId, blockId } = element;
-  if (blockId !== null) return insertBlock(document, sectionId, instance, blockId, nextId());
+  if (blockId !== null) {
+    return isLocked(document, { sectionId, blockId: null })
+      ? null
+      : insertBlock(document, sectionId, unlocked(instance), blockId, nextId());
+  }
 
   const { blocks, blockOrder } = document.sections[sectionId] ?? {};
   const ids = new Map(Object.keys(blocks ?? {}).map((id) => [id, nextId()]));
   const copyId = nextId();
   const copy = {
-    ...instance,
+    ...unlocked(instance),
     ...(blocks === undefined
       ? {}
       : {
@@ -322,7 +354,7 @@ export function removeElement(
   document: StructureDocument,
   element: ElementRef,
 ): StructureChange | null {
-  if (instanceOf(document, element) === undefined) return null;
+  if (instanceOf(document, element) === undefined || isLocked(document, element)) return null;
   const { path, index } = placeOf(document, element);
   return {
     element,
@@ -341,6 +373,7 @@ export function moveElement(
 ): StructureChange | null {
   const { order, path, index } = placeOf(document, element);
   if (index === -1 || to === index || to < 0 || to >= order.length) return null;
+  if (isLocked(document, element)) return null;
   return {
     element,
     patch: [{ op: 'move', from: `${path}/${String(index)}`, path: `${path}/${String(to)}` }],
@@ -351,11 +384,16 @@ export function moveElement(
 function setMember(
   document: StructureDocument,
   element: ElementRef,
-  member: 'name' | 'disabled',
+  member: 'name' | 'disabled' | 'locked',
   value: string | true | undefined,
 ): StructureChange | null {
   const current = instanceOf(document, element);
   if (current === undefined || current[member] === value) return null;
+  // A lock can be opened; nothing else of what is locked changes.
+  const holder = { ...element, blockId: null };
+  if (isLocked(document, member === 'locked' && element.blockId !== null ? holder : element)) {
+    if (member !== 'locked' || element.blockId !== null) return null;
+  }
   const path = pathTo(element, member);
   return {
     element,
@@ -371,6 +409,15 @@ export function setElementHidden(
   hidden: boolean,
 ): StructureChange | null {
   return setMember(document, element, 'disabled', hidden ? true : undefined);
+}
+
+/** Keeps an element as it is until it is unlocked; `null` when it is so already. */
+export function setElementLocked(
+  document: StructureDocument,
+  element: ElementRef,
+  locked: boolean,
+): StructureChange | null {
+  return setMember(document, element, 'locked', locked ? true : undefined);
 }
 
 /** Names an element for the editor; an empty name gives it the theme's again. */
@@ -410,7 +457,7 @@ export function changeSetting(
   value: unknown,
 ): StructureChange | null {
   const instance = instanceOf(document, element);
-  if (instance === undefined) return null;
+  if (instance === undefined || isLocked(document, element)) return null;
   const patch = settingPatch(instance.settings, pathTo(element, 'settings'), key, value);
   return patch === null ? null : { element, patch };
 }

@@ -24,6 +24,11 @@ export interface RenderContext {
   readonly currency: CurrencyCode;
   /** `draft` while previewing (storefront §11): `Link` then carries the preview token. */
   readonly mode: 'live' | 'draft';
+  /**
+   * Whether an element of the page has a style for one of the settings that the theme marks: a
+   * live page then carries the marks too, which the style's rules name (ADR-031).
+   */
+  readonly marksSettings?: boolean;
   readonly previewToken: string | null;
   readonly labels: PrimitiveLabels;
   /** The theme's text in the store's language (`translator`). */

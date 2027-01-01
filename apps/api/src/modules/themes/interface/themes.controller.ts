@@ -7,6 +7,7 @@ import {
   announceThemePresence,
   createPreviewLink,
   createThemePreviewSession,
+  createThemeRevision,
   createThemeTemplate,
   deleteTheme,
   deleteThemeTemplate,
@@ -60,6 +61,7 @@ import { PreviewLinks } from '../application/preview-links.ts';
 import type {
   CatalogEntry,
   PreviewLinkRecord,
+  RevisionRecord,
   TemplateRecord,
   ThemeActor,
   ThemePresence,
@@ -125,6 +127,19 @@ function stylesBody(
       return typeof color === 'string' ? [color] : [];
     }),
   }));
+}
+
+function revisionBody(
+  { id, kind, label, createdBy, createdAt }: RevisionRecord,
+  names: ReadonlyMap<string, { readonly name: string | null }>,
+): RouteReplyBody<typeof createThemeRevision, 201> {
+  return {
+    id: encodeTypeId(ID_PREFIXES.themeRevision, id),
+    kind,
+    label,
+    createdBy: createdBy === null ? null : { name: names.get(createdBy)?.name ?? null },
+    createdAt: createdAt.toISOString(),
+  };
 }
 
 function catalogThemeBody(theme: CatalogEntry, locale: string | null): CatalogThemeBody {
@@ -562,15 +577,29 @@ export class ThemesController {
     const staff = listed.data.flatMap(({ createdBy }) => (createdBy === null ? [] : [createdBy]));
     const names = await this.#accounts.byIds([...new Set(staff)]);
     return {
-      data: listed.data.map(({ id, kind, label, createdBy, createdAt }) => ({
-        id: encodeTypeId(ID_PREFIXES.themeRevision, id),
-        kind,
-        label,
-        createdBy: createdBy === null ? null : { name: names.get(createdBy)?.name ?? null },
-        createdAt: createdAt.toISOString(),
-      })),
+      data: listed.data.map((revision) => revisionBody(revision, names)),
       page: listed.page,
     };
+  }
+
+  @Endpoint(createThemeRevision)
+  async createThemeRevision(
+    @ContractInput() { params, body }: RouteInput<typeof createThemeRevision>,
+    @CurrentStore() store: StoreContext,
+  ): Promise<RouteReplyBody<typeof createThemeRevision, 201>> {
+    const revision = orProblem(
+      await this.#useCases.saveVersion(
+        uuidOf('themeInstance', params.themeId),
+        body.label,
+        actorOf(store),
+      ),
+    );
+    noteAudit({ name: body.label });
+    const { createdBy } = revision;
+    return revisionBody(
+      revision,
+      await this.#accounts.byIds(createdBy === null ? [] : [createdBy]),
+    );
   }
 
   @Endpoint(restoreThemeRevision)

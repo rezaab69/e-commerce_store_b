@@ -382,6 +382,7 @@ export {
   CatalogTheme,
   CreatedPreviewLink,
   createPreviewLink,
+  createThemeRevision,
   createThemeTemplate,
   CreateThemeTemplateRequest,
   deleteThemeTemplate,
@@ -422,6 +423,8 @@ export {
   THEME_INSTANCE_ROLES,
   THEME_PRESENCE,
   THEME_REVISION_KIND_VALUES,
+  THEME_REVISION_LABEL_MAX,
+  THEME_VERSIONS_MAX,
   THEME_ROUTES,
   ThemeCatalog,
   ThemeChanges,
@@ -1530,6 +1533,18 @@ export {
 } from './console.ts';
 export { PLATFORM_ROLES, type PlatformRole } from './platform-roles.ts';
 export { SUPPORT_ACCESS_MAX_MINUTES, SUPPORT_EXCLUDED_PERMISSIONS } from './support-access.ts';
+export {
+  createSavedSection,
+  deleteSavedSection,
+  listSavedSections,
+  renameSavedSection,
+  SAVED_SECTION_ITEMS_MAX,
+  SAVED_SECTION_NAME_MAX,
+  SAVED_SECTION_ROUTES,
+  SAVED_SECTION_SIZE_MAX,
+  SAVED_SECTIONS_MAX,
+  SavedSection,
+} from './saved-sections.ts';
 export {
   createSavedView,
   deleteSavedView,

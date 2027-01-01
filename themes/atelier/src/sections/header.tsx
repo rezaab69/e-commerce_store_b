@@ -9,6 +9,7 @@ import {
   headerSettings,
   headerStyles,
   loadHeaderMenu,
+  menuStyle,
   SkipLink,
 } from '@sb/theme-base/kit';
 import { css, defineSection, editableAttributes } from '@sb/theme-sdk';
@@ -21,7 +22,7 @@ export const header = defineSection({
   name: 'sections.header.name',
   templates: ['group.header'],
   maxPerTemplate: 1,
-  settings: headerSettings,
+  settings: { ...headerSettings, menuStyle },
   loader: ({ settings, storefront }) => loadHeaderMenu(storefront, settings.menu),
   Component: ({ settings, data, route }) => {
     const items = headerItems(data);
@@ -45,7 +46,7 @@ export const header = defineSection({
               <HeaderCart drawer={settings.showCartDrawer} />
             </div>
             <nav className="header__nav" aria-label={t('header.navigation')}>
-              <HeaderMenu items={items} />
+              <HeaderMenu items={items} mega={settings.menuStyle === 'mega'} />
             </nav>
           </div>
         </header>

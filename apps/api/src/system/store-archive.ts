@@ -67,6 +67,7 @@ export const ARCHIVED_TABLES: Readonly<Record<string, readonly string[]>> = Obje
   refund_lines: [],
   refunds: [],
   reviews: [],
+  saved_sections: [],
   saved_views: [],
   shipping_rates: [],
   shipping_zones: [],

@@ -53,6 +53,20 @@ export const headerSettings = {
   colorScheme: colorScheme(),
 };
 
+/**
+ * How the entries of a submenu open on wide screens (1.16.0): below their entry, or side by side in
+ * a panel as wide as the page, each with its own entries under it.
+ */
+export const menuStyle = s.select({
+  label: 'sections.header.settings.menuStyle',
+  info: 'sections.header.settings.menuStyleInfo',
+  options: [
+    { value: 'dropdown', label: 'sections.header.settings.menuStyles.dropdown' },
+    { value: 'mega', label: 'sections.header.settings.menuStyles.mega' },
+  ],
+  default: 'dropdown',
+});
+
 /** Without a menu, or with an empty one, the header links home and the catalog. */
 function defaultItems(): StorefrontMenuItem[] {
   return [
@@ -64,8 +78,10 @@ function defaultItems(): StorefrontMenuItem[] {
 /** The desktop menu: a submenu opens as a disclosure, which needs no script. */
 export function HeaderMenu({
   items,
+  mega = false,
 }: {
   readonly items: readonly StorefrontMenuItem[];
+  readonly mega?: boolean;
 }): JSX.Element {
   return (
     <ul className="header__menu">
@@ -76,7 +92,7 @@ export function HeaderMenu({
               {item.title}
             </Link>
           ) : (
-            <details className="header__submenu">
+            <details className={mega ? 'header__submenu header__submenu--mega' : 'header__submenu'}>
               <summary className="header__link">{item.title}</summary>
               <ul aria-label={t('header.submenu', { title: item.title })}>
                 <li>
@@ -89,6 +105,17 @@ export function HeaderMenu({
                     <Link to={child.href} className="header__link">
                       {child.title}
                     </Link>
+                    {mega && child.items.length > 0 ? (
+                      <ul aria-label={child.title}>
+                        {child.items.map((entry) => (
+                          <li key={`${entry.title}:${entry.href}`}>
+                            <Link to={entry.href} className="header__link">
+                              {entry.title}
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -400,6 +427,33 @@ export const headerStyles = css`
       border: 1px solid var(--c-border);
       border-radius: var(--radius);
       background-color: var(--c-bg);
+    }
+    /* From one edge of the header to the other, below it. */
+    .header__submenu--mega {
+      position: static;
+    }
+    .header__submenu.header__submenu--mega > ul {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 1rem 2rem;
+      align-items: start;
+      inset-block-start: 100%;
+      inset-inline: 0;
+      padding-block: 1.5rem;
+      padding-inline: max(var(--gutter), (100% - var(--page-width)) / 2 + var(--gutter));
+      border-inline: 0;
+      border-radius: 0;
+    }
+    .header__submenu.header__submenu--mega ul ul {
+      position: static;
+      min-inline-size: 0;
+      max-block-size: none;
+      padding: 0;
+      border: 0;
+      overflow: visible;
+    }
+    .header__submenu--mega > ul > li > .header__link {
+      font-weight: 600;
     }
   }
 `;

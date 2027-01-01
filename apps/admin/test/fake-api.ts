@@ -1569,6 +1569,7 @@ function defaults(): Partial<{ [K in keyof AdminApi]: AdminApi[K] }> {
     listProducts: () => Promise.resolve(page([summaryOf(PRODUCT), summaryOf(OTHER_PRODUCT)])),
     getProduct: () => Promise.resolve(PRODUCT),
     listSavedViews: () => Promise.resolve({ data: [] }),
+    listSavedSections: () => Promise.resolve({ data: [] }),
     listCollections: () => Promise.resolve(page([COLLECTION, AUTOMATED_COLLECTION])),
     getCollection: () => Promise.resolve(COLLECTION),
     listCollectionProducts: () =>

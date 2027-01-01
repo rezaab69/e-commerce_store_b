@@ -71,6 +71,28 @@ export const multiColumn = defineSection({
       ],
     },
     {
+      name: 'presets.team',
+      settings: { heading: 'placeholders.teamHeading', columns: '4', alignment: 'center' },
+      blocks: [
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.author', text: 'placeholders.teamText' },
+        },
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.author', text: 'placeholders.teamText' },
+        },
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.author', text: 'placeholders.teamText' },
+        },
+        {
+          type: 'column',
+          settings: { heading: 'placeholders.author', text: 'placeholders.teamText' },
+        },
+      ],
+    },
+    {
       name: 'presets.steps',
       settings: { heading: 'placeholders.stepsHeading', colorScheme: 'surface' },
       blocks: [

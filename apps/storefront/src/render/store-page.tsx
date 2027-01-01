@@ -23,6 +23,8 @@ import { logEvent } from '../log.ts';
 import { appFrames, pageOf } from './app-extensions.ts';
 import { cssVariables, fontSettings } from './css-variables.ts';
 import { CustomStyles } from './custom-styles.tsx';
+import { pageStyles, StyleDefinitions } from './element-styles.tsx';
+import { Entrances } from './entrances.tsx';
 import { brandImages, pageMetadata, type PageSubject } from './metadata.ts';
 import { loadPage, NOT_FOUND_ROUTE, type PageRequest, type StoreSnapshot } from './page-data.ts';
 import { placeOf } from './place.ts';
@@ -453,13 +455,26 @@ async function renderPage(
     storeLayout(storeId, previewToken, snapshot),
   ]);
   if (page.kind === 'not-found') return null;
+  const { t, locale } = storeLanguage(snapshot);
+  // The page that asks for the password stands alone: every link of the groups leads back to it.
+  const { header, footer } = isDoor(request.match) ? { header: null, footer: null } : layout;
+  const script = scriptOf(locale);
+  const styles = pageStyles(
+    [
+      ['group.header', header],
+      [page.route.templateKey, page.template],
+      ['group.footer', footer],
+    ],
+    script,
+    fontsInUse(fontSettings(snapshot.definition.manifest.settings, layout.settings), script),
+  );
   setRenderContext(
     snapshot,
     layout.settings,
     previewToken,
     pageOf(page.route.templateKey, page.route.resource?.id ?? null),
+    styles.marksSettings,
   );
-  const { t } = storeLanguage(snapshot);
   const options = {
     theme: snapshot.definition,
     storefront,
@@ -468,10 +483,10 @@ async function renderPage(
     failedMessage: (type: string) => t('storefront.section.failed', { type }),
     storeId,
   };
-  // The page that asks for the password stands alone: every link of the groups leads back to it.
-  const { header, footer } = isDoor(request.match) ? { header: null, footer: null } : layout;
   return (
     <>
+      <FontFaces fonts={styles.fonts} script={script} />
+      <StyleDefinitions css={styles.definitions} />
       {header === null ? null : (
         <TemplateSections template={header} templateKey="group.header" options={options} />
       )}
@@ -488,6 +503,7 @@ async function renderPage(
       {footer === null ? null : (
         <TemplateSections template={footer} templateKey="group.footer" options={options} />
       )}
+      {styles.entering.length === 0 ? null : <Entrances selectors={styles.entering} />}
       {snapshot.store.showsPlatformBadge ? <PlatformBadge t={t} site={env.WEB_URL} /> : null}
     </>
   );
