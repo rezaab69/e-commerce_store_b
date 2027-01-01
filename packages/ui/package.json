@@ -19,6 +19,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "catalog:",
+    "@fontsource-variable/vazirmatn": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@tiptap/core": "catalog:",
     "@tiptap/pm": "catalog:",

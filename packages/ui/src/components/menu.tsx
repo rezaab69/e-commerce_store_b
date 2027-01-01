@@ -28,7 +28,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto rounded-md border border-border bg-surface-raised p-1 text-fg shadow-md',
+          'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-56 overflow-y-auto origin-(--radix-dropdown-menu-content-transform-origin) rounded-md border border-border bg-surface-raised p-1 text-fg shadow-md data-[state=open]:animate-pop',
           className,
         )}
         {...props}
@@ -38,7 +38,7 @@ export function DropdownMenuContent({
 }
 
 const ITEM_CLASSES =
-  'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken [&_svg]:size-4 [&_svg]:shrink-0';
+  'relative flex cursor-default items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-fg-muted';
 
 export function DropdownMenuItem({
   className,
@@ -125,12 +125,12 @@ export function DrawerContent({
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay
         data-slot="drawer-overlay"
-        className="fixed inset-0 z-50 bg-overlay"
+        className="fixed inset-0 z-50 bg-overlay backdrop-blur-[2px]"
       />
       <DialogPrimitive.Content
         data-slot="drawer-content"
         className={cn(
-          'fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-e border-border bg-surface-raised p-4 text-fg shadow-lg',
+          'fixed inset-y-0 start-0 z-50 flex w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto border-e border-border bg-canvas p-4 text-fg shadow-lg data-[state=open]:animate-slide rtl:[--sb-slide-from:2rem]',
           className,
         )}
         {...props}
@@ -138,7 +138,7 @@ export function DrawerContent({
         {children}
         <DialogPrimitive.Close
           data-slot="drawer-close"
-          className="absolute end-3 top-3 inline-flex size-8 items-center justify-center rounded-sm text-fg-muted hover:text-fg pointer-coarse:size-11"
+          className="absolute end-3 top-3 inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface-sunken hover:text-fg pointer-coarse:size-11"
         >
           <XIcon aria-hidden className="size-4" />
           <span className="sr-only">{closeLabel}</span>
@@ -151,11 +151,11 @@ export function DrawerContent({
 export type BadgeTone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 const BADGE_TONES: Readonly<Record<BadgeTone, string>> = {
-  neutral: 'border-border-strong text-fg',
-  accent: 'border-accent text-fg',
-  success: 'border-success text-fg',
-  warning: 'border-warning text-fg',
-  danger: 'border-danger text-fg',
+  neutral: 'bg-neutral-soft text-on-neutral-soft',
+  accent: 'bg-accent-soft text-on-accent-soft',
+  success: 'bg-success-soft text-on-success-soft',
+  warning: 'bg-warning-soft text-on-warning-soft',
+  danger: 'bg-danger-soft text-on-danger-soft',
 };
 
 export interface BadgeProps extends ComponentProps<'span'> {
@@ -169,7 +169,8 @@ export function Badge({ tone = 'neutral', className, ...props }: BadgeProps): JS
       data-slot="badge"
       data-tone={tone}
       className={cn(
-        'inline-flex items-center rounded-sm border px-1.5 py-0.5 text-xs font-medium whitespace-nowrap',
+        // The border is seen only where the system forces its own colors.
+        'inline-flex items-center rounded-full border border-transparent px-2 py-0.5 text-xs font-medium whitespace-nowrap',
         BADGE_TONES[tone],
         className,
       )}

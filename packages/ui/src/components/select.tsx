@@ -20,7 +20,7 @@ export function SelectTrigger({
       data-slot="select-trigger"
       className={cn(
         FIELD_CLASSES,
-        'flex items-center justify-between gap-2 data-placeholder:text-fg-muted',
+        'flex items-center justify-between gap-2 text-start data-placeholder:text-fg-muted [&>span]:truncate',
         className,
       )}
       {...props}
@@ -47,7 +47,7 @@ export function SelectContent({
         position={position}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden rounded-md border border-border bg-surface-raised text-fg shadow-md',
+          'z-50 max-h-(--radix-select-content-available-height) min-w-(--radix-select-trigger-width) overflow-hidden origin-(--radix-select-content-transform-origin) rounded-md border border-border bg-surface-raised text-fg shadow-md data-[state=open]:animate-pop',
           className,
         )}
         {...props}
@@ -67,14 +67,14 @@ export function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex w-full cursor-default items-center rounded-sm py-1.5 ps-8 pe-2 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken',
+        'relative flex w-full cursor-default items-center rounded-sm py-1.5 ps-8 pe-3 text-sm outline-none select-none pointer-coarse:min-h-11 data-disabled:opacity-50 data-highlighted:bg-surface-sunken',
         className,
       )}
       {...props}
     >
       <span className="absolute start-2 flex size-4 items-center justify-center">
         <SelectPrimitive.ItemIndicator>
-          <CheckIcon aria-hidden className="size-4" />
+          <CheckIcon aria-hidden className="size-4 text-accent" />
         </SelectPrimitive.ItemIndicator>
       </span>
       <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>

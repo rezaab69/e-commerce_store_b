@@ -1,4 +1,4 @@
-import { XIcon } from 'lucide-react';
+import { CircleAlertIcon, CircleCheckIcon, InfoIcon, XIcon } from 'lucide-react';
 import { Direction, Toast as ToastPrimitive } from 'radix-ui';
 import { createContext, type JSX, type ReactNode, use, useCallback, useRef, useState } from 'react';
 
@@ -38,6 +38,12 @@ const TONE_CLASSES: Readonly<Record<ToastTone, string>> = {
   danger: 'border-danger',
 };
 
+const TONE_ICONS: Readonly<Record<ToastTone, JSX.Element>> = {
+  info: <InfoIcon aria-hidden className="size-5 shrink-0 text-fg-muted" />,
+  success: <CircleCheckIcon aria-hidden className="size-5 shrink-0 text-success" />,
+  danger: <CircleAlertIcon aria-hidden className="size-5 shrink-0 text-danger" />,
+};
+
 /** Shows the toasts requested through `useToast`, in a region announced to screen readers. */
 export function ToastProvider({
   children,
@@ -71,21 +77,24 @@ export function ToastProvider({
             }}
             data-slot="toast"
             className={cn(
-              'relative grid gap-1 rounded-md border bg-surface-raised p-4 pe-10 text-fg shadow-lg',
+              'relative flex items-start gap-3 rounded-lg border bg-surface-raised p-4 pe-11 text-fg shadow-lg data-[state=open]:animate-rise',
               TONE_CLASSES[toast.tone ?? 'info'],
             )}
           >
-            <ToastPrimitive.Title className="text-sm font-semibold">
-              {toast.title}
-            </ToastPrimitive.Title>
-            {toast.description === undefined ? null : (
-              <ToastPrimitive.Description className="text-sm text-fg-muted">
-                {toast.description}
-              </ToastPrimitive.Description>
-            )}
+            {TONE_ICONS[toast.tone ?? 'info']}
+            <div className="grid min-w-0 gap-1">
+              <ToastPrimitive.Title className="text-sm font-semibold">
+                {toast.title}
+              </ToastPrimitive.Title>
+              {toast.description === undefined ? null : (
+                <ToastPrimitive.Description className="text-sm text-fg-muted">
+                  {toast.description}
+                </ToastPrimitive.Description>
+              )}
+            </div>
             <ToastPrimitive.Close
               aria-label={closeLabel}
-              className="absolute end-2 top-2 inline-flex size-8 items-center justify-center rounded-sm text-fg-muted hover:text-fg pointer-coarse:size-11"
+              className="absolute end-2 top-2.5 inline-flex size-8 items-center justify-center rounded-md text-fg-muted hover:bg-surface-sunken hover:text-fg pointer-coarse:size-11"
             >
               <XIcon aria-hidden className="size-4" />
             </ToastPrimitive.Close>

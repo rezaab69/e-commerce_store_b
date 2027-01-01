@@ -122,10 +122,10 @@ export function LineChart({
   return (
     <section
       aria-labelledby={titleId}
-      className="flex min-w-0 flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4"
+      className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id={titleId} className="font-semibold">
+        <h2 id={titleId} className="text-base font-semibold">
           {title}
         </h2>
         {headline}

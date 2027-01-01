@@ -26,7 +26,7 @@ export function Table({ className, ...props }: ComponentProps<'table'>): JSX.Ele
     <div
       ref={containerRef}
       data-slot="table-container"
-      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:outline-accent"
+      className="relative w-full overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
       {...(scrolls ? { tabIndex: 0 } : {})}
     >
       <table
@@ -38,10 +38,22 @@ export function Table({ className, ...props }: ComponentProps<'table'>): JSX.Ele
   );
 }
 
-export function TableHeader({ className, ...props }: ComponentProps<'thead'>): JSX.Element {
+/** The card a table stands in when it is the page's content rather than a part of another card. */
+export function TableCard({ className, ...props }: ComponentProps<'div'>): JSX.Element {
   return (
-    <thead data-slot="table-header" className={cn('bg-surface-sunken', className)} {...props} />
+    <div
+      data-slot="table-card"
+      className={cn(
+        'overflow-hidden rounded-lg border border-border bg-surface-raised shadow-sm',
+        className,
+      )}
+      {...props}
+    />
   );
+}
+
+export function TableHeader({ className, ...props }: ComponentProps<'thead'>): JSX.Element {
+  return <thead data-slot="table-header" className={cn('bg-canvas', className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: ComponentProps<'tbody'>): JSX.Element {
@@ -52,7 +64,10 @@ export function TableRow({ className, ...props }: ComponentProps<'tr'>): JSX.Ele
   return (
     <tr
       data-slot="table-row"
-      className={cn('border-b border-border hover:bg-surface-sunken', className)}
+      className={cn(
+        'border-b border-border transition-colors duration-(--sb-duration-fast) last:border-b-0 hover:bg-canvas in-data-[slot=table-header]:last:border-b',
+        className,
+      )}
       {...props}
     />
   );
@@ -62,7 +77,10 @@ export function TableHead({ className, ...props }: ComponentProps<'th'>): JSX.El
   return (
     <th
       data-slot="table-head"
-      className={cn('h-10 px-3 text-start align-middle font-medium text-fg-muted', className)}
+      className={cn(
+        'h-10 px-3 text-start align-middle text-xs font-medium whitespace-nowrap text-fg-muted first:ps-4 last:pe-4',
+        className,
+      )}
       {...props}
     />
   );
@@ -70,7 +88,11 @@ export function TableHead({ className, ...props }: ComponentProps<'th'>): JSX.El
 
 export function TableCell({ className, ...props }: ComponentProps<'td'>): JSX.Element {
   return (
-    <td data-slot="table-cell" className={cn('px-3 py-2 align-middle', className)} {...props} />
+    <td
+      data-slot="table-cell"
+      className={cn('px-3 py-2.5 align-middle first:ps-4 last:pe-4', className)}
+      {...props}
+    />
   );
 }
 
