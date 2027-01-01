@@ -4,7 +4,7 @@
 // record it here.
 import { ORDER_COMMENT_MAX_LENGTH, REFUND_REASONS } from '@sb/contracts';
 import { isCurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 import { Banner, CheckboxField, Form, SelectField, TextareaField } from '@sb/ui';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { type JSX, useEffect, useId, useRef } from 'react';
@@ -70,7 +70,7 @@ export function RefundDialog({
   const amountOf = (text: string): number | null =>
     isCurrencyCode(currency) ? parseAmountInput(text, currency, locale) : null;
   const inputOf = (amount: number): string =>
-    isCurrencyCode(currency) ? amountInputOf(amount, currency, locale) : '';
+    isCurrencyCode(currency) ? groupedAmountInputOf(amount, currency, locale) : '';
 
   const lines = order.lines.filter((line) => refundableOf(line) > 0);
   const form = useForm<RefundValues>({
@@ -106,7 +106,7 @@ export function RefundDialog({
     if (!everything || shippingLeft === 0 || shippingGivenRef.current) return;
     shippingGivenRef.current = true;
     if (isCurrencyCode(currency)) {
-      form.setValue('shipping', amountInputOf(shippingLeft, currency, locale));
+      form.setValue('shipping', groupedAmountInputOf(shippingLeft, currency, locale));
     }
   }, [everything, shippingLeft, currency, locale, form]);
   const chosen = chosenUnits(lines, units, refundableOf);

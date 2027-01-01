@@ -8,7 +8,7 @@ import {
   SegmentCondition,
 } from '@sb/contracts';
 import type { CurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 
 import type { Segment } from '../api.ts';
 
@@ -79,7 +79,8 @@ function conditionValues(
     const [country = ''] = value.split('-');
     return { field, relation, value: country, region: country === value ? '' : value };
   }
-  const text = field === 'totalSpent' ? amountInputOf(value, currency, locale) : String(value);
+  const text =
+    field === 'totalSpent' ? groupedAmountInputOf(value, currency, locale) : String(value);
   return { field, relation, value: text, region: '' };
 }
 

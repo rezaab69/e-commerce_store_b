@@ -3,7 +3,12 @@
 // themselves; the others staff record and keep up here.
 import { DISPUTE_REASONS, DISPUTE_STATUSES } from '@sb/contracts';
 import { isCurrencyCode } from '@sb/core';
-import { amountInputOf, dateTimeInputOf, parseAmountInput, parseDateTimeInput } from '@sb/i18n';
+import {
+  groupedAmountInputOf,
+  dateTimeInputOf,
+  parseAmountInput,
+  parseDateTimeInput,
+} from '@sb/i18n';
 import { Badge, Banner, Button, Form, SelectField } from '@sb/ui';
 import { type JSX, useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -176,7 +181,7 @@ function DisputeDialog({
   const form = useForm<DisputeValues>({
     defaultValues: {
       reason: dispute?.reason ?? 'fraudulent',
-      amount: isCurrencyCode(currency) ? amountInputOf(total, currency, locale) : '',
+      amount: isCurrencyCode(currency) ? groupedAmountInputOf(total, currency, locale) : '',
       status: dispute?.status ?? 'needs_response',
       respondBy:
         typeof dispute?.respondBy === 'string'

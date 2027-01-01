@@ -76,6 +76,14 @@ async function openSettings(page: Page, navigation: Locator, link: string, rtl =
 const settingsCard = (page: Page, name: string): Locator =>
   page.getByRole('main').getByRole('link', { name: new RegExp(`^${RegExp.escape(name)}`, 'u') });
 
+/** How far the page reaches beyond its width, which leaves out the place kept for the scroll bar. */
+async function horizontalOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { scrollWidth } = document.documentElement;
+    return scrollWidth - document.documentElement.getBoundingClientRect().width;
+  });
+}
+
 /** The actions of a page that are in its menu rather than beside the title. */
 const IN_MENU: ReadonlySet<string> = new Set(['All products']);
 
@@ -246,11 +254,7 @@ test.describe.serial('journeys', () => {
       const main = await page.getByRole('main').boundingBox();
       expect(navigation?.x).toBeGreaterThan(main?.x ?? Number.POSITIVE_INFINITY);
     }
-    expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      ),
-    ).toBe(0);
+    expect(await horizontalOverflow(page)).toBe(0);
     await expectAccessible(page);
     await page.screenshot({ path: test.info().outputPath('admin-shell-rtl.png'), fullPage: true });
 
@@ -380,16 +384,22 @@ test.describe.serial('journeys', () => {
     const file = Buffer.from(
       exportedText.replaceAll(handle, 'paper-lamp').replaceAll('Paper lantern', 'Paper lamp'),
     );
-    const chooseFile = async () => {
-      await page.getByRole('main').getByRole('button', { name: 'More', exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
+    /** Opens the wizard from the button of the job list, or from the menu of the products. */
+    const chooseFile = async (from: 'jobs' | 'products') => {
+      const main = page.getByRole('main');
+      if (from === 'products') {
+        await main.getByRole('button', { name: 'More', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Import', exact: true }).click();
+      } else {
+        await main.getByRole('button', { name: 'Import', exact: true }).click();
+      }
       const wizard = page.getByRole('dialog', { name: 'Import products' });
       await expect(wizard).toBeVisible();
       return wizard;
     };
 
     // The wizard asks for a file first, then checks it without changing anything.
-    const importing = await chooseFile();
+    const importing = await chooseFile('jobs');
     await expectAccessible(page);
     await importing.getByRole('button', { name: 'Check file' }).click();
     await expect(importing.getByRole('alert')).toHaveText('Choose a file first.');
@@ -430,7 +440,7 @@ test.describe.serial('journeys', () => {
     await expect(lamp.getByRole('cell', { name: PRICE })).toBeVisible();
 
     // Importing the same file again, this time without the check, changes nothing.
-    const again = await chooseFile();
+    const again = await chooseFile('products');
     await again
       .getByLabel('CSV file')
       .setInputFiles({ name: 'lamps.csv', mimeType: 'text/csv', buffer: file });
@@ -497,11 +507,7 @@ test.describe.serial('journeys', () => {
     for (const screen of CATALOG_SCREENS) {
       await visit(screen, true);
       // Wide tables scroll inside their own container, never the page.
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        ),
-      ).toBe(0);
+      expect(await horizontalOverflow(page)).toBe(0);
       await expectAccessible(page);
       await page.screenshot({
         path: test

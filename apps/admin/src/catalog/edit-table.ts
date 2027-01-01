@@ -2,7 +2,7 @@
 // changed, each with the fields that did. Its variants are named, all of them, since the API takes
 // those left out as removed.
 import type { CurrencyCode } from '@sb/core';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 
 import type { AdminApi, Product } from '../api.ts';
 
@@ -33,7 +33,7 @@ export function variantText(
 ): string {
   if (field === 'sku') return variant.sku ?? '';
   const amount = variant[field]?.amount;
-  return amount === undefined ? '' : amountInputOf(amount, currency, locale);
+  return amount === undefined ? '' : groupedAmountInputOf(amount, currency, locale);
 }
 
 type Body = Parameters<AdminApi['updateProduct']>[0]['body'];

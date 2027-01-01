@@ -2,6 +2,7 @@ export {
   amountInputOf,
   decimalInputOf,
   groupAmountInput,
+  groupedAmountInputOf,
   parseAmountInput,
   parseDecimalInput,
   type TypedAmount,

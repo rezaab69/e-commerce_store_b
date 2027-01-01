@@ -174,6 +174,11 @@
     scrollbar-gutter: stable;
   }
 
+  /* A screen that fills the window and scrolls in its own parts, such as the theme editor. */
+  html:has([data-full-window]) {
+    scrollbar-gutter: auto;
+  }
+
   /* Behind a dialog the page does not scroll; its place for the scroll bar stays, so nothing moves. */
   html body[data-scroll-locked] {
     margin-inline: 0 !important;

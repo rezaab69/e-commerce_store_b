@@ -28,7 +28,7 @@ const persian = new Intl.DateTimeFormat('en-US-u-ca-persian-nu-latn', {
 function partsOf(time: number): JalaliDay {
   const parts = new Map(persian.formatToParts(time).map(({ type, value }) => [type, value]));
   return {
-    year: Number.parseInt(parts.get('year') ?? '', 10),
+    year: Number(parts.get('year')),
     month: Number(parts.get('month')),
     day: Number(parts.get('day')),
   };
@@ -95,8 +95,8 @@ export function jalaliInputOf(iso: string): string {
 export function parseJalaliInput(text: string): string | null {
   const latin = text
     .trim()
-    .replace(/[۰-۹]/gu, (digit) => String((digit.codePointAt(0) ?? 0) - 0x06_f0))
-    .replace(/[٠-٩]/gu, (digit) => String((digit.codePointAt(0) ?? 0) - 0x06_60));
+    .replace(/[۰-۹]/gu, (digit) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)))
+    .replace(/[٠-٩]/gu, (digit) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
   const match = /^(\d{4})[/.\-\s](\d{1,2})[/.\-\s](\d{1,2})$/u.exec(latin);
   return match === null
     ? null

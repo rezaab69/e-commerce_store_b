@@ -62,7 +62,7 @@ import {
 import { LimitNotice } from '../../../../../plan/usage.tsx';
 import { useCurrentStore } from '../route.tsx';
 import { MoreActions } from '../../../../../lists/more-actions.tsx';
-import { amountInputOf } from '@sb/i18n';
+import { groupedAmountInputOf } from '@sb/i18n';
 
 const SORTS = ['-updatedAt', 'updatedAt', '-createdAt', 'createdAt', 'title', '-title'] as const;
 const STOCKS = ['in_stock', 'out_of_stock'] as const;
@@ -475,7 +475,7 @@ function ProductTable({
           return min.amount === max.amount
             ? high
             : t('priceRange', {
-                min: amountInputOf(min.amount, currency, formatters.locale),
+                min: groupedAmountInputOf(min.amount, currency, formatters.locale),
                 max: high,
               });
         },

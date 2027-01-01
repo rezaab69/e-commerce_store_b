@@ -2286,6 +2286,7 @@ Notes: Built on 2027-01-01. No route, contract or stored value changed. The jour
 
 - **Behavior that changed on purpose:** the navigation does not list the pages of Settings; export, import and changing all products are in the menu "More"; a list's less important columns are left out of its cards; the theme library no longer repeats the published theme; `24.00 EUR` is written `24 EUR`, while `24.50 EUR` keeps its cents, and rials never show a fraction.
 - **The payment badge** reads the store's payment methods, which takes `payments:manage`; a role without it sees the mode without a color.
+- **Amounts outside the admin** are as before: the store's price filter, its addresses and the platform console use `amountInputOf()`; the admin's fields use `groupedAmountInputOf()`.
 - **Toman** is not offered: amounts are kept and shown in the store's currency, which is the rial. Showing them in toman needs a setting of the store and a decision on what is typed.
 - **The pictures of the themes** in `apps/admin/public/themes` are those of the site; `pnpm --filter @sb/e2e theme-pictures` writes both.
 - **The first script** had no room left: the texts of the editor that no other page names now come with the editor (`admin-texts.ts`).

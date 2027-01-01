@@ -1,7 +1,7 @@
 // The values of a shipping rate's form, in the store's conventions, and what the API is sent for
 // them (FUL-001).
 import { createShippingRate } from '@sb/contracts';
-import { amountInputOf, parseAmountInput } from '@sb/i18n';
+import { groupedAmountInputOf, parseAmountInput } from '@sb/i18n';
 import type { z } from 'zod';
 
 import type { Answer } from '../api.ts';
@@ -38,12 +38,12 @@ export function rateValues(rate: ShippingRate | null, conventions: Units): RateV
     if (value === null || rate === null) return '';
     return rate.kind === 'weight_based'
       ? weightTextOf(value, weightUnit, locale)
-      : amountInputOf(value, currency, locale);
+      : groupedAmountInputOf(value, currency, locale);
   };
   return {
     name: rate?.name ?? '',
     kind: rate?.kind ?? 'flat',
-    price: rate === null ? '' : amountInputOf(rate.price.amount, currency, locale),
+    price: rate === null ? '' : groupedAmountInputOf(rate.price.amount, currency, locale),
     // Zero is where every range starts: the field is easier to read without it.
     minValue: rate?.minValue === 0 ? '' : bound(rate?.minValue ?? null),
     maxValue: bound(rate?.maxValue ?? null),

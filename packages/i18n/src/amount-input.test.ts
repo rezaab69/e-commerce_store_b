@@ -5,6 +5,7 @@ import {
   amountInputOf,
   decimalInputOf,
   groupAmountInput,
+  groupedAmountInputOf,
   parseAmountInput,
   parseDecimalInput,
 } from './amount-input.ts';
@@ -59,14 +60,35 @@ describe('amounts typed by merchants (P2.6.2)', () => {
   });
 
   it('writes minor units as the locale writes decimals, and reads them back (property)', () => {
-    expect(amountInputOf(123_456, 'USD', 'en')).toBe('1,234.56');
-    expect(amountInputOf(123_456, 'EUR', 'de')).toBe('1.234,56');
+    expect(amountInputOf(123_456, 'USD', 'en')).toBe('1234.56');
+    expect(amountInputOf(123_456, 'EUR', 'de')).toBe('1234,56');
     expect(amountInputOf(5, 'USD', 'en')).toBe('0.05');
-    expect(amountInputOf(1200, 'JPY', 'ja')).toBe('1,200');
-    expect(amountInputOf(285_000_000, 'IRR', 'en')).toBe('2,850,000');
-    expect(amountInputOf(285_000_000, 'IRR', 'fa')).toBe('۲٬۸۵۰٬۰۰۰');
-    expect(amountInputOf(2_400, 'EUR', 'en')).toBe('24');
-    expect(amountInputOf(2_450, 'EUR', 'en')).toBe('24.50');
+    expect(amountInputOf(1200, 'JPY', 'ja')).toBe('1200');
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 999_999_999_999 }),
+        fc.constantFrom(
+          ['USD', 'en'] as const,
+          ['EUR', 'de'] as const,
+          ['JPY', 'ja'] as const,
+          ['KWD', 'ar'] as const,
+          ['EGP', 'ar-EG'] as const,
+        ),
+        (amount, [currency, locale]) =>
+          parseAmountInput(amountInputOf(amount, currency, locale), currency, locale) === amount,
+      ),
+    );
+  });
+
+  it('writes them grouped for the admin, without empty decimals, and reads them back (property)', () => {
+    expect(groupedAmountInputOf(123_456, 'USD', 'en')).toBe('1,234.56');
+    expect(groupedAmountInputOf(123_456, 'EUR', 'de')).toBe('1.234,56');
+    expect(groupedAmountInputOf(5, 'USD', 'en')).toBe('0.05');
+    expect(groupedAmountInputOf(1200, 'JPY', 'ja')).toBe('1,200');
+    expect(groupedAmountInputOf(285_000_000, 'IRR', 'en')).toBe('2,850,000');
+    expect(groupedAmountInputOf(285_000_000, 'IRR', 'fa')).toBe('۲٬۸۵۰٬۰۰۰');
+    expect(groupedAmountInputOf(2_400, 'EUR', 'en')).toBe('24');
+    expect(groupedAmountInputOf(2_450, 'EUR', 'en')).toBe('24.50');
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 999_999_999_999 }),
@@ -80,7 +102,8 @@ describe('amounts typed by merchants (P2.6.2)', () => {
           ['EUR', 'fr'] as const,
         ),
         (amount, [currency, locale]) =>
-          parseAmountInput(amountInputOf(amount, currency, locale), currency, locale) === amount,
+          parseAmountInput(groupedAmountInputOf(amount, currency, locale), currency, locale) ===
+          amount,
       ),
     );
   });
