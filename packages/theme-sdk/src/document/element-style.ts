@@ -237,6 +237,7 @@ function checkColor(value: unknown, { themeColors }: StyleContext): ValueProblem
   if (typeof value !== 'string') return { code: 'invalid_type' };
   const setting = themeColorOf(value);
   if (setting !== null) return themeColors.includes(setting) ? null : { code: 'not_an_option' };
+  // nosemgrep: ajinabraham.njsscan.dos.regex_dos.regex_dos -- anchored, without repetition of varying length
   return HEX_COLOR.test(value) ? null : { code: 'invalid_format' };
 }
 
