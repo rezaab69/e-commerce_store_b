@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 11 | 8 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people. P5-WP11 is built; its visual baselines are still to be taken |
+| P5 | Visual builder, content and domains | 11 | 9 | In progress: P5-WP7 and P5-WP9 are built; their Verifies wait for staging and for people |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **84** | **71** | |
+| | **Total** | **84** | **72** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2236,9 +2236,9 @@ Added on 2026-12-31 at the product owner's request. No assistant and nothing gen
 - [x] P5.11.4 — Several elements at once, copy, cut and paste across pages, locks, the editor's keys and their list
 - [x] P5.11.5 — The section library with search and categories; saved sections; named versions
 - [x] P5.11.6 — Themes: chosen products, figures, comparison, rows to swipe, shapes of pictures, sorting, wide menu panels, several announcements
-- [ ] Verify — the editor's browser tests pass on a desktop and a phone, the themes pass the quality matrix, and their visual baselines are taken
+- [x] Verify — the editor's browser tests pass on a desktop and a phone, the themes pass the quality matrix, and their visual baselines are taken
 
-Notes: Built on 2026-12-31 and 2027-01-01. Checked in Chromium against the built admin and storefront, on a desktop and a phone: `editor-canvas.spec.ts` and the four older editor specs pass; every section and template of the four themes passes axe in all looks, from left to right and right to left, and fits screens of 320 px. The storefront loads 164.4 KB of JavaScript (gzip) of the 170 KB allowed, 0.4 KB more than before. Preview timings (NFR-PERF-08), 95th percentile: 53 ms of 150 for what the browser shows itself, 558 ms of 800 for what the server renders. Still open: the checks of the pull request, and new visual baselines, which the three new sections need and only the workflow takes.
+Notes: Built on 2026-12-31 and 2027-01-01. Checked in Chromium against the built admin and storefront, on a desktop and a phone: `editor-canvas.spec.ts` and the four older editor specs pass; every section and template of the four themes passes axe in all looks, from left to right and right to left, and fits screens of 320 px. The storefront loads 164.4 KB of JavaScript (gzip) of the 170 KB allowed, 0.4 KB more than before. Preview timings (NFR-PERF-08), 95th percentile: 53 ms of 150 for what the browser shows itself, 558 ms of 800 for what the server renders. The checks of the pull request (#107) passed. Against `main` the visual regression found every page of the four themes as it was; only the eight pictures with every section differed, by the new sections and presets, and were taken again from that run (2027-01-01).
 
 - **The style layer is the platform's** ([ADR-031](../adr/0031-elements-have-a-look-of-their-own.md)): all four themes have it without a change, and documents without a style are byte for byte what they were.
 - **Only the look differs by screen.** Settings of a section, such as the number of columns, are the same on all screens, as before. An element can be hidden on one screen and not on another.
