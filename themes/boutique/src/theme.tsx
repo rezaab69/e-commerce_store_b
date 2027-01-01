@@ -584,7 +584,7 @@ const styles = css`
 
 export const theme = defineTheme({
   name: 'boutique',
-  version: '1.0.0',
+  version: '1.1.0',
   settings,
   // Each meets WCAG AA contrast in every color scheme (src/theme.test.tsx).
   stylePresets: [

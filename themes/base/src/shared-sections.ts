@@ -8,6 +8,7 @@ import { collectionBanner } from './sections/collection-banner.tsx';
 import { collectionGrid } from './sections/collection-grid.tsx';
 import { collectionList } from './sections/collection-list.tsx';
 import { collectionProductsWith } from './sections/collection-products.tsx';
+import { comparison } from './sections/comparison.tsx';
 import { contactForm } from './sections/contact-form.tsx';
 import { countdown } from './sections/countdown.tsx';
 import { customHtml } from './sections/custom-html.tsx';
@@ -31,8 +32,10 @@ import { newsletter } from './sections/newsletter.tsx';
 import { notFound } from './sections/not-found.tsx';
 import { productMain } from './sections/product-main.tsx';
 import { productReviews } from './sections/product-reviews.tsx';
+import { productPicksWith } from './sections/product-picks.tsx';
 import { productRecommendationsWith } from './sections/product-recommendations.tsx';
 import { richText } from './sections/rich-text.tsx';
+import { stats } from './sections/stats.tsx';
 import { testimonials } from './sections/testimonials.tsx';
 import { video } from './sections/video.tsx';
 
@@ -49,7 +52,10 @@ export const sharedSectionsWith = (Grid: ProductGridComponent) =>
     multiColumn,
     blogPosts,
     featuredProduct,
+    productPicksWith(Grid),
     testimonials,
+    stats,
+    comparison,
     logoList,
     faq,
     gallery,

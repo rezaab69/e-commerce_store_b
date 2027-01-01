@@ -226,6 +226,68 @@ describe('what the sections show', () => {
     expect(missing).toContain('There are no products in this collection yet.');
   });
 
+  it('header: a wide panel shows the third level of the menu, a dropdown does not', async () => {
+    const settings = { menu: SAMPLE.ids.menu };
+    const below = await renderSection({ type: 'header', settings });
+    expect(below).toContain('<details class="header__submenu">');
+    const wide = await renderSection({
+      type: 'header',
+      settings: { ...settings, menuStyle: 'mega' },
+    });
+    expect(wide).toContain('header__submenu--mega');
+  });
+
+  it('announcement bar: one message as before, several in a list', async () => {
+    const one = await renderSection({ type: 'announcement-bar', settings: { text: 'Hello' } });
+    expect(one).toContain('<p class="page-width announcement__text">Hello</p>');
+    const several = await renderSection({
+      type: 'announcement-bar',
+      settings: { text: 'Hello' },
+      blocks: { two: { type: 'announcement', settings: { text: 'Free shipping' } } },
+      blockOrder: ['two'],
+    });
+    expect(several.match(/<li/g)).toHaveLength(2);
+    expect(several).toContain('Free shipping');
+    expect(await renderSection({ type: 'announcement-bar' })).not.toContain('announcement');
+  });
+
+  it('products: as the theme has them, or in a row with pictures of another shape', async () => {
+    const at = { images: references.images };
+    const settings = { collection: SAMPLE.ids.lighting };
+    const grid = await renderSection({ type: 'featured-collection', settings }, at);
+    expect(grid).not.toContain('product-list');
+    const row = await renderSection(
+      {
+        type: 'featured-collection',
+        settings: {
+          ...settings,
+          layout: 'carousel',
+          imageShape: 'portrait',
+          showRating: false,
+          sort: 'price-up',
+        },
+      },
+      at,
+    );
+    expect(row).toContain('data-layout="carousel" data-shape="portrait"');
+    expect(row).toContain('data-rating="off"');
+    expect(row).toContain('$24.00');
+  });
+
+  it('comparison: a table whose marks have words', async () => {
+    const html = await renderSection({
+      type: 'comparison',
+      settings: { theirs: 'Big stores' },
+      blocks: { a: { type: 'comparison-point', settings: { text: 'Repairs' } } },
+      blockOrder: ['a'],
+    });
+    expect(html).toContain('<th scope="row">Repairs</th>');
+    expect(html).toContain('Our store');
+    expect(html).toContain('Big stores');
+    expect(html).toContain('<span class="visually-hidden">Yes</span>');
+    expect(html).toContain('<span class="visually-hidden">No</span>');
+  });
+
   it('templates: search keeps the query, 404 offers search and home, pages show their text', async () => {
     expect(await renderSection({ type: 'main-search' }, { at: sampleRoute('search') })).toContain(
       'value="lantern"',

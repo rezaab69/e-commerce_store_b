@@ -17,6 +17,7 @@ export {
   headerSettings,
   headerStyles,
   loadHeaderMenu,
+  menuStyle,
   SkipLink,
 } from './components/header-parts.tsx';
 export { ArrowIcon, CloseIcon, MenuIcon, MinusIcon, PlusIcon } from './components/icons.tsx';

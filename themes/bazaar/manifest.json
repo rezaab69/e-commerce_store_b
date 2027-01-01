@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "name": "bazaar",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "major": 1,
   "settings": {
     "logo": {
@@ -311,6 +311,22 @@
           "kind": "color_scheme",
           "label": "settings.colorScheme",
           "default": "default"
+        },
+        "menuStyle": {
+          "kind": "select",
+          "label": "sections.header.settings.menuStyle",
+          "info": "sections.header.settings.menuStyleInfo",
+          "options": [
+            {
+              "value": "dropdown",
+              "label": "sections.header.settings.menuStyles.dropdown"
+            },
+            {
+              "value": "mega",
+              "label": "sections.header.settings.menuStyles.mega"
+            }
+          ],
+          "default": "dropdown"
         }
       },
       "blocks": [],
@@ -474,7 +490,9 @@
           "default": "accent"
         }
       },
-      "blocks": [],
+      "blocks": [
+        "announcement"
+      ],
       "maxBlocks": null,
       "maxPerTemplate": 1,
       "templates": [
@@ -485,6 +503,26 @@
           "name": "sections.announcementBar.name",
           "settings": {},
           "blocks": []
+        },
+        {
+          "name": "presets.announcements",
+          "settings": {
+            "text": "placeholders.announcement"
+          },
+          "blocks": [
+            {
+              "type": "announcement",
+              "settings": {
+                "text": "placeholders.announcement"
+              }
+            },
+            {
+              "type": "announcement",
+              "settings": {
+                "text": "placeholders.announcement"
+              }
+            }
+          ]
         }
       ],
       "loader": false
@@ -647,6 +685,48 @@
           "step": 1,
           "default": 4
         },
+        "sort": {
+          "kind": "select",
+          "label": "productDisplay.sort",
+          "options": [
+            {
+              "value": "collection",
+              "label": "productDisplay.sorts.collection"
+            },
+            {
+              "value": "newest",
+              "label": "productDisplay.sorts.newest"
+            },
+            {
+              "value": "price-up",
+              "label": "productDisplay.sorts.price_up"
+            },
+            {
+              "value": "price-down",
+              "label": "productDisplay.sorts.price_down"
+            },
+            {
+              "value": "title",
+              "label": "productDisplay.sorts.title"
+            }
+          ],
+          "default": "collection"
+        },
+        "layout": {
+          "kind": "segmented",
+          "label": "productDisplay.layout",
+          "options": [
+            {
+              "value": "grid",
+              "label": "productDisplay.layouts.grid"
+            },
+            {
+              "value": "carousel",
+              "label": "productDisplay.layouts.carousel"
+            }
+          ],
+          "default": "grid"
+        },
         "columns": {
           "kind": "select",
           "label": "settings.columns",
@@ -676,6 +756,44 @@
           "label": "sections.featuredCollection.settings.showViewAll",
           "default": true
         },
+        "imageShape": {
+          "kind": "select",
+          "label": "productDisplay.imageShape",
+          "options": [
+            {
+              "value": "theme",
+              "label": "productDisplay.imageShapes.theme"
+            },
+            {
+              "value": "square",
+              "label": "productDisplay.imageShapes.square"
+            },
+            {
+              "value": "portrait",
+              "label": "productDisplay.imageShapes.portrait"
+            },
+            {
+              "value": "landscape",
+              "label": "productDisplay.imageShapes.landscape"
+            }
+          ],
+          "default": "theme"
+        },
+        "cardAlignment": {
+          "kind": "alignment",
+          "label": "productDisplay.cardAlignment",
+          "default": "start"
+        },
+        "showRating": {
+          "kind": "checkbox",
+          "label": "productDisplay.showRating",
+          "default": true
+        },
+        "showBadges": {
+          "kind": "checkbox",
+          "label": "productDisplay.showBadges",
+          "default": true
+        },
         "colorScheme": {
           "kind": "color_scheme",
           "label": "settings.colorScheme",
@@ -699,6 +817,15 @@
             "count": 8,
             "columns": "4",
             "showVendor": true
+          },
+          "blocks": []
+        },
+        {
+          "name": "presets.collectionCarousel",
+          "settings": {
+            "count": 10,
+            "layout": "carousel",
+            "imageShape": "portrait"
           },
           "blocks": []
         }
@@ -971,6 +1098,44 @@
           ]
         },
         {
+          "name": "presets.team",
+          "settings": {
+            "heading": "placeholders.teamHeading",
+            "columns": "4",
+            "alignment": "center"
+          },
+          "blocks": [
+            {
+              "type": "column",
+              "settings": {
+                "heading": "placeholders.author",
+                "text": "placeholders.teamText"
+              }
+            },
+            {
+              "type": "column",
+              "settings": {
+                "heading": "placeholders.author",
+                "text": "placeholders.teamText"
+              }
+            },
+            {
+              "type": "column",
+              "settings": {
+                "heading": "placeholders.author",
+                "text": "placeholders.teamText"
+              }
+            },
+            {
+              "type": "column",
+              "settings": {
+                "heading": "placeholders.author",
+                "text": "placeholders.teamText"
+              }
+            }
+          ]
+        },
+        {
           "name": "presets.steps",
           "settings": {
             "heading": "placeholders.stepsHeading",
@@ -1080,6 +1245,137 @@
       ],
       "loader": true
     },
+    "product-picks": {
+      "name": "sections.productPicks.name",
+      "category": "products",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "products": {
+          "kind": "product_list",
+          "label": "sections.productPicks.settings.products",
+          "max": 16
+        },
+        "buttonLabel": {
+          "kind": "text",
+          "label": "settings.buttonLabel",
+          "maxLength": 40
+        },
+        "buttonLink": {
+          "kind": "link",
+          "label": "settings.buttonLink"
+        },
+        "layout": {
+          "kind": "segmented",
+          "label": "productDisplay.layout",
+          "options": [
+            {
+              "value": "grid",
+              "label": "productDisplay.layouts.grid"
+            },
+            {
+              "value": "carousel",
+              "label": "productDisplay.layouts.carousel"
+            }
+          ],
+          "default": "grid"
+        },
+        "columns": {
+          "kind": "select",
+          "label": "settings.columns",
+          "options": [
+            {
+              "value": "2",
+              "label": "2"
+            },
+            {
+              "value": "3",
+              "label": "3"
+            },
+            {
+              "value": "4",
+              "label": "4"
+            }
+          ],
+          "default": "4"
+        },
+        "showVendor": {
+          "kind": "checkbox",
+          "label": "settings.showVendor",
+          "default": false
+        },
+        "imageShape": {
+          "kind": "select",
+          "label": "productDisplay.imageShape",
+          "options": [
+            {
+              "value": "theme",
+              "label": "productDisplay.imageShapes.theme"
+            },
+            {
+              "value": "square",
+              "label": "productDisplay.imageShapes.square"
+            },
+            {
+              "value": "portrait",
+              "label": "productDisplay.imageShapes.portrait"
+            },
+            {
+              "value": "landscape",
+              "label": "productDisplay.imageShapes.landscape"
+            }
+          ],
+          "default": "theme"
+        },
+        "cardAlignment": {
+          "kind": "alignment",
+          "label": "productDisplay.cardAlignment",
+          "default": "start"
+        },
+        "showRating": {
+          "kind": "checkbox",
+          "label": "productDisplay.showRating",
+          "default": true
+        },
+        "showBadges": {
+          "kind": "checkbox",
+          "label": "productDisplay.showBadges",
+          "default": true
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "default"
+        }
+      },
+      "blocks": [],
+      "maxBlocks": null,
+      "maxPerTemplate": 5,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.productPicks.name",
+          "settings": {
+            "heading": "placeholders.picksHeading"
+          },
+          "blocks": []
+        },
+        {
+          "name": "presets.picksCarousel",
+          "settings": {
+            "heading": "placeholders.picksHeading",
+            "layout": "carousel",
+            "imageShape": "portrait",
+            "colorScheme": "surface"
+          },
+          "blocks": []
+        }
+      ],
+      "loader": true
+    },
     "testimonials": {
       "name": "sections.testimonials.name",
       "category": "proof",
@@ -1127,6 +1423,127 @@
               "settings": {
                 "quote": "placeholders.quote",
                 "author": "placeholders.author"
+              }
+            }
+          ]
+        }
+      ],
+      "loader": false
+    },
+    "stats": {
+      "name": "sections.stats.name",
+      "category": "proof",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "alignment": {
+          "kind": "alignment",
+          "label": "settings.alignment",
+          "default": "center"
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "surface"
+        }
+      },
+      "blocks": [
+        "stat"
+      ],
+      "maxBlocks": 6,
+      "maxPerTemplate": null,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.stats.name",
+          "settings": {
+            "heading": "placeholders.statsHeading"
+          },
+          "blocks": [
+            {
+              "type": "stat",
+              "settings": {
+                "value": "placeholders.statValue",
+                "text": "placeholders.statYears"
+              }
+            },
+            {
+              "type": "stat",
+              "settings": {
+                "value": "placeholders.statValue",
+                "text": "placeholders.statOrders"
+              }
+            },
+            {
+              "type": "stat",
+              "settings": {
+                "value": "placeholders.statValue",
+                "text": "placeholders.statMakers"
+              }
+            }
+          ]
+        }
+      ],
+      "loader": false
+    },
+    "comparison": {
+      "name": "sections.comparison.name",
+      "category": "proof",
+      "settings": {
+        "heading": {
+          "kind": "text",
+          "label": "settings.heading",
+          "maxLength": 120
+        },
+        "ours": {
+          "kind": "text",
+          "label": "sections.comparison.settings.ours",
+          "maxLength": 40
+        },
+        "theirs": {
+          "kind": "text",
+          "label": "sections.comparison.settings.theirs",
+          "maxLength": 40
+        },
+        "colorScheme": {
+          "kind": "color_scheme",
+          "label": "settings.colorScheme",
+          "default": "default"
+        }
+      },
+      "blocks": [
+        "comparison-point"
+      ],
+      "maxBlocks": 12,
+      "maxPerTemplate": null,
+      "templates": null,
+      "presets": [
+        {
+          "name": "sections.comparison.name",
+          "settings": {
+            "heading": "placeholders.comparisonHeading"
+          },
+          "blocks": [
+            {
+              "type": "comparison-point",
+              "settings": {
+                "text": "placeholders.comparisonPoint"
+              }
+            },
+            {
+              "type": "comparison-point",
+              "settings": {
+                "text": "placeholders.comparisonPoint"
+              }
+            },
+            {
+              "type": "comparison-point",
+              "settings": {
+                "text": "placeholders.comparisonPoint",
+                "theirs": true
               }
             }
           ]
@@ -1720,6 +2137,21 @@
           "step": 1,
           "default": 4
         },
+        "layout": {
+          "kind": "segmented",
+          "label": "productDisplay.layout",
+          "options": [
+            {
+              "value": "grid",
+              "label": "productDisplay.layouts.grid"
+            },
+            {
+              "value": "carousel",
+              "label": "productDisplay.layouts.carousel"
+            }
+          ],
+          "default": "grid"
+        },
         "columns": {
           "kind": "select",
           "label": "settings.columns",
@@ -1738,6 +2170,44 @@
             }
           ],
           "default": "4"
+        },
+        "imageShape": {
+          "kind": "select",
+          "label": "productDisplay.imageShape",
+          "options": [
+            {
+              "value": "theme",
+              "label": "productDisplay.imageShapes.theme"
+            },
+            {
+              "value": "square",
+              "label": "productDisplay.imageShapes.square"
+            },
+            {
+              "value": "portrait",
+              "label": "productDisplay.imageShapes.portrait"
+            },
+            {
+              "value": "landscape",
+              "label": "productDisplay.imageShapes.landscape"
+            }
+          ],
+          "default": "theme"
+        },
+        "cardAlignment": {
+          "kind": "alignment",
+          "label": "productDisplay.cardAlignment",
+          "default": "start"
+        },
+        "showRating": {
+          "kind": "checkbox",
+          "label": "productDisplay.showRating",
+          "default": true
+        },
+        "showBadges": {
+          "kind": "checkbox",
+          "label": "productDisplay.showBadges",
+          "default": true
         },
         "colorScheme": {
           "kind": "color_scheme",
@@ -1832,6 +2302,44 @@
         "showFilters": {
           "kind": "checkbox",
           "label": "settings.showFilters",
+          "default": true
+        },
+        "imageShape": {
+          "kind": "select",
+          "label": "productDisplay.imageShape",
+          "options": [
+            {
+              "value": "theme",
+              "label": "productDisplay.imageShapes.theme"
+            },
+            {
+              "value": "square",
+              "label": "productDisplay.imageShapes.square"
+            },
+            {
+              "value": "portrait",
+              "label": "productDisplay.imageShapes.portrait"
+            },
+            {
+              "value": "landscape",
+              "label": "productDisplay.imageShapes.landscape"
+            }
+          ],
+          "default": "theme"
+        },
+        "cardAlignment": {
+          "kind": "alignment",
+          "label": "productDisplay.cardAlignment",
+          "default": "start"
+        },
+        "showRating": {
+          "kind": "checkbox",
+          "label": "productDisplay.showRating",
+          "default": true
+        },
+        "showBadges": {
+          "kind": "checkbox",
+          "label": "productDisplay.showBadges",
           "default": true
         }
       },
@@ -2157,6 +2665,21 @@
       },
       "limit": null
     },
+    "announcement": {
+      "name": "blocks.announcement.name",
+      "settings": {
+        "text": {
+          "kind": "text",
+          "label": "settings.text",
+          "maxLength": 150
+        },
+        "link": {
+          "kind": "link",
+          "label": "settings.link"
+        }
+      },
+      "limit": null
+    },
     "text": {
       "name": "blocks.text.name",
       "settings": {
@@ -2219,6 +2742,43 @@
           "kind": "text",
           "label": "blocks.testimonial.settings.role",
           "maxLength": 80
+        }
+      },
+      "limit": null
+    },
+    "stat": {
+      "name": "blocks.stat.name",
+      "settings": {
+        "value": {
+          "kind": "text",
+          "label": "blocks.stat.settings.value",
+          "maxLength": 40
+        },
+        "text": {
+          "kind": "text",
+          "label": "settings.text",
+          "maxLength": 120
+        }
+      },
+      "limit": null
+    },
+    "comparison-point": {
+      "name": "blocks.comparisonPoint.name",
+      "settings": {
+        "text": {
+          "kind": "text",
+          "label": "settings.text",
+          "maxLength": 120
+        },
+        "ours": {
+          "kind": "checkbox",
+          "label": "blocks.comparisonPoint.settings.ours",
+          "default": true
+        },
+        "theirs": {
+          "kind": "checkbox",
+          "label": "blocks.comparisonPoint.settings.theirs",
+          "default": false
         }
       },
       "limit": null

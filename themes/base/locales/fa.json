@@ -201,7 +201,13 @@
         "showCartDrawer": "باز شدن سبد خرید در کشوی کناری",
         "showCartDrawerInfo": "در غیر این صورت، سبد خرید در صفحهٔ خودش باز می‌شود.",
         "menuInfo": "اگر انتخاب نشود، منوی اصلی فروشگاه.",
-        "logoInfo": "اگر انتخاب نشود، نشانِ تنظیمات قالب."
+        "logoInfo": "اگر انتخاب نشود، نشانِ تنظیمات قالب.",
+        "menuStyle": "زیرمنوها در نمایشگر پهن",
+        "menuStyleInfo": "پنل پهن سطح سوم منو را هم نشان می‌دهد.",
+        "menuStyles": {
+          "dropdown": "زیر گزینهٔ خود",
+          "mega": "در پنلی پهن"
+        }
       }
     },
     "footer": {
@@ -385,6 +391,22 @@
     },
     "appBlock": {
       "name": "بخش برنامه"
+    },
+    "productPicks": {
+      "name": "محصولات برگزیده",
+      "settings": {
+        "products": "محصولات"
+      }
+    },
+    "stats": {
+      "name": "آمار"
+    },
+    "comparison": {
+      "name": "مقایسه",
+      "settings": {
+        "ours": "نام ستون نخست",
+        "theirs": "نام ستون دوم"
+      }
     }
   },
   "blocks": {
@@ -449,6 +471,22 @@
     },
     "app": {
       "name": "بخش برنامه"
+    },
+    "announcement": {
+      "name": "پیام"
+    },
+    "stat": {
+      "name": "عدد",
+      "settings": {
+        "value": "عدد"
+      }
+    },
+    "comparisonPoint": {
+      "name": "مورد",
+      "settings": {
+        "ours": "ستون نخست آن را دارد",
+        "theirs": "ستون دوم آن را دارد"
+      }
     }
   },
   "listing": {
@@ -494,7 +532,11 @@
     "story": "داستان ما",
     "promises": "قول‌های فروشگاه",
     "steps": "روش کار",
-    "newArrivals": "تازه‌ها"
+    "newArrivals": "تازه‌ها",
+    "picksCarousel": "محصولات برگزیدهٔ کشیدنی",
+    "collectionCarousel": "مجموعهٔ کشیدنی",
+    "announcements": "چند پیام",
+    "team": "تیم ما"
   },
   "placeholders": {
     "button": "خرید کنید",
@@ -534,7 +576,18 @@
     "logosHeading": "در رسانه‌ها",
     "visitHeading": "به ما سر بزنید",
     "visitText": "نشانی و ساعت کار خود را اینجا بنویسید.",
-    "countdownHeading": "آنچه در راه است را اعلام کنید"
+    "countdownHeading": "آنچه در راه است را اعلام کنید",
+    "picksHeading": "برگزیده‌های ما",
+    "statsHeading": "فروشگاه ما به روایت آمار",
+    "statValue": "۱۰۰",
+    "statYears": "سال تجربه",
+    "statOrders": "سفارش ارسال‌شده",
+    "statMakers": "سازنده همکار ما",
+    "comparisonHeading": "چرا ما؟",
+    "comparisonPoint": "بگویید چه فرقی دارید",
+    "announcement": "پیامی کوتاه بنویسید، مانند شرط ارسال رایگان",
+    "teamHeading": "ما که هستیم",
+    "teamText": "کاری که در فروشگاه می‌کند."
   },
   "customHtml": {
     "title": "محتوای جاسازی‌شده"
@@ -592,5 +645,36 @@
   },
   "theme": {
     "description": "برای هر فروشگاهی: روشن و آرام، و به‌سرعت از آنِ خودتان می‌شود."
+  },
+  "comparison": {
+    "ours": "فروشگاه ما",
+    "theirs": "دیگران",
+    "yes": "بله",
+    "no": "خیر"
+  },
+  "productDisplay": {
+    "layout": "چیدمان",
+    "layouts": {
+      "grid": "شبکه",
+      "carousel": "ردیف کشیدنی"
+    },
+    "imageShape": "شکل تصویرها",
+    "imageShapes": {
+      "theme": "همان‌گونه که پوسته دارد",
+      "square": "مربع",
+      "portrait": "ایستاده",
+      "landscape": "خوابیده"
+    },
+    "cardAlignment": "چینش نوشته‌ها",
+    "showRating": "نمایش امتیاز",
+    "showBadges": "نمایش «حراج» و «ناموجود»",
+    "sort": "ترتیب",
+    "sorts": {
+      "collection": "مانند مجموعه",
+      "newest": "نخست تازه‌ترین",
+      "price_up": "نخست ارزان‌ترین",
+      "price_down": "نخست گران‌ترین",
+      "title": "بر پایهٔ نام"
+    }
   }
 }

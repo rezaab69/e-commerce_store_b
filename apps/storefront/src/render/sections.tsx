@@ -18,10 +18,12 @@ import {
   type LoaderOutcome,
   loadSection,
   SectionFrame,
+  styleKey,
 } from '@sb/theme-sdk/runtime';
 import { type JSX, type ReactNode, Suspense } from 'react';
 
 import { logEvent } from '../log.ts';
+import { ElementStyles, isStyled } from './element-styles.tsx';
 import { SectionBoundary } from './section-boundary.tsx';
 import { SectionPlaceholder } from './section-placeholder.tsx';
 
@@ -73,11 +75,13 @@ function propsOf(section: ResolvedSection, data: unknown, route: RouteContext) {
     section: { id: section.id, type: section.type },
     route,
     settings: section.settings,
-    blocks: section.blocks.map((block) => ({
-      ...block,
+    blocks: section.blocks.map(({ id, type, settings }) => ({
+      id,
+      type,
+      settings,
       attributes: {
-        [EDITOR_ATTRIBUTES.blockId]: block.id,
-        [EDITOR_ATTRIBUTES.blockType]: block.type,
+        [EDITOR_ATTRIBUTES.blockId]: id,
+        [EDITOR_ATTRIBUTES.blockType]: type,
       },
     })),
     data,
@@ -189,7 +193,10 @@ export async function TemplateSections({
           id={section.id}
           type={section.type}
           template={draft ? templateKey : undefined}
+          // In a draft any section may get a style at any moment.
+          styleKey={draft || isStyled(section) ? styleKey(templateKey, section.id) : undefined}
         >
+          <ElementStyles section={section} templateKey={templateKey} />
           <SectionBoundary draft={draft} message={failedMessage(section.type)}>
             {/* Every section is a boundary: on the server, React keeps an error thrown deep in a
                 section inside it only at a Suspense boundary. */}

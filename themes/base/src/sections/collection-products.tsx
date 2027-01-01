@@ -1,6 +1,7 @@
 import { defineSection, hasFilters, readListing, s, withoutFilters } from '@sb/theme-sdk';
 
 import { forGrid } from '../components/product-card.tsx';
+import { ProductDisplay, productDisplay } from '../components/product-display.tsx';
 import { ActiveFilters, ListingFilters, Pagination } from '../components/product-listing.tsx';
 import { columns } from '../settings.ts';
 import { t } from '../text.ts';
@@ -21,6 +22,7 @@ export const collectionProductsWith = forGrid((ProductGrid) =>
       columns: columns('4'),
       showVendor: s.checkbox({ label: 'settings.showVendor' }),
       showFilters: s.checkbox({ label: 'settings.showFilters', default: true }),
+      ...productDisplay,
     },
     presets: [{ name: 'sections.collectionProducts.name' }],
     async loader({ settings, route, storefront }) {
@@ -53,11 +55,13 @@ export const collectionProductsWith = forGrid((ProductGrid) =>
               {data.page.products.length === 0 ? (
                 <p>{t(hasFilters(data.listing) ? 'listing.noMatch' : 'collection.empty')}</p>
               ) : (
-                <ProductGrid
-                  products={data.page.products}
-                  columns={settings.columns}
-                  showVendor={settings.showVendor}
-                />
+                <ProductDisplay settings={settings}>
+                  <ProductGrid
+                    products={data.page.products}
+                    columns={settings.columns}
+                    showVendor={settings.showVendor}
+                  />
+                </ProductDisplay>
               )}
               <Pagination route={route} listing={data.listing} nextCursor={data.page.nextCursor} />
             </>
