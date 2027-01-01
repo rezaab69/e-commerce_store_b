@@ -4,14 +4,32 @@ import path from 'node:path';
 import { SOURCE_MESSAGES } from '@sb/i18n';
 import { describe, expect, it } from 'vitest';
 
-import { ADMIN_TEXT_GROUPS, adminTexts } from '../admin-texts.ts';
+import { ADMIN_TEXT_GROUPS, adminTexts, EDITOR_TEXT_GROUPS, editorTexts } from '../admin-texts.ts';
 
 const ROOTS = [import.meta.dirname, path.join(import.meta.dirname, '../../../packages/ui/src')];
 
 describe('the texts in the admin’s build (NFR-PERF-05)', () => {
-  it('are the admin’s groups, whole', () => {
+  it('are the admin’s groups, and those of the editor apart', () => {
     const { address, admin, ui } = SOURCE_MESSAGES;
-    expect(JSON.parse(adminTexts(JSON.stringify(SOURCE_MESSAGES)))).toEqual({ address, admin, ui });
+    const catalog = JSON.stringify(SOURCE_MESSAGES);
+    const first = JSON.parse(adminTexts(catalog)) as { admin: { editor: object } };
+    const late = JSON.parse(editorTexts(catalog)) as object;
+    expect(Object.keys(late).sort()).toEqual([...EDITOR_TEXT_GROUPS].sort());
+    expect(Object.keys(first.admin.editor)).not.toContain('style');
+    const editor = { ...first.admin.editor, ...late };
+    expect({ ...first, admin: { ...first.admin, editor } }).toEqual({ address, admin, ui });
+  });
+
+  it('leave to the editor only what nothing else names', async () => {
+    const named = new RegExp(`\\b(?:editor\\.)?(?:${EDITOR_TEXT_GROUPS.join('|')})(?:\\.|'\\))`);
+    const found: string[] = [];
+    for (const file of await readdir(import.meta.dirname, { recursive: true })) {
+      if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || file.startsWith('editor'))
+        continue;
+      const code = await readFile(path.join(import.meta.dirname, file), 'utf8');
+      if (code.includes("'admin.editor") && named.test(code)) found.push(file);
+    }
+    expect(found).toEqual([]);
   });
 
   it('hold every group that a screen names', async () => {

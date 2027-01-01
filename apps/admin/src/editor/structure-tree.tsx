@@ -28,10 +28,8 @@ import {
   blockChoices,
   duplicateRefusal,
   INSTANCE_NAME_MAX,
-  type Refusal,
   SECTION_CATEGORIES,
-  type SectionCategory,
-  sectionChoices,
+  sectionAccepts,
 } from '@sb/theme-sdk/document';
 import {
   ArrowDownIcon,
@@ -41,6 +39,9 @@ import {
   EyeIcon,
   EyeOffIcon,
   GripVerticalIcon,
+  LayoutGridIcon,
+  LockIcon,
+  LockOpenIcon,
   PencilIcon,
   PlusIcon,
   Trash2Icon,
@@ -60,8 +61,10 @@ import {
 import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
-import { labelOf } from '../themes/settings-values.ts';
-import { type EditorStore, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
+import type { EditorClipboard } from './clipboard.ts';
+import { chosenOf, type EditorStore, FOOTER_GROUP, HEADER_GROUP } from './document-store.ts';
+import { useRefusalText } from './refusals.ts';
+import { type LibraryPlace, libraryChoices } from './section-library.tsx';
 import {
   readTemplate,
   sameTarget,
@@ -73,6 +76,7 @@ import {
 } from './structure.ts';
 import type { ThemeText } from '../themes/theme-text.ts';
 import { type StructureActions, useStructureActions } from './structure-actions.ts';
+import { commandOf } from './shortcuts.ts';
 import { useSortable } from './use-sortable.ts';
 
 /** What has focus after a change: an element's row, or a template's "Add section" button. */
@@ -82,6 +86,8 @@ const focusKey = (target: FocusTarget): string =>
   'sectionId' in target
     ? JSON.stringify([target.template, target.sectionId, target.blockId])
     : JSON.stringify([target.template]);
+
+type Select = (target: PreviewTarget | null, others?: readonly PreviewTarget[]) => void;
 
 interface Asking {
   readonly kind: 'rename' | 'remove';
@@ -94,7 +100,12 @@ interface TreeContext {
   readonly selection: PreviewTarget | null;
   /** The sections the preview cannot show. */
   readonly failing: readonly PreviewTarget[];
-  readonly onSelect: (target: PreviewTarget | null) => void;
+  /** Everything that is chosen, the selected one with it. */
+  readonly chosen: readonly PreviewTarget[];
+  readonly onSelect: Select;
+  readonly onToggle: (target: PreviewTarget) => void;
+  readonly onLibrary: (place: LibraryPlace) => void;
+  readonly onSave: (targets: readonly PreviewTarget[]) => void;
   /** `null` for someone who may only look. */
   readonly actions: StructureActions | null;
   readonly ask: (asking: Asking) => void;
@@ -105,21 +116,6 @@ interface TreeContext {
 interface MenuFocus {
   readonly onOpenChange: (open: boolean) => void;
   readonly onCloseAutoFocus: (event: Event) => void;
-}
-
-/** Why something is not possible now, in words. */
-function useRefusalText(): (refusal: Refusal) => string {
-  const t = useTranslations('admin.editor.refusals');
-  return ({ code, maximum }) => {
-    switch (code) {
-      case 'too_many_sections':
-        return t('tooManySections', { maximum });
-      case 'too_many_blocks':
-        return t('tooManyBlocks', { maximum });
-      case 'too_many_of_type':
-        return t('tooManyOfType', { maximum });
-    }
-  };
 }
 
 /**
@@ -187,16 +183,13 @@ function AddMenu({
           className={cn('w-full justify-start px-2 text-sm font-normal', className)}
         >
           <PlusIcon aria-hidden />
-          {label}
+          <span className="truncate">{label}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent onCloseAutoFocus={menu.onCloseAutoFocus}>{children}</DropdownMenuContent>
     </DropdownMenu>
   );
 }
-
-const categoryOf = (category: string | undefined): SectionCategory | null =>
-  SECTION_CATEGORIES.find((known) => known === category) ?? null;
 
 function AddSection({
   title,
@@ -214,19 +207,7 @@ function AddSection({
   const t = useTranslations('admin.editor');
   const refusalText = useRefusalText();
   const { text, menu } = context;
-  const structure = readTemplate(document);
-  if (structure === null) return null;
-  // Every preset is a choice; a type without any is one, with its defaults.
-  const choices = sectionChoices(structure, text.manifest, template).flatMap(
-    ({ type, presets, refusal }) => {
-      const category = categoryOf(text.manifest.sections[type]?.category);
-      const names =
-        presets.length === 0
-          ? [typeNameIn(text, 'sections', type)]
-          : presets.map((name) => labelOf(text.messages, name));
-      return names.map((name, preset) => ({ type, preset, name, refusal, category }));
-    },
-  );
+  const choices = libraryChoices(document, text, template);
   if (choices.length === 0) return null;
   // A theme that sorts its sections into categories; another has one list.
   const grouped = choices.some(({ category }) => category !== null);
@@ -256,6 +237,14 @@ function AddSection({
           </DropdownMenuGroup>
         );
       })}
+      <DropdownMenuSeparator />
+      <ActionItem
+        icon={<LayoutGridIcon aria-hidden />}
+        label={t('library.open')}
+        onSelect={() => {
+          context.onLibrary({ template, after: null });
+        }}
+      />
     </AddMenu>
   );
 }
@@ -314,6 +303,8 @@ function ItemMenu({
   const structure = readTemplate(document);
   const refusal =
     structure === null ? null : duplicateRefusal(structure, context.text.manifest, item.target);
+  const { target, locked, ownLock } = item;
+  const lockedText = locked ? t('refusals.locked') : null;
   return (
     <DropdownMenu onOpenChange={context.menu.onOpenChange}>
       <DropdownMenuTrigger asChild>
@@ -330,6 +321,7 @@ function ItemMenu({
         <ActionItem
           icon={<PencilIcon aria-hidden />}
           label={t('rename')}
+          refused={lockedText}
           onSelect={() => {
             context.ask({ kind: 'rename', item });
           }}
@@ -337,23 +329,74 @@ function ItemMenu({
         <ActionItem
           icon={<CopyIcon aria-hidden />}
           label={t('duplicate')}
-          refused={refusal === null ? null : refusalText(refusal)}
+          refused={
+            refusal !== null
+              ? refusalText(refusal)
+              : locked && !ownLock
+                ? t('refusals.sectionLocked')
+                : null
+          }
           onSelect={() => {
             actions.duplicate(item.target);
           }}
         />
         <ActionItem
+          label={t('copy')}
+          hint="Ctrl C"
+          onSelect={() => {
+            actions.copy([target]);
+          }}
+        />
+        <ActionItem
+          label={t('paste')}
+          hint="Ctrl V"
+          onSelect={() => {
+            actions.paste(target, target.template);
+          }}
+        />
+        <ActionItem
+          label={t('copyStyle')}
+          onSelect={() => {
+            actions.copyStyle(target);
+          }}
+        />
+        <ActionItem
+          label={t('pasteStyle')}
+          refused={lockedText}
+          onSelect={() => {
+            actions.pasteStyle([target]);
+          }}
+        />
+        {target.blockId === null ? (
+          <ActionItem
+            label={t('saveForLater')}
+            onSelect={() => {
+              context.onSave([target]);
+            }}
+          />
+        ) : null}
+        <DropdownMenuSeparator />
+        <ActionItem
           icon={item.hidden ? <EyeIcon aria-hidden /> : <EyeOffIcon aria-hidden />}
           label={item.hidden ? t('show') : t('hide')}
+          refused={lockedText}
           onSelect={() => {
             actions.setHidden(item.target, !item.hidden);
+          }}
+        />
+        <ActionItem
+          icon={ownLock ? <LockOpenIcon aria-hidden /> : <LockIcon aria-hidden />}
+          label={ownLock ? t('unlock') : t('lock')}
+          refused={locked && !ownLock ? t('refusals.sectionLocked') : null}
+          onSelect={() => {
+            actions.setLocked(target, !ownLock);
           }}
         />
         <ActionItem
           icon={<ArrowUpIcon aria-hidden />}
           label={t('moveUp')}
           hint="Alt ↑"
-          refused={index === 0 ? t('refusals.first') : null}
+          refused={lockedText ?? (index === 0 ? t('refusals.first') : null)}
           onSelect={() => {
             actions.step(item.target, -1);
           }}
@@ -362,7 +405,7 @@ function ItemMenu({
           icon={<ArrowDownIcon aria-hidden />}
           label={t('moveDown')}
           hint="Alt ↓"
-          refused={index === count - 1 ? t('refusals.last') : null}
+          refused={lockedText ?? (index === count - 1 ? t('refusals.last') : null)}
           onSelect={() => {
             actions.step(item.target, 1);
           }}
@@ -371,6 +414,7 @@ function ItemMenu({
         <ActionItem
           icon={<Trash2Icon aria-hidden />}
           label={t('remove')}
+          refused={lockedText}
           onSelect={() => {
             context.ask({ kind: 'remove', item });
           }}
@@ -383,7 +427,7 @@ function ItemMenu({
 function StructureRow({
   item,
   index,
-  siblings,
+  count,
   document,
   context,
   className,
@@ -391,7 +435,8 @@ function StructureRow({
 }: {
   readonly item: StructureItem;
   readonly index: number;
-  readonly siblings: readonly StructureItem[];
+  /** How many are in its list. */
+  readonly count: number;
   readonly document: unknown;
   readonly context: TreeContext;
   readonly className?: string;
@@ -399,20 +444,35 @@ function StructureRow({
   readonly children?: ReactNode;
 }): JSX.Element {
   const t = useTranslations('admin.editor');
-  const { selection, onSelect, actions } = context;
+  const { selection, chosen, onSelect, onToggle, actions, text } = context;
   const selected = sameTarget(item.target, selection);
+  const picked = chosen.some((target) => sameTarget(target, item.target));
   const itemRef = useRef<HTMLLIElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const { template, sectionId, blockId } = item.target;
   const { dragging, edge } = useSortable({
     rowRef,
     itemRef,
-    list: blockId === null ? template : `${template}/${sectionId}`,
+    target: item.target,
     index,
     enabled: actions !== null,
-    onDrop: (from, to) => {
-      const moved = siblings[from];
-      if (moved !== undefined) actions?.move(moved.target, to);
+    movable: !item.locked,
+    accepts: (dragged) => {
+      const structure = readTemplate(document);
+      if (dragged.template !== template || dragged.blockId === null || structure === null) {
+        return false;
+      }
+      const from = structure.sections[dragged.sectionId];
+      const type = from?.blocks?.[dragged.blockId]?.type;
+      if (type === undefined || dragged.sectionId === sectionId) return false;
+      // Beside a block of another section, or into a section that has none.
+      const empty = (structure.sections[sectionId]?.blockOrder ?? []).length === 0;
+      return (
+        (blockId !== null || empty) && sectionAccepts(structure, text.manifest, sectionId, type)
+      );
+    },
+    onDrop: (dragged, edge) => {
+      actions?.moveTo(dragged, { template, sectionId, blockId, edge });
     },
   });
   // Selected by a click in the preview, it may be out of sight here.
@@ -444,12 +504,17 @@ function StructureRow({
         <button
           type="button"
           data-focus-target={focusKey(item.target)}
-          aria-current={selected ? 'true' : undefined}
+          aria-current={picked ? 'true' : undefined}
           aria-keyshortcuts={actions === null ? undefined : 'Alt+ArrowUp Alt+ArrowDown'}
-          onClick={() => {
-            onSelect(item.target);
+          onClick={(event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey) onToggle(item.target);
+            else onSelect(item.target);
           }}
           onKeyDown={(event) => {
+            // The editor's keys are for what is chosen: here, the row they are pressed on.
+            if (!picked && commandOf(event) !== null && !event.altKey && event.key !== 'Escape') {
+              onSelect(item.target);
+            }
             if (!event.altKey || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
             event.preventDefault();
             actions?.step(item.target, event.key === 'ArrowUp' ? -1 : 1);
@@ -463,6 +528,12 @@ function StructureRow({
               <span className="sr-only">{t('notShown')}</span>
             </>
           ) : null}
+          {item.ownLock ? (
+            <>
+              <LockIcon aria-hidden className="ms-auto size-3.5 shrink-0" />
+              <span className="sr-only">{t('locked')}</span>
+            </>
+          ) : null}
           {item.hidden ? (
             <Badge className="border-current text-inherit">{t('hidden')}</Badge>
           ) : null}
@@ -471,7 +542,7 @@ function StructureRow({
           <ItemMenu
             item={item}
             index={index}
-            count={siblings.length}
+            count={count}
             document={document}
             actions={actions}
             context={context}
@@ -518,7 +589,7 @@ function StructureGroup({
                   key={section.target.sectionId}
                   item={section}
                   index={index}
-                  siblings={sections}
+                  count={sections.length}
                   document={part.document}
                   context={context}
                 >
@@ -533,7 +604,7 @@ function StructureGroup({
                             key={block.target.blockId}
                             item={block}
                             index={position}
-                            siblings={section.blocks}
+                            count={section.blocks.length}
                             document={part.document}
                             context={context}
                           />
@@ -635,7 +706,11 @@ export interface StructureTreeProps {
   readonly selection: PreviewTarget | null;
   /** The sections the preview cannot show. */
   readonly failing: readonly PreviewTarget[];
-  readonly onSelect: (target: PreviewTarget | null) => void;
+  readonly onSelect: Select;
+  readonly onToggle: (target: PreviewTarget) => void;
+  readonly onLibrary: (place: LibraryPlace) => void;
+  readonly onSave: (targets: readonly PreviewTarget[]) => void;
+  readonly clipboard: EditorClipboard;
   readonly editable: boolean;
   /** A new identifier for a section or block. */
   readonly nextId: () => string;
@@ -670,6 +745,10 @@ export const StructureTree = memo(function StructureTree({
   selection,
   failing,
   onSelect,
+  onToggle,
+  onLibrary,
+  onSave,
+  clipboard,
   editable,
   nextId,
 }: StructureTreeProps): JSX.Element {
@@ -679,6 +758,7 @@ export const StructureTree = memo(function StructureTree({
   const header = useTreePart(editor, HEADER_GROUP);
   const page = useTreePart(editor, template);
   const footer = useTreePart(editor, FOOTER_GROUP);
+  const others = useStore(editor, (state) => state.others);
   const [asking, setAsking] = useState<Asking | null>(null);
   // Where focus goes once a change is on the screen. A menu gives focus back as it closes, so what
   // was chosen in one waits for that.
@@ -708,6 +788,7 @@ export const StructureTree = memo(function StructureTree({
   const actions = useStructureActions({
     editor,
     text,
+    clipboard,
     nextId,
     select: onSelect,
     focus: (target) => {
@@ -718,7 +799,11 @@ export const StructureTree = memo(function StructureTree({
     text,
     selection,
     failing,
+    chosen: chosenOf({ selection, others }),
     onSelect,
+    onToggle,
+    onLibrary,
+    onSave,
     actions: editable ? actions : null,
     ask: setAsking,
     menu,

@@ -4,6 +4,7 @@ import type { JSX } from 'react';
 
 import { meQuery } from '../../../../../api.ts';
 import { ThemeEditor } from '../../../../../editor/theme-editor.tsx';
+import { EditorTexts } from '../../../../../i18n/editor-texts.tsx';
 import { NeedsMfa } from '../../../../../stores/needs-mfa.tsx';
 import { RequirePermission } from '../../../../../shell/require-permission.tsx';
 
@@ -31,7 +32,9 @@ function EditorRoute(): JSX.Element {
   if (store.needsMfa) return <NeedsMfa store={store} />;
   return (
     <RequirePermission store={store} permission="themes:read">
-      <ThemeEditor key={themeId} api={api} store={store} themeId={themeId} ids={ids} />
+      <EditorTexts>
+        <ThemeEditor key={themeId} api={api} store={store} themeId={themeId} ids={ids} />
+      </EditorTexts>
     </RequirePermission>
   );
 }

@@ -10,6 +10,7 @@ import {
 import { Banner, Button } from '@sb/ui';
 import {
   type JSX,
+  type ReactNode,
   type Ref,
   useEffect,
   useEffectEvent,
@@ -21,7 +22,13 @@ import {
 import { useTranslations } from 'use-intl';
 
 import { previewAddress } from '../themes/preview-address.ts';
-import { type Device, frameLayout, type Size, type Zoom } from './frame-layout.ts';
+import {
+  type Device,
+  type FrameLayout,
+  frameLayout,
+  type Size,
+  type Zoom,
+} from './frame-layout.ts';
 
 export interface PreviewHandle {
   send(message: EditorMessage): void;
@@ -62,6 +69,8 @@ export interface PreviewFrameProps {
   readonly onMessage: (message: PreviewMessage) => void;
   /** Starts the preview again, on the home page. */
   readonly onRestart: () => void;
+  /** What the editor draws over the page. */
+  readonly children?: (layout: FrameLayout) => ReactNode;
 }
 
 export function PreviewFrame({
@@ -73,6 +82,7 @@ export function PreviewFrame({
   zoom,
   onMessage,
   onRestart,
+  children,
 }: PreviewFrameProps): JSX.Element {
   const t = useTranslations('admin.editor');
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -138,7 +148,7 @@ export function PreviewFrame({
   return (
     <div ref={paneRef} className="relative min-h-0 flex-1 overflow-auto bg-surface-sunken">
       <div
-        className="mx-auto overflow-hidden"
+        className="relative mx-auto overflow-hidden"
         style={{ width: layout.shown.width, height: layout.shown.height }}
       >
         <iframe
@@ -161,6 +171,7 @@ export function PreviewFrame({
             transformOrigin: '0 0',
           }}
         />
+        {status === 'ready' ? children?.(layout) : null}
       </div>
       {status === 'ready' ? null : (
         <div className="absolute inset-x-0 top-0 p-4" role="status">

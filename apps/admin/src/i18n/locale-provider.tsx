@@ -1,4 +1,4 @@
-import { textDirection } from '@sb/i18n';
+import { type Messages, textDirection } from '@sb/i18n';
 import { DirectionProvider } from '@sb/ui';
 import {
   createContext,
@@ -22,6 +22,7 @@ import {
 
 interface LocaleSettings {
   readonly locale: string;
+  readonly messages: Messages;
   readonly locales: readonly string[];
   /** Fetches the language, then changes to it. Rejects when it could not be fetched. */
   readonly setLocale: (locale: string) => Promise<void>;
@@ -58,8 +59,8 @@ export function LocaleProvider({
     rememberLocale(next);
   }, []);
   const settings = useMemo(
-    () => ({ locale, locales: AVAILABLE_LOCALES, setLocale }),
-    [locale, setLocale],
+    () => ({ locale, messages, locales: AVAILABLE_LOCALES, setLocale }),
+    [locale, messages, setLocale],
   );
 
   return (

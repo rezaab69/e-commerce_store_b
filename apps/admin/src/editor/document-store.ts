@@ -8,6 +8,7 @@ import { applyPatch, compressPatch, type JsonPatch } from '@sb/core';
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import { changedPlaces, touches } from './rebase.ts';
+import { sameTarget } from './structure.ts';
 
 export const HEADER_GROUP = 'group.header';
 export const FOOTER_GROUP = 'group.footer';
@@ -52,6 +53,8 @@ export interface EditorState {
   readonly pages: Readonly<Record<string, string>>;
   /** A section or block; `null` stands for the theme itself. */
   readonly selection: PreviewTarget | null;
+  /** What is chosen beside it (P5-WP11), in the same template. */
+  readonly others: readonly PreviewTarget[];
   readonly done: readonly Change[];
   readonly undone: readonly Change[];
 
@@ -75,9 +78,19 @@ export interface EditorState {
   redo(): string | null;
   /** The API has the first `changes` of a part's unsaved ones: `document`, at `version`. */
   saved(part: string, changes: number, version: number, document: unknown): void;
-  select(target: PreviewTarget | null): void;
+  select(target: PreviewTarget | null, others?: readonly PreviewTarget[]): void;
+  /** Chooses one more beside the others, or one less; one of another template alone. */
+  toggle(target: PreviewTarget): void;
   /** The preview shows `page`: what is selected on another page no longer is. */
   show(page: EditorPage): void;
+}
+
+/** Everything that is chosen, the one the inspector shows first. */
+export function chosenOf({
+  selection,
+  others,
+}: Pick<EditorState, 'selection' | 'others'>): readonly PreviewTarget[] {
+  return selection === null ? [] : [selection, ...others];
 }
 
 /** Whether a part holds changes the API does not have. */
@@ -137,6 +150,7 @@ export function createEditorStore(now: () => number = () => performance.now()): 
     page: { path: '/', template: 'index' },
     pages: {},
     selection: null,
+    others: [],
     done: [],
     undone: [],
 
@@ -230,17 +244,32 @@ export function createEditorStore(now: () => number = () => performance.now()): 
       set({ parts: { ...parts, [part]: { ...current, base: document, version, unsaved } } });
     },
 
-    select(target) {
-      set({ selection: target });
+    select(target, others = []) {
+      set({ selection: target, others });
+    },
+
+    toggle(target) {
+      const { selection, others } = get();
+      const chosen = chosenOf({ selection, others });
+      if (selection?.template !== target.template) {
+        set({ selection: target, others: [] });
+      } else if (chosen.some((it) => sameTarget(it, target))) {
+        const [first = null, ...rest] = chosen.filter((it) => !sameTarget(it, target));
+        set({ selection: first, others: rest });
+      } else {
+        // The last one chosen is the one the inspector shows once the others are let go.
+        set({ selection: target, others: chosen });
+      }
     },
 
     show(page) {
       const { selection, pages } = get();
       const shown = [HEADER_GROUP, page.template, FOOTER_GROUP];
+      const stays = selection !== null && shown.includes(selection.template);
       set({
         page,
         pages: { ...pages, [page.template]: page.path },
-        selection: selection !== null && shown.includes(selection.template) ? selection : null,
+        ...(stays ? {} : { selection: null, others: [] }),
       });
     },
   }));

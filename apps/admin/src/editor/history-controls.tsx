@@ -7,6 +7,7 @@ import { useTranslations } from 'use-intl';
 import { useStore } from 'zustand';
 
 import { type EditorStore, isDirty } from './document-store.ts';
+import { keepsKeys } from './shortcuts.ts';
 
 type Step = 'undo' | 'redo';
 
@@ -22,20 +23,6 @@ function stepOf({
   const pressed = key.toLowerCase();
   if (pressed === 'z') return shiftKey ? 'redo' : 'undo';
   return pressed === 'y' && !shiftKey ? 'redo' : null;
-}
-
-/** Inputs without text of their own to undo. */
-const NOT_TYPED: ReadonlySet<string> = new Set(['button', 'checkbox', 'color', 'radio', 'range']);
-
-/** Whether the keys belong to what has focus: text undoes its own typing, a dialog is on top. */
-function keepsKeys(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  if (target instanceof HTMLInputElement && !NOT_TYPED.has(target.type)) return true;
-  return (
-    target.closest(
-      'textarea, [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"]',
-    ) !== null
-  );
 }
 
 export function HistoryControls({

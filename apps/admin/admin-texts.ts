@@ -3,16 +3,42 @@
 // src/admin-texts.test.ts fails when a screen names a group that is not kept.
 import type { Plugin } from 'vite';
 
-const CATALOGS = /\/packages\/i18n\/src\/messages\/[a-z]+\.json$/;
+const CATALOGS = /\/packages\/i18n\/src\/messages\/[a-z]+\.json(?:\?editor)?$/;
 
 export const ADMIN_TEXT_GROUPS: readonly string[] = ['address', 'admin', 'ui'];
 
-/** A catalog with the admin's groups alone. */
+/**
+ * Groups of `admin.editor` that only the visual editor names. They are the longest of any screen, so
+ * they come with it (`src/i18n/editor-texts.tsx`), from the same catalog under `?editor`.
+ */
+export const EDITOR_TEXT_GROUPS: readonly string[] = [
+  'alternates',
+  'announcements',
+  'canvas',
+  'library',
+  'refusals',
+  'shortcuts',
+  'style',
+];
+
+type Group = Readonly<Record<string, unknown>>;
+
+const pick = (group: Group, keeps: (key: string) => boolean): Group =>
+  Object.fromEntries(Object.entries(group).filter(([key]) => keeps(key)));
+
+const editorOf = (catalog: string): Group =>
+  (JSON.parse(catalog) as { readonly admin: { readonly editor: Group } }).admin.editor;
+
+/** A catalog with what only the editor names. */
+export function editorTexts(catalog: string): string {
+  return JSON.stringify(pick(editorOf(catalog), (key) => EDITOR_TEXT_GROUPS.includes(key)));
+}
+
+/** A catalog with the admin's groups alone, without what comes with the editor. */
 export function adminTexts(catalog: string): string {
-  const groups = Object.entries(JSON.parse(catalog) as Readonly<Record<string, unknown>>);
-  return JSON.stringify(
-    Object.fromEntries(groups.filter(([group]) => ADMIN_TEXT_GROUPS.includes(group))),
-  );
+  const groups = pick(JSON.parse(catalog) as Group, (key) => ADMIN_TEXT_GROUPS.includes(key));
+  const editor = pick(editorOf(catalog), (key) => !EDITOR_TEXT_GROUPS.includes(key));
+  return JSON.stringify({ ...groups, admin: { ...(groups.admin as Group), editor } });
 }
 
 export function onlyAdminTexts(): Plugin {
@@ -21,7 +47,10 @@ export function onlyAdminTexts(): Plugin {
     apply: 'build',
     enforce: 'pre',
     transform(code, id) {
-      return CATALOGS.test(id) ? { code: adminTexts(code), map: null } : null;
+      if (!CATALOGS.test(id)) return null;
+      if (!id.endsWith('?editor')) return { code: adminTexts(code), map: null };
+      // With a query, the bundler does not take it for JSON by its name.
+      return { code: `export default ${editorTexts(code)};`, map: null, moduleType: 'js' };
     },
   };
 }
