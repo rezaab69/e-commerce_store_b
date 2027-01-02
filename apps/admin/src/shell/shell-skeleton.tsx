@@ -38,7 +38,7 @@ export function ShellSkeleton(): JSX.Element {
     );
   }
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div data-sidebar="" className="flex min-h-dvh flex-col bg-canvas">
       <div className="flex min-h-14 items-center gap-2 border-b border-border bg-surface px-2 py-2 md:px-4">
         <div className="hidden pe-2 sm:block md:ps-1">
           <Brand nameClassName="hidden lg:inline" />
@@ -48,7 +48,7 @@ export function ShellSkeleton(): JSX.Element {
         <Skeleton className="size-8 rounded-full" />
       </div>
       <div className="flex flex-1">
-        <div className="hidden w-60 shrink-0 flex-col gap-0.5 border-e border-border px-3 py-4 md:flex">
+        <div className="hidden w-60 shrink-0 flex-col gap-0.5 border-e border-border bg-surface px-3 py-4 md:flex">
           {Object.entries(ENTRIES).map(([entry, width]) => (
             <span key={entry} className="flex h-9 items-center gap-2.5 ps-2.5">
               <Skeleton className="size-4.5" />

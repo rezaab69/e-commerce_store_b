@@ -1,3 +1,4 @@
+import { ChevronDownIcon } from 'lucide-react';
 import { Label as LabelPrimitive } from 'radix-ui';
 import type { ComponentProps, JSX } from 'react';
 
@@ -35,6 +36,26 @@ export function Textarea({ className, ...props }: ComponentProps<'textarea'>): J
       )}
       {...props}
     />
+  );
+}
+
+/**
+ * The browser's own select in the look of the others, for where many stand in a table or a form reads
+ * them as plain fields. Give it a `Label`; `className` is for its place.
+ */
+export function NativeSelect({ className, ...props }: ComponentProps<'select'>): JSX.Element {
+  return (
+    <span className={cn('relative block', className)}>
+      <select
+        data-slot="native-select"
+        className={cn(FIELD_CLASSES, 'cursor-pointer appearance-none pe-9')}
+        {...props}
+      />
+      <ChevronDownIcon
+        aria-hidden
+        className="pointer-events-none absolute inset-y-0 end-3 my-auto size-4 text-fg-muted"
+      />
+    </span>
   );
 }
 

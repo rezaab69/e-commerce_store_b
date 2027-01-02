@@ -34,8 +34,8 @@ export interface ToastProviderProps {
 
 const TONE_CLASSES: Readonly<Record<ToastTone, string>> = {
   info: 'border-border',
-  success: 'border-success',
-  danger: 'border-danger',
+  success: 'border-success/40',
+  danger: 'border-danger/40',
 };
 
 const TONE_ICONS: Readonly<Record<ToastTone, JSX.Element>> = {

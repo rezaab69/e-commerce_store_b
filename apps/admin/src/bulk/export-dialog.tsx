@@ -9,6 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
   Label,
+  Radio,
   Select,
   SelectContent,
   SelectItem,
@@ -133,8 +134,7 @@ export function ExportDialog({
               <legend className="mb-1 text-sm font-medium">{t(SCOPES[kind].legend)}</legend>
               {(['view', 'all'] as const).map((value) => (
                 <label key={value} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="radio"
+                  <Radio
                     name={scopeId}
                     value={value}
                     checked={scope === value}

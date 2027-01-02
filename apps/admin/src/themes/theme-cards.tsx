@@ -76,7 +76,7 @@ export function ThemeCards({
           <li key={theme.id}>
             <article
               aria-labelledby={`theme-${theme.id}`}
-              className="flex h-full flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
+              className="flex h-full flex-col gap-3 surface-card p-4"
             >
               <ThemePicture theme={theme} />
               <Looks theme={theme} />

@@ -57,7 +57,7 @@ export function SecondStep({
       footer={
         <button
           type="button"
-          className="font-medium text-accent underline"
+          className="text-link-inline"
           onClick={() => {
             onStartAgain(false);
           }}

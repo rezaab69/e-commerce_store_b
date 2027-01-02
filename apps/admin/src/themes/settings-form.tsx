@@ -221,7 +221,7 @@ function isLinkList(descriptors: readonly (SettingDescriptor | undefined)[]): bo
   return descriptors.length > 2 && descriptors.every((each) => each?.kind === 'link');
 }
 
-const GROUP = 'rounded-lg border border-border bg-surface-raised shadow-sm';
+const GROUP = 'surface-card';
 
 /** The settings a theme puts together, under their name; a problem inside opens a closed one. */
 function SettingGroup({
@@ -240,7 +240,7 @@ function SettingGroup({
   const heading = <Heading className="text-base font-semibold">{name}</Heading>;
   if (collapsible === undefined) {
     return (
-      <section aria-label={name} className={cn(GROUP, 'flex flex-col gap-4 p-4')}>
+      <section aria-label={name} className={cn(GROUP, 'flex flex-col gap-4 p-4 md:p-6')}>
         {heading}
         {children}
       </section>
@@ -802,13 +802,13 @@ function Segmented({
 }): JSX.Element {
   return (
     <div
-      className="inline-flex w-fit flex-wrap rounded-md border border-border-strong p-0.5"
+      className="inline-flex w-fit flex-wrap rounded-md border border-border-strong bg-surface p-0.5"
       aria-describedby={describedByIds}
     >
       {options.map((option) => (
         <label
           key={option.value}
-          className="relative cursor-pointer rounded px-3 py-1.5 text-sm has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-focus"
+          className="relative cursor-pointer rounded-sm px-3 py-1.5 text-sm transition-colors duration-(--sb-duration-fast) has-checked:bg-accent has-checked:text-on-accent has-focus-visible:outline-2 has-focus-visible:outline-focus"
         >
           <input
             type="radio"

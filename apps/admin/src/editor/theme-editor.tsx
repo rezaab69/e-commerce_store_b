@@ -383,7 +383,7 @@ function Editor({
     <div data-full-window className="flex h-dvh flex-col">
       <header
         data-own-keys
-        className="flex flex-wrap items-center gap-2 border-b border-border px-2 py-2"
+        className="flex flex-wrap items-center gap-2 border-b border-border bg-surface px-2 py-2"
       >
         <Button variant="ghost" asChild>
           <Link

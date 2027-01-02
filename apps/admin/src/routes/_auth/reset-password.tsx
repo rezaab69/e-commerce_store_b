@@ -71,7 +71,7 @@ function ResetPasswordPage(): JSX.Element {
           tone="danger"
           title={rootError}
           action={
-            <Link to="/forgot-password" className="text-sm text-accent underline">
+            <Link to="/forgot-password" className="text-sm text-link">
               {t('requestLink')}
             </Link>
           }

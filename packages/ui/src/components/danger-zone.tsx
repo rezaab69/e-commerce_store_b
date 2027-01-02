@@ -15,7 +15,7 @@ export function DangerZone({ title, children, action }: DangerZoneProps): JSX.El
     <section
       data-slot="danger-zone"
       aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-lg border border-danger bg-surface-raised p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-4 surface-card border-danger/40 p-4 md:p-6"
     >
       <h2 id={id} className="flex items-center gap-2 text-base font-semibold text-danger">
         <TriangleAlertIcon aria-hidden className="size-5 shrink-0" />

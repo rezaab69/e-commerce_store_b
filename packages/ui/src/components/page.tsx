@@ -142,9 +142,7 @@ export function EmptyState({
       data-slot="empty-state"
       className={cn(
         'flex flex-col items-center text-center',
-        variant === 'card'
-          ? 'gap-4 rounded-lg border border-border bg-surface-raised px-6 py-12 shadow-sm'
-          : 'gap-3 px-4 py-8',
+        variant === 'card' ? 'gap-4 surface-card px-6 py-12' : 'gap-3 px-4 py-8',
         className,
       )}
     >

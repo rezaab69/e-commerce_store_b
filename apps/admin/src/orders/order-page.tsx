@@ -340,12 +340,15 @@ function Items({ order }: { readonly order: Order }): JSX.Element {
         {order.lines.map((line) => (
           <li key={line.id} className="flex gap-3 py-3 first:pt-0">
             {line.image === null ? (
-              <span aria-hidden className="size-12 shrink-0 rounded-md bg-surface-sunken" />
+              <span
+                aria-hidden
+                className="size-12 shrink-0 rounded-md border border-border bg-surface-sunken"
+              />
             ) : (
               <img
                 src={line.image.url}
                 alt=""
-                className="size-12 shrink-0 rounded-md object-cover"
+                className="size-12 shrink-0 rounded-md border border-border object-cover"
               />
             )}
             <div className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
@@ -578,14 +581,14 @@ function CustomerSection({
           <Link
             to="/stores/$storeId/customers/$customerId"
             params={{ storeId: store.id, customerId }}
-            className="font-medium underline"
+            className="text-link"
           >
             {name}
           </Link>
         ) : (
           <span className="font-medium">{name}</span>
         )}
-        <a href={`mailto:${email}`} className="underline">
+        <a href={`mailto:${email}`} className="text-link">
           <bdi>{email}</bdi>
         </a>
         {phone === '' ? null : <bdi>{phone}</bdi>}

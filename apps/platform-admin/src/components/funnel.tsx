@@ -52,7 +52,7 @@ export function Funnel({
   const most = Math.max(...counts, 1);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="funnel">
-      <h2 id="funnel" className="text-lg font-semibold">
+      <h2 id="funnel" className="text-base font-semibold">
         {t('title')}
       </h2>
       <p className="text-sm text-fg-muted">{t('description')}</p>
@@ -73,7 +73,9 @@ export function Funnel({
               const before = counts[index - 1] ?? 0;
               return (
                 <TableRow key={step}>
-                  <TableHead scope="row">{t(`steps.${step}`)}</TableHead>
+                  <TableHead scope="row" className="text-sm text-fg">
+                    {t(`steps.${step}`)}
+                  </TableHead>
                   <TableCell aria-hidden>
                     <span
                       className="block h-3 rounded-e-sm bg-accent"

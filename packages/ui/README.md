@@ -13,10 +13,14 @@ In the app's stylesheet, after Tailwind:
 
 `styles.css` defines the design tokens as CSS variables (`--sb-color-*`, radii, shadows, durations) and maps them into Tailwind's theme. It is the Tailwind preset of this repository. Colors exist only as tokens, so `bg-accent`, `text-fg-muted` and `border-danger` exist and `bg-red-500` does not. Every color has a light and a dark value (`light-dark()`); `data-theme="dark"` on an ancestor selects the dark one. Besides the full-strength colors there are soft pairs for larger areas and badges (`bg-success-soft text-on-success-soft`), and `canvas` for the page behind the cards. The stylesheet brings its fonts, Inter and Vazirmatn, as files the app serves itself. It also tells Tailwind to scan this package's components (`@source`).
 
+Three utilities carry patterns that are not components: `surface-card` (border, radius, background and shadow of a card), `text-link` (a link with a line to itself) and `text-link-inline` (a link in a sentence).
+
 | Component | Notes |
 | --- | --- |
 | `Button` | Variants `primary`, `secondary`, `ghost`, `danger`; sizes `md`, `sm`, `icon`; `asChild` styles a link instead |
 | `Input`, `Label` | A label is required; a placeholder is not one |
+| `NativeSelect` | The browser's own list in the look of a field, for long lists and rows of a table; `className` goes to its wrapper |
+| `Checkbox`, `Radio` | Native inputs in the look of the system |
 | `Select` with `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` | Keyboard and screen-reader support from Radix |
 | `Dialog` with `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose` | Traps and restores focus; `closeLabel` names the close button |
 | `ToastProvider`, `useToast` | `toast({ title, description?, tone? })`; announced to screen readers after `toastLabel` ("Notification"), in a region named by `regionLabel` (`{hotkey}` filled in); swipes towards the inline end |

@@ -18,6 +18,7 @@ import {
   DialogTitle,
   Input,
   Label,
+  Radio,
 } from '@sb/ui';
 import { useQuery } from '@tanstack/react-query';
 import { type JSX, useId, useState } from 'react';
@@ -259,8 +260,7 @@ function LinkForm({
         <div className="grid gap-2 sm:grid-cols-2">
           {LINK_KINDS.map((value) => (
             <label key={value} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
+              <Radio
                 name={`${id}-kind`}
                 value={value}
                 checked={kind === value}

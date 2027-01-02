@@ -327,6 +327,7 @@ function TemplateForm({
           id={FORM_ID}
           form={form}
           describeError={describeError}
+          className="gap-6"
           onSubmit={(event) => void submit(saved.version)(event)}
         >
           <fieldset disabled={!editable || save.isPending} className="contents">

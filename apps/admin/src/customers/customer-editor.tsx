@@ -377,7 +377,7 @@ function AccountSection({
           to="/stores/$storeId/orders"
           params={{ storeId: store.id }}
           search={{ customer: customer.id, status: 'all' }}
-          className="text-sm underline"
+          className="text-sm text-link"
         >
           {t('viewOrders')}
         </Link>

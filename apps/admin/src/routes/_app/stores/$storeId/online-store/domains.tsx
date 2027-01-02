@@ -219,7 +219,7 @@ function DomainCard({ domain }: { readonly domain: Domain }): JSX.Element {
   });
 
   return (
-    <li className="rounded-lg border border-border bg-surface-raised shadow-sm p-4">
+    <li className="surface-card p-4 md:p-6">
       <article aria-labelledby={heading} className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id={heading} dir="ltr" className="text-base font-semibold break-all">

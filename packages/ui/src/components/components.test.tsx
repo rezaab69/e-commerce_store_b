@@ -6,6 +6,8 @@ import {
   Button,
   Input,
   Label,
+  NativeSelect,
+  Radio,
   Skeleton,
   Table,
   TableBody,
@@ -91,6 +93,44 @@ describe('Input and Label', () => {
   it('keeps an explicit type', () => {
     render(<Input aria-label="Email" type="email" />);
     expect(screen.getByRole('textbox', { name: 'Email' }).getAttribute('type')).toBe('email');
+  });
+});
+
+describe('NativeSelect and Radio', () => {
+  it('is the select of the browser, with the look of a field', async () => {
+    const onChange = vi.fn();
+    render(
+      <>
+        <Label htmlFor="status">Status</Label>
+        <NativeSelect id="status" className="w-32" defaultValue="draft" onChange={onChange}>
+          <option value="draft">Draft</option>
+          <option value="active">Active</option>
+        </NativeSelect>
+      </>,
+    );
+    const select = screen.getByRole('combobox', { name: 'Status' });
+    expect(select.className).toContain('border-border-strong');
+    expect(select.parentElement?.className).toContain('w-32');
+    await userEvent.selectOptions(select, 'Active');
+    expect(onChange).toHaveBeenCalledOnce();
+    expect((select as HTMLSelectElement).value).toBe('active');
+  });
+
+  it('chooses one of a group', async () => {
+    render(
+      <fieldset>
+        <legend>Interval</legend>
+        <label>
+          <Radio name="interval" value="month" defaultChecked /> Monthly
+        </label>
+        <label>
+          <Radio name="interval" value="year" /> Yearly
+        </label>
+      </fieldset>,
+    );
+    await userEvent.click(screen.getByText('Yearly'));
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Yearly' }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Monthly' }).checked).toBe(false);
   });
 });
 

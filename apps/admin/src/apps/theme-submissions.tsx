@@ -30,10 +30,7 @@ export function ThemeSubmissions({
   const { data, isError } = useQuery(themeSubmissionsQuery(api, organizationId));
   const submissions = data?.data ?? [];
   return (
-    <section
-      aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
-    >
+    <section aria-labelledby={headingId} className="flex flex-col gap-3 surface-card p-4 md:p-6">
       <h2 id={headingId} className="text-base font-semibold">
         {t('title')}
       </h2>

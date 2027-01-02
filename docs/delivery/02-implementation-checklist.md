@@ -25,11 +25,11 @@ This is the working document of the project: every work package of phases P0–P
 | P2 | Catalog, media and inventory | 7 | 6 | In progress |
 | P3 | Storefront and theme engine | 10 | 10 | Complete |
 | P4 | Cart, checkout, payments and orders | 12 | 11 | In progress |
-| P5 | Visual builder, content and domains | 13 | 10 | In progress: P5-WP7, P5-WP9 and P5-WP13 are built; their Verifies wait for staging, for people and for the browser tests in CI |
+| P5 | Visual builder, content and domains | 14 | 11 | In progress: P5-WP7, P5-WP9 and P5-WP14 are built; their Verifies wait for staging, for people and for the browser tests in CI |
 | P6 | Customers, marketing and analytics | 10 | 9 | In progress: P6-WP3 is built; its legal question (P6.3.4) waits for advice |
 | P7 | Billing, platform operations and launch | 10 | 5 | Built. Open: P7-WP6 to P7-WP10 wait for people (counsel, a penetration tester, an accessibility auditor, a native speaker) and for the servers; [go-live](../operations/go-live.md) lists it all |
 | P8 | Extensibility and ecosystem | 7 | 6 | Built. Open: publishing the SDK of P8-WP1 waits for the owner's npm account, and paid listings (P8.5.3) for the owner's decision |
-| | **Total** | **86** | **73** | |
+| | **Total** | **87** | **74** | |
 
 Milestone gates: M0 ☐ · M1 ☐ · M2 ☐ · M3 ☐ · M4 ☐ — criteria in [Roadmap §4][roadmap].
 
@@ -2280,9 +2280,9 @@ Added on 2027-01-01 at the product owner's request: what a review of the new loo
 - [x] P5.13.6 — The product editor: tags as chips, the status first on a phone, image buttons of 44 px
 - [x] P5.13.7 — The payment badge is green only with a gateway that is connected; no version 0.0.0; "Store short name"
 - [x] P5.13.8 — Persian: days typed and picked in the Persian calendar, mirrored arrows, texts in their own direction
-- [ ] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
+- [x] Verify — the admin's unit tests, lint, build and JavaScript budget pass; the journeys pass in Chromium on a desktop and a phone, axe included
 
-Notes: Built on 2027-01-01. No route, contract or stored value changed. The journeys were adapted and have not been run on this machine, whose ports are the live shop's: Verify stays open until the pull request's run.
+Notes: Built on 2027-01-01. No route, contract or stored value changed. The journeys were adapted and were run by the checks of pull request #110, which all passed, in Chromium, Firefox and WebKit.
 
 - **Behavior that changed on purpose:** the navigation does not list the pages of Settings; export, import and changing all products are in the menu "More"; a list's less important columns are left out of its cards; the theme library no longer repeats the published theme; `24.00 EUR` is written `24 EUR`, while `24.50 EUR` keeps its cents, and rials never show a fraction.
 - **The payment badge** reads the store's payment methods, which takes `payments:manage`; a role without it sees the mode without a color.
@@ -2290,6 +2290,23 @@ Notes: Built on 2027-01-01. No route, contract or stored value changed. The jour
 - **Toman** is not offered: amounts are kept and shown in the store's currency, which is the rial. Showing them in toman needs a setting of the store and a decision on what is typed.
 - **The pictures of the themes** in `apps/admin/public/themes` are those of the site; `pnpm --filter @sb/e2e theme-pictures` writes both.
 - **The first script** had no room left: the texts of the editor that no other page names now come with the editor (`admin-texts.ts`).
+
+### P5-WP14 — One visual language for the platform's own screens
+
+**Covers:** NFR-A11Y, NFR-I18N, NFR-PERF-05 for the admin, the console and the site · **Depends on:** P5-WP13 · **Spec:** [UX §9, §10](../product/04-ux-and-information-architecture.md)
+
+Added on 2027-01-02 at the product owner's request: a modern, minimal and friendly look, by refinement only. Structure, features, texts and flows stay as they are.
+
+- [x] P5.14.1 — Tokens: cool neutrals beside one blue accent, in light and dark, softer borders and shadows; the accent marks what is current or chosen everywhere
+- [x] P5.14.2 — Components: one text size for buttons, `Radio` and `NativeSelect`, the utilities `surface-card`, `text-link` and `text-link-inline`; lists, menus, popovers and tables with the same radii and padding
+- [x] P5.14.3 — The admin and the console: every card, link, radio, native select and filter uses them; equal gaps between cards
+- [x] P5.14.4 — The platform's site: the same tokens, buttons, cards, fields and headings in its own stylesheet
+- [ ] Verify — unit tests, lint, builds and the JavaScript budget pass; axe finds nothing on the pages in light, dark, English and Persian; the journeys pass in CI
+
+Notes: Built on 2027-01-02. No route, contract, text or stored value changed.
+
+- **The themes of stores** are not part of it: they are the merchants' looks, with baselines of their own.
+- **The journeys** have not been run on this machine, whose ports are the live shop's: Verify stays open until the pull request's run.
 
 ---
 

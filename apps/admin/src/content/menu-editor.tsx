@@ -310,7 +310,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
         }}
       >
         <fieldset disabled={!editable || save.isPending} className="contents">
-          <section className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4">
+          <section className="flex flex-col gap-4 surface-card p-4 md:p-6">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={`${id}-title`}>{t('fields.title')}</Label>
               <Input
@@ -342,7 +342,7 @@ export function MenuEditor({ api, storeId, menu, editable }: MenuEditorProps): J
           </section>
           <section
             aria-labelledby={`${id}-items`}
-            className="flex flex-col gap-4 rounded-lg border border-border bg-surface-raised shadow-sm p-4"
+            className="flex flex-col gap-4 surface-card p-4 md:p-6"
           >
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id={`${id}-items`} className="text-base font-semibold">

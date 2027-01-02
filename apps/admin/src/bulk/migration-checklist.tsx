@@ -38,7 +38,7 @@ function Step({
       <span className="font-medium">{title}</span>
       <span className="text-sm text-fg-muted">{children}</span>
       {action === undefined ? null : (
-        <span className="flex flex-wrap gap-3 text-sm text-accent underline">{action}</span>
+        <span className="flex flex-wrap gap-3 text-sm text-link">{action}</span>
       )}
     </li>
   );

@@ -71,10 +71,7 @@ export function TableCard({ className, ...props }: ComponentProps<'div'>): JSX.E
   return (
     <div
       data-slot="table-card"
-      className={cn(
-        'overflow-hidden rounded-lg border border-border bg-surface-raised shadow-sm',
-        className,
-      )}
+      className={cn('surface-card overflow-hidden [&_th]:rounded-none!', className)}
       {...props}
     />
   );
@@ -85,7 +82,12 @@ export function TableHeader({ className, ...props }: ComponentProps<'thead'>): J
     <thead
       role="rowgroup"
       data-slot="table-header"
-      className={cn('bg-canvas', className)}
+      className={cn(
+        'bg-canvas',
+        // Within another card the head is a band of its own, with the corners of one.
+        '[&_th:first-child]:rounded-s-md [&_th:last-child]:rounded-e-md',
+        className,
+      )}
       {...props}
     />
   );
@@ -136,7 +138,7 @@ export function TableCell({
     <td
       role="cell"
       data-slot="table-cell"
-      className={cn('px-3 py-2.5 align-middle first:ps-4 last:pe-4', className)}
+      className={cn('px-3 py-3 align-middle first:ps-4 last:pe-4', className)}
       {...props}
     >
       {label === undefined ? null : (

@@ -19,10 +19,7 @@ export function Section({
   return (
     <section
       aria-labelledby={id}
-      className={cn(
-        'flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6',
-        className,
-      )}
+      className={cn('flex min-w-0 flex-col gap-4 surface-card p-4 md:p-6', className)}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 flex-col gap-0.5">

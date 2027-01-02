@@ -48,7 +48,7 @@ export function StylePresets({
     <div
       role="group"
       aria-labelledby={labelId}
-      className="flex flex-col gap-3 rounded-lg border border-border bg-surface-raised p-4 shadow-sm md:p-6"
+      className="flex flex-col gap-3 surface-card p-4 md:p-6"
     >
       <p id={labelId} className="text-base font-semibold">
         {t('stylePreset')}
@@ -66,7 +66,7 @@ export function StylePresets({
                 'relative flex cursor-pointer flex-col gap-2 rounded-lg border bg-surface-raised p-2 text-start text-sm font-medium transition-colors duration-(--sb-duration-fast) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
                 chosen
                   ? 'border-accent ring-2 ring-accent'
-                  : 'border-border-strong hover:border-fg-muted',
+                  : 'border-border hover:border-border-strong',
               )}
               onClick={() => {
                 onApply(preset.settings);

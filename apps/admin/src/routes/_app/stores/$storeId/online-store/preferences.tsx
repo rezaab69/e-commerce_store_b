@@ -168,7 +168,7 @@ function PreferencesForm({ settings }: { readonly settings: Settings }): JSX.Ele
                   <Link
                     to="/stores/$storeId/online-store/themes"
                     params={{ storeId: store.id }}
-                    className="underline"
+                    className="text-link-inline"
                   >
                     {text}
                   </Link>

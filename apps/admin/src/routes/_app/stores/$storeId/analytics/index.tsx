@@ -68,7 +68,7 @@ function Dashboard({ range }: { readonly range: DateRange }): JSX.Element {
   return (
     <div
       aria-busy={overview.isFetching}
-      className={cn('flex flex-col gap-4', overview.isPlaceholderData && 'opacity-60')}
+      className={cn('flex flex-col gap-6', overview.isPlaceholderData && 'opacity-60')}
     >
       <KeyFigures overview={overview.data} />
       {overview.data === undefined ? (
@@ -113,7 +113,7 @@ function Details({ overview }: { readonly overview: Overview }): JSX.Element {
     formatters.number(value, { notation: 'compact', maximumFractionDigits: 1 });
   return (
     <>
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-6 xl:grid-cols-2">
         <LineChart
           title={t('charts.sales')}
           empty={t('charts.noSales')}
@@ -135,7 +135,7 @@ function Details({ overview }: { readonly overview: Overview }): JSX.Element {
           formatShort={shortCount}
         />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
         <BarList
           id="analytics-funnel"
           title={t('funnel.title')}

@@ -179,6 +179,7 @@ function SettingsForm({
         id={FORM_ID}
         form={form}
         describeError={describeError}
+        className="gap-6"
         onSubmit={(event) =>
           void form.handleSubmit((body) => {
             save.mutate(body);

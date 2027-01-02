@@ -58,7 +58,7 @@ export function CloseStore({
             <Link
               to="/stores/$storeId/bulk-jobs"
               params={{ storeId: store.id }}
-              className="font-semibold underline underline-offset-2"
+              className="text-link-inline"
             >
               {chunks}
             </Link>

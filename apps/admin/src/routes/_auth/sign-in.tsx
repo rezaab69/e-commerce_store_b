@@ -106,7 +106,7 @@ function SignInPage(): JSX.Element {
         <p>
           {t.rich('noAccount', {
             link: (chunks) => (
-              <Link to="/sign-up" className="font-medium text-accent underline">
+              <Link to="/sign-up" className="text-link-inline">
                 {chunks}
               </Link>
             ),
@@ -139,7 +139,7 @@ function SignInPage(): JSX.Element {
           required
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/forgot-password" className="text-sm text-accent underline">
+          <Link to="/forgot-password" className="text-sm text-link">
             {t('forgotPassword')}
           </Link>
           <Button type="submit" disabled={signIn.isPending} aria-busy={signIn.isPending}>

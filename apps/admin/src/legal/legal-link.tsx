@@ -19,7 +19,7 @@ export function LegalLink({
       to="/legal/$document"
       params={{ document: slugOf(document) }}
       target="_blank"
-      className="font-medium text-accent underline"
+      className="text-link-inline"
     >
       {children}
     </Link>

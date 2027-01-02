@@ -6,6 +6,7 @@ import {
   type DescribeError,
   Form,
   LoadingState,
+  NativeSelect,
   SelectField,
   Skeleton,
   TextareaField,
@@ -426,10 +427,9 @@ export function VariantMetafields({
       {variants.length === 1 ? null : (
         <label htmlFor={id} className="flex flex-col gap-1.5 text-sm font-medium">
           {t('variant')}
-          <select
+          <NativeSelect
             id={id}
             value={variant.id}
-            className="h-10 rounded-md border border-border-strong bg-surface px-3 text-sm"
             onChange={(event) => {
               setChosen(event.currentTarget.value);
             }}
@@ -439,7 +439,7 @@ export function VariantMetafields({
                 {optionValues.join(' / ')}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </label>
       )}
       <MetafieldsSection
